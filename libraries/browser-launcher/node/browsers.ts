@@ -26,3 +26,8 @@ export async function browserNamed(name: string): Promise<Omit<BrowserAdapter, "
   const { headed: _visible, ...adapter } = await adapterNamed(name);
   return { ...adapter, open: async (cleanUp) => keepRealMouseFree(await adapter.open(cleanUp)) };
 }
+
+export async function browserForThisComputer(): Promise<string> {
+  const chrome = await adapterNamed("windows-chrome");
+  return chrome.whyNotHere?.() === undefined ? chrome.name : "local-chromium";
+}

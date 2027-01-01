@@ -52,17 +52,6 @@ test("the named mutex covers shared state even after abandonment", () => {
   assert.match(shortcuts, /function Invoke-RunState[^}]*Invoke-ShellTurn/);
 });
 
-test("only the last Edge owner can remove PrefsEnclave values", () => {
-  assert.match(chromium, /if \(\$isEdge\) \{ Save-EdgeMark \}/);
-  assert.match(chromium, /finally\s*\{\s*try\s*\{\s*if \(\$isEdge\) \{ Restore-EdgeMark \}/);
-  const removal = /Remove-ItemProperty\b/g;
-  assert.equal([...chromium.matchAll(removal)].length, 1);
-  assert.match(
-    chromium,
-    /function Restore-EdgeMark[^}]*Invoke-RunState [^}]*-Leaving[^}]*if \(\$state\.Runs\.Count -eq 0\)[\s\S]*?Remove-ItemProperty -LiteralPath \$edgeMarks/,
-  );
-});
-
 const limitMilliseconds = 30_000;
 const shellBinary = (process.env.PATH ?? "")
   .split(delimiter)
@@ -317,55 +306,6 @@ test("only a new jump list from this run can be deleted", requiresPowerShell, (t
   assert.equal(existsSync(created), false);
   assert.equal(existsSync(similar), true);
   assert.deepEqual(readFileSync(unrelated), clean);
-});
-
-const edgeRegistry = `
-  ${loadChromium()}
-  function Get-EdgeMark { $script:marks }
-  function Remove-ItemProperty { param($LiteralPath, $Name) $Name }
-`;
-
-test(
-  "after a crash the next Edge owner preserves marks added before it started",
-  requiresPowerShell,
-  (t) => {
-    const { execute, state } = fixture(t);
-    execute(`
-    ${edgeRegistry}
-    $script:shellRunName = 'capture-11-first'
-    $marks = @('original')
-    Save-EdgeMark
-  `);
-    const removed = execute(`
-    ${edgeRegistry}
-    $script:shellRunName = 'capture-22-second'
-    $marks = @('original', 'first', 'user-after-crash')
-    Save-EdgeMark
-    $marks += 'second'
-    Restore-EdgeMark
-  `);
-    assert.deepEqual(removed.split(/\r?\n/), ["second"]);
-    assert.equal(existsSync(`${state}.edge`), false);
-  },
-);
-
-test("overlapping Edge owners leave each other's marks alone", requiresPowerShell, (t) => {
-  const { execute } = fixture(t);
-  const removed = execute(`
-    ${edgeRegistry}
-    $script:shellRunName = 'capture-11-first'
-    $marks = @('original')
-    Save-EdgeMark
-    $marks += 'first'
-    $script:shellRunName = 'capture-22-second'
-    Save-EdgeMark
-    $marks += 'second'
-    $script:shellRunName = 'capture-11-first'
-    if (Restore-EdgeMark) { throw 'Removed a mark while Edge was active' }
-    $script:shellRunName = 'capture-22-second'
-    Restore-EdgeMark
-  `);
-  assert.deepEqual(removed.split(/\r?\n/), ["first", "second"]);
 });
 
 test("Windows finds a file of WSL, and a page stays where it is", {

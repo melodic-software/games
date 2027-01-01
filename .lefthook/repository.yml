@@ -1,7 +1,7 @@
 pre-commit:
   commands:
     look-at-files:
-      run: npm run --silent --script-shell=bash shared-files && node tools/repository-checks/commands/check.ts --files-only --before-commit
+      run: node tools/repository-linter/commands/check.ts --files-only --before-commit
       env:
         NODE_COMPILE_CACHE: node_modules/.cache/node
 

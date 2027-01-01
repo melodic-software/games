@@ -19,6 +19,7 @@ import {
   openRun,
   startOwner,
   waitForAddress,
+  whyNotInstalled,
 } from "./launcher.ts";
 import { readProcessMegabytes } from "./process-memory.ts";
 
@@ -98,6 +99,7 @@ export function windowsChromium({ name, brand, file }: Installed): WindowsChromi
     needsGraphicsCard: true,
     findGraphicsCard,
     readProcessMegabytes,
+    whyNotHere: () => whyNotInstalled(brand, file),
     open: (cleanUp, program) => start({ program }, cleanUp),
     headed: isOnWindows
       ? {

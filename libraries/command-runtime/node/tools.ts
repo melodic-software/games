@@ -90,7 +90,7 @@ export async function openToolbox(
   const read = (path: string): FoundTool => readTool(path, formats, checker);
   const toolsCalled = (name: string): string[] =>
     cards.filter((path) => basename(path) === `${name}.tool.json`);
-  const capabilities = inBoth(
+  const manifests = inBoth(
     (modules) => `${modules}/module.json`,
     (path) => basename(dirname(path)),
   );
@@ -98,7 +98,7 @@ export async function openToolbox(
     only === undefined || basename(dirname(path)) === only;
 
   addEach(only === undefined ? cards : toolsCalled(only), tools, read);
-  addEach(capabilities.filter(isWanted), programs, readProgram);
+  addEach(manifests.filter(isWanted), programs, readProgram);
 
   function find(name: string): FoundTool {
     const before = problems.length;

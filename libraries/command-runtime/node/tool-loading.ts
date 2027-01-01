@@ -177,10 +177,12 @@ export function readProgram(path: string): Program | undefined {
   if (!checkProgram(card)) {
     return refuse(describeErrors(checkProgram.errors, ""));
   }
-  const home = dirname(path);
+  const module = dirname(path);
   return {
-    name: basename(home),
+    name: basename(module),
     summary: card.summary,
-    start: card.start.map((word) => (/^(?:commands|node)\//.test(word) ? join(home, word) : word)),
+    start: card.start.map((word) =>
+      /^(?:commands|node)\//.test(word) ? join(module, word) : word,
+    ),
   };
 }

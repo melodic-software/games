@@ -1,0 +1,35 @@
+{
+  "$schema": "./tools/repository-linter/schemas/settings.schema.json",
+  "modules": ["libraries/*", "tools/*"],
+  "sourceSets": ["browser", "commands", "core", "node"],
+  "vendorDirectories": ["vendor"],
+  "root": {
+    "allowedDirectories": [".github", ".lefthook", "docs", "scripts"],
+    "allowedFiles": [
+      ".*",
+      "*.{json,jsonc,toml,yaml,yml}",
+      "{AGENTS,CLAUDE,GLOSSARY,README}.md",
+      "{CHANGELOG,CODE_OF_CONDUCT,CONTRIBUTING,REVIEW,SECURITY}.md",
+      "{LICENSE,NOTICE}*"
+    ]
+  },
+  "rules": {
+    "naming": {
+      "forbiddenWords": [
+        "and",
+        "common",
+        "helper",
+        "helpers",
+        "misc",
+        "or",
+        "shared",
+        "util",
+        "utils"
+      ],
+      "forbiddenSuffixes": ["coordinator", "data", "info", "manager", "object", "processor"]
+    },
+    "file-size": {
+      "maxMegabytes": 10
+    }
+  }
+}

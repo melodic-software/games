@@ -37,13 +37,14 @@ jobs:
           package-lock.json
           tsconfig.json
           biome.json
+          repository-linter.json
           shared-files.json
           .github/workflows/pr-require-checks.yml
           .github/workflows/_ci.yml
         servers:
           packages/**
           servers/**
-          tools/repository-checks/**
+          tools/repository-linter/**
           scripts/**
           docs/**
           README.md
@@ -52,6 +53,7 @@ jobs:
           package-lock.json
           tsconfig.json
           tsconfig.base.json
+          repository-linter.json
           shared-files.json
           .github/workflows/pr-require-checks.yml
           .github/workflows/_ci.yml
@@ -77,15 +79,15 @@ jobs:
       - name: Fetch shared files
         uses: melodic-software/ci-workflows/.github/actions/download-shared-files@main
       - parallel:
-          - name: Test the checks
+          - name: Test the rules
             run: npm run tests
           - name: Check files
-            run: node tools/repository-checks/commands/check.ts --files-only
+            run: node tools/repository-linter/commands/check.ts --files-only
           - name: Test Python ASR engine
             run: python3 -B -m unittest discover -s tools/video-ingest/engines -p 'test_*.py'
 
-  check-capabilities:
-    name: Check Capabilities (${{ matrix.shard }}/${{ strategy.job-total }})
+  check-modules:
+    name: Check Modules (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: [detect-changes]
     if: ${{ !cancelled() && !contains(needs.detect-changes.outputs.results, '"code":"false"') }}
     runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
@@ -125,10 +127,10 @@ jobs:
       - name: Fetch the browser that shared tools are tested with
         if: ${{ steps.playwright-cache.outputs.cache-hit != 'true' }}
         run: npx playwright-core install --no-shell chromium
-      - name: Test shared capability tools
+      - name: Test the modules
         env:
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-        run: node tools/repository-checks/commands/check.ts --skip-self-tests --only tools --tool-shard "$SHARD"
+        run: node tools/repository-linter/commands/check.ts --skip-self-tests --only tools --tool-shard "$SHARD"
       - name: Check the Go program for races and on Windows
         if: ${{ matrix.shard == 1 }}
         working-directory: tools/claude-statusline/go
@@ -149,6 +151,29 @@ jobs:
           exit-code: ${{ steps.govulncheck_scan.outputs.exit-code }}
           sarif: ${{ steps.govulncheck_scan.outputs.sarif }}
           version: ${{ steps.govulncheck_scan.outputs.version }}
+
+  check-edge:
+    name: Check Edge
+    needs: [detect-changes]
+    if: ${{ !cancelled() && !contains(needs.detect-changes.outputs.results, '"code":"false"') }}
+    runs-on: windows-2025
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+      - name: Install packages
+        run: npm ci --ignore-scripts
+      - name: Test pages in the installed Edge
+        run: node --test tools/page-audit/node/edge.on-github.ts
 
   check-servers:
     name: Check Servers
@@ -174,4 +199,4 @@ jobs:
       - name: Fetch shared files
         uses: melodic-software/ci-workflows/.github/actions/download-shared-files@main
       - name: Build and test the servers
-        run: node tools/repository-checks/commands/check.ts --skip-self-tests --only servers
+        run: node tools/repository-linter/commands/check.ts --skip-self-tests --only servers

@@ -44,7 +44,8 @@ jobs:
               "scope-job": "detect-changes",
               "scope-outputs": ${{ needs.ci.outputs.results || '{}' }},
               "scope-map": {
-                "check-capabilities": "code",
+                "check-edge": "code",
+                "check-modules": "code",
                 "check-servers": "servers"
               }
             }

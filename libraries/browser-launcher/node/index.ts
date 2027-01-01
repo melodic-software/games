@@ -1,5 +1,5 @@
 export type { BrowserAdapter } from "./browser-adapter.ts";
-export { browserNamed, browserNames } from "./browsers.ts";
+export { browserForThisComputer, browserNamed, browserNames } from "./browsers.ts";
 export {
   type HeadedBrowser,
   joinHeadedBrowser,

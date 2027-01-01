@@ -1,4 +1,9 @@
-import { type ChildProcessWithoutNullStreams, execFileSync, spawn } from "node:child_process";
+import {
+  type ChildProcessWithoutNullStreams,
+  execFileSync,
+  spawn,
+  spawnSync,
+} from "node:child_process";
 import { once } from "node:events";
 import { copyFileSync, existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
@@ -13,8 +18,10 @@ import { blockedBySandbox, Failure, missingHere } from "../../command-error.ts";
 
 const askedEveryMilliseconds = 50;
 const secondMilliseconds = 1000;
+const findLimitMilliseconds = 20_000;
 const relayScript = "relay.ps1";
-const scriptsOfAll = [relayScript, "find-program.ps1", "restore-shortcuts.ps1", "end-of-run.ps1"];
+const findScript = "find-program.ps1";
+const scriptsOfAll = [relayScript, findScript, "restore-shortcuts.ps1", "end-of-run.ps1"];
 
 export const convertPath = (direction: "-u" | "-w", file: string): string =>
   process.platform === "win32"
@@ -63,6 +70,24 @@ export function findWindows(): Windows {
     return { powershell, home, temporaryFolder: convertPath("-u", temporary), localFolder };
   } catch (error) {
     throw blockedBySandbox("Windows programs cannot run from this shell", (error as Error).message);
+  }
+}
+
+export function whyNotInstalled(brand: string, file: string): string | undefined {
+  try {
+    const { powershell, home } = findWindows();
+    const script = readFileSync(join(import.meta.dirname, findScript), "utf8");
+    const { stdout, stderr, error } = spawnSync(
+      powershell,
+      ["-NoProfile", "-Command", `${script}\nFind-Program '${file}' '${brand}'`],
+      { cwd: home, encoding: "utf8", timeout: findLimitMilliseconds },
+    );
+    if (error) {
+      throw error;
+    }
+    return stdout.trim() ? undefined : stderr.trim() || `${brand} was not found on Windows.`;
+  } catch (error) {
+    return (error as Error).message;
   }
 }
 

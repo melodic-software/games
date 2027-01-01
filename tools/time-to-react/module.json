@@ -1,5 +1,5 @@
 {
-  "$schema": "../repository-checks/schemas/module.schema.json",
+  "$schema": "../repository-linter/schemas/module.schema.json",
   "summary": "Check that a danger shows early enough for a person to answer it",
   "useWhen": [
     "A game or another simulation shows a danger that a person must answer in time",

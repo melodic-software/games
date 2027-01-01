@@ -38,6 +38,7 @@ export interface BrowserAdapter {
   readonly open: (cleanUp: AsyncDisposableStack) => Promise<Browser>;
   /** Null when the browser draws in software, or when it cannot be known. */
   readonly findGraphicsCard: (browser: Browser) => Promise<string | null>;
+  readonly whyNotHere?: () => string | undefined;
   /** The memory that these processes of the browser have for themselves alone. Left out where nobody can say. */
   readonly readProcessMegabytes?: (processes: readonly number[]) => Promise<number>;
   /** Only a browser of Windows has it, and only where a person sees the windows of Windows. */
