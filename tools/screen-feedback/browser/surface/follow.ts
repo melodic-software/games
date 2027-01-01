@@ -12,17 +12,9 @@ export function follow(moved: () => void): {
   };
   const sizes = new ResizeObserver(soon);
   const changes = new MutationObserver(soon);
-  changes.observe(document, {
-    subtree: true,
-    childList: true,
-    attributes: true,
-  });
+  changes.observe(document, { subtree: true, childList: true, attributes: true });
   for (const type of ["scroll", "resize", "transitionend", "animationend", "load"]) {
-    addEventListener(type, soon, {
-      capture: true,
-      passive: true,
-      signal: over.signal,
-    });
+    addEventListener(type, soon, { capture: true, passive: true, signal: over.signal });
   }
   let watched: ReadonlySet<Element> = new Set();
   return {

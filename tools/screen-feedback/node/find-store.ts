@@ -55,10 +55,7 @@ export function makeStore({ folder }: Store, callerFolder: string): void {
   }
 }
 
-export function knownStores(): {
-  readonly store: Store;
-  readonly about: string;
-}[] {
+export function knownStores(): { readonly store: Store; readonly about: string }[] {
   if (!existsSync(allStores())) {
     return [];
   }

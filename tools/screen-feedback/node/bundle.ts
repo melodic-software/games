@@ -15,12 +15,7 @@ const settingsFor = (entry: string, names: Names): InlineConfig & { build: objec
   build: {
     write: false,
     target: "esnext",
-    lib: {
-      entry: join(browserFolder, entry),
-      formats: ["iife"],
-      name: "tool",
-      fileName: "tool",
-    },
+    lib: { entry: join(browserFolder, entry), formats: ["iife"], name: "tool", fileName: "tool" },
   },
 });
 

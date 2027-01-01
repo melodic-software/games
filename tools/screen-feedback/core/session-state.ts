@@ -13,10 +13,7 @@ export function shownAfter(
     case "dropped":
       return { ...shown, unsent: without(push.id) };
     case "numbered":
-      return {
-        ...shown,
-        numberedComments: [...shown.numberedComments, push.comment],
-      };
+      return { ...shown, numberedComments: [...shown.numberedComments, push.comment] };
     case "presence":
       return { ...shown, presence: push.presence };
     case "editor":

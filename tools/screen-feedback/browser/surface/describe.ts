@@ -24,9 +24,7 @@ export function describe(element: Element, point: Point): Omit<Target, "state"> 
   const place: Selector = {
     type: "CssSelector",
     value: selectorOf(element),
-    ...(isOnlySurface(element, quote !== undefined) && {
-      refinedBy: pointIn(element, point),
-    }),
+    ...(isOnlySurface(element, quote !== undefined) && { refinedBy: pointIn(element, point) }),
   };
   return {
     type: "SpecificResource",
@@ -94,11 +92,7 @@ function quoteFrom(element: Element) {
 }
 
 function readPage() {
-  const nodes: {
-    readonly node: Text;
-    readonly start: number;
-    readonly end: number;
-  }[] = [];
+  const nodes: { readonly node: Text; readonly start: number; readonly end: number }[] = [];
   let page = "";
   const isInline = (node: Text): boolean => {
     const parent = node.parentElement;

@@ -58,10 +58,7 @@ export function openHost(signal: AbortSignal, removed: () => void) {
     open(): void {
       raise();
       removals.observe(document, { subtree: true, childList: true });
-      addEventListener("toggle", (event) => isAbove(event) && raise(), {
-        capture: true,
-        signal,
-      });
+      addEventListener("toggle", (event) => isAbove(event) && raise(), { capture: true, signal });
       addEventListener("fullscreenchange", raise, { capture: true, signal });
     },
     loadLetters: () => loadLetters(({ href }) => bytesOf(href)),

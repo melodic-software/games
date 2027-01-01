@@ -8,7 +8,9 @@ import { waitingBatches } from "./query.ts";
 import { Refused } from "./refused.ts";
 import { newTab, whenEnded } from "./tab.ts";
 
-export async function openSession(storage: Storage): Promise<{
+export async function openSession(
+  storage: Storage,
+): Promise<{
   readonly openTab: (closed: AbortSignal) => PersonSession;
   readonly agent: AgentSession;
 }> {
@@ -165,11 +167,7 @@ export async function openSession(storage: Storage): Promise<{
       },
       acknowledge: (batch) =>
         inOrder(async () => {
-          await record({
-            type: "acknowledged",
-            batch,
-            at: timeAfter(state.latest),
-          });
+          await record({ type: "acknowledged", batch, at: timeAfter(state.latest) });
           agentWasHere();
         }),
       answer: ([first, ...rest]) =>

@@ -12,11 +12,7 @@ export const write: PanelSlice = (desk) => {
     hint: word("write.hint"),
     takes: isAboutPage,
     start: () =>
-      newComment({
-        type: "SpecificResource",
-        id: newIdAlsoOnPlainHttp(),
-        source: addressHere(),
-      }),
+      newComment({ type: "SpecificResource", id: newIdAlsoOnPlainHttp(), source: addressHere() }),
   });
   box.field.addEventListener("blur", () => {
     const draft = drafts.now();

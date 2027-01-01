@@ -20,11 +20,8 @@ export function markLayer(): {
   stop(): void;
 } {
   const node = make("div", { class: "marks", "aria-hidden": "true" });
-  let drawn: {
-    readonly mark: Mark;
-    readonly outline: HTMLElement;
-    readonly pin?: HTMLElement;
-  }[] = [];
+  let drawn: { readonly mark: Mark; readonly outline: HTMLElement; readonly pin?: HTMLElement }[] =
+    [];
   let shown = "";
   const following = follow(place);
 

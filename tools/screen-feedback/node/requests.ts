@@ -11,12 +11,7 @@ export type Request =
   | { readonly word: "comments"; readonly number?: number }
   | { readonly word: "close" };
 
-export const exitCodes = {
-  done: 0,
-  refused: 1,
-  wrongRequest: 2,
-  missingHere: 3,
-} as const;
+export const exitCodes = { done: 0, refused: 1, wrongRequest: 2, missingHere: 3 } as const;
 
 export interface Response {
   readonly exitCode: number;

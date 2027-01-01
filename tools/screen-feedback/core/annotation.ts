@@ -72,9 +72,5 @@ export function newAnswer(given: NewAnswer, created: string): Answer {
   };
   return given.status === "question" || given.status === "declined"
     ? { ...start, "sf:status": given.status, body: [saying(given.words)] }
-    : {
-        ...start,
-        "sf:status": given.status,
-        body: given.words ? [saying(given.words)] : [],
-      };
+    : { ...start, "sf:status": given.status, body: given.words ? [saying(given.words)] : [] };
 }

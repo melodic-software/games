@@ -98,9 +98,9 @@ export async function boxOnPage(part: Part, { frame, box, windowWidth }: InFrame
     width: box.width * scale,
     height: box.height * scale,
   };
-  const { cssLayoutViewport } = await protocol.send<{
-    cssLayoutViewport: { clientWidth: number };
-  }>("Page.getLayoutMetrics");
+  const { cssLayoutViewport } = await protocol.send<{ cssLayoutViewport: { clientWidth: number } }>(
+    "Page.getLayoutMetrics",
+  );
   return boxOnPage(holder, {
     frame: holder.root.id,
     box: moved,

@@ -27,11 +27,7 @@ export type Outcome =
     };
 export type ToDocument =
   | { readonly type: "push"; readonly push: Push }
-  | {
-      readonly type: "outcome";
-      readonly request: number;
-      readonly outcome: Outcome;
-    }
+  | { readonly type: "outcome"; readonly request: number; readonly outcome: Outcome }
   | { readonly type: "frame"; readonly scope: FramesAround };
 
 export interface Names {

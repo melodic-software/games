@@ -15,10 +15,7 @@ export function resolve({
   }
   const box = element.getBoundingClientRect();
   const { refinedBy } = place;
-  return {
-    element,
-    box: refinedBy?.type === "SvgSelector" ? pointIn(box, refinedBy.value) : box,
-  };
+  return { element, box: refinedBy?.type === "SvgSelector" ? pointIn(box, refinedBy.value) : box };
 }
 
 function pointIn(box: DOMRect, svg: string): DOMRect {

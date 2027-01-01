@@ -17,10 +17,7 @@ interface Row {
 }
 
 export const thread: PanelSlice = ({ openThread }) => {
-  const list = make("ul", {
-    class: "threads",
-    "aria-label": word("thread.list"),
-  });
+  const list = make("ul", { class: "threads", "aria-label": word("thread.list") });
   const news = make("p", { class: "unseen", role: "status" });
   const node = make("div", { class: "thread-list" }, list, news);
   let shown = "";

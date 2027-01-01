@@ -3,10 +3,7 @@ import { make, say } from "@melodic-software/design-system";
 import type { PanelSlice } from "../../slice.ts";
 import { word } from "../../strings.ts";
 
-const clock = new Intl.DateTimeFormat(undefined, {
-  hour: "2-digit",
-  minute: "2-digit",
-});
+const clock = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
 
 export const presence: PanelSlice = () => {
   const node = make("p", { class: "presence", role: "status" });
@@ -20,12 +17,7 @@ export const presence: PanelSlice = () => {
       } else if (now.isListening) {
         say(node, word("presence.listening"));
       } else if (now.lastHeard) {
-        say(
-          node,
-          word("presence.last", {
-            time: clock.format(new Date(now.lastHeard)),
-          }),
-        );
+        say(node, word("presence.last", { time: clock.format(new Date(now.lastHeard)) }));
       } else {
         say(node, word("presence.never"));
       }

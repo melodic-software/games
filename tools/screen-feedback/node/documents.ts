@@ -104,10 +104,7 @@ export async function putToolInto(
       await done;
     } catch (error) {
       if (error instanceof Refused) {
-        outcome = {
-          isDone: false,
-          refused: { reason: error.reason, about: error.about },
-        };
+        outcome = { isDone: false, refused: { reason: error.reason, about: error.about } };
       } else {
         outcome = { isDone: false };
         process.stderr.write(`${String(error)}\n`);
@@ -191,10 +188,7 @@ export async function putToolInto(
     await Promise.all([
       protocol.send("Runtime.enable"),
       protocol.send("Page.enable"),
-      protocol.send("Runtime.addBinding", {
-        name: names.ask,
-        executionContextName: nameOfWorld,
-      }),
+      protocol.send("Runtime.addBinding", { name: names.ask, executionContextName: nameOfWorld }),
       protocol.send("Page.addScriptToEvaluateOnNewDocument", {
         source: scripts.world,
         runImmediately: true,

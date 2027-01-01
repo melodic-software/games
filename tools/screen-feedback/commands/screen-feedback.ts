@@ -137,11 +137,7 @@ async function requestOf(words: readonly string[], options: Options): Promise<Re
       if (!first) {
         throw new WrongRequest("Say which page: open http://localhost:5173");
       }
-      return {
-        word,
-        address: addressOf(first),
-        ...(options.join && { join: options.join }),
-      };
+      return { word, address: addressOf(first), ...(options.join && { join: options.join }) };
     case "listen":
       only(0);
       return options.for === undefined
@@ -198,10 +194,7 @@ async function run(store: Store, request: Request): Promise<Response> {
   const elsewhere = await openSessions();
   return {
     exitCode: exitCodes.refused,
-    answer: {
-      refused: "No session is open here. Open a page first.",
-      openElsewhere: elsewhere,
-    },
+    answer: { refused: "No session is open here. Open a page first.", openElsewhere: elsewhere },
   };
 }
 

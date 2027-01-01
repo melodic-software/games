@@ -42,10 +42,7 @@ test("a session that was killed at any step goes on with the next open", inBrows
     const page = await open("/page");
     const { answer: again } = await run(["open", page.url()]);
     assert.equal(again.browser, "The browser that was joined");
-    return {
-      person: await personAt(page),
-      unfinished: again.unfinished,
-    };
+    return { person: await personAt(page), unfinished: again.unfinished };
   };
   const first = await personAt(await open("/page"));
   await say(first, "Not sent yet");

@@ -76,9 +76,7 @@ export function sessionOverDriver(
   return {
     open(hear, signal) {
       listeners.add(hear);
-      signal.addEventListener("abort", () => listeners.delete(hear), {
-        once: true,
-      });
+      signal.addEventListener("abort", () => listeners.delete(hear), { once: true });
       const use = ({ target }: Event): void => {
         if (target === globalThis) {
           say({ type: "used" });

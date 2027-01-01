@@ -66,10 +66,7 @@ export type Heard =
   | { readonly type: "stopped" };
 export interface AgentSession {
   read(): Promise<
-    Omit<Stored, "unsent"> & {
-      readonly unsentCount: number;
-      readonly isEditorOpen: boolean;
-    }
+    Omit<Stored, "unsent"> & { readonly unsentCount: number; readonly isEditorOpen: boolean }
   >;
   listen(signal: AbortSignal): Promise<Heard>;
   acknowledge(batch: string): Promise<void>;
