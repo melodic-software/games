@@ -26,7 +26,7 @@ const classes: readonly (readonly [Slice, string])[] = [
   [callouts, ".callout"],
 ];
 
-suite("parts", inBrowser, () => {
+suite("parts", { skip: inBrowser.skip }, () => {
   const cleanUp = new AsyncDisposableStack();
   let loop: Loop;
   before(async () => {
