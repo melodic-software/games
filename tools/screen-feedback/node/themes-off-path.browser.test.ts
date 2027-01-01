@@ -235,6 +235,13 @@ test(
     });
     assert.equal(chosen?.length, 1);
     assert.equal(others?.includes(chosen?.[0] ?? ""), false);
+    const [ofName, ofKey] = await person.look((root) =>
+      [".theme-name", ".quiet"].map((part) => {
+        const box = root.querySelector(`.theme-card ${part}`)?.getBoundingClientRect();
+        return [Math.round(box?.top ?? 0), Math.round(box?.bottom ?? 0)];
+      }),
+    );
+    assert.deepEqual(ofKey, ofName, "the key stands in the row of the name");
     await person.pressByKeyboard("Edit look");
     const { ground, samples, swatch } = await person.look((root) => {
       const grounds = (selector: string): string[] =>
