@@ -563,6 +563,7 @@ test("the service gets what the page and the browser say about themselves", asyn
       "Scrolled: 0, 300",
       "State: Step 2 of 3",
       "Browser: Browser 1, Linux, en, dark, reduced motion, Card 2",
+      "The data of its state go along as pageState.",
     ].join("\n"),
   );
 });

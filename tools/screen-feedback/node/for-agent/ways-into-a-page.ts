@@ -33,7 +33,9 @@ export const waysIntoPage = `How the tool gets into a page:
       a status of 200 to 299 accepts it; 400, 413 or 422 refuses it, and everything else is tried again.
       "pageState" leads back to the moment of the comment: open the page at "pagePath" and run
         globalThis.screenFeedback.state.restore(pageState)
-      A service that refuses "pageState" gets the comment without it. Of a page that is left, large
+      A service that keeps it says so in its answer: {"pageState":true}. Without that the console shows
+      one error, and the comments after it come without the data and say so. A service that refuses
+      "pageState" gets the comment without it. Of a page that is left, large
       parts follow: pictures in an entry with "-pictures" after the "id", the state with "-state".
       data-replies="/v1/replies" is the address of an event stream (EventSource, with cookies) that
       brings the replies to the person. Each message is one reply, and "to" is the "id" of the comment:

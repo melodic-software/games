@@ -43,14 +43,29 @@ interface Entry {
   readonly attachments?: Attached["attachments"];
   readonly pageState?: unknown;
 }
+interface More extends Pick<Entry, "attachments"> {
+  readonly notes: readonly string[];
+}
 
 export function intake(given: Intake, { attach, parted }: Pictures): Delivery {
   const { endpoint, repository } = given;
   const target = given.kind === "issue" && { targetNumber: given.issueNumber };
   let bytesOnTheWay = 0;
+  let keepsState = true;
 
   const bodyOf = (entry: Entry): string => JSON.stringify({ repository, ...target, ...entry });
   const fits = (body: string): boolean => bytesOnTheWay + sizeOf(body) <= mostBytesToOutlive;
+
+  function noticeState(answer: { readonly pageState?: unknown } | null): void {
+    if (keepsState && answer?.pageState !== true) {
+      keepsState = false;
+      reportError(
+        new Error(
+          `${endpoint} took a comment and did not answer "pageState": true, so the data of the state are lost there.`,
+        ),
+      );
+    }
+  }
 
   async function postOnce(entry: Entry, signal: AbortSignal): Promise<Arrival> {
     const body = bodyOf(entry);
@@ -67,7 +82,12 @@ export function intake(given: Intake, { attach, parted }: Pictures): Delivery {
         redirect: "manual",
         signal,
       });
-      return await arrivalOf(response);
+      const answer = response.clone();
+      const arrival = await arrivalOf(response);
+      if (arrival.status === "accepted" && entry.pageState !== undefined) {
+        noticeState(await answer.json());
+      }
+      return arrival;
     } catch {
       return { status: "unknown" };
     } finally {
@@ -75,16 +95,22 @@ export function intake(given: Intake, { attach, parted }: Pictures): Delivery {
     }
   }
 
-  async function post(entry: Entry, signal: AbortSignal): Promise<Arrival> {
-    const arrival = await postOnce(entry, signal);
-    const { pageState, ...others } = entry;
-    return arrival.status === "refused" && pageState !== undefined
-      ? postOnce({ ...others, message: `${others.message}\n${stateIsMissing}` }, signal)
+  async function post(one: Waiting, more: More, signal: AbortSignal): Promise<Arrival> {
+    const { notes, ...others } = more;
+    const state = stateIn(one);
+    if (!("pageState" in state)) {
+      return postOnce({ ...wordsIn(one, notes), ...others }, signal);
+    }
+    const arrival: Arrival = keepsState
+      ? await postOnce({ ...wordsIn(one, [...notes, stateIsHere]), ...others, ...state }, signal)
+      : { status: "refused" };
+    return arrival.status === "refused"
+      ? postOnce({ ...wordsIn(one, [...notes, stateIsMissing]), ...others }, signal)
       : arrival;
   }
 
   async function sendText(one: Waiting, leftOut: number, signal: AbortSignal): Promise<Arrival> {
-    const arrival = await post(textIn(one, missing(leftOut)), signal);
+    const arrival = await post(one, { notes: missing(leftOut) }, signal);
     return arrival.status === "accepted" ? { ...arrival, hasLeftOut: leftOut > 0 } : arrival;
   }
   async function sendWhole(one: Waiting, signal: AbortSignal): Promise<Arrival> {
@@ -92,7 +118,7 @@ export function intake(given: Intake, { attach, parted }: Pictures): Delivery {
     const { attachments, leftOut: tooMany } = await attach(item);
     const leftOut = tooMany + lostPicturesIn(item);
     if (attachments.length > 0) {
-      const arrival = await post({ ...textIn(one, missing(leftOut)), attachments }, signal);
+      const arrival = await post(one, { notes: missing(leftOut), attachments }, signal);
       if (arrival.status !== "refused") {
         return arrival.status === "accepted" ? { ...arrival, hasLeftOut: leftOut > 0 } : arrival;
       }
@@ -100,7 +126,10 @@ export function intake(given: Intake, { attach, parted }: Pictures): Delivery {
     return sendText(one, attachments.length + leftOut, signal);
   }
   async function sendParted(one: Waiting, signal: AbortSignal): Promise<Arrival> {
-    const text = await post(wordsIn(one, whatFollows(one)), signal);
+    const isStateLater = keepsState && !isSmall(one);
+    const text = isStateLater
+      ? await postOnce(wordsIn(one, [...picturesLater(one), stateFollows]), signal)
+      : await post(one, { notes: picturesLater(one) }, signal);
     if (text.status !== "accepted") {
       return text;
     }
@@ -109,14 +138,14 @@ export function intake(given: Intake, { attach, parted }: Pictures): Delivery {
     const leftOut = tooMany + lostPicturesIn(item);
     const said = [`Pictures for ${nameOf(item)}`, ...missing(leftOut)];
     const entry = { id: `${idOf(one)}-pictures`, message: said.join("\n"), attachments };
-    const screenshots = attachments.length > 0 ? await post(entry, signal) : text;
+    const screenshots = attachments.length > 0 ? await postOnce(entry, signal) : text;
     const state = {
       ...stateIn(one),
       id: `${idOf(one)}-state`,
-      message: `State for ${nameOf(item)}`,
+      message: [`State for ${nameOf(item)}`, stateIsHere].join("\n"),
     };
     const last =
-      isSettled(screenshots) && "pageState" in state ? await postOnce(state, signal) : screenshots;
+      isSettled(screenshots) && isStateLater ? await postOnce(state, signal) : screenshots;
     if (!isSettled(last)) {
       return last;
     }
@@ -124,13 +153,16 @@ export function intake(given: Intake, { attach, parted }: Pictures): Delivery {
     return { status: "accepted", hasLeftOut: leftOut > 0 || screenshots.status === "refused" };
   }
 
+  const isSmall = (one: Waiting): boolean =>
+    !("pageState" in stateIn(one)) || sizeOf(bodyOf(firstPart(one))) <= mostBytesToOutlive;
+
   return {
-    outlivesPage: (one) => fits(bodyOf(wordsIn(one, whatFollows(one)))),
+    outlivesPage: (one) => fits(bodyOf(isSmall(one) ? firstPart(one) : wordsIn(one))),
     async send(one, isLeaving) {
       const signal = AbortSignal.timeout(patienceMilliseconds);
       const { item } = one;
       const hasPictures = picturesOf(item).length > 0;
-      if (isLeaving && (hasPictures || !fits(bodyOf(textIn(one))))) {
+      if (isLeaving && (hasPictures || !isSmall(one))) {
         parted.add(one.id);
       }
       if (parted.has(one.id)) {
@@ -142,6 +174,7 @@ export function intake(given: Intake, { attach, parted }: Pictures): Delivery {
 }
 
 const picturesFollow = "Its pictures follow in an entry of their own.";
+const stateIsHere = "The data of its state go along as pageState.";
 const stateFollows = "The data of its state follow in an entry of their own.";
 const stateIsMissing = "The data of its state are missing here.";
 const isSettled = ({ status }: Arrival): boolean => status === "accepted" || status === "refused";
@@ -152,18 +185,16 @@ const wordsIn = (one: Waiting, notes: readonly string[] = []): Entry => ({
   id: idOf(one),
   ...tell(one, notes),
 });
-const textIn = (one: Waiting, notes?: readonly string[]): Entry => ({
-  ...wordsIn(one, notes),
-  ...stateIn(one),
-});
 function stateIn({ item }: Waiting): Pick<Entry, "pageState"> {
   const { pageState } = hasBody(item) ? detailsOf(item) : {};
   return pageState ? { pageState: JSON.parse(pageState.now) } : {};
 }
-const whatFollows = (one: Waiting): readonly string[] => [
-  ...(picturesOf(one.item).length > 0 ? [picturesFollow] : missing(lostPicturesIn(one.item))),
-  ...("pageState" in stateIn(one) ? [stateFollows] : []),
-];
+const picturesLater = ({ item }: Waiting): readonly string[] =>
+  picturesOf(item).length > 0 ? [picturesFollow] : missing(lostPicturesIn(item));
+const firstPart = (one: Waiting): Entry => ({
+  ...wordsIn(one, [...picturesLater(one), stateIsHere]),
+  ...stateIn(one),
+});
 
 async function arrivalOf(response: Response): Promise<Arrival> {
   const { status, headers, type } = response;
