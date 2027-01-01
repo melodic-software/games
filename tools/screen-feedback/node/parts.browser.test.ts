@@ -12,6 +12,7 @@ import { onceFrom } from "./fixtures/build-once.ts";
 import { type Loop, openLoop } from "./fixtures/loop.ts";
 import { personAt } from "./fixtures/person.ts";
 import { inBrowser } from "./fixtures/stage.ts";
+import { valueAtLast } from "./fixtures/value-at-last.ts";
 import { byMouse, nowhere } from "./fixtures/ways.ts";
 
 const classes: readonly (readonly [Slice, string])[] = [
@@ -56,12 +57,12 @@ suite("parts", inBrowser, () => {
         assert.equal(batch.comments[0].text, "Too narrow");
         await loop.ask({ word: "ack", batch: batch.id });
         const { comment, number } = batch.comments[0];
-        const reply = { comment, status: "done", text: "Made it wider" } as const;
+        const reply = { comment, status: "in-progress", text: "Measuring" } as const;
         await loop.ask({ word: "reply", replies: [reply] });
         await person.shows([String(number)]);
         const pin = await person.pinAt(String(number));
         await page.mouse.click(pin.x, pin.y);
-        await person.sees("Made it wider");
+        await person.sees("Measuring");
 
         const worn = await person.look((root) =>
           root.adoptedStyleSheets.flatMap(({ cssRules }) =>
@@ -72,6 +73,8 @@ suite("parts", inBrowser, () => {
           assert.equal(worn.includes(selector), gone !== slice, selector);
         }
         await loop.ask({ word: "clear" });
+        const isWriting = async () => (await loop.ask({ word: "comments" })).isEditorOpen;
+        assert.equal(await valueAtLast(isWriting, false), false);
       },
     );
   }
