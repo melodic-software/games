@@ -16,11 +16,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [f4e5a3d080c498209ea9f88d6e50d7db9d6a5d88]
-        part: [arrows]
-        include:
-          - target: ece1b12e532d12d439c8775232e97e010323a997
-            part: arrows
+        target: [0689ce3e927e21691166e719685459bc9663eac5, ece1b12e532d12d439c8775232e97e010323a997]
+        part: [arrows, phone]
     steps:
       - name: Check out the version that is tested
         uses: actions/checkout@v7

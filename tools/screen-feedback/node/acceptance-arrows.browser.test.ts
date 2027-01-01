@@ -23,6 +23,10 @@ const ways: Readonly<Record<string, readonly [End, End]>> = {
   "inside one cell, downwards": [cell(5, 1, 0.1, 0.2), cell(5, 1, 0.9, 0.8)],
   "to another cell of the row": [cell(5, 1), cell(5, 2)],
   "two rows down": [cell(4, 1), cell(6, 2)],
+  "to the lower edge of a cell": [cell(5, 1, 0.1), cell(5, 1, 0.9, 0.995)],
+  "to just above the lower edge": [cell(5, 1, 0.1), cell(5, 1, 0.9, 0.93)],
+  "to the upper edge of a cell": [cell(5, 1, 0.1), cell(5, 1, 0.9, 0.005)],
+  "from the lower edge of a cell": [cell(5, 1, 0.1, 0.995), cell(5, 1, 0.9)],
   "inside the title": [
     { selector: "#title", across: 0.05, down: 0.5 },
     { selector: "#title", across: 0.3, down: 0.5 },
