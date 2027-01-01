@@ -1,20 +1,12 @@
 import type { Mark } from "../../core/compose.ts";
-import type { Target } from "../../core/generated/feedback-log.ts";
-import { coveredParts } from "../../core/own-targets.ts";
+import { objectNamed } from "../../core/selectors.ts";
 import type { Point } from "../../core/shapes.ts";
 import type { DrawnObjects } from "../adapter.ts";
 
-const draws = (element: Element): boolean => element.matches("canvas");
-
 export const thingDrawnAt = (things: DrawnObjects, element: Element, point: Point) =>
-  draws(element) ? things.hitTest(point) : undefined;
+  element.matches("canvas") ? things.hitTest(point) : undefined;
 
 export const withThing = (mark: Mark, { name }: { readonly name: string }): Mark => ({
   ...mark,
-  target: { ...mark.target, "sf:covers": [name] },
+  target: { ...mark.target, "sf:covers": [objectNamed(name)] },
 });
-
-export const nameOfThingOn = (
-  element: Element,
-  marked: Pick<Target, "sf:covers">,
-): string | undefined => (draws(element) ? coveredParts(marked)[0] : undefined);

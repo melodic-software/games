@@ -4,7 +4,7 @@ import { originOf } from "../core/compose.ts";
 import type { Comment, Target } from "../core/generated/feedback-log.ts";
 import type { State } from "../core/log.ts";
 import { calloutsIn, ownKindOf } from "../core/own-targets.ts";
-import { readSelectors, type Selectors, thingsOf } from "../core/selectors.ts";
+import { coveredBy, readSelectors, type Selectors, thingsOf } from "../core/selectors.ts";
 import { word } from "./strings.ts";
 
 const mostLetters = 40;
@@ -46,8 +46,11 @@ export function nameOfMark(comment: Comment): string {
   const own = ownKindOf(target);
   const { quote, shape } = readSelectors(target.selector);
   const said = own === "callout" ? quote?.exact.split("\n", 1)[0] : undefined;
-  const thing = shortened(said ?? things.map(nameIn).join(", "));
-  const isWhole = things.length > 1 || (shape !== undefined && isAround(shape));
+  const { objects } = coveredBy(target);
+  const names = objects.length > 0 ? objects : things.map(nameIn);
+  const thing = shortened(said ?? names.join(", "));
+  const isAroundIt = things.length > 1 || (shape !== undefined && isAround(shape));
+  const isWhole = isAroundIt || objects.length > 0;
   const drawn = isWhole ? undefined : shape?.kind;
   const kind = originOf(comment, target) ? "arrow" : (own ?? drawn);
   const name = kind ? word(`about.${kind}`, { name: thing }) : thing;

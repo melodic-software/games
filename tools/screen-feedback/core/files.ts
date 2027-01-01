@@ -51,15 +51,10 @@ export function picturesOf(item: AnyItem): { readonly id: string; readonly forma
   });
   return [...attachmentsOf(item).filter(({ type }) => type === "Image"), ...taken];
 }
+export const screenshotsOf = (item: AnyItem): string[] =>
+  snapshotsOf(item).flatMap((snapshot) => pictures.flatMap((name) => snapshot[name] ?? []));
 export const filesOf = (item: AnyItem): string[] =>
-  isResponse(item)
-    ? []
-    : [
-        ...attachmentsOf(item).map(({ id }) => id),
-        ...snapshotsOf(item).flatMap((snapshot) =>
-          pictures.flatMap((name) => snapshot[name] ?? []),
-        ),
-      ];
+  isResponse(item) ? [] : [...attachmentsOf(item).map(({ id }) => id), ...screenshotsOf(item)];
 
 export async function wholeOf(
   content: AsyncIterable<Uint8Array>,
