@@ -152,7 +152,7 @@ suite("controls", inBrowser, () => {
       const notShown = controls.map(({ name }) => name).filter((name) => !shown.has(name));
       assert.deepEqual(
         notShown.filter((name) => name !== "rectangle" && name !== "ellipse"),
-        ["callouts"],
+        ["callouts", "themes"],
       );
       const hasCallout = () => person.look((root) => root.querySelector(".callout") !== null);
       assert.equal(await valueAtLast(hasCallout, true), true);
@@ -177,6 +177,7 @@ suite("controls", inBrowser, () => {
       assert.equal(comments[0].comment, id);
 
       await person.press("Settings");
+      await person.seesNoKey("Themes");
       await person.press("Controls");
       await person.press("Reset all");
       await isSeen("point", true);

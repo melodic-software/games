@@ -73,6 +73,7 @@ test(
       );
     assert.notEqual(await scrolledDown(), 0);
     await person.press("Settings");
+    await person.press("Settings");
     assert.equal(await scrolledDown(), 0);
     const startsOfActs = await person.look((root) => {
       const acts = [...root.querySelectorAll(".settings-acts > *")];
