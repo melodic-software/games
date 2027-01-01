@@ -68,6 +68,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
   let drawnRequest: string | undefined;
   let listed = "";
   let trouble = "";
+  let isEarlierTold = true;
   const ended = endedRequests(desk);
   const onPage = valuesOnPage();
 
@@ -169,8 +170,12 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     return asked && step && { step, answers: asked.kept.now() };
   };
 
-  function change(answers: Answers): void {
+  function goQuiet(): void {
     trouble = "";
+    isEarlierTold = true;
+  }
+  function change(answers: Answers): void {
+    goQuiet();
     asked?.kept.change(answers);
     refresh();
   }
@@ -235,7 +240,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
   const moveTo = (step: number): void => {
     if (asked) {
       Object.assign(asked, { at: step, isBefore: false, isOpen: false });
-      trouble = "";
+      goQuiet();
       draw();
     }
   };
@@ -420,10 +425,12 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     refresh();
   }
 
+  const aboutEarlier = (): string => (view && !isEarlierTold ? ended.waitingIn(view) : "");
   function messageNow(goesOut: string): string {
     const now = here();
-    if (trouble || phaseNow() !== "step" || !now || !shownStep) {
-      return trouble;
+    const urgent = trouble || aboutEarlier();
+    if (urgent || phaseNow() !== "step" || !now || !shownStep) {
+      return urgent;
     }
     const missing = missingNow();
     if (missing) {
@@ -553,7 +560,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     });
     kept.follow(now.answers, stored);
     asked = begin(now, kept);
-    trouble = now.isFinished ? "" : ended.waitingIn(next);
+    isEarlierTold = now.isFinished;
     offerCommentKinds(asked.request.commentKinds);
     if (!now.isFinished) {
       say(news, `${word("request.window")}: ${asked.request.title}`);
