@@ -18,10 +18,42 @@ import {
   toRunSummary,
 } from "@melodic-software/github-cli";
 
-import { MAX_COUNTED_RUNS } from "./config.ts";
+import { MAX_COMPARED_FILES, MAX_COMPARED_PULL_REQUESTS, MAX_COUNTED_RUNS } from "./config.ts";
 import { CloudAgentError } from "./errors.ts";
-import type { GitHubPort } from "./port-types.ts";
+import type { ApiBudget, GitHubPort, OpenPullRequest } from "./port-types.ts";
 import { REPOSITORY_VISIBILITY } from "./repository-facts.ts";
+
+const OPEN_PULL_REQUESTS_QUERY = `query($owner:String!,$name:String!){rateLimit{cost} repository(owner:$owner,name:$name){pullRequests(states:OPEN,first:${MAX_COMPARED_PULL_REQUESTS},orderBy:{field:UPDATED_AT,direction:DESC}){totalCount nodes{number title isDraft files(first:${MAX_COMPARED_FILES}){pageInfo{hasNextPage} nodes{path}}}}}}`;
+
+interface PullRequestNode {
+  readonly number: number;
+  readonly title: string;
+  readonly isDraft: boolean;
+  readonly files: {
+    readonly pageInfo: { readonly hasNextPage: boolean };
+    readonly nodes: readonly { readonly path: string }[];
+  } | null;
+}
+
+interface OpenPullRequestsAnswer {
+  readonly rateLimit?: { readonly cost?: number } | null;
+  readonly repository?: {
+    readonly pullRequests?: {
+      readonly totalCount: number;
+      readonly nodes: readonly PullRequestNode[];
+    };
+  } | null;
+}
+
+function toOpenPullRequest({ number, title, isDraft, files }: PullRequestNode): OpenPullRequest {
+  return {
+    number,
+    title,
+    isDraft,
+    files: files?.nodes.map(({ path }) => path) ?? [],
+    hasAllFiles: files?.pageInfo.hasNextPage === false,
+  };
+}
 
 async function resolveIssueNodeId(
   runner: GhRunner,
@@ -55,6 +87,20 @@ async function resolveIssueNodeId(
     );
   }
   return id;
+}
+
+function toApiBudget(remaining: number, resetSec: number): ApiBudget {
+  return { remaining, resetsAt: new Date(resetSec * MS_PER_SECOND).toISOString() };
+}
+
+function parseRateLimit(resource: unknown, name: string): ApiBudget {
+  const { remaining, reset } = (resource ?? {}) as Record<string, unknown>;
+  const remainingCalls = asNumber(remaining);
+  const resetSec = asNumber(reset);
+  if (remainingCalls === undefined || resetSec === undefined) {
+    throw new CloudAgentError("UPSTREAM_FAILED", `GitHub's answer has no ${name} rate limit.`);
+  }
+  return toApiBudget(remainingCalls, resetSec);
 }
 
 function isNotFoundFailure(error: unknown): boolean {
@@ -114,7 +160,16 @@ export function createGhGitHubPort(options: {
       if (remaining === undefined || resetSec === undefined) {
         throw new CloudAgentError("UPSTREAM_FAILED", "GitHub's answer has no rate limit headers.");
       }
-      return { remaining, resetsAt: new Date(resetSec * MS_PER_SECOND).toISOString() };
+      return toApiBudget(remaining, resetSec);
+    },
+
+    async getRateLimits() {
+      const doc = parseJsonObject(await runner.runGh(["api", "/rate_limit"]), "rate limits");
+      const resources = doc.resources as Record<string, unknown> | undefined;
+      return {
+        rest: parseRateLimit(resources?.core, "REST"),
+        graphql: parseRateLimit(resources?.graphql, "GraphQL"),
+      };
     },
 
     async listRecentRuns(request) {
@@ -145,6 +200,35 @@ export function createGhGitHubPort(options: {
         }
         throw error;
       }
+    },
+
+    async listOpenPullRequests(request) {
+      const { owner, name } = splitRepo(request.repository);
+      const out = await runner.runGh([
+        "api",
+        "graphql",
+        "-f",
+        `query=${OPEN_PULL_REQUESTS_QUERY}`,
+        "-f",
+        `owner=${owner}`,
+        "-f",
+        `name=${name}`,
+      ]);
+      const data = parseJsonObject(out, "open pull requests").data as
+        | OpenPullRequestsAnswer
+        | undefined;
+      const open = data?.repository?.pullRequests;
+      if (open === undefined) {
+        throw new CloudAgentError(
+          "UPSTREAM_FAILED",
+          "GitHub's answer has no list of open pull requests.",
+        );
+      }
+      return {
+        total: open.totalCount,
+        pullRequests: open.nodes.map(toOpenPullRequest),
+        graphqlPoints: asNumber(data?.rateLimit?.cost),
+      };
     },
 
     async dispatchWorkflow(request) {

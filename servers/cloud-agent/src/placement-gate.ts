@@ -26,7 +26,7 @@ import {
   type Reading,
   type Refusal,
 } from "./placement-policy.ts";
-import type { ApiBudget, GitHubPort, ListedRun } from "./port-types.ts";
+import type { ApiBudget, GitHubPort, ListedRun, RateLimits } from "./port-types.ts";
 import { type RepositoryFacts, readRepositoryFacts } from "./repository-facts.ts";
 import { createStartedRuns, type RunLocation } from "./started-runs.ts";
 
@@ -51,21 +51,31 @@ interface PlacementVerdict {
   readonly reasons: readonly Refusal[];
 }
 
+interface ActiveRunLimit {
+  readonly active: number | null;
+  readonly limit: number;
+  readonly startsLeft: number | null;
+}
+
+type ActiveRunLimits = Readonly<
+  Partial<Record<BoundedRunKind | "allRepositories", ActiveRunLimit>>
+>;
+
 export interface CloudTargetDescription extends Readonly<Record<BoundedRunKind, PlacementVerdict>> {
   readonly repository: string;
   readonly contextRepositoriesAllowed: boolean | null;
+  readonly activeRunLimits: ActiveRunLimits;
+  readonly rateLimits: RateLimits | null;
 }
 
-type AuthorizedBoundedRunSettings = BoundedRunSettings & {
-  readonly verifyMode?: AllowedVerifyMode | undefined;
-};
+interface AuthorizedBoundedRun {
+  readonly settings: BoundedRunSettings & { readonly verifyMode?: AllowedVerifyMode | undefined };
+  readonly activeRuns: number | undefined;
+}
 
 export interface PlacementGate {
   describe(repository: string): Promise<CloudTargetDescription>;
-  authorizeBoundedRun(
-    kind: BoundedRunKind,
-    target: RunTarget,
-  ): Promise<AuthorizedBoundedRunSettings>;
+  authorizeBoundedRun(kind: BoundedRunKind, target: RunTarget): Promise<AuthorizedBoundedRun>;
   /** Counts a started run against the run limit until GitHub lists it as completed. */
   recordBoundedRun(kind: BoundedRunKind, location: RunLocation, runId: number | undefined): void;
   authorizeOtherRun(target: RunTarget): Promise<void>;
@@ -124,6 +134,14 @@ function assertNoRefusals(
   if (reasons.length > 0) {
     throw createDenial(action, repository, reasons);
   }
+}
+
+function toActiveRunLimit(activeRuns: Reading<number | undefined>, limit: number): ActiveRunLimit {
+  const active = activeRuns.known ? activeRuns.value : undefined;
+  if (active === undefined) {
+    return { active: null, limit, startsLeft: null };
+  }
+  return { active, limit, startsLeft: Math.max(0, limit - active) };
 }
 
 function uniqueBoundedWorkflows(config: ResolvedCloudAgentConfig): readonly string[] {
@@ -194,14 +212,12 @@ function summarizeOrgActiveRuns(
     if (!reading.known) {
       return { orgActiveRuns: reading, orgActiveRunIds: [], orgActiveRunRefs: [] };
     }
-    if (reading.value === undefined) {
-      continue;
-    }
-    const activeListed = reading.value.filter((run) => !isRunCompleted(run));
+    const listed = reading.value ?? [];
+    const activeListed = listed.filter((run) => !isRunCompleted(run));
     if (activeListed.length >= MAX_COUNTED_RUNS) {
       truncated = true;
     }
-    const started = startedRuns.countUnfinished(location, reading.value);
+    const started = startedRuns.countUnfinished(location, listed);
     total += activeListed.length + started.unlisted;
     refs.push(...collectLocationActiveRefs(location.repository, activeListed, started.unlistedIds));
   }
@@ -227,7 +243,10 @@ export function createPlacementGate(options: {
   readonly config: ResolvedCloudAgentConfig;
   readonly allowDispatch: boolean;
   readonly allowDelete: boolean;
-  readonly github: Pick<GitHubPort, "getRepositoryMetadata" | "getApiBudget" | "listRecentRuns">;
+  readonly github: Pick<
+    GitHubPort,
+    "getRepositoryMetadata" | "getApiBudget" | "getRateLimits" | "listRecentRuns"
+  >;
   readonly exec: ExecPort;
   readonly log?: WarningPort | undefined;
   readonly clock?: Pick<ClockPort, "now"> | undefined;
@@ -376,12 +395,15 @@ export function createPlacementGate(options: {
     return { activeRuns: { known: true, value: count }, activeRunIds };
   }
 
-  async function findBoundedRunRefusals(
+  async function checkBoundedRun(
     kind: BoundedRunKind,
     settings: BoundedRunSettings | ReadonlyRunSettings,
     readings: ReturnType<typeof startReading>,
     usesContextRepositories: boolean,
-  ): Promise<readonly Refusal[]> {
+  ): Promise<{
+    readonly refusals: readonly Refusal[];
+    readonly activeRuns: Reading<number | undefined>;
+  }> {
     const { repository } = readings;
     const { workflow } = settings;
     const [apiBudget, facts, recentRuns, orgStatus] = await Promise.all([
@@ -416,12 +438,15 @@ export function createPlacementGate(options: {
     };
     switch (kind) {
       case "readonlyRun":
-        return findReadonlyRunRefusals({
-          ...request,
-          visibility: await readVisibility(repository, facts),
-        });
+        return {
+          refusals: findReadonlyRunRefusals({
+            ...request,
+            visibility: await readVisibility(repository, facts),
+          }),
+          activeRuns,
+        };
       case "draftPrRun":
-        return findDraftPrRunRefusals(request);
+        return { refusals: findDraftPrRunRefusals(request), activeRuns };
     }
   }
 
@@ -432,24 +457,41 @@ export function createPlacementGate(options: {
   return {
     async describe(repository) {
       const readings = startReading(repository);
-      const judge = async (kind: BoundedRunKind): Promise<PlacementVerdict> => {
+      const judge = async (
+        kind: BoundedRunKind,
+      ): Promise<{ readonly verdict: PlacementVerdict; readonly runLimit: ActiveRunLimits }> => {
         const settings = config[kind];
-        const reasons =
-          settings === undefined
-            ? [NOT_ENABLED_REFUSAL]
-            : await findBoundedRunRefusals(kind, settings, readings, false);
-        return { allowed: reasons.length === 0, reasons };
+        if (settings === undefined) {
+          return { verdict: { allowed: false, reasons: [NOT_ENABLED_REFUSAL] }, runLimit: {} };
+        }
+        const { refusals, activeRuns } = await checkBoundedRun(kind, settings, readings, false);
+        return {
+          verdict: { allowed: refusals.length === 0, reasons: refusals },
+          runLimit: { [kind]: toActiveRunLimit(activeRuns, settings.maxActivePerRepository) },
+        };
       };
-      const [facts, readonlyRun, draftPrRun] = await Promise.all([
+      const [facts, readonlyRun, draftPrRun, orgStatus, rateLimits] = await Promise.all([
         readings.facts,
         judge("readonlyRun"),
         judge("draftPrRun"),
+        readings.orgActive(),
+        toReading(() => github.getRateLimits()),
       ]);
       return {
         repository,
         contextRepositoriesAllowed: facts.known ? facts.value.crossRepositoryRead : null,
-        readonlyRun,
-        draftPrRun,
+        readonlyRun: readonlyRun.verdict,
+        draftPrRun: draftPrRun.verdict,
+        activeRunLimits: {
+          ...readonlyRun.runLimit,
+          ...draftPrRun.runLimit,
+          ...(orgStatus === undefined || config.maxActiveTotal === undefined
+            ? {}
+            : {
+                allRepositories: toActiveRunLimit(orgStatus.orgActiveRuns, config.maxActiveTotal),
+              }),
+        },
+        rateLimits: rateLimits.known ? rateLimits.value : null,
       };
     },
 
@@ -459,12 +501,14 @@ export function createPlacementGate(options: {
         throw createDenial(kind, repository, [NOT_ENABLED_REFUSAL]);
       }
       const readings = startReading(repository);
-      assertNoRefusals(
+      const { refusals, activeRuns } = await checkBoundedRun(
         kind,
-        repository,
-        await findBoundedRunRefusals(kind, settings, readings, usesContextRepositories),
+        settings,
+        readings,
+        usesContextRepositories,
       );
-      return settings;
+      assertNoRefusals(kind, repository, refusals);
+      return { settings, activeRuns: activeRuns.known ? activeRuns.value : undefined };
     },
 
     recordBoundedRun(kind, location, runId) {

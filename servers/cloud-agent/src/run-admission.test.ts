@@ -5,6 +5,7 @@ import type { ResolvedCloudAgentConfig } from "./config.ts";
 import { CloudAgentError, createCloudAgentService } from "./core.ts";
 import type { ConsolePort } from "./port-types.ts";
 import {
+  STARTED_DRAFT_PR_RUN,
   STARTED_RUN,
   TEST_CONFIG,
   TEST_CONTEXT_REPOSITORY,
@@ -201,10 +202,10 @@ describe("refused starts and delegations", () => {
 
 describe("starting a run in a fixed mode", () => {
   const modes = [
-    { kind: "readonlyRun", mode: "readonly" },
-    { kind: "draftPrRun", mode: "draft-pr" },
+    { kind: "readonlyRun", mode: "readonly", answer: STARTED_RUN },
+    { kind: "draftPrRun", mode: "draft-pr", answer: STARTED_DRAFT_PR_RUN },
   ] as const;
-  for (const { kind, mode } of modes) {
+  for (const { kind, mode, answer } of modes) {
     it(`starts ${kind} as ${mode}, whatever the caller or the settings add`, async () => {
       const github = createFakeGitHub();
       const tampered = {
@@ -221,7 +222,7 @@ describe("starting a run in a fixed mode", () => {
       });
       const extras = { mode: "pr", inputs: { mode: "pr" }, workflow: "other.yml", ref: "x" };
       const result = await service.startBoundedRun(kind, { ...START, ...extras });
-      assert.deepEqual(result, STARTED_RUN);
+      assert.deepEqual(result, answer);
       assert.equal(
         github.calls.at(-1),
         `gh.dispatch:${TEST_REPOSITORY}:fixed.yml@${TEST_REF}:{"task_instructions":"Look around","capability":"pr","mode":"${mode}"}`,

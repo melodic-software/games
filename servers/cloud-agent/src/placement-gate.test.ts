@@ -9,7 +9,7 @@ import { CloudAgentError } from "./errors.ts";
 import { createPlacementGate } from "./placement-gate.ts";
 import { TEST_CONFIG, TEST_REPOSITORY, TEST_WORKFLOW } from "./test-support/config.ts";
 import { createFactsExec, PUBLIC_FACTS } from "./test-support/facts-command.ts";
-import { createFakeGitHub } from "./test-support/github-port.ts";
+import { createFakeGitHub, TEST_RATE_LIMITS } from "./test-support/github-port.ts";
 
 const TARGET = { repository: TEST_REPOSITORY, usesContextRepositories: false };
 const CONFIG: ResolvedCloudAgentConfig = {
@@ -52,7 +52,7 @@ describe("reading repository facts", () => {
   it("runs the configured command with the repository as its last argument", async () => {
     const facts = createFactsExec();
     const { gate, calls } = openGate({ exec: facts.exec });
-    const settings = await gate.authorizeBoundedRun("draftPrRun", TARGET);
+    const { settings } = await gate.authorizeBoundedRun("draftPrRun", TARGET);
     assert.equal(settings, CONFIG.draftPrRun);
     assert.deepEqual(facts.calls, [{ file: "facts", args: ["--repo", TEST_REPOSITORY] }]);
     assert.deepEqual(calls, ["gh.apiBudget", `gh.recentRuns:${TEST_WORKFLOW}`]);
@@ -65,7 +65,8 @@ describe("reading repository facts", () => {
       addedLater: 1,
     });
     const { gate } = openGate({ exec: createFactsExec({ stdout }).exec });
-    assert.equal(await gate.authorizeBoundedRun("draftPrRun", TARGET), CONFIG.draftPrRun);
+    const { settings } = await gate.authorizeBoundedRun("draftPrRun", TARGET);
+    assert.equal(settings, CONFIG.draftPrRun);
   });
 
   const failures = [
@@ -162,7 +163,8 @@ describe("reading only what a decision needs", () => {
       metadata: { [TEST_REPOSITORY]: { id: 1, visibility: "public", isPrivate: false } },
     });
     const { gate, calls } = openGate({ github, exec: createFactsExec({ exitCode: 1 }).exec });
-    assert.equal(await gate.authorizeBoundedRun("readonlyRun", TARGET), CONFIG.readonlyRun);
+    const { settings } = await gate.authorizeBoundedRun("readonlyRun", TARGET);
+    assert.equal(settings, CONFIG.readonlyRun);
     assert.ok(calls.includes(`gh.repoMeta:${TEST_REPOSITORY}`));
 
     const withFacts = openGate({});
@@ -188,7 +190,8 @@ describe("reading only what a decision needs", () => {
     const readonlyRun = { workflow: TEST_WORKFLOW, maxActivePerRepository: 2 };
     const config = { ...CONFIG, readonlyRun };
     const below = openGate({ config, github: createFakeGitHub({ activeRuns: 1 }) });
-    assert.equal(await below.gate.authorizeBoundedRun("readonlyRun", TARGET), readonlyRun);
+    const allowed = await below.gate.authorizeBoundedRun("readonlyRun", TARGET);
+    assert.deepEqual(allowed, { settings: readonlyRun, activeRuns: 1 });
     const reached = openGate({ config, github: createFakeGitHub({ activeRuns: 2 }) });
     const [refusal] = await refusalsOf(reached.gate.authorizeBoundedRun("readonlyRun", TARGET));
     assert.equal(refusal?.code, "RUN_LIMIT_REACHED");
@@ -248,6 +251,11 @@ describe("describing a target", () => {
         allowed: false,
         reasons: await refusalsOf(gate.authorizeBoundedRun("draftPrRun", TARGET)),
       },
+      activeRunLimits: {
+        readonlyRun: { active: 1, limit: 1, startsLeft: 0 },
+        draftPrRun: { active: 1, limit: 1, startsLeft: 0 },
+      },
+      rateLimits: TEST_RATE_LIMITS,
     });
   });
 

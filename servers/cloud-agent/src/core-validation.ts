@@ -9,6 +9,7 @@ import { DEFAULT_REF, type DelegateCloudIssueInput } from "./core-types.ts";
 import {
   assertCallerInputKey,
   assertNoWorkflowOptions,
+  type BoundedRunKind,
   planContextDispatch,
 } from "./dispatch-context.ts";
 import { CloudAgentError } from "./errors.ts";
@@ -40,6 +41,17 @@ export function assertValidBranch(branch: string): string {
     );
   }
   return trimmed;
+}
+
+export function assertValidClosesIssue(kind: BoundedRunKind, closesIssue: number): number {
+  if (kind !== "draftPrRun") {
+    throw new CloudAgentError(
+      "USAGE",
+      "Only a draft pull request run can close an issue.",
+      "Remove closesIssue, or start a draft pull request run.",
+    );
+  }
+  return assertPositiveInt(closesIssue, "closesIssue");
 }
 
 export function sanitizeInputs(
