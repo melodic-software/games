@@ -25,7 +25,8 @@
     "toolbox": "node tools/command-runner/commands/toolbox.ts",
     "test:servers": "node --test --test-reporter=dot \"packages/*/src/**/*.test.ts\" \"servers/*/src/**/*.test.ts\" \"servers/*/test/**/*.test.mjs\" \"scripts/*.test.mjs\"",
     "tests": "node tools/repository-checks/commands/run-tests.ts --test --test-reporter=dot \"tools/repository-checks/**/*.test.ts\"",
-    "measure": "node scripts/measure/trial.mjs"
+    "measure": "node scripts/measure/trial.mjs",
+    "trace": "node scripts/measure/trace.mjs"
   },
   "devDependencies": {
     "@types/node": "24.19.5",

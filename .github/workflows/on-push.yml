@@ -12,7 +12,7 @@ jobs:
     name: Measure
     if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
     runs-on: ${{ vars.RUNNER_ROLE_HOSTED_BUILD || 'ubuntu-24.04' }}
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -27,7 +27,5 @@ jobs:
         run: |
           npm ci --ignore-scripts
           npx playwright-core install --with-deps --no-shell chromium
-      - name: Take the tool into a new repository
-        run: bash scripts/measure/consumer.sh
-      - name: Comment on the pages
-        run: xvfb-run -a npm run measure -- "$APP"
+      - name: Repeat two tests
+        run: bash scripts/measure/repeat.sh 9dc39722 12
