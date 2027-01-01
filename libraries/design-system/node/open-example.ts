@@ -8,8 +8,11 @@ export const { inBrowser, openPage } = await onScreen(`${import.meta.dirname}/..
  * The lighthouse for a test, once it can be seen. It notes the keys that reach the page, and
  * holds what the door offers as "parts".
  */
-export async function openExample(t: TestContext): Promise<Page> {
-  const page = await openPage(t, { width: 1366, height: 768 });
+export async function openExample(
+  t: TestContext,
+  size = { width: 1366, height: 768 },
+): Promise<Page> {
+  const page = await openPage(t, size);
   await page.locator(".controls").waitFor();
   await page.evaluate(async () => {
     const heard: string[] = [];
