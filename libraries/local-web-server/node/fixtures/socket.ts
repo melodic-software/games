@@ -44,10 +44,11 @@ export function askForSocket(
   path: string,
   origin = new URL(address).origin,
 ): Promise<Duplex | number | undefined> {
-  const { hostname, port } = new URL(address);
-  const headers = { connection: "upgrade", upgrade: "echo", origin };
+  const { hostname, host, port } = new URL(address);
+  const headers = { host, connection: "upgrade", upgrade: "echo", origin };
+  const at = hostname.endsWith(".localhost") ? "127.0.0.1" : hostname;
   return new Promise((resolve, reject) => {
-    request({ hostname, port, path, headers })
+    request({ hostname: at, port, path, headers })
       .once("upgrade", (_response, socket) => resolve(socket))
       .once("response", ({ statusCode }) => resolve(statusCode))
       .once("error", reject)

@@ -46,6 +46,15 @@ describe("a WebSocket connection", withNetwork, () => {
     assert.deepEqual(program.heard, []);
   });
 
+  test("a page with a name of its own reaches its program, and no other name does", async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { reach } = await openEcho(cleanUp);
+    const answers = { "WEBSOCKET /talk": reach };
+    const { address } = cleanUp.use(await serveLocally({ port: 0, name: "kites", answers }));
+    isSocket(await askForSocket(address, "/talk")).destroy();
+    assert.equal(await askForSocket(address.replace("kites", "boats"), "/talk"), 403);
+  });
+
   test("an address is either for a socket or to be read", async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { server, address } = await openPage(cleanUp);
