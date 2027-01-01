@@ -145,6 +145,16 @@ export const startModel = (page: Page): Promise<void> =>
             }
           );
         },
+        async show(name) {
+          const side = sides.find((one) => one.name === name);
+          while (
+            side &&
+            !(isFacing(side) && Math.abs(camera()[side.axis]) > model.view.distance * 0.9)
+          ) {
+            model.show({ degrees: model.view.degrees + 5 });
+            await new Promise(requestAnimationFrame);
+          }
+        },
       },
       state: {
         read: () => ({ description: `Wagon, version ${version}`, now: { ...model.view } }),
@@ -160,6 +170,8 @@ export const startModel = (page: Page): Promise<void> =>
 
 export const showModel = (page: Page, view: Partial<View>): Promise<void> =>
   page.evaluate((next) => (globalThis as unknown as World).model.show(next), view);
+export const viewNow = (page: Page): Promise<View> =>
+  page.evaluate(() => (globalThis as unknown as World).model.view);
 export const replaceModel = (page: Page, version: number, withoutSide: string): Promise<void> =>
   page.evaluate(([next, side]) => (globalThis as unknown as World).model.replace(next, side), [
     version,

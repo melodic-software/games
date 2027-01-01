@@ -76,7 +76,7 @@ export function pageWorld(name: string): AdapterHere {
   const connect = askNow("connect");
   return {
     pause: askNow("pause"),
-    objects: { hitTest: askNow("hitTest"), getByName: askNow("getByName") },
+    objects: { hitTest: askNow("hitTest"), getByName: askNow("getByName"), show: askLater("show") },
     offers: askNow("offers"),
     readState: askNow("readState"),
     restoreState: askLater("restoreState"),

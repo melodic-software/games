@@ -21,6 +21,7 @@ interface ObjectNamed {
 export interface ObjectsHere {
   hitTest(point: Point): DrawnThing | undefined;
   getByName(object: ObjectNamed): DrawnThing | undefined;
+  show(object: ObjectNamed): Promise<void>;
 }
 export interface AdapterHere {
   pause(isHeld: boolean): void;
@@ -37,6 +38,9 @@ export interface AdapterHere {
   connect(feedback: Feedback): void;
 }
 type Drawing = Parameters<typeof checkedDrawing>[0];
+type Wanted = Parameters<DrawnObjects["getByName"]>;
+const wantedBy = ({ name, place }: ObjectNamed): Wanted =>
+  place === undefined ? [name] : [name, JSON.parse(place)];
 
 export function hearAdapter(): AdapterHere {
   const open = new Map<Adapter, OpenPart>();
@@ -68,12 +72,12 @@ export function hearAdapter(): AdapterHere {
   const partWith = (kind: OfferedPart): OpenPart | undefined =>
     parts().find(({ adapter }) => adapter[kind] !== undefined);
 
-  function firstDrawing(find: (among: DrawnObjects) => Drawing): DrawnThing | undefined {
+  function firstWith(find: (among: DrawnObjects) => Drawing) {
     for (const { adapter, askUntilFaulty } of parts()) {
       const { objects } = adapter;
-      const found = askUntilFaulty("objects", () => objects && checkedDrawing(find(objects)));
-      if (found) {
-        return found;
+      const drawn = askUntilFaulty("objects", () => objects && checkedDrawing(find(objects)));
+      if (drawn) {
+        return { objects, drawn };
       }
     }
     return undefined;
@@ -99,11 +103,16 @@ export function hearAdapter(): AdapterHere {
       }
     },
     objects: {
-      hitTest: (point) => firstDrawing((objects) => objects.hitTest(point)),
-      getByName: ({ name, place }) =>
-        firstDrawing((objects) =>
-          objects.getByName(name, ...(place === undefined ? [] : [JSON.parse(place)])),
-        ),
+      hitTest: (point) => firstWith((objects) => objects.hitTest(point))?.drawn,
+      getByName: (object) => firstWith((objects) => objects.getByName(...wantedBy(object)))?.drawn,
+      async show(object) {
+        const wanted = wantedBy(object);
+        try {
+          await firstWith((objects) => objects.getByName(...wanted))?.objects?.show?.(...wanted);
+        } catch (error) {
+          reportError(error);
+        }
+      },
     },
     offers: (kind) => partWith(kind) !== undefined,
     readState() {

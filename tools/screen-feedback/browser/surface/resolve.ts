@@ -37,6 +37,7 @@ export interface Place {
   readonly parts: readonly [Part, ...Part[]];
   readonly drawing?: Drawing;
   readonly bringIntoView?: () => void;
+  readonly show?: () => Promise<void>;
 }
 export type FindOwn = (source: string, selectors: Selectors) => Place | undefined;
 type Marked = Pick<Target, "source" | "selector" | "sf:covers">;
@@ -368,7 +369,9 @@ export function openFinder(findOwn: FindOwn, things: ObjectsHere) {
       const [object] = coveredBy(marked).objects;
       if (object) {
         const thing = things.getByName(object);
-        return thing ? placeOfDrawn(first, thing) : { isSure: false, parts: [first] };
+        return thing
+          ? { ...placeOfDrawn(first, thing), show: () => things.show(object) }
+          : { isSure: false, parts: [first] };
       }
       const parts = [first, ...others] as const;
       const drawing = drawnOn(parts);
