@@ -12,6 +12,7 @@ import { openWithDelivery } from "./with-delivery.ts";
 interface Wish {
   readonly isPointing: boolean;
   readonly isAsked: boolean;
+  readonly isUnfolded: boolean;
   readonly opening?: Opening;
   readonly shown: () => void;
   readonly url: string;

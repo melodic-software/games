@@ -78,6 +78,7 @@ export interface Ways {
   readonly pictureGaps?: string;
   readonly takesOnePicture?: boolean;
   readonly takesFocus?: boolean;
+  readonly isUnfolded?: boolean;
   readonly shown?: () => void;
   readonly opening?: Opening;
 }
@@ -324,6 +325,9 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
       desk?.resume(view, left);
       if (ways.takesFocus && before === undefined) {
         desk?.focus();
+      }
+      if (ways.isUnfolded) {
+        desk?.unfold();
       }
     }
     drawMarks(hasNewCallouts);

@@ -29,7 +29,7 @@ export interface Destination {
   readonly settings?: Given;
   delivery(readFile: ReadFile): Delivery;
 }
-interface Around extends Pick<Ways, "shown" | "opening"> {
+interface Around extends Pick<Ways, "shown" | "opening" | "isUnfolded"> {
   readonly storageName: string;
   readonly loadCamera: LoadCamera;
   readonly wasPassword: WasPassword;
@@ -43,6 +43,7 @@ const untilThePageEnds = new AbortController().signal;
 
 export function openWithDelivery(given: Destination, around: Around): void {
   const { storageName, loadCamera, wasPassword, isPointing, isAsked, shown, opening } = around;
+  const { isUnfolded = false } = around;
   const { destination, notice = word("delivery.ready"), version } = given;
   const settings = openSettings(localSettings({ screenshots: "on-request", ...given.settings }));
   onSettingsElsewhere(settings.readAgain);
@@ -111,6 +112,7 @@ export function openWithDelivery(given: Destination, around: Around): void {
     takesOnePicture: true,
     pictureGaps: word("picture.gaps"),
     takesFocus: isAsked && !isPointing,
+    isUnfolded,
     ...(shown && { shown }),
     ...(opening && { opening }),
   });
