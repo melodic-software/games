@@ -69,7 +69,7 @@ test(
       await mended.sees(words);
     }
     const numbers = await mended.look((root) =>
-      [...root.querySelectorAll(".number")].map((one) => one.textContent).filter(Boolean),
+      [...root.querySelectorAll(".thread .number")].map((one) => one.textContent).filter(Boolean),
     );
     assert.deepEqual(numbers, ["1", "2", "3"]);
 
@@ -168,12 +168,12 @@ test(
     const works = readFileSync(file, "utf8");
     assert.ok(works.includes(shortcut));
     const failsLater = works.replace(shortcut, `throw new Error("x");${shortcut}`);
-    await (await save(page, file, failsLater)).sees("Not sent");
+    await (await save(page, file, failsLater)).seesKey("Send all");
     await page.keyboard.press("Alt+Shift+F");
     assert.equal((await run(["comments"])).answer.problem, undefined);
     await page.reload();
     const last = await personAt(page);
-    await last.sees("Not sent");
+    await last.seesKey("Send all");
     assert.equal(await last.words(field), words);
   },
 );
@@ -224,7 +224,8 @@ test(
     await problemIs(ask, /sees no tool.*Error: shown$/);
     const after = await save(page, file, good);
     await problemIs(ask, /^undefined$/);
-    await after.sees("Only on the page");
+    await after.seesKey("Send all");
+    assert.equal(await after.words("Comment"), "Only on the page");
     assert.equal((await run(["comments"])).answer.unsentCount, 1);
   },
 );

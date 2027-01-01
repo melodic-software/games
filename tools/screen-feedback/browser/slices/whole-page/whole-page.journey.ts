@@ -11,7 +11,7 @@ export const writeJourney: Journey = {
     await person.press("Whole page");
     await person.write(secret);
     await page.reload();
-    await person.sees("Not sent");
+    await person.seesKey("Send all");
     await page.keyboard.insertText(" is missing");
     assert.equal(await person.words("Comment"), `${secret} is missing`);
 

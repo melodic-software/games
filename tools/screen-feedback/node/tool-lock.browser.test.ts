@@ -50,9 +50,11 @@ suite("a tool goes off after one mark", () => {
       const { x, y } = await middle(page, "#north");
       await person.mark(x, y);
       await person.isOff("Point");
-      assert.deepEqual(await valueAtLast(() => panelBox(person), before), before);
       await person.write("Wider");
       assert.equal(await person.words("Comment"), "Wider");
+      await page.keyboard.press("Escape");
+      await person.press("Delete unsent");
+      assert.deepEqual(await valueAtLast(() => panelBox(person), before), before);
     });
   }
 

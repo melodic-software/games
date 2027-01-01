@@ -14,6 +14,7 @@ import {
   lockTool,
   middle,
   stageWith,
+  standAtMark,
   useTool,
 } from "./fixtures/stage.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
@@ -481,7 +482,7 @@ suite("marks", { concurrency: 4 }, () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person } = await stageWith(
       cleanUp,
-      `<style>p { width: 90px; margin: 0 0 0 200px } #from { margin: 230px 0 0 }</style>
+      `<style>p { width: 90px; margin: 0 0 0 200px } #from { margin: 230px 0 900px }</style>
       <div style="height: 200px"></div><p id="to">To</p><p id="from">From</p>`,
     );
     await page.setViewportSize({ width: 360, height: 740 });
@@ -499,13 +500,18 @@ suite("marks", { concurrency: 4 }, () => {
         return { left, right, top, bottom };
       });
       const steps = Array.from({ length: 101 }, (_, step) => step / 100);
+      const scrolled = await page.evaluate(() => scrollY);
       const covered = steps.filter((part) => {
-        const [x, y] = [start.x + (end.x - start.x) * part, start.y + (end.y - start.y) * part];
+        const [x, y] = [
+          start.x + (end.x - start.x) * part,
+          start.y + (end.y - start.y) * part - scrolled,
+        ];
         return x > editor.left && x < editor.right && y > editor.top && y < editor.bottom;
       });
       assert.equal(covered.length, 0, JSON.stringify({ start, end, editor }));
       await page.keyboard.press("Escape");
       await person.seesNoLonger("Add");
+      await page.evaluate(() => scrollTo(0, 0));
     }
   });
 
@@ -840,10 +846,11 @@ suite("marks", { concurrency: 4 }, () => {
 
   test("the next mark can be under the editor", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
-    const { page, person } = await stageWith(
+    const { page, person, ask } = await stageWith(
       cleanUp,
       '<div style="height: 200px"></div><button id="save">Save</button>',
     );
+    await standAtMark(ask);
     await useTool(page, person, "Point");
     const { x, y } = await middle(page, "#save");
     await person.mark(x, y);

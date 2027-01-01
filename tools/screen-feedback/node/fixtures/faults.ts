@@ -88,7 +88,7 @@ export function faultsIn(root: ShadowRoot): string[] {
     ].map((fault) => `${nameOf(element)} ${fault}`);
   }
 
-  const panels = [...root.querySelectorAll(".desk, .editor")].filter(isSeen);
+  const panels = [...root.querySelectorAll(".desk, .own-window")].filter(isSeen);
   const boxes = panels.map((panel) => panel.getBoundingClientRect());
   const [first, second] = boxes;
   const pins = [...root.querySelectorAll(".pin")].filter(isSeen);

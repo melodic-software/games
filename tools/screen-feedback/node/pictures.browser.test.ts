@@ -73,6 +73,7 @@ test(
       }),
     );
     assert.equal(colors[0], colors[1], "the icons of one row look alike");
+    await person.press("Whole page");
     await person.press("Point");
     const before = await heightOfTools();
     await person.press("Take a screenshot");
@@ -402,6 +403,7 @@ test("a person adds a picture of a mark, of an area and of the page", inBrowser,
     await person.press("Take a screenshot");
     await person.press(what);
   };
+  await person.press("Whole page");
   await take("Area");
   await person.mayMark();
   await drag([100, 100], [200, 150]);
@@ -412,7 +414,6 @@ test("a person adds a picture of a mark, of an area and of the page", inBrowser,
   await person.mayMark();
   await drag([300, 200], [500, 300]);
   await person.sees("Add");
-  await foldPanel(person);
   await take("This mark");
   await person.sees("mark.png");
   await take("Area");

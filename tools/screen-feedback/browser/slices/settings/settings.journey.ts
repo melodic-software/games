@@ -32,7 +32,7 @@ export const settingsJourney: Journey = {
     const normal = await person.textSize();
     await person.press("Whole page");
     await person.write("Half");
-    await person.sees("Not sent");
+    await person.seesKey("Send all");
     await person.press("Settings");
     await person.sees("Text size");
     await page.mouse.click(5, 5);

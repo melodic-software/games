@@ -762,7 +762,7 @@ for (const kind of kinds) {
       const person = await personAt(page);
       await pointAt(page, person, "#save");
       await person.write("Too");
-      await person.sees("Not sent");
+      await person.seesKey("Send all");
       signal("SIGSTOP");
       cleanUp.defer(() => signal("SIGCONT"));
       await person.write(" small");
@@ -825,7 +825,7 @@ for (const kind of kinds) {
       const first = await personAt(page);
       await pointAt(page, first, "#save");
       await first.write("Long words");
-      await first.sees("Not sent");
+      await first.seesKey("Send all");
       const copied = await page.evaluate(() => ({ ...sessionStorage }));
       const other = await page.context().newPage();
       await other.addInitScript((values) => void Object.assign(sessionStorage, values), copied);
@@ -834,7 +834,7 @@ for (const kind of kinds) {
       await second.sees("Agent: Offline");
       await pointAt(other, second, "h1");
       await second.write("Other");
-      await second.sees("Not sent");
+      await second.seesKey("Send all");
       await first.write(" stay");
       await valueAtLast(() => asksBeforeItCloses(page), false);
       await page.reload();
