@@ -32,12 +32,12 @@ const pointed = [
   "dragleave",
   "drop",
 ] as const;
-const toTooltips: readonly string[] = ["pointerover", "pointerleave"];
 const scrolling: readonly string[] = ["wheel", "touchstart", "touchmove", "touchend"];
 const onlyStopped: readonly string[] = [
   ...scrolling,
   "textInput",
   "selectionchange",
+  "pointerover",
   "pointerout",
   "pointerenter",
   "mouseover",
@@ -45,6 +45,7 @@ const onlyStopped: readonly string[] = [
   "mouseenter",
   "mouseleave",
 ];
+const pointerLeaves = "pointerleave";
 const nameOfDoor = "screenFeedbackDoor";
 export interface Door {
   readonly isLate: boolean;
@@ -69,7 +70,7 @@ export function openDoor(): Door {
   const isLate = document.documentElement !== null && location.href !== "about:blank";
   const door = known && isStanding(known) ? known : { isLate, types: new Set<string>() };
   Reflect.set(globalThis, nameOfDoor, door);
-  for (const type of [...typed, ...pointed, ...toTooltips, ...onlyStopped, nameOfDoor].filter(
+  for (const type of [...typed, ...pointed, pointerLeaves, ...onlyStopped, nameOfDoor].filter(
     (one) => !door.types.has(one),
   )) {
     door.types.add(type);
@@ -204,7 +205,7 @@ export function buildWall({
   );
 
   function targetOf(event: Event): EventTarget | null {
-    if (event.type === "pointerleave") {
+    if (event.type === pointerLeaves) {
       return root;
     }
     if (held?.isConnected && event instanceof PointerEvent) {
