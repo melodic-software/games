@@ -5,10 +5,6 @@
   "linter": { "rules": { "style": { "useBlockStatements": "error" } } },
   "overrides": [
     {
-      "includes": ["**/generated/**"],
-      "formatter": { "enabled": false }
-    },
-    {
       "includes": [
         "{libraries,tools}/*/{browser,core,threejs}/**",
         "libraries/*/node/**",

@@ -125,9 +125,7 @@ export function openEditor(
       field.box.node,
       rewordings.node,
       values.node,
-      extras,
-      restoring.told,
-      details.node,
+      make("div", { class: "with-details", tabindex: -1 }, extras, restoring.told, details.node),
     ),
     make(
       "footer",

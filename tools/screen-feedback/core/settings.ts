@@ -228,6 +228,20 @@ export function resolve({ given, themes }: Said): Settings {
   };
 }
 
+export function withSetting(settings: Settings, name: string, value: unknown): Settings {
+  const { now, from, windows, themes } = settings;
+  if (value === undefined || name === "theme" || mistakeIn(name, value, themes) !== undefined) {
+    return settings;
+  }
+  const window = windowIn(name);
+  if (window !== undefined) {
+    return { ...settings, windows: placementsIn([withPlacement({ windows }, window, value)]) };
+  }
+  return isKnown(name)
+    ? { ...settings, now: { ...now, [name]: value }, from: { ...from, [name]: "user" } }
+    : settings;
+}
+
 export const valuesAtStart: Values = resolve({ given: {}, themes: [] }).now;
 
 export const differing = (now: Look): LookValues =>

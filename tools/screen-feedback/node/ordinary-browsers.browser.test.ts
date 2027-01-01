@@ -111,6 +111,24 @@ async function pictureThatCame(service: SmallService, profile: BrowserContext) {
   const browser = profile.browser() ?? assert.fail("The browser is gone.");
   return seePicture(browser, Buffer.from(bytesBase64, "base64"));
 }
+async function shareSeen(
+  person: Person,
+  selectors: readonly string[],
+): Promise<Record<string, number>> {
+  return await person.look(async (root, wanted) => {
+    const shares = wanted.map(
+      (selector) =>
+        new Promise<[string, number]>((done) => {
+          const one = root.querySelector(`.editor ${selector}`) ?? root.host;
+          new IntersectionObserver(([entry], watch) => {
+            watch.disconnect();
+            done([selector, Math.round(100 * (entry?.intersectionRatio ?? 0))]);
+          }).observe(one);
+        }),
+    );
+    return Object.fromEntries(await Promise.all(shares));
+  }, selectors);
+}
 const partsUnderTheTool = groupsOfParts
   .flatMap(({ places }) => places.map(({ name }) => name))
   .filter((name) => name !== "dialogInRoot");
@@ -180,35 +198,31 @@ for (const kind of kinds) {
       assert.doesNotMatch(said, /Mozilla/);
     });
 
-    test("details that are opened on a phone take the room there is", here, async () => {
-      await using cleanUp = new AsyncDisposableStack();
-      const { url } = await serveWithTool(cleanUp);
-      const page = await (await newProfile(kind, cleanUp)).newPage();
-      await page.setViewportSize({ width: 390, height: 844 });
-      await page.emulateMedia({ reducedMotion: "no-preference" });
-      await page.goto(`${url}page`);
-      const person = await personAt(page);
-      for (const thing of ["li:first-child button", "li:last-child button", "#note", "#save"]) {
-        await page.click(thing);
-      }
-      await pointAt(page, person, "#save");
-      await person.press("Technical details that go along");
-      await person.sees("Last actions");
-      const { above, below } = await person.look((root) => {
-        const sides = (selector: string): DOMRect =>
-          (root.querySelector(selector) ?? root.host).getBoundingClientRect();
-        const room = sides(".editor-body");
-        return {
-          above: sides(".editor-body .fold").top - room.top,
-          below: sides(".editor-body .details").bottom - room.bottom,
-        };
+    for (const [room, size] of Object.entries({
+      "on a phone": phone,
+      "at zoom 200 %": { width: 640, height: 400 },
+    })) {
+      test(`opened details and the words above them are seen ${room}`, here, async () => {
+        await using cleanUp = new AsyncDisposableStack();
+        const { url } = await serveWithTool(cleanUp);
+        const page = await (await newProfile(kind, cleanUp)).newPage();
+        await page.setViewportSize(size);
+        await page.emulateMedia({ reducedMotion: "no-preference" });
+        await page.goto(`${url}page`);
+        const person = await personAt(page);
+        for (const thing of ["li:first-child button", "li:last-child button", "#note", "#save"]) {
+          await page.click(thing);
+        }
+        await pointAt(page, person, "#save");
+        await person.write("The button is easy to miss. Make it wider, and keep the green.");
+        await person.press("Technical details that go along");
+        await person.sees("Last actions");
+        assert.deepEqual(
+          await shareSeen(person, [".writing-field", ".extras .fold", ".details li"]),
+          { ".writing-field": 100, ".extras .fold": 100, ".details li": 100 },
+        );
       });
-      assert.ok(above > -1, `The key is ${-above} px above the room.`);
-      assert.ok(
-        Math.min(above, below) < 8,
-        `${below} px are hidden below, ${above} px are free above.`,
-      );
-    });
+    }
 
     test("no part that scrolls is a stop for Tab", here, async () => {
       await using cleanUp = new AsyncDisposableStack();

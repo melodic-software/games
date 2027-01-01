@@ -262,6 +262,22 @@
   padding: var(--around);
   overflow: hidden auto;
 }
+.with-details {
+  display: contents;
+}
+.editor-body > .with-details:has(> .details:not([hidden])) {
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+  min-height: 6em;
+  margin: calc(-1 * var(--around));
+  padding: var(--around);
+  overflow: hidden auto;
+}
+.with-details > * {
+  flex: none;
+}
 .desk {
   display: flex;
   flex-direction: column;
