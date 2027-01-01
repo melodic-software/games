@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Orders</title>
+    <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #0b0d14;
+      color: #e7eaf3;
+      font:
+        15px / 1.5 system-ui,
+        sans-serif;
+    }
+    a {
+      color: #8b7cf6;
+      text-decoration: none;
+    }
+    .top {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      padding: 12px 24px;
+      background: #141826;
+      border-bottom: 1px solid #2a3147;
+    }
+    .top nav {
+      display: flex;
+      gap: 18px;
+      flex: 1;
+    }
+    .top nav a {
+      color: #98a2ba;
+    }
+    .top nav a.on {
+      color: #e7eaf3;
+      font-weight: 600;
+    }
+    main {
+      max-width: 980px;
+      margin: 24px auto;
+      padding: 0 20px;
+      display: grid;
+      gap: 18px;
+    }
+    .card {
+      background: #141826;
+      border: 1px solid #2a3147;
+      border-radius: 15px;
+      padding: 20px;
+    }
+    .head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.6em;
+    }
+    .soft {
+      margin: 0;
+      color: #98a2ba;
+    }
+    button {
+      font: inherit;
+      border-radius: 10px;
+      padding: 8px 16px;
+      cursor: pointer;
+    }
+    .primary {
+      background: #8b7cf6;
+      color: #0b0d14;
+      border: 1px solid #8b7cf6;
+      font-weight: 600;
+    }
+    .second,
+    .ghost {
+      background: transparent;
+      color: #e7eaf3;
+      border: 1px solid #2a3147;
+    }
+    .bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    input {
+      flex: 1;
+      min-width: 0;
+      font: inherit;
+      color: inherit;
+      background: #0b0d14;
+      border: 1px solid #2a3147;
+      border-radius: 10px;
+      padding: 8px 12px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th,
+    td {
+      text-align: start;
+      padding: 8px 6px;
+      border-top: 1px solid #2a3147;
+    }
+    th {
+      color: #98a2ba;
+      font-weight: 500;
+      border-top: 0;
+    }
+    .tag {
+      padding: 2px 8px;
+      border-radius: 99px;
+      border: 1px solid #2a3147;
+      font-size: 0.85em;
+    }
+    @media (max-width: 600px) {
+      .top nav {
+        display: none;
+      }
+      main {
+        padding: 0 10px;
+        margin: 12px auto;
+      }
+      .bar,
+      .head {
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      input {
+        flex-basis: 100%;
+      }
+      th:nth-child(3),
+      td:nth-child(3) {
+        display: none;
+      }
+    }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <b class="brand">Quayside</b>
+      <nav>
+        <a class="on" href="#orders">Orders</a><a href="#orders">Stock</a
+        ><a href="#orders">Reports</a>
+      </nav>
+      <button type="button" class="ghost">Help</button>
+    </header>
+    <main>
+      <section class="card head">
+        <div>
+          <h1>Orders</h1>
+          <p class="soft">24 open, 3 late</p>
+        </div>
+        <button type="button" id="thing" class="primary">New order</button>
+      </section>
+      <section class="card">
+        <div class="bar">
+          <input id="field" aria-label="Search orders" placeholder="Search orders"><button
+            type="button"
+            class="second"
+          >
+            Filter
+          </button><button type="button" class="second">Export</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Order</th>
+              <th>Site</th>
+              <th>Weight</th>
+              <th>State</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><a href="#orders">QD-1040</a></td>
+              <td>Harbor</td>
+              <td>0.8 kg</td>
+              <td><span class="tag">Open</span></td>
+            </tr>
+            <tr>
+              <td><a href="#orders">QD-1041</a></td>
+              <td>Northgate</td>
+              <td>2.1 kg</td>
+              <td><span class="tag">Late</span></td>
+            </tr>
+            <tr>
+              <td><a href="#orders">QD-1042</a></td>
+              <td>Quarry</td>
+              <td>3.4 kg</td>
+              <td><span class="tag">Packed</span></td>
+            </tr>
+            <tr>
+              <td><a href="#orders">QD-1043</a></td>
+              <td>Mill</td>
+              <td>4.7 kg</td>
+              <td><span class="tag">Open</span></td>
+            </tr>
+            <tr>
+              <td><a href="#orders">QD-1044</a></td>
+              <td>Foundry</td>
+              <td>6.0 kg</td>
+              <td><span class="tag">Late</span></td>
+            </tr>
+            <tr>
+              <td><a href="#orders">QD-1045</a></td>
+              <td>Orchard</td>
+              <td>7.3 kg</td>
+              <td><span class="tag">Packed</span></td>
+            </tr>
+            <tr>
+              <td><a href="#orders">QD-1046</a></td>
+              <td>Station</td>
+              <td>8.6 kg</td>
+              <td><span class="tag">Open</span></td>
+            </tr>
+            <tr>
+              <td><a href="#orders">QD-1047</a></td>
+              <td>Chapel</td>
+              <td>9.9 kg</td>
+              <td><span class="tag">Late</span></td>
+            </tr>
+            <tr>
+              <td><a href="#orders">QD-1048</a></td>
+              <td>Harbor</td>
+              <td>11.2 kg</td>
+              <td><span class="tag">Packed</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+    </main>
+  </body>
+</html>

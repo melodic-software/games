@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -19,7 +19,33 @@ async function shoot(page: Page, name: string): Promise<void> {
   await page.waitForTimeout(400);
   await page.screenshot({ path: join(folder, `${name}.png`) });
 }
-function around(page: Page, prefix: string) {
+const keysPressedThrough = (person: Person): Promise<string[]> =>
+  person.look((root) => {
+    const style = document.createElement("style");
+    const nameOf = (one: Element | null): string =>
+      `${one?.tagName}.${one?.getAttribute("class")} "${(one?.ariaLabel ?? one?.textContent ?? "").trim().slice(0, 40)}"`;
+    const hits = (): [Element, number, number, Element | null][] =>
+      [...root.querySelectorAll("button, [role='option'], input, textarea")]
+        .filter((one) => one.checkVisibility())
+        .flatMap((one) => {
+          const { left, top, width, height } = one.getBoundingClientRect();
+          return [0.2, 0.5, 0.8].map((part): [Element, number, number, Element | null] => {
+            const [x, y] = [left + width * part, top + height / 2];
+            return [one, x, y, root.elementFromPoint(x, y)];
+          });
+        });
+    const isOn = (one: Element, hit: Element | null): boolean => hit !== null && one.contains(hit);
+    const pressed = hits().filter(([one, , , hit]) => isOn(one, hit));
+    style.textContent = "* { pointer-events: auto !important }";
+    root.append(style);
+    const found = pressed.flatMap(([one, x, y]) => {
+      const top = root.elementFromPoint(x, y);
+      return isOn(one, top) ? [] : [`${nameOf(one)} under ${nameOf(top)}`];
+    });
+    style.remove();
+    return [...new Set(found)];
+  });
+function around(page: Page, prefix: string, person?: Person) {
   const notShown: string[] = [];
   return {
     notShown,
@@ -30,6 +56,10 @@ function around(page: Page, prefix: string) {
         notShown.push(`${prefix}-${name}: ${String(error).slice(0, 300)}`);
       }
       await shoot(page, `${prefix}-${name}`);
+      for (const one of person ? await keysPressedThrough(person) : []) {
+        appendFileSync(join(folder, "pressed-through.txt"), `${prefix}-${name}: ${one}\n`);
+      }
+      appendFileSync(join(folder, "searched.txt"), person ? `${prefix}-${name}\n` : "");
     },
   };
 }
@@ -61,7 +91,7 @@ for (const kind of kinds) {
       if (kind === "forced") {
         await page.emulateMedia({ forcedColors: "active" });
       }
-      const { step, notShown } = around(page, prefix);
+      const { step, notShown } = around(page, prefix, person);
       await step("01-first", async () => undefined);
       await step("02-listening", async () => {
         await write(page, person, ".primary", "Make this larger.", "Control+Enter");
@@ -161,7 +191,7 @@ for (const kind of kinds) {
         if (kind === "forced") {
           await page.emulateMedia({ forcedColors: "active" });
         }
-        const { step, notShown } = around(page, prefix);
+        const { step, notShown } = around(page, prefix, person);
         await step("0", async () => undefined);
         for (const [at, key] of answers.entries()) {
           await step(`${at + 1}-${key.toLowerCase().replaceAll(" ", "-")}`, () =>
@@ -183,7 +213,7 @@ for (const kind of kinds) {
       if (kind === "forced") {
         await page.emulateMedia({ forcedColors: "active" });
       }
-      const { step, notShown } = around(page, prefix);
+      const { step, notShown } = around(page, prefix, person);
       await startGame(page);
       await step("1-comment", async () => {
         await person.press("Point");
@@ -240,7 +270,7 @@ for (const kind of kinds) {
       if (kind === "forced") {
         await page.emulateMedia({ forcedColors: "active" });
       }
-      const { step, notShown } = around(page, prefix);
+      const { step, notShown } = around(page, prefix, person);
       await step("1-details", async () => {
         await useTool(page, person, "Point");
         const box = await page.locator("h1").first().boundingBox();
@@ -276,8 +306,47 @@ for (const kind of kinds) {
           await person.press("Lists of the page");
         });
         await step(`4-list-${length}-refused`, () => person.press("Load: Level 2"));
+        await step(`4-list-${length}-refused-last`, () => person.press(`Delete: Level ${length}`));
         await step(`5-list-${length}-closed`, () => page.keyboard.press("Escape"));
       }
+      assert.deepEqual(notShown, []);
+    });
+  }
+}
+
+const darkHtml = readFileSync(
+  new URL("./fixtures/accepted/page/dark.html", import.meta.url),
+  "utf8",
+);
+for (const [look, body] of Object.entries({ dark: darkHtml, light: html })) {
+  for (const kind of kinds) {
+    const prefix = `${kind}-1280-marks-${look}`;
+    test(`the edges of marks, ${prefix}`, { timeout: 120_000 }, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person, ask } = await stageWith(cleanUp, body, 1280);
+      if (kind === "forced") {
+        await page.emulateMedia({ forcedColors: "active" });
+      }
+      const { step, notShown } = around(page, prefix, person);
+      await step("1-four-shapes", async () => {
+        for (const [at, tool] of ["Rectangle", "Ellipse", "Arrow", "Pen"].entries()) {
+          await useTool(page, person, tool);
+          const [x, y] = [180 + at * 150, 260 + (at % 2) * 130];
+          await page.mouse.move(x, y);
+          await page.mouse.down();
+          await page.mouse.move(x + 60, y, { steps: 4 });
+          await page.mouse.move(x + 110, y + 70, { steps: 4 });
+          await page.mouse.up();
+          await person.sees("Add");
+          await person.write(tool);
+          await page.keyboard.press("Enter");
+          await person.seesNoLonger("Send now");
+        }
+      });
+      await step("2-callout", async () => {
+        await ask({ word: "callouts", callouts: [{ selector: "h1", text: "The title is small" }] });
+        await person.sees("The title is small");
+      });
       assert.deepEqual(notShown, []);
     });
   }
