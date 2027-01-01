@@ -76,9 +76,9 @@ test("words and the edges of controls are seen in the light set too", () => {
   assert.deepEqual(tooPale(lightShapes, visible, light), []);
 });
 
-const part = dirname(import.meta.dirname);
-const files = globSync("**/*.{css,ts}", { cwd: part, exclude: ["examples/**", "**/*.test.ts"] });
-const read = (path: string): string => readFileSync(join(part, path), "utf8");
+const module = dirname(import.meta.dirname);
+const files = globSync("**/*.{css,ts}", { cwd: module, exclude: ["examples/**", "**/*.test.ts"] });
+const read = (path: string): string => readFileSync(join(module, path), "utf8");
 
 test("A color was written outside the look, and a new look missed it.", () => {
   const color = /#[0-9a-f]{3,8}\b|\brgba?\(|\bhsla?\(|: (?:white|black)\b/i;

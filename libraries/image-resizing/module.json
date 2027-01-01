@@ -1,5 +1,5 @@
 {
-  "$schema": "../../tools/repository-checks/schemas/module.schema.json",
+  "$schema": "../../tools/repository-linter/schemas/module.schema.json",
   "summary": "Make smaller copies and pieces of pictures the moment a page asks for them",
   "useWhen": [
     "A page shows large pictures small, and their edges look jagged or they load slowly",

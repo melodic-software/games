@@ -122,7 +122,7 @@ async function openLoopWith(
   const command = join(tool, "commands", "screen-feedback.ts");
   const site = await servePages(cleanUp);
   const folder = mkdtempSync(join(temporary, "feedback-"));
-  cleanUp.defer(() => rmSync(folder, { recursive: true, force: true }));
+  allWindows.defer(() => rmSync(folder, { recursive: true, force: true, maxRetries: 10 }));
   mkdirSync(join(folder, ".git"));
   const [state, config] = [join(folder, "state"), join(folder, "config")];
   const personFile = join(config, "screen-feedback", "settings.json");
