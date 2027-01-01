@@ -33,7 +33,7 @@
   left: max(0px, min(var(--x, 0px), 100% - var(--wide)));
 }
 .docked:is([data-place="left"], [data-place="right"]) {
-  --wide: min(max(var(--least-width), var(--side-width, 27)) * var(--u), 70%);
+  --wide: min(max(var(--least-width), var(--side-width, 28)) * var(--u), 70%);
   inset-block: 0;
   height: auto;
   max-height: none;
