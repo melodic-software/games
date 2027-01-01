@@ -1,4 +1,4 @@
-name: Measure Acceptance
+name: On Push
 on:
   push:
     branches: [measure/acceptance]
@@ -8,9 +8,10 @@ concurrency:
   group: measure-acceptance
   cancel-in-progress: true
 jobs:
-  use-the-tool:
-    name: ${{ matrix.part }} of ${{ matrix.target }}
-    runs-on: ubuntu-24.04
+  test-acceptance:
+    name: Test Acceptance ${{ matrix.part }}
+    if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
+    runs-on: ${{ vars.RUNNER_ROLE_HOSTED_BUILD || 'ubuntu-24.04' }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
