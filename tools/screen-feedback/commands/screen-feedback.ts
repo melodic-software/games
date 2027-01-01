@@ -51,8 +51,9 @@ const help = `A person points at a running page and says what is wrong; you answ
 
   screen-feedback open <url or file> [--attach <browser>]
       Shows the page with the tool in a window for the person. The next page opens in the same tab.
-      On WSL it is Chrome of Windows, else Chromium on this computer, both with an empty profile.
-      "browser" says which one it is, and why it is not the one of Windows.
+      On WSL it is Chrome of Windows, elsewhere Chromium on this computer, both with an empty
+      profile. When Chrome of Windows cannot open, no other browser takes its place, and the answer
+      says why: repair that, or name a browser that is open with --attach.
       A page that is shown already is not loaded again: the person reloads it, and loses no words.
       --attach uses a browser that is already open: its debugging URL (http://127.0.0.1:9222),
       or the "endpoint" that "playwright-cli list --all --json" shows for a session.
