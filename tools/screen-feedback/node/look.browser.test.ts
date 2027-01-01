@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
-import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { appendFileSync, chmodSync, mkdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 
 import type { Page } from "playwright-core";
 
-import { asked, type Name } from "./fixtures/asked.ts";
+import { asked, atRow, commentOnRow, type Name } from "./fixtures/asked.ts";
+import { stageAt } from "./fixtures/callouts.ts";
 import { startGame } from "./fixtures/canvas-game.ts";
-import type { Person } from "./fixtures/person.ts";
+import { openLoop } from "./fixtures/loop.ts";
+import { type Person, personAt } from "./fixtures/person.ts";
 import { stageWith, useTool } from "./fixtures/stage.ts";
 
 const folder = process.env.LOOK_PICTURES ?? "pictures";
@@ -354,6 +356,90 @@ for (const kind of kinds) {
         await page.keyboard.press("Enter");
       });
       await step("11-working-next-key", () => page.keyboard.press("Tab"));
+      await step("12-working-first-entry", async () => {
+        await person.goToKey("Delete: Level 1");
+        await page.keyboard.press("Enter");
+      });
+      assert.deepEqual(notShown, []);
+    });
+  }
+}
+
+for (const kind of kinds) {
+  for (const [room, size] of Object.entries({
+    "1280": { width: 1280, height: 800 },
+    zoom: { width: 640, height: 400 },
+  })) {
+    const prefix = `${kind}-${room}-own-windows`;
+    test(`windows of their own, ${prefix}`, { timeout: 120_000 }, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const stage = await stageAt(cleanUp, "/bays", size);
+      const { page, person, ask } = stage;
+      if (kind === "forced") {
+        await page.emulateMedia({ forcedColors: "active" });
+      }
+      const { step, notShown } = around(page, prefix, person);
+      await step("1-conversation", async () => {
+        await commentOnRow(stage, "Wider");
+        await page.keyboard.press("Control+Enter");
+        await person.seesNoLonger("Send now");
+        const [{ id }] = (await ask({ word: "listen" })).batches;
+        await ask({ word: "ack", batch: id });
+        await ask({
+          word: "reply",
+          replies: [{ comment: "c1", status: "question", text: "How wide?" }],
+        });
+        await unfold(person);
+        await person.press("1");
+      });
+      await step("2-conversation-detached", () => person.press("Detach Conversation"));
+      await step("3-files-detached", async () => {
+        await person.press("Files");
+        await person.press("Detach Files");
+      });
+      await step("4-loaded-again", async () => {
+        await page.reload();
+        await (await personAt(page)).seesKey("Settings");
+      });
+      assert.deepEqual(notShown, []);
+    });
+
+    test(`a question that waits, ${prefix}`, { timeout: 120_000 }, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person } = await asked(cleanUp, "approve", atRow, size);
+      if (kind === "forced") {
+        await page.emulateMedia({ forcedColors: "active" });
+      }
+      const { step, notShown } = around(page, `${kind}-${room}-question`, person);
+      await step("1-written", async () => {
+        await person.press("Details");
+        await person.press("Ask a question");
+        await person.write("Which button?");
+      });
+      await step("2-waits", () => person.press("Add"));
+      assert.deepEqual(notShown, []);
+    });
+
+    test(`a setting that is not saved, ${prefix}`, { timeout: 120_000 }, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { open, personFile } = await openLoop(cleanUp);
+      const page = await open("/page");
+      await page.setViewportSize(size);
+      const person = await personAt(page);
+      if (kind === "forced") {
+        await page.emulateMedia({ forcedColors: "active" });
+      }
+      const { step, notShown } = around(page, `${kind}-${room}-not-saved`, person);
+      await step("1-settings", () => person.press("Settings"));
+      await step("2-not-saved", async () => {
+        await person.press("Sends");
+        await person.press("Adds");
+        const settings = dirname(personFile);
+        cleanUp.defer(() => chmodSync(settings, 0o755));
+        chmodSync(settings, 0o555);
+        await person.press("Reset all");
+        await person.sees("Not saved. Try again.");
+      });
       assert.deepEqual(notShown, []);
     });
   }
