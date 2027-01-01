@@ -65,7 +65,7 @@ async function commentOn(url, place, words) {
 const places = {
   "index.html": { x: 40, y: 85 },
   "play.html": { x: 250, y: 180 },
-  "frame.html": { x: 60, y: 160 },
+  "frame.html": { x: 60, y: 175 },
 };
 for (const [name, place] of Object.entries(places)) {
   const began = performance.now();
@@ -99,7 +99,12 @@ for (const [name, place] of Object.entries(places)) {
   await page.close();
 }
 say("close", JSON.stringify(await ask("close")));
-say("open", JSON.stringify(await ask("open", site)).slice(0, 600));
+const attached = await chromium.launch({
+  channel: "chromium",
+  args: ["--use-angle=swiftshader", "--remote-debugging-port=9222"],
+});
+const opened = await ask("open", site, "--attach", "http://127.0.0.1:9222");
+say("open", JSON.stringify(opened).slice(0, 600));
 say("close", JSON.stringify(await ask("close")));
 
 mkdirSync("public", { recursive: true });
@@ -128,7 +133,8 @@ const online = createServer(async (request, response) => {
   const file = join("public", request.url === "/" ? "index.html" : request.url);
   try {
     const type = file.endsWith(".js") ? "text/javascript" : "text/html";
-    response.writeHead(200, { "content-type": type }).end(readFileSync(file));
+    const text = readFileSync(file);
+    response.writeHead(200, { "content-type": type }).end(text);
   } catch {
     response.writeHead(404).end();
   }
@@ -143,6 +149,7 @@ say(
   ),
 );
 online.close();
+await attached.close();
 await browser.close();
 process.kill(-vite.pid);
 process.exit();
