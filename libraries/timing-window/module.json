@@ -1,0 +1,13 @@
+{
+  "$schema": "../../tools/repository-checks/schemas/module.schema.json",
+  "summary": "Judge the release of a hold as early, perfect or late",
+  "useWhen": [
+    "Somebody holds a button and must let go at the right moment",
+    "A progress bar must be full exactly while a release would be perfect"
+  ],
+  "pieces": {
+    "typescript": {
+      "test": ["node", "--test"]
+    }
+  }
+}
