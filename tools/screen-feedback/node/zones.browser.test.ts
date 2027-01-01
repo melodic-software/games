@@ -1,0 +1,141 @@
+import assert from "node:assert/strict";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { suite, test } from "node:test";
+
+import { type Loop, openLoop } from "./fixtures/loop.ts";
+import { type Person, personAt } from "./fixtures/person.ts";
+import { inBrowser } from "./fixtures/stage.ts";
+import { valueAtLast } from "./fixtures/value-at-last.ts";
+
+type Part = "comments" | "conversation" | "files";
+const partsNow = (person: Person): Promise<Part[]> =>
+  person.look((root) =>
+    (
+      [
+        ["comments", ".thread-list"],
+        ["conversation", ".editor > .writing"],
+        ["files", ".all-files"],
+      ] as const
+    )
+      .filter(([, selector]) => root.querySelector(selector)?.checkVisibility())
+      .map(([name]) => name),
+  );
+async function shows(person: Person, ...wanted: Part[]): Promise<void> {
+  assert.deepEqual(await valueAtLast(() => partsNow(person), wanted), wanted);
+}
+const edgesNow = (person: Person) =>
+  person.look((root) =>
+    [...root.querySelectorAll<HTMLElement>(".zone-edge")]
+      .filter((edge) => edge.checkVisibility())
+      .map((edge) => {
+        const { x, y, width, height } = edge.getBoundingClientRect();
+        const before = edge.previousElementSibling?.getBoundingClientRect();
+        return {
+          middle: { x: x + width / 2, y: y + height / 2 },
+          before: { width: before?.width ?? 0, height: before?.height ?? 0 },
+          value: Number(edge.ariaValueNow),
+          lies: edge.ariaOrientation,
+        };
+      }),
+  );
+async function edge(person: Person, at = 0) {
+  return (await edgesNow(person))[at] ?? assert.fail(`no edge ${at}`);
+}
+const near = (one: number, other: number): boolean => Math.abs(one - other) < 2;
+const keptIn = ({ personFile }: Loop) => JSON.parse(readFileSync(personFile, "utf8")).windows;
+
+async function openAt(cleanUp: AsyncDisposableStack, place: "left" | "bottom") {
+  const loop = await openLoop(cleanUp);
+  const page = await loop.open("/page");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const person = await personAt(page);
+  const measures = join(loop.folder, "measures.csv");
+  writeFileSync(measures, "a,b");
+  await person.press("Whole page");
+  const chooser = page.waitForEvent("filechooser");
+  await person.press("Add files");
+  await (await chooser).setFiles(measures);
+  await person.write("See this");
+  await person.seesNoLonger("Saving file");
+  await page.keyboard.press("Enter");
+  await person.seesNoLonger("Send now");
+  await loop.ask({ word: "set", scope: "user", name: "windows.panel", value: { place } });
+  return { loop, page, person };
+}
+
+suite("the zones of a whole side", () => {
+  test("list, conversation and files stand together where there is room", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person } = await openAt(cleanUp, "left");
+    await shows(person, "comments", "files");
+    await person.press("1");
+    await shows(person, "comments", "conversation", "files");
+    await person.press("Fold Conversation");
+    await shows(person, "comments", "files");
+    await person.press("1");
+    await shows(person, "comments", "conversation", "files");
+    await person.press("Conversation in a window of its own");
+    await shows(person, "comments", "conversation", "files");
+    assert.equal((await edgesNow(person)).length, 1, "the files have an edge with the list");
+    await person.press("In the panel");
+    await page.keyboard.press("Escape");
+    await shows(person, "comments", "files");
+
+    await page.setViewportSize({ width: 1280, height: 400 });
+    await shows(person, "comments");
+    await person.press("1");
+    await shows(person, "conversation");
+  });
+
+  test("an edge moves by hand and by key, and stays where it was put", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { loop, page, person } = await openAt(cleanUp, "left");
+    await shows(person, "comments", "files");
+    const start = await edge(person);
+    assert.equal(start.lies, "horizontal");
+    await page.mouse.move(start.middle.x, start.middle.y);
+    await page.mouse.down();
+    await page.mouse.move(start.middle.x, start.middle.y - 60, { steps: 4 });
+    await page.waitForTimeout(300);
+    await page.mouse.move(start.middle.x, start.middle.y - 100, { steps: 2 });
+    await page.mouse.up();
+    const pulled = await edge(person);
+    assert.ok(near(pulled.middle.y, start.middle.y - 100), JSON.stringify([start, pulled]));
+    await person.look((root) =>
+      root.querySelector<HTMLElement>(".zone-edge:not([hidden])")?.focus(),
+    );
+    await page.keyboard.press("ArrowDown");
+    const moved = await edge(person);
+    assert.ok(near(moved.middle.y, pulled.middle.y + 24), JSON.stringify([pulled, moved]));
+    assert.ok(moved.value > pulled.value);
+    await person.press("Fold Files");
+    await shows(person, "comments");
+    const isFolded = (): boolean => keptIn(loop).files.isFolded === true;
+    assert.equal(await valueAtLast(async () => isFolded(), true), true);
+
+    await page.reload();
+    const again = await personAt(page);
+    await shows(again, "comments");
+    await again.press("Unfold Files");
+    await shows(again, "comments", "files");
+    assert.ok(near((await edge(again)).middle.y, moved.middle.y), "the edge is where it was");
+  });
+
+  test("at the bottom the zones stand beside each other", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person } = await openAt(cleanUp, "bottom");
+    await person.press("1");
+    await shows(person, "comments", "conversation", "files");
+    const before = await edge(person, 1);
+    assert.equal(before.lies, "vertical");
+    await person.look((root) =>
+      [...root.querySelectorAll<HTMLElement>(".zone-edge")].at(1)?.focus(),
+    );
+    await page.keyboard.press("ArrowLeft");
+    assert.ok(near((await edge(person, 1)).middle.x, before.middle.x - 24));
+    await page.setViewportSize({ width: 700, height: 800 });
+    await shows(person, "conversation");
+  });
+});
