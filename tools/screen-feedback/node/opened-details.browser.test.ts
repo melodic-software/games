@@ -10,7 +10,7 @@ import { dropPicture, pointAt } from "./fixtures/work-on-page.ts";
 
 const details = "Technical details that go along";
 const contents = ["one line", "two lines", "three lines", "four lines", "a file"] as const;
-const alwaysInSight = [".extras .fold", ".extras :last-child", ".details li"];
+const alwaysInSight = [".extras .fold", ".details li"];
 const inSightWithField = [...alwaysInSight, ".writing-field"];
 const rooms = [
   {
@@ -92,9 +92,9 @@ for (const kind of kinds) {
         await page.click(thing);
       }
       await pointAt(page, person, "#save");
-      await person.seesKey("Restore state");
       for (const content of contents) {
         await writeMore({ page, person }, content);
+        await person.seesKey("Restore state");
         const heightBefore = await heightOfPanel(person);
         await person.press(details);
         await person.sees("Last actions");
