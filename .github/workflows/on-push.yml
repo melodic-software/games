@@ -1,0 +1,46 @@
+name: On Push
+on:
+  push:
+    branches: [measure/shard-times]
+permissions:
+  contents: read
+concurrency:
+  group: measure-shard-times
+  cancel-in-progress: true
+jobs:
+  time-files:
+    name: Time Files (${{ matrix.shard }}/13)
+    if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
+    runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+      - name: Install packages
+        run: npm ci --ignore-scripts
+      - name: Install the browser
+        run: npx playwright-core install --no-shell chromium
+      - name: Time the files
+        working-directory: tools/screen-feedback
+        env:
+          SHARD: ${{ matrix.shard }}/13
+          REPORT: ${{ runner.temp }}/times.xml
+        run: node ../repository-linter/commands/run-tests.ts --test-reporter=junit --test-reporter-destination="$REPORT" --test-shard="$SHARD"
+      - name: Keep the times
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: times-${{ matrix.shard }}
+          path: ${{ runner.temp }}/times.xml
+          retention-days: 3
