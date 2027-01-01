@@ -79,7 +79,7 @@ const values = {
 for (let at = 1; at <= 9; at += 1) values["fan" + at] = { ...number("Fan " + at, at, 10), group: "Fans" };
 const listeners = new Set(); let visits = 0;
 const show = () => { document.querySelector("#air").textContent = "Warmth " + values.warmth.now + ", lamp " + (values.lamp.now ? "on" : "off") + ", blind " + values.blind.now + ", visits " + visits; document.body.style.background = values.glass.now === "#cfe8dd" ? "" : values.glass.now; for (const one of listeners) one(); };
-const entry = (id, title, about, actions) => ({ id, title, about, actions });
+const entry = (id, title, description, actions) => ({ id, title, description, actions });
 const load = { id: "load", title: "Load" };
 globalThis.screenFeedback = {
   state: {

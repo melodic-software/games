@@ -25,7 +25,7 @@ const lookNames = [
   "buttonHeight",
   "buttonDepth",
 ];
-const newNames = [...lookNames, "breadcrumbs", "controls.position"];
+const newNames = [...lookNames, "breadcrumbs", "controls.position", "singleKeyShortcuts"];
 const replacedNames = [
   "mainColor",
   "corners",
@@ -35,6 +35,7 @@ const replacedNames = [
   "keyDepth",
   "actions",
   "controls.place",
+  "letters",
 ];
 
 test("no text of the tool has a word that was replaced", (t) => {

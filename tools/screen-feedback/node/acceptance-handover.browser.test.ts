@@ -80,7 +80,10 @@ for (const [name, options] of Object.entries(looks)) {
       note(`After the reload the page says: ${await air(run)}`);
     });
     await step("closed by Escape after the reload", () => backToList(run));
-    await step("lists", () => press("Page actions"));
+    await step("lists", async () => {
+      await press("Page actions");
+      await person.sees("Cold, the lamp is on");
+    });
     await step("lists at the end", () => scroll(run, 1));
     await step("an action of the page", async () => {
       await scroll(run, 0);
