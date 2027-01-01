@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { isControl } from "../core/controls.ts";
+import { allRules } from "../core/settings.ts";
 import { asked, commentOnRow } from "./fixtures/asked.ts";
 import { inBrowser } from "./fixtures/callouts.ts";
 import { stageWith, useTool } from "./fixtures/stage.ts";
+import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 test("with the colors of the system, edges and states are still seen", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
@@ -71,5 +74,41 @@ test(
       };
     });
     assert.deepEqual(seen, { row: "solid", handle: "solid", isEdgeSeen: true });
+  },
+);
+
+test(
+  "with the colors of the system, each key that is off has the same color",
+  inBrowser,
+  async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { person, page, ask } = await stageWith(cleanUp, "<h1>Orders</h1>");
+    await person.press("Settings");
+    const settings = allRules.map(([name]) => name);
+    for (const name of settings.filter((one) => isControl(one.replace("controls.", "")))) {
+      await ask({ word: "set", scope: "user", name, value: "off" });
+    }
+    await page.emulateMedia({ forcedColors: "active" });
+    const look = () =>
+      person.look((root) => {
+        const probe = root.appendChild(document.createElement("i"));
+        probe.style.cssText = "forced-color-adjust: none; color: GrayText";
+        const { color: gray } = getComputedStyle(probe);
+        probe.remove();
+        const keys = [...root.querySelectorAll("button")].filter((one) => one.checkVisibility());
+        const isGray = (one: HTMLElement): boolean => {
+          const { color, backgroundColor, opacity } = getComputedStyle(one);
+          const shown = one.ariaPressed === "true" ? backgroundColor : color;
+          return shown === gray && opacity === "1";
+        };
+        const switched = keys.filter((one) => one.ariaDisabled === "true");
+        const disabled = keys.filter((one) => one.disabled);
+        return {
+          kinds: [switched.length > 5, disabled.length > 0],
+          others: [...switched, ...disabled].filter((one) => !isGray(one)).map((one) => one.title),
+        };
+      });
+    const wanted = { kinds: [true, true], others: [] };
+    assert.deepEqual(await valueAtLast(look, wanted), wanted);
   },
 );
