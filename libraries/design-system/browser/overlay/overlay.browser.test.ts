@@ -297,26 +297,52 @@ test("A key in a closed root of another page had no way to its styles.", inBrows
   assert.deepEqual(seen, ["inline-flex", "0px"]);
 });
 
-test("a canvas can paint with every color of the light set", inBrowser, async (t) => {
+for (const [colorScheme, file] of [
+  ["dark", "colors.json"],
+  ["light", "light-colors.json"],
+] as const) {
+  test(
+    `a screen is ${colorScheme} as the computer, and a canvas can paint with it`,
+    inBrowser,
+    async (t) => {
+      const page = await openExample(t);
+      await page.emulateMedia({ colorScheme });
+      const refused = await page.evaluate(async (path) => {
+        const { tokenOf }: typeof import("../index.ts") = Reflect.get(globalThis, "parts");
+        const host = document.querySelector("[data-screen]") ?? document.body;
+        const ramp = document
+          .createElement("canvas")
+          .getContext("2d")
+          ?.createLinearGradient(0, 0, 1, 0);
+        const { default: colors } = await import(`${location.origin}/theme/${path}`);
+        return Object.entries(colors).filter(([name, color]) => {
+          ramp?.addColorStop(0, tokenOf(host, name));
+          return tokenOf(host, name) !== color;
+        });
+      }, file);
+      assert.deepEqual(refused, []);
+      const ofBars = await page.evaluate(
+        () =>
+          getComputedStyle(document.querySelector("[data-screen]") ?? document.body).colorScheme,
+      );
+      assert.equal(ofBars, colorScheme);
+    },
+  );
+}
+
+test("what a canvas shows follows the computer from light to dark", inBrowser, async (t) => {
   const page = await openExample(t);
-  const refused = await page.evaluate(async () => {
-    const { colorRule, make, tokenOf }: typeof import("../index.ts") = Reflect.get(
-      globalThis,
-      "parts",
-    );
-    const host = make("div");
-    const root = host.attachShadow({ mode: "closed" });
-    root.adoptedStyleSheets = [await new CSSStyleSheet().replace(colorRule(":host", "light"))];
-    document.body.append(host);
-    const ramp = document
-      .createElement("canvas")
-      .getContext("2d")
-      ?.createLinearGradient(0, 0, 1, 0);
-    const { default: light } = await import(`${location.origin}/theme/light-colors.json`);
-    return Object.entries(light).filter(([name, color]) => {
-      ramp?.addColorStop(0, tokenOf(host, name));
-      return tokenOf(host, name) !== color;
-    });
-  });
-  assert.deepEqual(refused, []);
+  const shown = (): Promise<string> =>
+    page.evaluate(() => document.querySelector("canvas")?.toDataURL() ?? "");
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  const before = await shown();
+  await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
+  await page.waitForFunction(
+    (one) => document.querySelector("canvas")?.toDataURL() !== one,
+    before,
+  );
+  assert.notEqual(await shown(), before);
 });

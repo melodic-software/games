@@ -2,10 +2,13 @@ import dark from "@melodic-software/design-system/colors.json" with { type: "jso
 import light from "@melodic-software/design-system/light-colors.json" with { type: "json" };
 
 import { type ContrastRule, shapes, texts } from "./color-pairs.ts";
+import darkGreen from "./dark-green-colors.json" with { type: "json" };
+import ownLight from "./light-colors.json" with { type: "json" };
 import type { Look, LookName } from "./look-rules.ts";
 import {
   type Colors,
   colorsFrom,
+  groundOfPanel,
   hexOf,
   inkOn,
   isColored,
@@ -27,11 +30,13 @@ export interface PageSeen {
   readonly grounds?: readonly string[] | undefined;
 }
 
-const sets: Readonly<Record<Scheme, Colors>> = { dark, light };
-const grays: Readonly<Record<Scheme, { readonly ground: string; readonly text: string }>> = {
-  dark: { ground: "#1f1f22", text: "#ececef" },
-  light: { ground: "#f1f1f2", text: "#1d1d20" },
-};
+const neutralSets: Readonly<Record<Scheme, Colors>> = { dark, light };
+const ownSets: Readonly<Record<Scheme, Colors>> = { dark: darkGreen, light: ownLight };
+const grayOf = ({ paint, "on-paint": text }: typeof dark) => ({
+  ground: groundOfPanel(paint),
+  text,
+});
+const grays = { dark: grayOf(dark), light: grayOf(light) };
 const otherThan = { dark: "light", light: "dark" } as const;
 const percent = 100;
 const circle = 360;
@@ -104,7 +109,7 @@ const colorsOf = ({ ground, accent }: PageStyle, least: number): string[] =>
 
 const nearHue = 30;
 function signalOn(style: PageStyle, scheme: Scheme): string {
-  const { ink = "", other = "" } = sets[scheme];
+  const { ink = "", other = "" } = neutralSets[scheme];
   const isNear = colorsOf(style, 0.06).some(
     (color) => angleBetween(hueOf(color), hueOf(ink)) < nearHue,
   );
@@ -208,7 +213,7 @@ function repaired(colors: Colors, mayChange: (token: string) => boolean): Colors
 
 const invisible = "#0000";
 function asItIs(scheme: Scheme): Palette {
-  const { [scheme]: set } = sets;
+  const { [scheme]: set } = ownSets;
   const { paint = "", "on-paint": text, go: accent, "on-go": onAccent, usable: count = "" } = set;
   const { "on-mark": onCount = "", ink = "" } = set;
   const all = { ...set, count, "on-count": onCount, "go-line": invisible };
@@ -251,7 +256,7 @@ function baseFor({ wanted, ready }: Palette, byHand: Partial<Colors>, scheme: Sc
       ...(text && { text }),
       ...(go && { accent: go, onAccent: undefined }),
     },
-    sets[scheme],
+    neutralSets[scheme],
   );
 }
 

@@ -32,7 +32,7 @@
 * {
   margin: 0;
   scrollbar-width: thin;
-  scrollbar-color: var(--paint-shine) transparent;
+  scrollbar-color: var(--on-paint-soft) transparent;
 }
 [hidden] {
   /* biome-ignore lint/complexity/noImportantStyles: false-positive: hidden has to win over every part that says how it is laid out */

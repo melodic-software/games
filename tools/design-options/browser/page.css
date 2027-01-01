@@ -3,5 +3,7 @@ body {
   height: 100%;
   margin: 0;
   overflow: hidden;
-  background: #2b2c2c;
+}
+html {
+  color-scheme: light dark;
 }

@@ -116,6 +116,9 @@ export function nextTo(color: string, own: Surface, wanted: Surface): string {
   return lighter(color, shifts[wanted] - shifts[own]);
 }
 
+export const groundOfPanel = (paint: string): string =>
+  lighter(paint, -surfaces[schemeOf(paint)].paint);
+
 export interface Wanted {
   readonly ground: string;
   readonly text?: string | undefined;

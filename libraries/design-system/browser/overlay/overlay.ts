@@ -67,6 +67,12 @@ function giveKeyboardBack(event: Event): void {
   }
 }
 
+function onNewColorScheme(tell: () => void): () => void {
+  const isLight = matchMedia("(prefers-color-scheme: light)");
+  isLight.addEventListener("change", tell);
+  return () => isLight.removeEventListener("change", tell);
+}
+
 export function openScreen(given: Given): PartsScreen {
   const { name, styles = [], isOnTop = false, hearsInTurn = false } = given;
   const host = make("div", { "data-screen": name, "data-on-top": isOnTop });
@@ -81,6 +87,13 @@ export function openScreen(given: Given): PartsScreen {
   }
   root.addEventListener("click", giveKeyboardBack);
   endings.push(openTips(root));
+  endings.push(
+    onNewColorScheme(() => {
+      for (const drawing of drawings) {
+        drawing.wish();
+      }
+    }),
+  );
   host.style.visibility = "hidden";
   const uncover = (): void => {
     host.style.visibility = "";

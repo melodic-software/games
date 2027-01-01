@@ -45,7 +45,7 @@
   overflow: clip;
 }
 .cell .table {
-  --table-lit: var(--key);
+  --table-lit: var(--slot);
   background: none;
   cursor: crosshair;
 }
@@ -63,7 +63,7 @@
   gap: calc(0.75 * var(--u));
   min-width: 0;
   padding: 0 calc(0.375 * var(--u)) 0 calc(0.75 * var(--u));
-  background: var(--ground-lit);
+  background: var(--table-lit);
 }
 .picture-name {
   flex: none;
@@ -100,7 +100,7 @@
   display: grid;
   grid-template-rows: minmax(0, 1fr) calc(2.75 * var(--u));
   min-height: 0;
-  background: var(--key);
+  background: var(--slot);
 }
 .player-screen {
   position: relative;

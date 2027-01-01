@@ -4,13 +4,6 @@
   container: frame / inline-size;
 }
 .round {
-  --ground: #2b2c2c;
-  --ground-lit: #383939;
-  --on-ground: #f4f4f4;
-  --on-ground-soft: #cfd1d0;
-  --ground-line: #ffffff26;
-  --key: #1c1d1d;
-
   --page: var(--u);
   --strip: calc(3.75 * var(--u));
   --told: 0px;
@@ -20,8 +13,8 @@
   inset: 0;
   display: grid;
   grid-template: var(--strip) var(--told) minmax(0, 1fr) / minmax(0, 1fr);
-  background: var(--ground);
-  color: var(--on-ground);
+  background: var(--table);
+  color: var(--on-glass);
 }
 .round:has(> .trouble:not([hidden])) {
   --told: calc(2.75 * var(--u));
@@ -114,7 +107,7 @@
   padding: calc(0.125 * var(--u)) calc(0.5 * var(--u));
   border-radius: calc(0.25 * var(--u));
   background: var(--changed);
-  color: var(--on-cap);
+  color: var(--on-mark);
   font-size: calc(0.875 * var(--u));
   font-weight: 700;
   line-height: 1.4;
@@ -153,7 +146,7 @@
   text-wrap: balance;
 }
 .lead {
-  color: var(--on-ground-soft);
+  color: var(--on-glass-soft);
   font-size: calc(1.125 * var(--u));
   line-height: 1.4;
 }
@@ -196,15 +189,15 @@
 }
 .later summary {
   width: max-content;
-  color: var(--on-ground-soft);
+  color: var(--on-glass-soft);
   font-weight: 700;
   cursor: pointer;
 }
 .later summary:hover {
-  color: var(--on-ground);
+  color: var(--on-glass);
 }
 .before h2 {
-  color: var(--on-ground);
+  color: var(--on-glass);
   font-size: calc(1.125 * var(--u));
 }
 .before ul {
@@ -230,7 +223,7 @@
 }
 .getting-ready {
   min-height: calc(2.6 * var(--u));
-  color: var(--on-ground-soft);
+  color: var(--on-glass-soft);
   font-size: calc(0.9375 * var(--u));
 }
 .questions-place {
@@ -277,7 +270,7 @@
   right: calc(-0.3125 * var(--u));
 }
 .question-row .sign {
-  box-shadow: 0 0 0 calc(0.125 * var(--u)) var(--ground);
+  box-shadow: 0 0 0 calc(0.125 * var(--u)) var(--table);
 }
 .question-row .tile-name {
   flex-wrap: nowrap;
@@ -287,7 +280,7 @@
 }
 .question-count {
   flex: none;
-  color: var(--on-ground-soft);
+  color: var(--on-glass-soft);
   font-size: calc(0.9375 * var(--u));
   font-variant-numeric: tabular-nums;
 }

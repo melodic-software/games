@@ -6,6 +6,7 @@ import light from "@melodic-software/design-system/light-colors.json" with { typ
 import * as fc from "fast-check";
 
 import { type ContrastRule, shapes, texts } from "./color-pairs.ts";
+import darkGreen from "./dark-green-colors.json" with { type: "json" };
 import {
   always,
   color,
@@ -14,6 +15,7 @@ import {
   page,
   someColorsByHand,
 } from "./fixtures/looks.ts";
+import ownLight from "./light-colors.json" with { type: "json" };
 import { type Lines, lookOn } from "./look.ts";
 import { lookRules } from "./look-rules.ts";
 import { contrast } from "./page-colors.ts";
@@ -119,10 +121,20 @@ test("without any wish the panel is gray, and only its primary button has the co
   );
 });
 
-test("the palettes of the design system come as they are, and only what cannot be read is repaired", () => {
+test("on a page without colors the tool looks as every page of the design system", () => {
+  for (const [colorScheme, set] of Object.entries({ dark, light })) {
+    const lines = lookOn({ style: {}, colorScheme: colorScheme as "dark" }, valuesAtStart);
+    const others = Object.entries(set).filter(
+      ([name, value]) => !name.startsWith("ink") && colorIn(lines, name) !== value,
+    );
+    assert.deepEqual(others, []);
+  }
+});
+
+test("the own palettes come as they are, and only what cannot be read is repaired", () => {
   for (const [colorScheme, set, repairs] of [
-    ["dark", dark, ["best", "lamp-on", "usable"]],
-    ["light", light, []],
+    ["dark", darkGreen, ["best", "lamp-on", "usable"]],
+    ["light", ownLight, []],
   ] as const) {
     const lines = linesOn(onRed, { palette: "own", colorScheme });
     const others = Object.entries(set)
@@ -141,7 +153,7 @@ test("the own colors follow the page from light to dark", () => {
   const schemes = (["light", "dark"] as const).map(
     (colorScheme) => linesOn({ ...onRed, colorScheme }, { palette: "own" })["--paint"],
   );
-  assert.deepEqual(schemes, [light.paint, dark.paint]);
+  assert.deepEqual(schemes, [ownLight.paint, darkGreen.paint]);
 });
 
 test("each color of the form has a token of the design system", () => {

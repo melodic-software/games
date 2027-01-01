@@ -279,6 +279,9 @@
   margin-left: var(--space-near);
   font-size: var(--small);
 }
+.verdict[aria-pressed="true"]:is(.best, .usable) {
+  color: var(--on-mark);
+}
 .verdict[aria-pressed="true"].best {
   background: var(--best);
 }

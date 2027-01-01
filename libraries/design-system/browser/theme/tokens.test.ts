@@ -3,77 +3,77 @@ import { globSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 
-import { wcagContrast } from "culori";
+import { oklch, wcagContrast } from "culori";
 
 import { lookText } from "../../node/css-bundle.ts";
-import colors from "./colors.json" with { type: "json" };
+import dark from "./colors.json" with { type: "json" };
 import light from "./light-colors.json" with { type: "json" };
 
-type Color = keyof typeof colors;
+type Color = keyof typeof dark;
 type Pairs = Readonly<Partial<Record<Color, readonly Color[]>>>;
 
 const readable = 4.5;
 const visible = 3;
 
 const words: Pairs = {
-  "on-paint": ["paint", "paint-lit", "paint-deep", "slot"],
+  "on-paint": ["paint", "paint-lit", "paint-deep", "slot", "table-lit"],
   "on-paint-soft": ["paint", "paint-lit", "paint-deep", "slot"],
-  "on-glass": ["glass", "glass-lit", "table", "table-lit"],
+  "on-glass": ["glass", "glass-lit", "table", "table-lit", "slot"],
   "on-glass-soft": ["glass", "glass-lit", "table", "table-lit"],
-  "on-cap": ["cap", "cap-lit", "cap-down", "best", "usable"],
+  "on-cap": ["cap", "cap-lit", "cap-down"],
   "on-cap-soft": ["cap", "cap-lit", "sheet"],
+  "on-cap-off": ["paint"],
   "on-go": ["go", "go-lit"],
   "on-sheet": ["sheet", "sheet-lit"],
   "on-sheet-soft": ["sheet"],
   "sheet-alarm": ["sheet"],
-  "on-alarm": ["alarm", "paint"],
-  "on-mark": ["other"],
+  "on-alarm": ["alarm"],
+  "on-mark": ["other", "best", "usable", "changed", "ink", "alarm-edge"],
   best: ["glass", "table"],
-  usable: ["glass", "table"],
+  usable: ["paint", "glass", "table", "table-lit"],
   no: ["glass", "table"],
   changed: ["paint", "paint-lit", "glass", "slot"],
 };
 const shapes: Pairs = {
   focus: ["paint", "paint-deep", "slot", "table"],
   "sheet-focus": ["sheet"],
-  cap: ["paint", "slot"],
+  "paint-edge": ["paint", "paint-deep", "slot", "table", "glass", "cap", "sheet"],
+  "sheet-edge": ["sheet"],
   "alarm-edge": ["paint", "glass"],
-  changed: ["slot"],
-};
-
-const lightWords: Pairs = {
-  ...words,
-  "on-paint": ["paint", "paint-lit", "paint-deep", "slot", "table-lit"],
-  "on-cap": ["cap", "cap-lit", "cap-down"],
-  "on-mark": ["other", "best", "usable", "changed", "ink"],
-  usable: ["paint", "glass", "table", "table-lit"],
-};
-const lightShapes: Pairs = {
-  ...shapes,
-  cap: [],
-  "paint-edge": ["paint", "paint-deep", "slot", "table", "table-lit", "glass", "cap", "sheet"],
   best: ["paint"],
   other: ["paint", "glass"],
-  "sheet-edge": ["sheet"],
   "lamp-on": ["cap-down"],
 };
+const sets = { dark, light };
 
-const tooPale = (pairs: Pairs, least: number, set = colors): string[] =>
-  Object.entries(pairs).flatMap(([front, backs]) =>
-    backs
-      .map((back) => ({ back, contrast: wcagContrast(set[front as Color], set[back]) }))
-      .filter(({ contrast }) => contrast < least)
-      .map(({ back, contrast }) => `${front} on ${back}: ${contrast.toFixed(2)}`),
+const tooPale = (pairs: Pairs, least: number): string[] =>
+  Object.entries(sets).flatMap(([scheme, set]) =>
+    Object.entries(pairs).flatMap(([front, backs]) =>
+      backs
+        .map((back) => ({ back, contrast: wcagContrast(set[front as Color], set[back]) }))
+        .filter(({ contrast }) => contrast < least)
+        .map(({ back, contrast }) => `${scheme}: ${front} on ${back}: ${contrast.toFixed(2)}`),
+    ),
   );
 
 test("Words were too pale to read on what was behind them.", () => {
   assert.deepEqual(tooPale(words, readable), []);
+});
+
+test("The edge of a control was too pale to see.", () => {
   assert.deepEqual(tooPale(shapes, visible), []);
 });
 
-test("words and the edges of controls are seen in the light set too", () => {
-  assert.deepEqual(tooPale(lightWords, readable, light), []);
-  assert.deepEqual(tooPale(lightShapes, visible, light), []);
+test("panels, controls and words are gray, so they fit to every page", () => {
+  const mostOfGray = 0.02;
+  const grays =
+    /^(?:on-)?(?:paint|glass|table|cap|sheet|go|slot|groove)(?!.*(?:alarm|hover|shine))/;
+  const colored = Object.entries(sets).flatMap(([scheme, set]) =>
+    Object.entries(set)
+      .filter(([name, color]) => grays.test(name) && (oklch(color)?.c ?? 0) > mostOfGray)
+      .map(([name, color]) => `${scheme}: ${name} ${color}`),
+  );
+  assert.deepEqual(colored, []);
 });
 
 const part = dirname(import.meta.dirname);
@@ -94,7 +94,8 @@ test("A color was written outside the look, and a new look missed it.", () => {
 
 test("a page in a single file gets the whole look with it", () => {
   const text = lookText({ hasFigures: true });
-  assert.match(text, /:root \{ --paint: #/);
+  assert.match(text, /:root \{ color-scheme: dark; --paint: #/);
+  assert.match(text, /\(prefers-color-scheme: light\) \{ :root \{ color-scheme: light; --paint: #/);
   assert.match(text, /:root,\s+\.wears-theme \{\s+--words: "Screen Words"/);
   assert.match(text, /\.cap \{/);
   assert.equal(text.match(/base64,/g)?.length, 3);
