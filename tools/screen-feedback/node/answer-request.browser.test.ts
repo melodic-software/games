@@ -106,6 +106,27 @@ suite("answers to a request", { concurrency: 4 }, () => {
     },
   );
 
+  test("a space stands between who said it and the words", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { person, page, ask } = await asked(cleanUp, "approve", atRow);
+    await person.press("Details");
+    await person.press("Ask a question");
+    await person.write("Which button?");
+    await page.keyboard.press("Enter");
+    const rows = (): Promise<string[]> =>
+      person.look((root) =>
+        [...root.querySelectorAll(".request .said li > span")].map((one) => one.textContent),
+      );
+    const draft = ["Draft Which button?"];
+    assert.deepEqual(await valueAtLast(rows, draft), draft);
+    await person.press("Send");
+    await person.sees("Your question Which button?");
+    await responsesTo({ ask });
+    const text = "The one below the title";
+    await ask({ word: "reply", replies: [{ comment: "start-screen-2", status: "done", text }] });
+    await person.sees(`Agent ${text}`);
+  });
+
   test("a value that is kept is as dark as a choice that is made", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { person, page } = await asked(cleanUp, "choose");
