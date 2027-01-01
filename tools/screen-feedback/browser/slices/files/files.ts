@@ -14,7 +14,7 @@ const kinds = Object.keys(kindsOfFiles) as KindOfFiles[];
 
 const styles = new URL("./files.css", import.meta.url).href;
 
-export const files: PanelSlice<"pass"> = ({
+const filesWindow: PanelSlice<"pass"> = ({
   screen,
   files: contents,
   openThread,
@@ -120,3 +120,7 @@ export const files: PanelSlice<"pass"> = ({
     },
   };
 };
+
+export const files: PanelSlice<"pass"> = Object.assign(filesWindow, {
+  settings: ["controls.files"] as const,
+});

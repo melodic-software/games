@@ -1,9 +1,13 @@
+import { nameOfKinds } from "../core/comment-kinds.ts";
 import { NotSet, type OpenSettings } from "../core/open-settings.ts";
 import { allowedBy, allRules, type SettingName } from "../core/settings.ts";
 import type { Request } from "./requests.ts";
 import { exitCodes, type Response, refusal } from "./responses.ts";
 
 type AboutSettings = Extract<Request, { readonly word: "settings" | "set" }>;
+
+const isAbout = ({ name }: AboutSettings, what: string): boolean =>
+  (name?.split(".")[0] ?? what) === what;
 
 export function answerSettings(
   settings: OpenSettings,
@@ -12,9 +16,9 @@ export function answerSettings(
 ): Response {
   const offered = allRules.filter(([name]) => inUse.includes(name));
   const wanted = offered.filter(([name]) => (request.name ?? name) === name);
-  const isAboutWindows = request.name?.split(".")[0] === "windows";
-  if (request.name !== undefined && wanted.length === 0 && !isAboutWindows) {
-    const names = [...offered.map(([name]) => name), "windows"].join(", ");
+  const isOfItsOwnKind = [nameOfKinds, "windows"].some((name) => isAbout(request, name));
+  if (wanted.length === 0 && !isOfItsOwnKind) {
+    const names = [...offered.map(([name]) => name), nameOfKinds, "windows"].join(", ");
     return refusal(`There is no setting "${request.name}". There are: ${names}.`, ["settings"]);
   }
   const notes: string[] = [];
@@ -31,7 +35,7 @@ export function answerSettings(
       throw error;
     }
   }
-  const { now, from, themes, windows } = settings.now();
+  const { now, from, themes, windows, commentKinds } = settings.now();
   const mistakes = settings.mistakes();
   const isCovered = ([name]: (typeof wanted)[number]): boolean =>
     request.word === "set" && request.value !== undefined && from[name] !== request.scope;
@@ -55,7 +59,8 @@ export function answerSettings(
           },
         ]),
       ),
-      ...((request.name === undefined || isAboutWindows) && { windows }),
+      ...(isAbout(request, nameOfKinds) && commentKinds && { commentKinds }),
+      ...(isAbout(request, "windows") && { windows }),
       ...(notes.length > 0 && { note: notes.join(" ") }),
       ...(mistakes.length > 0 && { mistakes }),
     },

@@ -1,3 +1,6 @@
+import { stripVTControlCharacters } from "node:util";
+
+import { withoutSecretsIn } from "../core/url.ts";
 import { hints } from "./for-agent/hints.ts";
 
 export class WrongRequest extends Error {}
@@ -25,4 +28,10 @@ export function done(answer: Response["answer"], ...next: readonly string[]): Re
     answer: { ...told, ...(notes.length > 0 && { note: notes.join(" ") }) },
     ...(next.length > 0 && { next }),
   };
+}
+
+export type Failed = Error & { readonly exitCode?: number };
+export function reasonOf({ message }: Error): string {
+  const [reason = ""] = stripVTControlCharacters(message).split("\n");
+  return withoutSecretsIn(reason);
 }

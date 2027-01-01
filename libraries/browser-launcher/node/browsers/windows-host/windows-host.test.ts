@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import test, { type TestContext } from "node:test";
 
-import { addressOnWindows } from "./launcher.ts";
+import { addressOnLinux, addressOnWindows } from "./launcher.ts";
 
 const folder = import.meta.dirname;
 const chromium = readFileSync(join(folder, "run-chromium.ps1"), "utf8");
@@ -376,5 +376,9 @@ test("Windows finds a file of WSL, and a page stays where it is", {
     addressOnWindows(file),
     /^file:\/\/wsl[^/]*\/[^/]+\/srv\/a%20page%20%231\.html\?tab=2#top$/,
   );
-  assert.equal(addressOnWindows("http://localhost:5173/a#b"), "http://localhost:5173/a#b");
+  assert.equal(addressOnLinux(addressOnWindows(file)), file);
+  assert.equal(addressOnLinux(file), file);
+  for (const convert of [addressOnWindows, addressOnLinux]) {
+    assert.equal(convert("http://localhost:5173/a#b"), "http://localhost:5173/a#b");
+  }
 });

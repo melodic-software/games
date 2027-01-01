@@ -1,8 +1,10 @@
 import { join } from "node:path";
 
+import standaloneCode from "ajv/dist/standalone/index.js";
 import { build, type InlineConfig, type PluginOption } from "vite";
 
 import type { Names } from "../core/wire.ts";
+import { checker, fitsSchema } from "./slices/request/check-request-schema.ts";
 
 const browserFolder = join(import.meta.dirname, "..", "browser");
 
@@ -10,23 +12,34 @@ export interface Kind {
   readonly names?: Names;
   readonly tool?: string;
   readonly picture?: string;
+  readonly files?: string;
   readonly isModule?: boolean;
 }
 const nameOfLicenses = "licenses.md";
 
+const compiledAhead: PluginOption = {
+  name: "compiled-ahead",
+  load: (id) =>
+    id.endsWith("/node/slices/request/check-request-schema.ts")
+      ? `${standaloneCode(checker, fitsSchema)}\nexport const fitsSchema = validate;`
+      : undefined,
+};
+
 const settingsFor = (
   entry: string,
-  { names, tool, picture, isModule = false }: Kind,
+  { names, tool, picture, files, isModule = false }: Kind,
 ): InlineConfig & { build: object } => ({
   configFile: false,
   root: browserFolder,
   logLevel: "error",
   publicDir: false,
+  plugins: [compiledAhead],
   define: {
     "import.meta.url": JSON.stringify("https://tool.invalid/"),
     NAMES: names,
     TOOL: JSON.stringify(tool),
     PICTURE: JSON.stringify(picture),
+    FILES: JSON.stringify(files),
   },
   build: {
     write: false,
@@ -98,7 +111,7 @@ export async function keepBundling(
   const settings = settingsFor(entry, { names });
   const watcher = await build({
     ...settings,
-    plugins: [handOver],
+    plugins: [settings.plugins, handOver],
     build: { ...settings.build, watch: { skipWrite: true } },
   });
   if (!("close" in watcher)) {

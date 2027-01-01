@@ -1,7 +1,6 @@
 import { Refused } from "../../core/refused.ts";
 import type { PictureWanted, takePicture } from "./page-picture.ts";
 
-type OfPage = "wasPassword" | "fromPage";
 type Camera = { readonly takePicture: typeof takePicture };
 export type LoadCamera = () => Promise<Camera>;
 
@@ -16,8 +15,8 @@ export function cameraAt(url: string): LoadCamera {
 
 export function pictureFrom(
   load: LoadCamera,
-  ofPage: Pick<PictureWanted, OfPage>,
-): (wanted: Omit<PictureWanted, OfPage>) => Promise<Blob> {
+  ofPage: Pick<PictureWanted, "wasPassword">,
+): (wanted: Omit<PictureWanted, "wasPassword">) => Promise<Blob> {
   let loading: Promise<Camera> | undefined;
   return async (wanted) => {
     loading ??= load();

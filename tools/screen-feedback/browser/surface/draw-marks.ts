@@ -34,6 +34,10 @@ interface Given {
   readonly numbered: (numbers: readonly Box[]) => void;
   readonly opened: (comment: string) => void;
 }
+interface Seeing {
+  readonly letSee: (box: Box | undefined) => void;
+  readonly withoutFlash?: boolean | undefined;
+}
 interface Drawn {
   readonly mark: Mark;
   readonly drawing: Line;
@@ -255,13 +259,17 @@ export function markLayer({
       place();
     },
     placeAgain: place,
-    async goTo(id: string, letSee: (box: Box | undefined) => void): Promise<void> {
+    async goTo(id: string, { letSee, withoutFlash = false }: Seeing): Promise<void> {
       const one = drawn.find(({ mark }) => mark.target.id === id);
       const found = one && finder.place(one.mark.target);
       if (!one || !found) {
         return;
       }
       await goTo(found);
+      if (withoutFlash) {
+        placeAnew();
+        return;
+      }
       wanted = id;
       placeAnew();
       const now = look(one);

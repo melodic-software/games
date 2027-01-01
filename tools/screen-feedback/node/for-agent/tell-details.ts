@@ -1,5 +1,5 @@
 import { aboutPlace } from "../../core/about.ts";
-import { type Details, detailNames } from "../../core/details.ts";
+import { type Details, namesOfRecorded, type PageState } from "../../core/details.ts";
 import type { Action } from "../../core/recent.ts";
 
 function actionInText(action: Action): string {
@@ -21,8 +21,16 @@ function actionInText(action: Action): string {
   }
 }
 
+const mostLettersToTell = 2000;
+function tellPageState({ about, now }: PageState) {
+  return {
+    about,
+    now: now.length > mostLettersToTell ? `${now.length} letters. "export" writes them.` : now,
+  };
+}
+
 export function tellDetails(details: Details) {
-  const { actions = [], pageErrors = [], failedRequests = [], browser } = details;
+  const { actions = [], pageErrors = [], failedRequests = [], browser, pageState } = details;
   const events = [
     ...actions.map((one) => ({ at: one.at, text: actionInText(one) })),
     ...pageErrors.map(({ at, message }) => ({ at, text: `page error: ${message}` })),
@@ -31,10 +39,11 @@ export function tellDetails(details: Details) {
       text: `failed request: ${method} ${url} ${status}`,
     })),
   ].toSorted((one, other) => Date.parse(one.at) - Date.parse(other.at));
-  const leftOut = detailNames.filter((name) => details[name] === undefined);
+  const leftOut = namesOfRecorded.filter((name) => details[name] === undefined);
   return {
     breadcrumbs: events.map(({ at, text }) => `${at} ${text}`),
     ...(browser && { browser }),
+    ...(pageState && { pageState: tellPageState(pageState) }),
     ...(leftOut.length > 0 && { leftOut }),
   };
 }

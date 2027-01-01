@@ -83,6 +83,9 @@ export function withoutValues(url: string): string {
   return parsed.href;
 }
 
+export const hasHiddenParts = (url: string): boolean =>
+  url.split(/[?&#]/).some((part) => part.endsWith(`=${veil}`));
+
 export function withoutSecrets(url: string): string {
   if (!URL.canParse(url)) {
     return url;

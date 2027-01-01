@@ -73,7 +73,7 @@ export function readLines(control: HTMLElement): Lines | undefined {
   });
 }
 
-export function controlAt(target: EventTarget | null | undefined): HTMLElement | undefined {
+function controlAt(target: EventTarget | null | undefined): HTMLElement | undefined {
   let node = target instanceof Element ? target : null;
   while (node && !becameOf.has(node) && !node.matches(withExplanation)) {
     node = node.parentElement;
@@ -85,6 +85,10 @@ export function controlAt(target: EventTarget | null | undefined): HTMLElement |
 export function controlUnder(target: EventTarget | null | undefined): HTMLElement | undefined {
   const control = controlAt(target);
   return control?.getAttribute("role") === "region" ? undefined : control;
+}
+export function controlWithFocus(target: EventTarget | null): HTMLElement | undefined {
+  const control = controlAt(target);
+  return control === target ? control : controlUnder(target);
 }
 
 function withdrawLastTitle(control: HTMLElement): void {
