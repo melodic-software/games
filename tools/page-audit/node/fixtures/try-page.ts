@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { BrowserAdapter } from "@melodic-software/browser-launcher/browser-adapter.ts";
 import * as localChromium from "@melodic-software/browser-launcher/browsers/local-chromium.ts";
-import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
+import { whyNoChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 import type { Browser } from "playwright-core";
 
 import { type Given, run } from "../../commands/capture.ts";
@@ -36,9 +36,7 @@ function findObstacle(): string | false {
   if (noNetwork) {
     return noNetwork;
   }
-  return findNewestChromium()
-    ? false
-    : "Chromium is not installed here. Run: npx playwright-core install chromium";
+  return whyNoChromium();
 }
 /** The tests that need a browser are left out, with this reason, where there is none. */
 export const withChromium = { skip: findObstacle() };

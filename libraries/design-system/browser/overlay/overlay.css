@@ -109,8 +109,8 @@ a {
   border-radius: var(--round);
   box-shadow:
     var(--edge-line),
-    inset 0 1px 3px var(--shade-deep),
-    0 1px 0 var(--groove-lit);
+    inset 0 -1px 0 var(--groove-lit),
+    inset 0 1px 3px var(--shade-deep);
 }
 :focus-visible {
   outline: calc(0.1875 * var(--u)) solid var(--focus);
@@ -167,6 +167,7 @@ a {
   border: 0;
   border-radius: calc(0.5 * var(--u));
   box-shadow:
+    0 0 0 1px var(--sheet-edge),
     0 calc(1.25 * var(--u)) calc(3 * var(--u)) var(--shade-deep),
     0 calc(0.125 * var(--u)) calc(0.375 * var(--u)) var(--shade);
 }

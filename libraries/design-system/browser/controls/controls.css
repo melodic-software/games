@@ -13,13 +13,13 @@ kbd {
 }
 :where(.quiet, .key-help dt) kbd {
   background: var(--cap);
-  box-shadow: 0 0.1667em 0 var(--cap-side);
+  box-shadow: inset 0 -0.1667em 0 var(--cap-side);
   color: var(--on-cap);
 }
 :where(.key-help dt) kbd {
   box-shadow:
     inset 0 0 0 1px var(--sheet-edge),
-    0 0.1667em 0 var(--sheet-edge);
+    inset 0 -0.1667em 0 var(--sheet-edge);
 }
 
 .icon {
@@ -48,10 +48,12 @@ kbd {
   border-radius: var(--round);
   color: var(--on-sheet);
   background: var(--cap);
-  --raised:
-    var(--edge-line), inset 0 1px 0 var(--cap-shine), 0 var(--lift) 0 var(--side),
-    0 calc(var(--lift) + 0.1875 * var(--u)) calc(0.4375 * var(--u)) var(--shade);
-  box-shadow: var(--raised);
+  --raised: inset 0 calc(-1 * var(--lift)) 0 var(--side);
+  box-shadow:
+    var(--raised),
+    var(--edge-line),
+    inset 0 1px 0 var(--cap-shine),
+    0 calc(0.1875 * var(--u)) calc(0.4375 * var(--u)) var(--shade);
   font-weight: 680;
   line-height: 1.05;
   white-space: nowrap;
@@ -68,11 +70,10 @@ kbd {
 }
 .cap:is([aria-pressed="true"], .down) {
   background: var(--cap-down);
-  transform: none;
   box-shadow:
+    var(--raised),
     var(--edge-line),
-    inset 0 calc(0.125 * var(--u)) calc(0.25 * var(--u)) var(--shade),
-    0 var(--lift) 0 var(--side);
+    inset 0 calc(0.125 * var(--u)) calc(0.25 * var(--u)) var(--shade);
 }
 .cap.small {
   min-height: calc(1.875 * var(--u));
@@ -86,6 +87,7 @@ kbd {
 .cap.go {
   --side: var(--go-side);
   --edge-line: 0 0 transparent;
+  --cap-shine: transparent;
   color: var(--on-go);
   background: var(--go);
 }
@@ -98,44 +100,49 @@ kbd {
 .sheet .cap {
   --side: var(--sheet-edge);
   box-shadow:
-    inset 0 0 0 1px var(--sheet-edge),
-    0 var(--lift) 0 var(--side);
+    var(--raised),
+    inset 0 0 0 1px var(--sheet-edge);
 }
-.cap:not([disabled]):hover {
-  background: var(--cap-lit);
+@media (hover: hover) {
+  .cap:not([disabled]):hover {
+    background: var(--cap-lit);
+  }
 }
 .cap:not([disabled]):active {
-  transform: translateY(calc(var(--lift) - 1px));
+  --pressed: max(0px, var(--lift) - 1px);
+  transform: translateY(var(--pressed));
+  clip-path: inset(0 0 var(--pressed) round var(--round));
+  transition: none;
   box-shadow:
+    var(--raised),
     var(--edge-line),
-    0 1px 0 var(--side),
     inset 0 calc(0.125 * var(--u)) calc(0.25 * var(--u)) var(--shade-light);
 }
 .sheet .cap:is([aria-pressed="true"], .down) {
   box-shadow:
+    var(--raised),
     inset 0 0 0 1px var(--sheet-edge),
-    inset 0 calc(0.125 * var(--u)) calc(0.25 * var(--u)) var(--shade),
-    0 var(--lift) 0 var(--side);
+    inset 0 calc(0.125 * var(--u)) calc(0.25 * var(--u)) var(--shade);
 }
 .sheet .cap.go {
   --side: var(--go-side);
-  box-shadow:
-    inset 0 1px 0 var(--cap-shine),
-    0 var(--lift) 0 var(--side);
+  box-shadow: var(--raised);
 }
 .sheet .cap[disabled] {
   background: none;
   color: var(--on-sheet-soft);
   box-shadow: inset 0 0 0 1px var(--sheet-edge);
 }
-.cap[aria-pressed="true"]:not([disabled]):hover {
-  background: var(--cap);
-}
-.cap.go:not([disabled]):hover {
-  background: var(--go-lit);
+@media (hover: hover) {
+  .cap[aria-pressed="true"]:not([disabled]):hover {
+    background: var(--cap);
+  }
+  .cap.go:not([disabled]):hover {
+    background: var(--go-lit);
+  }
 }
 .cap.go:not([disabled]):active {
-  box-shadow: 0 1px 0 var(--side);
+  box-shadow: var(--raised);
 }
 .cap.latch::before {
   content: "";
@@ -155,6 +162,7 @@ kbd {
   display: inline-flex;
   align-items: center;
   gap: var(--space-near);
+  min-width: 24px;
   min-height: calc(1.875 * var(--u));
   padding: 0 var(--space-near);
   border-radius: var(--round);
@@ -163,8 +171,10 @@ kbd {
   font-weight: 640;
   white-space: nowrap;
 }
-.quiet:not([disabled]):hover {
-  background: var(--on-paint-hover);
+@media (hover: hover) {
+  .quiet:not([disabled]):hover {
+    background: var(--on-paint-hover);
+  }
 }
 .quiet[aria-pressed="true"] {
   background: var(--slot);
@@ -208,8 +218,8 @@ kbd {
   border-radius: calc(var(--round) + 0.1875 * var(--u));
   background: var(--slot);
   box-shadow:
-    inset 0 calc(0.125 * var(--u)) calc(0.25 * var(--u)) var(--shade-deep),
-    0 1px 0 var(--groove-lit);
+    inset 0 -1px 0 var(--groove-lit),
+    inset 0 calc(0.125 * var(--u)) calc(0.25 * var(--u)) var(--shade-deep);
 }
 .sheet .lever {
   box-shadow: inset 0 calc(0.125 * var(--u)) calc(0.25 * var(--u)) var(--shade-deep);
@@ -227,9 +237,17 @@ kbd {
   white-space: nowrap;
   transition: color var(--quick);
 }
-.lever button:hover {
-  color: var(--on-paint);
-  background: var(--on-paint-hover);
+@media (hover: hover) {
+  .lever button:hover {
+    color: var(--on-paint);
+    background: var(--on-paint-hover);
+  }
+}
+.lever button:has(.icon) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
 }
 .lever button[aria-checked="true"] {
   color: var(--on-sheet);
@@ -268,9 +286,11 @@ kbd {
 .lever.small {
   --rim: calc(0.125 * var(--u));
   --inset: var(--rim);
+  min-height: max(24px, 1.875 * var(--u));
+  padding-block: 0;
 }
 .lever.small button {
-  min-height: calc(1.5 * var(--u));
+  min-height: 0;
   padding: 0 calc(0.125 * var(--u));
   font-size: calc(0.8125 * var(--u));
 }
@@ -321,16 +341,31 @@ kbd {
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
-.menu-row:hover,
 .menu-row:focus-visible {
   background: var(--sheet-lit);
   outline-offset: calc(-0.125 * var(--u));
+}
+@media (hover: hover) {
+  .menu-row:hover {
+    background: var(--sheet-lit);
+  }
+}
+.menu-row[aria-checked]::after {
+  content: "✓" / "";
+}
+.menu-row[aria-checked="false"]::after {
+  visibility: hidden;
 }
 .menu-note {
   color: var(--on-cap-soft);
   font-size: var(--small);
   font-weight: 500;
   overflow-wrap: break-word;
+}
+.menu > .menu-note {
+  display: block;
+  max-width: calc(18 * var(--u));
+  padding: var(--space-near) var(--space);
 }
 
 .key-help {

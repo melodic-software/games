@@ -58,6 +58,10 @@
         },
         "start": { "$ref": "#/$defs/setting" },
         "now": { "$ref": "#/$defs/setting" },
+        "auto": {
+          "type": "string",
+          "description": "For a color: the one that counts while the setting is \"auto\". Left out, it cannot be \"auto\"."
+        },
         "min": { "type": "number" },
         "max": { "type": "number" },
         "step": { "type": "number", "exclusiveMinimum": 0, "description": "Counted from min." },

@@ -1,4 +1,5 @@
-import { controlAt } from "./tooltip-text.ts";
+import { hearFirst } from "./hear-first.ts";
+import { controlUnder } from "./tooltip-text.ts";
 
 interface LongPress {
   readonly root: ShadowRoot;
@@ -24,7 +25,7 @@ function swallow(event: Event): void {
 }
 
 export function openOnLongPress({ root, signal, hasTooltip, open }: LongPress): () => void {
-  const early = { signal, capture: true };
+  const places = { root, signal };
   let press: Press | undefined;
 
   function forget(): void {
@@ -50,70 +51,50 @@ export function openOnLongPress({ root, signal, hasTooltip, open }: LongPress): 
       forget();
     }
   }
-  addEventListener(
-    "pointerdown",
-    ({ isPrimary }) => {
-      if (isPrimary || !press?.isReading) {
-        forget();
-      }
-    },
-    early,
-  );
+  hearFirst(places, "pointerdown", ({ isPrimary }) => {
+    if (isPrimary || !press?.isReading) {
+      forget();
+    }
+  });
   root.addEventListener(
     "pointerdown",
     (event) => {
       if (event instanceof PointerEvent && event.isPrimary && event.pointerType === "touch") {
-        const control = controlAt(event.target);
+        const control = controlUnder(event.target);
         if (control && hasTooltip(control)) {
           rest(event, control);
         }
       }
     },
-    early,
+    { signal, capture: true },
   );
-  addEventListener(
-    "pointermove",
-    ({ pointerId, clientX, clientY }) => {
-      if (press?.finger === pointerId && !press.isReading) {
-        const moved = Math.hypot(clientX - press.x, clientY - press.y);
-        if (moved > pixelsOfRest) {
-          forget();
-        }
-      }
-    },
-    early,
-  );
-  addEventListener("pointerup", lift, early);
-  addEventListener("pointercancel", lift, early);
-  addEventListener(
-    "keydown",
-    () => {
-      if (press && !press.isDown) {
+  hearFirst(places, "pointermove", ({ pointerId, clientX, clientY }) => {
+    if (press?.finger === pointerId && !press.isReading) {
+      const moved = Math.hypot(clientX - press.x, clientY - press.y);
+      if (moved > pixelsOfRest) {
         forget();
       }
-    },
-    early,
-  );
+    }
+  });
+  hearFirst(places, "pointerup", lift);
+  hearFirst(places, "pointercancel", lift);
+  hearFirst(places, "keydown", () => {
+    if (press && !press.isDown) {
+      forget();
+    }
+  });
   for (const kind of ["mousedown", "click"] as const) {
-    addEventListener(
-      kind,
-      (event) => {
-        const isFromKeyboard = event.detail === 0;
-        if (press?.isReading && !isFromKeyboard) {
-          swallow(event);
-        }
-      },
-      early,
-    );
-  }
-  addEventListener(
-    "contextmenu",
-    (event) => {
-      if (press) {
+    hearFirst(places, kind, (event) => {
+      const isFromKeyboard = event.detail === 0;
+      if (press?.isReading && !isFromKeyboard) {
         swallow(event);
       }
-    },
-    early,
-  );
+    });
+  }
+  hearFirst(places, "contextmenu", (event) => {
+    if (press) {
+      swallow(event);
+    }
+  });
   return forget;
 }

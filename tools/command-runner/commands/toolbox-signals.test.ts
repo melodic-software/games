@@ -37,12 +37,21 @@ const isRunning = (id: number): boolean => {
   }
 };
 
+function isLeavingItsCore(id: number): boolean {
+  try {
+    return /^CoreDumping:\t1$/m.test(readFileSync(`/proc/${id}/status`, "utf8"));
+  } catch {
+    return false;
+  }
+}
+const stillRuns = (id: number): boolean => isRunning(id) && !isLeavingItsCore(id);
+
 async function staysRunning(id: number): Promise<boolean> {
   const patience = AbortSignal.timeout(2000);
-  while (isRunning(id) && !patience.aborted) {
+  while (stillRuns(id) && !patience.aborted) {
     await pause(20);
   }
-  return isRunning(id);
+  return stillRuns(id);
 }
 
 const openInTerminal =

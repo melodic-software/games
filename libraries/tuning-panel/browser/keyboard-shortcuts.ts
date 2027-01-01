@@ -21,22 +21,68 @@ export const onOneValue: readonly HelpRow[] = [
   { group: oneValue, shown: word("key.delete"), does: word("onOneValue.putBack") },
 ];
 
-interface Deeds {
+interface DeedsOnSets {
+  readonly isReady?: () => boolean;
+  readonly compare: () => void;
+  readonly peek: (isHeld: boolean) => void;
+  readonly both: (() => void) | undefined;
+}
+interface Deeds extends Omit<DeedsOnSets, "isReady"> {
   readonly isOpen: () => boolean;
   readonly openAll: () => void;
   readonly find: () => void;
   readonly stepBack: () => void;
   readonly goBy: (steps: number) => void;
   readonly save: (() => void) | undefined;
-  readonly compare: () => void;
-  readonly peek: (isHeld: boolean) => void;
-  readonly both: (() => void) | undefined;
+}
+
+export const findKey = ({ find }: PanelKeys, press: () => void): KeyAction => ({
+  keys: [find],
+  shown: find,
+  does: word("values.find"),
+  group: word("values.title"),
+  press,
+});
+
+export function keysOfSets(keys: PanelKeys, deeds: DeedsOnSets): readonly KeyAction[] {
+  const { isReady = () => true, compare, peek, both } = deeds;
+  const group = word("sets.compare");
+  return [
+    {
+      keys: [keys.compare],
+      shown: keys.compare.toUpperCase(),
+      does: word("press.compare"),
+      group,
+      isReady,
+      press: compare,
+    },
+    {
+      keys: [keys.other],
+      shown: keys.other.toUpperCase(),
+      does: word("press.other"),
+      group,
+      isReady,
+      press: () => peek(true),
+      letGo: () => peek(false),
+    },
+    ...(both
+      ? [
+          {
+            keys: [keys.both],
+            shown: keys.both.toUpperCase(),
+            does: word("press.both"),
+            group,
+            isReady,
+            press: both,
+          },
+        ]
+      : []),
+  ];
 }
 
 export function panelKeys(keys: PanelKeys, deeds: Deeds): readonly KeyAction[] {
-  const { isOpen: isReady, save, both } = deeds;
+  const { isOpen: isReady, save } = deeds;
   const all = word("values.title");
-  const sets = word("sets.compare");
   return [
     {
       keys: [keys.open],
@@ -45,13 +91,7 @@ export function panelKeys(keys: PanelKeys, deeds: Deeds): readonly KeyAction[] {
       group: all,
       press: deeds.openAll,
     },
-    {
-      keys: [keys.find],
-      shown: keys.find,
-      does: word("values.find"),
-      group: all,
-      press: deeds.find,
-    },
+    findKey(keys, deeds.find),
     {
       keys: ["Escape"],
       shown: word("key.escape"),
@@ -90,34 +130,6 @@ export function panelKeys(keys: PanelKeys, deeds: Deeds): readonly KeyAction[] {
           },
         ]
       : []),
-    {
-      keys: [keys.compare],
-      shown: keys.compare.toUpperCase(),
-      does: word("press.compare"),
-      group: sets,
-      isReady,
-      press: deeds.compare,
-    },
-    {
-      keys: [keys.other],
-      shown: keys.other.toUpperCase(),
-      does: word("press.other"),
-      group: sets,
-      isReady,
-      press: () => deeds.peek(true),
-      letGo: () => deeds.peek(false),
-    },
-    ...(both
-      ? [
-          {
-            keys: [keys.both],
-            shown: keys.both.toUpperCase(),
-            does: word("press.both"),
-            group: sets,
-            isReady,
-            press: both,
-          },
-        ]
-      : []),
+    ...keysOfSets(keys, { ...deeds, isReady }),
   ];
 }

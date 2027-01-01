@@ -9,3 +9,9 @@ export function findNewestChromium(): string | undefined {
     .sort((one, other) => one.localeCompare(other, "en", { numeric: true }))
     .at(-1);
 }
+
+/** Why a test is left out that needs Chromium. In CI none is, so a run without it is not green. */
+export const whyNoChromium = (): string | false =>
+  process.env.CI !== undefined || findNewestChromium() !== undefined
+    ? false
+    : "Run: npx playwright-core install chromium";

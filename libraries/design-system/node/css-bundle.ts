@@ -4,6 +4,11 @@ import { partStyles } from "../browser/overlay/styles.ts";
 import { colorRule } from "../browser/theme/colors.ts";
 import { letterRules } from "../browser/theme/fonts.ts";
 
+/** Whoever hands on the letters has to hand these on with them. */
+export const licensesOfLetters: readonly URL[] = ["archivo", "b612"].map(
+  (name) => new URL(`../browser/theme/fonts/${name}-LICENSE.txt`, import.meta.url),
+);
+
 interface Given {
   readonly hasFigures: boolean;
 }

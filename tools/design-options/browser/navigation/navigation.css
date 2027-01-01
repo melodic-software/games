@@ -352,3 +352,17 @@
     flex: 1 0 100%;
   }
 }
+@media (forced-colors: active) {
+  .step i {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+    background: linear-gradient(
+      90deg,
+      CanvasText calc(var(--done) * 100%),
+      Canvas calc(var(--done) * 100%)
+    );
+  }
+  .step[aria-current="true"] i {
+    outline-color: CanvasText;
+  }
+}
