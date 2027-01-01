@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   test-panel:
-    name: ${{ matrix.repair }} the repair
+    name: ${{ matrix.repair }} Repair
     if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
     runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
     timeout-minutes: 20
@@ -15,7 +15,7 @@ jobs:
       matrix:
         repair: [with, without]
     steps:
-      - name: Check out the repair
+      - name: Check out Repair
         uses: actions/checkout@v7
         with:
           persist-credentials: false
