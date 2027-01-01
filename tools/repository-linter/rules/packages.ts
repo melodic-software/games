@@ -25,11 +25,14 @@ export function checkPackages(repository: Repository, report: Report): void {
   const locked = files.includes("package-lock.json")
     ? readJson(root, "package-lock.json").packages
     : {};
+  const known = workspacePackageNames(repository);
   for (const one of packages) {
     checkTwin(one, packages, report);
     checkScripts(one, report);
-    checkAsked(repository, one, report);
-    checkImports(repository, one, report);
+    checkAsked({ repository, known }, one, report);
+    if (repository.selection.includesPartOf(one.folder)) {
+      checkImports(repository, one, report);
+    }
     if (!files.includes(`${one.folder}/package-lock.json`)) {
       checkLock(one, locked, report);
     }
@@ -75,12 +78,15 @@ function workspacePackageNames(repository: Repository): ReadonlySet<string> {
   return names;
 }
 
-function checkAsked(repository: Repository, one: Package, report: Report): void {
+function checkAsked(
+  { repository, known }: { repository: Repository; known: ReadonlySet<string> },
+  one: Package,
+  report: Report,
+): void {
   const path = `${one.folder}/package.json`;
-  const knownPackages = workspacePackageNames(repository);
   const parents = parentFoldersOf(repository.settings).map((parent) => `${parent}/`);
   for (const [name, version] of askedBy(one)) {
-    if (!knownPackages.has(name) && name.startsWith(scope) && !version.startsWith("https://")) {
+    if (!known.has(name) && name.startsWith(scope) && !version.startsWith("https://")) {
       report.refuse(
         path,
         `asks for ${name}, which is no module in ${parents.join(" or ")}, and no other workspace. npm would look for a stranger's package of that name`,

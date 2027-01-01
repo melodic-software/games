@@ -13,7 +13,7 @@ const skippedFiles = [
   "tools/repository-linter/rules/browser-automation.ts",
   "tools/repository-linter/**/*.test.ts",
 ];
-const windowForPerson = "libraries/browser-launcher/node/window-for-person.ts";
+const headedBrowser = "libraries/browser-launcher/node/headed-browser.ts";
 const driverLaunchPattern = /\.launch(?:PersistentContext|Server)?\s*\(|\bconnectOverCDP\s*\(/;
 const browserBinaryToken =
   /(?<![A-Za-z0-9_-])(?:google-chrome|chromium(?:-browser)?|chrome\.exe|msedge(?:\.exe)?)(?![A-Za-z0-9_-])/i;
@@ -41,7 +41,7 @@ interface BrowserScript {
 /** Automated browser scripts must run headless, isolated from host profiles, with pointer lock stubbed. */
 export function checkBrowserAutomation(repository: Repository, report: Report): void {
   const packageRoots = collectPackageRoots(repository.files);
-  const codeByPath = readScriptCodes(repository);
+  const codeByPath = readScriptCodes(repository, packageRoots);
   const guardByPackage = indexPackageGuards(codeByPath, packageRoots);
 
   for (const [path, code] of codeByPath) {
@@ -74,15 +74,20 @@ function findPackageRoot(path: string, packageRoots: ReadonlySet<string>): strin
   return dirname(path);
 }
 
-function readScriptCodes(repository: Repository): Map<string, string> {
-  const codes = new Map<string, string>();
-  for (const path of repository.files) {
-    if (!scriptFile.test(path) || matches(path, skippedFiles) || !isText(repository.root, path)) {
-      continue;
-    }
-    codes.set(path, stripComments(path, readText(repository.root, path)));
-  }
-  return codes;
+function readScriptCodes(
+  { files, root, selection }: Repository,
+  packageRoots: ReadonlySet<string>,
+): Map<string, string> {
+  const rootOf = (path: string): string => findPackageRoot(path, packageRoots);
+  const mayMoveRoots = selection.includesSome((path) => path.endsWith("/package.json"));
+  const isSelected = (packageRoot: string): boolean =>
+    mayMoveRoots || selection.includesSome((path) => rootOf(path) === packageRoot);
+  const scripts = files.filter((path) => scriptFile.test(path) && !matches(path, skippedFiles));
+  const selected = [...Map.groupBy(scripts, rootOf)]
+    .filter(([packageRoot]) => isSelected(packageRoot))
+    .flatMap(([, paths]) => paths)
+    .filter((path) => isText(root, path));
+  return new Map(selected.map((path) => [path, stripComments(path, readText(root, path))]));
 }
 
 const guardIn = (code: string): PackageGuardState => ({
@@ -132,11 +137,11 @@ function stripComments(path: string, text: string): string {
 }
 
 function checkVisibility(path: string, code: string, report: Report): void {
-  if (path !== windowForPerson && /\bheadless\s*:\s*false\b/.test(code)) {
+  if (path !== headedBrowser && /\bheadless\s*:\s*false\b/.test(code)) {
     report.refuse(
       path,
       "launches a visible browser window by default (headless: false)",
-      "Keep headless: true by default, or gate headed mode behind an explicit opt-in flag. For a window that a person works in, use startWindowForPerson from libraries/browser-launcher",
+      "Keep headless: true by default, or gate headed mode behind an explicit opt-in flag. For a window that a person works in, use startHeadedBrowser from libraries/browser-launcher",
     );
   }
 }

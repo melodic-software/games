@@ -15,11 +15,19 @@ export const browserNames = (): string[] =>
     .map((file) => basename(file, ".ts"))
     .sort();
 
+const adapterNamed = (name: string): Promise<BrowserAdapter> =>
+  import(pathToFileURL(join(folder, `${name}.ts`)).href);
+
 /** For a program that drives a page by itself. No page in this browser can take the real mouse. */
 export async function browserNamed(name: string): Promise<BrowserAdapter> {
   if (!browserNames().includes(name)) {
     throw new Error(`There is no browser ${name}. Choose from: ${browserNames().join(", ")}.`);
   }
-  const adapter: BrowserAdapter = await import(pathToFileURL(join(folder, `${name}.ts`)).href);
+  const adapter = await adapterNamed(name);
   return { ...adapter, open: async (cleanUp) => keepRealMouseFree(await adapter.open(cleanUp)) };
+}
+
+export async function browserForThisComputer(): Promise<string> {
+  const chrome = await adapterNamed("windows-chrome");
+  return chrome.whyNotHere?.() === undefined ? chrome.name : "local-chromium";
 }
