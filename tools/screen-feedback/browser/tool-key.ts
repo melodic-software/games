@@ -38,6 +38,7 @@ export const toolGroupKey: KeyOf<Grouped> =
         name,
         tools.map((tool) => ({
           words: tool.title,
+          help: tool.help,
           choose() {
             desk.letFocusGo();
             desk.session.useTool(tool.name);

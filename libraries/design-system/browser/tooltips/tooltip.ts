@@ -1,5 +1,5 @@
 import { make, say } from "../dom/element.ts";
-import { placeBesideKey } from "../placement/place-beside.ts";
+import { placeBesideKey, placeBesideRow } from "../placement/place-beside.ts";
 import { followMouse } from "./hover.ts";
 import { openOnLongPress } from "./long-press.ts";
 import { controlAt, readLines, takeTitle } from "./tooltip-text.ts";
@@ -38,7 +38,12 @@ function makeCard() {
     key.hidden = lines.key === "";
     second.hidden = lines.description === "";
     node.showPopover();
-    placeBesideKey(node, control, { isCentered: true });
+    const menu = control.closest<HTMLElement>("[role=menu]");
+    if (menu) {
+      placeBesideRow(node, control, menu);
+    } else {
+      placeBesideKey(node, control, { isCentered: true });
+    }
     return true;
   }
   return { node, show, hide };
