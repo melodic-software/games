@@ -1,4 +1,4 @@
-import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
+import { whyNoChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 import type { Page } from "playwright-core";
 
 import type { NewEvidence } from "../../core/callout.ts";
@@ -7,10 +7,7 @@ import type { WrittenCallout } from "../read-callouts.ts";
 import { type Loop, openLoop } from "./loop.ts";
 import { type Person, personAt } from "./person.ts";
 
-export const inBrowser = {
-  skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
-  timeout: 30_000,
-};
+export const inBrowser = { skip: whyNoChromium(), timeout: 30_000 };
 export const measured: NewEvidence = { label: "Measurement", text: "24 px high", links: [] };
 export const about = (selector: string, words = `About ${selector}`): WrittenCallout => ({
   selector,

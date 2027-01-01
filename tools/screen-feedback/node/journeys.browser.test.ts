@@ -1,6 +1,6 @@
 import { suite, test } from "node:test";
 
-import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
+import { whyNoChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 
 import { changeSentJourney } from "../browser/desk/change-sent.journey.ts";
 import { arrowJourney } from "../browser/slices/arrow/arrow.journey.ts";
@@ -36,10 +36,7 @@ const journeys = [
   historyJourney,
   safetyJourney,
 ];
-const inBrowser = {
-  skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
-  timeout: 30_000,
-};
+const inBrowser = { skip: whyNoChromium(), timeout: 30_000 };
 
 suite("in every place", { concurrency: places.length }, () => {
   for (const [index, place] of places.entries()) {

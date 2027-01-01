@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { setTimeout } from "node:timers/promises";
 
 import { browserNamed } from "@melodic-software/browser-launcher";
-import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
+import { whyNoChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 
 import { callProcess } from "./call-process.ts";
 import { storeIn } from "./find-store.ts";
@@ -17,10 +17,7 @@ import { minutesPass } from "./fixtures/pass-time.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { runProcess } from "./process.ts";
 
-const inBrowser = {
-  skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
-  timeout: 30_000,
-};
+const inBrowser = { skip: whyNoChromium(), timeout: 30_000 };
 
 async function say(person: Person, words: string): Promise<void> {
   await person.press("Whole page");

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
+import { whyNoChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 
 import type { AgentNow } from "../core/agent-now.ts";
 import { openWholeLoop } from "./fixtures/loop.ts";
@@ -113,10 +113,7 @@ const looksOfEditor: readonly Look[] = (["Fold", "Unfold"] as const).map((step) 
   closeEditor,
 ]);
 
-const inBrowser = {
-  skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
-  timeout: 90_000,
-};
+const inBrowser = { skip: whyNoChromium(), timeout: 90_000 };
 
 async function assertNothingOverlaps(looks: readonly Look[]): Promise<void> {
   await using cleanUp = new AsyncDisposableStack();
