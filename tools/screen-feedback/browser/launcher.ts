@@ -4,6 +4,7 @@ import { gap } from "../core/docking.ts";
 import { freeCorner } from "../core/free-corner.ts";
 import { resolve } from "../core/settings.ts";
 import type { Box } from "../core/shapes.ts";
+import type { Adapter } from "./adapter.ts";
 import { handedOver } from "./adapters/handed-over.ts";
 import { openHost } from "./desk/host.ts";
 import { buildWall, isStanding, openDoor } from "./desk/wall.ts";
@@ -46,7 +47,11 @@ function launch(tag: Tag, url: string, wasPassword: WasPassword): void {
   const trouble = make("p", { role: "status" });
   const around = make("div", { class: "launcher" }, trouble, key);
   let clear: Box | undefined;
-  const adapterNow = handedOver(connect);
+  let hasEntered = false;
+  const adaptersNow = handedOver({
+    added: (adapter) => hasEntered && connect(adapter),
+    removed: () => undefined,
+  });
   host.root.append(around);
   buildWall({
     door,
@@ -65,9 +70,9 @@ function launch(tag: Tag, url: string, wasPassword: WasPassword): void {
     const start = host.host.matches(":dir(rtl)") ? "bottom-left" : "bottom-right";
     around.dataset.corner = freeCorner(start, clear, { size, room: { width, height } });
   }
-  function connect(): void {
+  function connect(adapter: Adapter): void {
     try {
-      adapterNow()?.onReady?.({
+      adapter.onReady?.({
         open: () => void open({ isExpanded: true }),
         close: () => undefined,
         keepClear(box) {
@@ -139,7 +144,10 @@ function launch(tag: Tag, url: string, wasPassword: WasPassword): void {
   function enter(): void {
     host.open();
     stand();
-    connect();
+    hasEntered = true;
+    for (const adapter of adaptersNow()) {
+      connect(adapter);
+    }
   }
   async function openIfAnyWaits(): Promise<void> {
     const hasFiles = Object.keys(tag.files).length > 0;
