@@ -233,5 +233,16 @@ test(
     });
     assert.equal(chosen?.length, 1);
     assert.equal(others?.includes(chosen?.[0] ?? ""), false);
+    await person.pressByKeyboard("Edit look");
+    const { ground, samples, swatch } = await person.look((root) => {
+      const grounds = (selector: string): string[] =>
+        [...root.querySelectorAll(selector)].map((one) => getComputedStyle(one).backgroundColor);
+      const [ground] = grounds(".desk");
+      const [swatch] = grounds(".swatch-paint");
+      return { ground, samples: new Set(grounds(".theme-sample")).size, swatch };
+    });
+    assert.match(ground ?? "", /^rgb\(/, "nothing of the page shows through");
+    assert.ok(samples > 2, "each sample has its own colors");
+    assert.equal(swatch, "rgb(245, 245, 246)");
   },
 );

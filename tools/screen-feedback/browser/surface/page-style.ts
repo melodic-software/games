@@ -98,20 +98,18 @@ function lookAround(host: Element): Seen {
   };
 }
 
-function isInView(element: Element): boolean {
-  const { width, height, bottom, right, top, left } = element.getBoundingClientRect();
+function isOnPage(element: Element): boolean {
+  const { width, height, bottom, right } = element.getBoundingClientRect();
   return (
     width > 0 &&
     height > 0 &&
-    bottom > 0 &&
-    right > 0 &&
-    top < innerHeight &&
-    left < innerWidth &&
+    bottom + scrollY > 0 &&
+    right + scrollX > 0 &&
     element.checkVisibility({ opacityProperty: true, visibilityProperty: true })
   );
 }
-const inView = (selector: string): Element[] =>
-  [...document.querySelectorAll(selector)].slice(0, mostElements).filter(isInView);
+const onPage = (selector: string): Element[] =>
+  [...document.querySelectorAll(selector)].slice(0, mostElements).filter(isOnPage);
 
 interface Key {
   readonly fill: string;
@@ -119,7 +117,7 @@ interface Key {
   readonly corner: number;
 }
 function firstKey(ground: string): Key | undefined {
-  const found = inView(keys).flatMap((element) => {
+  const found = onPage(keys).flatMap((element) => {
     const style = getComputedStyle(element);
     if (style.borderTopStyle === "outset" || style.backgroundImage !== "none") {
       return [];
@@ -208,7 +206,7 @@ export function readPageStyle(host: Element): Reading {
   };
 }
 const colorOfLinks = (): string | undefined =>
-  inView("a[href]")
+  onPage("a[href]")
     .map((link) => getComputedStyle(link).color)
     .find((color) => isColored(color) && !linksOfBrowser.includes(color));
 
