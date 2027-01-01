@@ -137,8 +137,9 @@ async function assertNothingOverlaps(looks: readonly Look[]): Promise<void> {
     available: [
       "Available",
       async () => {
-        void ask({ word: "listen" }).then(({ batches }) => {
-          batch = batches[0].id;
+        void ask({ word: "listen" }).then((answer) => {
+          assert.ok(answer.batches, JSON.stringify(answer));
+          batch = answer.batches[0].id;
         });
       },
     ],

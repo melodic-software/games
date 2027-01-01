@@ -36,7 +36,7 @@ const withoutIds = ({ about, target, arrowsFrom = [] }: Told): unknown => ({
   arrowsFrom: arrowsFrom.map(({ "sf:target": _at, ...from }) => from),
 });
 async function lastSent(person: Person, ask: Loop["ask"]): Promise<Told> {
-  await person.seesNoLonger("Not sent");
+  await person.sees("Unread");
   const { comments } = await ask({ word: "comments" });
   return (await ask({ word: "comments", comment: comments.at(-1).comment })).comment;
 }
