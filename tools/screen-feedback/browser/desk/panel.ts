@@ -123,9 +123,9 @@ export function openPanel(
   );
   foldable.prepend(lists.node, zones.node);
 
-  const isCovered = (): boolean =>
-    (isHeldOpen && way === undefined) ||
+  const isWindowOpen = (): boolean =>
     windows.some(({ atFirst, node: content }) => atFirst === "closed" && !content.hidden);
+  const isCovered = (): boolean => (isHeldOpen && way === undefined) || isWindowOpen();
   const isShown = (list: string): boolean =>
     !(dock.isFolded() || isCovered()) &&
     (way === undefined ? lists.isChosen(list) : zones.zoneOf(list).isOpen());
@@ -191,7 +191,7 @@ export function openPanel(
         if (isHeld) {
           openWindow();
         }
-        dock.unfoldForNow(isHeld);
+        dock.unfoldForNow(isHeld || isWindowOpen());
       }
     },
     openWindow,

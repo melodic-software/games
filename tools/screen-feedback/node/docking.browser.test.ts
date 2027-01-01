@@ -246,6 +246,24 @@ suite("the places of the panel", () => {
     await page.keyboard.press("Escape");
   });
 
+  test("settings stay in view when the comment behind them is sent", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { open } = await openLoopOfNewPerson(cleanUp);
+    const person = await personAt(await open("/next"));
+    await person.press("Whole page");
+    await person.write("Wider");
+    await person.press("Settings");
+    await person.press("Send all");
+    await person.seesNoKey("Send all");
+    const areSettingsSeen = (): Promise<boolean | undefined> =>
+      person.look((root) => root.querySelector(".settings")?.checkVisibility());
+    assert.equal(await areSettingsSeen(), true);
+    await person.press("Fold");
+    assert.equal(await valueAtLast(areSettingsSeen, false), false);
+    await person.press("Settings");
+    assert.equal(await valueAtLast(areSettingsSeen, true), true, "the key shows them again");
+  });
+
   test("it folds while a comment is written, and keeps the words", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { person } = await openAt(cleanUp);
