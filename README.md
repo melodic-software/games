@@ -1,6 +1,6 @@
 # tools
 
-Shared tools, libraries, and [MCP servers](servers/README.md) free of project-specific code. A part with only one user today may live here if it is free of that project. Games, experiments, and project-specific code belong in their own repositories (a free game gets its own public repository).
+Shared tools, libraries, and [MCP servers](servers/README.md) free of project-specific code. A module, which is a library or a tool, may live here with only one user today if it is free of that project. Games, experiments, and project-specific code belong in their own repositories (a free game gets its own public repository).
 
 Domain terms shared across libraries, tools, and servers are defined in [`GLOSSARY.md`](GLOSSARY.md).
 
@@ -14,9 +14,9 @@ npm run check
 
 The third command fetches the [shared files](https://github.com/melodic-software/standards/blob/main/components/shared-files/README.md) that `shared-files.json` lists, from the checkout that the second one makes. The type check and `npm run build` need them. Run it again when `shared-files.json` changes. On Windows it needs Git Bash.
 
-Unrunnable checks are printed as `NOT CHECKED`.
+What could not be checked is printed as `NOT CHECKED`.
 
-[`repository-checks.json`](repository-checks.json) says which folders hold parts, which checks run, and their limits. Its schema explains each setting.
+[`repository-linter.json`](repository-linter.json) says which folders hold modules, and what the rules of the repository linter allow. Every rule runs unless the file turns it off. Its schema explains each setting and each rule.
 
 ## History of the MCP servers
 

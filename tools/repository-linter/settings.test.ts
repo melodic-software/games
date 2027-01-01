@@ -1,0 +1,213 @@
+import assert from "node:assert/strict";
+import { cpSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { basename, join } from "node:path";
+import test from "node:test";
+
+import { rulesAfterLayout } from "./inspect.ts";
+import { house } from "./repository.ts";
+import { run } from "./run.ts";
+import schema from "./schemas/settings.schema.json" with { type: "json" };
+import { readSettings, settingsFile } from "./settings.ts";
+import { commit, merge, put, tryRules, useOwnSettings } from "./try-rules.ts";
+
+const shallow = "a/kites";
+const deep = "b/c/lamps";
+
+function addModule(root: string, folder: string): void {
+  put(root, `${folder}/module.json`, {
+    summary: "Shines",
+    useWhen: ["It is dark"],
+    pieces: { typescript: { test: ["node", "--test"] } },
+  });
+  put(root, `${folder}/package.json`, {
+    name: `@melodic-software/${folder.split("/").at(-1)}`,
+    exports: "./src/index.ts",
+  });
+  put(root, `${folder}/src/index.ts`, "export const height = 3;\n");
+}
+
+const otherSettings = {
+  modules: ["a/*", "b/c/*"],
+  sourceSets: ["src"],
+  vendorDirectories: ["third-party"],
+  root: { allowedDirectories: [], allowedFiles: ["*.json"] },
+  rules: {
+    "module-boundaries": "off",
+    naming: { forbiddenWords: ["stuff"] },
+    "file-size": { maxMegabytes: 1 },
+  },
+};
+const { accepts, refuses, good, workshop, inspectAfter } = tryRules((root) => {
+  addModule(root, shallow);
+  addModule(root, deep);
+  put(root, settingsFile, otherSettings);
+});
+
+accepts("a repository with other folders, which its settings name", () => {});
+
+const faults: Record<string, { finding: RegExp; plant: (root: string) => void }> = {
+  layout: {
+    finding: /^b\/c\/loose\/ has no module\.json/m,
+    plant: (root) => put(root, "b/c/loose/src/index.ts", ""),
+  },
+  modules: {
+    finding: /^b\/c\/lamps\/shaders is not named in b\/c\/lamps\/module\.json/m,
+    plant: (root) => put(root, `${deep}/shaders/glow.frag`, "void main() {}\n"),
+  },
+  "package-exports": {
+    finding: /^b\/c\/lamps\/package\.json has another door.*Write "exports": "\.\/src\/index\.ts"/m,
+    plant: (root) => merge(root, `${deep}/package.json`, { exports: "./core/index.ts" }),
+  },
+  schemas: {
+    finding: /^b\/c\/lamps\/module\.json It needs "useWhen"/m,
+    plant: (root) => merge(root, `${deep}/module.json`, { useWhen: undefined }),
+  },
+  ports: {
+    finding: /^a\/kites\/src\/port\.ts:1 claims port 4730, as b\/c\/lamps\/src\/port\.ts:1 does/m,
+    plant: (root) => {
+      put(root, `${shallow}/src/port.ts`, "export const port = 4730;\n");
+      put(root, `${deep}/src/port.ts`, "export const port = 4730;\n");
+    },
+  },
+};
+for (const [name, { finding, plant }] of Object.entries(faults)) {
+  refuses(`a fault for ${name} in folders that only the settings name`, finding, plant);
+  test(`without its settings, no fault for ${name} is found`, async () => {
+    const withoutSettings = inspectAfter((root) => {
+      plant(root);
+      rmSync(join(root, settingsFile));
+    });
+    await assert.rejects(withoutSettings, /^Error: repository-linter\.json: The file is missing/);
+    const withSettingsOfAnother = await inspectAfter((root) => {
+      plant(root);
+      useOwnSettings(root);
+    });
+    assert.doesNotMatch(withSettingsOfAnother, finding);
+    assert.match(withSettingsOfAnother, /b\/ is not a folder this repository knows/);
+  });
+}
+
+refuses(
+  "a word that only these settings forbid",
+  /^a\/kites\/src\/stuff\.ts has "stuff"/m,
+  (root) => put(root, `${shallow}/src/stuff.ts`, ""),
+);
+refuses("a file above the limit of these settings", /is 2\.0 MB, and the limit is 1 MB/, (root) =>
+  put(root, `${deep}/src/large.txt`, "a\n".repeat(1_000_000)),
+);
+accepts("names that these settings do not forbid, in code that others wrote", (root) => {
+  put(root, `${shallow}/src/utils.ts`, "");
+  put(root, `${shallow}/src/third-party/knot/stuff.ts`, "");
+  put(root, `${shallow}/src/third-party/knot/LICENSE`, "MIT\n");
+});
+accepts("what only a rule would refuse that the settings turn off", (root) =>
+  put(root, `${shallow}/src/borrowed.ts`, 'import "../../boats/index.ts";\n'),
+);
+
+const withRules = (rules: object) => (root: string) => merge(root, settingsFile, { rules });
+refuses(
+  "a suffix, a word and a large file where the settings name no rule",
+  /^a\/kites\/src\/utils\.ts has "utils"[\s\S]*calls something rowData[\s\S]*the limit is 10 MB/m,
+  (root) => {
+    merge(root, settingsFile, { rules: undefined });
+    put(root, `${shallow}/src/utils.ts`, "export const rowData = 1;\n");
+    put(root, `${shallow}/src/large.txt`, "a\n".repeat(6_000_000));
+  },
+);
+accepts("the same where the settings turn both rules off, also in a commit", (root) => {
+  withRules({ naming: "off", "file-size": "off" })(root);
+  put(root, `${shallow}/src/utils.ts`, "export const rowData = 1;\n");
+  put(root, `${shallow}/src/large.txt`, "a\n".repeat(6_000_000));
+  commit(root);
+  put(root, `${shallow}/src/large.txt`, "a\n");
+});
+
+const asksForSail = (root: string): void =>
+  merge(root, `${deep}/package.json`, { dependencies: { "@melodic-software/sail": "*" } });
+refuses(
+  "a package that is no workspace",
+  /asks for @melodic-software\/sail, which is no/,
+  (root) => {
+    put(root, "package.json", { workspaces: ["a/*"] });
+    asksForSail(root);
+  },
+);
+accepts("a folder and a package that only the workspaces of npm name", (root) => {
+  put(root, "package.json", { workspaces: ["./boats/*"] });
+  put(root, "boats/sail/package.json", { name: "@melodic-software/sail" });
+  asksForSail(root);
+});
+
+const wrongSettings: Record<string, [change: object, message: RegExp]> = {
+  "a key that is no setting": [
+    { speedLimit: 3 },
+    /^repository-linter\.json: "speedLimit" is not a setting\. Fix: Correct the name.*sourceSets.*rules\.$/,
+  ],
+  "a folder that does not exist": [
+    { modules: ["a/*", "b/d/*"] },
+    /^repository-linter\.json: "modules" names b\/d, which is not a folder here\. Fix: Correct/,
+  ],
+  "a rule that does not exist": [
+    { rules: { layuot: "off" } },
+    /^repository-linter\.json: "rules\/layuot" is not a setting\. Fix: .*What can stand here: .*naming/,
+  ],
+  "options for a rule that has none": [
+    { rules: { ports: { lowest: 3 } } },
+    /^repository-linter\.json: "rules\/ports" is \{"lowest":3\}, and this rule has no options\. Fix: Write "off"/,
+  ],
+  "a word for a rule that is not off": [
+    { rules: { naming: "on" } },
+    /^repository-linter\.json: "rules\/naming" is "on".*Fix: Write "off", or an object with any of: forbiddenWords, forbiddenSuffixes\.$/,
+  ],
+  "a wrong option": [
+    { rules: { "file-size": { maxMegabytes: 0 } } },
+    /^repository-linter\.json: "rules\/file-size\/maxMegabytes" is 0, and must be > 0\. Fix: Follow/,
+  ],
+  "a folder of modules without its star": [
+    { modules: ["a"] },
+    /^repository-linter\.json: "modules\/0" is "a", and must match pattern .*Fix: Follow/,
+  ],
+  "a setting that is left out": [
+    { root: { allowedDirectories: [] } },
+    /^repository-linter\.json: "root\/allowedFiles" is missing\. Fix: Add it\. Patterns of the files/,
+  ],
+};
+for (const name of ["layout", "schemas"]) {
+  wrongSettings[`${name} turned off`] = [
+    { rules: { [name]: "off" } },
+    new RegExp(`^repository-linter\\.json: "rules/${name}" .* always runs, .*Fix: Take it out\\.$`),
+  ];
+}
+function copyWith(change: object): string {
+  const root = mkdtempSync(join(workshop, "settings-"));
+  cpSync(good, root, { recursive: true });
+  merge(root, settingsFile, change);
+  return root;
+}
+for (const [name, [change, message]] of Object.entries(wrongSettings)) {
+  test(`settings with ${name} stop the linter`, () => {
+    const root = copyWith(change);
+    assert.throws(() => readSettings(root), { message });
+  });
+}
+
+test("the real command stops at wrong settings, before it looks at a file", () => {
+  const root = copyWith({ rules: { layuot: "off" } });
+  const command = join(house, "tools/repository-linter/commands/check.ts");
+  const { status, output, errors } = run("node", [command, "--files-only", "--root", root], {
+    cwd: house,
+  });
+  assert.equal(status, 2);
+  assert.equal(output, "");
+  assert.match(errors, /^repository-linter\.json: "rules\/layuot" is not a setting/);
+});
+
+test("the schema knows every rule, every rule is run, and no other name is known", () => {
+  const known = new Set(Object.keys(schema.properties.rules.properties));
+  const ofFiles = readdirSync(join(import.meta.dirname, "rules"))
+    .filter((file) => !file.endsWith(".test.ts"))
+    .map((file) => basename(file, ".ts"));
+  const run = [...rulesAfterLayout.map(([name]) => name), "dead-code", "layout", "schemas"];
+  assert.deepEqual(new Set(ofFiles), known);
+  assert.deepEqual(new Set(run), known);
+});
