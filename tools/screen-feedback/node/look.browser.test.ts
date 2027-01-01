@@ -223,3 +223,62 @@ for (const kind of kinds) {
     });
   }
 }
+
+const long =
+  "The levels stay, because somebody else is playing them now. Try it again when the round is over, or ask the person who made them.";
+for (const kind of kinds) {
+  for (const [room, size] of Object.entries({
+    "1280": { width: 1280, height: 800 },
+    "390": { width: 390, height: 844 },
+    zoom: { width: 640, height: 400 },
+  })) {
+    const prefix = `${kind}-${room}-round2`;
+    test(`a refused action and open details, ${prefix}`, { timeout: 120_000 }, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person } = await stageWith(cleanUp, html, size.width);
+      await page.setViewportSize(size);
+      if (kind === "forced") {
+        await page.emulateMedia({ forcedColors: "active" });
+      }
+      const { step, notShown } = around(page, prefix);
+      await step("1-details", async () => {
+        await useTool(page, person, "Point");
+        const box = await page.locator("h1").first().boundingBox();
+        await person.mark((box?.x ?? 0) + 8, (box?.y ?? 0) + 8);
+        await person.write("The title is easy to miss. Make it wider, and keep the green.");
+        await person.press("Technical details that go along");
+      });
+      await step("2-closed", () => page.keyboard.press("Escape"));
+      for (const length of [12, 2]) {
+        await step(`3-list-${length}`, async () => {
+          await page.evaluate(
+            ({ refusal, all }) => {
+              const entries = Array.from({ length: all }, (_, at) => ({
+                id: `level-${at}`,
+                title: `Level ${at + 1}`,
+                actions: [
+                  { id: "load", title: "Load" },
+                  { id: "delete", title: "Delete", refusedBecause: refusal },
+                ],
+              }));
+              Object.assign(globalThis, {
+                screenFeedback: {
+                  lists: {
+                    read: () => [{ id: "levels", title: "Levels", entries }],
+                    act: () => Promise.reject(new Error(refusal)),
+                  },
+                },
+              });
+            },
+            { refusal: long, all: length },
+          );
+          await unfold(person);
+          await person.press("Lists of the page");
+        });
+        await step(`4-list-${length}-refused`, () => person.press("Load: Level 2"));
+        await step(`5-list-${length}-closed`, () => page.keyboard.press("Escape"));
+      }
+      assert.deepEqual(notShown, []);
+    });
+  }
+}
