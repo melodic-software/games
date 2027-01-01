@@ -17,6 +17,7 @@ import { servePages } from "./fixtures/pages.ts";
 import { minutesPass } from "./fixtures/pass-time.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
+import { asksBeforeItCloses } from "./fixtures/work-on-page.ts";
 import { runProcess } from "./process.ts";
 
 const inBrowser = {
@@ -116,8 +117,7 @@ test("answers given while the session is gone outlive the next open", inBrowser,
   const asked = JSON.stringify(changedRequest("choose", {}));
   assert.equal((await run(["request", "-"], { input: asked })).exitCode, 0);
   await before.sees("Cards");
-  const asksBeforeClosing = (): Promise<boolean> =>
-    page.evaluate(() => !dispatchEvent(new Event("beforeunload", { cancelable: true })));
+  const asksBeforeClosing = (): Promise<boolean> => asksBeforeItCloses(page);
   assert.equal(await asksBeforeClosing(), false);
   await kill();
   await before.press("Cards");

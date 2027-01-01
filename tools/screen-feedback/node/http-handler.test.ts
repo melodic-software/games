@@ -1,52 +1,60 @@
 import assert from "node:assert/strict";
+import { on, once } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
+import { request as send } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 
+import { WebSocket } from "ws";
+
 import type { Push } from "../core/contracts.ts";
+import { changedRequest } from "../core/fixtures/changed-request.ts";
 import { comment, id } from "../core/fixtures/conversation.ts";
-import type { Asked, Outcome } from "../core/wire.ts";
+import type { Asked, Outcome, ToDocument } from "../core/wire.ts";
 import { serveWithTool } from "./fixtures/served-site.ts";
+import { hints } from "./for-agent/hints.ts";
 
 const limit = { timeout: 20_000 };
 
-async function* pushesOf(response: Response): AsyncGenerator<Push> {
-  let text = "";
-  for await (const piece of response.body?.pipeThrough(new TextDecoderStream()) ?? []) {
-    const lines = `${text}${piece}`.split("\n\n");
-    text = lines.pop() ?? "";
-    for (const line of lines) {
-      yield JSON.parse(line.replace(/^data: /, ""));
-    }
+const toldBy = (socket: WebSocket): AsyncGenerator<ToDocument> =>
+  readAll(on(socket, "message", { close: ["close"] }));
+async function* readAll(messages: AsyncIterable<unknown[]>): AsyncGenerator<ToDocument> {
+  for await (const [text] of messages) {
+    yield JSON.parse(String(text));
   }
 }
 
 async function openTab(url: string, tab: string, more = "") {
   const session = `${url}screen-feedback/session?tab=${tab}&page=${url}page${more}`;
-  const left = new AbortController();
-  const pushes = pushesOf(await fetch(session, { signal: left.signal }));
+  const socket = new WebSocket(session, { origin: new URL(url).origin });
+  const all = toldBy(socket);
+  await once(socket, "open");
+  let requests = 0;
   return {
-    leave: () => left.abort(),
+    socket,
+    leave: () => socket.terminate(),
     async nextPush<Type extends Push["type"]>(type: Type): Promise<Push & { type: Type }> {
       for (;;) {
-        const { value, done } = await pushes.next();
+        const { value, done } = await all.next();
         assert.ok(!done, `The stream ended before ${type}.`);
-        if (value.type === type) {
-          return value as Push & { type: Type };
+        if (value.type === "push" && value.push.type === type) {
+          return value.push as Push & { type: Type };
         }
       }
     },
     async ask(asked: Asked): Promise<Outcome> {
-      const { origin } = new URL(url);
-      const headers = { "content-type": "application/json", origin };
-      const response = await fetch(session, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(asked),
-      });
-      return response.json() as Promise<Outcome>;
+      requests += 1;
+      const request = String(requests);
+      const answers = toldBy(socket);
+      socket.send(JSON.stringify({ ...asked, request }));
+      for await (const told of answers) {
+        if (told.type === "outcome" && told.request === request) {
+          return told.outcome;
+        }
+      }
+      return assert.fail("The stream ended before the answer.");
     },
   };
 }
@@ -82,6 +90,46 @@ test("a refusal arrives with its reason", limit, async () => {
   tab.leave();
 });
 
+test("what a page asked for is answered after all that it changed", limit, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { url } = await serveWithTool(cleanUp);
+  const tab = await openTab(url, "one");
+  await tab.nextPush("session-state");
+  const told = toldBy(tab.socket);
+  await tab.ask({ type: "keep", edit: { item: comment(1, "Wider") } });
+  const all = [await told.next(), await told.next(), await told.next()].map(({ value }) =>
+    value.type === "push" ? value.push.type : value.type,
+  );
+  assert.deepEqual(all, ["numbered", "kept", "outcome"]);
+  tab.leave();
+});
+
+test(
+  "a page that breaks off in the middle of a message ends nothing for the others",
+  limit,
+  async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { url } = await serveWithTool(cleanUp);
+    const tab = await openTab(url, "one");
+    await tab.nextPush("session-state");
+    const headers = {
+      connection: "upgrade",
+      upgrade: "websocket",
+      "sec-websocket-version": "13",
+      "sec-websocket-key": "AAAAAAAAAAAAAAAAAAAAAA==",
+      origin: new URL(url).origin,
+    };
+    const opening = send(`${url}screen-feedback/session?tab=two`, { headers }).end();
+    const [, other] = await once(opening, "upgrade");
+    const beginOfLongText = [0x81, 0xfe, 0xff, 0xff, 0, 0, 0, 0, 0x7b];
+    other.write(Buffer.from(beginOfLongText));
+    other.destroySoon();
+    tab.socket.send("{");
+    assert.deepEqual(await tab.ask({ type: "check" }), { isDone: true });
+    tab.leave();
+  },
+);
+
 test("a tab outlives a reload, and is closed when nobody hears it", limit, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { url, ask } = await serveWithTool(cleanUp);
@@ -99,6 +147,49 @@ test("a tab outlives a reload, and is closed when nobody hears it", limit, async
   assert.ok(sessionState.writing);
   assert.equal((await ask({ word: "comments" })).isEditorOpen, true);
 });
+
+test(
+  "callouts reach the page of a dev server, and nobody claims to have looked there",
+  limit,
+  async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { url, ask } = await serveWithTool(cleanUp);
+    const tab = await openTab(url, "one");
+    await tab.nextPush("session-state");
+    const callouts = [{ selector: "#save", text: "Make it larger." }];
+    for (const page of [undefined, `${url}page`]) {
+      const answer = await ask({ word: "callouts", callouts, ...(page && { page }) });
+      assert.deepEqual([answer.page, answer.notFound], [`${url}page`, undefined]);
+      assert.equal(answer.note, hints.cannotLook);
+      const { event } = await tab.nextPush("event");
+      assert.equal(event.type, "callouts-replaced");
+    }
+    tab.leave();
+  },
+);
+
+test(
+  "a request reaches the page of a dev server, and nobody claims to have looked there",
+  limit,
+  async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { url, ask } = await serveWithTool(cleanUp);
+    const tab = await openTab(url, "one");
+    await tab.nextPush("session-state");
+    const request = changedRequest("guide", {
+      "steps.0.page": undefined,
+      "steps.0.target": { selector: "#save" },
+    });
+    for (const page of [undefined, `${url}page`]) {
+      const answer = await ask({ word: "request", request, ...(page && { page }) });
+      assert.deepEqual([answer.page, answer.notFound], [`${url}page`, undefined]);
+      assert.equal(answer.note, `${hints.asked} ${hints.cannotLook}`);
+      const { event } = await tab.nextPush("event");
+      assert.equal(event.type, "requested");
+    }
+    tab.leave();
+  },
+);
 
 test("a page is outdated until its tab loads the next one", limit, async () => {
   await using cleanUp = new AsyncDisposableStack();

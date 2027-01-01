@@ -20,6 +20,8 @@ export const hints = {
   ended: "What was said stays. Open a page to go on.",
   notLookedFor:
     "The page is not open now, so nobody has looked for the places. The person sees the callouts when it is opened.",
+  cannotLook:
+    "The page is open in a browser that this tool did not start, so nobody has looked for the places. The person sees what you gave now.",
   notFound:
     "Nothing on the page fits, or several things do. Name one thing with selector, quote or both, and give the whole list again.",
   asked:

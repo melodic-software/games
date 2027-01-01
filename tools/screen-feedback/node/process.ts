@@ -22,7 +22,7 @@ import { explain, type Failed, whyNotOpen } from "./for-agent/explain.ts";
 import { forAgent } from "./for-agent/for-agent.ts";
 import { hints, nextOf } from "./for-agent/hints.ts";
 import { NotUsable, readLog, writeLog } from "./log-file.ts";
-import { ordinaryTabs, pathOfTabs } from "./ordinary-tabs.ts";
+import { ordinaryTabs } from "./ordinary-tabs.ts";
 import { programHasChanged } from "./program.ts";
 import type { WrittenCallout } from "./read-callouts.ts";
 import { exitCodes, type Request, type Response, refusal, type Said } from "./requests.ts";
@@ -73,20 +73,10 @@ export async function runProcess(
   cleanUp.defer(() => window.close());
   await window.ready;
 
-  const urlNow = (): string | undefined => window.url() ?? ordinary.url();
-  const handle = handlerOf({
-    agent,
-    settings,
-    window,
-    urlNow,
-    ended,
-    pathOf: storage.pathOf,
-    parts,
-  });
-  const server = createServer((request, response) => {
-    const isFromPerson = request.url?.startsWith(pathOfTabs);
-    void (isFromPerson ? ordinary.serve(request, response) : serve(handle, request, response));
-  });
+  const { pathOf } = storage;
+  const handle = handlerOf({ agent, settings, window, ordinary, ended, pathOf, parts });
+  const server = createServer((request, response) => void serve(handle, request, response));
+  server.on("upgrade", ordinary.join);
   rmSync(socket, { force: true });
   server.listen(socket);
   await once(server, "listening");
@@ -133,7 +123,7 @@ interface Parts {
   readonly agent: AgentSession;
   readonly settings: OpenSettings;
   readonly window: ReturnType<typeof windowOfPerson>;
-  readonly urlNow: () => string | undefined;
+  readonly ordinary: Pick<ReturnType<typeof ordinaryTabs>, "url" | "isAt">;
   readonly ended: AbortController;
   readonly pathOf: (file: string) => string | undefined;
   readonly parts: readonly PartForAgent[];
@@ -143,6 +133,11 @@ const partNeededBy: Readonly<Partial<Record<Request["word"], PartForAgent>>> = {
   withdraw: "request",
   callouts: "callouts",
 };
+interface PageFor {
+  readonly url: string;
+  readonly isOpen: boolean;
+  readonly canLookIn: boolean;
+}
 const done = (answer: Response["answer"], ...next: readonly string[]): Response => ({
   exitCode: exitCodes.done,
   answer,
@@ -161,7 +156,8 @@ const whyEnded = {
   stopped: "The session was stopped from outside.",
 } as const;
 
-function handlerOf({ agent, settings, window, urlNow, ended, pathOf, parts }: Parts): Handle {
+function handlerOf({ agent, settings, window, ordinary, ended, pathOf, parts }: Parts): Handle {
+  const urlNow = (): string | undefined => window.url() ?? ordinary.url();
   const now = async () => {
     const read = await agent.read();
     return { ...read, tell: forAgent(read, pathOf) };
@@ -257,13 +253,21 @@ function handlerOf({ agent, settings, window, urlNow, ended, pathOf, parts }: Pa
     );
   }
 
+  function pageFor(wanted = urlNow()): PageFor {
+    if (wanted === undefined) {
+      throw new NoPage();
+    }
+    const canLookIn = wanted === window.url() || window.isAt(wanted);
+    const url = canLookIn ? (window.url() ?? wanted) : wanted;
+    return { url, canLookIn, isOpen: canLookIn || ordinary.isAt(wanted) };
+  }
   async function framesOf(
     written: readonly WrittenCallout[],
-    isShown: boolean,
+    canLookIn: boolean,
   ): Promise<{ frames: NewCallout["within"][] } | { unknownFrame: string }> {
     const frames: NewCallout["within"][] = [];
     for (const { frame } of written) {
-      const within = frame !== undefined && isShown ? await window.frameAt(frame) : undefined;
+      const within = frame !== undefined && canLookIn ? await window.frameAt(frame) : undefined;
       if (frame !== undefined && !within) {
         return { unknownFrame: frame };
       }
@@ -286,27 +290,22 @@ function handlerOf({ agent, settings, window, urlNow, ended, pathOf, parts }: Pa
     );
     return found;
   }
-  function pageFor(wanted: string | undefined): { page: string; isShown: boolean } {
-    const isShown = wanted === undefined || window.isAt(wanted);
-    const page = isShown ? window.url() : wanted;
-    if (page === undefined) {
-      throw new NoPage();
-    }
-    return { page, isShown };
-  }
   async function showRequest(request: FeedbackRequest, wanted?: string): Promise<Response> {
-    const { page, isShown } = pageFor(wanted);
-    await agent.request(withoutSecrets(page), request);
-    const pointing = isShown ? placesNow(request.steps) : [];
-    const found = await thingsOf(pointing.map(({ target }) => target));
+    const { url, canLookIn, isOpen } = pageFor(wanted);
+    const page = withoutSecrets(url);
+    await agent.request(page, request);
+    const pointing = placesNow(request.steps);
+    const found = canLookIn ? await thingsOf(pointing.map(({ target }) => target)) : [];
     const notFound = pointing.filter((_, index) => found[index] === null);
+    const isNotLookedFor = isOpen && !canLookIn && pointing.length > 0;
     return done(
       {
-        page: withoutSecrets(page),
+        page,
         request: request.id,
         ...(notFound.length > 0 && { notFound }),
         note: [
-          isShown ? hints.asked : hints.notShownYet,
+          isOpen ? hints.asked : hints.notShownYet,
+          ...(isNotLookedFor ? [hints.cannotLook] : []),
           ...(notFound.length > 0 ? [hints.missingSteps] : []),
         ].join(" "),
         ...toolNow(),
@@ -327,36 +326,36 @@ function handlerOf({ agent, settings, window, urlNow, ended, pathOf, parts }: Pa
     written: readonly WrittenCallout[],
     wanted?: string,
   ): Promise<Response> {
-    const { page, isShown } = pageFor(wanted);
-    const framed = await framesOf(written, isShown);
+    const { url, canLookIn, isOpen } = pageFor(wanted);
+    const framed = await framesOf(written, canLookIn);
     if ("unknownFrame" in framed) {
       return refusal(
-        `The page that is shown has no frame "${framed.unknownFrame}". A callout in a frame needs its page open. Nothing was stored.`,
-        ["open", withoutSecrets(page)],
+        `The page that is shown has no frame "${framed.unknownFrame}". A callout in a frame needs its page open in the window of this tool. Nothing was stored.`,
+        ["open", withoutSecrets(url)],
       );
     }
-    const found = isShown ? await thingsOf(written) : [];
+    const found = canLookIn ? await thingsOf(written) : [];
     const given = written.map((one, index): NewCallout => {
       const { selector: _path, quote: _quote, frame: _frame, ...said } = one;
       const within = framed.frames[index];
-      const selectors = isShown ? found[index] : selectorsIn(one);
+      const selectors = canLookIn ? found[index] : selectorsIn(one);
       return { ...said, ...(selectors && { selectors }), ...(within && { within }) };
     });
-    await agent.showCallouts(withoutSecrets(page), given);
+    await agent.showCallouts(withoutSecrets(url), given);
     const told = written.map(({ selector, quote, recommendation }, index) => ({
       callout: letterOf(index),
       kind: recommendation ? "recommendation" : "note",
       ...(selector !== undefined && { selector }),
       ...(quote !== undefined && { quote }),
     }));
-    const notFound = isShown ? told.filter((_, index) => found[index] === null) : [];
+    const notFound = canLookIn ? told.filter((_, index) => found[index] === null) : [];
     const { tell } = await now();
     return done(
       {
-        page: withoutSecrets(page),
+        page: withoutSecrets(url),
         callouts: told,
         ...(notFound.length > 0 && { notFound, note: hints.notFound }),
-        ...(!isShown && { note: hints.notLookedFor }),
+        ...(!canLookIn && { note: isOpen ? hints.cannotLook : hints.notLookedFor }),
         ...toolNow(),
       },
       ...nextOf(tell),

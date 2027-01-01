@@ -70,6 +70,12 @@ export async function indexedDbStorage(
     const seen = Object.fromEntries(comments.map((comment, at) => [comment, times[at] ?? ""]));
     return { events, unsent, numberedComments, seen };
   }
+  async function withNews<Result>(
+    act: (news: Stored | undefined) => Promise<Result>,
+  ): Promise<Result> {
+    const writes = (await database.get("counters", "writes")) ?? 0;
+    return act(writes === knownWrites ? undefined : await load());
+  }
   async function write(act: (writing: Writing) => Promise<unknown>): Promise<void> {
     const writing = database.transaction(tables, "readwrite", { durability: "strict" });
     const count = async (): Promise<number> => {
@@ -122,18 +128,12 @@ export async function indexedDbStorage(
       const dropped = ids.filter((id) => !named.has(id)).map((id) => writing.store.delete(id));
       await Promise.all([...dropped, writing.done]);
     },
-    ...(locks && {
-      sharing: {
-        turn: (act) =>
-          locks.request(name, async () => {
-            const writes = (await database.get("counters", "writes")) ?? 0;
-            return act(writes === knownWrites ? undefined : await load());
-          }),
-        onNews(hear) {
-          channel.onmessage = hear;
-        },
+    sharing: {
+      turn: (act) => (locks ? locks.request(name, () => withNews(act)) : withNews(act)),
+      onNews(hear) {
+        channel.onmessage = hear;
       },
-    }),
+    },
     [Symbol.dispose]() {
       channel.close();
       database.close();

@@ -1,6 +1,14 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import type { Duplex } from "node:stream";
 
-import { findAnswer, type Given, methods, placeIn, sendAnswer } from "./request-handler.ts";
+import {
+  findAnswer,
+  type Given,
+  joinSocket,
+  methods,
+  placeIn,
+  sendAnswer,
+} from "./request-handler.ts";
 
 interface Server {
   readonly middlewares: {
@@ -8,6 +16,12 @@ interface Server {
       handle: (request: IncomingMessage, response: ServerResponse, next: () => void) => void,
     ): unknown;
   };
+  readonly httpServer: {
+    on(
+      event: "upgrade",
+      join: (request: IncomingMessage, socket: Duplex, head: Buffer) => void,
+    ): unknown;
+  } | null;
 }
 
 /** Vite takes this as a plugin, while developing and for a built copy. */
@@ -26,7 +40,12 @@ export function forVite(name: string, given: Given): VitePlugin {
     const { path } = placeIn(url);
     return methods.some((method) => findAnswer(given.answers, `${method} ${path}`));
   };
-  const use = ({ middlewares }: Server): void => {
+  const use = ({ middlewares, httpServer }: Server): void => {
+    httpServer?.on("upgrade", (request, socket, head) => {
+      if (isOurs(request)) {
+        void joinSocket(given, request, socket, head);
+      }
+    });
     middlewares.use((request, response, next) => {
       if (isOurs(request)) {
         void sendAnswer(given, request, response);

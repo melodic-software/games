@@ -296,6 +296,7 @@
   "delivery.leftOut": "Sent, but not all pictures: comment {$numbers}",
   "delivery.leftOut.more": "Three small pictures fit with one comment. Some services and some pages allow none.",
   "delivery.notKept": "This browser keeps nothing. What is not sent is lost when you close this page.",
+  "delivery.fileNotKept": "A file does not fit in this browser. It is lost when you close this page before it is sent.",
   "delivery.unknown.notKept": "Try again. This browser keeps nothing, so it is lost when you close this page.",
   "delivery.unauthorized.notKept": "Sign in on another tab, then try again. It is lost when you close this page.",
   "delivery.rate-limited.notKept": "Try again later. The rest is lost when you close this page.",
