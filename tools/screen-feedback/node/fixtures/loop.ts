@@ -10,8 +10,6 @@ import { browserNamed } from "@melodic-software/browser-launcher";
 import { environmentWithoutScreen } from "@melodic-software/browser-launcher/without-screen.ts";
 import type { Browser, BrowserContext, Page } from "playwright-core";
 
-import type { Slice } from "../../browser/slice.ts";
-import { slicesWithAgent } from "../../browser/slices.ts";
 import type { Reply } from "../../core/generated/feedback-log.ts";
 import { callProcess } from "../call-process.ts";
 import { findStore, makeStore, type Store } from "../find-store.ts";
@@ -73,11 +71,11 @@ async function borrowWindow(cleanUp: AsyncDisposableStack): Promise<Window> {
 
 async function startProgramHere(
   store: Store,
-  given: { readonly build: Build; readonly slices: readonly Slice[] },
+  build: Build,
   cleanUp: AsyncDisposableStack,
 ): Promise<void> {
   const started = Promise.withResolvers<void>();
-  const running = runProcess(store, { started: started.resolve, ...given });
+  const running = runProcess(store, { started: started.resolve, build });
   await Promise.race([started.promise, running]);
   cleanUp.defer(async () => {
     await callProcess(store, { word: "close" });
@@ -96,9 +94,8 @@ export async function openLoop(
   cleanUp: AsyncDisposableStack,
   unsent: readonly Reply[] = [],
   build = buildOnce,
-  slices = slicesWithAgent,
 ): Promise<Loop> {
-  return openLoopWith(cleanUp, { tool: ownFolder, build, unsent, slices });
+  return openLoopWith(cleanUp, { tool: ownFolder, build, unsent });
 }
 export async function openWholeLoop(
   cleanUp: AsyncDisposableStack,
@@ -107,15 +104,13 @@ export async function openWholeLoop(
   return openLoopWith(cleanUp, { tool, unsent: [] });
 }
 
-interface Given {
-  readonly tool: string;
-  readonly build?: Build;
-  readonly unsent: readonly Reply[];
-  readonly slices?: readonly Slice[];
-}
 async function openLoopWith(
   cleanUp: AsyncDisposableStack,
-  { tool, build, unsent, slices = slicesWithAgent }: Given,
+  {
+    tool,
+    build,
+    unsent,
+  }: { readonly tool: string; readonly build?: Build; readonly unsent: readonly Reply[] },
 ): Promise<Loop> {
   const isWhole = build === undefined;
   const command = join(tool, "commands", "screen-feedback.ts");
@@ -132,7 +127,7 @@ async function openLoopWith(
   } else {
     makeStore(store, folder);
     await keepIn(store, unsent);
-    await startProgramHere(store, { build, slices }, cleanUp);
+    await startProgramHere(store, build, cleanUp);
   }
 
   async function run(
