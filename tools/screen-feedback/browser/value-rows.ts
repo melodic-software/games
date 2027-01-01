@@ -1,4 +1,4 @@
-import { listenWithin, make, say } from "@melodic-software/design-system";
+import { type KeyAction, listenWithin, make, say } from "@melodic-software/design-system";
 import {
   type SavedSet,
   type Value,
@@ -213,7 +213,12 @@ export function valueRows(about: About) {
     foot,
     opened: (): void => say(trouble, ""),
     hearKeysIn(node: HTMLElement): void {
-      listenWithin(node, editor.keys);
+      const isReadyHere = (key: KeyAction): boolean =>
+        sets !== undefined && !list.hidden && key.isReady?.() !== false;
+      listenWithin(
+        node,
+        editor.keys.map((key) => ({ ...key, isReady: () => isReadyHere(key) })),
+      );
       node.addEventListener("keydown", (event) => {
         if (event.key === "Escape" && editor.stepBack()) {
           event.preventDefault();

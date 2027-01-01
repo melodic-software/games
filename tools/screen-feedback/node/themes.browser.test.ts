@@ -30,7 +30,6 @@ test("a slow hand reaches what a theme offers, with all motion on", inBrowser, a
   }
   await pressSlowly("Themes");
   await pressSlowly("More for Neutral");
-  await page.mouse.wheel(0, 40);
   await pressSlowly("Duplicate");
   await person.sees("Saved: Neutral 2");
   await pressSlowly("Use the theme Neutral 2");
