@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join } from "node:path/posix";
 
 import { howToTakeOutOfHistory, notPushed, placeInHistory } from "../outgoing-commits.ts";
 import { howToName, readPrivateWords } from "../private-words.ts";

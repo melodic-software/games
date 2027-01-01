@@ -8,6 +8,7 @@ import type {
 
 import type { ResolvedCloudAgentConfig, WarningPort } from "./config.ts";
 import type { BoundedRunKind } from "./dispatch-context.ts";
+import type { OverlappingWork } from "./overlapping-work.ts";
 import type { CloudTargetDescription } from "./placement-gate.ts";
 import type {
   CloudAgentTransport,
@@ -26,6 +27,7 @@ export interface StartCloudRunInput {
   readonly task: string;
   readonly contextRepos?: readonly string[] | undefined;
   readonly branch?: string | undefined;
+  readonly closesIssue?: number | undefined;
 }
 
 export interface StartCloudRunResult {
@@ -33,6 +35,8 @@ export interface StartCloudRunResult {
   readonly runId?: number | undefined;
   readonly url?: string | undefined;
   readonly note?: string | undefined;
+  readonly otherActiveDraftPrRuns?: number | undefined;
+  readonly overlappingWork?: OverlappingWork | undefined;
 }
 
 export interface DispatchCloudWorkflowInput {

@@ -85,7 +85,7 @@ jobs:
             run: python3 -B -m unittest discover -s tools/video-ingest/engines -p 'test_*.py'
 
   check-capabilities:
-    name: Check Capabilities (${{ matrix.shard }}/4)
+    name: Check Capabilities (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: [detect-changes]
     if: ${{ !cancelled() && !contains(needs.detect-changes.outputs.results, '"code":"false"') }}
     runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
@@ -95,7 +95,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -108,7 +108,7 @@ jobs:
           node-version-file: package.json
           cache: npm
       - name: Set up Go
-        uses: actions/setup-go@v7.1.0
+        uses: actions/setup-go@v7
         with:
           go-version-file: tools/claude-statusline/go/go.mod
           cache: false
@@ -127,8 +127,8 @@ jobs:
         run: npx playwright-core install --no-shell chromium
       - name: Test shared capability tools
         env:
-          SHARD: ${{ matrix.shard }}
-        run: node tools/repository-checks/commands/check.ts --skip-self-tests --only tools --tool-shard "$SHARD/4"
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        run: node tools/repository-checks/commands/check.ts --skip-self-tests --only tools --tool-shard "$SHARD"
       - name: Check the Go program for races and on Windows
         if: ${{ matrix.shard == 1 }}
         working-directory: tools/claude-statusline/go
