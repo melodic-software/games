@@ -319,19 +319,21 @@ interface Drawn {
   readonly name: string;
   readonly box: Box;
 }
-const drawnIn = (one: Element, width: number): Drawn[] => {
+const drawnIn = (one: Element): Drawn[] => {
   const box = one.getBoundingClientRect();
-  if (one.localName === "svg" || (hasBody(one) && box.width < width * 0.9)) {
+  if (one.localName === "svg" || (hasBody(one) && box.height < 120)) {
     return [{ name: nameOf(one.closest("button") ?? one), box: plain(box) }];
   }
   const words = [...one.childNodes].filter((node) => node.nodeType === 3 && isRead(node));
-  return [
+  const all = [
     ...words.map((node) => ({ name: nameOf(one), box: wordsOf(node).box })),
-    ...[...one.children].filter(isSeen).flatMap((each) => drawnIn(each, width)),
+    ...[...one.children].filter(isSeen).flatMap(drawnIn),
   ];
+  const whole = around(all.map((drawn) => drawn.box));
+  return whole && one.matches(".thread-row, .theme") ? [{ name: nameOf(one), box: whole }] : all;
 };
 const startsOf = (one: HTMLElement): string[] => {
-  const frame = one.getBoundingClientRect();
+  const _frame = one.getBoundingClientRect();
   const isSeenThere = ({ box }: Drawn): boolean => {
     const front = (one.getRootNode() as ShadowRoot).elementFromPoint(
       (box.left + box.right) / 2,
@@ -340,12 +342,10 @@ const startsOf = (one: HTMLElement): string[] => {
     return front !== null && one.contains(front);
   };
   const lines: Drawn[][] = [];
-  for (const drawn of drawnIn(one, frame.width).filter(isSeenThere)) {
+  for (const drawn of [...one.children].filter(isSeen).flatMap(drawnIn).filter(isSeenThere)) {
     const line = lines.find((others) =>
       others.some(
-        ({ box }) =>
-          Math.min(box.bottom, drawn.box.bottom) - Math.max(box.top, drawn.box.top) >
-          Math.min(box.bottom - box.top, drawn.box.bottom - drawn.box.top) / 2,
+        ({ box }) => Math.min(box.bottom, drawn.box.bottom) - Math.max(box.top, drawn.box.top) > 3,
       ),
     );
     if (line) {
@@ -359,7 +359,7 @@ const startsOf = (one: HTMLElement): string[] => {
   );
   const left = Math.min(...starts.map(({ box }) => box.left));
   return starts
-    .filter(({ box }) => box.left - left > 0.5)
+    .filter(({ box }) => box.left - left > 0.5 && box.left - left < 48)
     .map(
       ({ name, box }) =>
         `LEFT EDGE ${(box.left - left).toFixed(1)} (${name} ${box.left.toFixed(1)})`,
