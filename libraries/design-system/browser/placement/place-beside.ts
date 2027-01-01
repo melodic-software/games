@@ -47,7 +47,12 @@ function hiddenOf({ left, right, top, bottom }: Box, card: Box): number {
   );
 }
 
-export const windowBox = (): Box => ({ left: 0, top: 0, right: innerWidth, bottom: innerHeight });
+export function windowBox(): Box {
+  const isWithoutDoctype = document.compatMode === "BackCompat";
+  const withoutScrollbars = isWithoutDoctype ? document.body : document.documentElement;
+  const { clientWidth: right, clientHeight: bottom } = withoutScrollbars;
+  return { left: 0, top: 0, right, bottom };
+}
 
 /** Where a card hides as little as possible, and stands near what it is about. */
 export function besidePlace({ width, height }: Card, { things, room, gap }: Surroundings): Placed {
@@ -98,4 +103,57 @@ export function placeBeside(node: HTMLElement, around: Surroundings): number {
 export function keepInside(node: HTMLElement, { room, gap }: Omit<Surroundings, "things">): void {
   const stretch = { from: room.top, to: room.bottom, gap };
   node.style.top = `${Math.round(fitIn(node.offsetTop, node.offsetHeight, stretch))}px`;
+}
+
+interface BesideKey {
+  readonly firstRow?: HTMLElement | undefined;
+  readonly isCentered?: boolean;
+}
+const pixelsFromTheKey = 6;
+const pixelsFromTheEdge = 8;
+const shareOfTheWindow = 0.6;
+
+function sizeWithAllRoom(node: HTMLElement): DOMRect {
+  const { style } = node;
+  Object.assign(style, { left: "0px", top: "0px", minWidth: "", maxWidth: "", maxHeight: "" });
+  return node.getBoundingClientRect();
+}
+
+export function placeBesideKey(
+  node: HTMLElement,
+  beside: HTMLElement,
+  { firstRow, isCentered = false }: BesideKey,
+): void {
+  const { right: windowWidth, bottom: windowHeight } = windowBox();
+  const key = beside.getBoundingClientRect();
+  const whole = sizeWithAllRoom(node);
+  const row = firstRow?.getBoundingClientRect();
+  const least = row ? Math.min(whole.height, row.top - whole.top + 1.5 * row.height) : whole.height;
+  const apart = pixelsFromTheKey + pixelsFromTheEdge;
+  const below = windowHeight - key.bottom - apart;
+  const above = key.top - apart;
+  const left = key.left - apart;
+  const right = windowWidth - key.right - apart;
+  const isAside = Math.max(below, above) < least && Math.max(left, right) >= least;
+  const isBelow = whole.height <= below || below >= above;
+  let room = isBelow ? below : above;
+  if (isAside) {
+    room = windowHeight - 2 * pixelsFromTheEdge;
+    node.style.minWidth = "0";
+    node.style.maxWidth = `${Math.min(Math.ceil(whole.width), Math.max(left, right))}px`;
+  }
+  if (firstRow) {
+    const most = isAside ? room : Math.max(shareOfTheWindow * windowHeight, least);
+    node.style.maxHeight = `${Math.min(room, most)}px`;
+  }
+  const { width, height } = node.getBoundingClientRect();
+  let x = isCentered ? (key.left + key.right - width) / 2 : key.left;
+  let y = isBelow ? key.bottom + pixelsFromTheKey : key.top - pixelsFromTheKey - height;
+  if (isAside) {
+    x = right >= left ? key.right + pixelsFromTheKey : key.left - pixelsFromTheKey - width;
+    y = key.top;
+  }
+  const inWindow = { from: 0, gap: pixelsFromTheEdge };
+  node.style.left = `${fitIn(x, width, { ...inWindow, to: windowWidth })}px`;
+  node.style.top = `${fitIn(y, height, { ...inWindow, to: windowHeight })}px`;
 }
