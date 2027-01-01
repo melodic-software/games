@@ -56,31 +56,31 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: picture-1
-            folder: tools/screen-feedback
-            file: node/ordinary-browsers.browser.test.ts
-            pattern: "a picture waits through a lost connection and a reload"
-            copies: 3
-          - name: picture-2
-            folder: tools/screen-feedback
-            file: node/ordinary-browsers.browser.test.ts
-            pattern: "a picture waits through a lost connection and a reload"
-            copies: 3
-          - name: details-busy
-            folder: tools/screen-feedback
-            file: node/details.browser.test.ts
-            pattern: "a later mark adds only what is new"
-            copies: 3
-          - name: deliveries-both
+          - name: deliveries-1
             folder: tools/screen-feedback
             file: node/deliveries.test.ts
             pattern: "what a page that is gone had sent|comes back into view knows"
             copies: 6
-          - name: shard-4
+          - name: deliveries-2
             folder: tools/screen-feedback
-            file: --test-shard=4/6
+            file: node/deliveries.test.ts
             pattern: "."
-            copies: 1
+            copies: 4
+          - name: version
+            folder: tools/screen-feedback
+            file: node/session.browser.test.ts
+            pattern: "a new version is not loaded before all words are kept"
+            copies: 6
+          - name: overlap
+            folder: tools/screen-feedback
+            file: node/no-overlap.browser.test.ts
+            pattern: "no text of the tool lies on another control"
+            copies: 4
+          - name: versions
+            folder: tools/screen-feedback
+            file: node/versions.browser.test.ts
+            pattern: "."
+            copies: 4
     steps:
       - name: Check out repository
         uses: actions/checkout@v7

@@ -51,6 +51,7 @@ beforeEach(() => {
     if (url !== endpoint) {
       throw new TypeError("The service of an earlier test is gone.");
     }
+    const { answer: answerNow } = service;
     const body = String(init?.body);
     const { id: name } = JSON.parse(body) as { id: string };
     requests += 1;
@@ -58,7 +59,7 @@ beforeEach(() => {
     meetings += Number(onTheirWay.has(name));
     onTheirWay.add(name);
     await setImmediate();
-    const answer = service.answer(body);
+    const answer = answerNow(body);
     await setImmediate();
     onTheirWay.delete(name);
     if (!answer) {
