@@ -23,6 +23,7 @@ import {
   type ToolInPage,
 } from "../core/wire.ts";
 import type { AdapterHere } from "./adapters/hear-adapter.ts";
+import { isUsable } from "./controls.ts";
 import { openDesk } from "./desk/desk.ts";
 import { bytesOf, openHost } from "./desk/host.ts";
 import { keepFocus } from "./desk/keep-focus.ts";
@@ -134,7 +135,9 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   const { adapter, marksFrames, details } = ways;
   const tools = toolsIn(ways.slices);
   const calloutSlice = calloutSliceIn(ways.slices);
-  const firstTool = tools[0].name;
+  const toolsToMarkWith = () =>
+    tools.filter(({ name, hasKeyElsewhere }) => !hasKeyElsewhere && isUsable(settingsNow(), name));
+  const firstTool = (): string | undefined => toolsToMarkWith()[0]?.name;
   const host = openHost(look, signal, removed);
   let own: OwnThings = noOwnThings;
   let asked: Mark | undefined;
@@ -159,7 +162,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
         ...host,
         settingsInUse: settingsInUse(ways.slices, details),
         slices: panelSlicesIn(ways.slices, { ofTool: toolKey, ofGroup: toolGroupKey }),
-        toolsToMarkWith: tools,
+        toolsToMarkWith,
         page: adapter,
         pageSeen: () => theme?.pageSeen() ?? pageAtStart,
         tryOn(look) {
@@ -311,7 +314,9 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     const unsent = others.unsent.filter(hasBody);
     const unsentResponses = others.unsent.filter(isResponse);
     const shown = { ...others, unsent, unsentResponses, state, comments, places, connection };
-    view = { ...shown, ...(active !== undefined && connection !== "lost" && { tool: active }) };
+    const isInHand =
+      active !== undefined && connection !== "lost" && isUsable(shown.settings.now, active);
+    view = { ...shown, ...(isInHand && { tool: active }) };
     const isWritingHere = desk?.drafts.now() !== undefined;
     const isPaused = view.settings.now.pause && isBusy(view, isWritingHere);
     adapter.pause(isPaused);
@@ -320,18 +325,24 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     pointing.show(view);
     marks.node.classList.toggle("marking", view.tool !== undefined);
     desk?.show(view);
+    if (desk && active !== undefined && !isUsable(view.settings.now, active)) {
+      session.useTool(firstTool());
+    }
     if (isFirst) {
-      ways.shown?.();
-      desk?.resume(view, left);
-      if (ways.takesFocus && before === undefined) {
-        desk?.focus();
-      }
-      if (ways.isUnfolded) {
-        desk?.unfold();
-      }
+      showFirst(view);
     }
     drawMarks(hasNewCallouts);
     hasShown = true;
+  }
+  function showFirst(first: View): void {
+    ways.shown?.();
+    desk?.resume(first, left);
+    if (ways.takesFocus && before === undefined) {
+      desk?.focus();
+    }
+    if (ways.isUnfolded) {
+      desk?.unfold();
+    }
   }
   const marksOfCallouts = () => (view && calloutSlice?.marksOf(view, frames)) ?? [];
   function dress(): void {
@@ -353,8 +364,11 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     drawMarks();
     const isNew = asked?.target.id !== last?.target.id;
     if (asked && isNew && lookAt(asked, finder, host.host)?.state === "hidden") {
-      void marks.goTo(asked.target.id, (box) => desk?.letSee(box));
+      void marks.goTo(asked.target.id, { letSee });
     }
+  }
+  function letSee(box: Box | undefined): void {
+    desk?.letSee(box);
   }
   function movedHere(all: readonly MovedMark[]): void {
     callouts?.moved(all);
@@ -365,8 +379,8 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   async function passMoved(all: readonly MovedMark[]): Promise<void> {
     await Promise.all(all.map((one) => session.passMoved({ ...one, viewportWidth: innerWidth })));
   }
-  function goTo(target: string): void {
-    void marks.goTo(target, (box) => desk?.letSee(box));
+  function goTo({ target, withoutFlash }: Extract<Push, { type: "go-to" }>): void {
+    void marks.goTo(target, { letSee, withoutFlash });
     const targets = [...(view?.comments.values() ?? [])].flatMap(({ comment }) => comment.target);
     const followed = marksOfCallouts().map((one) => one.target);
     const marked = [...targets, ...followed].find(({ id }) => id === target);
@@ -406,7 +420,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
         marks.tellMovedAgain();
         return;
       case "go-to":
-        goTo(push.target);
+        goTo(push);
         return;
       case "open-comment":
         desk?.openThread(push.comment);

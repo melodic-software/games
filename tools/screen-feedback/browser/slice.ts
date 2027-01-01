@@ -130,7 +130,7 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   pointAt(place: Pointed | undefined): void;
   offerCommentKinds(kinds: CommentKinds | undefined): void;
   offerTools(names: readonly Tool["name"][] | undefined): void;
-  readonly toolsToMarkWith: readonly [Tool, ...Tool[]];
+  toolsToMarkWith(): readonly Tool[];
   explain(error: unknown): string;
   pageSeen(): PageSeen;
   tryOn(look: LookValues | undefined): void;
@@ -201,6 +201,7 @@ export interface AroundCallouts extends Pick<Desk, "screen"> {
   readonly moved: () => void;
 }
 export interface CalloutSlice {
+  readonly settings?: readonly SettingName[];
   marksOf(view: View, frames: FramesAround | undefined): readonly MarkOnPage[];
   openCallouts(around: AroundCallouts): ShownCallouts;
 }

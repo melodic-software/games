@@ -38,4 +38,4 @@ const commentsWith =
   };
 
 export const comments = (slices: readonly PanelSlice[]): PanelSlice =>
-  Object.assign(commentsWith(slices), { inside: slices });
+  Object.assign(commentsWith(slices), { inside: slices, settings: ["controls.comments"] as const });

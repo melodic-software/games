@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { stateOfControl } from "./controls.ts";
 import { openWithOneTab, windowIn } from "./fixtures/window.ts";
 import { memoryStorage } from "./memory-storage.ts";
 import { NotSet } from "./open-settings.ts";
@@ -143,6 +144,32 @@ test("setting a part of a window keeps the rest of it, and all other windows", (
   assert.deepEqual(withChanges(next, { "windows.panel": undefined }), {
     font: "page",
     windows: { files: { place: "top-left" } },
+  });
+});
+
+test("a control is shown until the repository or the person says otherwise, and the person wins", () => {
+  const repository = { controls: { point: "hidden", pen: "off", search: "off", ruler: "off" } };
+  const user = withChanges({ font: "page" }, { "controls.point": "shown" });
+  assert.deepEqual(user, { font: "page", controls: { point: "shown" } });
+  const { now, from, without } = resolve(said({ repository, user }));
+  const names = ["point", "pen", "arrow"] as const;
+  assert.deepEqual(
+    names.map((name) => stateOfControl(now, name)),
+    ["shown", "off", "shown"],
+  );
+  assert.deepEqual(
+    names.map((name) => from[`controls.${name}`]),
+    ["user", "repository", "default"],
+  );
+  assert.equal(stateOfControl(without, "point"), "hidden");
+  const [ofPart = "", ofUnknown = "", ...others] = mistakesIn(said({ repository, user }));
+  assert.match(ofPart, /"controls\.search" cannot be "off"\. It can be: shown, hidden/);
+  assert.match(ofUnknown, /no setting "controls\.ruler"/);
+  assert.deepEqual(others, []);
+  assert.match(mistakesIn(said({ user: { controls: "off" } }))[0] ?? "", /no setting "controls"/);
+  assert.deepEqual(withChanges(user, { "controls.point": undefined }), {
+    font: "page",
+    controls: {},
   });
 });
 

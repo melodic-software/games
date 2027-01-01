@@ -42,7 +42,7 @@ interface Section {
   readonly rows: readonly Row[];
 }
 
-export const thread: PanelSlice<"filter" | "sort" | "pass" | "tellSeen"> = ({
+const threadList: PanelSlice<"filter" | "sort" | "pass" | "tellSeen"> = ({
   screen,
   openThread,
   listed,
@@ -132,6 +132,11 @@ const headOf = (key: string, words: string | HTMLElement) => ({
   content: typeof words === "string" ? words : words.textContent,
   draw: () => make("li", { class: "page" }, words),
 });
+export const thread: PanelSlice<"filter" | "sort" | "pass" | "tellSeen"> = Object.assign(
+  threadList,
+  { settings: ["controls.search"] as const },
+);
+
 const sectionsOf = (
   known: readonly KnownComment[],
   wanted: Wanted,

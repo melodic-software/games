@@ -27,6 +27,17 @@ export function addressOnWindows(address: string): string {
   return pathToFileURL(file, { windows: true }).href + search + hash;
 }
 
+const isOnWindows = ({ protocol, host, pathname }: URL): boolean =>
+  protocol === "file:" && (host !== "" || /^\/[a-z]:/i.test(pathname));
+export function addressOnLinux(address: string): string {
+  const url = new URL(address);
+  if (!isOnWindows(url)) {
+    return address;
+  }
+  const file = convertPath("-u", fileURLToPath(url, { windows: true }));
+  return pathToFileURL(file).href + url.search + url.hash;
+}
+
 function findProgram(file: string, whatItIs: string): string {
   const folders = (process.env["PATH"] ?? "").split(delimiter);
   const found = folders.map((folder) => join(folder, file)).find((path) => existsSync(path));
