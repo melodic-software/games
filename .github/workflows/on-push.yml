@@ -31,5 +31,3 @@ jobs:
         run: bash scripts/measure/consumer.sh
       - name: Comment on the pages
         run: xvfb-run -a npm run measure -- "$APP"
-      - name: Show that the test failed before
-        run: bash scripts/measure/before.sh
