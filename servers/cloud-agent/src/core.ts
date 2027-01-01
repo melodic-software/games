@@ -20,6 +20,7 @@ import {
 } from "./core-types.ts";
 import {
   assertValidBranch,
+  assertValidClosesIssue,
   assertValidRef,
   injectIssueNumberInput,
   planDelegateDispatch,
@@ -210,10 +211,14 @@ export function createCloudAgentService(
     async startBoundedRun(kind, input) {
       const repository = assertRepositoryAllowed(config, input.repository);
       const branch = input.branch === undefined ? undefined : assertValidBranch(input.branch);
+      const closesIssue =
+        input.closesIssue === undefined
+          ? undefined
+          : assertValidClosesIssue(kind, input.closesIssue);
       const context = planContextDispatch({
         targetRepository: repository,
         contextRepos: input.contextRepos,
-        baseInputs: sanitizeInputs(buildTaskInputs(input.task, branch)),
+        baseInputs: sanitizeInputs(buildTaskInputs(input.task, branch, closesIssue)),
       });
       for (const contextRepository of context.contextRepositories) {
         assertRepositoryAllowed(config, contextRepository);

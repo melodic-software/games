@@ -174,6 +174,7 @@ describe("createCloudAgentServer", () => {
             "task",
             "contextRepos",
             "branch",
+            ...(tool.name === DRAFT_PR_TOOL ? ["closesIssue"] : []),
           ]);
           assert.equal(tool.annotations?.readOnlyHint, false);
           assert.equal(tool._meta?.[REQUIRES_USER_INTERACTION_KEY], undefined);
