@@ -1,4 +1,5 @@
 import type { Presence } from "./contracts.ts";
+import { isFor } from "./for-agents.ts";
 import type { LogEvent } from "./generated/feedback-log.ts";
 import { type AnyThread, isAboutRequest, newestIn, newestOf, type State, statusOf } from "./log.ts";
 import { waitingBatches } from "./query.ts";
@@ -17,7 +18,7 @@ export type AgentNow =
   | { readonly is: "offline"; readonly lastActive?: string };
 
 interface Known {
-  readonly presence: Presence;
+  readonly presences: readonly Presence[];
   readonly events: readonly LogEvent[];
   readonly state: State;
 }
@@ -55,11 +56,11 @@ function busyWith(thread: AnyThread): Busy[] {
   }
 }
 
-function busyNow({ presence: { step }, state }: Known): Busy | undefined {
-  const all = [...state.threads.values()].flatMap(busyWith);
-  if (step) {
-    all.push({ at: step.at, step: { text: step.text } });
-  }
+function busyNow({ presences, state }: Known): Busy | undefined {
+  const all = [
+    ...[...state.threads.values()].flatMap(busyWith),
+    ...presences.flatMap(({ step }) => (step ? [{ at: step.at, step: { text: step.text } }] : [])),
+  ];
   const steps = all.filter((one) => one.step);
   return (steps.length > 0 ? steps : all)
     .toSorted((one, other) => one.at.localeCompare(other.at))
@@ -67,24 +68,26 @@ function busyNow({ presence: { step }, state }: Known): Busy | undefined {
 }
 
 export function agentNow(known: Known, now: number): AgentNow {
-  const { presence, events, state } = known;
-  const { isListening, lastHeard = "" } = presence;
-  const lastSaid = newestOf([...saidIn(events), presence.step?.at ?? ""]);
-  const lastSign = newestOf([lastSaid, lastHeard]);
+  const { presences, events, state } = known;
+  const listening = presences.filter(({ isListening }) => isListening);
+  const lastSaid = newestOf([...saidIn(events), ...presences.map(({ step }) => step?.at ?? "")]);
+  const lastSign = newestOf([lastSaid, ...presences.map(({ lastHeard = "" }) => lastHeard)]);
   const active = lastSign !== "" && { lastActive: lastSign };
   const isFresh = now - Date.parse(lastSaid) < patienceMinutes * minuteMilliseconds;
   const busy = busyNow(known);
   if (busy?.step && isFresh) {
     return { is: "working", since: busy.at, step: busy.step };
   }
-  const [waiting] = waitingBatches(state);
-  if (waiting && !isListening) {
+  const waiting = waitingBatches(state).find(
+    ({ agents }) => !listening.some(({ agent }) => isFor(agents, agent)),
+  );
+  if (waiting) {
     return { is: "sent", since: state.batches.get(waiting.id)?.created ?? "", ...active };
   }
   if (busy && isFresh) {
     return { is: "read", since: busy.at };
   }
-  if (isListening) {
+  if (listening.length > 0) {
     return { is: "available" };
   }
   return busy

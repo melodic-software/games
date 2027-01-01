@@ -12,6 +12,12 @@
   },
   "$defs": {
     "iri": { "type": "string", "pattern": "^urn:uuid:[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$" },
+    "agentName": {
+      "type": "string",
+      "maxLength": 40,
+      "pattern": "^\\S([^\\p{Cc}]*\\S)?$",
+      "description": "What an agent calls itself when several work on one page. Left out, it is the one without a name."
+    },
     "time": {
       "type": "string",
       "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
@@ -82,7 +88,8 @@
       "properties": {
         "type": { "const": "acknowledged" },
         "batch": { "$ref": "#/$defs/iri" },
-        "at": { "$ref": "#/$defs/time" }
+        "at": { "$ref": "#/$defs/time" },
+        "agent": { "$ref": "#/$defs/agentName" }
       }
     },
     "replied": {
@@ -112,7 +119,7 @@
     },
     "requested": {
       "type": "object",
-      "description": "The newest request about a page takes the place of the one before.",
+      "description": "The newest request of an agent about a page takes the place of its request before. Those of other agents stay.",
       "additionalProperties": false,
       "required": ["type", "request"],
       "properties": { "type": { "const": "requested" }, "request": { "$ref": "#/$defs/request" } }
@@ -276,7 +283,10 @@
           "type": "object",
           "additionalProperties": false,
           "required": ["type"],
-          "properties": { "type": { "const": "Software" } }
+          "properties": {
+            "type": { "const": "Software" },
+            "name": { "$ref": "#/$defs/agentName" }
+          }
         },
         "created": { "$ref": "#/$defs/time" },
         "target": {

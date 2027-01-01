@@ -67,9 +67,14 @@ export const reply = (number: number, about: number, more: Partial<Reply> = {}):
   ...more,
 });
 export const cards = choose as unknown as FeedbackRequest;
-export const requested = (minute: number, own = cards.id, where = page): LogEvent => ({
+export const requested = (
+  minute: number,
+  own = cards.id,
+  where = page,
+  agent?: string,
+): LogEvent => ({
   type: "requested",
-  request: { ...newRequest(where, { ...cards, id: own }, at(minute)), id: id(minute) },
+  request: { ...newRequest(where, { ...cards, id: own }, at(minute), agent), id: id(minute) },
 });
 export const requestWithdrawn = (minute: number, request: number): LogEvent => ({
   type: "request-withdrawn",

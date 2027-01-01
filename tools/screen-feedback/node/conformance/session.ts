@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
 import { hasBody, type Item, newResponse } from "../../core/annotation.ts";
-import type { AgentSession, Storage } from "../../core/contracts.ts";
+import type { AgentSession, Seen, Storage } from "../../core/contracts.ts";
 import { contentOf } from "../../core/edit.ts";
 import {
   acknowledged,
@@ -23,7 +23,7 @@ import { openWithOneTab, windowIn } from "../../core/fixtures/window.ts";
 import { limits } from "../../core/limits.ts";
 import { emptyState, merge, statusOf } from "../../core/log.ts";
 import { namesOf } from "../../core/names.ts";
-import { requestOn } from "../../core/request-now.ts";
+import { requestOn, requestsOpenOn } from "../../core/request-now.ts";
 import type { AnswerToRequest } from "../../core/response.ts";
 
 type Session = Awaited<ReturnType<typeof openWithOneTab>>;
@@ -472,19 +472,19 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       const { agent, person } = await openWithOneTab(storage);
       const shown = windowIn(person);
       await agent.tellProgress("Running all tests");
-      assert.equal(shown().presence.step?.text, "Running all tests");
+      assert.equal(shown().presences[0]?.step?.text, "Running all tests");
       assert.deepEqual((await storage.load()).events, []);
       void agent.listen(always);
-      assert.equal(shown().presence.step, undefined);
+      assert.equal(shown().presences[0]?.step, undefined);
       await agent.tellProgress("Reading the styles");
-      assert.equal(shown().presence.isListening, true, "it can listen beside its work");
+      assert.equal(shown().presences[0]?.isListening, true, "it can listen beside its work");
       agent.opens();
       const ending = new AbortController();
       const heard = agent.listen(ending.signal);
       await agent.tellProgress("Running all tests");
       ending.abort();
       assert.equal((await heard).type, "stopped");
-      const { isListening, step } = shown().presence;
+      const { isListening, step } = shown().presences[0] ?? {};
       assert.deepEqual([isListening, step?.text], [false, "Running all tests"], "its work goes on");
     });
 
@@ -494,15 +494,15 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       await agent.acknowledge(await sentBatch(session, comment(1, "Wider")));
       await agent.tellProgress("Moving it");
       await agent.reply([{ comment: id(1), status: "done" }]);
-      assert.equal(windowIn(person)().presence.step, undefined);
+      assert.equal(windowIn(person)().presences[0]?.step, undefined);
     });
 
     test("one agent listens at a time, and hears at once what is sent", async () => {
       const session = await openWithOneTab(await newStorage());
       const presences: boolean[] = [];
       session.person.open((push) => {
-        if (push.type === "presence") {
-          presences.push(push.presence.isListening);
+        if (push.type === "presences") {
+          presences.push(...push.presences.map(({ isListening }) => isListening));
         }
       }, always);
       const older = session.agent.listen(always);
@@ -512,12 +512,139 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       await session.person.send([id(1)]);
       assert.equal((await newer).type, "batches");
       assert.deepEqual(presences, [true, true, false]);
-      assert.ok("lastHeard" in windowIn(session.person)().presence);
+      assert.ok("lastHeard" in (windowIn(session.person)().presences[0] ?? {}));
       assert.equal(
         (await heardBatches(session.agent)).length,
         1,
         "it waits until it is acknowledged",
       );
+    });
+
+    test("two agents ask on one page, and each hears the answers to its own question", async () => {
+      const storage = await newStorage();
+      const session = await openWithOneTab(storage);
+      const { person, agentNamed } = session;
+      const [planner, painter] = [agentNamed("Planner"), agentNamed("Painter")];
+      const [plan, paint] = [
+        await planner.request(page, cards),
+        await painter.request(page, cards),
+      ];
+      const open = requestsOpenOn(merge(emptyState, (await planner.read()).events), page);
+      assert.deepEqual(
+        open.map(({ agent, request }) => [agent, request.id]),
+        [
+          ["Planner", plan.id],
+          ["Painter", paint.id],
+        ],
+      );
+
+      const marked: AnswerToRequest = { question: "layout", answer: "table", comments: [id(3)] };
+      const items = [
+        response(1, 0, choosing("cards"), about(plan.id)),
+        response(2, 0, [marked], about(paint.id)),
+        comment(3, "This row"),
+        comment(4, "Wider"),
+      ];
+      for (const item of items) {
+        await person.keep(item);
+      }
+      const hearing = [planner, painter, session.agent].map((agent) => agent.listen(always));
+      await person.send(items.map((item) => item.id));
+      const heard = (await Promise.all(hearing)).map((one) =>
+        one.type === "batches" ? one.batches : [],
+      );
+      assert.deepEqual(
+        heard.map((batches) => batches.map((batch) => batch.items.map((item) => item.id))),
+        [[[id(1)], [id(4)]], [[id(2), id(3)], [id(4)]], [[id(4)]]],
+      );
+
+      for (const { id: batch } of heard[0] ?? []) {
+        await planner.acknowledge(batch);
+      }
+      assert.deepEqual(planner.waiting(), []);
+      assert.deepEqual(session.agent.waiting(), [], "who acknowledges a comment first has it");
+      assert.deepEqual(
+        painter.waiting().map((batch) => batch.items.map((item) => item.id)),
+        [[id(2), id(3)]],
+      );
+      const { agentNamed: later } = await openWithOneTab(storage);
+      assert.equal(later("Painter").waiting().length, 1, "it waits in the next session too");
+    });
+
+    test("each agent replaces its own question, its own listener and its own step only", async () => {
+      const session = await openWithOneTab(await newStorage());
+      const { agent, agentNamed, person } = session;
+      const planner = agentNamed("Planner");
+      const older = planner.listen(always);
+      const unnamed = agent.listen(now);
+      const newer = agentNamed("Planner").listen(now);
+      assert.deepEqual(
+        (await Promise.all([older, unnamed, newer])).map(({ type }) => type),
+        ["replaced", "stopped", "stopped"],
+      );
+      const batch = await sentBatch(session, comment(1, "Wider"));
+      await agent.tellProgress("Reading");
+      await planner.tellProgress("Planning");
+      await planner.acknowledge(batch);
+      assert.deepEqual(
+        windowIn(person)().presences.map((one) => [one.agent, one.step?.text]),
+        [
+          ["Planner", undefined],
+          [undefined, "Reading"],
+        ],
+      );
+      const first = await agent.request(page, cards);
+      await planner.request(page, cards);
+      const second = await planner.request(page, cards);
+      assert.deepEqual(
+        requestsOpenOn(merge(emptyState, (await agent.read()).events), page).map(
+          (one) => one.request.id,
+        ),
+        [first.id, second.id],
+      );
+    });
+
+    test("who watches sees each event and each agent, and takes nothing over", async () => {
+      const session = await openWithOneTab(await newStorage());
+      const { agent, person, watch } = session;
+      await agent.request(page, cards);
+      const seen: Seen[] = [];
+      const gone = new AbortController();
+      const listening = agent.listen(always);
+      watch((one) => seen.push(one), gone.signal);
+      const { events } = await agent.read();
+      assert.deepEqual(
+        seen.map((one) => [one.events, one.agents?.map(({ isListening }) => isListening)]),
+        [[events, [true]]],
+      );
+      await person.keep(comment(1, "Not sent yet"));
+      assert.equal(seen.length, 1, "a draft is not told");
+      await person.send([id(1)]);
+      const heard = await listening;
+      assert.ok(heard.type === "batches", "the agent still hears it");
+      assert.deepEqual(
+        seen.flatMap(({ event }) => (event ? [event.type] : [])),
+        ["sent"],
+      );
+      await agent.acknowledge(heard.batches[0].id);
+      await person.clear();
+      assert.deepEqual(seen.at(-1), { events: [] });
+      gone.abort();
+      const { length } = seen;
+      await agent.tellProgress("Reading");
+      assert.equal(seen.length, length);
+    });
+
+    test("an answer given in another window reaches the agent that asked", async () => {
+      const session = await openWithOneTab(await newStorage());
+      const planner = session.agentNamed("Planner");
+      const { id: request } = await planner.request(page, cards);
+      const elsewhere = session.openTab();
+      await elsewhere.keep({ item: response(1, 0, choosing("cards"), about(request)) });
+      await elsewhere.send([id(1)]);
+      assert.equal(planner.waiting().length, 1);
+      const [now] = requestsOpenOn(merge(emptyState, windowIn(session.person)().events), page);
+      assert.deepEqual(now?.answers, choosing("cards"), "the page shows it too");
     });
 
     test("a tool is active in the whole tab, also after a reload, and in no other", async () => {
