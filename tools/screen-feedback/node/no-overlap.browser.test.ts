@@ -148,6 +148,7 @@ async function assertNothingOverlaps(looks: readonly Look[]): Promise<void> {
         await person.press("Whole page");
         await person.write("It is too slow");
         await page.keyboard.press("Control+Enter");
+        await person.seesNoLonger("Add");
       },
     ],
     read: ["Read", () => ask({ word: "ack", batch })],

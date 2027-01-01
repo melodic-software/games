@@ -71,7 +71,15 @@ export function openConversation(
   const { node, handle, place: standAtMark } = editor;
   const zone = home.zoneOf("conversation");
   zone.node.append(zone.heading);
-  const own = ownWindow({ name: "conversation", node, handle, home, keepPlacement, standAtMark });
+  const own = ownWindow({
+    name: "conversation",
+    node,
+    handle,
+    home,
+    keepPlacement,
+    standAtMark,
+    focus: editor.focus,
+  });
   let shown: View | undefined;
   const seeAgain = (): void => shown && tellSeen(desk, shown);
   editor.windowKeys.append(...between.keys, own.pullOut, ...own.keys);

@@ -8,7 +8,13 @@
 }
 .foldable:not([data-way]):has(.zone > .editor:not([hidden])) :is(.lists, .comments, .files-window),
 .foldable:not([data-way])
-  :is(.zone-edge, .zone-fold, .zone-title, .files-window:not(.own-window) > header) {
+  :is(
+    .zone-edge,
+    .zone-fold,
+    .zone-title,
+    .zone > header,
+    .files-window:not(.own-window) > header
+  ) {
   display: none;
 }
 .foldable[data-way] {
@@ -32,6 +38,9 @@
   gap: var(--space-near);
   min-width: 0;
   min-height: 0;
+}
+[data-way] .zone h2 {
+  font-size: var(--body);
 }
 [data-way] .zone:is([data-folded], [data-empty]) {
   flex: none;
