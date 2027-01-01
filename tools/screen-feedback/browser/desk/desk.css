@@ -391,8 +391,7 @@
 }
 .extras,
 .marks-keys,
-.tools,
-.own-window > header > .quiet:first-child {
+.tools {
   margin-left: calc(-1 * var(--space-near));
 }
 .behind-key:focus-visible,
@@ -507,13 +506,6 @@
 }
 .own-window {
   --first-width: 23;
-}
-.own-window.docked:is([data-position^="top-"], [data-position^="bottom-"]) {
-  --wide: min(
-    max(var(--least-width), var(--width, var(--first-width))) *
-    var(--u),
-    max(var(--least-beside-panel, 20) * var(--u), 100% - var(--panel-beside) - 3 * var(--inset))
-  );
 }
 :is(.desk, .own-window)[data-in-front] {
   z-index: 2;
@@ -676,6 +668,9 @@
   background: var(--slot);
   box-shadow: var(--edge-line);
 }
+.opens-file:has(canvas) {
+  grid-template-rows: minmax(0, 1fr);
+}
 .opens-file canvas {
   width: 100%;
   max-width: none;
@@ -696,7 +691,8 @@
   display: none;
 }
 @media (forced-colors: active) {
-  .number {
+  .number,
+  .opens-file {
     border: 1px solid CanvasText;
   }
   .handle::before {

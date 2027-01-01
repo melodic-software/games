@@ -145,7 +145,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   const host = openHost(look, signal, removed);
   let own: OwnThings = noOwnThings;
   let asked: Mark | undefined;
-  const nodeOfCallout: CalloutsOnPage["nodeOf"] = (id) => callouts?.nodeOf(id);
+  const boxesOfCallouts: CalloutsOnPage["boxes"] = () => callouts?.boxes() ?? [];
   const finder = openFinder((source, selectors) => own.find(source, selectors), adapter.objects);
   const pictures = openPictures({
     ...ways,
@@ -176,7 +176,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
         session,
         pictures,
         finder,
-        nodeOfCallout,
+        boxesOfCallouts,
         left: before,
         keptFocus: () => focus,
         pointAt,

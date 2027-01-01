@@ -16,7 +16,7 @@ const looksOfPanel: readonly Look[] = [
 const themes: Look = [
   "themes",
   (person) => pressInSettings(person, "Themes"),
-  (person) => person.press("Settings"),
+  (person) => person.pressByKeyboard("Settings").then(() => person.pressByKeyboard("Settings")),
 ];
 
 suite("nothing of the tool lies on another control", { concurrency: 3 }, () => {

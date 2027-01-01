@@ -15,7 +15,7 @@
     background: Highlight;
     color: HighlightText;
   }
-  :is(.cap, .quiet, .field):is([disabled], [aria-disabled="true"]) {
+  :is(.cap, .quiet, .field, .menu-row):is([disabled], [aria-disabled="true"]) {
     border-color: GrayText;
     color: GrayText;
   }

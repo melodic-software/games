@@ -566,6 +566,7 @@ function openCallouts(around: AroundCallouts) {
       const one = shownWith(id);
       return one && nodeOf(one);
     },
+    boxes: () => shown.map(nodeOf).filter(isSeen).map(boxOf),
     answerTo,
     under: (areas) =>
       shown

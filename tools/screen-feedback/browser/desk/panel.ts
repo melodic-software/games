@@ -1,4 +1,4 @@
-import { make, say, unitOf } from "@melodic-software/design-system";
+import { icon, make, say, unitOf } from "@melodic-software/design-system";
 
 import { corners, type Position, sides } from "../../core/docking.ts";
 import { type Corner, freeCorner } from "../../core/free-corner.ts";
@@ -6,11 +6,13 @@ import { type Way, wayOfPanes } from "../../core/panes.ts";
 import type { Box } from "../../core/shapes.ts";
 import { hasUnreadReply } from "../../core/unread-reply.ts";
 import { isAway, openControls } from "../controls.ts";
+import { openCorners } from "../dock/corners.ts";
 import { openDock } from "../dock/dock.ts";
 import { positionKey } from "../dock/position-key.ts";
 import { quietKey } from "../keys.ts";
 import { openPanes, type PaneOffer } from "../panes/panes.ts";
 import type { Contribution, PanelPart, PanelWindow, SmallForm, View } from "../slice.ts";
+import { iconOfComment } from "../state-icons.ts";
 import { word } from "../strings.ts";
 import { openLists } from "./lists.ts";
 import { offeredTools } from "./offered-tools.ts";
@@ -21,19 +23,19 @@ import { toolRow } from "./tool-row.ts";
 import { windowKeys } from "./window-keys.ts";
 
 const name = "panel";
-const positions: readonly Position[] = [...corners, ...sides, "floating"];
-const offers = (): readonly Position[] => positions;
+const offers: readonly Position[] = [...corners, ...sides, "floating"];
 
 interface Around {
   readonly root: ShadowRoot;
   readonly keepPlacement: KeepPlacement;
   readonly conversation: PaneOffer;
   readonly closeConversation: () => void;
+  readonly isSending: () => boolean;
 }
 
 export function openPanel(
   parts: readonly Contribution[],
-  { root, keepPlacement, conversation, closeConversation }: Around,
+  { root, keepPlacement, conversation, closeConversation, isSending }: Around,
 ) {
   let isHeldOpen = false;
   let unread = 0;
@@ -52,7 +54,12 @@ export function openPanel(
   const collapse = quietKey({ words: "", icon: "down", name: word("panel.collapse") }, () =>
     dock.collapse(!dock.isCollapsed()),
   );
-  const position = positionKey({ at: () => dock.at(), goTo: (next) => dock.goTo(next), offers });
+  const position = positionKey({
+    at: () => dock.at(),
+    goTo: (next) => dock.goTo(next),
+    takenBy: (next) => dock.takenBy(next),
+    offers,
+  });
   const handle = make(
     "div",
     { class: "name grip", title: word("panel.move") },
@@ -86,11 +93,19 @@ export function openPanel(
     collapsible,
     tools,
   );
+  const signs = { collapse: icon("down"), sending: iconOfComment("sending") };
   function nameKeys(isCollapsed: boolean): void {
     const hasUnread = isCollapsed && unread > 0;
+    const isOnItsWay = isCollapsed && isSending();
+    const name = word(isCollapsed ? "panel.expand" : "panel.collapse");
+    const about = hasUnread ? word("panel.unread", { count: unread }) : name;
     collapse.ariaExpanded = String(!isCollapsed);
-    collapse.ariaLabel = word(isCollapsed ? "panel.expand" : "panel.collapse");
-    collapse.title = hasUnread ? word("panel.unread", { count: unread }) : collapse.ariaLabel;
+    collapse.ariaLabel = name;
+    collapse.title = isOnItsWay ? word("status.sending") : about;
+    const sign = isOnItsWay ? signs.sending : signs.collapse;
+    if (!collapse.contains(sign)) {
+      collapse.replaceChildren(sign);
+    }
     collapse.classList.toggle("has-unread", hasUnread);
   }
   function countUnread({ comments, lastRead }: View): void {
@@ -98,9 +113,18 @@ export function openPanel(
     nameKeys(dock.isCollapsed());
     tabTitle.count(unread);
   }
+  const openAtFirst = windows.filter(({ atFirst }) => atFirst === "open");
+  const cornersInUse = openCorners([
+    name,
+    conversation.name,
+    ...openAtFirst.map((window) => window.name),
+  ]);
   const dock = openDock({
+    name,
+    title: word("dock.ofPanel"),
     node,
     handle,
+    corners: cornersInUse,
     offers,
     start: "bottom-right",
     keep: (change) => keepPlacement(name, change),
@@ -113,7 +137,6 @@ export function openPanel(
       }
     },
   });
-  const openAtFirst = windows.filter(({ atFirst }) => atFirst === "open");
   const [first, ...others] = openAtFirst.map(({ name, title, size = 16 }) => ({
     name,
     title,
@@ -124,7 +147,7 @@ export function openPanel(
     keepOrder: (names) => keepPlacement(name, { panes: [...names] }),
   });
   let way: Way | undefined;
-  const home: Home = { root, node, paneOf: panes.paneOf, at: dock.at };
+  const home: Home = { root, node, corners: cornersInUse, paneOf: panes.paneOf, at: dock.at };
   const lists = openLists(openAtFirst, { home, keepPlacement });
   const controls = openControls(root);
   collapsible.prepend(...nodesAt("first"), lists.node, panes.node);

@@ -55,7 +55,7 @@ interface Given
   readonly session: Desk["session"] & Pick<DocumentSession, keyof WriteCalls | "readFile">;
   readonly finder: Finder;
   readonly slices: readonly PanelSlice[];
-  readonly nodeOfCallout: CalloutsOnPage["nodeOf"];
+  readonly boxesOfCallouts: CalloutsOnPage["boxes"];
   readonly left: LeftBehind | undefined;
   readonly keptFocus: () => KeptFocus;
 }
@@ -68,7 +68,7 @@ export function openDesk({
   pictures,
   finder,
   slices,
-  nodeOfCallout,
+  boxesOfCallouts,
   pointAt,
   toolsToMarkWith,
   pageSeen,
@@ -180,11 +180,17 @@ export function openDesk({
   const keepPlacement: KeepPlacement = (window, change) => keepSetting(`windows.${window}`, change);
   const panel = openPanel(
     slices.flatMap((slice) => slice(desk)),
-    { root, keepPlacement, conversation, closeConversation: () => drafts.dismiss() },
+    {
+      root,
+      keepPlacement,
+      conversation,
+      closeConversation: () => drafts.dismiss(),
+      isSending: () => view?.drafts.some(({ id }) => drafts.isBeingSent(id)) ?? false,
+    },
   );
   const editor = openConversation(desk, {
     home: panel.home,
-    nodeOfCallout,
+    boxesOfCallouts,
     keepPlacement,
     kindsNow: () => commentKinds ?? view?.settings.commentKinds,
     neighborsOf: (opened) => neighborsOf([{ comments: listed }], opened),
