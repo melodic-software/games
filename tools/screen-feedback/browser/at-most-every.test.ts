@@ -7,13 +7,16 @@ test("what is told in every frame is shown at once, now and then, and as it was 
   context.mock.timers.enable({ apis: ["setTimeout"] });
   let now = 0;
   const shown: number[] = [];
-  const tell = atMostEvery(200, () => void shown.push(now));
-  for (now = 1; now <= 30; now += 1) {
-    tell();
-    context.mock.timers.tick(16);
+  const show = atMostEvery(200, () => void shown.push(now));
+  const tellAt = (frame: number): void => {
+    now = frame;
+    show();
+    context.mock.timers.tick(20);
+  };
+  for (let frame = 1; frame <= 25; frame += 1) {
+    tellAt(frame);
   }
-  assert.deepEqual(shown, [1, 13, 25]);
-  now = 31;
+  assert.deepEqual(shown, [1, 10, 20]);
   context.mock.timers.tick(1000);
-  assert.deepEqual(shown, [1, 13, 25, 31]);
+  assert.deepEqual(shown, [1, 10, 20, 25]);
 });

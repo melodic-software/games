@@ -102,13 +102,12 @@ export function withoutFiles<One extends Item>(
   }
   const withoutPictures = (snapshot: Snapshot): Snapshot => {
     const kept = { ...snapshot };
-    for (const name of pictures.filter((one) => gone.has(snapshot[one] ?? ""))) {
+    const lacking = pictures.filter((one) => gone.has(snapshot[one] ?? ""));
+    for (const name of lacking) {
       delete kept[name];
-      if (noScreenshot) {
-        kept["sf:noScreenshot"] = noScreenshot;
-      }
     }
-    return kept;
+    const isNoneLeft = lacking.length > 0 && pictures.every((one) => kept[one] === undefined);
+    return isNoneLeft && noScreenshot ? { ...kept, "sf:noScreenshot": noScreenshot } : kept;
   };
   return {
     ...item,

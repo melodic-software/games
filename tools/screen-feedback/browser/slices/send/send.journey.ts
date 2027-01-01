@@ -15,7 +15,7 @@ export const sendJourney: Journey = {
     await person.isEmpty("Comment");
     await person.write("Too dark");
     await person.press("Send all");
-    await person.seesNoKey("Send all");
+    await person.seesAllSent();
 
     const first = await run(["listen"]);
     const again = await run(["listen"]);

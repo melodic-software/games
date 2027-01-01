@@ -309,7 +309,10 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
     seesAllSent: () =>
       settles(
         "Nothing waits to be sent",
-        (tool, signs) => signs.every((one) => !tool.words().includes(one)),
+        ({ root }, signs) => {
+          const rows = [...root.querySelectorAll(".thread .status")].map((one) => one.textContent);
+          return !rows.some((row) => signs.some((sign) => row.startsWith(sign)));
+        },
         ["Draft", "Sending"],
       ),
     async press(name) {
