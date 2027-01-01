@@ -56,8 +56,35 @@ const shootFile = async (page: Page, person: Person): Promise<void> => {
   await page.keyboard.press("Escape");
   await person.write("See these");
   await person.seesNoLonger("Saving file");
-  await person.press("Add");
+  await page.keyboard.press("Enter");
   await person.seesNoLonger("Send now");
+};
+const shootZones = async (
+  page: Page,
+  person: Person,
+  ask: (request: { word: "set"; scope: "user"; name: string; value: unknown }) => Promise<unknown>,
+): Promise<void> => {
+  for (const place of ["left", "bottom"] as const) {
+    await ask({ word: "set", scope: "user", name: "windows.panel", value: { place } });
+    await page.waitForTimeout(500);
+    await shoot(page, `zones-${place}-list`);
+    await person.press("1");
+    await page.waitForTimeout(500);
+    await shoot(page, `zones-${place}`);
+    await page.keyboard.press("Escape");
+  }
+  await person.press("Fold Files");
+  await person.press("Fold Comments");
+  await shoot(page, "zones-bottom-folded");
+  await person.press("Unfold Comments");
+  await person.press("Unfold Files");
+  await ask({
+    word: "set",
+    scope: "user",
+    name: "windows.panel",
+    value: { place: "bottom-right" },
+  });
+  await page.waitForTimeout(500);
 };
 
 test("look", { timeout: 200_000 }, async () => {
@@ -125,5 +152,6 @@ test("look", { timeout: 200_000 }, async () => {
   await person.press("Unfold");
   await person.press("Files");
   await shoot(page, "1280-files");
+  await shootZones(page, person, ask);
   assert.equal((await ask({ word: "comments" })).comments.length, 3);
 });
