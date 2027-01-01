@@ -7,11 +7,11 @@ import { startLocalChromium } from "./browsers/local-chromium.ts";
  * temporary and goes away even after `kill -9`. A program that drives a page by itself uses
  * browserNamed.
  */
-export const startWindowForPerson = (cleanUp: AsyncDisposableStack): Promise<Browser> =>
+export const startHeadedBrowser = (cleanUp: AsyncDisposableStack): Promise<Browser> =>
   startLocalChromium({ headless: false, chromiumSandbox: true }, cleanUp);
 
 /** A browser that a person started with a debugging address. It keeps its settings, and the clean-up only lets go of it. */
-export async function joinWindowOfPerson(
+export async function joinHeadedBrowser(
   address: string,
   cleanUp: AsyncDisposableStack,
 ): Promise<Browser> {
