@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import type { Page } from "playwright-core";
 
 import { textOfTheme } from "#core/theme-file.ts";
+import { keptSettings } from "#node/fixtures/kept-settings.ts";
 import { valueAtLast } from "#node/fixtures/value-at-last.ts";
 import type { Journey } from "#node/journey.ts";
 
@@ -17,16 +18,11 @@ async function pickFile(page: Page, press: () => Promise<void>, name: string, te
 function filesIn(personFile: string): Record<string, unknown> {
   const themes = join(dirname(personFile), "themes");
   const own = existsSync(themes) ? readdirSync(themes) : [];
-  const paths = [
-    ...(existsSync(personFile) ? [personFile] : []),
-    ...own.map((one) => join(themes, one)),
-  ];
-  return Object.fromEntries(
-    paths.map((path) => [
-      path.slice(dirname(personFile).length + 1),
-      JSON.parse(readFileSync(path, "utf8")),
-    ]),
-  );
+  const ofThemes = own.map((one): [string, unknown] => [
+    `themes/${one}`,
+    JSON.parse(readFileSync(join(themes, one), "utf8")),
+  ]);
+  return Object.fromEntries([["settings.json", keptSettings(personFile)], ...ofThemes]);
 }
 
 const head = { format: "feedback-theme", version: 1 };

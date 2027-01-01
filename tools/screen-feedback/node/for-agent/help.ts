@@ -85,7 +85,8 @@ ${linesOfLook}
       Another theme takes them back; what was changed is kept as a theme, and "note" says its name.
       Own themes are files: ${join(folderOfUser(), "themes")}/*.json for this user,
       ${folderInRepository}/themes/*.json for everybody in the repository:
-      ${exampleOfTheme}${[...commandsWith(slices).values()].map(({ help }) => help).join("\n")}
+      ${exampleOfTheme}
+${[...commandsWith(slices).values()].map(({ help }) => help).join("\n")}
   screen-feedback export --output <new folder>
       Writes the history, all that was sent and all replies, with the files. What is not sent yet is
       not in it.

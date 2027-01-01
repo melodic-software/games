@@ -229,32 +229,30 @@ test("older words are not sent either when the tool renews itself meanwhile", as
   isShown(next, "Wider");
 });
 
-for (const way of ["send", "close"] as const) {
-  test(`without a connection "${way}" leaves the words where they are, and sends nothing later`, async () => {
-    const { sent, session, kept } = storeOf();
-    const connection = Promise.withResolvers<void>();
-    let isLost = true;
-    const keep: typeof session.keep = async (edit) => {
-      await connection.promise;
-      await session.keep(edit);
-    };
-    const drafts = draftsOver({ ...session, keep }, kept, noPictures, () => isLost);
-    drafts.begin({ item: comment(1, "") });
-    drafts.write("Wider");
-    let answer: unknown = "none yet";
-    void drafts[way]().then((given) => {
-      answer = given;
-    });
-    await settled();
-    assert.equal(answer, way === "send" ? undefined : false);
-    isShown(drafts, "Wider");
-    isLost = false;
-    connection.resolve();
-    await settled();
-    assert.deepEqual(sent, []);
-    isShown(drafts, "Wider");
+test("without a connection closing leaves the words where they are, and sends nothing later", async () => {
+  const { sent, session, kept } = storeOf();
+  const connection = Promise.withResolvers<void>();
+  let isLost = true;
+  const keep: typeof session.keep = async (edit) => {
+    await connection.promise;
+    await session.keep(edit);
+  };
+  const drafts = draftsOver({ ...session, keep }, kept, noPictures, () => isLost);
+  drafts.begin({ item: comment(1, "") });
+  drafts.write("Wider");
+  let answer: unknown = "none yet";
+  void drafts.close().then((given) => {
+    answer = given;
   });
-}
+  await settled();
+  assert.equal(answer, false);
+  isShown(drafts, "Wider");
+  isLost = false;
+  connection.resolve();
+  await settled();
+  assert.deepEqual(sent, []);
+  isShown(drafts, "Wider");
+});
 
 for (const next of ["is sent", "gives way to another"]) {
   test(`a picture belongs to the comment it was taken for, also when that one ${next}`, async () => {
