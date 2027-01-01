@@ -95,7 +95,7 @@
   height: calc(1.5 * var(--u));
   margin-left: calc(0.25 * var(--u));
   border-radius: calc(0.25 * var(--u));
-  background: var(--table-lit);
+  background: var(--slot);
   box-shadow: none;
   color: var(--on-paint);
   font-size: calc(0.9375 * var(--u));
