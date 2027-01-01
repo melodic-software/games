@@ -11,6 +11,7 @@ import type { FeedbackSettings } from "../core/generated/feedback-settings.ts";
 import { faultsIn } from "./fixtures/faults.ts";
 import { openLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
+import { pressInSettings } from "./fixtures/stage.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 const inBrowser = { skip: whyNoChromium(), timeout: 30_000 };
@@ -244,7 +245,7 @@ test("at every end of the settings all can be read and reached", inBrowser, asyn
   for (const { width, isInMenu, ...settings } of ends) {
     await page.setViewportSize({ width, height: 760 });
     if (isInMenu !== isMenuOpen) {
-      await person.press("Themes");
+      await pressInSettings(person, "Themes");
       await person.pressByKeyboard("Customize theme");
       for (const group of ["Colors", "More colors", "Text", "Space", "Edges", "Depth"]) {
         await person.pressByKeyboard(group);
@@ -269,7 +270,7 @@ test("a lever follows the hand, and the tool shows each step at once", inBrowser
   const page = await open("/next");
   const person = await personAt(page);
   const { size } = await wornBy(person);
-  await person.press("Themes");
+  await pressInSettings(person, "Themes");
   await person.pressByKeyboard("Customize theme");
   const [start, end] = await person.look((root) => {
     const row = [...root.querySelectorAll(".row")].find(
@@ -311,7 +312,7 @@ test("the editor makes room when the panel grows under it", inBrowser, async () 
   await person.press("Point");
   await person.mark(60, 315);
   await run(["settings"]);
-  await person.press("Themes");
+  await pressInSettings(person, "Themes");
   await person.pressByKeyboard("Customize theme");
   await person.sees("Text size");
   assert.deepEqual(await valueAtLast(() => person.look(faultsIn), []), []);
