@@ -1,5 +1,5 @@
 import { once } from "node:events";
-import { rmSync } from "node:fs";
+import { createReadStream, rmSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { json } from "node:stream/consumers";
 
@@ -19,7 +19,7 @@ import { folderStorage, StoreInUse } from "./folder-storage.ts";
 import { explain, type Failed, whyNotOpen } from "./for-agent/explain.ts";
 import { forAgent } from "./for-agent/for-agent.ts";
 import { hints, nextOf } from "./for-agent/hints.ts";
-import { NotUsable, readLog, writeLog } from "./log-file.ts";
+import { filesOfLog, NotUsable, readLog, writeLog } from "./log-file.ts";
 import { ordinaryTabs, pathOfTabs } from "./ordinary-tabs.ts";
 import { programHasChanged } from "./program.ts";
 import { selectorsIn, type WrittenCallout } from "./read-callouts.ts";
@@ -71,7 +71,7 @@ export async function runProcess(
   await window.ready;
 
   const urlNow = (): string | undefined => window.url() ?? ordinary.url();
-  const handle = handlerOf({ agent, settings, window, urlNow, ended, pathOf: storage.pathOf });
+  const handle = handlerOf({ agent, settings, window, urlNow, ended, storage });
   const server = createServer((request, response) => {
     const isFromPerson = request.url?.startsWith(pathOfTabs);
     void (isFromPerson ? ordinary.serve(request, response) : serve(handle, request, response));
@@ -122,7 +122,7 @@ interface Parts {
   readonly window: ReturnType<typeof windowOfPerson>;
   readonly urlNow: () => string | undefined;
   readonly ended: AbortController;
-  readonly pathOf: (file: string) => string | undefined;
+  readonly storage: Pick<ReturnType<typeof folderStorage>, "keepFile" | "pathOf">;
 }
 const done = (answer: Response["answer"], ...next: readonly string[]): Response => ({
   exitCode: exitCodes.done,
@@ -135,7 +135,8 @@ const whyEnded = {
   stopped: "The session was stopped from outside.",
 } as const;
 
-function handlerOf({ agent, settings, window, urlNow, ended, pathOf }: Parts): Handle {
+function handlerOf({ agent, settings, window, urlNow, ended, storage }: Parts): Handle {
+  const { pathOf } = storage;
   const now = async () => {
     const read = await agent.read();
     const { unsentCount, unsentSince } = read;
@@ -336,11 +337,16 @@ function handlerOf({ agent, settings, window, urlNow, ended, pathOf }: Parts): H
 
   async function exportTo(folder: string): Promise<Response> {
     const { events, tell } = await now();
-    writeLog(folder, events);
+    writeLog(folder, events, pathOf);
     return done({ exported: folder, comments: tell.comments().length }, ...nextOf(tell));
   }
   async function importFrom(path: string): Promise<Response> {
     const events = readLog(path);
+    for (const { id, name, path: from } of filesOfLog(path, events)) {
+      if (pathOf(id) === undefined) {
+        await storage.keepFile({ id, name, content: createReadStream(from) });
+      }
+    }
     const added = await agent.import(events);
     const { tell } = await now();
     const known = events.length - added;

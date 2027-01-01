@@ -2,6 +2,7 @@ import type { PanelSlice, Slice } from "./slice.ts";
 import { arrow } from "./slices/arrow/arrow.ts";
 import { callouts } from "./slices/callouts/callouts.ts";
 import { comments } from "./slices/comments/comments.ts";
+import { copy } from "./slices/copy/copy.ts";
 import { files } from "./slices/files/files.ts";
 import { history } from "./slices/history/history.ts";
 import { layout } from "./slices/layout/layout.ts";
@@ -30,7 +31,7 @@ export const slicesWith = (
   pen,
   wholePage,
   marks,
-  settings([layout, aboutToolKey, undo, ...inMenu]),
+  settings([layout, copy, aboutToolKey, undo, ...inMenu]),
   aboutTool,
   version,
   comments([thread, send]),

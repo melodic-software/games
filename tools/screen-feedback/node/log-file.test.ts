@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 
+import { newAttachment, withAttachment } from "../core/files.ts";
+import { comment, id, sent } from "../core/fixtures/conversation.ts";
 import type { LogEvent } from "../core/generated/feedback-log.ts";
 import example from "../schemas/examples/feedback-log.example.json" with { type: "json" };
-import { NotUsable, readLog, writeLog } from "./log-file.ts";
+import { filesOfLog, NotUsable, readLog, writeLog } from "./log-file.ts";
 
 function folderFor(t: TestContext): string {
   const folder = mkdtempSync(join(tmpdir(), "log-"));
@@ -19,6 +21,22 @@ test("what was exported is read in again without a loss", (t) => {
   const events = example.events as LogEvent[];
   writeLog(folder, events);
   assert.deepEqual(readLog(folder), events);
+});
+
+test("the files come along, under the name that they had", (t) => {
+  const folder = folderFor(t);
+  const list = join(folder, "a list.txt");
+  writeFileSync(list, "one");
+  const item = withAttachment(
+    comment(1, "See this"),
+    newAttachment(id(7), { name: "a list.txt", type: "text/plain" }),
+  );
+  const events = [sent(1, item)];
+  const exported = join(folder, "exported");
+  writeLog(exported, events, (file) => (file === id(7) ? list : undefined));
+  const [file, ...others] = filesOfLog(exported, readLog(exported));
+  assert.deepEqual([file?.id, file?.name, others], [id(7), "a list.txt", []]);
+  assert.equal(readFileSync(file?.path ?? "", "utf8"), "one");
 });
 
 test("an export goes into no folder that has something in it", (t) => {
