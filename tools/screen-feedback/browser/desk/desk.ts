@@ -1,0 +1,320 @@
+import { newIdAlsoOnPlainHttp, newReply } from "../../core/annotation.ts";
+import { neighborsOf } from "../../core/comment-list.ts";
+import { originOf } from "../../core/compose.ts";
+import type { FrameMark, MovedMark, SessionState, WriteCalls } from "../../core/contracts.ts";
+import { contentOf } from "../../core/edit.ts";
+import type { Comment } from "../../core/generated/feedback-log.ts";
+import { newestSent, threadIdOf } from "../../core/log.ts";
+import { Refused } from "../../core/refused.ts";
+import { type Values, valuesAtStart } from "../../core/settings.ts";
+import type { Box } from "../../core/shapes.ts";
+import { textOf } from "../../core/text.ts";
+import { scrollThatUncovers } from "../../core/uncover.ts";
+import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
+import { openFileView } from "../file-view/file-view.ts";
+import { wordsForPerson } from "../refused-words.ts";
+import type { CalloutsOnPage, Desk, Draft, PanelSlice, PictureKind, View } from "../slice.ts";
+import { lookAt, whereIs } from "../surface/look-at.ts";
+import type { Finder } from "../surface/resolve.ts";
+import { openConversation } from "./conversation.ts";
+import { openDrafts } from "./drafts.ts";
+import { keepPageWhenFilesDrop, openFiles } from "./files.ts";
+import type { KeptFocus } from "./keep-focus.ts";
+import { openLateWords } from "./late-words.ts";
+import type { KeepPlacement } from "./own-window.ts";
+import { openPanel } from "./panel.ts";
+import type { Pictures } from "./pictures.ts";
+import { undoByKey } from "./undo-by-key.ts";
+
+const besideMark = 24;
+
+interface Given
+  extends Pick<Desk, "screen" | "firstTool" | "hasReplies" | "settingsOfNoUse" | "pictureGaps"> {
+  readonly files: Desk["fileLimits"];
+  readonly root: ShadowRoot;
+  readonly pictures: Pictures;
+  readonly session: Desk["session"] & Pick<DocumentSession, keyof WriteCalls | "readFile">;
+  readonly finder: Finder;
+  readonly slices: readonly PanelSlice[];
+  readonly nodeOfCallout: CalloutsOnPage["nodeOf"];
+  readonly keptFocus: () => KeptFocus;
+}
+
+export function openDesk({
+  root,
+  screen,
+  session,
+  pictures,
+  finder,
+  slices,
+  nodeOfCallout,
+  firstTool,
+  hasReplies: isAnswered,
+  settingsOfNoUse,
+  files: fileLimits,
+  pictureGaps,
+  keptFocus,
+}: Given) {
+  let view: View | undefined;
+  let choosing:
+    | {
+        readonly chosen: (area: Box | undefined) => void;
+        readonly before: string | undefined;
+        isOn: boolean;
+      }
+    | undefined;
+  const kept = (id: string): SessionState["unsent"][number] | undefined =>
+    view?.unsent.find((item) => item.id === id);
+
+  function explain(error: unknown): string {
+    return wordsForPerson(error, (id) => {
+      const item = kept(id);
+      return view?.comments.get(item ? threadIdOf(item) : id)?.number;
+    });
+  }
+  const files = openFiles({ readFile: (id) => drafts.pending(id) ?? session.readFile(id) });
+  const fileView = openFileView(files);
+  const drafts = openDrafts({
+    session,
+    pictures,
+    kept,
+    sent: (item) => view && newestSent(view.state, item),
+    isDisconnected: () => view?.isDisconnected ?? false,
+    explain,
+    changed: () => view && draw(view),
+  });
+  let listed: Parameters<Desk["listed"]>[0] = [];
+  const settings = (): Values => view?.settings.now ?? valuesAtStart;
+  const desk: Desk = {
+    screen,
+    session,
+    drafts,
+    files,
+    viewFiles: (all, first) => fileView.open(all, first),
+    addPicture,
+    settings,
+    openThread,
+    listed(comments): void {
+      listed = comments;
+      panel.countComments(comments.length);
+    },
+    focusPanel: () => panel.focus(),
+    letFocusGo: () => keptFocus().letGo(),
+    openWindow: (name) => panel.openWindow(name),
+    explain,
+    firstTool,
+    hasReplies: isAnswered,
+    settingsOfNoUse,
+    fileLimits,
+    ...(pictureGaps !== undefined && { pictureGaps }),
+  };
+  const keepPlacement: KeepPlacement = (window, change) =>
+    void session.set(`windows.${window}`, change).catch(() => undefined);
+  const panel = openPanel(
+    slices.flatMap((slice) => slice(desk)),
+    { root, keepPlacement },
+  );
+  const editor = openConversation(desk, {
+    home: panel.home,
+    panel: panel.node,
+    nodeOfCallout,
+    keepPlacement,
+    neighborsOf: (opened) => neighborsOf([{ comments: listed }], opened),
+  });
+  const late = openLateWords((last, words) => {
+    const isGone = view && contentOf(newestSent(view.state, last.item)) === contentOf(last.item);
+    const item = isGone ? newReply(threadIdOf(last.item)) : last.item;
+    drafts.begin({ ...last, item });
+    drafts.write(`${textOf(drafts.now()?.item ?? item)} ${words}`.trim());
+  });
+  let written: Draft | undefined;
+  let opened = "";
+  keepPageWhenFilesDrop(root);
+
+  function placeOf(comment: Comment): Pick<Draft, "target" | "where"> {
+    const [target] = comment.target;
+    const marked = { target, from: originOf(comment, target) };
+    finder.forgetWords();
+    const found = target.scope ? undefined : lookAt(marked, finder, root.host);
+    return { target: target.id, ...(found?.state === "shown" && { where: whereIs(found) }) };
+  }
+  function stopChoosing(area?: Box): void {
+    const { chosen, before } = choosing ?? {};
+    choosing = undefined;
+    drafts.waitFor(undefined);
+    if (chosen && view?.tool !== undefined && view.tool !== before) {
+      session.useTool(before);
+    }
+    chosen?.(area);
+  }
+  function chooseArea(): Promise<Box | undefined> {
+    stopChoosing();
+    const { promise, resolve: chosen } = Promise.withResolvers<Box | undefined>();
+    choosing = { chosen, before: view?.tool, isOn: view?.tool !== undefined };
+    drafts.waitFor("area");
+    if (view?.tool === undefined) {
+      session.useTool(firstTool);
+    }
+    return promise;
+  }
+  async function areaFor(kind: PictureKind): Promise<Box | undefined> {
+    switch (kind) {
+      case "mark": {
+        const { box } = drafts.now()?.where ?? {};
+        return box && inWindow(box, besideMark);
+      }
+      case "area": {
+        const box = await chooseArea();
+        return box && inWindow(box, 0);
+      }
+      case "page":
+        return inWindow({ x: 0, y: 0, width: innerWidth, height: innerHeight }, 0);
+    }
+  }
+  async function addPicture(kind: PictureKind, withMarks: boolean): Promise<void> {
+    const area = await areaFor(kind);
+    const asking = drafts.now()?.item.id;
+    if (!area) {
+      return;
+    }
+    const content = pictures.take({ withMarks, area });
+    drafts.attach(newIdAlsoOnPlainHttp(), { name: `${kind}.png`, type: "image/png", content });
+    try {
+      await content;
+    } catch (error) {
+      if (drafts.now()?.item.id === asking) {
+        throw error;
+      }
+    }
+  }
+  function openThread(id: string): void {
+    const known = view?.comments.get(id);
+    if (known?.status === "withdrawn") {
+      void session.goTo(known.comment.target[0].id);
+    } else if (known) {
+      drafts.begin({ item: known.unsent.at(-1) ?? newReply(id), ...placeOf(known.comment) });
+    }
+  }
+  function draw(now: View): void {
+    if (choosing && drafts.waitsFor() !== "area") {
+      stopChoosing();
+    }
+    const last = written;
+    written = drafts.now();
+    if (last && !written && drafts.isWanted(last.item) && root.activeElement) {
+      late.waitFor(last);
+    }
+    panel.show(now, isMarkingBeside(now));
+    panel.holdOpen(isWritingInPanel() && !isJoining(now));
+    panel.node.toggleAttribute("data-aside", drafts.waitsFor() === "area");
+    editor.show(now);
+    const next = JSON.stringify([written?.item.id, drafts.timesBegun()]);
+    if (opened !== next) {
+      opened = next;
+      const { arrow, box } = written?.where ?? {};
+      uncover(arrow ?? box);
+    }
+  }
+  function uncover(mark: Box | undefined): void {
+    const windows = [panel.node, editor.node].map((one) => one.getBoundingClientRect());
+    const by = mark ? scrollThatUncovers(mark, windows, innerHeight) : 0;
+    if (by !== 0) {
+      scrollBy({ top: by, behavior: "instant" });
+    }
+  }
+  const isJoining = ({ tool }: View): boolean => tool !== undefined && drafts.waitsFor() === "mark";
+  const isWritingInPanel = (): boolean => written !== undefined && editor.isInPanel();
+  const isMarkingBeside = (now: View): boolean =>
+    now.tool !== undefined &&
+    now.settings.now.whileMarking === "aside" &&
+    (isJoining(now) || !isWritingInPanel());
+  function followChoice({ tool }: View): void {
+    if (choosing?.isOn && tool === undefined) {
+      stopChoosing();
+    } else if (choosing && tool !== undefined) {
+      choosing.isOn = true;
+    }
+  }
+  return {
+    show(next: View): void {
+      if (!view) {
+        panel.enter();
+        root.append(late.node, fileView.node);
+        editor.enter();
+      }
+      const { isDisconnected: wasDisconnected, tool: toolBefore } = view ?? {};
+      view = next;
+      if (next.isDisconnected && !wasDisconnected) {
+        drafts.bringBack();
+      }
+      followChoice(next);
+      drafts.follow();
+      draw(next);
+      if (toolBefore !== undefined && next.tool === undefined) {
+        keptFocus().bringBack();
+      }
+      const item = drafts.now()?.item;
+      const { status = "withdrawn" } = (item && next.comments.get(threadIdOf(item))) ?? {};
+      if (item?.motivation === "replying" && status === "withdrawn") {
+        void (textOf(item).trim() === "" && drafts.close());
+      }
+    },
+    resume(now: View, left: LeftBehind | undefined): void {
+      drafts.adopt(left ?? { unsaved: now.unsaved, unstored: new Map() });
+      const writing = left?.writing ?? now.writing;
+      if (!writing) {
+        return;
+      }
+      const item = drafts.resume(writing);
+      if (!item) {
+        session.setWriting(undefined);
+        return;
+      }
+      drafts.begin({ item, ...(item.motivation === "commenting" && placeOf(item)) });
+    },
+    mark(made: FrameMark): void {
+      if (choosing) {
+        stopChoosing(made.box);
+        return;
+      }
+      drafts.mark(made);
+      if (!("isChange" in made.gesture)) {
+        editor.focus();
+        if (!(made.gesture.isJoining || settings().toolLock)) {
+          session.useTool(undefined);
+        }
+      }
+    },
+    stopWaiting: (): void => stopChoosing(),
+    moved(moved: MovedMark): void {
+      if (drafts.moved(moved)) {
+        editor.place();
+      }
+    },
+    openThread,
+    drafts,
+    focus: panel.focus,
+    panel: panel.node,
+    startPanelAt: panel.startAt,
+    editor: editor.node,
+    placeEditor: editor.place,
+    unfold: panel.unfold,
+    letsGo: late.letsGo,
+    undoesByKey: undoByKey(root, drafts),
+    stop(): void {
+      editor.stop();
+      panel.stop();
+      fileView.stop();
+    },
+  };
+}
+
+function inWindow({ x, y, width, height }: Box, beside: number): Box {
+  const [left, top] = [Math.max(0, x - beside), Math.max(0, y - beside)];
+  const right = Math.min(innerWidth, x + width + beside);
+  const bottom = Math.min(innerHeight, y + height + beside);
+  if (x + width < 0 || y + height < 0 || x > innerWidth || y > innerHeight) {
+    throw new Refused("no-picture", "outside");
+  }
+  return { x: left, y: top, width: right - left, height: bottom - top };
+}

@@ -1,0 +1,69 @@
+import { openMenu } from "@melodic-software/design-system";
+
+import { Refused } from "../core/refused.ts";
+import { quietKey } from "./keys.ts";
+import type { Desk, PictureKind } from "./slice.ts";
+import { word } from "./strings.ts";
+
+const camera = {
+  name: "camera",
+  lines: "M2.2 5h2.6L6 3.2h4L11.2 5h2.6v7.6H2.2zM8 6.4a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4",
+};
+
+function whyNot(error: unknown): string {
+  const about = error instanceof Refused ? error.about : "";
+  if (about.startsWith("late")) {
+    return word("picture.none.late");
+  }
+  switch (about) {
+    case "private":
+      return word("picture.none.private");
+    case "outside":
+      return word("picture.outside");
+    default:
+      return word("picture.failed");
+  }
+}
+
+export function pictureKey(
+  { addPicture, drafts, pictureGaps }: Pick<Desk, "addPicture" | "drafts" | "pictureGaps">,
+  failed: (why: string) => void,
+) {
+  let withMarks = true;
+  let closeMenu = (): void => undefined;
+  let about: string | undefined;
+  const wayTo = (kind: PictureKind) => ({
+    words: word(`picture.${kind}`),
+    choose(): void {
+      key.blur();
+      addPicture(kind, withMarks).catch((error: unknown) => failed(whyNot(error)));
+    },
+  });
+  const face = { words: "", icon: camera, name: word("picture.add"), class: "writing-add" };
+  const key = quietKey(face, () => {
+    const rows = [
+      ...(drafts.now()?.where ? [wayTo("mark")] : []),
+      wayTo("area"),
+      wayTo("page"),
+      {
+        words: word("picture.withMarks"),
+        isOn: withMarks,
+        choose(): void {
+          withMarks = !withMarks;
+        },
+      },
+    ];
+    closeMenu = openMenu(key, word("picture.add"), rows, pictureGaps);
+  });
+  return {
+    key,
+    show(): void {
+      const { item, target } = drafts.now() ?? {};
+      const now = JSON.stringify([item?.id, item?.target.length, target]);
+      if (now !== about) {
+        about = now;
+        closeMenu();
+      }
+    },
+  };
+}
