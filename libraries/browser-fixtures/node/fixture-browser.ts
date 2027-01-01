@@ -16,14 +16,18 @@ interface Given {
   readonly height: number;
   readonly page?: string;
 }
+interface Abilities {
+  readonly webGpu?: boolean;
+}
 interface OneTest {
   after(tidy: () => Promise<void>): void;
 }
 
 const patienceMilliseconds = 10_000;
+const offerWebGpu = "--enable-unsafe-webgpu";
 const newestChromium = findNewestChromium();
 
-export async function onScreen(folder: string) {
+export async function onScreen(folder: string, { webGpu = false }: Abilities = {}) {
   const untilTheEnd = new AsyncDisposableStack();
   after(() => untilTheEnd.disposeAsync());
   const cacheDir = mkdtempSync(join(tmpdir(), "on-screen-"));
@@ -68,7 +72,7 @@ export async function onScreen(folder: string) {
       browser = chromium.launch({
         channel: "chromium",
         executablePath: newestChromium ?? "",
-        args: [drawInSoftware],
+        args: webGpu ? [drawInSoftware, offerWebGpu] : [drawInSoftware],
       });
       untilTheEnd.defer(async () => (await browser)?.close());
     }

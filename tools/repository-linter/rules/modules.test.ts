@@ -79,7 +79,7 @@ refuses(
     put(root, "libraries/kites/browser/two.ts", 'import "./one.ts";\n');
   },
 );
-accepts("files that share a third, and a circle in code that others wrote", (root) => {
+accepts("files that share a third, and a cycle in code that others wrote", (root) => {
   put(root, "libraries/kites/browser/one.ts", 'import "./two.ts";\nimport "./three.ts";\n');
   put(root, "libraries/kites/browser/two.ts", 'import "./three.ts";\n');
   put(root, "libraries/kites/browser/three.ts", "export {};\n");
@@ -90,15 +90,17 @@ accepts("files that share a third, and a circle in code that others wrote", (roo
 
 const usesClock = (root: string): void =>
   merge(root, `${counting}/package.json`, { devDependencies: { "@melodic-software/timing": "*" } });
-refuses("a library whose door is elsewhere", /has another door than the rest, or none/, (root) =>
-  merge(root, `${counting}/package.json`, { exports: "./next.ts" }),
+refuses(
+  "a library whose entry point is elsewhere",
+  /has another entry point than the rest, or none/,
+  (root) => merge(root, `${counting}/package.json`, { exports: "./next.ts" }),
 );
 refuses("a module under another name", /Write "name": "@melodic-software\/counting"/, (root) =>
   merge(root, `${counting}/package.json`, { name: "@melodic-software/numbers" }),
 );
 refuses(
   "a command that others use, with every file open to them",
-  /timing\/package\.json is used by libraries\/counting, and has no door/,
+  /timing\/package\.json is used by libraries\/counting, and has no entry point/,
   (root) => {
     addCommand(root);
     usesClock(root);
@@ -111,14 +113,14 @@ accepts("a command that nobody uses, and a library that offers one more file", (
   });
 });
 refuses(
-  "a star in a door that lets out code",
-  /counting\/package\.json has a star in its door, so \.\/\S+\.ts can be imported/,
+  "a star in an entry point that lets out code",
+  /counting\/package\.json has a star in an entry point, so \.\/\S+\.ts can be imported/,
   (root) =>
     merge(root, `${counting}/package.json`, {
       exports: { ".": "./core/index.ts", "./*": [{ types: null, default: "./*" }] },
     }),
 );
-accepts("a star in a door that lets out only pictures", (root) => {
+accepts("a star in an entry point that lets out only pictures", (root) => {
   merge(root, `${counting}/package.json`, {
     exports: { ".": "./core/index.ts", "./pictures/*": "./core/pictures/*" },
   });
@@ -129,8 +131,8 @@ accepts("a command that says what others may use", (root) => {
   usesClock(root);
 });
 refuses(
-  "a module that is read behind its door",
-  /look\.ts:2 looks for the folder of a module, to read what lies behind its door/,
+  "a module that is read behind its entry points",
+  /look\.ts:2 looks for the folder of a module, to read what lies behind its entry points/,
   (root) =>
     put(
       root,
@@ -254,8 +256,8 @@ refuses("a folder of a package that says no place", /flags\/things is not named 
   put(root, `${whole}/things/one.ts`, "export const one = 1;\n");
 });
 refuses(
-  "a package whose door is no index of its folders",
-  /flags\/package\.json has another door .* Write "exports": "\.\/browser\/index\.ts" or /,
+  "a package whose entry point is no index of its folders",
+  /flags\/package\.json has another entry point .* Write "exports": "\.\/browser\/index\.ts" or /,
   (root) => {
     addWholeTool(root, "flags");
     merge(root, `${whole}/package.json`, { exports: "./node/read.ts" });
@@ -357,7 +359,11 @@ test("one package has the uses of others, and not its own", () => {
   assert.deepEqual(realUsers(openRepository(root), whole), ["libraries/kites"]);
 });
 for (const [name, path, text] of [
-  ["through another file of its door", "wind.ts", 'import "@melodic-software/counting/more.ts";\n'],
+  [
+    "through another of its entry points",
+    "wind.ts",
+    'import "@melodic-software/counting/more.ts";\n',
+  ],
   ["in a page's own look", "wind.css", '@import "@melodic-software/counting/look.css";\n'],
   ["by its folder", "wind.cfg", "path=libraries/counting/csharp\n"],
 ] as const) {

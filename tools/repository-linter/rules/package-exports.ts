@@ -56,7 +56,7 @@ function checkDoor(
   if (piece.host !== "command" && !doors.some((one) => one === main)) {
     report.refuse(
       path,
-      "has another door than the rest, or none",
+      "has another entry point than the rest, or none",
       `Write "exports": "${doors.join('" or "')}", and offer there what others may use`,
     );
   }
@@ -64,7 +64,7 @@ function checkDoor(
   if (inside) {
     report.refuse(
       path,
-      `has a star in its door, so ${inside} can be imported, and so can any code that comes later`,
+      `has a star in an entry point, so ${inside} can be imported, and so can any code that comes later`,
       'Name each file of code that others may use in "exports". A star is for files such as pictures',
     );
   }
@@ -76,7 +76,7 @@ function checkDoor(
   if (!door && user) {
     report.refuse(
       path,
-      `is used by ${user.folder}, and has no door, so every file in it can be imported`,
+      `is used by ${user.folder}, and has no entry point, so every file in it can be imported`,
       'Name the files that others may use in "exports"',
     );
   }
@@ -102,7 +102,7 @@ function checkBackDoors(repository: Repository, folder: string, report: Report):
     if (found) {
       report.refuse(
         `${path}:${lineOf(text, found.index)}`,
-        "looks for the folder of a module, to read what lies behind its door",
+        "looks for the folder of a module, to read what lies behind its entry points",
         'Let that module offer what you need, in its index.ts or as one more file in its "exports"',
       );
     }

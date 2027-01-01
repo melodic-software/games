@@ -1,0 +1,11 @@
+{
+  "name": "@melodic-software/height-field",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": "./core/index.ts",
+  "scripts": {
+    "test": "node --test --test-concurrency=4"
+  }
+}

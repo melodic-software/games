@@ -55,7 +55,8 @@ const faults: Record<string, { finding: RegExp; plant: (root: string) => void }>
     plant: (root) => put(root, `${deep}/shaders/glow.frag`, "void main() {}\n"),
   },
   "package-exports": {
-    finding: /^b\/c\/lamps\/package\.json has another door.*Write "exports": "\.\/src\/index\.ts"/m,
+    finding:
+      /^b\/c\/lamps\/package\.json has another entry point.*Write "exports": "\.\/src\/index\.ts"/m,
     plant: (root) => merge(root, `${deep}/package.json`, { exports: "./core/index.ts" }),
   },
   schemas: {
