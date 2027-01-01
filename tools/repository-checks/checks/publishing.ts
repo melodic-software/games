@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join } from "node:path/posix";
 
 import layout from "../layout.json" with { type: "json" };
 import forbidden from "../never-publish.json" with { type: "json" };
