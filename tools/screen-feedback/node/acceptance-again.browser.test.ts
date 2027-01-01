@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { drivenAt, looks, marked, runOn, unfolded } from "./fixtures/acceptance.ts";
+import { drivenAt, expanded, looks, marked, runOn } from "./fixtures/acceptance.ts";
 import { kinds, newProfile } from "./fixtures/ordinary-browsers.ts";
 import { noteRoots } from "./fixtures/person.ts";
 import { serveWithTool } from "./fixtures/served-site.ts";
@@ -30,7 +30,7 @@ for (const kind of kinds) {
       await page.goto(`${url}acceptance/plants`);
       const run = await runOn(page, `again/${kind}-${pause}`, { looks: false });
       await page.waitForTimeout(1200);
-      await unfolded(run);
+      await expanded(run);
       await marked(run, "#new");
       await run.write("One mark");
       await run.press("Add");
@@ -61,9 +61,9 @@ for (const name of ["zoom-200", "390-light", "1280-light"]) {
     await using cleanUp = new AsyncDisposableStack();
     const run = await drivenAt(cleanUp, `again/twice-${name}`, "/acceptance/house", looks[name]);
     const { page, person, step, press, note } = run;
-    await unfolded(run);
+    await expanded(run);
     const air = (): Promise<string | null> => page.locator("#air").textContent();
-    await step("the lists", () => press("Lists of the page"));
+    await step("the lists", () => press("Page actions"));
     const at = await person.look(middleOfDelete);
     assert.ok(at);
     note(`PAGE before: ${await air()}`);

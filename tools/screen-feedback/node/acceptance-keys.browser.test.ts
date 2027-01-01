@@ -112,7 +112,7 @@ test("everything with the keyboard alone", { timeout: 600_000 }, async () => {
     await keyboard.press("Escape");
     await tabTo("Send all");
     await keyboard.press("Enter");
-    await person.seesNoLonger("Not sent");
+    await person.seesNoLonger("Drafts:");
     note(`After Send all the focus is at: ${await where()}`);
   });
   await step("a reply opened by key", async () => {
@@ -135,7 +135,7 @@ test("everything with the keyboard alone", { timeout: 600_000 }, async () => {
     }
   });
   await step("place menu by key", async () => {
-    await tabTo("Place", "Shift+Tab");
+    await tabTo("Position", "Shift+Tab");
     await keyboard.press("Enter");
     note(`In the menu: ${await where()}`);
     await keyboard.press("ArrowDown");
@@ -164,13 +164,13 @@ test("everything with the keyboard alone", { timeout: 600_000 }, async () => {
     note(`Files: ${await where()}`);
   });
   await step("folded and unfolded by key", async () => {
-    await tabTo("Fold", "Shift+Tab");
+    await tabTo("Collapse", "Shift+Tab");
     await keyboard.press("Enter");
-    note(`After Fold: ${await where()}`);
+    note(`After Collapse: ${await where()}`);
   });
   await step("unfolded", async () => {
     await keyboard.press("Enter");
-    note(`After Unfold: ${await where()}`);
+    note(`After Expand: ${await where()}`);
   });
   assert.deepEqual(run.failed(), []);
 });
@@ -230,10 +230,10 @@ for (const motion of ["reduce", "no-preference"] as const) {
       },
       "show the place": () => press("Show the place"),
       files: () => press("Files"),
-      fold: () => press("Fold"),
-      unfold: () => press("Unfold"),
+      fold: () => press("Collapse"),
+      unfold: () => press("Expand"),
       "other side": async () => {
-        await press("Place");
+        await press("Position");
         await press("Left side");
       },
     };

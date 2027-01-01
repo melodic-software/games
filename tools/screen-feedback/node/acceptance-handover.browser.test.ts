@@ -7,9 +7,9 @@ import {
   backToList,
   type Driven,
   drivenAt,
+  expanded,
   looks,
   marked,
-  unfolded,
 } from "./fixtures/acceptance.ts";
 
 const pictures = process.env.ACCEPTANCE_PICTURES ?? "/tmp/acceptance-pictures";
@@ -30,14 +30,14 @@ for (const [name, options] of Object.entries(looks)) {
     await using cleanUp = new AsyncDisposableStack();
     const run = await drivenAt(cleanUp, `handover-${name}`, "/acceptance/house", options);
     const { page, person, step, press, note, write, ask } = run;
-    await step("start", () => unfolded(run));
+    await step("start", () => expanded(run));
     await step("a comment keeps the state", async () => {
       await marked(run, "#open");
       await write("It opens too late");
     });
     await step("details with the state", () => press("Details"));
     await step("sent with the state", () => sent(run));
-    await step("values", () => press("Values of the page"));
+    await step("values", () => press("Page values"));
     await step("groups unfolded", async () => {
       for (const group of ["Ground", "Light", "Air"]) {
         await press(group);
@@ -72,7 +72,7 @@ for (const [name, options] of Object.entries(looks)) {
     });
     await step("values again", async () => {
       await backToList(run);
-      await press("Values of the page");
+      await press("Page values");
     });
     await step("values loaded again", async () => {
       await page.reload();
@@ -80,7 +80,7 @@ for (const [name, options] of Object.entries(looks)) {
       note(`After the reload the page says: ${await air(run)}`);
     });
     await step("closed by Escape after the reload", () => backToList(run));
-    await step("lists", () => press("Lists of the page"));
+    await step("lists", () => press("Page actions"));
     await step("lists at the end", () => scroll(run, 1));
     await step("an action of the page", async () => {
       await scroll(run, 0);
@@ -126,7 +126,7 @@ for (const [name, options] of Object.entries(looks)) {
         scope: "user",
         ...(value && { value }),
       } as never);
-    await step("start", () => unfolded(run));
+    await step("start", () => expanded(run));
     await step("settings", () => press("Settings"));
     await step("controls in the settings", () =>
       person.look((root) => {
@@ -186,7 +186,7 @@ for (const [name, options] of Object.entries(looks)) {
         "ellipse",
         "arrow",
         "sendAll",
-        "place",
+        "position",
         "comments",
         "callouts",
       ]) {
@@ -206,7 +206,7 @@ for (const [name, options] of Object.entries(looks)) {
         "marks",
         "screenshot",
         "sendAll",
-        "place",
+        "position",
         "search",
         "comments",
         "files",
@@ -240,7 +240,7 @@ for (const [name, options] of Object.entries(looks)) {
         copyFileSync(screenshot, join(pictures, group, `found-${when}.png`));
       }
     };
-    await step("start", () => unfolded(run));
+    await step("start", () => expanded(run));
     await step("a comment", async () => {
       await marked(run, "#bed-3 td:nth-child(2)");
       await write("Wrong bed");

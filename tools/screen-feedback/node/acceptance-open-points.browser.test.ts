@@ -3,7 +3,7 @@ import { copyFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { backToList, drivenAt, looks, marked, unfolded } from "./fixtures/acceptance.ts";
+import { backToList, drivenAt, expanded, looks, marked } from "./fixtures/acceptance.ts";
 
 const pictures = process.env.ACCEPTANCE_PICTURES ?? "/tmp/acceptance-pictures";
 
@@ -60,7 +60,7 @@ for (const [name, options] of Object.entries(looks)) {
       await run.hears();
     };
     const suggested = async (): Promise<void> => {
-      await press("Values of the page");
+      await press("Page values");
       await page.waitForTimeout(300);
       await page.evaluate("values.warmth.now = values.warmth.now === 30 ? 31 : 30; show()");
       await page.waitForTimeout(400);
@@ -68,7 +68,7 @@ for (const [name, options] of Object.entries(looks)) {
       await person.sees("Add");
       await write("Warmer");
     };
-    await step("start", () => unfolded(run));
+    await step("start", () => expanded(run));
     await step("control: written and sent", async () => {
       await marked(run, "#open");
       await write("First");
@@ -109,7 +109,7 @@ for (const [name, options] of Object.entries(looks)) {
     });
     await step("a list refuses", async () => {
       await backToList(run);
-      await press("Lists of the page");
+      await press("Page actions");
       await press("Delete: Dawn");
       await page.waitForTimeout(400);
       await rect("refused", ".settings > .told");
@@ -145,7 +145,7 @@ for (const [name, options] of Object.entries(looks)) {
     await step("bed 3 in the upper half", async () => {
       await page.goto(new URL("/acceptance/plants", page.url()).href);
       await page.waitForTimeout(1000);
-      await unfolded(run);
+      await expanded(run);
       await page.evaluate(() => {
         const top = document.querySelector("#bed-3")?.getBoundingClientRect().top ?? 0;
         scrollTo(0, top - 60);

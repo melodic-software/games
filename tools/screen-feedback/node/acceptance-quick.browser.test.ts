@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { statSync } from "node:fs";
 import { test } from "node:test";
 
-import { agentWith, dropNoise, marked, runOn, unfolded } from "./fixtures/acceptance.ts";
+import { agentWith, dropNoise, expanded, marked, runOn } from "./fixtures/acceptance.ts";
 import { kinds, newProfile } from "./fixtures/ordinary-browsers.ts";
 import { noteRoots } from "./fixtures/person.ts";
 import { serveWithTool } from "./fixtures/served-site.ts";
@@ -16,9 +16,9 @@ const kept = (root: ShadowRoot): string => {
       .data.some((value) => value > 0) ?? false;
   const all = [...root.querySelectorAll<HTMLCanvasElement>(".desk .writing-pictures canvas")];
   const words = [...root.querySelectorAll(".desk *")].map((one) => one.textContent ?? "");
-  const isMissing = words.some((one) => one.trim().startsWith("Not kept"));
+  const isMissing = words.some((one) => /^\s*Not saved( yet)?: /.test(one));
   const pictures = all.map((one) => (isDrawn(one) ? "drawn" : "blank")).join(" and ");
-  return `${pictures || "none"}${isMissing ? ", told as not kept" : ""}`;
+  return `${pictures || "none"}${isMissing ? ", told as not saved" : ""}`;
 };
 const marksAreShown = (root: ShadowRoot): string | null | undefined =>
   root.querySelector("[aria-label='Show marks']")?.ariaPressed;
@@ -36,7 +36,7 @@ for (const kind of kinds) {
     await page.goto(`${url}acceptance/plants`);
     const run = await runOn(page, `quick/${kind}-picture`, { looks: false });
     await page.waitForTimeout(1200);
-    await unfolded(run);
+    await expanded(run);
     const results: string[] = [];
     for (let round = 1; round <= rounds; round += 1) {
       await marked(run, "#new");
@@ -91,7 +91,7 @@ for (const kind of kinds) {
     await page.goto(`${url}acceptance/plants`);
     const run = await runOn(page, `quick/${kind}-key`, { looks: false });
     await page.waitForTimeout(1200);
-    await unfolded(run);
+    await expanded(run);
     await marked(run, "#new");
     await run.write("One mark");
     await run.press("Add");

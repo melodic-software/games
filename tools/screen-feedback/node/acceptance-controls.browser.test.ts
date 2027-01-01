@@ -180,7 +180,7 @@ for (const kind of kinds) {
         await page.waitForTimeout(900);
         const run = await runOn(page, `controls/${kind}-fold`, { isTouch: true, looks: false });
         const isFolded = await run.person.look(
-          (root) => root.querySelector("[data-folded]") !== null,
+          (root) => root.querySelector("[aria-label='Expand']")?.checkVisibility() === true,
         );
         t.diagnostic(`FOLDED ${kind} ${path} ${at}: ${isFolded}`);
         folded.add(isFolded);

@@ -83,14 +83,14 @@ const entry = (id, title, about, actions) => ({ id, title, about, actions });
 const load = { id: "load", title: "Load" };
 globalThis.screenFeedback = {
   state: {
-    read: () => ({ about: "Warmth " + values.warmth.now + ", visits " + visits, now: { warmth: values.warmth.now, visits } }),
+    read: () => ({ description: "Warmth " + values.warmth.now + ", visits " + visits, now: { warmth: values.warmth.now, visits } }),
     restore: (now) => { if (globalThis.isBroken) throw new Error("This moment belongs to an older glass house."); values.warmth.now = now.warmth; visits = now.visits; show(); },
   },
   values: { read: () => ({ format: "values", version: 1, subject: "glass-house", values }), set: (id, to) => { values[id].now = to; show(); } },
   lists: {
     read: () => [
       { id: "moments", title: "Saved moments", entries: [
-        entry("dawn", "Dawn", "Cold, the lamp is on", [load, { id: "delete", title: "Delete", refusedBecause: "Dawn is always there." }]),
+        entry("dawn", "Dawn", "Cold, the lamp is on", [load, { id: "delete", title: "Delete", disabledReason: "Dawn is always there." }]),
         entry("noon", "Noon on the hottest day of the year, with all windows open", "Warmth 38", [load, { id: "delete", title: "Delete" }]),
         entry("storm", "Storm", undefined, [{ id: "break", title: "Play" }]) ] },
       { id: "helpers", title: "Helpers", entries: Array.from({ length: 12 }, (_, at) => entry("h" + at, "Helper " + (at + 1), undefined, [load])) },
@@ -289,6 +289,62 @@ export interface Run {
   write(words: string, pause?: number): Promise<void>;
   rows(when: string): Promise<void>;
 }
+const wordsReplacedInRound3: readonly (readonly [row: number, words: RegExp])[] = [
+  [1, /^New$|\bNew repl(y|ies)\b|\b(as|not) seen\b/],
+  [2, /(Comments|What you sent): Unread/],
+  [3, /^Not sent(: .*)?$|\b[Nn]ot sent yet\b|Nothing waits to be sent/],
+  [4, /\bFinished\b/],
+  [5, /\b[Cc]onnecting again\b/],
+  [6, /Waiting to go out|[Nn]ot arrived yet/],
+  [8, /^Reword|[Dd]rop the suggestion/],
+  [9, /Save a copy/],
+  [11, /Order of the agent|^Waits$/],
+  [12, /\b[Nn]ot kept\b|No comment fits/],
+  [13, /^Answers$/],
+  [14, /^Which (comments|files)|Take this message away/],
+  [15, /\b([Uu]nf|[Ff])old(ed|s)?\b/],
+  [16, /\b[Ll]oose\b/],
+  [17, /window of its own/],
+  [18, /\b[Zz]ones?\b|Share of the side/],
+  [19, /^(Last )?[Pp]lace$|first place, size/],
+  [20, /Reset the layout/],
+  [21, /Other shapes/],
+  [22, /\b[Ff]ilms?\b/],
+  [23, /Shortcut letters/],
+  [24, /(?<![$-]|[Aa]rrow |these )\b[Kk]eys?\b/],
+  [25, /\b([Vv]alues|[Ll]ists) of the page\b/],
+  [26, /less motion/],
+  [27, /\b([Ee]dit|[Tt]his|[Aa]|[Tt]he) look\b/],
+  [28, /Forget mine/],
+  [29, /Give to the repository/],
+  [30, /\b[Rr]eady-made\b/],
+  [31, /\b[Mm]ain color\b|\b[Oo]pposite\b/],
+  [32, /^Corners( of panels| from)?$|\bcorners are\b/],
+  [33, /^Slots$/],
+  [34, /Smallest target/],
+  [35, /^Good$/],
+  [38, /\b(browsersFor|startWindowFor|joinWindowOf)Person\b/],
+  [39, /\bhidden browser\b/],
+  [42, /screenFeedbackForVite/],
+  [43, /\bweb sockets?\b/],
+  [46, /refusedBecause/],
+  [48, /\bunsent(Count|Since)?\b/],
+  [54, /\bkey(Height|Depth)\b/],
+];
+export const replacedIn = (text: string): string[] =>
+  wordsReplacedInRound3.flatMap(([row, words]) =>
+    words.test(text) ? [`REPLACED WORD, row ${row}: ${text.slice(0, 120)}`] : [],
+  );
+const textsIn = (root: ShadowRoot): string[] => {
+  const all = [...root.querySelectorAll("*:not(style, script)")].flatMap((one) => [
+    ...[...one.childNodes].map((node) => (node instanceof Text ? node.data : "")),
+    ...["aria-label", "aria-description", "aria-valuetext", "title", "placeholder"].map(
+      (name) => one.getAttribute(name) ?? "",
+    ),
+  ]);
+  return [...new Set(all.map((text) => text.trim()).filter((text) => text !== ""))];
+};
+
 const slug = (words: string): string =>
   words
     .toLowerCase()
@@ -351,9 +407,22 @@ export async function runOn(
       }
     }
   }
+  function noteOnce(kind: string, words: string): void {
+    if (!known.has(kind)) {
+      known.add(kind);
+      note(words);
+    }
+  }
+  async function noteReplacedWords(name: string): Promise<void> {
+    const texts = await person.look(textsIn).catch((): string[] => []);
+    for (const found of texts.flatMap(replacedIn)) {
+      noteOnce(found, `${count} ${name}: ${found}`);
+    }
+  }
   async function shot(name: string): Promise<void> {
     count += 1;
     await sleep(settling);
+    await noteReplacedWords(name);
     await page.screenshot({
       path: join(place, `${String(count).padStart(2, "0")}-${slug(name)}.png`),
       caret: "initial",
@@ -366,11 +435,7 @@ export async function runOn(
         `CHECK FAILED ${error.message.slice(0, 200)}`,
       ]);
       for (const fault of faults) {
-        const kind = fault.replaceAll(/\d+/g, "#");
-        if (!known.has(kind)) {
-          known.add(kind);
-          note(`${count} ${name}: ${fault}`);
-        }
+        noteOnce(fault.replaceAll(/\d+/g, "#"), `${count} ${name}: ${fault}`);
       }
     }
   }
@@ -418,7 +483,7 @@ export async function runOn(
     },
     async draw(tool, from, to) {
       if (!(await run.has(tool))) {
-        await press("Other shapes");
+        await press("More shapes");
       }
       await press(tool);
       await person.mayMark();
@@ -531,9 +596,9 @@ export const looks: Readonly<Record<string, BrowserContextOptions>> = {
   "zoom-200": { viewport: { width: 640, height: 400 }, deviceScaleFactor: 2 },
   forced: { forcedColors: "active", colorScheme: "dark" },
 };
-export async function unfolded({ has, press }: Pick<Run, "has" | "press">): Promise<void> {
-  if (await has("Unfold")) {
-    await press("Unfold");
+export async function expanded({ has, press }: Pick<Run, "has" | "press">): Promise<void> {
+  if (await has("Expand")) {
+    await press("Expand");
   }
 }
 export const backToList = async ({ page, has }: Driven): Promise<void> => {

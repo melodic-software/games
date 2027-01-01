@@ -166,7 +166,7 @@ for (const [look, options] of Object.entries(looks)) {
       await press("Add");
       await press("Send all");
       await run.hears();
-      await run.replies(["c1", "question", "How wide?"], ["c2", "done", "Good"]);
+      await run.replies(["c1", "question", "How wide?"], ["c2", "done", "It is wider"]);
       await press("Point");
       await person.mayMark();
       await hit(await on("#title"));

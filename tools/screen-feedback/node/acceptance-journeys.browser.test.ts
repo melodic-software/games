@@ -115,8 +115,8 @@ test("off the planned path", { timeout: 900_000 }, async () => {
     await mouse.move(500, 500);
     await mouse.wheel(0, 500);
   });
-  await step("folded while writing", () => press("Fold"));
-  await step("unfolded while writing", () => press("Unfold"));
+  await step("folded while writing", () => press("Collapse"));
+  await step("unfolded while writing", () => press("Expand"));
   await step("deleted", async () => {
     await press("Delete");
     await listed("after Delete");

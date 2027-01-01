@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import type { BrowserContextOptions } from "playwright-core";
 
-import { drivenAt } from "./fixtures/acceptance.ts";
+import { drivenAt, expanded } from "./fixtures/acceptance.ts";
 
 const looks: Readonly<Record<string, BrowserContextOptions>> = {
   "1280-light": {},
@@ -32,9 +32,7 @@ for (const [name, options] of Object.entries(looks)) {
     const run = await drivenAt(cleanUp, `themes-${name}`, "/acceptance/plants", options);
     const { page, person, step, press, has, hit, on, write, note } = run;
     await step("themes", async () => {
-      if (await has("Unfold")) {
-        await press("Unfold");
-      }
+      await expanded(run);
       await press("Themes");
     });
     await step("themes in the middle", () => person.look(toTheMiddle));
@@ -42,7 +40,7 @@ for (const [name, options] of Object.entries(looks)) {
     await step("another theme", () => press("Use the theme Dark green"));
     await step("more for a theme", () => press("More for Dark green"));
     await step("more closed", () => page.keyboard.press("Escape"));
-    await step("the look is edited", () => press("Edit look"));
+    await step("the look is edited", () => press("Customize theme"));
     await step("edit in the middle", () => person.look(toTheMiddle));
     await step("edit at the end", () => person.look(toTheEnd));
     await step("a value changed", async () => {

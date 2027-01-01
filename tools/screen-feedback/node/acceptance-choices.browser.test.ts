@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { agentWith, marked, type Run, runOn, unfolded } from "./fixtures/acceptance.ts";
+import { agentWith, expanded, marked, type Run, runOn } from "./fixtures/acceptance.ts";
 import { openWholeLoop } from "./fixtures/loop.ts";
 import { kinds, newProfile } from "./fixtures/ordinary-browsers.ts";
 import { noteRoots } from "./fixtures/person.ts";
@@ -15,7 +15,7 @@ const stateIn = {
     const chosen = [...root.querySelectorAll(".filters :checked, .filters [aria-checked=true], .filters [aria-pressed=true]")].map((one) => one.ariaLabel || one.value || one.textContent.trim());
     return JSON.stringify({
       marks: root.querySelector("[aria-label='Show marks']")?.ariaPressed,
-      folded: ![...root.querySelectorAll("[aria-label='Fold']")].some((one) => one.checkVisibility()),
+      folded: ![...root.querySelectorAll("[aria-label='Collapse']")].some((one) => one.checkVisibility()),
       filter: chosen.join(),
       order: [...root.querySelectorAll(".threads > li")].filter((one) => one.checkVisibility()).map((one) => one.textContent.trim().slice(0, 1)).join(""),
       hide: [...root.querySelectorAll("button")].filter(seen).map((one) => one.textContent.trim()).filter((one) => /(Hide|Show) this mark/.test(one)).join(),
@@ -76,7 +76,7 @@ async function marksOn(run: Run): Promise<void> {
   }
 }
 async function threeComments(run: Run, agent: ReturnType<typeof agentWith>): Promise<void> {
-  await unfolded(run);
+  await expanded(run);
   for (const [selector, words] of [
     ["#new", "First"],
     ["#about", "Second"],
@@ -117,7 +117,7 @@ for (const kind of kinds) {
     await step("control: stored", async () => {
       await say("before");
       await hide("Hide this mark");
-      await choose("Done", "Newest first");
+      await choose("Resolved", "Newest first");
       await page.waitForTimeout(800);
       await say("control");
       await page.reload();
@@ -140,10 +140,10 @@ for (const kind of kinds) {
       await say("refused, Show marks later");
     });
     await step("folded while it is refused", async () => {
-      await press("Fold");
+      await press("Collapse");
       await page.waitForTimeout(1500);
       await say("refused, Fold later");
-      await unfolded(run);
+      await expanded(run);
       await page.waitForTimeout(800);
     });
     await step("a setting while it is refused", async () => {
@@ -168,7 +168,7 @@ for (const kind of kinds) {
         await page.waitForTimeout(600);
         await say("away, before");
         await hide("Hide this mark");
-        await choose("Done", "Newest first");
+        await choose("Resolved", "Newest first");
         await page.waitForTimeout(3000);
         await say("away, 3 s later");
         await run.shot("still away");
@@ -206,7 +206,7 @@ for (const kind of kinds) {
     await step("chosen after the program was killed", async () => {
       site.signal("SIGKILL");
       await page.waitForTimeout(300);
-      await choose("Done", "Newest first");
+      await choose("Resolved", "Newest first");
       await page.waitForTimeout(9000);
       await say("killed, 9 s later");
       await page.reload();

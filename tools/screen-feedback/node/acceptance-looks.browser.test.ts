@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import type { BrowserContextOptions } from "playwright-core";
 
-import { drivenAt } from "./fixtures/acceptance.ts";
+import { drivenAt, expanded } from "./fixtures/acceptance.ts";
 
 const looks: Readonly<Record<string, BrowserContextOptions>> = {
   "1280-light": { viewport: { width: 1280, height: 800 } },
@@ -39,13 +39,8 @@ for (const [name, options] of Object.entries(looks)) {
     const run = await drivenAt(cleanUp, name, "/acceptance/plants", options);
     const { page, person, step, press, has, on, draw, write, hit, note } = run;
     const isNarrow = (options.viewport?.width ?? 0) < 700;
-    const unfold = async (): Promise<void> => {
-      if (await has("Unfold")) {
-        await press("Unfold");
-      }
-    };
     await step("start", async () => person.sees("Available").catch(() => person.sees("Offline")));
-    await step("empty list", unfold);
+    await step("empty list", () => expanded(run));
     await step("empty files", () => press("Files"));
     await step("settings", async () => {
       await press("Comments");
@@ -53,7 +48,7 @@ for (const [name, options] of Object.entries(looks)) {
     });
     await step("settings unfolded", async () => {
       const names = await person.look((root) =>
-        [...root.querySelectorAll<HTMLElement>(".settings-fold")]
+        [...root.querySelectorAll<HTMLElement>(".group-head")]
           .filter((one) => one.checkVisibility())
           .map((one) => one.textContent.trim()),
       );
@@ -73,10 +68,10 @@ for (const [name, options] of Object.entries(looks)) {
     );
     await step("settings closed by Escape", () => page.keyboard.press("Escape"));
     if (!isNarrow) {
-      await step("place menu", () => press("Place"));
+      await step("place menu", () => press("Position"));
       await step("place menu closed", () => page.keyboard.press("Escape"));
     }
-    await step("other shapes menu", () => press("Other shapes"));
+    await step("other shapes menu", () => press("More shapes"));
     await step("other shapes closed", () => page.keyboard.press("Escape"));
     await step("point is chosen", async () => {
       await press("Point");
@@ -138,11 +133,11 @@ for (const [name, options] of Object.entries(looks)) {
     await step("six wait", async () => {
       await press("Add");
       await person.seesNoLonger("Send now");
-      await unfold();
+      await expanded(run);
     });
     await step("sent", async () => {
       await press("Send all");
-      await person.seesNoLonger("Not sent");
+      await person.seesNoLonger("Drafts:");
     });
     await step("agent has read", async () => {
       await run.hears();
@@ -160,7 +155,7 @@ for (const [name, options] of Object.entries(looks)) {
         ["c4", "declined", "The row has to stay with its plant."],
       );
     });
-    for (const list of ["Question", "New", "Done", "All"]) {
+    for (const list of ["Question", "Unread", "Resolved", "All"]) {
       await step(`list ${list}`, () => press(list));
     }
     await step("conversation", async () => {
@@ -173,7 +168,7 @@ for (const [name, options] of Object.entries(looks)) {
     await step("reply sent", () => press("Send now"));
     await step("change of sent words", async () => {
       await press("1");
-      await press("Change");
+      await press("Edit");
     });
     await step("changed words sent", async () => {
       await write(" And rounder.");
@@ -201,6 +196,7 @@ for (const [name, options] of Object.entries(looks)) {
     await step("sort menu", async () => {
       await press("Comments");
       await press("Sort");
+      await person.sees("Status");
     });
     await step("search finds nothing", async () => {
       await page.keyboard.press("Escape");
@@ -224,10 +220,10 @@ for (const [name, options] of Object.entries(looks)) {
       await person.sees("Show marks").catch(() => undefined);
     });
     if (!isNarrow) {
-      for (const place of ["Left side", "Bottom side", "Right side", "Top left", "Loose"]) {
+      for (const place of ["Left side", "Bottom side", "Right side", "Top left", "Floating"]) {
         await step(`at ${place}`, async () => {
-          await unfold();
-          await press("Place");
+          await expanded(run);
+          await press("Position");
           await press(place);
         });
         if (place.endsWith("side")) {
@@ -235,10 +231,10 @@ for (const [name, options] of Object.entries(looks)) {
         }
       }
       await step("files in an own window", async () => {
-        await press("Place");
+        await press("Position");
         await press("Bottom right");
         await closed();
-        await press("Files in a window of its own");
+        await press("Detach Files");
       });
       await step("conversation beside the own window", () => press("2"));
       await step("own window back", () => press("In the panel"));
@@ -246,11 +242,12 @@ for (const [name, options] of Object.entries(looks)) {
     await step("question before the history goes", async () => {
       await press("Settings");
       await press("Clear history");
+      await person.sees("Cancel");
     });
     await step("history is gone", () => press("Delete"));
     await step("folded", async () => {
       await page.keyboard.press("Escape");
-      await press("Fold");
+      await press("Collapse");
     });
     assert.deepEqual(run.failed(), []);
   });

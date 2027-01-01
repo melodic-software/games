@@ -11,16 +11,16 @@ import { findStore } from "./find-store.ts";
 import {
   agentWith,
   drivenAt,
+  expanded,
   looks,
   marked,
   type Run,
   runOn,
-  unfolded,
 } from "./fixtures/acceptance.ts";
 import { newProfile } from "./fixtures/ordinary-browsers.ts";
 import { pages } from "./fixtures/pages.ts";
 import { serveWithTool } from "./fixtures/served-site.ts";
-import { screenFeedbackForVite } from "./vite-plugin.ts";
+import { screenFeedbackVitePlugin } from "./vite-plugin.ts";
 
 const example = (name: string) =>
   JSON.parse(
@@ -142,7 +142,7 @@ for (const [name, options] of Object.entries(looks)) {
       assert.ok(!(await has("Withdraw my answers")));
     });
     await step("a comment while they are away", async () => {
-      await unfolded(run);
+      await expanded(run);
       await marked(run, "#title");
       await write("Smaller");
       await noteKeys(run, "writing");
@@ -232,7 +232,7 @@ test("a page of a real Vite server", { timeout: 300_000 }, async () => {
     root,
     configFile: false,
     logLevel: "warn",
-    plugins: [screenFeedbackForVite()],
+    plugins: [screenFeedbackVitePlugin()],
     server: { port: 0, host: "127.0.0.1" },
   });
   cleanUp.defer(() => server.close());
@@ -250,7 +250,7 @@ test("a page of a real Vite server", { timeout: 300_000 }, async () => {
   }) as never);
   await step("opened", async () => {
     await page.waitForTimeout(1200);
-    await unfolded(run);
+    await expanded(run);
   });
   await step("sent", async () => {
     await marked(run, "#new");

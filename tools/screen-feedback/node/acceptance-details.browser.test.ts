@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { drivenAt, dropNoise, looks, marked, unfolded } from "./fixtures/acceptance.ts";
+import { drivenAt, dropNoise, expanded, looks, marked } from "./fixtures/acceptance.ts";
 
 const wide390 = { viewport: { width: 390, height: 844 } };
 const allLooks = {
@@ -32,7 +32,7 @@ for (const [name, options] of Object.entries(allLooks)) {
     await using cleanUp = new AsyncDisposableStack();
     const run = await drivenAt(cleanUp, `details-${name}`, "/acceptance/house", options);
     const { page, person, step, press, note, write } = run;
-    await unfolded(run);
+    await expanded(run);
     const toggled = async (when: string): Promise<void> => {
       await press("Details");
       await page.waitForTimeout(600);

@@ -3,18 +3,12 @@ import { test } from "node:test";
 
 import type { BrowserContext, BrowserContextOptions } from "playwright-core";
 
-import { agentWith, asksToStay, marked, type Run, runOn } from "./fixtures/acceptance.ts";
+import { agentWith, asksToStay, expanded, marked, type Run, runOn } from "./fixtures/acceptance.ts";
 import { serveHosted } from "./fixtures/hosted-site.ts";
 import { type Kind, kinds, newProfile } from "./fixtures/ordinary-browsers.ts";
 import { noteRoots } from "./fixtures/person.ts";
 import { serveWithTool } from "./fixtures/served-site.ts";
 
-const unfolded = async ({ has, press, note }: Run): Promise<void> => {
-  if (await has("Unfold")) {
-    note("It was folded.");
-    await press("Unfold");
-  }
-};
 type Away = { isAwayDuring(act: () => Promise<void>): Promise<void> };
 async function profileWith(
   cleanUp: AsyncDisposableStack,
@@ -113,13 +107,11 @@ for (const kind of kinds) {
       await step("six wait", async () => {
         await press("Add");
         await person.seesNoLonger("Send now");
-        if (await has("Unfold")) {
-          await press("Unfold");
-        }
+        await expanded(run);
       });
       await step("sent", async () => {
         await press("Send all");
-        await person.seesNoLonger("Not sent");
+        await person.seesNoLonger("Drafts:");
         await heard();
       });
       await step("agent has replied", async () => {
@@ -131,7 +123,7 @@ for (const kind of kinds) {
         );
         await person.sees("Should the other two");
       });
-      for (const list of ["Question", "Done", "All"]) {
+      for (const list of ["Question", "Resolved", "All"]) {
         await step(`list ${list}`, () => press(list));
       }
       await step("conversation", () => press("1"));
@@ -143,7 +135,7 @@ for (const kind of kinds) {
       });
       await step("change of sent words", async () => {
         await press("1");
-        await press("Change");
+        await press("Edit");
       });
       await step("changed words sent", async () => {
         await write(" And rounder.");
@@ -217,7 +209,7 @@ for (const kind of kinds) {
       await two.bringToFront();
       await second.step("what the second tab shows", async () => undefined);
       await second.step("the second tab opens the same comment", async () => {
-        await unfolded(second);
+        await expanded(second);
         await second.press("1");
       });
       await second.step("the second tab changes it", () => second.write(" and the second"));
@@ -231,12 +223,12 @@ for (const kind of kinds) {
       await second.step("the second tab afterwards", async () => undefined);
       await second.step("a reply in both tabs", async () => {
         await agent.replies(["c1", "question", "Which tab is right?"]);
-        await unfolded(second);
+        await expanded(second);
         await second.person.sees("Which tab");
       });
       await one.bringToFront();
       await first.step("the reply in the first tab", async () => {
-        await unfolded(first);
+        await expanded(first);
         await first.person.sees("Which tab");
       });
       await first.step("the session stopped", async () => {
@@ -291,7 +283,7 @@ for (const kind of kinds) {
         }),
       );
       await step("the reply after the server is back", async () => {
-        await unfolded(run);
+        await expanded(run);
         await person.sees("Did you see this?");
       });
       await step("sent while the server is away", async () => {
@@ -430,9 +422,7 @@ for (const kind of kinds) {
             await press("Feedback");
             await page.waitForTimeout(900);
           }
-          if (await has("Unfold")) {
-            await press("Unfold");
-          }
+          await expanded(run);
           await run.rows(words);
         });
       }

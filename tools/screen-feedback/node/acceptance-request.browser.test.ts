@@ -5,7 +5,7 @@ import { test } from "node:test";
 
 import type { BrowserContextOptions } from "playwright-core";
 
-import { drivenAt } from "./fixtures/acceptance.ts";
+import { drivenAt, expanded } from "./fixtures/acceptance.ts";
 
 const examples = join(import.meta.dirname, "..", "schemas", "examples");
 const skip = existsSync(join(examples, "feedback-request.choose.example.json"))
@@ -113,9 +113,7 @@ for (const [name, options] of Object.entries(looks)) {
       }
     });
     await step("the list beside a request", async () => {
-      if (await has("Unfold")) {
-        await press("Unfold");
-      }
+      await expanded(run);
     });
     await step("the agent replaces the request while it is answered", () =>
       ask({ ...approve, id: "start-screen-9", title: "Another look at the start" }),

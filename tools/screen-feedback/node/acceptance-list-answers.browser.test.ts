@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { drivenAt, looks, unfolded } from "./fixtures/acceptance.ts";
+import { drivenAt, expanded, looks } from "./fixtures/acceptance.ts";
 
 const wide390 = { viewport: { width: 390, height: 844 } };
 const allLooks = { ...looks, "390-mouse": wide390 } as const;
@@ -40,7 +40,7 @@ for (const [name, options] of Object.entries(allLooks)) {
     await using cleanUp = new AsyncDisposableStack();
     const run = await drivenAt(cleanUp, `answers-of-lists-${name}`, "/acceptance/house", options);
     const { page, person, step, press, note, hit } = run;
-    await unfolded(run);
+    await expanded(run);
     const air = (): Promise<string | null> => page.locator("#air").textContent();
     const look = async (when: string): Promise<void> =>
       note(`${when}: ${await person.look(covered)}`);
@@ -58,7 +58,7 @@ for (const [name, options] of Object.entries(allLooks)) {
                   title: `Level ${at + 1}`,
                   actions: [
                     { id: "load", title: "Load" },
-                    { id: "delete", title: "Delete", refusedBecause: words },
+                    { id: "delete", title: "Delete", disabledReason: words },
                   ],
                 })),
               },
@@ -67,7 +67,7 @@ for (const [name, options] of Object.entries(allLooks)) {
           { count, long },
         );
         if (!(await run.has("Delete: Level 1"))) {
-          await press("Lists of the page");
+          await press("Page actions");
         }
         await page.evaluate("show()");
         await page.waitForTimeout(600);
@@ -108,7 +108,7 @@ for (const [name, options] of Object.entries(allLooks)) {
           `ESCAPE ${count}: the lists are ${(await run.has("Delete: Level 1")) ? "open" : "closed"}`,
         );
         if (!(await run.has("Delete: Level 1"))) {
-          await press("Lists of the page");
+          await press("Page actions");
         }
         await page.waitForTimeout(400);
         await look(`OPENED AGAIN ${count}`);
