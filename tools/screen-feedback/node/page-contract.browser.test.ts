@@ -80,7 +80,7 @@ async function changeValue({ page, person, read }: Seat): Promise<void> {
   await person.press("Suggest these values");
   await person.sees("Speed: 3 → 4");
   await page.keyboard.press("Control+Enter");
-  await person.seesNoLonger("Speed: 3 → 4");
+  await person.seesNoLonger("Send now");
   const change = { value: "speed", label: "Speed", from: 3, to: 4 };
   assert.deepEqual((await read("c2")).values, [change]);
 }

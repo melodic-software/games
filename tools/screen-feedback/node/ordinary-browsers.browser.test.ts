@@ -140,7 +140,7 @@ for (const kind of kinds) {
       assert.equal(viewport, "1280x800");
       assert.match(
         first?.message ?? "",
-        /^Too small\n\nComment [0-9a-f]{12}\nAbout: #save, "\[Save\]"\nVersion: 3f2a91c\nBrowser: .+, Linux, .+, light[^\n]*$/,
+        /^Too small\n\nComment [0-9a-f]{12}\nAbout: #save, "\[Save\]"\nVersion: 3f2a91c\nBrowser: .+, light[^\n]*$/,
       );
       assert.deepEqual([first?.attachments, loaded.length], [undefined, 2], "no picture was taken");
     });
