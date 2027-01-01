@@ -1,3 +1,5 @@
+import { heardPassively } from "../heard-passively.ts";
+
 const typed = [
   "keydown",
   "keypress",
@@ -32,9 +34,8 @@ const pointed = [
   "dragleave",
   "drop",
 ] as const;
-const scrolling: readonly string[] = ["wheel", "touchstart", "touchmove", "touchend"];
 const onlyStopped: readonly string[] = [
-  ...scrolling,
+  ...heardPassively,
   "textInput",
   "selectionchange",
   "pointerover",
@@ -76,14 +77,14 @@ export function openDoor(): Door {
     door.types.add(type);
     addEventListener(type, (event) => door.guard?.(event), {
       capture: true,
-      passive: scrolling.includes(type),
+      passive: heardPassively.includes(type),
     });
   }
   return door;
 }
 
 const isOfPointer = ({ type }: Event): boolean =>
-  (pointed as readonly string[]).includes(type) || scrolling.includes(type);
+  (pointed as readonly string[]).includes(type) || heardPassively.includes(type);
 
 function copyOf(event: Event): Event {
   const about = { bubbles: event.bubbles, cancelable: event.cancelable, composed: false };

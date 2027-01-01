@@ -246,6 +246,25 @@ suite("the places of the panel", () => {
     await page.keyboard.press("Escape");
   });
 
+  test("it folds while a comment is written, and keeps the words", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { person } = await openAt(cleanUp);
+    await person.press("Whole page");
+    await person.write("Half a");
+    const isWritingSeen = (): Promise<boolean | undefined> =>
+      person.look((root) => root.querySelector(".editor")?.checkVisibility());
+    await person.press("Fold");
+    assert.equal(await valueAtLast(isWritingSeen, false), false);
+    await person.press("Unfold");
+    assert.equal(await valueAtLast(isWritingSeen, true), true);
+    assert.equal(await person.words("Comment"), "Half a");
+
+    await person.press("Fold");
+    assert.equal(await valueAtLast(isWritingSeen, false), false);
+    await person.press("Whole page");
+    assert.equal(await valueAtLast(isWritingSeen, true), true, "a new one opens it");
+  });
+
   test("it lets the place be seen that it covers, for a moment", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { loop, page, person } = await openAt(cleanUp);

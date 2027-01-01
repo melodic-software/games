@@ -160,8 +160,8 @@ interface Acts {
 const amount = (picture: IconName, count: number, title: string): HTMLElement =>
   make("span", { class: "amount", title }, icon(picture), String(count));
 const draw = (row: Row, acts: Acts): HTMLElement => {
-  const { number, name, text, status, reply, trouble, lacks, messages, files, isOpened } = row;
-  const { targetToShow, isNew } = row;
+  const { id, number, name, text, status, reply, trouble, lacks, messages, files } = row;
+  const { targetToShow, isNew, isOpened } = row;
   return make(
     "li",
     { class: "thread-row" },
@@ -171,6 +171,7 @@ const draw = (row: Row, acts: Acts): HTMLElement => {
         type: "button",
         class: "thread",
         title: word("thread.openHelp"),
+        "data-comment": id,
         "aria-current": isOpened ? "true" : undefined,
         onclick: acts.open,
       },

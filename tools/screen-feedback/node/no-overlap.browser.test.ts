@@ -37,14 +37,10 @@ const textsOnOtherControls = (person: Person): Promise<string[]> =>
     const isOver = (one: DOMRect, other: DOMRect): boolean =>
       Math.min(one.right, other.right) - Math.max(one.left, other.left) > slack &&
       Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top) > slack;
-    const mayCover = [
-      [".editor", ".callouts"],
-      [".settings-foot", ".settings"],
-    ] as const;
     const covers = (upper: Element, lower: Element): boolean =>
-      mayCover.some(
-        ([above, below]) => upper.closest(above) && !lower.closest(above) && lower.closest(below),
-      );
+      upper.closest(".editor") !== null &&
+      lower.closest(".editor") === null &&
+      lower.closest(".callouts") !== null;
     const keys = [...root.querySelectorAll(controls)]
       .filter(isSeen)
       .map((control) => ({

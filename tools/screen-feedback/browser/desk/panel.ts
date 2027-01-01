@@ -93,6 +93,7 @@ export function openPanel(
     keep: (change) => keepPlacement(name, change),
     dressed({ place: at, isFolded, isAtFoot }) {
       nameKeys(isFolded);
+      foldable.hidden = isFolded;
       place.show(at);
       if (isAtFoot === (foldable.previousElementSibling === tools)) {
         foldable[isAtFoot ? "after" : "before"](tools);
@@ -206,6 +207,7 @@ export function openPanel(
       tabTitle.stop();
     },
     focus: () => node.focus(),
+    focusTools: () => row.focus() || node.focus(),
     show(view: View, isAside: boolean): void {
       dock.show(view.settings.windows[name]);
       dock.stepAside(isAside);
