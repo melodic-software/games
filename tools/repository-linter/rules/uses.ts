@@ -1,12 +1,20 @@
 import { importsIn, isCode } from "../imports.ts";
 import type { Report } from "../report.ts";
-import { filesIn, isText, matches, type Repository, readText, testFiles } from "../repository.ts";
+import {
+  filesIn,
+  isText,
+  matches,
+  type Repository,
+  readText,
+  selectedPieces,
+  testFiles,
+} from "../repository.ts";
 
 const promisedTest = /\b(?:describe|it|suite|test)\.todo\(|\btodo:\s*(?:true\b|["'`])/;
 const proofless = ["**/*.{license,md}", "**/{package,package-lock}.json", ...testFiles];
 
 export function checkUses(repository: Repository, report: Report): void {
-  for (const { folder } of repository.pieces) {
+  for (const { folder } of selectedPieces(repository)) {
     for (const path of promisedTests(repository, folder)) {
       report.refuse(
         path,

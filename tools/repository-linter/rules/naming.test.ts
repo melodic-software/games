@@ -6,6 +6,7 @@ import test, { after } from "node:test";
 
 import { Report } from "../report.ts";
 import { house } from "../repository.ts";
+import { Selection } from "../selection.ts";
 import { optionsOf, readSettings } from "../settings.ts";
 import { checkNaming } from "./naming.ts";
 
@@ -31,7 +32,7 @@ function namesRefused(forbiddenSuffixes: readonly string[]): string[] {
   const naming = { forbiddenWords: [], forbiddenSuffixes };
   const settings = { ...given, rules: { ...given.rules, naming } };
   const report = new Report();
-  checkNaming({ root, files: [path], settings }, report);
+  checkNaming({ root, files: [path], selection: Selection.everything, settings }, report);
   return report.problems.map(({ what }) => /calls something (\w+)/.exec(what)?.[1] ?? what);
 }
 

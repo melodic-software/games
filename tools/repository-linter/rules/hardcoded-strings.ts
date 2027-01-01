@@ -1,7 +1,7 @@
 import { basename } from "node:path/posix";
 
 import { type LooseWord, looseWordsIn, looseWordsInPage } from "../hardcoded-strings.ts";
-import { isCode, linksBetween } from "../imports.ts";
+import { isCode, linksFrom } from "../imports.ts";
 import type { Report } from "../report.ts";
 import {
   filesIn,
@@ -9,6 +9,7 @@ import {
   type Piece,
   type Repository,
   readText,
+  selectedPieces,
   testFiles,
 } from "../repository.ts";
 import { isVendored } from "../settings.ts";
@@ -19,7 +20,7 @@ const isPage = (path: string): boolean => /\.html?$/.test(path);
 const notShown = [...testFiles, "**/{example,examples}/**"];
 
 export function checkWords(repository: Repository, report: Report): void {
-  for (const piece of repository.pieces) {
+  for (const piece of selectedPieces(repository)) {
     const words = `a file of its own, such as ${piece.folder}/browser/${basename(piece.module)}.en.json`;
     for (const { path, line, text } of looseWords(repository, piece)) {
       report.refuse(
@@ -57,12 +58,12 @@ function filesReachedByPages(
   code: string[],
   read: (path: string) => string,
 ): Set<string> {
-  const links = linksBetween(code, read, packages);
+  const linksOf = linksFrom(code, read, packages);
   const found = new Set<string>();
   const follow = (path: string): void => {
     if (!found.has(path)) {
       found.add(path);
-      links.get(path)?.forEach(follow);
+      linksOf(path).forEach(follow);
     }
   };
   code.filter((path) => usesPage.test(read(path))).forEach(follow);

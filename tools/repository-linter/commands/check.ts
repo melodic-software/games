@@ -6,13 +6,14 @@ import { checkTypes } from "../check-types.ts";
 import { exitCodes, readCommandLine } from "../command-line.ts";
 import { inspect } from "../inspect.ts";
 import { mostWorkers, testTools } from "../open-projects/open-projects.ts";
-import { readPush, whatIsCheckedOut } from "../outgoing-commits.ts";
+import { type Outgoing, onlyTheBranch, readPush, whatIsCheckedOut } from "../outgoing-commits.ts";
 import { hiderFor } from "../private-words.ts";
 import { Report } from "../report.ts";
-import { house } from "../repository.ts";
+import { house, type Repository, selectedFiles } from "../repository.ts";
 import { checkDeadCode } from "../rules/dead-code.ts";
 import { isHookInstalled, millisecondsPerSecond, runBeside } from "../run.ts";
-import { readSettings, runs, type Settings, WrongSettings } from "../settings.ts";
+import { readStaged, Selection } from "../selection.ts";
+import { readSettings, runs, type Settings, settingsFile, WrongSettings } from "../settings.ts";
 
 const help = `Looks at every file, checks types and runs every test.
 
@@ -28,7 +29,8 @@ const help = `Looks at every file, checks types and runs every test.
                                                    of that folder, so only use it on a folder you trust
   npm run check -- --root <folder> --dead-code     also runs the knip that is installed in that folder,
                                                    so only use it on a folder you trust
-  npm run check -- --files-only --before-commit    for the commit hook
+  npm run check -- --files-only --before-commit    for the commit hook: looks at what the staged files can
+                                                   affect, and names what it left out
   npm run check -- --files-only --before-push      for the hook: Git tells it which branches will be pushed
 `;
 const { values } = readCommandLine(
@@ -67,6 +69,7 @@ const toolShard = (() => {
 const root = realpathSync(values.root);
 const hide = hiderFor(root);
 const report = new Report(hide);
+const isBeforeCommit = values["before-commit"];
 const started = Date.now();
 
 const say = (news: string): void => {
@@ -112,7 +115,7 @@ function namePlainGaps(): void {
     "Every file",
     "Style, spelling, lint and secrets. Run Checks looks at those on GitHub, and the commit hook looks at the files you commit",
   );
-  if (!process.env["CI"] && !isHookInstalled(root)) {
+  if (!process.env["CI"] && !isBeforeCommit && !isHookInstalled(root)) {
     report.cannotCheck(
       "This computer",
       "Whether a commit is looked at before it is made. The hook is missing. Run: npx lefthook install",
@@ -132,11 +135,43 @@ function requireSettings(): Settings {
   }
 }
 
+const howToLookAtAll = "Without --before-commit, this command looks at that too";
+
+function selectStaged(): Selection {
+  const { paths, differOnDisk } = readStaged(root);
+  for (const path of differOnDisk) {
+    report.cannotCheck(
+      path,
+      "What is staged. The file on disk is another version. Stage it again, or put the staged version back",
+    );
+  }
+  return paths.includes(settingsFile) ? Selection.everything : new Selection(paths);
+}
+
+function nameWhatWaits(repository: Repository): void {
+  const others = repository.files.length - selectedFiles(repository).length;
+  if (others > 0) {
+    report.cannotCheck(`${others} files`, `What this commit does not touch. ${howToLookAtAll}`);
+  }
+  report.cannotCheck(
+    "Every file",
+    `Whether anything is unused, and what earlier commits hold. ${howToLookAtAll}`,
+  );
+}
+
+async function readOutgoing(): Promise<Outgoing> {
+  if (isBeforeCommit) {
+    return onlyTheBranch(root);
+  }
+  const told = values["before-push"] ? await text(process.stdin) : "";
+  return told ? readPush(told) : whatIsCheckedOut(root);
+}
+
 const settings = requireSettings();
-const told = values["before-push"] ? await text(process.stdin) : "";
-const outgoing = told ? readPush(told) : whatIsCheckedOut(root);
+const selection = isBeforeCommit ? selectStaged() : Selection.everything;
+const outgoing = await readOutgoing();
 const isKnipTrusted = root === house || values["dead-code"];
-const isDeadCodeWanted = runs(settings, "dead-code");
+const isDeadCodeWanted = runs(settings, "dead-code") && !isBeforeCommit;
 if (isDeadCodeWanted && !isKnipTrusted) {
   report.cannotCheck(
     "Every file",
@@ -144,10 +179,13 @@ if (isDeadCodeWanted && !isKnipTrusted) {
   );
 }
 const deadCode = checkDeadCode({ root }, report, { enabled: isDeadCodeWanted && isKnipTrusted });
-const repository = await inspect(root, report, outgoing, settings);
+const repository = await inspect(root, report, { outgoing, selection, settings });
 if (repository) {
   namePlainGaps();
-  say(`${repository.files.length} files looked at`);
+  if (isBeforeCommit) {
+    nameWhatWaits(repository);
+  }
+  say(`${selectedFiles(repository).length} of ${repository.files.length} files looked at`);
 } else {
   report.cannotCheck(
     "Everything else",
