@@ -65,13 +65,26 @@ const cornersOfBox = ({ left, top, right, bottom }: DOMRect): Point[] => [
 const wholeOf = (boxes: readonly DOMRect[]): DOMRect =>
   boxes.length === 0 ? new DOMRect() : rectAround(boxes.flatMap(cornersOfBox));
 
+const fromEdge = 1;
+const inside = (at: number, from: number, to: number): number =>
+  to - from < 2 * fromEdge
+    ? (from + to) / 2
+    : Math.min(Math.max(at, from + fromEdge), to - fromEdge);
 function within(inner: DOMRect, outer: DOMRect): DOMRect {
-  const [left, top] = [Math.max(inner.left, outer.left), Math.max(inner.top, outer.top)];
-  const [right, bottom] = [
-    Math.min(inner.right, outer.right),
-    Math.min(inner.bottom, outer.bottom),
-  ];
-  return right < left || bottom < top ? inner : new DOMRect(left, top, right - left, bottom - top);
+  const isApart =
+    inner.left > outer.right + fromEdge ||
+    inner.right < outer.left - fromEdge ||
+    inner.top > outer.bottom + fromEdge ||
+    inner.bottom < outer.top - fromEdge;
+  if (isApart) {
+    return inner;
+  }
+  const [left, right] = [inner.left, inner.right].map((x) => inside(x, outer.left, outer.right));
+  const [top, bottom] = [inner.top, inner.bottom].map((y) => inside(y, outer.top, outer.bottom));
+  return rectAround([
+    { x: left ?? 0, y: top ?? 0 },
+    { x: right ?? 0, y: bottom ?? 0 },
+  ]);
 }
 
 const isAtItsTime = ({ parts: [{ element, seconds }] }: Place): boolean =>

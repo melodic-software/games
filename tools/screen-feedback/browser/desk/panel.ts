@@ -58,7 +58,7 @@ export function openPanel(
     make("h2", { class: "title unseen" }, word("panel.title")),
     ...nodesAt("header"),
   );
-  const foldable = make("div", { class: "foldable" }, ...nodesAt("body", "window"));
+  const foldable = make("div", { class: "foldable", tabindex: -1 }, ...nodesAt("body", "window"));
   const row = toolRow(nodesAt("tools"));
   const tools = make("footer", {}, row.node, ...nodesAt("footer"));
   const node = make(

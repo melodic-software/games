@@ -14,7 +14,7 @@ import { groupsOfParts } from "./fixtures/private-parts.ts";
 import { handOverPicture } from "./fixtures/sample-adapter.ts";
 import type { SmallService } from "./fixtures/small-service.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
-import { byTouch, nowhere } from "./fixtures/ways.ts";
+import { byMouse, byTouch, nowhere } from "./fixtures/ways.ts";
 import { cursorOn, dropPlan, pointAt, pointOn } from "./fixtures/work-on-page.ts";
 
 const toolStands = (page: Page): Promise<unknown> =>
@@ -119,6 +119,89 @@ async function pressShow(page: Page): Promise<void> {
 for (const kind of kinds) {
   const here = { skip: whyNot(kind), timeout: 60_000 };
   suite(`on a hosted page in ${kind}`, () => {
+    test("an arrow that ends at the edge of a cell is shown", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { open } = await openHosted(kind, cleanUp);
+      const { page, person } = await open("/page");
+      const ends = await page.evaluate(() => {
+        const table = document.createElement("table");
+        table.style.cssText =
+          "position: fixed; left: 100px; top: 60.4px; border-collapse: collapse; font: 16px/1.43 serif";
+        for (const words of ["Above", "Here", "Below"]) {
+          const cell = table.insertRow().insertCell();
+          cell.textContent = words;
+          cell.style.width = "200px";
+        }
+        document.body.append(table);
+        const { left, top, bottom } = table.rows[1]?.cells[0]?.getBoundingClientRect() ?? {
+          left: 0,
+          top: 0,
+          bottom: 0,
+        };
+        return [top + 0.1, bottom - 0.1].map((y) => ({ x: left + 180, y, from: left + 20 }));
+      });
+      const shown = (): Promise<number> =>
+        person.look((root) => root.querySelectorAll(".pin:not([hidden])").length);
+      for (const [at, { x, y, from }] of ends.entries()) {
+        await person.press("Arrow");
+        await person.mayMark();
+        await byMouse(
+          page,
+          [
+            { x: from, y: y + (at === 0 ? 10 : -10) },
+            { x, y },
+          ],
+          nowhere,
+        );
+        await person.sees("Add");
+        await person.write("This one");
+        await person.press("Add");
+        assert.equal(await valueAtLast(shown, at + 1), at + 1);
+      }
+    });
+
+    test("the details name the browser, not its whole line", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { open } = await openHosted(kind, cleanUp);
+      const { page, person } = await open("/page");
+      await pointAt(page, person, "#save");
+      await person.press("Details");
+      const names = { chromium: /Chrom\w+ \d+/, firefox: /Firefox \d+/, webkit: /Safari \d+/ };
+      const said = await person.look((root) => root.querySelector(".editor")?.textContent ?? "");
+      assert.match(said, names[kind]);
+      assert.doesNotMatch(said, /Mozilla/);
+    });
+
+    test("no part that scrolls is a stop for Tab", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { open } = await openHosted(kind, cleanUp);
+      const { page, person } = await open("/page");
+      await pointAt(page, person, "#save");
+      await person.write("Too small");
+      await person.press("Add");
+      await page.setViewportSize({ width: 1280, height: 320 });
+      for (const key of ["Fold", "Settings"]) {
+        if (key === "Settings") {
+          await person.press(key);
+        }
+        const scrolling = await person.look(
+          (root) =>
+            [...root.querySelectorAll(".foldable, .settings-body")].filter(
+              (one) => one.scrollHeight > one.clientHeight,
+            ).length,
+        );
+        assert.ok(scrolling > 0, key);
+        await person.goToKey(key);
+        for (let left = 6; left > 0; left -= 1) {
+          await page.keyboard.press("Tab");
+          const isStop = await person.look(
+            (root) => root.activeElement?.matches(".foldable, .settings-body") ?? false,
+          );
+          assert.equal(isStop, false, `${6 - left + 1} after ${key}`);
+        }
+      }
+    });
+
     test("a comment arrives once, also when the answer is lost", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const { open, service, loaded } = await openHosted(kind, cleanUp);

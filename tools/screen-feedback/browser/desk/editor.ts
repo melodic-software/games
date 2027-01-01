@@ -109,7 +109,7 @@ export function openEditor(
     ),
     make(
       "div",
-      { class: "editor-body" },
+      { class: "editor-body", tabindex: -1 },
       answers,
       talk,
       field.box.node,

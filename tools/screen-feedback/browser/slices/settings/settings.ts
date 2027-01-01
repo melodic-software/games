@@ -61,7 +61,7 @@ export const settings =
       { class: "settings", "aria-label": word("settings.open") },
       make(
         "div",
-        { class: "settings-body" },
+        { class: "settings-body", tabindex: -1 },
         list,
         make("div", { class: "settings-acts" }, ...inside.nodes),
       ),
