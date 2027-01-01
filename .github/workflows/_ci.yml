@@ -156,7 +156,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     if: ${{ !cancelled() && !contains(needs.detect-changes.outputs.results, '"code":"false"') }}
     runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
     timeout-minutes: 10
