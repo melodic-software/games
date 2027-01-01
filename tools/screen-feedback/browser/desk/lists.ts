@@ -46,7 +46,6 @@ export function openLists(windows: readonly PanelWindow[], { home, keepPlacement
       const isInside = inside.includes(one);
       const isShown = way !== undefined || one.window.name === chosen;
       one.window.node.hidden = isInside && !isShown;
-      one.own?.pullOut.toggleAttribute("hidden", !(isInside && isShown));
     }
   }
   function seatPullOuts(): void {

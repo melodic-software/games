@@ -194,7 +194,7 @@
     height: auto;
   }
   .docked > .edge,
-  .editor .out,
+  .docked .out,
   .place-key {
     display: none;
   }

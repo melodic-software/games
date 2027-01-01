@@ -72,9 +72,3 @@
   flex: 1;
   accent-color: var(--go);
 }
-.opens-file {
-  display: grid;
-  gap: var(--space-tight);
-  width: 100%;
-  text-align: start;
-}

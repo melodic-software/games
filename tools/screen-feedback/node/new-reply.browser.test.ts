@@ -98,3 +98,35 @@ test(
     assert.equal(title, "Unfold");
   },
 );
+
+test("a long conversation opens at its newest message and follows it", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const loop = await openLoop(cleanUp);
+  const page = await loop.open("/page");
+  const person = await personAt(page);
+  await sendOne(loop, page, person);
+  const long = (name: string): string => `${name} ${"and wider ".repeat(60)}`;
+  for (const name of ["First", "Second"]) {
+    await answer(loop, "question", long(name));
+  }
+  await person.sees("Second");
+  await person.press("1");
+  await person.sees("Send now");
+  const isAtEnd = (words: string): Promise<boolean> =>
+    valueAtLast(async () => {
+      const { last, below, hasMore } = await person.look((root) => {
+        const talk = root.querySelector(".talk");
+        const newest = root.querySelector(".said > li:last-child");
+        const { bottom = 0 } = newest?.getBoundingClientRect() ?? {};
+        return {
+          last: newest?.textContent ?? "",
+          below: bottom - (talk?.getBoundingClientRect().bottom ?? 0),
+          hasMore: talk ? talk.scrollHeight > talk.clientHeight : false,
+        };
+      });
+      return last.includes(words) && below < 40 && hasMore;
+    }, true);
+  assert.equal(await isAtEnd("Second"), true);
+  await answer(loop, "question", long("Third"));
+  assert.equal(await isAtEnd("Third"), true);
+});

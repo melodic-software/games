@@ -76,7 +76,7 @@ suite("the zones of a whole side", () => {
     await shows(person, "comments", "files");
     await person.press("1");
     await shows(person, "comments", "conversation", "files");
-    await person.press("In a window of its own");
+    await person.press("Conversation in a window of its own");
     await shows(person, "comments", "conversation", "files");
     assert.equal((await edgesNow(person)).length, 1, "the files have an edge with the list");
     await person.press("In the panel");

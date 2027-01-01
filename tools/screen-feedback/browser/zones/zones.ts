@@ -62,6 +62,7 @@ function openZone(
   drawFold();
   return {
     name,
+    title,
     node,
     fold,
     heading,

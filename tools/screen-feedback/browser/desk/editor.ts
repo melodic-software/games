@@ -73,6 +73,12 @@ export function openEditor(
   const status = make("span", { class: "status" });
   const answers = make("p", { class: "answers" });
   const said = make("ol", { class: "said" });
+  const talk = make(
+    "div",
+    { class: "talk", role: "region", "aria-label": word("said.title"), tabindex: 0 },
+    make("div", {}, said, make("div", { class: "extras" }, ...hiding.keys)),
+  );
+  let saidAbout = "";
   const handle = make("div", { class: "name grip" }, number, make("div", {}, title, status));
   handle.addEventListener("mousedown", (event) => event.preventDefault());
   const windowKeys = make("div", { class: "keys" });
@@ -98,10 +104,10 @@ export function openEditor(
       quietKey({ words: "", icon: "close", name: word("editor.close") }, drafts.dismiss),
     ),
     answers,
-    said,
+    talk,
     field.box.node,
     rewordings.node,
-    make("div", { class: "extras" }, rewordings.key, details.key, ...hiding.keys),
+    make("div", { class: "extras" }, rewordings.key, details.key),
     details.node,
     make(
       "footer",
@@ -188,6 +194,10 @@ export function openEditor(
       return;
     }
     drawn = next;
+    if (saidAbout !== threadIdOf(item)) {
+      saidAbout = threadIdOf(item);
+      talk.scrollTop = 0;
+    }
     said.hidden = messages.length + others.length === 0;
     said.replaceChildren(
       ...messages.map((one) => {
@@ -246,6 +256,7 @@ export function openEditor(
       drop.hidden = drop.disabled && draft.item.motivation === "replying";
       showComment(view, draft.item);
       hiding.show(view, draft.item);
+      talk.hidden = [said, ...hiding.keys].every(({ hidden }) => hidden);
       newSize.observe(node);
       newSize.observe(panel);
       newPlace.observe(panel, { attributeFilter: ["style", "data-place"] });
