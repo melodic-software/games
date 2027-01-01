@@ -40,12 +40,11 @@ jobs:
         working-directory: tools/screen-feedback
         env:
           PART: ${{ matrix.part }}
-          NEEDS_ALL_BROWSERS: ${{ matrix.part == '1/1' && 'true' || '' }}
           TRIAL_PICTURES: ${{ runner.temp }}/pictures
         run: |
           mkdir -p "$TRIAL_PICTURES"
           if [ "$PART" = 1/1 ]; then
-            node --test --test-concurrency=3 node/ordinary-browsers.browser.test.ts node/trial-look.browser.test.ts
+            NEEDS_ALL_BROWSERS=true node --test --test-concurrency=3 node/ordinary-browsers.browser.test.ts node/panel-stands-still.browser.test.ts node/trial-look.browser.test.ts
           else
             mapfile -t files < <(ls node/*.browser.test.ts | grep -v "ordinary-browsers\|trial-look")
             node --test --test-concurrency=3 --test-shard="$PART" "${files[@]}"
