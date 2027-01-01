@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         browsers: [chromium]
-        part: [tip]
+        part: [1/1]
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -53,7 +53,7 @@ jobs:
           elif [ "$PART" = frame ]; then
             node --test node/trial-frame.browser.test.ts
           elif [ "$PART" = 1/1 ]; then
-            NEEDS_ALL_BROWSERS=true node --test --test-concurrency=3 node/trial-look.browser.test.ts
+            NEEDS_ALL_BROWSERS=true node --test --test-concurrency=3 node/trial-look.browser.test.ts node/trial-own-reply.browser.test.ts
           else
             mapfile -t files < <(ls node/*.browser.test.ts | grep -v "ordinary-browsers\|trial-")
             node --test --test-concurrency=3 --test-shard="$PART" "${files[@]}"
@@ -65,51 +65,3 @@ jobs:
           name: pictures
           path: ${{ runner.temp }}/pictures
           retention-days: 3
-  compare-touch:
-    name: touch ${{ matrix.state.name }}
-    if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
-    runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        state:
-          - { name: repaired, ref: origin/feat/screen-feedback-panel-rest }
-          - { name: unrepaired, ref: origin/feat/screen-feedback-panel-rest }
-    steps:
-      - name: Check out the trial
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - name: Take the state
-        env:
-          REF: ${{ matrix.state.ref }}
-        run: |
-          git switch --detach "$REF"
-      - name: Set up Node
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: package.json
-          cache: npm
-      - name: Install packages
-        run: npm ci --ignore-scripts
-      - name: Install the browsers
-        run: npx playwright-core install --with-deps chromium firefox webkit
-      - name: Measure
-        working-directory: tools/screen-feedback
-        env:
-          NEEDS_ALL_BROWSERS: "true"
-          STATE: ${{ matrix.state.name }}
-        run: |
-          if [ "$STATE" = unrepaired ]; then
-            git checkout bc5c22f4 -- browser
-          fi
-          node --test --test-name-pattern="edge of a cell|not its whole line|stop for Tab" node/ordinary-browsers.browser.test.ts || true
-          node --test --test-name-pattern="no help stands" node/tooltips.browser.test.ts || true
-          if [ "$STATE" = unrepaired ]; then
-            git checkout bc5c22f4 -- ../../libraries/design-system/browser/tooltips/tooltip.ts ../../libraries/design-system/browser/tooltips/tooltip-text.ts
-          fi
-          node --test --test-name-pattern="no help stands" node/tooltips.browser.test.ts || true
-          cd ../../libraries/design-system
-          node --test --test-name-pattern="explained itself" browser/tooltips/tooltip.browser.test.ts
