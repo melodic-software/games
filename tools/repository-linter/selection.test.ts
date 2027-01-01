@@ -271,6 +271,16 @@ test("an untouched module.json that lacks a field is named", () => {
   assert.equal(status, 1);
 });
 
+test("a lock file that should be staged too is named", () => {
+  const { root, stage, look } = plantCommit();
+  put(root, "package-lock.json", { packages: {} });
+  commit(root);
+  put(root, "package-lock.json", { packages: { "node_modules/sail": {} } });
+  put(root, `${kites}/browser/second.ts`, "export const second = 2;\n");
+  stage(`${kites}/browser/second.ts`);
+  assert.match(look().output, /^ {2}What Git holds\..*\n {4}package-lock\.json$/m);
+});
+
 const contentOf = (path: string) =>
   ({
     ".json": { page: 4730 },

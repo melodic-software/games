@@ -1,6 +1,5 @@
 import { realpathSync } from "node:fs";
 import { availableParallelism } from "node:os";
-import { basename } from "node:path";
 import { text } from "node:stream/consumers";
 
 import { checkTypes } from "../check-types.ts";
@@ -147,8 +146,6 @@ function nameSettingsNotStaged(differOnDisk: readonly string[]): void {
   }
 }
 
-const isManifest = (path: string): boolean => /^(?:module|package)\.json$/.test(basename(path));
-
 function selectStaged(): Selection {
   const { paths, differOnDisk } = readStaged(root);
   nameSettingsNotStaged(differOnDisk);
@@ -156,17 +153,12 @@ function selectStaged(): Selection {
     ? Selection.everythingInIndex
     : new Selection(paths);
   for (const path of differOnDisk.filter((one) => one !== settingsFile)) {
-    if (selection.includes(path)) {
-      report.cannotCheck(
-        path,
-        "What is staged. The file on disk is another version. Stage it again, or put the staged version back",
-      );
-    } else if (isManifest(path)) {
-      report.cannotCheck(
-        path,
-        "What Git holds. The file on disk is another version, and the rules that rely on manifests used it",
-      );
-    }
+    report.cannotCheck(
+      path,
+      selection.includes(path)
+        ? "What is staged. The file on disk is another version. Stage it again, or put the staged version back"
+        : "What Git holds. The file on disk is another version, and a rule that needed the file read that one",
+    );
   }
   return selection;
 }
