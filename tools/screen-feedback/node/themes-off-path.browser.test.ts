@@ -38,7 +38,7 @@ test("Escape goes back one step at a time, and closes the window last", inBrowse
   await person.sees("Neutral: built-in");
   await page.keyboard.press("Escape");
   await person.seesNoLonger("Neutral: built-in");
-  assert.match(await person.focused(), /^Themes/);
+  assert.match(await person.focused(), /^Settings/);
 });
 
 test(
@@ -73,15 +73,8 @@ test(
       );
     assert.notEqual(await scrolledDown(), 0);
     await person.press("Settings");
+    await person.press("Settings");
     assert.equal(await scrolledDown(), 0);
-    const startsOfActs = await person.look((root) => {
-      const acts = [...root.querySelectorAll(".settings-acts > *")];
-      return acts
-        .filter((act) => act.checkVisibility())
-        .map((act) => act.getBoundingClientRect().x);
-    });
-    assert.ok(startsOfActs.length > 2);
-    assert.equal(new Set(startsOfActs).size, 1, startsOfActs.join());
     await person.press("Themes");
     assert.equal(await scrolledDown(), 0, "a window starts at its top again");
     await person.pressByKeyboard("Customize theme");

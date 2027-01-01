@@ -40,7 +40,7 @@ const roundedDown = (ratio: number): string => (Math.floor(ratio * 10) / 10).toF
 export const themesKey: PanelSlice = ({ openWindow }) => {
   const { name, title, icon, help } = aboutThemes;
   const key = quietKey({ words: title, icon, help }, () => openWindow(name));
-  return { node: asControl(name, key), place: "body", show: () => undefined };
+  return { node: asControl(name, key), place: "first", show: () => undefined };
 };
 
 type Actions = readonly { readonly words: string; readonly choose: () => void }[];
@@ -259,7 +259,7 @@ const themesWindow: PanelSlice<"set" | "changeThemes"> = (desk) => {
       list,
       make(
         "div",
-        { class: "themes-keys" },
+        { class: "extras themes-keys" },
         edit,
         saveAs,
         importOne,
@@ -296,6 +296,7 @@ const themesWindow: PanelSlice<"set" | "changeThemes"> = (desk) => {
     node,
     place: "window",
     atFirst: "closed",
+    hasKeyElsewhere: "settings",
     opened() {
       tell("");
       rows.opened();
