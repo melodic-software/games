@@ -185,6 +185,7 @@ function stand(before: LeftBehind | undefined, over: AbortController): void {
   function removed(): void {
     if (isStanding(door)) {
       host.raise();
+      focus.regain();
     } else {
       start(leave());
     }

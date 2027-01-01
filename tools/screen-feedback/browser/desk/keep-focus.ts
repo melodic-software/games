@@ -4,7 +4,10 @@ interface Given {
   readonly isWriting: () => boolean;
 }
 
-export function keepFocus({ root, isLeaving, isWriting }: Given): { letGo(): void } {
+export function keepFocus({ root, isLeaving, isWriting }: Given): {
+  letGo(): void;
+  regain(): void;
+} {
   let taken: HTMLTextAreaElement | undefined;
   let isLetGo = false;
 
@@ -31,6 +34,7 @@ export function keepFocus({ root, isLeaving, isWriting }: Given): { letGo(): voi
     true,
   );
   return {
+    regain,
     letGo(): void {
       isLetGo = true;
       (root.activeElement as HTMLElement | null)?.blur();
