@@ -1,0 +1,429 @@
+// biome-ignore-all lint/performance/useDomNodeTextContent: a person does not read what is hidden
+import { appendFileSync, mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+
+import type { BrowserContextOptions, Page } from "playwright-core";
+
+import { faultsIn } from "./faults.ts";
+import { type Loop, openLoop } from "./loop.ts";
+import { pages } from "./pages.ts";
+import { type Person, personAt } from "./person.ts";
+import type { Point } from "./places.ts";
+
+const folder = process.env.ACCEPTANCE_PICTURES ?? "/tmp/acceptance-pictures";
+const patience = 6000;
+const settling = 450;
+
+const style = `<meta name="viewport" content="width=device-width, initial-scale=1"><style>
+:root { color-scheme: light dark; --ground: #f4f7f2; --card: #fff; --ink: #1d2a20; --quiet: #5b6b5f; --line: #d5dfd4; --main: #2c7a4b; }
+@media (prefers-color-scheme: dark) { :root { --ground: #131a15; --card: #1d2720; --ink: #e6efe7; --quiet: #9db0a1; --line: #34433a; --main: #5cc389; } }
+* { box-sizing: border-box } body { margin: 0; background: var(--ground); color: var(--ink); font: 16px/1.5 Georgia, serif }
+header { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; padding: 14px 24px; background: var(--card); border-bottom: 1px solid var(--line) }
+header a { color: var(--quiet) } header b { font-size: 20px }
+main { max-width: 1000px; margin: 24px auto; padding: 0 16px } section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px; margin-bottom: 18px }
+button { font: inherit; border: 0; border-radius: 6px; padding: 9px 16px; background: var(--main); color: var(--ground); cursor: pointer }
+input { font: inherit; padding: 8px; border: 1px solid var(--quiet); border-radius: 6px; max-width: 100%; background: transparent; color: inherit }
+table { border-collapse: collapse; width: 100% } td, th { text-align: left; padding: 9px 6px; border-top: 1px solid var(--line) }
+</style>`;
+const beds = ["Fern", "Basil", "Lavender", "Sage", "Mint", "Thyme", "Clover", "Ivy"].map(
+  (name, at) =>
+    `<tr id="bed-${at + 1}"><td>${name}</td><td>Bed ${at + 1}</td><td>${(at * 7) % 5} days</td></tr>`,
+);
+const plants = `<!doctype html><html lang="en"><title>Greenhouse</title>${style}
+<header><b>Greenhouse</b><a href="#beds">Beds</a><a href="#tools">Tools</a><button id="help">Help</button></header>
+<main><section id="top"><h1 id="title">Watering plan</h1><p id="about">Eight beds, two of them are dry.</p><button id="new">New bed</button></section>
+<section id="beds"><label>Find a bed <input id="find" placeholder="Name"></label><table><tr><th>Plant</th><th>Place</th><th>Last water</th></tr>${beds.join("")}</table></section>
+<section id="tools"><h2>Tools</h2><p>Two cans and one hose.</p><button id="lend">Lend</button></section>
+<section id="end" style="height: 900px"><h2>Notes</h2><p id="last">Nothing was written today.</p></section></main>
+<script>document.querySelector("#help").onclick = () => { document.querySelector("#about").textContent = "Help was pressed."; };</script>`;
+
+const views = `<!doctype html><html lang="en"><title>Greenhouse views</title>${style}
+<header><b>Greenhouse</b><a id="go-beds" href="/acceptance/views">Beds</a><a id="go-tools" href="/acceptance/views/tools">Tools</a></header><main></main>
+<script>
+const show = () => { const isTools = location.pathname.endsWith("tools");
+  document.title = isTools ? "Tools" : "Beds";
+  document.querySelector("main").innerHTML = isTools ? '<section><h1 id="title">Tools</h1><p id="hose">One hose</p></section>' : '<section><h1 id="title">Beds</h1><p id="fern">Fern</p></section>'; };
+addEventListener("click", (event) => { const link = event.target.closest("a"); if (link) { event.preventDefault(); history.pushState({}, "", link.href); show(); } });
+addEventListener("popstate", show); show();
+</script>`;
+
+const framed = `<!doctype html><html lang="en"><title>Framed greenhouse</title>${style}
+<header><b>Two drafts</b></header><main style="max-width: none"><section><h1 id="title">Draft A</h1><iframe id="draft" src="/acceptance/plants" style="width: 100%; max-width: 720px; height: 460px; border: 1px solid"></iframe></section></main>`;
+
+const canvas = `<!doctype html><html lang="en"><title>Pond</title><style>body { margin: 0; overflow: hidden; background: #0d2a33 } canvas { display: block }</style><canvas id="pond"></canvas>
+<script>
+globalThis.heard = []; for (const type of ["keydown", "keyup", "pointerdown", "pointerup", "click", "wheel"]) addEventListener(type, (event) => heard.push(type + " " + (event.key ?? "")));
+const canvas = document.querySelector("canvas"), pen = canvas.getContext("2d"); let at = 0;
+function draw() { canvas.width = innerWidth; canvas.height = innerHeight; at += 1.5;
+  pen.fillStyle = "#123c48"; pen.fillRect(0, 0, canvas.width, canvas.height);
+  pen.fillStyle = "#e6c35c"; pen.beginPath(); pen.arc(120 + (at % Math.max(200, canvas.width - 240)), canvas.height / 3, 42, 0, 7); pen.fill();
+  pen.fillStyle = "#4f9c6e"; pen.fillRect(0, canvas.height - 90, canvas.width, 90); pen.fillStyle = "#fff"; pen.font = "20px sans-serif"; pen.fillText("Fish: 3", 20, 34); requestAnimationFrame(draw); }
+draw();
+</script>`;
+
+Object.assign(pages as Record<string, string>, {
+  "/acceptance/plants": plants,
+  "/acceptance/views": views,
+  "/acceptance/views/tools": views,
+  "/acceptance/framed": framed,
+  "/acceptance/canvas": canvas,
+});
+
+interface Help {
+  readonly nameOf: (one: Element) => string;
+  readonly seen: readonly HTMLElement[];
+  readonly windows: readonly HTMLElement[];
+  readonly controls: readonly HTMLElement[];
+  readonly windowOf: (one: Element) => Element | undefined;
+  readonly scrolls: (one: Element) => { readonly x: boolean; readonly y: boolean };
+}
+function helpIn(root: ShadowRoot): Help {
+  const isSeen = (one: Element): boolean => {
+    const { width, height } = one.getBoundingClientRect();
+    return (
+      Math.min(width, height) >= 1 &&
+      one.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+    );
+  };
+  const seen = [...root.querySelectorAll<HTMLElement>("*")].filter(isSeen);
+  const windows = seen.filter((one) =>
+    one.matches(
+      ".desk, .own-window, .editor, [role=dialog], [role=menu], .callout, .launcher button",
+    ),
+  );
+  const around = (one: Element): Element[] => {
+    const all: Element[] = [];
+    for (let at = one.parentElement; at; at = at.parentElement) {
+      all.push(at);
+    }
+    return all;
+  };
+  const isClipped = (one: Element): boolean => {
+    const own = one.getBoundingClientRect();
+    const [x, y] = [own.left + own.width / 2, own.top + own.height / 2];
+    return around(one)
+      .filter((at) => getComputedStyle(at).overflow !== "visible")
+      .map((at) => at.getBoundingClientRect())
+      .some(({ left, top, right, bottom }) => x < left || x > right || y < top || y > bottom);
+  };
+  const controls = seen
+    .filter((one) =>
+      one.matches(
+        "button, a[href], input, textarea, select, summary, [role=radio], [role=slider], [role=switch], [role=tab]",
+      ),
+    )
+    .filter((one) => !isClipped(one));
+  return {
+    seen,
+    windows,
+    controls,
+    nameOf: (one) =>
+      (
+        one.getAttribute("aria-label") ||
+        one.textContent ||
+        one.getAttribute("class") ||
+        one.localName
+      )
+        .trim()
+        .replaceAll(/\s+/g, " ")
+        .slice(0, 45),
+    windowOf: (one) => windows.findLast((other) => other !== one && other.contains(one)),
+    scrolls(one) {
+      const { overflowX, overflowY } = getComputedStyle(one);
+      const isBar = (kind: string): boolean => kind === "auto" || kind === "scroll";
+      return {
+        x: isBar(overflowX) && one.scrollWidth > one.clientWidth + 1,
+        y: isBar(overflowY) && one.scrollHeight > one.clientHeight + 1,
+      };
+    },
+  };
+}
+const findOffScreen = (_: ShadowRoot, { windows, nameOf }: Help): string[] =>
+  windows.flatMap((one) => {
+    const { left, top, right, bottom } = one.getBoundingClientRect();
+    const isOut = Math.min(left, top, innerWidth - right, innerHeight - bottom) < -1;
+    return isOut
+      ? [
+          `OFF SCREEN ${nameOf(one)} ${[left, top, right, bottom].map(Math.round).join()} of ${innerWidth}x${innerHeight}`,
+        ]
+      : [];
+  });
+const findSmall = (root: ShadowRoot, { controls, nameOf }: Help): string[] =>
+  controls.flatMap((one) => {
+    const { left, top, width, height } = one.getBoundingClientRect();
+    const [x, y] = [left + width / 2, top + height / 2];
+    const isSmall =
+      Math.min(width, height) < 23.5 && !one.matches("a, [type=range], [role=slider]");
+    const around = [
+      [-11.5, 0],
+      [11.5, 0],
+      [0, -11.5],
+      [0, 11.5],
+    ] as const;
+    const reacts = (): boolean =>
+      around.every(([a, b]) => one.contains(root.elementFromPoint(x + a, y + b)));
+    return isSmall && !reacts()
+      ? [`SMALL ${Math.round(width)}x${Math.round(height)}: ${nameOf(one)}`]
+      : [];
+  });
+const findCovered = (root: ShadowRoot, { controls, nameOf, windowOf }: Help): string[] =>
+  controls.flatMap((one) => {
+    const { left, top, width, height } = one.getBoundingClientRect();
+    const at = root.elementFromPoint(left + width / 2, top + height / 2);
+    const isOwn = !at || one.contains(at) || at.contains(one) || one.closest("label")?.contains(at);
+    return !isOwn && windowOf(at) === windowOf(one)
+      ? [`COVERED ${nameOf(one)} by ${nameOf(at)}`]
+      : [];
+  });
+const findOverlap = (_: ShadowRoot, { controls, nameOf, windowOf }: Help): string[] =>
+  controls.flatMap((one, at) =>
+    controls
+      .slice(at + 1)
+      .filter(
+        (other) =>
+          !one.contains(other) && !other.contains(one) && windowOf(one) === windowOf(other),
+      )
+      .flatMap((other) => {
+        const [a, b] = [one.getBoundingClientRect(), other.getBoundingClientRect()];
+        const width = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+        const height = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        return Math.min(width, height) > 2
+          ? [`OVERLAP ${nameOf(one)} / ${nameOf(other)} ${Math.round(width)}x${Math.round(height)}`]
+          : [];
+      }),
+  );
+const findCut = (_: ShadowRoot, { seen, nameOf }: Help): string[] =>
+  seen
+    .filter((one) => one.clientWidth > 3 && !one.closest(".unseen"))
+    .filter((one) =>
+      [...one.childNodes].some((node) => node instanceof Text && node.data.trim() !== ""),
+    )
+    .flatMap((one) => {
+      const { overflow, textOverflow, webkitLineClamp } = getComputedStyle(one);
+      const isWider = one.scrollWidth > one.clientWidth + 2;
+      const isHigher = one.scrollHeight > one.clientHeight + 3;
+      if (overflow === "visible") {
+        return isWider ? [`RUNS OVER ${nameOf(one)}`] : [];
+      }
+      const isTold = webkitLineClamp !== "none" || textOverflow === "ellipsis";
+      const isHiding = /hidden|clip/.test(overflow) && (isWider || isHigher);
+      return isHiding ? [`${isTold ? "SHORTENED" : "CUT"} ${nameOf(one)}`] : [];
+    });
+const findScrolls = (_: ShadowRoot, { seen, scrolls, nameOf }: Help): string[] =>
+  seen
+    .filter((one) => !one.matches("textarea, input"))
+    .flatMap((one) => {
+      const { x, y } = scrolls(one);
+      const isInside =
+        y && seen.some((other) => other !== one && other.contains(one) && scrolls(other).y);
+      return [
+        ...(x ? [`SCROLLS SIDEWAYS ${nameOf(one)}`] : []),
+        ...(isInside ? [`SCROLL IN SCROLL ${nameOf(one)}`] : []),
+      ];
+    });
+const finders = [findOffScreen, findSmall, findCovered, findOverlap, findCut, findScrolls];
+const layoutFaults = `(root) => { const help = (${helpIn.toString()})(root); return [${finders.join(", ")}].flatMap((find) => find(root, help)); }`;
+
+type Ask = Loop["ask"];
+export interface Run {
+  readonly page: Page;
+  readonly person: Person;
+  note(words: string): void;
+  shot(name: string): Promise<void>;
+  failed(): readonly string[];
+  step(name: string, act: () => Promise<unknown>): Promise<void>;
+  press(name: string): Promise<void>;
+  has(name: string): Promise<boolean>;
+  hit(at: Point): Promise<void>;
+  on(selector: string, across?: number): Promise<Point>;
+  draw(tool: string, from: Point, to: Point): Promise<void>;
+  write(words: string): Promise<void>;
+}
+const slug = (words: string): string =>
+  words
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]+/g, "-")
+    .slice(0, 50);
+
+export async function runOn(
+  page: Page,
+  group: string,
+  { isTouch = false, looks = true } = {},
+): Promise<Run> {
+  const place = join(folder, group);
+  mkdirSync(place, { recursive: true });
+  const person = await personAt(page);
+  let count = 0;
+  const failures: string[] = [];
+  const known = new Set<string>();
+  const note = (words: string): void => appendFileSync(join(place, "notes.txt"), `${words}\n`);
+  page.on("pageerror", ({ message }) => note(`PAGE ERROR after ${count}: ${message}`));
+  page.on("console", (said) => {
+    if (["error", "warning"].includes(said.type())) {
+      note(`CONSOLE ${said.type()} after ${count}: ${said.text().slice(0, 300)}`);
+    }
+  });
+  const lookWith = <Result>(source: string): Promise<Result> =>
+    person.look({ toString: () => source } as unknown as (root: ShadowRoot) => Result);
+  const keyAt = (name: string): Promise<Point | undefined> =>
+    lookWith(`async (root) => {
+      const wanted = ${JSON.stringify(name)};
+      const namesOf = (one) => [one.ariaLabel, one.innerText?.trim().split("\\n")[0], one.innerText?.trim(), one.getAttribute("placeholder")].filter(Boolean);
+      const keys = [...root.querySelectorAll("button, textarea, input, [role=menuitem], [role=menuitemradio], [role=radio], summary, a, label")].filter((one) => one.checkVisibility({ visibilityProperty: true }) && !one.disabled);
+      const key = keys.find((one) => namesOf(one).includes(wanted)) ?? keys.find((one) => namesOf(one).some((says) => says.startsWith(wanted)));
+      if (!key) return undefined;
+      const middle = () => { const { x, y, width, height } = key.getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 }; };
+      const first = middle();
+      if (!key.contains(root.elementFromPoint(first.x, first.y))) key.scrollIntoView({ block: "nearest" });
+      for (let last = middle(), tries = 0; tries < 90; tries += 1) {
+        await new Promise((seen) => requestAnimationFrame(seen));
+        const now = middle();
+        if (now.x === last.x && now.y === last.y && tries > 3) break;
+        last = now;
+      }
+      return middle();
+    }`);
+  const hit = async ({ x, y }: Point): Promise<void> =>
+    isTouch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+  async function press(name: string): Promise<void> {
+    for (const end = Date.now() + patience; ; await sleep(100)) {
+      const at = await keyAt(name);
+      if (at) {
+        await hit(at);
+        return;
+      }
+      if (Date.now() > end) {
+        throw new Error(`There is no key "${name}".`);
+      }
+    }
+  }
+  async function shot(name: string): Promise<void> {
+    count += 1;
+    await sleep(settling);
+    await page.screenshot({
+      path: join(place, `${String(count).padStart(2, "0")}-${slug(name)}.png`),
+      caret: "initial",
+    });
+    if (!looks) {
+      return;
+    }
+    for (const find of [layoutFaults, faultsIn.toString()]) {
+      const faults = await lookWith<string[]>(find).catch((error: Error) => [
+        `CHECK FAILED ${error.message.slice(0, 200)}`,
+      ]);
+      for (const fault of faults) {
+        const kind = fault.replaceAll(/\d+/g, "#");
+        if (!known.has(kind)) {
+          known.add(kind);
+          note(`${count} ${name}: ${fault}`);
+        }
+      }
+    }
+  }
+  const run: Run = {
+    page,
+    person,
+    note,
+    shot,
+    failed: () => failures,
+    press,
+    hit,
+    has: async (name) => (await keyAt(name)) !== undefined,
+    async step(name, act) {
+      let isGood = true;
+      try {
+        await act();
+      } catch (error) {
+        isGood = false;
+        failures.push(name);
+        note(
+          `FAILED ${count + 1} ${name}: ${(error as Error).message.slice(0, 900).replaceAll("\n", " / ")}`,
+        );
+      }
+      await shot(isGood ? name : `failed ${name}`).catch((error: Error) =>
+        note(`NO PICTURE ${name}: ${error.message.slice(0, 300)}`),
+      );
+    },
+    async on(selector, across = 0.5) {
+      const box = await page.locator(selector).first().boundingBox();
+      if (!box) {
+        throw new Error(`${selector} is not on the page.`);
+      }
+      return { x: box.x + box.width * across, y: box.y + box.height / 2 };
+    },
+    async draw(tool, from, to) {
+      if (!(await run.has(tool))) {
+        await press("Other shapes");
+      }
+      await press(tool);
+      await person.mayMark();
+      if (isTouch) {
+        const driver = await page.context().newCDPSession(page);
+        const points = [0, 0.3, 0.6, 1].map((part) => ({
+          x: from.x + (to.x - from.x) * part,
+          y: from.y + (to.y - from.y) * part,
+        }));
+        for (const [at, point] of points.entries()) {
+          await driver.send("Input.dispatchTouchEvent", {
+            type: at === 0 ? "touchStart" : "touchMove",
+            touchPoints: [point],
+          });
+        }
+        await driver.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      } else {
+        await page.mouse.move(from.x, from.y);
+        await page.mouse.down();
+        await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2 + 12, { steps: 4 });
+        await page.mouse.move(to.x, to.y, { steps: 4 });
+        await page.mouse.up();
+      }
+      await person.sees("Add");
+    },
+    async write(words) {
+      await page.keyboard.type(words);
+    },
+  };
+  return run;
+}
+
+export interface Driven extends Run {
+  readonly ask: Ask;
+  readonly loop: Loop;
+  hears(): Promise<readonly { readonly id: string }[]>;
+  replies(...replies: readonly (readonly [string, string, string?])[]): Promise<void>;
+}
+export async function drivenAt(
+  cleanUp: AsyncDisposableStack,
+  group: string,
+  path: string,
+  options: BrowserContextOptions = {},
+): Promise<Driven> {
+  const loop = await openLoop(cleanUp);
+  await loop.browser.newContext({ viewport: { width: 1280, height: 800 }, ...options });
+  const page = await loop.open(path);
+  const run = await runOn(page, group, { isTouch: options.hasTouch === true });
+  return Object.assign(run, { loop }, agentWith(loop.ask));
+}
+export const agentWith = (ask: (request: never) => Promise<unknown>) => ({
+  ask: ask as Ask,
+  async hears() {
+    const { batches = [] } = (await ask({ word: "listen", seconds: 5 } as never)) as {
+      batches?: { id: string }[];
+    };
+    for (const { id } of batches) {
+      await ask({ word: "ack", batch: id } as never);
+    }
+    return batches;
+  },
+  async replies(...replies: readonly (readonly [string, string, string?])[]) {
+    await ask({
+      word: "reply",
+      replies: replies.map(([comment, status, text]) => ({
+        comment,
+        status,
+        ...(text && { text }),
+      })),
+    } as never);
+  },
+});

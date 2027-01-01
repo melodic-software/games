@@ -1,0 +1,67 @@
+name: Measure Acceptance
+on:
+  push:
+    branches: [measure/acceptance]
+permissions:
+  contents: read
+concurrency:
+  group: measure-acceptance
+  cancel-in-progress: true
+jobs:
+  use-the-tool:
+    name: ${{ matrix.part }} of ${{ matrix.target }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [fc1921b346042e7be2ede023838efbede4106bec]
+        part: [looks-1, looks-2, states, keys, pages, journeys]
+        include:
+          - target: 537d2ebdad17653c43ce24a7f5b5495098996bf9
+            part: request
+    steps:
+      - name: Check out the version that is tested
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.target }}
+          persist-credentials: false
+      - name: Check out the scripts
+        uses: actions/checkout@v7
+        with:
+          path: scripts-of-acceptance
+          persist-credentials: false
+      - name: Put the scripts beside the tool
+        run: |
+          cp scripts-of-acceptance/tools/screen-feedback/node/acceptance-*.ts tools/screen-feedback/node/
+          cp scripts-of-acceptance/tools/screen-feedback/node/fixtures/acceptance.ts tools/screen-feedback/node/fixtures/
+          rm -rf scripts-of-acceptance
+          git log -1 --format='%H %s'
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+      - name: Install packages
+        run: npm ci --ignore-scripts
+      - name: Install the browser
+        run: npx playwright-core install --with-deps chromium
+      - name: Use the tool
+        working-directory: tools/screen-feedback
+        env:
+          PART: ${{ matrix.part }}
+          ACCEPTANCE_PICTURES: ${{ runner.temp }}/pictures
+        run: |
+          mkdir -p "$ACCEPTANCE_PICTURES"
+          case "$PART" in
+            looks-1) node --test --test-name-pattern="1280|390" node/acceptance-looks.browser.test.ts ;;
+            looks-2) node --test --test-name-pattern="2560|3840|zoom|forced" node/acceptance-looks.browser.test.ts ;;
+            *) node --test "node/acceptance-$PART.browser.test.ts" ;;
+          esac
+      - name: Keep the pictures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: ${{ matrix.part }}
+          path: ${{ runner.temp }}/pictures
+          retention-days: 3
