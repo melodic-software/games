@@ -39,3 +39,43 @@ jobs:
           name: pictures
           path: ${{ runner.temp }}/pictures
           retention-days: 3
+  time-files:
+    name: Repeat ${{ matrix.state }}
+    if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
+    runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        state: [joined, main]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.state == 'main' && '8cca9662' || 'a2a2e386f18f3d809cca2bffd382c009c03f8969' }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+      - name: Install packages
+        run: npm ci --ignore-scripts
+      - name: Install the browser
+        run: npx playwright-core install --no-shell chromium
+      - name: Repeat the test
+        working-directory: tools/page-audit
+        run: |
+          sed -i 's|  const picture = pictures\[0\]?.file ?? "";|  const picture = pictures[0]?.file ?? ""; if (picture === "") throw new Error("HIDDEN " + JSON.stringify(errors));|; s|^    const picture = pictures\[0\]?.file ?? "";|    const picture = pictures[0]?.file ?? ""; if (picture === "") throw new Error("HIDDEN " + JSON.stringify(errors));|' node/clean-up.test.ts
+          grep -c HIDDEN node/clean-up.test.ts
+          for load in 0 8; do
+            pids=""
+            for n in $(seq 1 $load); do (while :; do :; done) & pids="$pids $!"; done
+            bad=0
+            for n in $(seq 1 40); do
+              timeout 100 node --test --test-name-pattern "two captures that share" node/clean-up.test.ts > out.txt 2>&1 || { bad=$((bad+1)); grep -m1 "HIDDEN" out.txt | sed 's/^/SAID /' || tail -5 out.txt; }
+            done
+            [ -z "$pids" ] || kill $pids
+            echo "TIME load $load: $bad of 40 failed"
+          done
