@@ -46,16 +46,34 @@ function choosing(run: Run): Choosing {
       await say(`at once after ${filter}, ${sorting}, Show marks`);
     },
     async hide(key) {
+      await press("All");
       await press("2");
       await press(key);
       await page.waitForTimeout(100);
       await say(`at once after ${key}`);
-      for (let tries = 0; tries < 4 && !(await run.has("Files")); tries += 1) {
-        await page.keyboard.press("Escape");
-        await page.waitForTimeout(300);
-      }
+      await listAgain(run);
     },
   };
+}
+const conversation = async (run: Run, when: string): Promise<void> => {
+  await run.press("2");
+  await run.page.waitForTimeout(400);
+  await choosing(run).say(when);
+  await listAgain(run);
+};
+async function listAgain({ page, has }: Run): Promise<void> {
+  for (let tries = 0; tries < 4 && !(await has("Files")); tries += 1) {
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+  }
+}
+async function marksOn(run: Run): Promise<void> {
+  const shown = (root: ShadowRoot): string | null | undefined =>
+    root.querySelector("[aria-label='Show marks']")?.ariaPressed;
+  if ((await run.person.look(shown)) === "false") {
+    await run.press("Show marks");
+    await run.page.waitForTimeout(600);
+  }
 }
 async function threeComments(run: Run, agent: ReturnType<typeof agentWith>): Promise<void> {
   await unfolded(run);
@@ -98,16 +116,17 @@ for (const kind of kinds) {
     );
     await step("control: stored", async () => {
       await say("before");
-      await choose("All", "Newest first");
       await hide("Hide this mark");
+      await choose("Done", "Newest first");
       await page.waitForTimeout(800);
       await say("control");
       await page.reload();
       await page.waitForTimeout(1500);
       await say("control, loaded again");
-      await choose("Open", "Number");
+      await marksOn(run);
       await hide("Show this mark");
-      await press("All");
+      await choose("All", "Number");
+      await marksOn(run);
     });
     const good = readFileSync(settings, "utf8");
     await step("the file of the settings is broken", async () => {
@@ -140,15 +159,16 @@ for (const kind of kinds) {
       await press("Show marks");
       await page.waitForTimeout(800);
       await say("repaired, Show marks");
-      await press("Show marks");
-      await page.waitForTimeout(500);
+      await marksOn(run);
+      await listAgain(run);
+      await press("All");
     });
     await step("chosen while the server is away", () =>
       site.isAwayDuring(async () => {
         await page.waitForTimeout(600);
         await say("away, before");
-        await choose("Done", "Newest first");
         await hide("Hide this mark");
+        await choose("Done", "Newest first");
         await page.waitForTimeout(3000);
         await say("away, 3 s later");
         await run.shot("still away");
@@ -160,15 +180,16 @@ for (const kind of kinds) {
       await page.reload();
       await page.waitForTimeout(1800);
       await say("back, loaded again");
-      await press("2").catch(() => press("All"));
-      await say("back, comment 2");
-      note(`FILE after it was away: ${readFileSync(settings, "utf8").replaceAll(/\s+/g, " ")}`);
-      await page.keyboard.press("Escape");
+      await marksOn(run);
       await press("All");
+      await conversation(run, "back, comment 2");
+      note(`FILE after it was away: ${readFileSync(settings, "utf8").replaceAll(/\s+/g, " ")}`);
+      await hide("Show this mark");
     });
     await step("chosen while the program hangs", async () => {
       site.signal("SIGSTOP");
       await say("hangs, before");
+      await hide("Hide this mark");
       await choose("Open", "Number");
       await page.waitForTimeout(3000);
       await say("hangs, 3 s later");
@@ -178,7 +199,9 @@ for (const kind of kinds) {
       await page.reload();
       await page.waitForTimeout(1800);
       await say("goes on, loaded again");
+      await marksOn(run);
       await press("All");
+      await conversation(run, "goes on, comment 2");
     });
     await step("chosen after the program was killed", async () => {
       site.signal("SIGKILL");
@@ -205,8 +228,8 @@ test("driven: choices after the program has died", { timeout: 400_000 }, async (
   await run.step("chosen after the program has died", async () => {
     await say("driven, before");
     await loop.kill();
-    await choose("All", "Newest first");
     await hide("Hide this mark");
+    await choose("All", "Newest first");
     await page.waitForTimeout(6000);
     await say("driven, 6 s later");
   });

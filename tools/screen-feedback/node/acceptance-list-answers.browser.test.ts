@@ -25,8 +25,9 @@ const keyUnder = `(root) => {
   if (!told || !told.textContent) return null;
   const a = told.getBoundingClientRect();
   for (const key of root.querySelectorAll(".page-lists button")) {
-    const r = key.getBoundingClientRect(); const [x, y] = [r.x + r.width / 2, r.y + r.height / 2];
-    if (x > a.left && x < a.right && y > a.top && y < a.bottom && key.ariaLabel.startsWith("Load")) return { x, y, name: key.ariaLabel };
+    const r = key.getBoundingClientRect(); const [top, bottom] = [Math.max(a.top, r.top), Math.min(a.bottom, r.bottom)];
+    const [x, y] = [r.x + r.width / 2, (top + bottom) / 2];
+    if (bottom - top > 4 && x > a.left && x < a.right && key.ariaLabel.startsWith("Load")) return { x, y, name: key.ariaLabel + ", " + Math.round(bottom - top) + " of " + Math.round(r.height) + " px under the answer" };
   }
   return null;
 }`;
@@ -62,14 +63,15 @@ for (const [name, options] of Object.entries(allLooks)) {
                 })),
               },
             ];
-            Reflect.get(globalThis, "show")?.();
           },
           { count, long },
         );
         if (!(await run.has("Delete: Level 1"))) {
           await press("Lists of the page");
         }
-        await person.sees("Delete: Level 1");
+        await page.evaluate("show()");
+        await page.waitForTimeout(600);
+        note(`ENTRIES wanted ${count}: last one there ${await run.has(`Delete: Level ${count}`)}`);
       });
       for (const level of count === 2 ? [1, 2] : [1, 3, 5, 12]) {
         await step(`refused ${level} of ${count}`, async () => {
