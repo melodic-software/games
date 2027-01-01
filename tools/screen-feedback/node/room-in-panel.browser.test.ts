@@ -82,30 +82,48 @@ suite("the room in the panel", () => {
 
     test(`a long name ends before the keys, ${at}`, inBrowser, async () => {
       await using cleanUp = new AsyncDisposableStack();
-      const { page, person } = await stageWith(
-        cleanUp,
-        `${cards}<p>${"Long ".repeat(40)}</p>`,
-        width,
-      );
-      const [from, to] = [await middle(page, "h1"), await middle(page, "#south")];
+      const title = "Width ".repeat(20);
+      const { page, person } = await stageWith(cleanUp, `<h1>${title}</h1>`, width);
+      const { y } = await middle(page, "h1");
       await useTool(page, person, "Pen");
       await byMouse(
         page,
         [
-          { x: 12, y: from.y },
-          { x: 180, y: to.y },
+          { x: 30, y },
+          { x: 180, y: y + 6 },
         ],
         nowhere,
       );
       await person.sees("Add");
       const room = await person.look((root) => {
-        const end = root.querySelector(".editor h2")?.getBoundingClientRect().right ?? 0;
+        const name = root.querySelector(".editor h2");
         const keys = [...root.querySelectorAll(".editor > header button")]
           .filter((key) => key.checkVisibility())
           .map((key) => key.getBoundingClientRect().left);
-        return Math.min(...keys) - end;
+        return Math.min(...keys) - (name?.getBoundingClientRect().right ?? 0);
       });
       assert.ok(room >= 0, `${room} px`);
+    });
+
+    test(`a long word breaks, and leaves each key in the panel, ${at}`, inBrowser, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person } = await stageWith(cleanUp, cards, width);
+      await useTool(page, person, "Point");
+      const { x, y } = await middle(page, "#north");
+      await person.mark(x, y);
+      await person.sees("Add");
+      await person.write("x".repeat(288));
+      const outside = await person.look((root) => {
+        const panel = root.querySelector(".desk")?.getBoundingClientRect() ?? new DOMRect();
+        return [...root.querySelectorAll(".editor :is(button, textarea)")]
+          .filter((one) => one.checkVisibility())
+          .filter((one) => {
+            const { left, right } = one.getBoundingClientRect();
+            return left < panel.left || right > panel.right;
+          })
+          .map((one) => one.ariaLabel ?? one.textContent);
+      });
+      assert.deepEqual(outside, []);
     });
 
     test(`the keys that send stay while words and files grow, ${at}`, inBrowser, async () => {

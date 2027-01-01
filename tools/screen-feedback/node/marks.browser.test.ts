@@ -63,6 +63,11 @@ suite("marks", { concurrency: 4 }, () => {
           warned.push(said.text());
         }
       });
+      await page.evaluate(() => {
+        for (const type of ["touchstart", "touchmove", "touchend"]) {
+          document.addEventListener(type, () => undefined, { passive: false });
+        }
+      });
       const from = await middle(page, "#north");
       const to = await middle(page, "#south");
       const start = { x: Math.round(from.x) - 200, y: Math.round(from.y) };
