@@ -66,11 +66,11 @@ function around(page: Page, prefix: string, person?: Person) {
 async function unfold(person: Person): Promise<void> {
   const isFolded = await person.look((root) =>
     [...root.querySelectorAll("button")].some(
-      (one) => one.ariaLabel === "Unfold" && one.checkVisibility(),
+      (one) => one.ariaLabel === "Expand" && one.checkVisibility(),
     ),
   );
   if (isFolded) {
-    await person.press("Unfold");
+    await person.press("Expand");
   }
 }
 async function write(page: Page, person: Person, selector: string, words: string, key: string) {
@@ -124,8 +124,8 @@ for (const kind of kinds) {
             {
               selector: "h1",
               text: "The title is small",
-              recommendation: {
-                verdict: "Make it larger",
+              finding: {
+                text: "Make it larger",
                 evidence: [{ label: "Measurement", text: "24 px high", links: [] }],
               },
             },
@@ -145,11 +145,11 @@ for (const kind of kinds) {
         }),
       );
       await step("11-themes", () => person.press("Themes"));
-      await step("12-look", () => person.pressByKeyboard("Edit look"));
+      await step("12-look", () => person.pressByKeyboard("Customize theme"));
       await step("13-compare", () => person.pressByKeyboard("Compare"));
       await step("14-after-themes", async () => {
         await person.pressByKeyboard("Compare");
-        await person.pressByKeyboard("Edit look");
+        await person.pressByKeyboard("Customize theme");
         await page.keyboard.press("Escape");
       });
       await step("15-files", async () => {
@@ -162,9 +162,14 @@ for (const kind of kinds) {
         await person.press("Clear history");
       });
       await step("18-at-the-side", async () => {
-        await person.press("Keep");
+        await person.press("Cancel");
         await page.keyboard.press("Escape");
-        await ask({ word: "set", scope: "user", name: "windows.panel", value: { place: "right" } });
+        await ask({
+          word: "set",
+          scope: "user",
+          name: "windows.panel",
+          value: { position: "right" },
+        });
       });
       if (width > 480) {
         await step("19-side-with-comment", () => person.press("1"));
@@ -228,7 +233,7 @@ for (const kind of kinds) {
       await step("3-values", async () => {
         await page.keyboard.press("Escape");
         await unfold(person);
-        await person.press("Values of the page");
+        await person.press("Page values");
       });
       await step("4-suggested", async () => {
         await person.look((root) =>
@@ -241,7 +246,7 @@ for (const kind of kinds) {
       await step("5-lists", async () => {
         await page.keyboard.press("Enter");
         await unfold(person);
-        await person.press("Lists of the page");
+        await person.press("Page actions");
       });
       await step("6-controls-off", async () => {
         await ask({ word: "set", scope: "user", name: "controls.arrow", value: "off" });
@@ -288,7 +293,7 @@ for (const kind of kinds) {
                 title: `Level ${at + 1}`,
                 actions: [
                   { id: "load", title: "Load" },
-                  { id: "delete", title: "Delete", refusedBecause: refusal },
+                  { id: "delete", title: "Delete", disabledReason: refusal },
                 ],
               }));
               Object.assign(globalThis, {
@@ -303,12 +308,47 @@ for (const kind of kinds) {
             { refusal: long, all: length },
           );
           await unfold(person);
-          await person.press("Lists of the page");
+          await person.press("Page actions");
         });
         await step(`4-list-${length}-refused`, () => person.press("Load: Level 2"));
         await step(`4-list-${length}-refused-last`, () => person.press(`Delete: Level ${length}`));
         await step(`5-list-${length}-closed`, () => page.keyboard.press("Escape"));
       }
+      await step("6-working", async () => {
+        await page.evaluate(() => {
+          const actions = [
+            { id: "describe", title: "Describe" },
+            { id: "delete", title: "Delete" },
+          ];
+          let entries = Array.from({ length: 12 }, (_, at) => ({
+            id: `level-${at}`,
+            title: `Level ${at + 1}`,
+            actions,
+          }));
+          const describe = (entry: string) =>
+            entries.map((one) =>
+              one.id === entry ? { ...one, description: "Two doors and a key" } : one,
+            );
+          Object.assign(globalThis, {
+            screenFeedback: {
+              lists: {
+                read: () => [{ id: "levels", title: "Levels", entries }],
+                act: (_list: string, entry: string, action: string) => {
+                  entries =
+                    action === "delete"
+                      ? entries.filter(({ id }) => id !== entry)
+                      : describe(entry);
+                },
+              },
+            },
+          });
+        });
+        await unfold(person);
+        await person.press("Page actions");
+      });
+      await step("7-working-described", () => person.press("Describe: Level 2"));
+      await step("8-working-deleted", () => person.press("Delete: Level 2"));
+      await step("9-working-last", () => person.press("Delete: Level 12"));
       assert.deepEqual(notShown, []);
     });
   }
