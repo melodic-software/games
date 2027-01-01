@@ -20,7 +20,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: 9471cc1cbb7eaf7a4d38dd9a8d6e360d885e2ba4
+          ref: 3835a37614e40cc6182b627534218aed2535b264
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -46,12 +46,12 @@ jobs:
           const { readFileSync, writeFileSync } = require("node:fs");
           const path = "node/ordinary-browsers.browser.test.ts";
           const shot = (name) => `await page.screenshot({ path: process.env.RUNNER_TEMP + "/pictures/${name}-" + kind + "-" + size.width + ".png" });`;
-          const seen = (name) => `console.log("SEEN ${name}", kind, size.width, JSON.stringify(await shareSeen(person, [".writing-field", ".fold", ".details li"])), await person.look((root) => JSON.stringify([".editor-body", ".writing", ".with-details", ".details"].map((one) => Math.round(root.querySelector(".editor " + one)?.getBoundingClientRect().height ?? 0)))));`;
+          const seen = (name) => `console.log("SEEN ${name}", kind, size.width, JSON.stringify(await shareSeen(person, [".writing-field", ".extras .fold", ".details li"])), await person.look((root) => JSON.stringify([".editor-body", ".writing", ".with-details", ".details"].map((one) => Math.round(root.querySelector(".editor " + one)?.getBoundingClientRect().height ?? 0)))));`;
           const text = readFileSync(path, "utf8").replace('        await person.sees("Last actions");\n        assert.deepEqual(await shareSeen', `        await person.sees("Last actions");
             ${shot("two-lines")} ${seen("two-lines")}
             await person.press("Technical details that go along");
             ${shot("closed")}
-            await person.write("The button is easy to miss. Make it wider, keep the green, and leave room for a longer word in another language. The label may take two lines, but the row below has to stay where it is now.");
+            await person.goToKey("Comment"); await person.write("The button is easy to miss. Make it wider, keep the green, and leave room for a longer word in another language. The label may take two lines, but the row below has to stay where it is now.");
             await person.press("Technical details that go along");
             ${shot("four-lines")} ${seen("four-lines")}
             await person.press("Technical details that go along");
@@ -61,7 +61,7 @@ jobs:
             await person.press("Technical details that go along");
             ${shot("with-file")} ${seen("with-file")}
             await person.press("Technical details that go along");
-            await person.write("The button is easy to miss. Make it wider, and keep the green.");
+            await person.goToKey("Comment"); await person.write("The button is easy to miss. Make it wider, and keep the green.");
             await person.press("Leave out small.png");
             await person.press("Technical details that go along");
             await person.sees("Last actions");
