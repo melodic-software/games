@@ -37,7 +37,7 @@ export async function openThemes(cleanUp: AsyncDisposableStack) {
       await other.waitForSelector("[data-screen-feedback]");
       const otherPerson = await personAt(other);
       await otherPerson.press("Themes");
-      await otherPerson.sees("ready-made");
+      await otherPerson.sees("Contrast");
       return { page: other, person: otherPerson };
     },
   };
