@@ -1,45 +1,73 @@
-import type { IncomingMessage, ServerResponse } from "node:http";
-import { Readable } from "node:stream";
-import { json } from "node:stream/consumers";
+import type { IncomingMessage } from "node:http";
+import { type Duplex, Readable } from "node:stream";
+
+import { type WebSocket, WebSocketServer } from "ws";
 
 import { actForPage, type Found, outcomeOf } from "../core/asked.ts";
-import type { HostCalls, PersonSession, WriteCalls } from "../core/contracts.ts";
-import { type Asked, type FilePiece, nameOfLoaded } from "../core/wire.ts";
+import type { PersonSession, WriteCalls } from "../core/contracts.ts";
+import {
+  type Asked,
+  type FilePiece,
+  nameOfInside,
+  nameOfLoaded,
+  type ToDocument,
+} from "../core/wire.ts";
 
 interface Given {
   readonly openTab: () => PersonSession;
   readonly changed: () => void;
 }
-type AskedOverHttp =
+type AskedOverSocket =
   Exclude<Asked, { readonly type: "keep-file" | "picture" | "zoom" }> | FilePiece;
 interface ComingFile {
   readonly id: string;
   readonly pieces: readonly Buffer[];
 }
-export const pathOfTabs = "/person";
+interface OpenPage {
+  readonly url: string;
+  readonly isOutermost: boolean;
+}
 
 export function ordinaryTabs({ openTab, changed }: Given) {
   const persons = new Map<string, PersonSession>();
-  const pages = new Map<ServerResponse, string>();
+  const pages = new Map<WebSocket, OpenPage>();
   const coming = new Map<Pick<WriteCalls, "keepFile">, ComingFile>();
+  const sockets = new WebSocketServer({ noServer: true });
 
   function personIn(tab: string): PersonSession {
     const person = persons.get(tab) ?? openTab();
     persons.set(tab, person);
     return person;
   }
-  function tell(person: Pick<HostCalls, "open">, page: string, outgoing: ServerResponse): void {
+  function open(socket: WebSocket, { searchParams }: URL): void {
+    const person = personIn(searchParams.get("tab") ?? "");
     const gone = new AbortController();
-    outgoing.once("close", () => {
+    const say = (told: ToDocument): void => socket.send(JSON.stringify(told));
+    socket.on("message", (text) => void answer(person, String(text), say).catch(tellProblem));
+    socket.on("error", tellProblem);
+    socket.once("close", () => {
       gone.abort();
-      pages.delete(outgoing);
+      pages.delete(socket);
       changed();
     });
-    pages.set(outgoing, page);
+    const url = searchParams.get("page") ?? "";
+    pages.set(socket, { url, isOutermost: !searchParams.has(nameOfInside) });
     changed();
-    outgoing.writeHead(200, { "content-type": "text/event-stream" });
-    person.open((push) => outgoing.write(`data: ${JSON.stringify(push)}\n\n`), gone.signal);
+    if (searchParams.has(nameOfLoaded)) {
+      person.loaded();
+    }
+    person.open((push) => say({ type: "push", push }), gone.signal);
   }
+  async function answer(
+    person: PersonSession,
+    text: string,
+    say: (told: ToDocument) => void,
+  ): Promise<void> {
+    const { request, ...asked } = JSON.parse(text) as AskedOverSocket & { request: string };
+    const outcome = await outcomeOf(find(person, asked as AskedOverSocket), tellProblem);
+    say({ type: "outcome", request, outcome });
+  }
+  const outermost = (): OpenPage[] => [...pages.values()].filter((page) => page.isOutermost);
 
   async function takePiece(person: Pick<WriteCalls, "keepFile">, piece: FilePiece): Promise<void> {
     const { id, name, from, bytes } = piece;
@@ -55,7 +83,7 @@ export function ordinaryTabs({ openTab, changed }: Given) {
       coming.delete(person);
     }
   }
-  async function find(person: PersonSession, asked: AskedOverHttp): Promise<Found> {
+  async function find(person: PersonSession, asked: AskedOverSocket): Promise<Found> {
     switch (asked.type) {
       case "file-piece":
         await takePiece(person, asked);
@@ -72,24 +100,15 @@ export function ordinaryTabs({ openTab, changed }: Given) {
 
   return {
     count: (): number => pages.size,
-    url: (): string | undefined => [...pages.values()].at(-1),
-    async serve(incoming: IncomingMessage, outgoing: ServerResponse): Promise<void> {
-      const { searchParams } = new URL(incoming.url ?? "", "http://session.invalid");
-      const person = personIn(searchParams.get("tab") ?? "");
-      if (incoming.method === "GET") {
-        if (searchParams.has(nameOfLoaded)) {
-          person.loaded();
-        }
-        tell(person, searchParams.get("page") ?? "", outgoing);
-        return;
-      }
-      const asked = (await json(incoming)) as AskedOverHttp;
-      const outcome = await outcomeOf(find(person, asked), tellProblem);
-      outgoing.end(JSON.stringify(outcome));
+    url: (): string | undefined => outermost().at(-1)?.url,
+    isAt: (url: string): boolean => outermost().some((page) => page.url === url),
+    join(incoming: IncomingMessage, socket: Duplex, head: Buffer): void {
+      const address = new URL(incoming.url ?? "", "http://session.invalid");
+      sockets.handleUpgrade(incoming, socket, head, (page) => open(page, address));
     },
     close(): void {
-      for (const outgoing of pages.keys()) {
-        outgoing.end();
+      for (const socket of pages.keys()) {
+        socket.terminate();
       }
     },
   };
