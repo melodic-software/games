@@ -136,7 +136,7 @@ test("look", { timeout: 200_000 }, async () => {
         return { kind: one.className, x: x + width / 2, y: y + height / 2 };
       });
     });
-    const found = at.find(({ kind }) => kind.includes(selector));
+    const found = at.find(({ kind, x }) => kind.includes(selector) && x > 0);
     assert.ok(found);
     await page.mouse.move(found.x, found.y, { steps: 3 });
     await page.waitForTimeout(700);
@@ -558,3 +558,61 @@ for (const width of [1280, 390]) {
     await shoot(page, `found-${width}-withdrawn`);
   });
 }
+
+test("why no tool comes", { timeout: 60_000 }, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const cards = `<h1>Bays</h1><section id="bays"><p id="north">North</p><p id="south">South</p></section>`;
+  const { page } = await stageWith(cleanUp, cards);
+  const person = await personAt(page);
+  const at = async (selector: string) => {
+    const box = await page.locator(selector).boundingBox();
+    assert.ok(box);
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  const [north, south, title] = [await at("#north"), await at("#south"), await at("h1")];
+  const told: unknown[] = [];
+  const tell = async (step: string): Promise<void> => {
+    await page.waitForTimeout(400);
+    told.push([
+      step,
+      await page.evaluate(() => [
+        getComputedStyle(document.body).cursor,
+        String(getSelection()),
+        document.activeElement?.localName,
+      ]),
+      await person.look((root) =>
+        [...root.querySelectorAll('[aria-pressed="true"], .editor h2, .desk')]
+          .filter((one) => one.checkVisibility())
+          .map(
+            (one) =>
+              `${one.ariaLabel ?? one.textContent} ${Math.round(one.getBoundingClientRect().y)}`,
+          ),
+      ),
+    ]);
+    await shoot(page, `why-${told.length}`);
+  };
+  await person.press("Point");
+  await tell("Point");
+  await page.mouse.move(north.x, north.y);
+  await page.mouse.down();
+  await page.mouse.move(south.x + 90, south.y);
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await tell("drag given up");
+  await person.mark(north.x, north.y);
+  await person.sees("North");
+  await person.write("Same width");
+  await person.press("Mark");
+  await tell("Mark");
+  await person.write(", please");
+  await person.mark(south.x, south.y);
+  await person.sees("North and 1 more");
+  await tell("second mark");
+  await person.press("Point");
+  await tell("Point again");
+  await page.keyboard.down("Shift");
+  await person.mark(title.x, title.y);
+  await page.keyboard.up("Shift");
+  await tell("third mark");
+  writeFileSync(`${folder}/why.json`, JSON.stringify(told, undefined, 1));
+});
