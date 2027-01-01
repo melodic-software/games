@@ -6,20 +6,20 @@ permissions:
   contents: read
 jobs:
   test-panel:
-    name: ${{ matrix.browsers }} ${{ matrix.part }}
+    name: ${{ matrix.repair }} the repair
     if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
     runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
-    timeout-minutes: 45
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        browsers: [chromium]
-        part: [1/1]
+        repair: [with, without]
     steps:
-      - name: Check out
+      - name: Check out the repair
         uses: actions/checkout@v7
         with:
           persist-credentials: false
+          ref: 70d009e9fa71bcd16b49e804e4a8cfd0e6cab7e1
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -28,71 +28,15 @@ jobs:
       - name: Install packages
         run: npm ci --ignore-scripts
       - name: Install the browsers
-        env:
-          BROWSERS: ${{ matrix.browsers }}
-        run: |
-          read -ra all <<< "$BROWSERS"
-          npx playwright-core install --with-deps "${all[@]}"
+        run: npx playwright-core install --with-deps chromium firefox webkit
       - name: Test
         working-directory: tools/screen-feedback
         env:
-          PART: ${{ matrix.part }}
-          TRIAL_PICTURES: ${{ runner.temp }}/pictures
+          REPAIR: ${{ matrix.repair }}
+          NEEDS_ALL_BROWSERS: "true"
         run: |
-          mkdir -p "$TRIAL_PICTURES"
-          if [ "$PART" = proof ]; then
-            sed -i '/x >= 0 \&\& y >= 0/s/x >= 0 \&\& y >= 0/x === x \&\& y === y/' browser/slices/callouts/callouts.ts
-            sed -i '/--writing-key: max(40px/d' browser/dock/dock.css
+          if [ "$REPAIR" = without ]; then
+            sed -i '/scrollIntoView/d' browser/desk/details-list.ts
             git diff --stat
-            node --test --test-name-pattern="as high as a finger" node/room-in-panel.browser.test.ts
-          elif [ "$PART" = tip ]; then
-            node --test node/trial-tip.browser.test.ts
-          elif [ "$PART" = 4/6 ]; then
-            rm node/trial-*
-            time node --test --test-shard=4/6 --test-reporter=tap | grep -E "^# Subtest|^(not )?ok|^  duration_ms|^    *(not )?ok|duration_ms"
-          elif [ "$PART" = frame ]; then
-            node --test node/trial-frame.browser.test.ts
-          elif [ "$PART" = 1/1 ]; then
-            NEEDS_ALL_BROWSERS=true node --test --test-concurrency=3 node/trial-look.browser.test.ts node/trial-own-reply.browser.test.ts
-          else
-            mapfile -t files < <(ls node/*.browser.test.ts | grep -v "ordinary-browsers\|trial-")
-            node --test --test-concurrency=3 --test-shard="$PART" "${files[@]}"
           fi
-      - name: Keep the pictures
-        if: ${{ !cancelled() && matrix.part == '1/1' }}
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: pictures
-          path: ${{ runner.temp }}/pictures
-          retention-days: 3
-  find-first:
-    name: room ${{ matrix.ref }}
-    if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
-    runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        ref: [0689ce3e, 86fe6fb6, accf4d59, a9336b54]
-    steps:
-      - name: Check out the trial
-        uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - name: Take the state
-        env:
-          REF: ${{ matrix.ref }}
-        run: git switch --detach "$REF"
-      - name: Set up Node
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: package.json
-          cache: npm
-      - name: Install packages
-        run: npm ci --ignore-scripts
-      - name: Install the browser
-        run: npx playwright-core install --with-deps chromium
-      - name: Test
-        working-directory: tools/screen-feedback
-        run: node --test --test-name-pattern="makes room when the panel grows" node/theme.browser.test.ts
+          node --test --test-name-pattern="take the room there is" node/ordinary-browsers.browser.test.ts
