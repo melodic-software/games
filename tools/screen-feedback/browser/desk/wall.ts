@@ -85,6 +85,9 @@ export function openDoor(): Door {
 const isOfPointer = ({ type }: Event): boolean =>
   (pointed as readonly string[]).includes(type) || scrolling.includes(type);
 
+const makesWebKitAct: readonly string[] = ["charCode", "keyIdentifier"];
+const leftOut: readonly string[] = ["view", "relatedTarget", ...makesWebKitAct];
+
 function copyOf(event: Event): Event {
   const about = { bubbles: event.bubbles, cancelable: event.cancelable, composed: false };
   const kind = event.constructor as new (type: string, about: object) => Event;
@@ -95,7 +98,7 @@ function copyOf(event: Event): Event {
     at = Object.getPrototypeOf(at)
   ) {
     for (const [name, { get }] of Object.entries(Object.getOwnPropertyDescriptors(at))) {
-      if (get && name !== "view" && name !== "relatedTarget") {
+      if (get && !leftOut.includes(name)) {
         given[name] = Reflect.apply(get, event, []);
       }
     }

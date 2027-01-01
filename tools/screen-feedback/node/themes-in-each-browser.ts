@@ -37,6 +37,25 @@ export function testThemes(
     await person.seesNoKey("Give to the repository");
   });
 
+  test("one press of a key counts once", here, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { open } = await openHosted(cleanUp);
+    const { page, person } = await open("/page");
+    await person.press("Themes");
+    const isOpen = (): Promise<string | null | undefined> =>
+      person.look((root) => root.activeElement?.ariaExpanded);
+    await person.goToKey("Edit look");
+    const states: unknown[] = [];
+    for (const key of ["Enter", "Enter", "Space", "Space", "Enter"]) {
+      await page.keyboard.press(key);
+      states.push(await isOpen());
+    }
+    await person.goToKey("Shadow");
+    await page.keyboard.press("ArrowRight");
+    states.push(await person.words("Shadow"));
+    assert.deepEqual(states, ["true", "false", "true", "false", "true", "110"]);
+  });
+
   test("a look is compared with another one for as long as X is down", here, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { open } = await openHosted(cleanUp);
