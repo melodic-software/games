@@ -54,7 +54,6 @@ export const rulesAfterLayout: readonly (readonly [RuleName, Check])[] = [
   ["ports", checkPorts],
 ];
 
-/** Any rule may read a file that this commit does not touch, so each broken one ends here. */
 export async function inspect(
   root: string,
   report: Report,

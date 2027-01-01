@@ -157,7 +157,7 @@ function selectStaged(): Selection {
       path,
       selection.includes(path)
         ? "What is staged. The file on disk is another version. Stage it again, or put the staged version back"
-        : "What Git holds. The file on disk is another version, and a rule that needed the file read that one",
+        : "What Git holds. The file differs or is missing on disk, and the rules used what is on disk",
     );
   }
   return selection;

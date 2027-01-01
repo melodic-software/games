@@ -271,14 +271,16 @@ test("an untouched module.json that lacks a field is named", () => {
   assert.equal(status, 1);
 });
 
-test("a lock file that should be staged too is named", () => {
+test("an untouched file that differs or is missing on disk is named", () => {
   const { root, stage, look } = plantCommit();
   put(root, "package-lock.json", { packages: {} });
   commit(root);
   put(root, "package-lock.json", { packages: { "node_modules/sail": {} } });
+  rmSync(join(root, `${kites}/browser/first.ts`));
   put(root, `${kites}/browser/second.ts`, "export const second = 2;\n");
   stage(`${kites}/browser/second.ts`);
-  assert.match(look().output, /^ {2}What Git holds\..*\n {4}package-lock\.json$/m);
+  const named = /^ {2}What Git holds\..*\n {4}(.+)$/m.exec(look().output)?.[1];
+  assert.deepEqual(named?.split(", ").sort(), [`${kites}/browser/first.ts`, "package-lock.json"]);
 });
 
 const contentOf = (path: string) =>
