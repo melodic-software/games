@@ -94,7 +94,7 @@ function drawEvidence({ evidence }: ReturnType<typeof readCallout>): HTMLDetails
     make(
       "details",
       { class: "evidence" },
-      make("summary", {}, label),
+      make("summary", { title: word("callout.evidenceHelp") }, label),
       words ? make("p", { class: "lines" }, words) : undefined,
       links.length === 0
         ? undefined

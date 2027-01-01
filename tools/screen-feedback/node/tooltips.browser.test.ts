@@ -15,7 +15,12 @@ const unexplained = (person: Person): Promise<string[]> =>
       .filter((one) => {
         const words = plain(one.textContent);
         const namesIt = plain(one.ariaLabel) !== "" && plain(one.ariaLabel) !== words;
-        return !(one.title || one.ariaDescription || namesIt);
+        const helpLine = one.closest(".settings-list") && root.querySelector(".settings-help");
+        if (helpLine) {
+          helpLine.textContent = "";
+          one.focus();
+        }
+        return !(one.title || one.ariaDescription || namesIt || helpLine?.textContent);
       })
       .map(
         (one) => `${one.localName}.${one.className}: ${plain(one.ariaLabel ?? one.textContent)}`,
@@ -28,6 +33,18 @@ test("every control of every window says what it does", inBrowser, async () => {
   const page = await open("/page");
   const person = await personAt(page);
   const { x, y } = await middle(page, "#save");
+  const callouts = [
+    {
+      selector: "h1",
+      text: "This is too small",
+      recommendation: {
+        verdict: "Make it larger",
+        evidence: [{ label: "Measurement", text: "24 px high", links: [] }],
+      },
+    },
+  ];
+  await ask({ word: "callouts", callouts });
+  await person.sees("Measurement");
   const windows: readonly (readonly [string, () => Promise<unknown>])[] = [
     ["empty", () => person.seesKey("Point")],
     [

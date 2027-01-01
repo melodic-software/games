@@ -139,6 +139,7 @@
   "callout.moreHelp": "Show the next one",
   "callout.seeAlso": "See also",
   "callout.sources": "Sources: {$count}",
+  "callout.evidenceHelp": "Show what the agent bases this on",
   "callout.noEvidence": "No evidence given",
   "callout.news": "The agent explains something. Callouts: {$count}",
   "picture.add": "Take a screenshot",

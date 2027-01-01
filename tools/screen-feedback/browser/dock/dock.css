@@ -198,4 +198,22 @@
   .place-key {
     display: none;
   }
+  .docked {
+    --writing-key: 40px;
+  }
+  .docked header .quiet,
+  .docked .send .cap {
+    min-height: 40px;
+  }
+  .docked .tools button,
+  .docked > footer .send .cap {
+    min-height: 44px;
+  }
+  .docked .tools :is(.tool-group, button:not(.others, .at-end)) {
+    flex: 1;
+    justify-content: center;
+  }
+  .docked .tools .tool-group {
+    flex: 1.7;
+  }
 }
