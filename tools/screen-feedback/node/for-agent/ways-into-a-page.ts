@@ -8,8 +8,8 @@ export const waysIntoPage = `How the tool gets into a page:
         // vite.config.js
         import { screenFeedbackForVite } from "./.shared-files/tools/tools/screen-feedback/node/vite-plugin.ts";
         export default { plugins: [screenFeedbackForVite()] };
-      It is in each page, also in those that are shown in frames, and they share one panel. A build
-      holds nothing of it. Another server in Node gives the answers of node/http-handler.ts to
+      What lies in a frame is a point in that frame; only "open" names the thing itself. A build holds
+      nothing of it. Another server in Node gives the answers of node/http-handler.ts to
       serveLocally(), and its pages load ${scriptOfTool} with the first script tag, only while
       developing. It works on this computer, over http: no other device reaches it.
       .shared-files/tools is a part of https://github.com/melodic-software/tools that shared-files.json
