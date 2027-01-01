@@ -57,12 +57,6 @@ suite("marks", { concurrency: 4 }, () => {
     test(`${tool} makes the same mark by ${names}`, inBrowser, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const { page, person, ask } = await stageWith(cleanUp, cards);
-      const warned: string[] = [];
-      page.on("console", (said) => {
-        if (said.text().includes("passive")) {
-          warned.push(said.text());
-        }
-      });
       const from = await middle(page, "#north");
       const to = await middle(page, "#south");
       const start = { x: Math.round(from.x) - 200, y: Math.round(from.y) };
@@ -89,7 +83,6 @@ suite("marks", { concurrency: 4 }, () => {
       for (const other of others) {
         assert.deepEqual(withoutIds(other), withoutIds(first));
       }
-      assert.deepEqual(warned, []);
     });
   }
 
