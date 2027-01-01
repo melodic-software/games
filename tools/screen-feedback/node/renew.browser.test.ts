@@ -139,7 +139,21 @@ test(
         new RegExp(`fails when it starts.*version before it.*${broken.match(/"(.+)"/)?.[1]}`),
       );
       const person = await personAt(page);
-      const read = (): Promise<string> => person.words(field).catch(() => "");
+      const read = async (): Promise<string> => {
+        const begun = Date.now();
+        try {
+          return await person.words(field);
+        } catch (error) {
+          const said = String(error).replaceAll("\n", " ").slice(0, 300);
+          const again = await person
+            .words(field)
+            .catch((why: unknown) => String(why).slice(0, 200));
+          process.stderr.write(
+            `SEEN missed after ${Date.now() - begun} ms: ${said}\nSEEN then the field has "${again}", wanted "${words}"\n`,
+          );
+          return "";
+        }
+      };
       assert.equal(await valueAtLast(read, words), words);
       await person.write(" more");
       words += " more";
