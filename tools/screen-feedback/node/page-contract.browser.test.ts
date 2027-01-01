@@ -13,7 +13,7 @@ import {
   tellTool,
 } from "./fixtures/canvas-game.ts";
 import { goodTag, serveHosted } from "./fixtures/hosted-site.ts";
-import { openLoop } from "./fixtures/loop.ts";
+import { type Loop, openLoop } from "./fixtures/loop.ts";
 import { kinds, newProfile, whyNot } from "./fixtures/ordinary-browsers.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { seePicture } from "./fixtures/picture.ts";
@@ -42,6 +42,17 @@ interface Seat {
 }
 const afterAll = { ballX: 200, speed: 4 };
 const keysOfParts = ["Values of the page", "Lists of the page"] as const;
+
+const readsFrom =
+  (ask: Loop["ask"]) =>
+  async (comment: string): Promise<Comment> => {
+    const isThere = async (): Promise<boolean> =>
+      (await ask({ word: "comments" })).comments.some(
+        (one: { readonly comment: string }) => one.comment === comment,
+      );
+    await valueAtLast(isThere, true);
+    return (await ask({ word: "comments", comment })).comment;
+  };
 
 async function commentOnBall({ page, person, read }: Seat): Promise<void> {
   await startGame(page);
@@ -103,8 +114,8 @@ test("an agent's own window passes all that a page hands over as text", inBrowse
   await using cleanUp = new AsyncDisposableStack();
   const { open, ask } = await openLoop(cleanUp);
   const page = await open("/page");
-  const read = async (comment: string) => (await ask({ word: "comments", comment })).comment;
-  assert.deepEqual(await useAll({ page, person: await personAt(page), read }), afterAll);
+  const seat = { page, person: await personAt(page), read: readsFrom(ask) };
+  assert.deepEqual(await useAll(seat), afterAll);
 });
 
 test(
@@ -145,9 +156,8 @@ for (const kind of kinds) {
       const page = await (await newProfile(kind, cleanUp)).newPage();
       const { url, ask } = await serveWithTool(cleanUp);
       await page.goto(`${url}page`);
-      const read = async (comment: string) =>
-        (await ask({ word: "comments", comment })).comment as Comment;
-      assert.deepEqual(await useAll({ page, person: await personAt(page), read }), afterAll);
+      const seat = { page, person: await personAt(page), read: readsFrom(ask) };
+      assert.deepEqual(await useAll(seat), afterAll);
     });
 
     test("a page that hands over nothing shows nothing of it", here, async () => {
