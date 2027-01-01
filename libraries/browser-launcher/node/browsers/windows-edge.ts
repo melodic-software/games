@@ -11,7 +11,7 @@ export function whyNotHere(): string | undefined {
   const { RUNNER_ENVIRONMENT: runner } = process.env;
   return process.platform === "win32" && runner === "github-hosted"
     ? undefined
-    : "Edge opens only on a Windows machine of GitHub: by itself it signs a new profile in with the Windows account of this computer. Here, use another browser.";
+    : "Edge opens only on a Windows machine of GitHub: by itself it signs a new profile in with the Windows account of this computer. The job Check Edge on GitHub tests pages in it. Here, use another browser.";
 }
 
 export async function open(cleanUp: AsyncDisposableStack): Promise<Browser> {
