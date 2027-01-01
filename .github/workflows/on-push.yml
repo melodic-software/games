@@ -56,15 +56,30 @@ jobs:
           cache: npm
       - name: Install packages
         run: npm ci --ignore-scripts
-      - name: Install the browser
-        run: npx playwright-core install --no-shell chromium
-      - name: Run the test of the dot without its style
+      - name: Install the browsers
+        run: npx playwright-core install --with-deps --no-shell chromium firefox webkit
+      - name: Run the tests of the system colors without their styles
+        if: ${{ !cancelled() }}
         working-directory: tools/screen-feedback
         run: |
-          node --test node/new-reply.browser.test.ts
-          sed -i '/forced-color-adjust: none;/,/0 0 0 2px Canvas;/d' browser/desk/desk.css
-          git diff --stat
-          if node --test --test-name-pattern="colors of the system" node/new-reply.browser.test.ts; then
-            echo "The test passes without the style: it proves nothing."
+          git checkout -q 9ef4c23524d3f3a71286cfbcaea2a2c39c230992 -- browser
+          if node --test --test-name-pattern="chosen row" node/forced-colors.browser.test.ts; then
+            echo "The test passes without the styles: it proves nothing."
             exit 1
           fi
+          git checkout -q HEAD -- browser
+          node --test node/forced-colors.browser.test.ts
+      - name: Reload early and late
+        if: ${{ !cancelled() }}
+        working-directory: tools/screen-feedback
+        run: |
+          cp node/ordinary-browsers.browser.test.ts node/late.browser.test.ts
+          sed 's/^      assert.equal(await valueAtLast(() => asksBeforeItCloses(page), false), false);$/      console.log("ASKS", kind, await asksBeforeItCloses(page));/' node/late.browser.test.ts > node/early.browser.test.ts
+          for which in early late; do
+            for round in $(seq 1 25); do
+              node --test --test-reporter=tap --test-name-pattern="a picture waits through" "node/$which.browser.test.ts" > out.txt || true
+              grep -oE "ASKS .*|not ok .*a picture waits.*" out.txt | sed "s/^/$which /" >> all.txt || true
+              echo "$which runs $(grep -cE '^ *ok .*a picture waits' out.txt)" >> all.txt
+            done
+          done
+          sort all.txt | uniq -c
