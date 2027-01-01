@@ -5,6 +5,7 @@ import {
   asString,
   createGhRunner,
   DiagnosticError,
+  type EtagCachePort,
   type ExecPort,
   type GhRunner,
   headerNumber,
@@ -114,6 +115,7 @@ export function createGhGitHubPort(options: {
   readonly exec?: ExecPort | undefined;
   readonly ghCommand?: string | undefined;
   readonly defaultTimeoutMs?: number | undefined;
+  readonly etagCache?: EtagCachePort | undefined;
 }): GitHubPort {
   const runner = createGhRunner(options);
 
