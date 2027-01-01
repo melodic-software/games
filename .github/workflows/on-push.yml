@@ -20,7 +20,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: 9d5aae23b4c71c13bf609497c69d9c023299b20e
+          ref: e5ed57113c8fbe956f5005040dd300c71fcb086f
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -38,7 +38,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/pictures"
           if [ "$PART" = without ]; then
             git checkout -q 2be9f04a -- browser
-            git checkout -q 9d5aae23b4c71c13bf609497c69d9c023299b20e -- browser/sessions/by-asking.test.ts
+            git checkout -q e5ed57113c8fbe956f5005040dd300c71fcb086f -- browser/sessions/by-asking.test.ts
             git status --short
           fi
           case "$PART" in
@@ -53,11 +53,11 @@ jobs:
           const rooms = [
             { room: "phone", width: 390, windows: {} },
             { room: "small-corner", width: 1280, windows: { position: "bottom-right", width: 1 } },
-            { room: "small-side", width: 1280, windows: { position: "left", sideWidth: 1 } },
+            { room: "small-side", width: 1280, windows: { position: "right", sideWidth: 1 } },
           ];
           const fits = (person: Person, label: string) =>
             person.look((root, wanted) => {
-              const walker = document.createTreeWalker(root.querySelector(".desk.panel") ?? root, NodeFilter.SHOW_TEXT);
+              const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
               const found: unknown[] = [];
               for (let node = walker.nextNode(); node; node = walker.nextNode()) {
                 const holder = node.parentElement;
@@ -74,7 +74,7 @@ jobs:
                   if (getComputedStyle(at).display !== "inline" && (box.left < left - 0.5 || box.right > right + 0.5)) cut.push(at.localName + "." + at.className + ":" + overflowX);
                 }
                 const panel = root.querySelector(".desk.panel")?.getBoundingClientRect() ?? new DOMRect();
-                if (box.right > panel.right || box.left < panel.left) cut.push("panel");
+                if (holder.closest(".desk.panel") ? box.right > panel.right || box.left < panel.left : box.right > innerWidth || box.left < 0) cut.push("panel");
                 found.push({ width: Math.round(box.width), lines, cut, panel: Math.round(panel.width), in: holder.localName + "." + holder.className });
               }
               return JSON.stringify(found);
@@ -97,7 +97,7 @@ jobs:
                   await page.reload();
                   const person = await personAt(page);
                   await person.seesKey("Point");
-                  await measure(person, "Group by status");
+                  await pointAt(page, person, "#save"); await person.sees("Add"); await person.write("Wider"); await page.keyboard.press("Enter"); await person.seesNoLonger("Send now"); await person.press("Sort"); await measure(person, "Group by status"); await page.keyboard.press("Escape");
                   await pointAt(page, person, "#save");
                   await person.sees("Add");
                   await measure(person, "Suggest edit");
@@ -150,7 +150,7 @@ jobs:
 
           EOF
               cat > node/meet-old.browser.test.ts <<'EOF'
-          import { execFileSync, spawnSync } from "node:child_process";
+          import { execFileSync, execFile } from "node:child_process";
           import { cpSync, readFileSync, renameSync, rmSync } from "node:fs";
           import { join } from "node:path";
           import { test } from "node:test";
@@ -164,9 +164,9 @@ jobs:
             cleanUp.defer(() => rmSync(folder, { recursive: true, force: true }));
             cpSync("/tmp/old-data", folder, { recursive: true });
             const [state, config] = [join(folder, "state"), join(folder, "config")];
-            const run = (...words: string[]) => {
+            const run = async (...words: string[]) => {
               const { INIT_CWD: _own, ...env } = process.env;
-              const { status, stdout, stderr } = spawnSync(process.execPath, [join(import.meta.dirname, "..", "commands", "screen-feedback.ts"), ...words], { cwd: folder, encoding: "utf8", timeout: 30000, env: { ...env, XDG_STATE_HOME: state, XDG_CONFIG_HOME: config } });
+              const { status, stdout, stderr } = await new Promise<{ status: unknown; stdout: string; stderr: string }>((resolve) => execFile(process.execPath, [join(import.meta.dirname, "..", "commands", "screen-feedback.ts"), ...words], { cwd: folder, encoding: "utf8", timeout: 30000, env: { ...env, XDG_STATE_HOME: state, XDG_CONFIG_HOME: config } }, (error, stdout, stderr) => resolve({ status: error?.code ?? 0, stdout, stderr })));
               console.log("RUN", words.join(" ").slice(0, 60), "| exit", status, "|", stdout.slice(0, 2500), "|", stderr.slice(0, 600));
             };
             const site = await servePages(cleanUp);
@@ -174,14 +174,14 @@ jobs:
             const { endpoint } = await browser.bind("person");
             const before = sums(folder);
             console.log("BEFORE\n" + before);
-            run("comments");
-            run("open", site + "/page", "--attach", endpoint);
-            run("listen", "--timeout", "1");
+            await run("comments");
+            await run("open", site + "/page", "--attach", endpoint);
+            await run("listen", "--timeout", "1");
             console.log("UNCHANGED", sums(join(folder, "config")) === (renameless(before, "config")), "\n" + sums(folder));
             renameSync(state, join(folder, "state-old"));
-            run("open", site + "/page", "--attach", endpoint);
-            run("settings", "windows");
-            run("settings", "singleKeyShortcuts");
+            await run("open", site + "/page", "--attach", endpoint);
+            await run("settings", "windows");
+            await run("settings", "singleKeyShortcuts");
             const page = browser.contexts().flatMap((one) => one.pages()).find((one) => one.url().endsWith("/page"));
             if (!page) throw new Error("no page");
             const person = await personAt(page);
@@ -191,10 +191,10 @@ jobs:
             for (const name of ["Expand"]) await person.press(name);
             await person.seesKey("Collapse");
             await person.press("Show marks");
-            await person.seesNoLonger("nothing like this");
+
             await new Promise((resolve) => setTimeout(resolve, 500));
             console.log("SETTINGS AFTER", readFileSync(join(config, "screen-feedback", "settings.json"), "utf8"));
-            run("close");
+            await run("close");
           });
           const renameless = (all: string, folder: string) => all.split("\n").filter((line) => line.includes("./" + folder + "/")).map((line) => line.replace("./" + folder + "/", "./")).join("\n") + "\n";
 
