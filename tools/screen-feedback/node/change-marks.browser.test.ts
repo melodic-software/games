@@ -166,7 +166,7 @@ suite("change marks", { concurrency: 3 }, () => {
         await use("Undo");
         await person.sees("An ellipse on");
         assert.equal(await person.words("Comment"), "Too wide");
-        await use("Add");
+        await use("Add\n");
         await person.seesNoLonger("Send now");
 
         await use("1");

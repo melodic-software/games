@@ -90,6 +90,28 @@
   pointer-events: auto;
   cursor: pointer;
 }
+.has-news {
+  position: relative;
+}
+.has-news::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--go);
+  box-shadow: 0 0 0 2px var(--paint);
+}
+.quiet.has-news::before {
+  top: 2px;
+  right: 2px;
+}
+.thread > .has-news::before {
+  top: calc(100% + 6px);
+  right: calc(50% - 4.5px);
+}
 .marking .pin {
   touch-action: none;
 }

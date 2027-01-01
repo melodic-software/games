@@ -1,6 +1,7 @@
 import type { Neighbors } from "../../core/comment-list.ts";
 import { hasMark } from "../../core/compose.ts";
 import { threadIdOf } from "../../core/log.ts";
+import { timeOfLastReply } from "../../core/new-reply.ts";
 import { quietKey } from "../keys.ts";
 import type { CalloutsOnPage, Desk, View } from "../slice.ts";
 import { word } from "../strings.ts";
@@ -52,25 +53,42 @@ function keysBetween(
   };
 }
 
+function tellSeen({ drafts, session }: Desk<"tellSeen">, { comments, seen }: View): void {
+  const { item } = drafts.now() ?? {};
+  const known = item && comments.get(threadIdOf(item));
+  const time = known ? timeOfLastReply(known) : "";
+  if (known && document.visibilityState === "visible" && time > (seen[known.comment.id] ?? "")) {
+    session.tellSeen(known.comment.id, time).catch(() => undefined);
+  }
+}
+
 export function openConversation(
-  desk: Desk<"useTool" | "withdraw" | "goTo" | "hide">,
+  desk: Desk<"useTool" | "withdraw" | "goTo" | "hide" | "tellSeen">,
   { home, panel, nodeOfCallout, keepPlacement, neighborsOf }: Around,
 ) {
   const between = keysBetween(desk, neighborsOf);
   const editor = openEditor(desk, { panel, nodeOfCallout });
   const { node, handle, place: standAtMark } = editor;
   const own = ownWindow({ name: "conversation", node, handle, home, keepPlacement, standAtMark });
+  let shown: View | undefined;
+  const seeAgain = (): void => shown && tellSeen(desk, shown);
   editor.windowKeys.append(...between.keys, own.pullOut, ...own.keys);
   return {
     ...editor,
     isInPanel: own.isInPanel,
-    enter: own.enter,
+    enter(): void {
+      own.enter();
+      document.addEventListener("visibilitychange", seeAgain);
+    },
     show(view: View): void {
+      shown = view;
       own.show(view);
       between.show(view);
       editor.show(view);
+      seeAgain();
     },
     stop(): void {
+      document.removeEventListener("visibilitychange", seeAgain);
       editor.stop();
       own.stop();
     },
