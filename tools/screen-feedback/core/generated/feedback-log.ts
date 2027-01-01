@@ -818,7 +818,7 @@ export interface FeedbackRequest {
    */
   purpose?: string;
   /**
-   * The tools that the person sees first, in this order: point, rectangle, ellipse, arrow, pen. The first one starts when a question asks for a mark. The others stay one press away. A name that no tool on the page has counts as left out. Left out: all, in their usual order.
+   * The tools that the person sees first, in this order: point, rectangle, ellipse, arrow, pen. The first one starts when a question asks for a mark. The others stay one press away. Left out: all, in their usual order.
    *
    * @minItems 1
    */

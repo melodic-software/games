@@ -9,9 +9,10 @@ import { WrongRequest } from "../../responses.ts";
 import { RequestNotReadable, readRequest } from "./read-request.ts";
 import { wordsForPatterns } from "./schema-mistakes.ts";
 
+const offered = { tools: ["point", "ellipse"] };
 function refusalOf(json: string): RequestNotReadable {
   try {
-    readRequest(json);
+    readRequest(json, offered);
   } catch (error) {
     assert.ok(error instanceof WrongRequest && error instanceof RequestNotReadable);
     return error;
@@ -30,7 +31,7 @@ const kinds = "single-select, multi-select, number, text, mark";
 
 test("the examples are read as they are written", () => {
   for (const example of Object.values(examples)) {
-    assert.deepEqual(readRequest(JSON.stringify(example)), example);
+    assert.deepEqual(readRequest(JSON.stringify(example), offered), example);
   }
 });
 
@@ -54,7 +55,10 @@ test("what the schema cannot see is only looked for when the schema is satisfied
 test("what the page hands over is known to the reader", () => {
   const json = JSON.stringify(changedRequest("guide", { "steps[0].tunes": ["sound"] }));
   assert.deepEqual(placesIn(refusalOf(json)), ["steps[0].tunes[0]"]);
-  assert.equal(readRequest(json, { sound: { kind: "switch" } }).id, "first-visit-1");
+  assert.equal(
+    readRequest(json, { ...offered, values: { sound: { kind: "switch" } } }).id,
+    "first-visit-1",
+  );
 });
 
 test("another text than JSON is refused in one line", () => {

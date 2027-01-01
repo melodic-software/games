@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -14,6 +14,10 @@ const exampleOfRequest = join(
   import.meta.dirname,
   "../schemas/examples/feedback-request.approve.example.json",
 );
+const requestWithPencil = JSON.stringify({
+  ...JSON.parse(readFileSync(exampleOfRequest, "utf8")),
+  tools: ["point", "pencil"],
+});
 type More = Readonly<Record<string, string>>;
 const commandMilliseconds = 15_000;
 
@@ -59,6 +63,11 @@ test("a wrong request says what is right, before anything starts", () => {
     [["withdraw"], /Say which request/],
     [["withdraw", "c1 c2"], /called by its id/],
     [["request"], /feedback-request\.choose/],
+    [
+      ["request", "-"],
+      /tools\[1\]: There is no tool "pencil"\. Allowed: point, rectangle, ellipse, arrow, pen\./,
+      requestWithPencil,
+    ],
     [["request", "-"], /Nothing was shown.*title: It is missing.*steps: It is missing/s, "{}"],
   ];
   for (const [words, says, input] of wrong) {

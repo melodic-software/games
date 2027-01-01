@@ -80,6 +80,15 @@ for (const kind of kinds) {
           reported.join("\n"),
           /send: It is not one of the names here\. Allowed: together, at-once/,
         );
+
+        beside["/visit.json"] = visit("Join a table", { tools: ["pencil"] });
+        await page.reload();
+        await (await personAtTool(page)).seesKey("Point");
+        await valueAtLast(async () => reported.length, 2);
+        assert.match(
+          reported.at(-1) ?? "",
+          /tools\[0\]: There is no tool "pencil"\. Allowed: point, rectangle, ellipse, arrow, pen\./,
+        );
       },
     );
   });

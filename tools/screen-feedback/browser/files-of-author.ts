@@ -2,6 +2,7 @@ import { readCallouts } from "#node/slices/callouts/read-callouts.ts";
 import { readRequest } from "#node/slices/request/read-request.ts";
 
 import type { NewCallout } from "../core/callout.ts";
+import type { Offered } from "../core/check-request.ts";
 import { selectorsIn } from "../core/selectors.ts";
 import type { FromAuthor } from "./from-author.ts";
 
@@ -29,12 +30,15 @@ const calloutsIn = (json: string): NewCallout[] =>
     return { ...said, selectors: selectorsIn(place) };
   });
 
-export async function readFiles({ request, callouts }: FilesOfAuthor): Promise<FromAuthor> {
+export async function readFiles(
+  { request, callouts }: FilesOfAuthor,
+  offered: Offered,
+): Promise<FromAuthor> {
   const [asked, explained] = await Promise.all(
     [request, callouts].map((path) => (path === undefined ? undefined : textAt(path))),
   );
   return {
-    ...(asked !== undefined && { request: readRequest(asked) }),
+    ...(asked !== undefined && { request: readRequest(asked, offered) }),
     ...(explained !== undefined && { callouts: calloutsIn(explained) }),
   };
 }
