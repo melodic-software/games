@@ -138,6 +138,10 @@ interface Reason {
 }
 const hasTwoLines = ([title]: readonly Item[]): boolean =>
   title !== undefined && title.box.bottom - title.box.top > 2 * (title.size ?? 0);
+const areOnOneLine = (items: readonly Item[]): boolean => {
+  const lines = items.flatMap(({ line }) => line ?? []);
+  return lines.length > 1 && Math.max(...lines) - Math.min(...lines) <= 0.5;
+};
 const reasons: readonly Reason[] = [
   {
     row: /^request > request-head;/,
@@ -145,6 +149,13 @@ const reasons: readonly Reason[] = [
     most: 99,
     why: "The step and the check stand beside the middle of both lines of the title.",
     isFor: hasTwoLines,
+  },
+  {
+    row: /^request > request-head;/,
+    kinds: /^SEEN MIDDLE/,
+    most: 2.1,
+    why: "The step has smaller letters and stands on the line of the title.",
+    isFor: areOnOneLine,
   },
   {
     row: /./,

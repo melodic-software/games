@@ -330,16 +330,18 @@ const drawnIn = (one: Element): Drawn[] => {
     ...[...one.children].filter(isSeen).flatMap(drawnIn),
   ];
   const whole = around(all.map((drawn) => drawn.box));
-  return whole && one.matches(".thread-row, .theme") ? [{ name: nameOf(one), box: whole }] : all;
+  return whole && one.matches(".thread-row, .theme-card, .file, .callout-head, header")
+    ? [{ name: nameOf(one), box: whole }]
+    : all;
 };
 const startsOf = (one: HTMLElement): string[] => {
-  const _frame = one.getBoundingClientRect();
+  const frame = one.getBoundingClientRect();
   const isSeenThere = ({ box }: Drawn): boolean => {
     const front = (one.getRootNode() as ShadowRoot).elementFromPoint(
       (box.left + box.right) / 2,
       (box.top + box.bottom) / 2,
     );
-    return front !== null && one.contains(front);
+    return front !== null && one.contains(front) && box.left - frame.left > 2;
   };
   const lines: Drawn[][] = [];
   for (const drawn of [...one.children].filter(isSeen).flatMap(drawnIn).filter(isSeenThere)) {
