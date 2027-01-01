@@ -1,0 +1,13 @@
+{
+  "$schema": "../repository-checks/schemas/module.schema.json",
+  "summary": "Check that pressing in a blind rhythm scores far below skilled play",
+  "useWhen": [
+    "A game or another simulation should reward looking and timing, not a fixed rhythm",
+    "A change of the rules may have made holding, tapping or doing nothing the best strategy"
+  ],
+  "pieces": {
+    "typescript": {
+      "test": ["node", "--test"]
+    }
+  }
+}
