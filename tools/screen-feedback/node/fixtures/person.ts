@@ -240,6 +240,7 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
             .join(" / "),
           size: `${innerWidth} x ${innerHeight}`,
           animations: root.getAnimations().length,
+          trace: (Reflect.get(root, "trace") as string[] | undefined)?.slice(-24),
         }),
         undefined,
       );
@@ -253,6 +254,15 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
     }
   }
 
+  await call(`function () {
+    const begun = performance.now();
+    this.trace = [];
+    const note = (words) => this.trace.push(Math.round(performance.now() - begun) + " " + words);
+    const nameOf = (one) => one?.ariaLabel || one?.textContent?.slice(0, 20) || one?.localName;
+    for (const kind of ["pointerdown", "click"])
+      this.addEventListener(kind, (event) => note(kind + " " + nameOf(event.target.closest("button") ?? event.target) + " at " + event.clientX + "," + event.clientY), true);
+    new MutationObserver((all) => all.forEach(({ target }) => note("folded " + target.hasAttribute("data-folded")))).observe(this, { subtree: true, attributeFilter: ["data-folded"] });
+  }`);
   const person: Person = {
     look: async <Result>(find: (root: ShadowRoot) => Result) =>
       (await call(`function () { return (${find.toString()})(this); }`)) as Result,

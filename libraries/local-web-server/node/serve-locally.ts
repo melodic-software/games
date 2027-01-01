@@ -29,6 +29,23 @@ export async function serveLocally({
     response.once("close", () => open.delete(response));
     void sendAnswer(given, request, response);
   });
+  const begun = performance.now();
+  const seen: string[] = [];
+  Reflect.set(globalThis, "seenByServer", seen);
+  const note = (words: string): unknown =>
+    seen.push(`${Math.round(performance.now() - begun)} ${words}`);
+  server.on("connection", (socket) => {
+    const from = socket.remotePort;
+    note(`joined ${from}`);
+    socket.once("data", (data) => note(`first bytes ${from} ${data.length}`));
+    socket.once("close", () => note(`left ${from}`));
+  });
+  server.on("request", ({ url, socket }, response) => {
+    const from = socket.remotePort;
+    note(`asked ${from} ${url}`);
+    response.once("close", () => note(`answered ${from} ${url} ${response.writableFinished}`));
+  });
+  server.on("clientError", (error) => note(`error ${error.message}`));
   const sockets = new Set<Duplex>();
   server.on("upgrade", (request, socket, head) => {
     sockets.add(socket);

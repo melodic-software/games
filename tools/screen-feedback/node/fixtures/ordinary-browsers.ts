@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { after } from "node:test";
 
 import { browserNamed, findNewestChromium } from "@melodic-software/browser-launcher";
@@ -69,6 +69,23 @@ export async function newProfile(
         return await goto.apply(page, given);
       } catch (error) {
         process.stderr.write(`SEEN goto ${String(given[0])}: ${seen.join(" | ")}\n`);
+        const byServer = Reflect.get(globalThis, "seenByServer") as string[] | undefined;
+        const direct = await fetch(String(given[0]), { signal: AbortSignal.timeout(3000) }).then(
+          ({ status }) => String(status),
+          String,
+        );
+        process.stderr.write(
+          `SEEN server: ${byServer?.slice(0, 20).join(" | ")} ... ${byServer?.slice(-20).join(" | ")}\n`,
+        );
+        process.stderr.write(`SEEN direct: ${direct}\n`);
+        const sockets = readFileSync("/proc/net/tcp", "utf8");
+        const port = Number(new URL(String(given[0])).port)
+          .toString(16)
+          .toUpperCase();
+        const own = sockets.split("\n").filter((line) => line.includes(`:${port} `));
+        process.stderr.write(
+          `SEEN sockets: ${own.join(" ; ").replace(/\s+/g, " ").slice(0, 1200)}\n`,
+        );
         throw error;
       }
     };
