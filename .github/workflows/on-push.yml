@@ -52,7 +52,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v7
         with:
-          ref: ${{ matrix.state == 'main' && '8cca9662' || 'a2a2e386f18f3d809cca2bffd382c009c03f8969' }}
+          ref: ${{ matrix.state == 'main' && '8cca9662737ea2bb6359540b8c2dc522ab97a501' || 'a2a2e386f18f3d809cca2bffd382c009c03f8969' }}
           fetch-depth: 0
           persist-credentials: false
       - name: Set up Node
@@ -69,13 +69,13 @@ jobs:
         run: |
           sed -i 's|  const picture = pictures\[0\]?.file ?? "";|  const picture = pictures[0]?.file ?? ""; if (picture === "") throw new Error("HIDDEN " + JSON.stringify(errors));|; s|^    const picture = pictures\[0\]?.file ?? "";|    const picture = pictures[0]?.file ?? ""; if (picture === "") throw new Error("HIDDEN " + JSON.stringify(errors));|' node/clean-up.test.ts
           grep -c HIDDEN node/clean-up.test.ts
-          for load in 0 8; do
+          for load in 0; do
             pids=""
             for n in $(seq 1 $load); do (while :; do :; done) & pids="$pids $!"; done
             bad=0
-            for n in $(seq 1 40); do
+            for n in $(seq 1 200); do
               timeout 100 node --test --test-name-pattern "two captures that share" node/clean-up.test.ts > out.txt 2>&1 || { bad=$((bad+1)); grep -m1 "HIDDEN" out.txt | sed 's/^/SAID /' || tail -5 out.txt; }
             done
             [ -z "$pids" ] || kill $pids
-            echo "TIME load $load: $bad of 40 failed"
+            echo "TIME load $load: $bad of 200 failed"
           done
