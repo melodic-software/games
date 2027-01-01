@@ -14,7 +14,13 @@ import { groupsOfParts } from "./fixtures/private-parts.ts";
 import { handOverPicture } from "./fixtures/sample-adapter.ts";
 import type { SmallService } from "./fixtures/small-service.ts";
 import { lastValue, valueAtLast } from "./fixtures/value-at-last.ts";
-import { cursorOn, dropPlan, pointAt, pointOn } from "./fixtures/work-on-page.ts";
+import {
+  asksBeforeItCloses,
+  cursorOn,
+  dropPlan,
+  pointAt,
+  pointOn,
+} from "./fixtures/work-on-page.ts";
 import { testThemes } from "./themes-in-each-browser.ts";
 
 const toolStands = (page: Page): Promise<unknown> =>
@@ -561,6 +567,7 @@ for (const kind of kinds) {
         person.look((root) => root.querySelectorAll(".desk .writing-drop").length);
       assert.equal(await valueAtLast(pictures, 1), 1);
       await person.seesNoLonger("Saving file");
+      assert.equal(await valueAtLast(() => asksBeforeItCloses(page), false), false);
       await page.reload();
       await toolStands(page);
       await profile.route("**/v1/intake", (route) => route.abort());
