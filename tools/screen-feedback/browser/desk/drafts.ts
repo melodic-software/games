@@ -58,6 +58,8 @@ const targetsOf = (item: Comment | Reply): readonly Target[] =>
 
 const isUnmarked = (item: Comment | Reply): boolean =>
   item.motivation === "commenting" && !hasMark(item);
+const isReply = (item: Comment | Reply | undefined): item is Reply =>
+  item?.motivation === "replying";
 
 type Drawn = Mark["target"] & { readonly state: Snapshot };
 interface Step {
@@ -94,6 +96,9 @@ export function openDrafts(given: Given): OwnDrafts {
   const deletions = new Map<string, Promise<void>>();
   const wishesToSend = new Set<() => readonly string[]>();
   let steps: readonly Step[] = [];
+  let undone: readonly Step[] = [];
+  const filesOfUndone = new Map<string, UnstoredFile>();
+  let lastTurned: string | undefined;
   let timesBegun = 0;
 
   const isWanted = (item: Comment | Reply): boolean =>
@@ -152,8 +157,12 @@ export function openDrafts(given: Given): OwnDrafts {
       ...(draft ? [draft.item] : []),
     ];
     const named = new Set(items.flatMap(filesOf));
-    for (const id of [...unstored.keys()].filter((one) => !named.has(one))) {
+    const mayComeAgain = new Set(undone.flatMap(({ after }) => (after ? filesOf(after) : [])));
+    for (const [id, file] of [...unstored].filter(([one]) => !named.has(one))) {
       unstored.delete(id);
+      if (mayComeAgain.has(id)) {
+        filesOfUndone.set(id, file);
+      }
     }
   }
 
@@ -415,15 +424,27 @@ export function openDrafts(given: Given): OwnDrafts {
     const item = after ?? before;
     if (item) {
       steps = [...steps, { item, before, after, sentThen: contentOf(sent(item)) }];
+      undone = [];
+      filesOfUndone.clear();
     }
   }
   const current = (id: string): Comment | Reply | undefined =>
     draft?.item.id === id ? draft.item : (unsaved.get(id) ?? kept(id));
+  const sinceSent = (all: readonly Step[]): readonly Step[] =>
+    all.filter(({ item, sentThen }) => contentOf(sent(item)) === sentThen);
+  const isFreeForOthers = (): boolean => !draft || isUnmarked(draft.item);
   function lastStep(): Step | undefined {
-    steps = steps.filter(({ item, sentThen }) => contentOf(sent(item)) === sentThen);
+    steps = sinceSent(steps);
     const open = steps.filter(({ item: { id } }) => deleted.has(id) || current(id) !== undefined);
     const own = open.findLast(({ item }) => item.id === draft?.item.id);
-    return own ?? (!draft || isUnmarked(draft.item) ? open.at(-1) : undefined);
+    return own ?? (isFreeForOthers() ? open.at(-1) : undefined);
+  }
+  function lastUndone(): Step | undefined {
+    undone = sinceSent(undone);
+    const last = undone.at(-1);
+    const isThere = last && (current(last.item.id) ?? (last.after && deleted.has(last.item.id)));
+    const isMeant = isFreeForOthers() || [last?.item.id, lastTurned].includes(draft?.item.id ?? "");
+    return isThere && isMeant ? last : undefined;
   }
   const markedDraft = (): Comment | undefined =>
     draft?.item.motivation === "commenting" && hasMark(draft.item) ? draft.item : undefined;
@@ -480,16 +501,29 @@ export function openDrafts(given: Given): OwnDrafts {
       void leave(last);
     }
   }
-  async function bringBackDeleted({ item: { id }, before }: Step): Promise<void> {
-    if (before) {
-      await deletions.get(id)?.catch(() => undefined);
-      const stored = contentOf(sent(before));
-      if (stored === undefined) {
-        storedAs.delete(id);
-      } else {
-        storedAs.set(id, stored);
-      }
-      begin(shownAt(before));
+  async function bringBackDeleted(item: Comment | Reply): Promise<void> {
+    const { id } = item;
+    await deletions.get(id)?.catch(() => undefined);
+    const stored = contentOf(sent(item));
+    if (stored === undefined) {
+      storedAs.delete(id);
+    } else {
+      storedAs.set(id, stored);
+    }
+    begin(shownAt(item));
+  }
+  async function turn(
+    id: string,
+    from: Comment | Reply | undefined,
+    to: Comment | Reply | undefined,
+  ): Promise<void> {
+    lastTurned = id;
+    const now = current(id);
+    if (deleted.has(id) || !now) {
+      await (to && bringBackDeleted(to));
+    } else if (now.motivation === "commenting" && !isReply(from) && !isReply(to)) {
+      begin({ item: now });
+      setMarks(withSameLeftOut(withoutStep(now, { before: to, after: from }), now));
     }
   }
   const isAttaching = (): boolean =>
@@ -535,9 +569,12 @@ export function openDrafts(given: Given): OwnDrafts {
     if (draft) {
       const { item } = draft;
       noteStep(item);
-      deleted.add(item.id);
-      void close();
+      deleteDraft(item);
     }
+  }
+  function deleteDraft({ id }: Comment | Reply): void {
+    deleted.add(id);
+    void close();
   }
   function handOver(): LeftBehind {
     const toSend = [...wishesToSend].flatMap((ids) => ids());
@@ -619,14 +656,35 @@ export function openDrafts(given: Given): OwnDrafts {
         return;
       }
       steps = steps.filter((one) => one !== step);
-      const { item, before, after } = step;
-      const { id } = item;
+      undone = [...undone, step];
+      await turn(step.item.id, step.after, step.before);
+    },
+    canRedo: () => lastUndone() !== undefined,
+    async redo() {
+      const step = lastUndone();
+      if (!step) {
+        return;
+      }
+      const { after } = step;
+      const { id } = step.item;
+      undone = undone.filter((one) => one !== step);
       const now = current(id);
-      if (deleted.has(id) || !now) {
-        await bringBackDeleted(step);
-      } else if (now.motivation === "commenting" && before?.motivation !== "replying") {
+      if (after) {
+        steps = [...steps, step];
+        for (const file of filesOf(after)) {
+          const content = filesOfUndone.get(file);
+          if (content) {
+            unstored.set(file, content);
+            filesOfUndone.delete(file);
+          }
+        }
+        await turn(id, step.before, after);
+        save();
+      } else if (now) {
+        lastTurned = id;
+        steps = [...steps, { ...step, before: now }];
         begin({ item: now });
-        setMarks(withSameLeftOut(withoutStep(now, { before, after }), now));
+        deleteDraft(now);
       }
     },
     clearMarks() {

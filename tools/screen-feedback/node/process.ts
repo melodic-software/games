@@ -138,12 +138,14 @@ const whyEnded = {
 function handlerOf({ agent, settings, window, urlNow, ended, pathOf }: Parts): Handle {
   const now = async () => {
     const read = await agent.read();
-    return { ...read, tell: forAgent(read, pathOf) };
+    const { unsentCount, unsentSince } = read;
+    const notSent = { unsentCount, ...(unsentSince !== undefined && { unsentSince }) };
+    return { ...read, notSent, tell: forAgent(read, pathOf) };
   };
 
   async function open(url: string, attach?: string): Promise<Response> {
     agent.opens();
-    const { unsentCount, isEditorOpen, tell } = await now();
+    const { unsentCount, notSent, isEditorOpen, tell } = await now();
     const shown = window.url();
     if (attach !== undefined && !window.canAttach(attach)) {
       return refusal(
@@ -161,7 +163,7 @@ function handlerOf({ agent, settings, window, urlNow, ended, pathOf }: Parts): H
     const note = wasOpen && { note: hints.openAlready };
     const page = withoutSecrets(url);
     const unfinished = tell.unfinished();
-    return done({ page, browser, unsentCount, unfinished, ...note, ...toolNow() }, ...nextOf(tell));
+    return done({ page, browser, ...notSent, unfinished, ...note, ...toolNow() }, ...nextOf(tell));
   }
   const toolNow = () => ({
     ...(window.problemOfTool() && { problem: window.problemOfTool() }),
@@ -179,15 +181,15 @@ function handlerOf({ agent, settings, window, urlNow, ended, pathOf }: Parts): H
       const note = `${ended.signal.reason} ${hints.ended}`;
       return done({ ended: true, note });
     }
-    const { tell } = await now();
+    const { notSent, tell } = await now();
     if (heard.type === "stopped") {
       const unfinished = tell.unfinished();
-      return done({ waiting: true, unfinished, ...toolNow() }, ...nextOf(tell));
+      return done({ waiting: true, ...notSent, unfinished, ...toolNow() }, ...nextOf(tell));
     }
     const batches = tell.batches(heard.batches);
     return {
       ...done(
-        { batches, unfinished: tell.unfinished(), note: hints.texts, ...toolNow() },
+        { batches, ...notSent, unfinished: tell.unfinished(), note: hints.texts, ...toolNow() },
         "ack",
         heard.batches[0].id,
       ),
@@ -303,12 +305,12 @@ function handlerOf({ agent, settings, window, urlNow, ended, pathOf }: Parts): H
   }
 
   async function comments(key: string | undefined): Promise<Response> {
-    const { unsentCount, isEditorOpen, tell } = await now();
+    const { notSent, isEditorOpen, tell } = await now();
     if (key === undefined) {
       const page = urlNow();
       return done({
         page: page === undefined ? null : withoutSecrets(page),
-        unsentCount,
+        ...notSent,
         isEditorOpen,
         comments: tell.comments(),
         note: page === undefined ? `${hints.noPage} ${hints.texts}` : hints.texts,

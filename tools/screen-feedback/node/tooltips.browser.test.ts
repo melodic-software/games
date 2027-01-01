@@ -45,6 +45,10 @@ test("every control of every window says what it does", inBrowser, async () => {
   ];
   await ask({ word: "callouts", callouts });
   await person.sees("Measurement");
+  const openMenu = async (key: string): Promise<void> => {
+    await page.keyboard.press("Escape");
+    await person.press(key);
+  };
   const windows: readonly (readonly [string, () => Promise<unknown>])[] = [
     ["empty", () => person.seesKey("Point")],
     [
@@ -67,9 +71,25 @@ test("every control of every window says what it does", inBrowser, async () => {
         await person.sees("How wide?");
       },
     ],
-    ["the filter New", () => person.press("New 1")],
+    ["the other shapes", () => person.press("Other shapes")],
+    ["the places", () => openMenu("Place")],
+    ["the orders", () => openMenu("Sort")],
+    [
+      "the filter New",
+      async () => {
+        await page.keyboard.press("Escape");
+        await person.press("New 1");
+      },
+    ],
     ["the conversation", () => person.press("1")],
-    ["the conversation in a window", () => person.press("Conversation in a window of its own")],
+    ["the pictures", () => person.press("Take a screenshot")],
+    [
+      "the conversation in a window",
+      async () => {
+        await page.keyboard.press("Escape");
+        await person.press("Conversation in a window of its own");
+      },
+    ],
     [
       "the settings",
       async () => {

@@ -7,18 +7,19 @@ import { Refused } from "#core/refused.ts";
 import { hasLostItsComment, whyNotSent } from "#core/sendable.ts";
 import { textOf, withText } from "#core/text.ts";
 
-import { cap } from "../../keys.ts";
+import { cap, quietKey } from "../../keys.ts";
 import type { PanelSlice, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
 import { urlHere } from "../../surface/describe.ts";
 
 type Item = Comment | Reply;
 
-export const send: PanelSlice = ({ drafts, explain, focusPanel }) => {
+export const send: PanelSlice = ({ drafts, explain, focusPanel, openThread }) => {
   let waiting: readonly { readonly item: Item; readonly reason: ReturnType<typeof whyNotSent> }[] =
     [];
   let pages: View["numberedComments"] = [];
   let lost: Item | undefined;
+  let toSend: readonly string[] = [];
   const count = countBadge();
   const told = make("p", { class: "told", role: "status" });
   const key = cap(
@@ -27,8 +28,15 @@ export const send: PanelSlice = ({ drafts, explain, focusPanel }) => {
     "small",
     "go",
   );
-  const roomForCount = make("span", { class: "room-for-count" }, count.node);
-  const row = make("div", { class: "send" }, told, roomForCount, key);
+  const openNext = quietKey({ words: "", name: "", class: "open-not-sent" }, () => {
+    const { item } = drafts.now() ?? {};
+    const next = toSend[toSend.indexOf(item ? threadIdOf(item) : "") + 1] ?? toSend[0];
+    if (next !== undefined) {
+      openThread(next);
+    }
+  });
+  openNext.append(count.node);
+  const row = make("div", { class: "send" }, told, openNext, key);
   const about = make("p", { class: "told", id: "lost-about" });
   const failed = make("p", { class: "told", role: "status" });
   const wayOut = make(
@@ -118,8 +126,13 @@ export const send: PanelSlice = ({ drafts, explain, focusPanel }) => {
       show() {
         const isToSend = ({ reason }: (typeof waiting)[number]): boolean =>
           reason === undefined || reason === "too-long";
-        const { length } = waiting.filter(isToSend);
+        const all = waiting.filter(isToSend);
+        const { length } = all;
+        toSend = [...new Set(all.map(({ item }) => threadIdOf(item)))];
         count.show(length);
+        openNext.ariaLabel = word("delivery.unsent", { count: length });
+        openNext.title = openNext.ariaLabel;
+        openNext.disabled = length === 0;
         key.disabled = length === 0;
       },
     },

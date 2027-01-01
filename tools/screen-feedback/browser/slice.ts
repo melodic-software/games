@@ -61,6 +61,8 @@ export interface Drafts {
   hasUnsent(): boolean;
   canUndo(): boolean;
   undo(): Promise<void>;
+  canRedo(): boolean;
+  redo(): Promise<void>;
   clearMarks(): void;
   deleteUnsent(): void;
   write(words: string): void;

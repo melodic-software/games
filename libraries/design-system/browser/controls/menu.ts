@@ -4,6 +4,8 @@ import { placeBesideKey } from "../placement/place-beside.ts";
 
 export interface MenuRow {
   readonly words: string;
+  /** What the row does, for its tooltip. */
+  readonly help?: string;
   readonly note?: string;
   readonly isOn?: boolean;
   readonly choose: () => void;
@@ -49,12 +51,13 @@ export function openMenu(
       close();
     }
   };
-  const keys = rows.map(({ words, note, isOn, choose }) => {
+  const keys = rows.map(({ words, help, note, isOn, choose }) => {
     const key = make(
       "button",
       {
         type: "button",
         class: "menu-row",
+        title: help,
         role: isOn === undefined ? "menuitem" : "menuitemcheckbox",
         onclick: ({ detail }: MouseEvent) => {
           const isFromKeyboard = detail === 0;

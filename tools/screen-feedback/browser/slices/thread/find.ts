@@ -58,6 +58,7 @@ export function openFind({ changed, filter, markAllSeen }: Around) {
       word("find.sort"),
       orders.map((order) => ({
         words: word(`find.${order}`),
+        help: word(`find.${order}Help`),
         ...(order === sorting && { note: word("find.isUsed") }),
         choose() {
           sorting = order;

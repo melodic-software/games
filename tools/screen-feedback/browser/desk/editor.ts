@@ -50,10 +50,12 @@ export function openEditor(
       }
     },
   );
-  const undo = quietKey(
-    { words: "", icon: "undo", name: word("marks.undo") },
-    () => void drafts.undo(),
-  );
+  const keyTo = (act: "undo" | "redo"): HTMLButtonElement =>
+    quietKey(
+      { words: "", icon: act, name: word(`marks.${act}`), help: word(`${act}.help`) },
+      () => void drafts[act](),
+    );
+  const [undo, redo] = [keyTo("undo"), keyTo("redo")];
   const clear = quietKey({ words: "", icon: eraser, name: word("marks.clear") }, () => {
     drafts.clearMarks();
     if (!drafts.now()) {
@@ -67,7 +69,7 @@ export function openEditor(
       desk.focusPanel();
     },
   );
-  const marksKeys = make("div", { class: "marks-keys" }, oneMore, undo, clear);
+  const marksKeys = make("div", { class: "marks-keys" }, oneMore, undo, redo, clear);
   const number = make("b", { class: "number unsent" });
   const title = make("h2", {});
   const status = make("span", { class: "status" });
@@ -254,6 +256,7 @@ export function openEditor(
       node.dataset.enter = enter;
       say(sendNow.querySelector("kbd") ?? sendNow, word(`editor.sendWith.${enter}`));
       undo.disabled = !drafts.canUndo();
+      redo.disabled = !drafts.canRedo();
       drop.disabled = !drafts.hasUnsent();
       drop.hidden = drop.disabled && draft.item.motivation === "replying";
       showComment(view, draft.item);
