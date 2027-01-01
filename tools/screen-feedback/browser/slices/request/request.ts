@@ -35,10 +35,11 @@ import { type KeptAnswers, keepAnswers } from "./kept-answers.ts";
 import { hearKeyboard, isTextField } from "./keyboard.ts";
 import { lineList } from "./line-list.ts";
 import { valuesOnPage } from "./page-settings.ts";
+import { requestsPutAway } from "./put-away.ts";
 import { seatsOf } from "./seats.ts";
 import { type StepActs, type StepView, stepView } from "./step-view.ts";
 
-type Calls = "useTool" | "keep" | "drop" | "withdraw";
+type Calls = "useTool" | "keep" | "drop" | "withdraw" | "tellSeen";
 type Phase = "step" | "check" | "sent";
 interface Asked {
   readonly now: RequestNow;
@@ -71,6 +72,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
   let isEarlierTold = true;
   const ended = endedRequests(desk);
   const onPage = valuesOnPage();
+  const past = requestsPutAway(session, () => view && show(view));
 
   const title = make("h2", { class: "request-title", tabindex: -1 });
   const about = make("p", { class: "request-about" });
@@ -107,7 +109,6 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
   const rest = make(
     "div",
     { class: "request-rest", id: "request-rest", hidden: true },
-    name,
     more,
     talk.list,
     make("div", { class: "request-keys" }, back, skip, askBack),
@@ -141,10 +142,15 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     { words: word("request.withdraw"), icon: "undo", help: word("request.withdrawHelp") },
     () => void withdraw(),
   );
+  const closeKey = quietKey(
+    { words: word("request.close"), help: word("request.closeSentHelp") },
+    () => void close(),
+  );
   const foot = make("div", { class: "request-foot" }, details, nextKey);
   const window = word(hasReplies ? "request.window" : "request.windowOfMakers");
   const seats = seatsOf({
-    name: window,
+    label: window,
+    name,
     head: make("div", { class: "request-head" }, make("div", {}, title, about), place),
     front: [news, talk.newest, core, told],
     rest,
@@ -234,7 +240,8 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
       return;
     }
     asked.isOpen = isOpen;
-    if (!isOpen && rest.contains(seats.root().activeElement)) {
+    const { activeElement } = seats.root();
+    if (!isOpen && [name, rest].some((one) => one.contains(activeElement))) {
       details.focus();
     }
     if (isOpen) {
@@ -317,6 +324,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     }
     const { kept } = asked;
     const answers = kept.now();
+    past.keepOpen(thread.request.id);
     try {
       for (const { id } of responsesThatCount(thread)) {
         await session.withdraw(id);
@@ -327,6 +335,18 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     }
     kept.change(answers);
     moveTo(isShort() ? 0 : lastStep() + 1);
+  }
+
+  async function close(): Promise<void> {
+    const thread = view && asked && threadOf(view, asked.now.request.id);
+    if (!thread) {
+      return;
+    }
+    try {
+      await past.putAway(thread);
+    } catch (error) {
+      acts.tell(explain(error));
+    }
   }
 
   function takeComments(now: Asked): void {
@@ -374,10 +394,21 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     say(about, shownStep.about);
     core.replaceChildren(...shownStep.small);
     more.replaceChildren(...shownStep.more);
+  }
+  function showKeys(phase: Phase): void {
+    const isSent = phase === "sent";
+    nextKey.disabled = phase !== "step";
+    sendKey.disabled = isSent;
     foot.replaceChildren(details, isShort() ? sendKey : nextKey);
+    foot.toggleAttribute("data-sent", isSent);
+    back.disabled = !(phase === "check" || (phase === "step" && stepNow() > 0));
+    back.hidden = isSent;
+    skip.hidden = isSent;
+    skip.disabled = phase !== "step";
   }
   function build(now: Asked, phase: Phase): void {
     shownStep = undefined;
+    showKeys(phase);
     if (phase === "step") {
       buildStep(now);
     } else if (phase === "check") {
@@ -385,11 +416,9 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
       say(about, word(hasReplies ? "request.checkMore" : "request.forMakers"));
       more.replaceChildren();
       core.replaceChildren(list, sendKey);
-      foot.replaceChildren(details);
     } else {
       say(title, word("request.sent"));
-      core.replaceChildren(withdrawKey);
-      foot.replaceChildren(details);
+      core.replaceChildren(withdrawKey, closeKey);
     }
     offerTools(phase === "sent" ? undefined : now.request.tools);
     seats.show(true);
@@ -401,11 +430,6 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     place.title = isNumbered ? word("request.placeHelp", numbers) : "";
     core.classList.toggle("is-list", phase === "check");
     details.title = word(phase === "sent" ? "request.detailsSentHelp" : "request.detailsHelp");
-    back.disabled = !(phase === "check" || (phase === "step" && stepNow() > 0));
-    back.hidden = phase === "sent";
-    skip.hidden = phase === "sent";
-    skip.disabled = phase !== "step";
-    foot.toggleAttribute("data-sent", phase === "sent");
   }
   function draw(): void {
     if (!asked) {
@@ -596,23 +620,21 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     seats.show(false);
   }
 
-  return [
-    ended.front,
-    ...seats.parts((next) => {
-      view = next;
-      const now = requestOn(next.state, urlHere());
-      if (!now) {
-        ended.show(next, false);
-        leave();
-        return;
-      }
-      follow(now, next);
-      if (asked) {
-        takeComments(asked);
-      }
-      draw();
-      ended.show(next, phaseNow() !== "sent");
-    }),
-    ended.aside,
-  ];
+  function show(next: View): void {
+    view = next;
+    const now = requestOn(next.state, urlHere());
+    if (past.isAway(now, next) || !now) {
+      ended.show(next, false);
+      leave();
+      return;
+    }
+    follow(now, next);
+    if (asked) {
+      takeComments(asked);
+    }
+    draw();
+    ended.show(next, phaseNow() !== "sent");
+  }
+
+  return [ended.front, ...seats.parts(show), ended.aside, past.part];
 };
