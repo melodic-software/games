@@ -1,6 +1,7 @@
 {
   "pictures.add": "Add pictures",
   "pictures.addHow": "Add pictures: choose them, paste them, or drop them here",
+  "pictures.open": "Open {$name}",
   "pictures.leaveOut": "Leave this picture out",
   "pictures.kinds": "Only PNG, JPEG and WebP pictures can go with it.",
   "pictures.most": "At most {$most} pictures fit here.",
@@ -8,6 +9,7 @@
 
   "files.add": "Add files",
   "files.addHow": "Add files: choose them, paste them, or drop them here",
+  "files.open": "Open {$name}",
   "files.leaveOut": "Leave out {$name}",
   "files.tooLarge": "{$name} exceeds the limit of {$most} MB.",
   "files.most": "At most {$most} files fit here.",

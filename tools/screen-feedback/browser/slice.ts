@@ -10,6 +10,7 @@ import type {
   ViewCalls,
   Where,
 } from "../core/contracts.ts";
+import type { Attachment } from "../core/files.ts";
 import type { Callout, Comment, Reply } from "../core/generated/feedback-log.ts";
 import type { State } from "../core/log.ts";
 import type { KnownComment } from "../core/query.ts";
@@ -82,6 +83,7 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   readonly session: Pick<PanelCalls, Call>;
   readonly drafts: Drafts;
   readonly files: Files;
+  viewFiles(files: readonly Attachment[], first: number): void;
   addPicture(kind: PictureKind, withMarks: boolean): Promise<void>;
   settings(): Values;
   openThread(comment: string): void;

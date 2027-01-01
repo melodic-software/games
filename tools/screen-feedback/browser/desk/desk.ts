@@ -11,6 +11,7 @@ import type { Box } from "../../core/shapes.ts";
 import { textOf } from "../../core/text.ts";
 import { scrollThatUncovers } from "../../core/uncover.ts";
 import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
+import { openFileView } from "../file-view/file-view.ts";
 import { wordsForPerson } from "../refused-words.ts";
 import type { CalloutsOnPage, Desk, Draft, PanelSlice, PictureKind, View } from "../slice.ts";
 import { lookAt, whereIs } from "../surface/look-at.ts";
@@ -72,6 +73,7 @@ export function openDesk({
     });
   }
   const files = openFiles({ readFile: (id) => drafts.pending(id) ?? session.readFile(id) });
+  const fileView = openFileView(files);
   const drafts = openDrafts({
     session,
     pictures,
@@ -88,6 +90,7 @@ export function openDesk({
     session,
     drafts,
     files,
+    viewFiles: (all, first) => fileView.open(all, first),
     addPicture,
     settings,
     openThread,
@@ -235,7 +238,7 @@ export function openDesk({
     show(next: View): void {
       if (!view) {
         panel.enter();
-        root.append(late.node);
+        root.append(late.node, fileView.node);
         editor.enter();
       }
       const { isDisconnected: wasDisconnected, tool: toolBefore } = view ?? {};
@@ -300,6 +303,7 @@ export function openDesk({
     stop(): void {
       editor.stop();
       panel.stop();
+      fileView.stop();
     },
   };
 }

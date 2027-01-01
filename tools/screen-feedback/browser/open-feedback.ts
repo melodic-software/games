@@ -76,7 +76,11 @@ export interface Ways {
 
 const look = {
   name: "tool",
-  parts: [...partStyles, new URL("./dock/dock.css", import.meta.url)],
+  parts: [
+    ...partStyles,
+    new URL("./dock/dock.css", import.meta.url),
+    new URL("./file-view/file-view.css", import.meta.url),
+  ],
   own: new URL("./desk/desk.css", import.meta.url),
 } as const;
 const isOutermost = window === top;

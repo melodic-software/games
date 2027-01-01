@@ -200,6 +200,33 @@ test("a box for files takes every kind, up to its size", inBrowser, async (t) =>
   assert.deepEqual((await seenOf(page)).taken, ["application/pdf", ""]);
 });
 
+test("a page that shows pictures large gives each one two keys", inBrowser, async (t) => {
+  const page = await openBox(t);
+  await page.evaluate(async () => {
+    const { openWritingBox }: typeof import("./index.ts") = await import(
+      `${location.origin}/index.ts`
+    );
+    const box = openWritingBox({
+      name: "Your note",
+      letters: 40,
+      pictures: { most: 2, mostBytes: 300_000 },
+      openPicture(pictures, at) {
+        document.title = pictures.map(({ type }) => type).join() + at;
+      },
+    });
+    const files = ["a.txt", "b.csv"].map(
+      (name) => new File(["a"], name, { type: name === "a.txt" ? "text/plain" : "text/csv" }),
+    );
+    box.put({ words: "", pictures: files });
+    document.body.append(box.node);
+  });
+  await page.getByRole("button", { name: "Open b.csv" }).click();
+  assert.equal(await page.title(), "text/plain,text/csv1");
+  await page.getByRole("button", { name: "Leave out a.txt" }).click();
+  assert.equal(await page.getByRole("button", { name: "Open a.txt" }).count(), 0);
+  assert.equal(await page.getByRole("button", { name: "Open b.csv" }).count(), 1);
+});
+
 test("The paper clip had a row of its own with nothing in it.", inBrowser, async (t) => {
   const page = await openNote(t);
   const heights = await page.evaluate(() => {

@@ -1,12 +1,12 @@
 import { make, placeBeside, say, windowBox } from "@melodic-software/design-system";
-import { smallFile } from "@melodic-software/message-composer";
 
-import { attachmentsOf } from "../../core/files.ts";
+import { type Attachment, attachmentsOf } from "../../core/files.ts";
 import { type Thread, threadIdOf } from "../../core/log.ts";
 import { calloutsIn } from "../../core/own-targets.ts";
 import type { KnownComment } from "../../core/query.ts";
 import type { Box } from "../../core/shapes.ts";
 import { textOf } from "../../core/text.ts";
+import { keyToFile } from "../file-view/key-to-file.ts";
 import { cap, quietKey } from "../keys.ts";
 import { nameOfMark, namesOfCovered } from "../name-of-mark.ts";
 import { saidIn } from "../said-in.ts";
@@ -211,10 +211,12 @@ export function openEditor(
   }
 
   function showFiles({ item }: Pick<Message, "item">): HTMLElement | undefined {
-    const files = attachmentsOf(item).map((one) => desk.files.get(one, drawAgain));
-    return files.length === 0
-      ? undefined
-      : make("ul", { class: "files" }, ...files.map((one) => make("li", {}, ...smallFile(one))));
+    const all = attachmentsOf(item);
+    const draw = (one: Attachment, at: number): HTMLElement => {
+      const open = (): void => desk.viewFiles(all, at);
+      return make("li", {}, keyToFile(desk.files.get(one, drawAgain), open));
+    };
+    return all.length === 0 ? undefined : make("ul", { class: "files" }, ...all.map(draw));
   }
   function drawAgain(): void {
     drawn = "";
