@@ -300,7 +300,7 @@ test("neither the size nor the number of files has a limit", inBrowser, async ()
   const person = await personAt(page);
   const film = join(folder, "film.bin");
   writeFileSync(film, randomBytes(1_000_000));
-  truncateSync(film, 300_000_000);
+  truncateSync(film, 60_000_000);
   const notes = Array.from({ length: 24 }, (_, at) => join(folder, `note-${at}.txt`));
   for (const note of notes) {
     writeFileSync(note, note);

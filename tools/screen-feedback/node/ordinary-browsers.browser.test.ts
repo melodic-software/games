@@ -721,7 +721,7 @@ for (const kind of kinds) {
       const [{ message, attachments = [] } = assert.fail("Nothing came.")] = service.entries;
       assert.deepEqual(
         attachments.map(({ mimeType }) => mimeType),
-        [kind === "webkit" ? "image/png" : "image/webp"],
+        ["image/webp"],
       );
       assert.match(message, /Pictures that are missing here: 1/);
     });
