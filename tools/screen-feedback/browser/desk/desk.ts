@@ -33,13 +33,14 @@ import type { KeepPlacement } from "./own-window.ts";
 import { openPanel } from "./panel.ts";
 import type { Pictures } from "./pictures.ts";
 import { undoByKey } from "./undo-by-key.ts";
+import { unstoredResponses } from "./unstored-responses.ts";
 
 const besideMark = 24;
 
 interface Given
   extends Pick<
     Desk,
-    "screen" | "firstTool" | "hasReplies" | "settingsOfNoUse" | "pictureGaps" | "pointAt"
+    "screen" | "toolsToMarkWith" | "hasReplies" | "settingsOfNoUse" | "pictureGaps" | "pointAt"
   > {
   readonly files: Desk["fileLimits"];
   readonly root: ShadowRoot;
@@ -48,6 +49,7 @@ interface Given
   readonly finder: Finder;
   readonly slices: readonly PanelSlice[];
   readonly nodeOfCallout: CalloutsOnPage["nodeOf"];
+  readonly left: LeftBehind | undefined;
   readonly keptFocus: () => KeptFocus;
 }
 
@@ -60,11 +62,12 @@ export function openDesk({
   slices,
   nodeOfCallout,
   pointAt,
-  firstTool,
+  toolsToMarkWith,
   hasReplies: isAnswered,
   settingsOfNoUse,
   files: fileLimits,
   pictureGaps,
+  left: leftBefore,
   keptFocus,
 }: Given) {
   let view: View | undefined;
@@ -101,6 +104,12 @@ export function openDesk({
     explain,
     changed: () => view && draw(view),
   });
+  const responses = unstoredResponses({
+    session,
+    left: leftBefore?.responses ?? [],
+    changed: () => view && draw(view),
+  });
+  const areWordsAtRisk = (): boolean => drafts.areAtRisk() || responses.areAny();
   let listed: Parameters<Desk["listed"]>[0] = [];
   const settings = (): Values => view?.settings.now ?? valuesAtStart;
   let commentKinds: CommentKinds | undefined;
@@ -108,6 +117,8 @@ export function openDesk({
     screen,
     session,
     drafts,
+    responses,
+    areWordsAtRisk,
     files,
     viewFiles: (all, first) => fileView.open(all, first),
     addPicture,
@@ -128,7 +139,7 @@ export function openDesk({
     },
     offerTools: (names) => panel.offerTools(names),
     explain,
-    firstTool,
+    toolsToMarkWith,
     hasReplies: isAnswered,
     settingsOfNoUse,
     fileLimits,
@@ -180,7 +191,7 @@ export function openDesk({
     choosing = { chosen, before: view?.tool, isOn: view?.tool !== undefined };
     drafts.waitFor("area");
     if (view?.tool === undefined) {
-      session.useTool(firstTool);
+      session.useTool(toolsToMarkWith[0].name);
     }
     return promise;
   }
@@ -222,7 +233,8 @@ export function openDesk({
       drafts.begin({ item: known.unsent.at(-1) ?? newReply(id), ...placeOf(known.comment) });
     }
   }
-  function draw(now: View): void {
+  function draw(given: View): void {
+    const now = responses.shownIn(given);
     if (choosing && drafts.waitsFor() !== "area") {
       stopChoosing();
     }
@@ -286,6 +298,7 @@ export function openDesk({
       }
     },
     resume(now: View, left: LeftBehind | undefined): void {
+      responses.storeAll();
       drafts.adopt(left ?? { unsaved: now.unsaved, unstored: new Map() });
       const writing = left?.writing ?? now.writing;
       if (!writing) {
@@ -327,6 +340,7 @@ export function openDesk({
     unfold: panel.unfold,
     letsGo: late.letsGo,
     undoesByKey: undoByKey(root, drafts),
+    leftBehind: (): LeftBehind => ({ ...drafts.leftBehind(), responses: responses.all() }),
     stop(): void {
       editor.stop();
       panel.stop();

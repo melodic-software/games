@@ -1,3 +1,4 @@
+import { type PartForAgent, partsForAgent } from "../core/parts-for-agent.ts";
 import type { PanelSlice, Slice } from "./slice.ts";
 import { arrow } from "./slices/arrow/arrow.ts";
 import { callouts } from "./slices/callouts/callouts.ts";
@@ -37,8 +38,9 @@ export const slicesWith = (
   files,
 ];
 
+const forAgent: Readonly<Record<PartForAgent, Slice>> = { request, callouts };
+
 export const slicesWithAgent: readonly Slice[] = [
   ...slicesWith(presence, history),
-  request,
-  callouts,
+  ...partsForAgent.map((name) => forAgent[name]),
 ];

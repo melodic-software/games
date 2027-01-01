@@ -5,7 +5,7 @@ import type { Deliveries } from "#core/deliver.ts";
 import { waitingBatches } from "#core/query.ts";
 
 import { cap } from "../../keys.ts";
-import type { Drafts, PanelSlice, View } from "../../slice.ts";
+import type { Desk, PanelSlice, View } from "../../slice.ts";
 import { type DeliveryNow, iconOfDelivery } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
 import { timeOf } from "../../time.ts";
@@ -31,7 +31,7 @@ export function delivery({ notice, destination }: Given) {
   const warn = warnOfLoss();
   let isKept = true;
   let hasArrived = false;
-  let drafts: Drafts | undefined;
+  let areWordsAtRisk: Desk["areWordsAtRisk"] | undefined;
   let view: View | undefined;
   let again: HTMLElement | undefined;
 
@@ -104,7 +104,7 @@ export function delivery({ notice, destination }: Given) {
     view?.settings.now.screenshots === "auto" ? word("delivery.picture") : "";
   function isAtRisk(): boolean {
     const isUnsent = view && (view.unsent.length > 0 || waitingBatches(view.state).length > 0);
-    return drafts?.areAtRisk() === true || (!isKept && isUnsent === true);
+    return areWordsAtRisk?.() === true || (!isKept && isUnsent === true);
   }
   function draw(): void {
     warn(isAtRisk());
@@ -135,7 +135,7 @@ export function delivery({ notice, destination }: Given) {
     slice:
       (tryAgain: () => void): PanelSlice =>
       (desk) => {
-        ({ drafts } = desk);
+        ({ areWordsAtRisk } = desk);
         const key = cap(
           { words: word("delivery.again"), help: word("delivery.againHelp") },
           tryAgain,

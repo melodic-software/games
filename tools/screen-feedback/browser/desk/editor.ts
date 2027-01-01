@@ -45,7 +45,7 @@ export function openEditor(
     () => {
       const isByKey = oneMore.matches(":focus-visible");
       drafts.waitFor("mark");
-      desk.session.useTool(tool ?? desk.firstTool);
+      desk.session.useTool(tool ?? desk.toolsToMarkWith[0].name);
       if (isByKey) {
         oneMore.blur();
       } else {

@@ -58,7 +58,7 @@ const threadOf = ({ state }: View, id: string): RequestThread | undefined => {
 };
 
 export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
-  const { screen, session, drafts, explain, pointAt, unfold, focusPanel, firstTool } = desk;
+  const { screen, session, drafts, explain, pointAt, unfold, focusPanel, toolsToMarkWith } = desk;
   const { offerCommentKinds, offerTools, standSmall } = desk;
   screen.wear(new URL("./request.css", import.meta.url).href);
   let view: View | undefined;
@@ -174,6 +174,10 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     asked?.kept.change(answers);
     refresh();
   }
+  const toolWanted = (): string => {
+    const names = toolsToMarkWith.map((tool) => tool.name);
+    return asked?.request.tools?.find((one) => names.includes(one)) ?? toolsToMarkWith[0].name;
+  };
   const acts: StepActs = {
     say: (question, said) => change(withSaid(here()?.answers ?? [], question, said)),
     tune: (value, settings) => change(withTuned(here()?.answers ?? [], value, settings)),
@@ -193,7 +197,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
         setOpen(false);
       }
     },
-    point: () => session.useTool(asked?.request.tools?.[0] ?? firstTool),
+    point: () => session.useTool(toolWanted()),
     compare(isBefore) {
       if (asked) {
         asked.isBefore = isBefore;
@@ -543,6 +547,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     onPage.putBack();
     const kept = keepAnswers({
       session,
+      responses: desk.responses,
       request: id,
       failed: (error) => acts.tell(word(error ? "request.changedElsewhere" : "request.notKept")),
     });

@@ -42,6 +42,7 @@ interface Given {
   readonly changed: () => void;
 }
 interface OwnDrafts extends Drafts {
+  areAtRisk(): boolean;
   mark(made: FrameMark): void;
   moved(moved: MovedMark): boolean;
   isWanted(item: Comment | Reply): boolean;

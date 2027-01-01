@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { suite, test } from "node:test";
 
+import { questions } from "../core/fixtures/changed-request.ts";
+import { request } from "./fixtures/asked.ts";
 import { onceFrom } from "./fixtures/build-once.ts";
 import { openLoop } from "./fixtures/loop.ts";
 import { personAt } from "./fixtures/person.ts";
@@ -66,6 +68,38 @@ suite("extensions", () => {
     await person.sees("Add");
     await person.sees("A part of");
   });
+
+  test(
+    "a request names an added tool, and a name that no tool has counts as left out",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { open, ask } = await openLoop(cleanUp, [], withSamples);
+      const page = await open("/bays");
+      const person = await personAt(page);
+      const asks = (tools: readonly string[], id: string) =>
+        ask({
+          word: "request",
+          request: request("approve", { id, tools, "steps[0].questions": [questions.mark] }),
+        });
+      const toolsInUse = (): Promise<readonly string[]> =>
+        person.look((root) =>
+          [...root.querySelectorAll('.tools .tool[aria-pressed="true"]')].map(
+            (key) => key.ariaLabel ?? key.textContent,
+          ),
+        );
+      for (const [tools, first] of [
+        [["pencil", "sample"], "Sample tool"],
+        [["pencil"], "Point"],
+      ] as const) {
+        await asks(tools, `with-${tools.length}`);
+        await person.press("Point at it");
+        await person.mayMark();
+        assert.deepEqual(await toolsInUse(), [first], tools.join());
+        await page.keyboard.press("Escape");
+      }
+    },
+  );
 
   test("what a slow press opens stays open, also with motion", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();

@@ -9,6 +9,7 @@ import { letterOf, type NewCallout } from "../core/callout.ts";
 import type { AgentSession } from "../core/contracts.ts";
 import type { FeedbackRequest, Step } from "../core/generated/feedback-request.ts";
 import { type OpenSettings, openSettings } from "../core/open-settings.ts";
+import { type PartForAgent, partsForAgent } from "../core/parts-for-agent.ts";
 import { Refused } from "../core/refused.ts";
 import { type Selectors, selectorsIn, type WrittenPlace } from "../core/selectors.ts";
 import { openSession } from "../core/session.ts";
@@ -40,7 +41,8 @@ export async function runProcess(
     started,
     idle = minuteMilliseconds,
     build = buildAtEachSave,
-  }: { started?: () => void; idle?: number; build?: Build } = {},
+    parts = partsForAgent,
+  }: { started?: () => void; idle?: number; build?: Build; parts?: readonly PartForAgent[] } = {},
 ): Promise<void> {
   const ended = new AbortController();
   await using cleanUp = new AsyncDisposableStack();
@@ -72,7 +74,15 @@ export async function runProcess(
   await window.ready;
 
   const urlNow = (): string | undefined => window.url() ?? ordinary.url();
-  const handle = handlerOf({ agent, settings, window, urlNow, ended, pathOf: storage.pathOf });
+  const handle = handlerOf({
+    agent,
+    settings,
+    window,
+    urlNow,
+    ended,
+    pathOf: storage.pathOf,
+    parts,
+  });
   const server = createServer((request, response) => {
     const isFromPerson = request.url?.startsWith(pathOfTabs);
     void (isFromPerson ? ordinary.serve(request, response) : serve(handle, request, response));
@@ -126,7 +136,13 @@ interface Parts {
   readonly urlNow: () => string | undefined;
   readonly ended: AbortController;
   readonly pathOf: (file: string) => string | undefined;
+  readonly parts: readonly PartForAgent[];
 }
+const partNeededBy: Readonly<Partial<Record<Request["word"], PartForAgent>>> = {
+  request: "request",
+  withdraw: "request",
+  callouts: "callouts",
+};
 const done = (answer: Response["answer"], ...next: readonly string[]): Response => ({
   exitCode: exitCodes.done,
   answer,
@@ -145,7 +161,7 @@ const whyEnded = {
   stopped: "The session was stopped from outside.",
 } as const;
 
-function handlerOf({ agent, settings, window, urlNow, ended, pathOf }: Parts): Handle {
+function handlerOf({ agent, settings, window, urlNow, ended, pathOf, parts }: Parts): Handle {
   const now = async () => {
     const read = await agent.read();
     return { ...read, tell: forAgent(read, pathOf) };
@@ -438,9 +454,16 @@ function handlerOf({ agent, settings, window, urlNow, ended, pathOf }: Parts): H
     }
   }
 
+  function refusalWithoutPart({ word }: Request): Response | undefined {
+    const part = partNeededBy[word];
+    return part === undefined || parts.includes(part)
+      ? undefined
+      : refusal(`"${word}" is not possible here. ${hints.partIsMissing}`, ["comments"]);
+  }
+
   return async (request, gone) => {
     try {
-      return await act(request, gone);
+      return refusalWithoutPart(request) ?? (await act(request, gone));
     } catch (error) {
       if (error instanceof Refused) {
         return explain(error, (await now()).tell.keyOf);

@@ -59,12 +59,10 @@ test("the tools of a group have one key, where the first of them stands", () => 
   assert.deepEqual(grouped, [["box", "round"]]);
 });
 
-test("a request can name each tool that has a key in the panel, and no other", () => {
+test("the agent reads the name of each tool that has a key in the panel, and no other", () => {
   const withKey = toolsIn(slicesWithAgent).filter((tool) => !tool.hasKeyElsewhere);
-  assert.deepEqual(
-    schema.properties.tools.items.enum,
-    withKey.map(({ name }) => name),
-  );
+  const names = withKey.map(({ name }) => name).join(", ");
+  assert.match(schema.properties.tools.description, new RegExp(` in this order: ${names}\\. `));
 });
 
 test("a list without a tool, or with two of one name, is a mistake", () => {

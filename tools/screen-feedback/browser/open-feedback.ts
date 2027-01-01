@@ -152,11 +152,12 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
         ...ways,
         ...host,
         slices: panelSlicesIn(ways.slices, { ofTool: toolKey, ofGroup: toolGroupKey }),
-        firstTool,
+        toolsToMarkWith: tools,
         session,
         pictures,
         finder,
         nodeOfCallout,
+        left: before,
         keptFocus: () => focus,
         pointAt,
       })
@@ -433,7 +434,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     hearOtherPage(() => show(), signal);
   }
   function leave(): LeftBehind | undefined {
-    const last = hasShown && desk ? desk.drafts.leftBehind() : left;
+    const last = hasShown && desk ? desk.leftBehind() : left;
     Reflect.deleteProperty(globalThis, nameOfTool);
     adapter.pause(false);
     if (view) {

@@ -3,6 +3,7 @@ import type { FilterName } from "./comment-list.ts";
 import type { FrameMark, FrameStyle, MovedMark, PersonSession, Places, Push } from "./contracts.ts";
 import type { Edit } from "./edit.ts";
 import type { FrameHere, FramesAround } from "./frames.ts";
+import type { Response } from "./generated/feedback-log.ts";
 import type { Action } from "./recent.ts";
 import type { Reason } from "./refused.ts";
 import type { Selectors } from "./selectors.ts";
@@ -100,6 +101,7 @@ export type Described = readonly (Selectors | null)[];
 
 export interface LeftBehind {
   readonly unsaved: readonly Edit[];
+  readonly responses?: readonly Edit<Response>[];
   readonly writing?: Edit;
   readonly unstored: ReadonlyMap<string, UnstoredFile>;
   readonly toSend?: readonly string[];

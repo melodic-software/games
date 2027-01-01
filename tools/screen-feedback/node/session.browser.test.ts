@@ -9,12 +9,14 @@ import { setTimeout } from "node:timers/promises";
 import { browserNamed } from "@melodic-software/browser-launcher";
 import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 
+import { changedRequest } from "../core/fixtures/changed-request.ts";
 import { callProcess } from "./call-process.ts";
 import { storeIn } from "./find-store.ts";
 import { openLoop, openWholeLoop } from "./fixtures/loop.ts";
 import { servePages } from "./fixtures/pages.ts";
 import { minutesPass } from "./fixtures/pass-time.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
+import { valueAtLast } from "./fixtures/value-at-last.ts";
 import { runProcess } from "./process.ts";
 
 const inBrowser = {
@@ -104,6 +106,32 @@ test("a new version is not loaded before all words are kept", inBrowser, async (
   signal("SIGCONT");
   await loaded;
   assert.equal(await person.words("Comment"), "Too small");
+});
+
+test("answers given while the session is gone outlive the next open", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open, run, kill } = await openWholeLoop(cleanUp);
+  const page = await open("/bays");
+  const before = await personAt(page);
+  const asked = JSON.stringify(changedRequest("choose", {}));
+  assert.equal((await run(["request", "-"], { input: asked })).exitCode, 0);
+  await before.sees("Cards");
+  const asksBeforeClosing = (): Promise<boolean> =>
+    page.evaluate(() => !dispatchEvent(new Event("beforeunload", { cancelable: true })));
+  assert.equal(await asksBeforeClosing(), false);
+  await kill();
+  await before.press("Cards");
+  assert.equal(await asksBeforeClosing(), true, "an answer that is not stored yet");
+
+  await open("/bays");
+  const after = await personAt(page);
+  const chosen = (): Promise<number> =>
+    after.look((root) => root.querySelectorAll(".request-core :checked").length);
+  assert.equal(await valueAtLast(chosen, 1), 1);
+  assert.equal(await valueAtLast(asksBeforeClosing, false), false);
+  await after.press("Send answers");
+  const [{ responses }] = (await run(["listen"])).answer.batches;
+  assert.deepEqual(responses[0].answers, [{ question: "layout", answer: "cards" }]);
 });
 
 test("a session that was killed at any step goes on with the next open", inBrowser, async () => {

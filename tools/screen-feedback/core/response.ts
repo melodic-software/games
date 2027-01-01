@@ -2,6 +2,9 @@ import type { Response } from "./generated/feedback-log.ts";
 
 export type AnswerToRequest = Response["sf:response"]["answers"][number];
 
+export const isEmptyResponse = ({ "sf:response": said }: Response): boolean =>
+  !said.isFinished && said.answers.length === 0;
+
 export const textsIn = ({ "sf:response": { answers } }: Response): string[] =>
   answers
     .flatMap((one) =>

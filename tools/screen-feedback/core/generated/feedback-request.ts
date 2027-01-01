@@ -4,6 +4,7 @@
  * The agent calls the request by it. c1, c2 and so on are the keys of comments.
  */
 type RequestId = string;
+type Id = string;
 /**
  * A value as in the format values, with only what a request needs, and with the place where it is written.
  */
@@ -94,7 +95,6 @@ export type Step = Step1 & {
     questions?: [Question, ...Question[]];
   };
 type Step1 = { [k: string]: unknown } | { [k: string]: unknown } | { [k: string]: unknown };
-type Id = string;
 /**
  * The thing on the page that the step is about, named as for a callout: by a selector, by words that stand there once, or by both.
  */
@@ -128,14 +128,11 @@ export interface FeedbackRequest {
    */
   purpose?: string;
   /**
-   * The tools that the person sees first, in this order. The first one starts when a question asks for a mark. The others stay one press away. Left out: all, in their usual order.
+   * The tools that the person sees first, in this order: point, rectangle, ellipse, arrow, pen. The first one starts when a question asks for a mark. The others stay one press away. A name that no tool on the page has counts as left out. Left out: all, in their usual order.
    *
    * @minItems 1
    */
-  tools?: [
-    "point" | "rectangle" | "ellipse" | "arrow" | "pen",
-    ...("point" | "rectangle" | "ellipse" | "arrow" | "pen")[],
-  ];
+  tools?: [Id, ...Id[]];
   /**
    * What a comment can be, each kind by its id with the label that the person reads.
    */

@@ -10,6 +10,7 @@ import type {
   ViewCalls,
   Where,
 } from "../core/contracts.ts";
+import type { Edit } from "../core/edit.ts";
 import type { Attachment } from "../core/files.ts";
 import type { Callout, Comment, Reply, Response } from "../core/generated/feedback-log.ts";
 import type { State } from "../core/log.ts";
@@ -56,7 +57,6 @@ export interface Draft {
 export interface Drafts {
   now(): Draft | undefined;
   trouble(): string;
-  areAtRisk(): boolean;
   begin(draft: Draft): void;
   timesBegun(): number;
   waitFor(what: "mark" | "area" | undefined): void;
@@ -79,6 +79,10 @@ export interface Drafts {
   sendAll(sendable: () => readonly string[]): Promise<void>;
   latest<One extends Comment | Reply>(item: One): One;
 }
+export interface ResponsesHere {
+  hold(edit: Edit<Response>): void;
+  release(id: string): void;
+}
 export type PictureKind = "mark" | "area" | "page";
 interface PanelCalls
   extends ViewCalls,
@@ -92,6 +96,8 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   readonly screen: { wear(url: string): void };
   readonly session: Pick<PanelCalls, Call>;
   readonly drafts: Drafts;
+  readonly responses: ResponsesHere;
+  areWordsAtRisk(): boolean;
   readonly files: Files;
   viewFiles(files: readonly Attachment[], first: number): void;
   addPicture(kind: PictureKind, withMarks: boolean): Promise<void>;
@@ -106,7 +112,7 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   pointAt(place: Pointed | undefined): void;
   offerCommentKinds(kinds: CommentKinds | undefined): void;
   offerTools(names: readonly Tool["name"][] | undefined): void;
-  readonly firstTool: Tool["name"];
+  readonly toolsToMarkWith: readonly [Tool, ...Tool[]];
   explain(error: unknown): string;
   readonly hasReplies: boolean;
   readonly settingsOfNoUse: readonly SettingName[];
