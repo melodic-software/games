@@ -2,13 +2,13 @@ import type { Snapshot } from "./generated/feedback-log.ts";
 import { recordedUrl } from "./url.ts";
 
 type Circumstances = Snapshot["sf:snapshot"];
-export type Action = NonNullable<Circumstances["actions"]>[number];
-export type Located = Extract<Action, { action: "click" | "type" }>["on"];
+export type Breadcrumb = NonNullable<Circumstances["breadcrumbs"]>[number];
+export type Located = Extract<Breadcrumb, { action: "click" | "type" }>["on"];
 type PageError = NonNullable<Circumstances["pageErrors"]>[number];
 type FailedRequest = NonNullable<Circumstances["failedRequests"]>[number];
 
 export interface Recent {
-  readonly actions: readonly Action[];
+  readonly breadcrumbs: readonly Breadcrumb[];
   readonly pageErrors: readonly PageError[];
   readonly failedRequests: readonly FailedRequest[];
 }
@@ -17,14 +17,14 @@ export type Happened = {
   readonly [Name in RecentName]: { readonly name: Name; readonly event: Recent[Name][number] };
 }[RecentName];
 
-export const recordedAction = (action: Action, typed: readonly string[]): Action =>
-  JSON.parse(JSON.stringify(action), (name, value) =>
+export const recordedBreadcrumb = (breadcrumb: Breadcrumb, typed: readonly string[]): Breadcrumb =>
+  JSON.parse(JSON.stringify(breadcrumb), (name, value) =>
     name === "source" || name === "url" ? recordedUrl(value, typed) : value,
   );
 
-export const nothingRecent: Recent = { actions: [], pageErrors: [], failedRequests: [] };
+export const nothingRecent: Recent = { breadcrumbs: [], pageErrors: [], failedRequests: [] };
 const most: Readonly<Record<RecentName, number>> = {
-  actions: 50,
+  breadcrumbs: 50,
   pageErrors: 20,
   failedRequests: 20,
 };

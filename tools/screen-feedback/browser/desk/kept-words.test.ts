@@ -101,7 +101,7 @@ test("words that cannot be kept hold up no others, and come back to their field"
 test("what is written after Send now, without a connection, is not sent unasked", async () => {
   const back = Promise.withResolvers<void>();
   const sends: (readonly string[])[] = [];
-  let connection: Connection = "connecting";
+  let connection: Connection = "reconnecting";
   const { drafts } = draftsOver(() => back.promise, {
     send: async (ids) => void sends.push(ids),
     connection: () => connection,
@@ -216,10 +216,10 @@ test("all marks go at once and come back at once, and the words stay as they are
 });
 
 test("a detail that was left out stays out after the marks are cleared or taken back", async () => {
-  const actions = [{ at: at(1), action: "key", key: "Enter" } as const];
+  const breadcrumbs = [{ at: at(1), action: "key", key: "Enter" } as const];
   const pictures = {
     ...noPictures,
-    begin: () => ({ snapshot: snapshot(40, { actions }), files: new Map() }),
+    begin: () => ({ snapshot: snapshot(40, { breadcrumbs }), files: new Map() }),
   };
   for (const act of ["clearMarks", "undo"] as const) {
     const { drafts } = draftsOver(async () => undefined, { pictures });
@@ -227,8 +227,8 @@ test("a detail that was left out stays out after the marks are cleared or taken 
     drafts.write("Wider");
     const { item } = drafts.now() ?? {};
     assert.ok(item);
-    assert.deepEqual(detailsOf(item), { actions });
-    drafts.revise(withoutDetail(item, "actions").item);
+    assert.deepEqual(detailsOf(item), { breadcrumbs });
+    drafts.revise(withoutDetail(item, "breadcrumbs").item);
     await drafts[act]();
     assert.deepEqual([targetsNow(drafts), wordsNow(drafts)], [[], "Wider"]);
     assert.deepEqual(detailsOf(drafts.now()?.item ?? item), {}, act);
@@ -278,12 +278,12 @@ test("undo takes back only what this window did to the marks", async () => {
   assert.deepEqual(idsIn(other), [id(103)]);
 });
 
-test("an unsent comment that is deleted is gone from the store, and comes back whole", async () => {
+test("a draft that is deleted is gone from the store, and comes back whole", async () => {
   const { drafts, store } = draftsWith(drawing);
   drafts.write("Wider");
   await drafts.areKept();
   const whole = drafts.now()?.item;
-  drafts.deleteUnsent();
+  drafts.deleteDraft();
   await new Promise(setImmediate);
   assert.deepEqual([drafts.now(), store.size], [undefined, 0]);
   await drafts.undo();
@@ -295,7 +295,7 @@ test("an unsent comment that is deleted is gone from the store, and comes back w
 test("redo deletes again with the newest words, and a new step leaves nothing to redo", async () => {
   const { drafts, store } = draftsWith(drawing);
   drafts.write("Wider");
-  drafts.deleteUnsent();
+  drafts.deleteDraft();
   await drafts.undo();
   drafts.write("Wider, please");
   await drafts.redo();
@@ -328,13 +328,13 @@ test("a program that ends before it answers leaves one comment, not two", async 
   await new Promise(setImmediate);
   first.write("One and two");
   const left = first.leftBehind();
-  assert.equal((await storage.load()).unsent.map(textOf).join(), "One");
+  assert.equal((await storage.load()).drafts.map(textOf).join(), "One");
 
   const { openTab } = await openWithOneTab(storage);
   const { drafts: second } = draftsOver(openTab().keep);
   second.adopt(left);
   await second.areKept();
-  assert.equal((await storage.load()).unsent.map(textOf).join(), "One and two");
+  assert.equal((await storage.load()).drafts.map(textOf).join(), "One and two");
 });
 
 test("a change of a sent comment that is deleted comes back as a change", async () => {
@@ -344,7 +344,7 @@ test("a change of a sent comment that is deleted comes back as a change", async 
   drafts.begin({ item: sent });
   drafts.write("Wider, please");
   await drafts.areKept();
-  drafts.deleteUnsent();
+  drafts.deleteDraft();
   await drafts.undo();
   assert.equal(wordsNow(drafts), "Wider, please");
   await drafts.close();
@@ -386,7 +386,7 @@ const acts = {
     }
   },
   clear: (drafts: OpenDrafts): void => drafts.clearMarks(),
-  delete: (drafts: OpenDrafts): void => drafts.deleteUnsent(),
+  delete: (drafts: OpenDrafts): void => drafts.deleteDraft(),
 };
 const steps = fc.array(
   fc.constantFrom<keyof typeof acts | "write">("mark", "change", "write", "clear", "delete"),

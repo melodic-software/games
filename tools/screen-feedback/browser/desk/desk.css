@@ -76,7 +76,7 @@
   font-weight: 760;
   line-height: 1;
 }
-.number.unsent {
+.number.draft {
   background: none;
   box-shadow: inset 0 0 0 2px var(--count);
   color: inherit;
@@ -93,11 +93,11 @@
   pointer-events: auto;
   cursor: pointer;
 }
-.has-news {
+.has-unread {
   --dot: max(9px, 0.5625 * var(--u));
   position: relative;
 }
-.has-news::before {
+.has-unread::before {
   content: "";
   position: absolute;
   top: calc(var(--dot) / -2.25);
@@ -108,7 +108,7 @@
   background: var(--go);
   box-shadow: 0 0 0 2px var(--paint);
 }
-.quiet.has-news::before {
+.quiet.has-unread::before {
   top: 2px;
   right: 2px;
 }
@@ -262,29 +262,21 @@
   padding: var(--around);
   overflow: hidden auto;
 }
-.with-details {
-  display: contents;
-}
-.editor-body > .with-details:has(> .details:not([hidden])) {
-  flex: 0 1 auto;
-  display: flex;
-  flex-direction: column;
-  gap: inherit;
-  min-height: 6em;
-  margin: calc(-1 * var(--around));
-  padding: var(--around);
-  overflow: hidden auto;
-}
-.with-details > * {
-  flex: none;
-}
 .desk {
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
-.desk > :not(.foldable) {
+.desk > :not(.collapsible) {
   flex: none;
+}
+.trouble {
+  margin: 0;
+  font-size: var(--small);
+  font-weight: 700;
+}
+.trouble:empty {
+  display: none;
 }
 .said,
 .editor h2,
@@ -293,7 +285,7 @@
 }
 .desk header,
 .headed header,
-.zone > header,
+.pane > header,
 .lists,
 .desk footer,
 .editor footer,
@@ -348,11 +340,11 @@
     display: inline;
   }
 }
-.desk[data-folded] > header .icon-down,
+.desk[data-collapsed] > header .icon-down,
 .previous .icon {
   rotate: 180deg;
 }
-.foldable {
+.collapsible {
   --ring: 4px;
   flex: 1 1 auto;
   display: grid;
@@ -373,7 +365,7 @@
 .icon-working {
   color: var(--count);
 }
-.icon-unsent path {
+.icon-draft path {
   stroke-dasharray: 2 2.3;
 }
 .none {
@@ -438,16 +430,26 @@
 .extras:not(:has(> :not([hidden]))) {
   display: none;
 }
-.fold[aria-expanded="true"] .icon {
+.collapse[aria-expanded="true"] .icon {
   rotate: 180deg;
 }
 .details {
+  flex: 0 1 auto;
   display: grid;
   gap: var(--space-near);
+  min-height: 5em;
+  margin: calc(-1 * var(--around));
+  padding: var(--around);
   font-size: var(--small);
+  overflow: hidden auto;
+}
+@media (height < 32em) {
+  .details {
+    flex: none;
+  }
 }
 .details[hidden],
-.rewordings[hidden] {
+.suggested-edits[hidden] {
   display: none;
 }
 .detail-head {
@@ -474,18 +476,18 @@
   color: var(--on-paint-soft);
   font-variant-numeric: tabular-nums;
 }
-.rewordings {
+.suggested-edits {
   display: grid;
   gap: var(--space-near);
 }
-.rewording {
+.suggested-edit {
   --key: var(--writing-key);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
   gap: 0 var(--space-near);
 }
-.rewording s {
+.suggested-edit s {
   align-self: center;
   max-height: 4.2em;
   color: var(--on-paint-soft);
@@ -504,11 +506,11 @@
   --first-width: 23;
   z-index: 2;
 }
-:is([data-aside]:not([data-place="panel"]), [data-see-through]),
-:is([data-aside]:not([data-place="panel"]), [data-see-through]) * {
+:is([data-aside]:not([data-position="panel"]), [data-see-through]),
+:is([data-aside]:not([data-position="panel"]), [data-see-through]) * {
   pointer-events: none;
 }
-:is([data-aside]:not([data-place="panel"]), [data-see-through]) {
+:is([data-aside]:not([data-position="panel"]), [data-see-through]) {
   opacity: 0.25;
 }
 @container style(--in-picture: nothing) {
@@ -601,6 +603,10 @@
   .desk:has(.behind-key:not([hidden])) {
     max-height: calc(100vh - 24px);
   }
+  .desk:has(.editor .details:not([hidden])) {
+    height: auto;
+    min-height: var(--sheet);
+  }
 }
 .sure {
   display: grid;
@@ -609,7 +615,7 @@
 .sure[hidden] {
   display: none;
 }
-.foldable:has(> .behind-key:not([hidden])) > :not(.behind-key, .small-header) {
+.collapsible:has(> .behind-key:not([hidden])) > :not(.behind-key, .small-header) {
   display: none;
 }
 .suggested-values {
@@ -670,7 +676,7 @@
   .handle::before {
     outline: 2px solid CanvasText;
   }
-  .has-news::before {
+  .has-unread::before {
     forced-color-adjust: none;
     background: Highlight;
     box-shadow: 0 0 0 2px Canvas;

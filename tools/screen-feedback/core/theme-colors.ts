@@ -146,15 +146,15 @@ interface Palette {
 }
 
 function neutral({ style, colorScheme: seen }: PageSeen, look: Look, scheme: Scheme): Palette {
-  const { mainColor, pageColor } = look;
+  const { accentColor, pageColor } = look;
   const main = (on: Scheme): string =>
-    (mainColor === "opposite" ? opposite(style, on) : undefined) ?? signalOn(style, on);
-  const accent = mainColor === "page" ? style.accent : main(scheme);
+    (accentColor === "complementary" ? opposite(style, on) : undefined) ?? signalOn(style, on);
+  const accent = accentColor === "page" ? style.accent : main(scheme);
   return {
     wanted: {
       ...groundFor(style, pageColor / percent, scheme),
       accent,
-      ...(mainColor === "page" ? { onAccent: style.onAccent } : { count: accent }),
+      ...(accentColor === "page" ? { onAccent: style.onAccent } : { count: accent }),
     },
     ink: main(seen),
   };

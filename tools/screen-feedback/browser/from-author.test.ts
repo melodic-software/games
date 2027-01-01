@@ -15,8 +15,8 @@ const second = changedRequest("guide", { id: "first-visit-2" });
 const callout: NewCallout = {
   text: "Too small",
   selectors: [{ type: "CssSelector", value: "#save" }],
-  recommendation: {
-    verdict: "Make it larger",
+  finding: {
+    text: "Make it larger",
     evidence: [{ label: "Measurement", text: "24 px", links: [] }],
   },
 };

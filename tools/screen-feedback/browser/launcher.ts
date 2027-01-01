@@ -23,7 +23,7 @@ type Tool = { readonly openHosted: typeof openHosted };
 interface Asked {
   readonly isPointing?: boolean;
   readonly isAsked?: boolean;
-  readonly isUnfolded?: boolean;
+  readonly isExpanded?: boolean;
   readonly opening?: Opening;
 }
 
@@ -67,8 +67,8 @@ function launch(tag: Tag, url: string, wasPassword: WasPassword): void {
   }
   function connect(): void {
     try {
-      adapterNow()?.connected?.({
-        open: () => void open({ isUnfolded: true }),
+      adapterNow()?.onReady?.({
+        open: () => void open({ isExpanded: true }),
         close: () => undefined,
         keepClear(box) {
           clear = box;
@@ -107,10 +107,10 @@ function launch(tag: Tag, url: string, wasPassword: WasPassword): void {
       const tool: Tool = await import(`${url}${again}`);
       key.blur();
       over.abort();
-      const { isPointing = false, isUnfolded = false, opening } = wish;
+      const { isPointing = false, isExpanded = false, opening } = wish;
       tool.openHosted(tag, {
         isPointing,
-        isUnfolded,
+        isExpanded,
         isAsked: wish.isAsked === true,
         url,
         wasPassword,

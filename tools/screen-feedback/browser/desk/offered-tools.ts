@@ -15,7 +15,7 @@ export function offeredTools(parts: readonly PanelPart[]) {
     {
       words: "",
       icon: more,
-      class: "fold",
+      class: "collapse",
       name: word("panel.allTools"),
       help: word("panel.allToolsHelp"),
     },

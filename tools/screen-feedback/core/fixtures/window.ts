@@ -22,8 +22,8 @@ function whoSeesAll(tab: PersonSession) {
     return now();
   }
   const stored = (item: Item): Item | undefined => {
-    const { unsent, events } = shown();
-    return unsent.find(({ id }) => id === item.id) ?? newestSent(merge(emptyState, events), item);
+    const { drafts, events } = shown();
+    return drafts.find(({ id }) => id === item.id) ?? newestSent(merge(emptyState, events), item);
   };
   return {
     ...tab,
@@ -32,7 +32,7 @@ function whoSeesAll(tab: PersonSession) {
       return tab.keep({ item, ...(basedOn !== undefined && { basedOn }) });
     },
     async drop(id: string): Promise<void> {
-      const item = shown().unsent.find((one) => one.id === id);
+      const item = shown().drafts.find((one) => one.id === id);
       await (item && tab.drop({ item }));
     },
   };

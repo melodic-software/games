@@ -5,11 +5,11 @@ import { limits } from "./limits.ts";
 import { isAboutRequest, type State } from "./log.ts";
 import type { Reason } from "./refused.ts";
 import { textsIn } from "./response.ts";
-import { isRewording } from "./rewording.ts";
+import { isSuggestedEdit } from "./suggested-edit.ts";
 
 const writtenIn = ({ body }: Comment | Reply): string[] =>
   body
-    .filter((one) => !("purpose" in one && one.purpose === "editing") || isRewording(one))
+    .filter((one) => !("purpose" in one && one.purpose === "editing") || isSuggestedEdit(one))
     .flatMap((one) => ("value" in one ? [one.value] : []));
 
 export function whyNotSent(

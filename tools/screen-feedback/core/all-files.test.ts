@@ -17,7 +17,7 @@ test("all files of all comments and replies stand together, the newest first", (
       sent(1, withFile(comment(1, "Like this"), "sketch.png", "image/png")),
       sent(2, comment(2, "Without a file")),
     ]),
-    unsent: [
+    drafts: [
       withFile(reply(20, 1, { created: at(5) }), "list.txt", "text/plain"),
       withFile(comment(3, "New", { created: at(3) }), "a.csv", "text/csv"),
     ],

@@ -187,7 +187,7 @@
                         "width": 1273,
                         "height": 600
                       },
-                      "actions": [
+                      "breadcrumbs": [
                         {
                           "at": "2026-12-30T12:00:10.000Z",
                           "action": "open",
@@ -291,7 +291,7 @@
                   "selector": [
                     {
                       "type": "CssSelector",
-                      "value": "#film",
+                      "value": "#video",
                       "refinedBy": {
                         "type": "FragmentSelector",
                         "conformsTo": "http://www.w3.org/TR/media-frags/",
@@ -559,7 +559,7 @@
               "created": "2026-12-30T12:09:00.000Z",
               "target": ["urn:uuid:00000000-0000-4000-8000-000000000002"],
               "body": [
-                { "type": "TextualBody", "purpose": "replying", "value": "The film." },
+                { "type": "TextualBody", "purpose": "replying", "value": "The video." },
                 {
                   "type": "Text",
                   "id": "urn:uuid:00000000-0000-4000-8000-000000000073",
@@ -694,7 +694,7 @@
           {
             "type": "TextualBody",
             "purpose": "replying",
-            "value": "The film comes from another server."
+            "value": "The video comes from another server."
           }
         ]
       }

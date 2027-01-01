@@ -52,23 +52,23 @@
   font-family: var(--figures);
   user-select: text;
 }
-.film {
+.video {
   display: flex;
   flex-direction: column;
   gap: var(--space-near);
   min-height: 0;
 }
-.film video {
+.video video {
   flex: 1;
   width: 100%;
   min-height: 0;
 }
-.film-keys {
+.video-keys {
   display: flex;
   align-items: center;
   gap: var(--space-near);
 }
-.film-keys input {
+.video-keys input {
   flex: 1;
   accent-color: var(--go);
 }

@@ -15,7 +15,7 @@ export const shapesJourney: Journey = {
   async go({ page, person, place, run }) {
     const { mouse, keyboard } = page;
     const { x, y } = await place.thing(page);
-    await run(["set", "windows.conversation.place", "mark"]);
+    await run(["set", "windows.conversation.position", "mark"]);
     const goTo = ([right, down]: Offset): Promise<void> => mouse.move(x + right, y + down);
     async function drag(from: Offset, to: Offset): Promise<void> {
       await goTo(from);
@@ -55,7 +55,7 @@ export const shapesJourney: Journey = {
 
     await person.press("1");
     await person.isAt("Reply", { x, y }, 60);
-    await person.press("Change");
+    await person.press("Edit");
     await editorFollows(async () => {
       await click([-60, -10]);
       await click([-50, 10]);

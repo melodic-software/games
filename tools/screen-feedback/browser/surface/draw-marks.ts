@@ -17,7 +17,7 @@ export interface Mark extends Marked {
   readonly label?: string;
   readonly status: string;
   readonly isFollowed: boolean;
-  readonly hasNews: boolean;
+  readonly hasUnread: boolean;
   readonly isBeingWritten: boolean;
   readonly isHidden: boolean;
   readonly isOnlyFollowed?: boolean;
@@ -239,7 +239,7 @@ export function markLayer({
             pin: make(
               "b",
               {
-                class: `pin number ${kind}${mark.hasNews ? " has-news" : ""}`,
+                class: `pin number ${kind}${mark.hasUnread ? " has-unread" : ""}`,
                 onclick: () => opened(numbered.comment),
               },
               String(numbered.number),

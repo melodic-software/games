@@ -254,8 +254,8 @@ test("of several marks the one that the person must be asked about is told", () 
   assert.match(told.comment("c1")?.place ?? "", /^Its place is not sure/);
 });
 
-test("a history with unsent words names each comment that has them", () => {
-  const refused = new Refused("not-sent-yet", id(1), [id(2), id(3)]);
+test("a history with drafts names each comment that has them", () => {
+  const refused = new Refused("has-draft", id(1), [id(2), id(3)]);
   const { answer } = explain(refused, (one) => `c${Number(one.slice(-12))}`);
-  assert.match(String(answer.refused), /not sent yet for c1, c2, c3\./);
+  assert.match(String(answer.refused), /has drafts for c1, c2, c3\./);
 });

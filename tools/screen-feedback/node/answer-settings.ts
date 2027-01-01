@@ -55,7 +55,7 @@ export function answerSettings(
             from: from[name],
             default: rule.default,
             allowed: allowedBy(rule, themes),
-            about: rule.description,
+            description: rule.description,
           },
         ]),
       ),

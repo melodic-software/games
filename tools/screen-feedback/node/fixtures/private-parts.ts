@@ -44,14 +44,14 @@ const parts: Readonly<Record<string, string>> = {
     '<p data-private style="height: 20px; background: linear-gradient(#f00, #f00); border: 3px solid #f00; outline: 5px solid #f00; box-shadow: 0 0 9px #f00"></p>',
   canvas: `<canvas id="drawn" data-private width="90" height="40"></canvas>
 <script>{ const pen = drawn.getContext("2d"); pen.fillStyle = "#f00"; pen.fillRect(0, 0, 90, 40); }</script>`,
-  video: `<video id="film" data-private muted width="90" height="40"></video><script>{
+  video: `<video id="video" data-private muted width="90" height="40"></video><script>{
   const canvas = Object.assign(document.createElement("canvas"), { width: 90, height: 40 });
   const pen = canvas.getContext("2d");
   const draw = () => { pen.fillStyle = "#f00"; pen.fillRect(0, 0, 90, 40); };
   draw();
   setInterval(draw, 50);
   const streamEndsPage = navigator.vendor.startsWith("Apple");
-  if (!streamEndsPage) { film.srcObject = canvas.captureStream(); film.play(); }
+  if (!streamEndsPage) { video.srcObject = canvas.captureStream(); video.play(); }
 }</script>`,
   svg: '<svg width="150" height="60"><g data-private fill="#f00"><rect width="60" height="40"/><text x="70" y="30" font-size="30">Ann</text></g></svg>',
   svgForeign: `<svg width="150" height="60"><foreignObject width="150" height="60">${ann}</foreignObject></svg>`,

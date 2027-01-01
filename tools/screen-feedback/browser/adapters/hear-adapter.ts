@@ -63,10 +63,10 @@ export function hearAdapter(): AdapterHere {
     }
   }
 
-  function tellConnected(): void {
+  function tellReady(): void {
     const now = feedback;
     if (now) {
-      attempt(() => adapter?.connected?.(now));
+      attempt(() => adapter?.onReady?.(now));
     }
   }
   function replaced(): void {
@@ -80,7 +80,7 @@ export function hearAdapter(): AdapterHere {
     if (isHeld) {
       pause();
     }
-    tellConnected();
+    tellReady();
     changed();
   }
   return {
@@ -122,7 +122,7 @@ export function hearAdapter(): AdapterHere {
     },
     connect(next) {
       feedback = next;
-      tellConnected();
+      tellReady();
     },
   };
 }

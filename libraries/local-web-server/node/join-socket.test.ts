@@ -9,14 +9,14 @@ import { serveLocally } from "./index.ts";
 
 async function openPage(cleanUp: AsyncDisposableStack) {
   const program = await openEcho(cleanUp);
-  const answers = { "SOCKET /talk": program.reach, "GET /value": () => 1 };
+  const answers = { "WEBSOCKET /talk": program.reach, "GET /value": () => 1 };
   const server = await serveLocally({ port: 0, answers });
   return { program, server, address: server.address };
 }
 const isSocket = (given: Duplex | number | undefined): Duplex =>
   given instanceof Duplex ? given : assert.fail(`There is no socket, but ${given}.`);
 
-describe("a web socket", withNetwork, () => {
+describe("a WebSocket connection", withNetwork, () => {
   test("a page and a program hear each other until one of them leaves", async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { program, server, address } = await openPage(cleanUp);

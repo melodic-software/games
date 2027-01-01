@@ -35,7 +35,7 @@ export const settingsJourney: Journey = {
     await person.seesKey("Send all");
     await person.press("Settings");
     await person.press("Themes");
-    await person.pressByKeyboard("Edit look");
+    await person.pressByKeyboard("Customize theme");
     await person.sees("Text size");
     await page.mouse.click(5, 5);
     await page.evaluate(
@@ -57,14 +57,14 @@ export const settingsJourney: Journey = {
     await Promise.all([person, other].map((one) => grows(one, normal, 1)));
     const { textSize: _back, ...others } = example;
     await keeps(personFile, { ...others, colorScheme: "light" });
-    await person.pressByKeyboard("Forget mine");
-    await person.sees("Neutral: ready-made");
+    await person.pressByKeyboard("Reset theme");
+    await person.sees("Neutral: built-in");
     const { enter, shortcut, screenshots } = example;
     await keeps(personFile, { enter, shortcut, screenshots });
     await person.pressByKeyboard("Settings");
     await person.pressByKeyboard("Adds");
     await person.pressByKeyboard("Off");
-    await keeps(personFile, { enter: "add", shortcut, screenshots, letters: false });
+    await keeps(personFile, { enter: "add", shortcut, screenshots, singleKeyShortcuts: false });
     await person.press("Reset all");
     await keeps(personFile, {});
     assert.match(await person.focused(), /^Settings/);

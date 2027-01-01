@@ -5,7 +5,7 @@ import { indexedDbStorage } from "./indexed-db.ts";
 
 export const storageNameOf = (intake: Intake): string =>
   [
-    "screen-feedback",
+    "screen-feedback-2",
     intake.repository,
     ...(intake.kind === "issue" ? [intake.issueNumber] : []),
   ].join(" ");
@@ -17,8 +17,8 @@ export async function doesAnyWait(storageName: string): Promise<boolean> {
   }
   const storage = await indexedDbStorage(storageName);
   try {
-    const { events, unsent } = await storage.load();
-    return unsent.length > 0 || waitingBatches(merge(emptyState, events)).length > 0;
+    const { events, drafts } = await storage.load();
+    return drafts.length > 0 || waitingBatches(merge(emptyState, events)).length > 0;
   } finally {
     storage[Symbol.dispose]();
   }

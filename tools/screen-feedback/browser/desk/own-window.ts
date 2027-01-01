@@ -1,14 +1,14 @@
 import type { OwnIcon } from "@melodic-software/design-system";
 
-import { corners, type Place } from "../../core/docking.ts";
+import { corners, type Position } from "../../core/docking.ts";
 import type { WindowPlacement } from "../../core/generated/feedback-settings.ts";
 import type { Box } from "../../core/shapes.ts";
 import { openDock } from "../dock/dock.ts";
-import { placeKey } from "../dock/place-key.ts";
+import { positionKey } from "../dock/position-key.ts";
 import { quietKey } from "../keys.ts";
+import type { Pane } from "../panes/panes.ts";
 import type { View } from "../slice.ts";
 import { word } from "../strings.ts";
-import type { Zone } from "../zones/zones.ts";
 
 const out: OwnIcon = {
   name: "own-window",
@@ -18,8 +18,8 @@ const back: OwnIcon = { name: "in-panel", lines: "M11 9H7V5M7 9l6.5-6.5M6.5 3.5h
 
 export interface Home {
   readonly root: ShadowRoot;
-  zoneOf(name: string): Zone;
-  at(): Place;
+  paneOf(name: string): Pane;
+  at(): Position;
   box(): Box;
 }
 export type KeepPlacement = (window: string, change: WindowPlacement) => void;
@@ -43,19 +43,19 @@ export function ownWindow({
   focus = (opposite) => opposite.focus(),
 }: Given) {
   const { root } = home;
-  const zone = home.zoneOf(name);
+  const pane = home.paneOf(name);
   node.classList.add("headed");
-  handle.before(...zone.keys);
-  const offers = (): readonly Place[] => [
+  handle.before(...pane.keys);
+  const offers = (): readonly Position[] => [
     "panel",
     ...(standAtMark ? (["mark"] as const) : []),
     ...corners.filter((corner) => corner !== home.at()),
-    "loose",
+    "floating",
   ];
-  const place = placeKey({ at: () => dock.at(), goTo: (next) => dock.goTo(next), offers });
-  const leave = word("dock.own", { title: zone.title });
+  const position = positionKey({ at: () => dock.at(), goTo: (next) => dock.goTo(next), offers });
+  const leave = word("dock.detach", { title: pane.title });
   const pullOut = quietKey({ words: "", icon: out, name: leave, class: "out" }, () => {
-    dock.goTo(offers()[1] ?? "loose");
+    dock.goTo(offers()[1] ?? "floating");
     focus(putBack);
   });
   const putBack = quietKey({ words: "", icon: back, name: word("dock.panel") }, () => {
@@ -65,8 +65,8 @@ export function ownWindow({
   let homeWasAt = home.at();
 
   function seat(isInside: boolean): void {
-    const parent = isInside ? zone.node : root;
-    zone.node.hidden = !isInside;
+    const parent = isInside ? pane.node : root;
+    pane.node.hidden = !isInside;
     if (node.isConnected && node.parentNode !== parent) {
       const focused = root.activeElement;
       parent.append(node);
@@ -79,7 +79,7 @@ export function ownWindow({
     }
     pullOut.hidden = !isInside;
     putBack.hidden = isInside;
-    place.key.hidden = isInside;
+    position.key.hidden = isInside;
   }
   const dock = openDock({
     node,
@@ -89,18 +89,18 @@ export function ownWindow({
     panel: home.box,
     ...(standAtMark && { standAtMark }),
     keep: (change) => keepPlacement(name, change),
-    dressed({ place: at }) {
+    dressed({ position: at }) {
       seat(at === "panel");
-      place.show(at);
+      position.show(at);
     },
   });
   const isInPanel = (): boolean => dock.at() === "panel";
   return {
     pullOut,
-    keys: [place.key, putBack],
+    keys: [position.key, putBack],
     isInPanel,
     enter(): void {
-      (isInPanel() ? zone.node : root).append(node);
+      (isInPanel() ? pane.node : root).append(node);
       root.append(dock.signs);
     },
     show({ settings }: View): void {

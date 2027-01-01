@@ -9,7 +9,7 @@ import {
   withDetail,
   withoutDetail,
 } from "../../core/details.ts";
-import type { Action } from "../../core/recent.ts";
+import type { Breadcrumb } from "../../core/recent.ts";
 import schema from "../../schemas/feedback-settings.schema.json" with { type: "json" };
 import { asControl } from "../controls.ts";
 import { quietKey } from "../keys.ts";
@@ -27,16 +27,16 @@ export function detailsList(drafts: Drafts, send: () => Promise<void>) {
   const changes = new Map<DetailName, HTMLElement>();
   let isOpen = false;
   let shown = "";
-  const node = asControl("details", make("div", { class: "details" }));
+  const node = asControl("details", make("div", { class: "details", tabindex: -1 }));
   const about = { words: word("details.title"), name: word("details.name") };
-  const fold = quietKey({ ...about, icon: "down", class: "fold" }, () => {
+  const collapse = quietKey({ ...about, icon: "down", class: "collapse" }, () => {
     isOpen = !isOpen;
     show();
     if (isOpen) {
       node.querySelector("li")?.scrollIntoView({ block: "nearest" });
     }
   });
-  const key = asControl("details", fold);
+  const key = asControl("details", collapse);
   function sendByKey(event: KeyboardEvent): void {
     if (isEnterToSend(event) && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
@@ -121,9 +121,9 @@ const timeOf = (at: string): string => new Date(at).toLocaleTimeString();
 
 function linesOf(details: Details, name: DetailName): Line[] {
   switch (name) {
-    case "actions":
-      return (details.actions ?? [])
-        .map((one) => ({ at: one.at, words: actionInWords(one) }))
+    case "breadcrumbs":
+      return (details.breadcrumbs ?? [])
+        .map((one) => ({ at: one.at, words: breadcrumbInWords(one) }))
         .toReversed();
     case "pageErrors":
       return (details.pageErrors ?? [])
@@ -139,7 +139,7 @@ function linesOf(details: Details, name: DetailName): Line[] {
     case "browser":
       return browserInWords(details.browser);
     case "pageState":
-      return details.pageState ? [{ words: details.pageState.about }] : [];
+      return details.pageState ? [{ words: details.pageState.description }] : [];
   }
 }
 function browserInWords(browser: Details["browser"]): Line[] {
@@ -158,23 +158,26 @@ function browserInWords(browser: Details["browser"]): Line[] {
   ];
   return [{ words: words.join(" · ") }];
 }
-function actionInWords(action: Action): string {
-  switch (action.action) {
+function breadcrumbInWords(breadcrumb: Breadcrumb): string {
+  switch (breadcrumb.action) {
     case "open":
-      return word("details.open", { url: nameOfPage(action.url) });
+      return word("details.open", { url: nameOfPage(breadcrumb.url) });
     case "click":
-      return word("details.click", { name: nameOfThing(action.on) });
+      return word("details.click", { name: nameOfThing(breadcrumb.on) });
     case "type":
-      return word("details.type", { name: nameOfThing(action.on) });
+      return word("details.type", { name: nameOfThing(breadcrumb.on) });
     case "choose": {
-      const name = nameOfThing(action.on);
-      return action.option === undefined
+      const name = nameOfThing(breadcrumb.on);
+      return breadcrumb.option === undefined
         ? word("details.change", { name })
-        : word("details.choose", { name, option: action.option });
+        : word("details.choose", { name, option: breadcrumb.option });
     }
     case "drag":
-      return word("details.drag", { name: nameOfThing(action.on), to: nameOfThing(action.to) });
+      return word("details.drag", {
+        name: nameOfThing(breadcrumb.on),
+        to: nameOfThing(breadcrumb.to),
+      });
     case "key":
-      return word("details.key", { key: action.key });
+      return word("details.key", { key: breadcrumb.key });
   }
 }

@@ -9,11 +9,11 @@ export async function goTo({ parts, bringIntoView }: Place): Promise<void> {
   }
   const [{ element, range, seconds }] = parts;
   for (
-    let folded = element.closest("details:not([open])");
-    folded;
-    folded = folded.closest("details:not([open])")
+    let collapsed = element.closest("details:not([open])");
+    collapsed;
+    collapsed = collapsed.closest("details:not([open])")
   ) {
-    folded.toggleAttribute("open", true);
+    collapsed.toggleAttribute("open", true);
   }
   if (element instanceof HTMLVideoElement && seconds !== undefined) {
     element.pause();

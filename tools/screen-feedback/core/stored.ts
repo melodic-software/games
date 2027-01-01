@@ -5,10 +5,10 @@ export interface NumberedComment {
   readonly comment: string;
   readonly page: string;
 }
-export type Seen = Readonly<Record<string, string>>;
+export type LastRead = Readonly<Record<string, string>>;
 export interface Stored {
   readonly events: readonly LogEvent[];
-  readonly unsent: readonly Item[];
+  readonly drafts: readonly Item[];
   readonly numberedComments: readonly NumberedComment[];
-  readonly seen: Seen;
+  readonly lastRead: LastRead;
 }

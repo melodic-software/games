@@ -79,7 +79,7 @@ for (const kind of kinds) {
       const other = await page.context().newPage();
       await other.goto(page.url());
       const second = await personAt(other);
-      await second.sees("Not sent");
+      await second.sees("Draft");
       assert.doesNotMatch(await second.look((root) => root.textContent ?? ""), /No screenshot/);
       await page.close();
       await second.press("Send all");
@@ -88,7 +88,7 @@ for (const kind of kinds) {
 
     test("the keys stand still from the first moment until the panel is full", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
-      const names = ["Point", "Send all", "Settings", "Place", "Fold"];
+      const names = ["Point", "Send all", "Settings", "Position", "Collapse"];
       const page = await (await newProfile(kind, cleanUp)).newPage();
       const { url } = await serveWithTool(cleanUp);
       await page.goto(`${url}page`);

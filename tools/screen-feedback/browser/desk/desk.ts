@@ -13,7 +13,7 @@ import { textOf } from "../../core/text.ts";
 import { scrollThatUncovers } from "../../core/uncover.ts";
 import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
 import { openFileView } from "../file-view/file-view.ts";
-import { wordsForPerson } from "../refused-words.ts";
+import { whyNotSaved, wordsForPerson } from "../refused-words.ts";
 import type { CalloutsOnPage, Desk, Draft, PanelSlice, PictureKind, View } from "../slice.ts";
 import { commentOnPage } from "../surface/describe.ts";
 import { lookAt, whereIs } from "../surface/look-at.ts";
@@ -27,9 +27,9 @@ import { openLateWords } from "./late-words.ts";
 import type { KeepPlacement } from "./own-window.ts";
 import { openPanel } from "./panel.ts";
 import type { Pictures } from "./pictures.ts";
+import { openReturnFocus } from "./return-focus.ts";
 import { undoByKey } from "./undo-by-key.ts";
 import { unstoredResponses } from "./unstored-responses.ts";
-import { openWayBack } from "./way-back.ts";
 
 const besideMark = 24;
 
@@ -87,8 +87,8 @@ export function openDesk({
         isOn: boolean;
       }
     | undefined;
-  const kept = (id: string): View["unsent"][number] | undefined =>
-    view?.unsent.find((item) => item.id === id);
+  const kept = (id: string): View["drafts"][number] | undefined =>
+    view?.drafts.find((item) => item.id === id);
 
   function explain(error: unknown): string {
     return wordsForPerson(error, {
@@ -122,6 +122,12 @@ export function openDesk({
   const areWordsAtRisk = (): boolean => drafts.areAtRisk() || responses.areAny();
   let listed: Parameters<Desk["listed"]>[0] = [];
   const settings = (): Values => view?.settings.now ?? valuesAtStart;
+  function keepSetting(name: string, value: unknown): void {
+    panel.tellTrouble("");
+    session
+      .set(name, value)
+      .catch((error: unknown) => panel.tellTrouble(whyNotSaved(error, value)));
+  }
   let commentKinds: CommentKinds | undefined;
   const desk: Desk = {
     screen,
@@ -135,6 +141,7 @@ export function openDesk({
     viewFiles: (all, first) => fileView.open(all, first),
     addPicture,
     settings,
+    keepSetting,
     openThread,
     listed(comments): void {
       listed = comments;
@@ -145,7 +152,7 @@ export function openDesk({
     openWindow: (name) => panel.openWindow(name),
     panelForm: () => panel.form(),
     resizePanel: (across, down) => panel.resizeBy(across, down),
-    unfold: () => panel.unfold(),
+    expand: () => panel.expand(),
     standSmall: (form) => panel.standSmall(form),
     pointAt,
     offerCommentKinds(kinds) {
@@ -165,8 +172,7 @@ export function openDesk({
     fileLimits,
     ...(pictureGaps !== undefined && { pictureGaps }),
   };
-  const keepPlacement: KeepPlacement = (window, change) =>
-    void session.set(`windows.${window}`, change).catch(() => undefined);
+  const keepPlacement: KeepPlacement = (window, change) => keepSetting(`windows.${window}`, change);
   const panel = openPanel(
     slices.flatMap((slice) => slice(desk)),
     { root, keepPlacement, conversation, closeConversation: () => drafts.dismiss() },
@@ -179,13 +185,13 @@ export function openDesk({
     kindsNow: () => commentKinds ?? view?.settings.commentKinds,
     neighborsOf: (opened) => neighborsOf([{ comments: listed }], opened),
   });
-  const wayBack = openWayBack(root);
+  const returnFocus = openReturnFocus(root);
   const late = openLateWords((last, words) => {
     const isGone = view && contentOf(newestSent(view.state, last.item)) === contentOf(last.item);
     const item = isGone ? newReply(threadIdOf(last.item)) : last.item;
     drafts.begin({ ...last, item });
     drafts.write(`${textOf(drafts.now()?.item ?? item)} ${words}`.trim());
-  }, wayBack);
+  }, returnFocus);
   let written: Draft | undefined;
   let opened = "";
   takeFilesOn(root, (given) => {
@@ -256,14 +262,14 @@ export function openDesk({
     if (known?.status === "withdrawn") {
       session.pass({ type: "go-to", target: known.comment.target[0].id });
     } else if (known) {
-      drafts.begin({ item: known.unsent.at(-1) ?? newReply(id), ...placeOf(known.comment) });
+      drafts.begin({ item: known.drafts.at(-1) ?? newReply(id), ...placeOf(known.comment) });
     }
   }
   function followWriting(): { readonly isOver: boolean } {
     const last = written;
     written = drafts.now();
     if (!last && written) {
-      wayBack.note(threadIdOf(written.item));
+      returnFocus.note(threadIdOf(written.item));
     }
     if (last && !written && drafts.isWanted(last.item) && root.activeElement) {
       late.waitFor(last);
@@ -280,8 +286,8 @@ export function openDesk({
     panel.holdOpen(isWritingInPanel());
     panel.node.toggleAttribute("data-aside", drafts.waitsFor() === "area");
     editor.show(now);
-    if (isOver && wayBack.isLost()) {
-      wayBack.go();
+    if (isOver && returnFocus.isLost()) {
+      returnFocus.go();
     }
     followOpened();
   }
@@ -292,7 +298,7 @@ export function openDesk({
     }
     opened = next;
     if (isWritingInPanel()) {
-      panel.unfold();
+      panel.expand();
     }
     const { arrow, box } = written?.where ?? {};
     uncover(arrow ?? box);
@@ -385,10 +391,10 @@ export function openDesk({
     focus: panel.focus,
     panel: panel.node,
     startPanelAt: panel.startAt,
-    foldForNow: panel.foldForNow,
+    collapseForNow: panel.collapseForNow,
     editor: editor.node,
     placeEditor: editor.place,
-    unfold: panel.unfold,
+    expand: panel.expand,
     letsGo: late.letsGo,
     undoesByKey: undoByKey(root, drafts),
     leftBehind: (): LeftBehind => ({ ...drafts.leftBehind(), responses: responses.all() }),

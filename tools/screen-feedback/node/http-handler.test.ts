@@ -239,9 +239,9 @@ test("a session that has ended begins again where it was", limit, async () => {
   await ask({ word: "close" });
   await assert.rejects(tab.nextPush("editor"), /ended before/);
   const again = await openTab(url, "one");
-  const { unsent } = (await again.nextPush("session-state")).sessionState;
+  const { drafts } = (await again.nextPush("session-state")).sessionState;
   assert.deepEqual(
-    unsent.map((item) => item.id),
+    drafts.map((item) => item.id),
     [id(1)],
   );
 });

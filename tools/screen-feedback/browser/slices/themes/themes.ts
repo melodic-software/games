@@ -1,15 +1,16 @@
 import { hasTouchKeys, listenWithin, make, openMenu, say } from "@melodic-software/design-system";
 
+import type { Theme } from "#core/built-in.ts";
 import type { ThemeChange } from "#core/change-themes.ts";
 import { type ContrastFault, contrastFaults } from "#core/contrast-faults.ts";
 import { lookNames, lookRules, rulesOfLook } from "#core/look-rules.ts";
-import type { Theme } from "#core/ready-made.ts";
 import { differing, type Settings, type ThemeOnShelf } from "#core/settings.ts";
 import type { PageSeen } from "#core/theme-colors.ts";
 import { fileNameOf, textOfTheme } from "#core/theme-file.ts";
 
 import { asControl } from "../../controls.ts";
 import { quietKey } from "../../keys.ts";
+import { whyNotSaved } from "../../refused-words.ts";
 import { saveFile } from "../../save-file.ts";
 import type { PanelSlice } from "../../slice.ts";
 import { word } from "../../strings.ts";
@@ -45,7 +46,7 @@ export const themesKey: PanelSlice = ({ openWindow }) => {
 type Actions = readonly { readonly words: string; readonly choose: () => void }[];
 
 const themesWindow: PanelSlice<"set" | "changeThemes"> = (desk) => {
-  const { session, explain, pageSeen, hasRepository } = desk;
+  const { session, pageSeen, hasRepository } = desk;
   desk.screen.wear(new URL("./themes.css", import.meta.url).href);
   let shown: Settings | undefined;
   let page: PageSeen | undefined;
@@ -73,7 +74,7 @@ const themesWindow: PanelSlice<"set" | "changeThemes"> = (desk) => {
     try {
       tell(await act());
     } catch (error) {
-      tell(explain(error));
+      tell(whyNotSaved(error));
     }
   }
   const change = async (one: ThemeChange): Promise<string> =>
@@ -84,7 +85,7 @@ const themesWindow: PanelSlice<"set" | "changeThemes"> = (desk) => {
     subject: aboutThemes.name,
     rules: lookRules,
     desk,
-    takeBack: { words: word("themes.forget"), icon: "undo", help: word("themes.forgetHelp") },
+    takeBack: { words: word("themes.reset"), icon: "undo", help: word("themes.resetHelp") },
     takenBack: [...lookNames, "theme"],
     startsOpen: true,
     sets: {
@@ -95,7 +96,7 @@ const themesWindow: PanelSlice<"set" | "changeThemes"> = (desk) => {
   });
   const isEditing = (): boolean => !rows.list.hidden;
   const edit = quietKey(
-    { words: word("themes.edit"), icon: "sliders", help: word("themes.editHelp") },
+    { words: word("themes.customize"), icon: "sliders", help: word("themes.customizeHelp") },
     () => {
       rows.edit(!isEditing());
       edit.ariaExpanded = String(isEditing());
@@ -109,9 +110,9 @@ const themesWindow: PanelSlice<"set" | "changeThemes"> = (desk) => {
 
   const saveAs = quietKey({ words: word("themes.saveAs"), help: word("themes.saveAsHelp") }, () => {
     const { theme = "" } = shown?.now ?? {};
-    const isReadyMade = themeNamed(theme)?.from === "tool";
+    const isBuiltIn = themeNamed(theme)?.from === "tool";
     const mine = word("themes.mine", { name: theme.toLocaleLowerCase() });
-    naming.ask(isReadyMade ? mine : theme, saveAs, (name) => finishNaming({ act: "save", name }));
+    naming.ask(isBuiltIn ? mine : theme, saveAs, (name) => finishNaming({ act: "save", name }));
   });
   const finishNaming = (one: ThemeChange): void =>
     void attempt(async () => {
@@ -139,11 +140,11 @@ const themesWindow: PanelSlice<"set" | "changeThemes"> = (desk) => {
     () => pick.click(),
   );
   const give = quietKey(
-    { words: word("themes.give"), help: word("themes.giveHelp") },
+    { words: word("themes.setAsDefault"), help: word("themes.setAsDefaultHelp") },
     () =>
       void attempt(async () => {
         await change({ act: "give" });
-        return word("themes.given");
+        return word("themes.isDefault");
       }),
   );
 
@@ -170,7 +171,7 @@ const themesWindow: PanelSlice<"set" | "changeThemes"> = (desk) => {
       const keptAs = kept(await session.changeThemes({ act: "drop", name }));
       tell(`${word("themes.deleted", { name })}. ${keptAs}`.trim(), { theme, wasChosen });
     } catch (error) {
-      tell(explain(error));
+      tell(whyNotSaved(error));
     }
   }
   function actionsOn(theme: ThemeOnShelf, beside: HTMLElement): Actions {

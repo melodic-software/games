@@ -1,5 +1,5 @@
 import schema from "../schemas/feedback-theme.schema.json" with { type: "json" };
-import type { Theme } from "./ready-made.ts";
+import type { Theme } from "./built-in.ts";
 import { isRecord, mistakeInLook } from "./settings.ts";
 
 const { minLength, maxLength, pattern } = schema.$defs.name;

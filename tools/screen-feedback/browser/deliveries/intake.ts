@@ -11,7 +11,7 @@ import type {
 } from "../../core/generated/feedback-log.ts";
 import { threadIdOf } from "../../core/log.ts";
 import type { WaitingBatch } from "../../core/query.ts";
-import { rewordingsOf } from "../../core/rewording.ts";
+import { suggestedEditsOf } from "../../core/suggested-edit.ts";
 import { textOf } from "../../core/text.ts";
 import { withoutValues } from "../../core/url.ts";
 import { valueChangesOf } from "../../core/value-changes.ts";
@@ -171,13 +171,13 @@ function tellResponse(item: SentResponse, notes: readonly string[]) {
   return { message: [JSON.stringify(item["sf:response"]), context].join("\n\n") };
 }
 function tellWords(item: Comment | Reply, notes: readonly string[]) {
-  const rewordings = rewordingsOf(item).map(({ from, to }) =>
-    to === "" ? `Remove "${from}"` : `Reword "${from}" to "${to}"`,
+  const suggestedEdits = suggestedEditsOf(item).map(({ from, to }) =>
+    to === "" ? `Suggested edit: remove "${from}"` : `Suggested edit: "${from}" to "${to}"`,
   );
   const values = valueChangesOf(item).map(
     ({ label, from, to }) => `Change "${label}" from ${from} to ${to}`,
   );
-  const text = [textOf(item).trim(), ...rewordings, ...values].filter(Boolean).join("\n");
+  const text = [textOf(item).trim(), ...suggestedEdits, ...values].filter(Boolean).join("\n");
   const context = [...contextOf(item), ...notes].join("\n");
   const message = [text, context].filter(Boolean).join("\n\n");
   if (item.motivation === "replying") {
@@ -225,7 +225,7 @@ function contextOf(item: Comment | Reply): string[] {
     `About: ${aboutOf(item, noCallouts)}`,
     ...(version === undefined ? [] : [`Version: ${version}`]),
     ...(scroll && (scroll.x || scroll.y) ? [`Scrolled: ${scroll.x}, ${scroll.y}`] : []),
-    ...(pageState ? [`State: ${pageState.about}`] : []),
+    ...(pageState ? [`State: ${pageState.description}`] : []),
     ...(browser ? [`Browser: ${browserInText(browser)}`] : []),
   ];
 }

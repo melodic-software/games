@@ -11,17 +11,17 @@ import { valueAtLast } from "./fixtures/value-at-last.ts";
 interface Dots {
   readonly list: boolean;
   readonly page: boolean;
-  readonly fold: boolean;
+  readonly collapse: boolean;
 }
-const none: Dots = { list: false, page: false, fold: false };
+const none: Dots = { list: false, page: false, collapse: false };
 const dots = (person: Person): Promise<Dots> =>
   person.look((root) => {
     const isSeen = (selector: string): boolean =>
       [...root.querySelectorAll(selector)].some((one) => one.checkVisibility());
     return {
-      list: isSeen(".thread .has-news"),
-      page: isSeen(".pin.has-news"),
-      fold: isSeen("header .has-news"),
+      list: isSeen(".thread .has-unread"),
+      page: isSeen(".pin.has-unread"),
+      collapse: isSeen("header .has-unread"),
     };
   });
 async function dotsAre(person: Person, wanted: Dots): Promise<void> {
@@ -59,14 +59,14 @@ test("a new reply has a dot in every tab until its conversation was seen", inBro
 
   await answer(loop, "question", "How wide?");
   for (const one of [person, other]) {
-    await dotsAre(one, { list: true, page: true, fold: false });
+    await dotsAre(one, { list: true, page: true, collapse: false });
   }
   await page.bringToFront();
   const before = page.viewportSize() ?? { width: 1280, height: 720 };
   await page.setViewportSize({ width: 3840, height: 2160 });
   const width = (): Promise<string> =>
     person.look((root) => {
-      const dot = root.querySelector(".thread .has-news") ?? root.host;
+      const dot = root.querySelector(".thread .has-unread") ?? root.host;
       return getComputedStyle(dot, "::before").width;
     });
   const isLarger = async (): Promise<boolean> => Number.parseFloat(await width()) > 15;
@@ -101,11 +101,11 @@ test(
     await person.sees("How wide?");
     assert.deepEqual(await dots(person), none);
 
-    await person.press("Fold");
+    await person.press("Collapse");
     await answer(loop, "question", "And how high?");
-    await dotsAre(person, { list: false, page: true, fold: true });
-    const title = await person.look((root) => root.querySelector("header .has-news")?.ariaLabel);
-    assert.equal(title, "Unfold");
+    await dotsAre(person, { list: false, page: true, collapse: true });
+    const title = await person.look((root) => root.querySelector("header .has-unread")?.ariaLabel);
+    assert.equal(title, "Expand");
   },
 );
 
@@ -162,7 +162,7 @@ test("a long conversation opens at its newest message and follows it", inBrowser
   assert.equal(await isAtEnd("Third"), true);
 
   await person.look((root) => root.querySelector(".said > li")?.scrollIntoView());
-  await person.press("Change");
+  await person.press("Edit");
   await person.seesKey("Comment");
   assert.equal(await isAtEnd("Third"), true, "also while the first message is changed");
 });
@@ -174,13 +174,13 @@ test("with the colors of the system, the dot of a new reply is still seen", inBr
   const person = await personAt(page);
   await sendOne(loop, page, person);
   await answer(loop, "question", "How wide?");
-  await dotsAre(person, { list: true, page: true, fold: false });
+  await dotsAre(person, { list: true, page: true, collapse: false });
   await page.emulateMedia({ forcedColors: "active" });
   const areSeen = await person.look((root) => {
     const colorOf = (one: Element, part?: string): string =>
       getComputedStyle(one, part).backgroundColor;
     const ground = colorOf(root.querySelector(".desk") ?? root.host);
-    return [".thread .has-news", ".pin.has-news"].map(
+    return [".thread .has-unread", ".pin.has-unread"].map(
       (selector) => colorOf(root.querySelector(selector) ?? root.host, "::before") !== ground,
     );
   });

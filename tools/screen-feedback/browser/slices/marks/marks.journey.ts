@@ -29,7 +29,7 @@ export const marksJourney: Journey = {
 
     await page.keyboard.press("Escape");
     await person.seesNoLonger("Send now");
-    await person.press("Done");
+    await person.press("Resolved");
     await person.shows(["1"]);
     await person.press("All");
     await person.shows(["1", "2", "3"]);

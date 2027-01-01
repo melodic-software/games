@@ -129,9 +129,9 @@ export function openDrafts(given: Given): OwnDrafts {
       unanswered.set(item.id, asked);
     }
   }
-  function learnIfAdded(unsent: Comment | Reply | undefined): void {
-    if (unsent && !isWorthKeeping(unsent)) {
-      added.add(unsent.id);
+  function learnIfAdded(stored: Comment | Reply | undefined): void {
+    if (stored && !isWorthKeeping(stored)) {
+      added.add(stored.id);
     }
   }
   function tellUnsaved(): void {
@@ -357,14 +357,14 @@ export function openDrafts(given: Given): OwnDrafts {
       return;
     }
     const { item } = draft;
-    const unsent = kept(item.id);
-    const stored = unsent ?? sent(item);
-    const wasSent = !unsent && contentOf(sent(item)) !== sentBefore;
+    const own = kept(item.id);
+    const stored = own ?? sent(item);
+    const wasSent = !own && contentOf(sent(item)) !== sentBefore;
     if (!stored || wasSent || stored["sf:status"] === "withdrawn") {
       set(undefined);
       bringBack();
     } else if (isChanged(stored)) {
-      learnIfAdded(unsent);
+      learnIfAdded(own);
       storedAs.set(item.id, contentOf(stored));
       set({ ...draft, item: stored });
     }
@@ -426,12 +426,12 @@ export function openDrafts(given: Given): OwnDrafts {
   }
 
   function begin(next: Draft): void {
-    const unsent = kept(next.item.id);
-    const item = unsaved.get(next.item.id) ?? unsent ?? next.item;
+    const stored = kept(next.item.id);
+    const item = unsaved.get(next.item.id) ?? stored ?? next.item;
     if (draft?.item.id !== item.id) {
       void close();
-      learnIfAdded(unsent);
-      if ([unsent, sent(item)].some((one) => contentOf(one) === contentOf(item))) {
+      learnIfAdded(stored);
+      if ([stored, sent(item)].some((one) => contentOf(one) === contentOf(item))) {
         storedAs.set(item.id, contentOf(item));
       }
       set({ ...next, item });
@@ -622,7 +622,7 @@ export function openDrafts(given: Given): OwnDrafts {
     return undefined;
   }
 
-  function deleteUnsent(): void {
+  function deleteOpen(): void {
     if (draft) {
       const { item } = draft;
       noteStep(item);
@@ -661,7 +661,7 @@ export function openDrafts(given: Given): OwnDrafts {
         const what = word(isWaiting ? "write.notSentYet" : "write.notSavedYet");
         return `${what} ${word(`write.${now}`)}`;
       }
-      return draft && failed.has(draft.item.id) ? word("write.notKept") : aboutDraft().join(" ");
+      return draft && failed.has(draft.item.id) ? word("write.notSaved") : aboutDraft().join(" ");
     },
     areAtRisk: () => unsaved.size > 0 || isAttaching(),
     begin(next) {
@@ -705,7 +705,7 @@ export function openDrafts(given: Given): OwnDrafts {
       changed();
     },
     waitsFor: () => (draft ? waitsFor : undefined),
-    hasUnsent: () =>
+    isDraft: () =>
       draft !== undefined &&
       isWorthSending(draft.item) &&
       contentOf(draft.item) !== contentOf(sent(draft.item)),
@@ -755,7 +755,7 @@ export function openDrafts(given: Given): OwnDrafts {
         setMarks(after);
       }
     },
-    deleteUnsent,
+    deleteDraft: deleteOpen,
     mark(made) {
       const editing = draft?.item.motivation === "commenting" ? draft.item : undefined;
       if (!("isChange" in made.gesture)) {
@@ -775,7 +775,7 @@ export function openDrafts(given: Given): OwnDrafts {
     close,
     dismiss() {
       if (draft && isOnlyMarked(draft.item)) {
-        deleteUnsent();
+        deleteOpen();
       } else {
         void close();
       }
@@ -828,12 +828,12 @@ export function openDrafts(given: Given): OwnDrafts {
     resume(writing) {
       learnFrom(writing);
       const { item } = writing;
-      const unsent = kept(item.id);
-      const wasSent = !unsent && contentOf(item) === contentOf(sent(item));
+      const stored = kept(item.id);
+      const wasSent = !stored && contentOf(item) === contentOf(sent(item));
       if (!isChanged(item) || wasSent) {
-        return unsent;
+        return stored;
       }
-      if (unsent || isWanted(item)) {
+      if (stored || isWanted(item)) {
         keep(item);
       }
       return item;

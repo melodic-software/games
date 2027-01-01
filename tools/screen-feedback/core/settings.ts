@@ -1,5 +1,6 @@
 import schema from "../schemas/feedback-settings.schema.json" with { type: "json" };
 import { isAllowed, saysAllowed } from "./allowed.ts";
+import { builtIn, type LookValues, type OnlyNamed, type Theme } from "./built-in.ts";
 import {
   type CommentKinds,
   kindsIn,
@@ -19,7 +20,6 @@ import {
   type Rule,
   rulesOfLook,
 } from "./look-rules.ts";
-import { type LookValues, type OnlyNamed, readyMade, type Theme } from "./ready-made.ts";
 import {
   type Given,
   mistakeInPlacement,
@@ -101,7 +101,7 @@ export function withChanges(given: Given, changes: Given): Given {
   return Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined));
 }
 
-export function allowedBy(rule: Rule, shelf: readonly Named[] = readyMade): string {
+export function allowedBy(rule: Rule, shelf: readonly Named[] = builtIn): string {
   if ("oneOf" in rule || "minimum" in rule) {
     return saysAllowed(rule);
   }
@@ -130,7 +130,7 @@ const mistakeUnder = (
 export function mistakeIn(
   name: string,
   value: unknown,
-  shelf: readonly Named[] = readyMade,
+  shelf: readonly Named[] = builtIn,
 ): string | undefined {
   if (windowIn(name)) {
     return mistakeInPlacement(name, value);
@@ -164,7 +164,7 @@ export function mistakesIn({ given, themes }: Said): string[] {
 
 function shelfOf(themes: readonly OwnTheme[]): readonly ThemeOnShelf[] {
   const all: readonly ThemeOnShelf[] = [
-    ...readyMade.map((theme) => ({ ...theme, from: "tool" as const })),
+    ...builtIn.map((theme) => ({ ...theme, from: "tool" as const })),
     ...layers.flatMap((layer) => themes.filter(({ from }) => from === layer)),
   ];
   return [...new Map(all.map((theme) => [theme.name, theme])).values()];

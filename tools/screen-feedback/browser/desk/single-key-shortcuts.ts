@@ -1,9 +1,9 @@
 type Press = () => void;
-export type Lettered = readonly [letter: string, press: Press];
+export type SingleKeyShortcut = readonly [letter: string, press: Press];
 
 const fields: readonly string[] = ["TEXTAREA", "INPUT", "SELECT"];
 
-export function openLetters(root: ShadowRoot, all: readonly Lettered[]) {
+export function openSingleKeyShortcuts(root: ShadowRoot, all: readonly SingleKeyShortcut[]) {
   const presses = new Map(all);
   let areOn: boolean | undefined;
   const isMeantOtherwise = (event: KeyboardEvent): boolean =>

@@ -4,7 +4,7 @@ import type { Comment, Reply, Snapshot } from "./generated/feedback-log.ts";
 import type { Recent } from "./recent.ts";
 import type { Values } from "./settings.ts";
 
-export const namesOfRecorded = ["actions", "pageErrors", "failedRequests", "browser"] as const;
+export const namesOfRecorded = ["breadcrumbs", "pageErrors", "failedRequests", "browser"] as const;
 export type RecordedName = (typeof namesOfRecorded)[number];
 export const detailNames = [...namesOfRecorded, "pageState"] as const;
 export type DetailName = (typeof detailNames)[number];
@@ -30,7 +30,7 @@ export function detailsFor(joined: Comment | undefined, now: Now): Details {
   const newOnes = <Event extends { readonly at: string }>(events: readonly Event[]): Event[] =>
     events.filter(({ at }) => at > since);
   return {
-    ...(isWanted("actions") && { actions: newOnes(now.recent.actions) }),
+    ...(isWanted("breadcrumbs") && { breadcrumbs: newOnes(now.recent.breadcrumbs) }),
     ...(isWanted("pageErrors") && { pageErrors: newOnes(now.recent.pageErrors) }),
     ...(isWanted("failedRequests") && { failedRequests: newOnes(now.recent.failedRequests) }),
     ...(!isGoingOn && isWanted("browser") && { browser: now.browser }),
@@ -45,13 +45,13 @@ function detailsIn(all: readonly Details[]): Details {
     const found = all.flatMap((one) => pick(one) ?? []);
     return all.some((one) => pick(one)) ? found : undefined;
   };
-  const actions = inAll((one) => one.actions);
+  const breadcrumbs = inAll((one) => one.breadcrumbs);
   const pageErrors = inAll((one) => one.pageErrors);
   const failedRequests = inAll((one) => one.failedRequests);
   const browser = all.find((one) => one.browser)?.browser;
   const pageState = all.find((one) => one.pageState)?.pageState;
   return {
-    ...(actions && { actions }),
+    ...(breadcrumbs && { breadcrumbs }),
     ...(pageErrors && { pageErrors }),
     ...(failedRequests && { failedRequests }),
     ...(browser && { browser }),

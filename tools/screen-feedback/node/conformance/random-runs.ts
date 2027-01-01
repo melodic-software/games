@@ -55,7 +55,7 @@ function endingAfter(storage: Storage, steps: number): Storage {
 const byId = (one: Item, other: Item): number => one.id.localeCompare(other.id);
 const sorted = (shown: SessionState): SessionState => ({
   ...shown,
-  unsent: shown.unsent.toSorted(byId),
+  drafts: shown.drafts.toSorted(byId),
 });
 const threadsIn = ({ events }: Pick<SessionState, "events">): AnyThread[] => [
   ...merge(emptyState, events).threads.values(),
@@ -68,8 +68,8 @@ const sentIn = (stored: Pick<SessionState, "events">): Item[] =>
   threadsIn(stored).flatMap(({ messages }) =>
     messages.flatMap((one): Item[] => (one.by === "user" ? [one.item] : [])),
   );
-const itemsSeenIn = (stored: Pick<Stored, "events" | "unsent">): Map<string, Item> =>
-  new Map([...sentIn(stored), ...stored.unsent].map((item) => [item.id, item]));
+const itemsSeenIn = (stored: Pick<Stored, "events" | "drafts">): Map<string, Item> =>
+  new Map([...sentIn(stored), ...stored.drafts].map((item) => [item.id, item]));
 const canBeWithdrawnIn = (stored: Stored): Item[] =>
   sentIn(stored).filter((item) => isResponse(item) || item.motivation === "commenting");
 const answering = (words: string) => [{ question: "layout", text: words }];
@@ -145,7 +145,7 @@ class Run {
 
   async #personTurn({ person }: Session, shown: SessionState): Promise<void> {
     const turn = this.#random(10);
-    const last = shown.unsent.at(-1);
+    const last = shown.drafts.at(-1);
     const sent = canBeWithdrawnIn(shown)[this.#random(this.#written + 1)];
     if (turn === 8) {
       await this.#clear(person, shown);
@@ -171,26 +171,26 @@ class Run {
   }
 
   async #drop(person: Person, stored: Stored, id: string): Promise<void> {
-    const sent = itemsSeenIn({ ...stored, unsent: [] }).get(id);
+    const sent = itemsSeenIn({ ...stored, drafts: [] }).get(id);
     await this.#expect(id, sent ? wordsOf(sent) : "", () => person.drop(id));
   }
 
   async #withdraw(person: Person, shown: SessionState, sent: Item): Promise<void> {
-    const isInTheWay = shown.unsent.some((item) => [item.id, threadIdOf(item)].includes(sent.id));
+    const isInTheWay = shown.drafts.some((item) => [item.id, threadIdOf(item)].includes(sent.id));
     const act = (): Promise<void> => person.withdraw(sent.id);
     await (isInTheWay
-      ? assert.rejects(act, { reason: "not-sent-yet" })
+      ? assert.rejects(act, { reason: "has-draft" })
       : this.#expect(sent.id, wordsOf({ ...sent, "sf:status": "withdrawn" }), act));
   }
 
   async #clear(person: Person, shown: SessionState): Promise<void> {
-    const { events, unsent } = shown;
+    const { events, drafts } = shown;
     const { threads } = merge(emptyState, events);
-    if (unsent.some((item) => threads.has(threadIdOf(item)))) {
-      await assert.rejects(() => person.clear(), { reason: "not-sent-yet" });
+    if (drafts.some((item) => threads.has(threadIdOf(item)))) {
+      await assert.rejects(() => person.clear(), { reason: "has-draft" });
       return;
     }
-    const cleared = [...itemsSeenIn({ events, unsent: [] }).values()];
+    const cleared = [...itemsSeenIn({ events, drafts: [] }).values()];
     for (const item of cleared) {
       this.#possibleWords.set(item.id, [wordsOf(item), ""]);
     }
@@ -218,9 +218,9 @@ class Run {
 
   async #readInCopy(agent: AgentSession): Promise<void> {
     const copy = this.#copies[this.#random(this.#copies.length)] ?? [];
-    const { unsent } = await this.#storage.load();
-    const mine = new Set(unsent.map(({ id }) => id));
-    for (const item of itemsSeenIn({ events: copy, unsent: [] }).values()) {
+    const { drafts } = await this.#storage.load();
+    const mine = new Set(drafts.map(({ id }) => id));
+    for (const item of itemsSeenIn({ events: copy, drafts: [] }).values()) {
       if (!mine.has(item.id)) {
         const words = this.#possibleWords.get(item.id) ?? [""];
         this.#possibleWords.set(item.id, [...words, wordsOf(item)]);
@@ -234,15 +234,15 @@ class Run {
 
   async #send(person: Person, stored: Stored): Promise<void> {
     try {
-      await person.send(stored.unsent.map(({ id }) => id));
+      await person.send(stored.drafts.map(({ id }) => id));
     } catch (error) {
       if (!(error instanceof Refused)) {
         throw error;
       }
       assert.match(error.reason, /^(comment|request)-withdrawn$/);
       await this.#drop(person, stored, error.about);
-      const unsent = stored.unsent.filter(({ id }) => id !== error.about);
-      await this.#send(person, { ...stored, unsent });
+      const drafts = stored.drafts.filter(({ id }) => id !== error.about);
+      await this.#send(person, { ...stored, drafts });
     }
   }
 
@@ -388,9 +388,9 @@ class Run {
 
   async neverArrived(): Promise<string[]> {
     const { person, agent } = await openWithOneTab(this.#storage);
-    const { events, unsent } = windowIn(person)();
+    const { events, drafts } = windowIn(person)();
     const state = merge(emptyState, events);
-    assert.ok(!unsent.some((item) => isSent(state, item)), "what was sent is not shown as unsent");
+    assert.ok(!drafts.some((item) => isSent(state, item)), "what was sent is not shown as a draft");
     await this.#send(person, windowIn(person)());
     await this.#receive(agent);
     const arrived = [...this.#inbox.values()];

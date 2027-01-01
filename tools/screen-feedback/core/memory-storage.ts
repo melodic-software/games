@@ -6,35 +6,35 @@ import type { NumberedComment, Stored } from "./stored.ts";
 
 export function memoryStorage(): Storage {
   const events: LogEvent[] = [];
-  const unsent = new Map<string, Item>();
+  const drafts = new Map<string, Item>();
   const numberedComments: NumberedComment[] = [];
-  const seen = new Map<string, string>();
+  const lastRead = new Map<string, string>();
   const files = new Map<string, Uint8Array>();
   return {
     load: async (): Promise<Stored> => ({
       events: [...events],
-      unsent: [...unsent.values()],
+      drafts: [...drafts.values()],
       numberedComments: [...numberedComments],
-      seen: Object.fromEntries(seen),
+      lastRead: Object.fromEntries(lastRead),
     }),
     async append(more) {
       events.push(...more);
     },
     async clearLog() {
       events.length = 0;
-      seen.clear();
+      lastRead.clear();
     },
     async keep(item) {
-      unsent.set(item.id, item);
+      drafts.set(item.id, item);
     },
     async drop(id) {
-      unsent.delete(id);
+      drafts.delete(id);
     },
     async giveNumber(given) {
       numberedComments.push(given);
     },
-    async keepSeen(comment, time) {
-      seen.set(comment, time);
+    async keepLastRead(comment, time) {
+      lastRead.set(comment, time);
     },
     async keepFile({ id, content }) {
       files.set(id, await wholeOf(content));

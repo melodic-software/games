@@ -35,7 +35,7 @@ const sendAllKey: PanelSlice = ({ screen, drafts, explain, focusPanel, openThrea
       "go",
     ),
   );
-  const openNext = quietKey({ words: "", name: "", class: "open-not-sent" }, () => {
+  const openNext = quietKey({ words: "", name: "", class: "open-drafts" }, () => {
     const { item } = drafts.now() ?? {};
     const next = toSend[toSend.indexOf(item ? threadIdOf(item) : "") + 1] ?? toSend[0];
     if (next !== undefined) {
@@ -115,9 +115,9 @@ const sendAllKey: PanelSlice = ({ screen, drafts, explain, focusPanel, openThrea
     {
       node: wayOut,
       place: "body",
-      show({ state, unsent, numberedComments }) {
+      show({ state, drafts: written, numberedComments }) {
         pages = numberedComments;
-        waiting = unsent.map((item) => ({ item, reason: whyNotSent(item, state, unsent) }));
+        waiting = written.map((item) => ({ item, reason: whyNotSent(item, state, written) }));
         const { item, reason } = waiting.find((one) => hasLostItsThread(one.reason)) ?? {};
         lost = item;
         const why = reason === "request-withdrawn" ? "lost.aboutRequest" : "lost.about";
@@ -135,7 +135,7 @@ const sendAllKey: PanelSlice = ({ screen, drafts, explain, focusPanel, openThrea
         const { length } = all;
         toSend = [...new Set(all.map(({ item }) => threadIdOf(item)))];
         count.show(length);
-        openNext.ariaLabel = word("delivery.unsent", { count: length });
+        openNext.ariaLabel = word("delivery.drafts", { count: length });
         openNext.title = openNext.ariaLabel;
         openNext.disabled = length === 0;
         key.disabled = length === 0;

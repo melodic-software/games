@@ -42,7 +42,7 @@ test(
   async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { person, page, ask } = await stageWith(cleanUp, "<h1>Orders</h1>");
-    await ask({ word: "set", scope: "user", name: "windows.panel", value: { place: "right" } });
+    await ask({ word: "set", scope: "user", name: "windows.panel", value: { position: "right" } });
     await useTool(page, person, "Rectangle");
     await person.mayMark();
     await page.mouse.move(100, 200);
@@ -62,7 +62,7 @@ test(
         row: styleOf(".thread[aria-current='true']").outlineStyle,
         handle: styleOf(".handle:not(.whole)", "::before").outlineStyle,
         isEdgeSeen:
-          styleOf(".zone-edge:not([hidden])", "::before").backgroundColor !==
+          styleOf(".pane-edge:not([hidden])", "::before").backgroundColor !==
           styleOf(".desk").backgroundColor,
       };
     });

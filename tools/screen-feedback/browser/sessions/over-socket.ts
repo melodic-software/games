@@ -66,7 +66,7 @@ export function sessionOverSocket(
   }
   function breakOff(): void {
     letGo();
-    connected("connecting");
+    connected("reconnecting");
     nextTry = setTimeout(connect, pause);
     pause = Math.min(2 * pause, longestPause);
   }

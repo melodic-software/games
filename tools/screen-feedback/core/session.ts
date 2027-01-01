@@ -57,8 +57,8 @@ export async function openSession(
   const stored = await storage.load();
   let events = stored.events;
   let state = merge(emptyState, events);
-  let { numberedComments, seen } = stored;
-  const unsent = new Map(stored.unsent.map((item) => [item.id, item]));
+  let { numberedComments, lastRead } = stored;
+  const drafts = new Map(stored.drafts.map((item) => [item.id, item]));
   let presence: Presence = { isListening: false };
   const tabs = new Set<ReturnType<typeof newTab>>();
   let listener: PromiseWithResolvers<Heard> | undefined;
@@ -117,10 +117,10 @@ export async function openSession(
     }
   }
 
-  function takeInUnsent(items: readonly Item[]): void {
+  function takeInDrafts(items: readonly Item[]): void {
     for (const item of items) {
-      if (!isSame(item, unsent.get(item.id))) {
-        unsent.set(item.id, item);
+      if (!isSame(item, drafts.get(item.id))) {
+        drafts.set(item.id, item);
         tell({ type: "kept", item });
       }
     }
@@ -130,8 +130,10 @@ export async function openSession(
     const isCleared = first !== undefined && !isSame(first, news.events[0]);
     const added = isCleared ? [] : news.events.slice(events.length);
     const named = isCleared ? [] : news.numberedComments.slice(numberedComments.length);
-    const seenElsewhere = Object.entries(news.seen).filter(([id, time]) => seen[id] !== time);
-    ({ events, numberedComments, seen } = news);
+    const readElsewhere = Object.entries(news.lastRead).filter(
+      ([id, time]) => lastRead[id] !== time,
+    );
+    ({ events, numberedComments, lastRead } = news);
     if (isCleared) {
       state = merge(emptyState, events);
       tellReplaced();
@@ -141,25 +143,25 @@ export async function openSession(
     for (const numbered of named) {
       tell({ type: "numbered", numbered });
     }
-    takeInUnsent(news.unsent);
+    takeInDrafts(news.drafts);
     for (const event of added) {
       tell({ type: "event", event: event });
     }
-    const kept = new Set(news.unsent.map(({ id }) => id));
-    for (const id of [...unsent.keys()].filter((one) => !kept.has(one))) {
-      unsent.delete(id);
+    const kept = new Set(news.drafts.map(({ id }) => id));
+    for (const id of [...drafts.keys()].filter((one) => !kept.has(one))) {
+      drafts.delete(id);
       tell({ type: "dropped", id });
     }
-    for (const [comment, time] of isCleared ? [] : seenElsewhere) {
-      tell({ type: "seen", comment, time });
+    for (const [comment, time] of isCleared ? [] : readElsewhere) {
+      tell({ type: "read", comment, time });
     }
     offerBatches();
   }
 
   async function drop(id: string): Promise<void> {
-    if (unsent.has(id)) {
+    if (drafts.has(id)) {
       await storage.drop(id);
-      unsent.delete(id);
+      drafts.delete(id);
       tell({ type: "dropped", id });
     }
   }
@@ -177,7 +179,7 @@ export async function openSession(
   async function keep(edit: Edit<Item>): Promise<void> {
     const { item } = edit;
     const sent = newestSent(state, item);
-    const newer = whatIsNewer(edit, unsent.get(item.id) ?? sent);
+    const newer = whatIsNewer(edit, drafts.get(item.id) ?? sent);
     if (newer === "both") {
       throw new Refused("changed-elsewhere", item.id);
     }
@@ -193,12 +195,12 @@ export async function openSession(
       tell({ type: "numbered", numbered });
     }
     await storage.keep(item);
-    unsent.set(item.id, item);
+    drafts.set(item.id, item);
     tell({ type: "kept", item });
   }
 
   async function send(ids: readonly string[]): Promise<void> {
-    const items = [...new Set(ids)].flatMap((id) => unsent.get(id) ?? []);
+    const items = [...new Set(ids)].flatMap((id) => drafts.get(id) ?? []);
     const [first, ...rest] = items.filter((item) => !isSent(state, item));
     if (first) {
       for (const item of [first, ...rest]) {
@@ -226,10 +228,10 @@ export async function openSession(
     }
     return batches;
   }
-  function refuseUnsent(isMeant: (item: Item) => boolean): void {
-    const [first, ...others] = new Set([...unsent.values()].filter(isMeant).map(threadIdOf));
+  function refuseDrafts(isMeant: (item: Item) => boolean): void {
+    const [first, ...others] = new Set([...drafts.values()].filter(isMeant).map(threadIdOf));
     if (first !== undefined) {
-      throw new Refused("not-sent-yet", first, others);
+      throw new Refused("has-draft", first, others);
     }
   }
 
@@ -238,7 +240,7 @@ export async function openSession(
     if (!sent) {
       throw new Refused("comment-unknown", id);
     }
-    refuseUnsent((item) => item.id === id || threadIdOf(item) === id);
+    refuseDrafts((item) => item.id === id || threadIdOf(item) === id);
     if (sent["sf:status"] !== "withdrawn") {
       const modified = timeAfter(state.latest);
       const withdrawn = { ...sent, modified, "sf:status": "withdrawn" } as const;
@@ -247,21 +249,21 @@ export async function openSession(
   }
 
   async function clear(): Promise<void> {
-    refuseUnsent((item) => state.threads.has(threadIdOf(item)));
+    refuseDrafts((item) => state.threads.has(threadIdOf(item)));
     await storage.clearLog();
     state = emptyState;
     events = [];
-    seen = {};
+    lastRead = {};
     tellReplaced();
   }
   function tellReplaced(): void {
-    tell({ type: "replaced", events, numberedComments, seen });
+    tell({ type: "replaced", events, numberedComments, lastRead });
   }
-  async function noteSeen(comment: string, time: string): Promise<void> {
-    if (state.threads.has(comment) && time > (seen[comment] ?? "")) {
-      await storage.keepSeen(comment, time);
-      seen = { ...seen, [comment]: time };
-      tell({ type: "seen", comment, time });
+  async function noteRead(comment: string, time: string): Promise<void> {
+    if (state.threads.has(comment) && time > (lastRead[comment] ?? "")) {
+      await storage.keepLastRead(comment, time);
+      lastRead = { ...lastRead, [comment]: time };
+      tell({ type: "read", comment, time });
     }
   }
 
@@ -271,14 +273,14 @@ export async function openSession(
     }
   }
   async function followLog(): Promise<void> {
-    for (const item of [...unsent.values()].filter((one) => isSent(state, one))) {
+    for (const item of [...drafts.values()].filter((one) => isSent(state, one))) {
       await (isSame(newestSent(state, item), item) ? drop(item.id) : store(item));
     }
   }
   await inOrder(async () => {
     await numberSent();
     await followLog();
-    for (const item of unsent.values()) {
+    for (const item of drafts.values()) {
       await (item.motivation === "commenting" && giveNumber(item));
     }
   });
@@ -288,7 +290,7 @@ export async function openSession(
     keepsFiles === "always"
       ? events.flatMap((event) => (event.type === "sent" ? event.batch.first.items : []))
       : waitingBatches(state).flatMap(({ items }) => items);
-  await storage.keepOnlyFiles(new Set([...said, ...unsent.values()].flatMap(filesOf)));
+  await storage.keepOnlyFiles(new Set([...said, ...drafts.values()].flatMap(filesOf)));
 
   function agentWasHere(step?: Presence["step"]): void {
     setPresence({
@@ -319,7 +321,7 @@ export async function openSession(
         hide: tab.hide,
         filter: tab.filter,
         sort: tab.sort,
-        tellSeen: (comment, time) => inOrder(() => noteSeen(comment, time)),
+        markRead: (comment, time) => inOrder(() => noteRead(comment, time)),
         passMark: tab.passMark,
         passMoved: tab.passMoved,
         passPlaces: tab.passPlaces,
@@ -329,9 +331,9 @@ export async function openSession(
         open: (hear, signal) =>
           tab.open(hear, signal, {
             events: events,
-            unsent: [...unsent.values()],
+            drafts: [...drafts.values()],
             numberedComments,
-            seen,
+            lastRead,
             presence,
             settings: settings.now(),
           }),
@@ -342,7 +344,7 @@ export async function openSession(
           }),
         drop: (edit) =>
           inOrder(async () => {
-            const stored = unsent.get(edit.item.id);
+            const stored = drafts.get(edit.item.id);
             if (stored && isKnownTo(edit, stored)) {
               await drop(stored.id);
               tab.dropped(stored.id);
@@ -362,8 +364,8 @@ export async function openSession(
         inOrder(async () => ({
           events,
           numberedComments,
-          unsentCount: unsent.size,
-          ...sinceWhen(unsent.values()),
+          draftCount: drafts.size,
+          ...sinceWhen(drafts.values()),
           isEditorOpen: [...tabs].some((tab) => tab.isEditorOpen()),
           places: placesNow(),
         })),
@@ -460,9 +462,9 @@ export async function openSession(
   };
 }
 
-function sinceWhen(items: Iterable<Item>): { readonly unsentSince?: string } {
+function sinceWhen(items: Iterable<Item>): { readonly draftsSince?: string } {
   const times = [...items].map(({ created, modified }) => Date.parse(modified ?? created));
-  return times.length === 0 ? {} : { unsentSince: new Date(Math.min(...times)).toISOString() };
+  return times.length === 0 ? {} : { draftsSince: new Date(Math.min(...times)).toISOString() };
 }
 const isSame = (one: unknown, other: unknown): boolean =>
   JSON.stringify(one) === JSON.stringify(other);

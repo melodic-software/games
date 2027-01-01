@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 
+import type { Theme } from "../core/built-in.ts";
 import { NotSet } from "../core/open-settings.ts";
-import type { Theme } from "../core/ready-made.ts";
 import { fileNameOf, readTheme, textOfTheme } from "../core/theme-file.ts";
 import { watchFolder } from "./watch-folder.ts";
 import { behindLinks, textIn, writeAside } from "./write-aside.ts";

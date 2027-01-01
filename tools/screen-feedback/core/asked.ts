@@ -33,16 +33,16 @@ async function actSilently(person: AllButHost, asked: AskedSilently): Promise<vo
       return person.setUnsaved(asked.unsaved);
     case "tool":
       return person.useTool(asked.tool);
-    case "acted":
-      return person.tellHappened({ name: "actions", event: asked.action });
+    case "breadcrumb":
+      return person.tellHappened({ name: "breadcrumbs", event: asked.breadcrumb });
     case "hide":
       return person.hide(asked.comments);
     case "filter":
       return person.filter(asked.filter);
     case "sorting":
       return person.sort(asked.sorting);
-    case "seen":
-      return person.tellSeen(asked.comment, asked.time);
+    case "read":
+      return person.markRead(asked.comment, asked.time);
     case "pass":
       return person.pass(asked.push);
     case "places":

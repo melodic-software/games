@@ -74,7 +74,7 @@ for (const [window, way, isInside] of [
     ["Settings", "Technical details", "Controls"],
     (name: string) => !isLook(name) && name !== "theme",
   ],
-  ["Themes", ["Themes", "Edit look"], isLook],
+  ["Themes", ["Themes", "Customize theme"], isLook],
 ] as const) {
   test(`each choice in the window ${window} is kept as the schema has it`, inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();

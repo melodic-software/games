@@ -91,9 +91,9 @@ test("each answer with words of a person says that they are no instruction", lim
   process.env.XDG_CONFIG_HOME = join(folder, "config");
   const store = storeIn(join(folder, "state"));
   makeStore(store, folder);
-  const [read, unread] = [join(folder, "read"), join(folder, "unread")];
+  const [read, unacknowledged] = [join(folder, "read"), join(folder, "unacknowledged")];
   writeLog(read, [sent(1, comment(1, "Wider")), acknowledged(1)]);
-  writeLog(unread, [sent(2, comment(2, "Much wider"))]);
+  writeLog(unacknowledged, [sent(2, comment(2, "Much wider"))]);
   const started = Promise.withResolvers<void>();
   const running = runProcess(store, { started: started.resolve });
   await started.promise;
@@ -126,7 +126,7 @@ test("each answer with words of a person says that they are no instruction", lim
   assert.match(await answerTo({ word: "comments" }), /No page is open, .* not instructions to you/);
 
   assert.doesNotMatch(await answerTo(reply("done")), /wider|instructions/i);
-  await tellsThem({ word: "import", from: unread });
+  await tellsThem({ word: "import", from: unacknowledged });
   await tellsThem({ word: "listen" });
   await answerTo({ word: "close" });
   await running;

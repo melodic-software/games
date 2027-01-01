@@ -69,7 +69,7 @@ export function keepAnswers({ session, responses, request, failed }: Given) {
 
   return {
     now,
-    hasUnsent: (): boolean => own !== undefined && !isEmptyResponse(own),
+    hasDraft: (): boolean => own !== undefined && !isEmptyResponse(own),
     follow(counted: Answers, stored: Response | undefined): void {
       sent = counted;
       const content = contentOf(stored);

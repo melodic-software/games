@@ -39,7 +39,7 @@ import { requestsPutAway } from "./put-away.ts";
 import { seatsOf } from "./seats.ts";
 import { type StepActs, type StepView, stepView } from "./step-view.ts";
 
-type Calls = "useTool" | "keep" | "drop" | "withdraw" | "tellSeen";
+type Calls = "useTool" | "keep" | "drop" | "withdraw" | "markRead";
 type Phase = "step" | "check" | "sent";
 interface Asked {
   readonly now: RequestNow;
@@ -59,7 +59,7 @@ const threadOf = ({ state }: View, id: string): RequestThread | undefined => {
 };
 
 export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
-  const { screen, session, drafts, explain, pointAt, unfold, focusPanel, toolsToMarkWith } = desk;
+  const { screen, session, drafts, explain, pointAt, expand, focusPanel, toolsToMarkWith } = desk;
   const { offerCommentKinds, offerTools, standSmall, hasReplies } = desk;
   screen.wear(new URL("./request.css", import.meta.url).href);
   let view: View | undefined;
@@ -117,7 +117,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     {
       words: word("request.details"),
       icon: "down",
-      class: "fold",
+      class: "collapse",
       help: word("request.detailsHelp"),
     },
     () => {
@@ -161,7 +161,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
   const stepNow = (): number => Math.min(asked?.at ?? 0, lastStep());
   const isShort = (): boolean => lastStep() === 0;
   function phaseNow(): Phase {
-    if (asked?.now.isFinished && !asked.kept.hasUnsent()) {
+    if (asked?.now.isFinished && !asked.kept.hasDraft()) {
       return "sent";
     }
     return !isShort() && asked && asked.at > lastStep() ? "check" : "step";
@@ -245,7 +245,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
       details.focus();
     }
     if (isOpen) {
-      unfold();
+      expand();
     }
     refresh();
   }
@@ -284,10 +284,10 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     const next = asked.returnsToCheck ? lastStep() + 1 : stepNow() + 1;
     moveTo(isShort() ? 0 : next);
   }
-  const sendable = (): View["unsent"][number][] =>
-    view?.unsent.filter((item) => view && !whyNotSent(item, view.state, view.unsent)) ?? [];
+  const sendable = (): View["drafts"][number][] =>
+    view?.drafts.filter((item) => view && !whyNotSent(item, view.state, view.drafts)) ?? [];
   async function deliver(isFinished: boolean): Promise<boolean> {
-    if (!asked || !(isFinished || asked.kept.hasUnsent())) {
+    if (!asked || !(isFinished || asked.kept.hasDraft())) {
       return true;
     }
     const response = await asked.kept.finish(isFinished);
@@ -500,9 +500,9 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
   }
   function showQuestions({ now: { request: wanted } }: Asked): void {
     const messages = (view && threadOf(view, wanted.id)?.messages) ?? [];
-    const isAsked = (item: View["unsent"][number]): item is Reply =>
+    const isAsked = (item: View["drafts"][number]): item is Reply =>
       item.motivation === "replying" && item.target[0] === wanted.id;
-    talk.show(messages, view?.unsent.filter(isAsked) ?? []);
+    talk.show(messages, view?.drafts.filter(isAsked) ?? []);
   }
   function refresh(): void {
     if (!asked) {
@@ -524,6 +524,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
       more.replaceChildren(lineList(lines(asked)));
       say(about, aboutSent(asked));
     }
+    about.title = phase === "sent" && hasReplies && isRead(asked) ? word("request.readHelp") : "";
     const canGoOn = missingNow() === undefined;
     nextKey.classList.toggle("go", canGoOn);
     sendKey.classList.toggle("go", canGoOn);
@@ -537,7 +538,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     if (!hasReplies) {
       return word("request.forMakers");
     }
-    return word(isRead(now) ? "request.read" : "request.onItsWay");
+    return isRead(now) ? word("request.read") : "";
   }
   const isRead = ({ now }: Asked): boolean => {
     const messages = (view && threadOf(view, now.request.id)?.messages) ?? [];
@@ -579,7 +580,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
   }
   function follow(now: RequestNow, next: View): void {
     const { id } = now.request;
-    const stored = next.unsentResponses.find(({ target }) => target[0] === id);
+    const stored = next.draftResponses.find(({ target }) => target[0] === id);
     if (asked?.now.request.id === id) {
       asked = Object.assign(asked, { now });
       asked.kept.follow(now.answers, stored);
@@ -591,7 +592,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
       session,
       responses: desk.responses,
       request: id,
-      failed: (error) => acts.tell(word(error ? "request.changedElsewhere" : "request.notKept")),
+      failed: (error) => acts.tell(word(error ? "request.changedElsewhere" : "request.notSaved")),
     });
     kept.follow(now.answers, stored);
     asked = begin(now, kept);
@@ -599,7 +600,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     offerCommentKinds(asked.request.commentKinds);
     if (!now.isFinished) {
       say(news, `${window}: ${asked.request.title}`);
-      unfold();
+      expand();
     }
   }
   function leave(): void {

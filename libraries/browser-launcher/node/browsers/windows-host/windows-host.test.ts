@@ -115,10 +115,10 @@ test(
         /\r?\n/,
       );
     const forProgram = wordsWith("");
-    const forPerson = wordsWith("-Visible");
+    const headed = wordsWith("-Visible");
     assert.ok(forProgram.includes("--headless=new"));
-    assert.ok(!forPerson.some((word) => /headless|mute/.test(word)));
-    for (const words of [forProgram, forPerson]) {
+    assert.ok(!headed.some((word) => /headless|mute/.test(word)));
+    for (const words of [forProgram, headed]) {
       assert.ok(words.includes("--profile-directory=Agents-capture-42-first"));
       assert.ok(
         words.some((word) =>

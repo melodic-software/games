@@ -19,7 +19,7 @@ test("A game in Vite saved what any other page sent.", withNetwork, async (conte
   const keepsSets = forVite("keeps-sets", {
     answers: {
       "GET /only-read": () => "read",
-      "SOCKET /talk": program.reach,
+      "WEBSOCKET /talk": program.reach,
       "PUT /only-kept": () => "kept",
       "GET /sets/": () => sets.names(),
       "POST /sets/": async ({ rest, sent }) => {
@@ -92,7 +92,7 @@ test(
         cacheDir: newFolder(),
         customLogger: { ...createLogger("silent"), warn: (words) => told.push(words) },
         plugins: [
-          forVite("talks", { answers: { "SOCKET /talk": program.reach } }),
+          forVite("talks", { answers: { "WEBSOCKET /talk": program.reach } }),
           forVite("only-reads", { answers: { "GET /only-read": () => "read" } }),
         ],
         optimizeDeps: { noDiscovery: true },
@@ -104,7 +104,7 @@ test(
     await open(true);
     assert.match(
       told.join("\n"),
-      /^"talks" cannot open web sockets, .*server: { middlewareMode: { server } }\.$/,
+      /^"talks" cannot open WebSocket connections, .*server: { middlewareMode: { server } }\.$/,
     );
     const { middlewares } = await open({ server: site });
     assert.equal(told.length, 1);

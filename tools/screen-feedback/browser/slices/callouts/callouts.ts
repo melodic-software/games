@@ -72,12 +72,12 @@ const isInWindow = (box: Box): boolean =>
 
 const drawLink = ({ name, url }: ReturnType<typeof readCallout>["references"][number]) =>
   make("a", { href: url, target: "_blank", rel: "noreferrer" }, name);
-function drawVerdict({ verdict, evidence }: ReturnType<typeof readCallout>): HTMLElement[] {
+function drawFinding({ finding, evidence }: ReturnType<typeof readCallout>): HTMLElement[] {
   const count = sourcesIn(evidence.flatMap(({ links }) => links));
   const isBare = evidence.length === 0;
   const basis = isBare ? word("callout.noEvidence") : word("callout.sources", { count });
   return [
-    make("p", { class: "lines verdict" }, verdict),
+    make("p", { class: "lines finding" }, finding),
     ...(isBare || count > 0 ? [make("p", { class: "basis" }, basis)] : []),
   ];
 }
@@ -152,7 +152,7 @@ function openCallouts(around: AroundCallouts) {
     const { id } = callout;
     const letter = letterOf(index);
     const said = readCallout(callout);
-    const isNote = said.verdict === undefined;
+    const isNote = said.finding === undefined;
     const kind = isNote ? " is-note" : "";
     const name = word(isNote ? "callout.note" : "callout.name", { letter });
     const evidence = drawEvidence(said);
@@ -170,7 +170,7 @@ function openCallouts(around: AroundCallouts) {
           { class: "callout-said" },
           isNote ? make("small", {}, word("callout.isNote")) : undefined,
           make("p", { class: "lines" }, said.text),
-          ...(isNote ? [] : drawVerdict(said)),
+          ...(isNote ? [] : drawFinding(said)),
           said.references.length === 0
             ? undefined
             : make(
@@ -605,7 +605,7 @@ function openCallouts(around: AroundCallouts) {
         newSize.observe(panel);
         editorSize.observe(editor);
         editorPlace.observe(editor, { attributeFilter: ["style"] });
-        panelPlace.observe(panel, { attributeFilter: ["style", "data-place"] });
+        panelPlace.observe(panel, { attributeFilter: ["style", "data-position"] });
         for (const { card } of shown) {
           newSize.observe(card);
         }
@@ -665,7 +665,7 @@ export const callouts: CalloutSlice = {
       status: "followed",
       isFollowed: true,
       isOnlyFollowed: true,
-      hasNews: false,
+      hasUnread: false,
       isBeingWritten: false,
       isHidden: false,
     })),

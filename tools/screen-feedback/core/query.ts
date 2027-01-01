@@ -7,7 +7,7 @@ import {
   statusOf,
   type Thread,
   threadIdOf,
-  unreadIn,
+  unacknowledgedIn,
 } from "./log.ts";
 import { type Name, namesOf } from "./names.ts";
 import type { Stored } from "./stored.ts";
@@ -18,8 +18,8 @@ export interface WaitingBatch {
 }
 
 export function waitingBatches({ threads, batches }: State): WaitingBatch[] {
-  const unread = [...threads.values()].flatMap(unreadIn);
-  const byBatch = Map.groupBy(unread, ({ batch }) => batch);
+  const unacknowledged = [...threads.values()].flatMap(unacknowledgedIn);
+  const byBatch = Map.groupBy(unacknowledged, ({ batch }) => batch);
   const inOrderSent = [...batches].toSorted(([oneId, one], [otherId, other]) =>
     `${one.created} ${oneId}` < `${other.created} ${otherId}` ? -1 : 1,
   );
@@ -31,24 +31,24 @@ export function waitingBatches({ threads, batches }: State): WaitingBatch[] {
 
 export interface KnownComment extends Name {
   readonly comment: Comment;
-  readonly status: Status | "unsent";
+  readonly status: Status | "draft";
   readonly thread?: Thread;
-  readonly unsent: readonly (Comment | Reply)[];
+  readonly drafts: readonly (Comment | Reply)[];
 }
-interface Known extends Pick<Stored, "unsent" | "numberedComments"> {
+interface Known extends Pick<Stored, "drafts" | "numberedComments"> {
   readonly state: State;
 }
 export function knownComments(known: Known): ReadonlyMap<string, KnownComment> {
-  const { state, unsent, numberedComments } = known;
-  const started = Map.groupBy(unsent.filter(hasBody), threadIdOf);
+  const { state, drafts, numberedComments } = known;
+  const started = Map.groupBy(drafts.filter(hasBody), threadIdOf);
   return new Map(
     [...namesOf(numberedComments)].flatMap(([id, name]): [string, KnownComment][] => {
       const begun = state.threads.get(id);
       const thread = begun && !isAboutRequest(begun) ? begun : undefined;
       const own = started.get(id) ?? [];
       const comment = own.find((item) => item.motivation === "commenting") ?? thread?.comment;
-      const status = own.length > 0 || !thread ? "unsent" : statusOf(thread);
-      const said = { ...(thread && { thread }), unsent: own };
+      const status = own.length > 0 || !thread ? "draft" : statusOf(thread);
+      const said = { ...(thread && { thread }), drafts: own };
       return comment ? [[id, { ...name, comment, status, ...said }]] : [];
     }),
   );

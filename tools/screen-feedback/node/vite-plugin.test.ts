@@ -6,7 +6,7 @@ import { test } from "node:test";
 
 import { build, createServer } from "vite";
 
-import { screenFeedbackForVite } from "./vite-plugin.ts";
+import { screenFeedbackVitePlugin } from "./vite-plugin.ts";
 
 const page = '<!doctype html><head><script src="/first.js"></script></head><p>Hello</p>';
 
@@ -20,7 +20,7 @@ test("each page of the dev server loads the tool first, and a build holds nothin
     configFile: false as const,
     base: "/app/",
     logLevel: "silent" as const,
-    plugins: [screenFeedbackForVite()],
+    plugins: [screenFeedbackVitePlugin()],
   };
 
   const server = await createServer({ ...settings, server: { port: 0, host: "127.0.0.1" } });

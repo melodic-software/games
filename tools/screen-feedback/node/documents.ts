@@ -252,8 +252,11 @@ export async function putToolInto(
         return passMark(from, asked.made);
       case "typed":
         return typed.note(from, asked.words);
-      case "acted":
-        return person.tellHappened({ name: "actions", event: events.recorded(asked.action) });
+      case "breadcrumb":
+        return person.tellHappened({
+          name: "breadcrumbs",
+          event: events.recorded(asked.breadcrumb),
+        });
       case "moved": {
         const { target, viewportWidth: windowWidth } = asked.moved;
         const place = await placed(from, windowWidth);

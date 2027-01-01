@@ -6,7 +6,7 @@ import type { Files } from "../desk/files.ts";
 import { quietKey } from "../keys.ts";
 import { sizeInWords } from "../size-in-words.ts";
 import { word } from "../strings.ts";
-import { filmPlace } from "./film-place.ts";
+import { videoPlayer } from "./video-player.ts";
 
 const mostCharacters = 200_000;
 const steps: Readonly<Partial<Record<string, number>>> = { ArrowLeft: -1, ArrowRight: 1 };
@@ -23,7 +23,7 @@ async function drawnFrom(file: File): Promise<HTMLCanvasElement> {
 
 export function openFileView({ whole }: Pick<Files, "whole">) {
   const zoom = openZoomPlace();
-  const film = filmPlace();
+  const video = videoPlayer();
   const text = make("pre", { tabindex: 0 });
   const none = make("p", { class: "none" }, word("file.noPreview"));
   const name = make("h2", {});
@@ -49,11 +49,11 @@ export function openFileView({ whole }: Pick<Files, "whole">) {
       save,
       quietKey({ words: "", icon: "close", name: word("file.close") }, () => node.close()),
     ),
-    make("div", { class: "file-body" }, zoom.node, text, film.node, none),
+    make("div", { class: "file-body" }, zoom.node, text, video.node, none),
   );
 
   function showOnly(shown: HTMLElement | undefined): void {
-    for (const one of [zoom.node, text, film.node, none]) {
+    for (const one of [zoom.node, text, video.node, none]) {
       one.hidden = one !== shown;
     }
     for (const key of zoom.keys) {
@@ -77,15 +77,15 @@ export function openFileView({ whole }: Pick<Files, "whole">) {
         }
         return text;
       }
-      case "film":
-        await film.show(address);
-        return film.node;
+      case "video":
+        await video.show(address);
+        return video.node;
       case "none":
         return none;
     }
   }
   function letGo(): void {
-    film.stop();
+    video.stop();
     URL.revokeObjectURL(address);
     address = "";
   }

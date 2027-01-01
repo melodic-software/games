@@ -9,7 +9,7 @@ const switches = [
   { names: ["Show marks"], pressed: "Show marks false" },
   { names: ["Point"], pressed: "Point true" },
   { names: ["Settings"], pressed: "Settings true" },
-  { names: ["Fold", "Unfold"], pressed: "Unfold null" },
+  { names: ["Collapse", "Expand"], pressed: "Expand null" },
 ];
 
 const stateOf = (person: Person, names: readonly string[]): Promise<string> =>

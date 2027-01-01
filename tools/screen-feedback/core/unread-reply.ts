@@ -1,7 +1,7 @@
 import type { AgentReply } from "./generated/feedback-log.ts";
 import { newestOf } from "./log.ts";
 import type { KnownComment } from "./query.ts";
-import type { Seen } from "./stored.ts";
+import type { LastRead } from "./stored.ts";
 
 export const isStep = (item: AgentReply): boolean => item["sf:status"] === "in-progress";
 
@@ -12,5 +12,5 @@ const newestTime = (all: readonly AgentReply[]): string =>
   newestOf(all.map(({ created }) => created));
 
 export const timeOfLastReply = (known: Answered): string => newestTime(repliesTo(known));
-export const hasNewReply = (known: Answered, seen: Seen): boolean =>
-  newestTime(repliesTo(known).filter((item) => !isStep(item))) > (seen[known.comment.id] ?? "");
+export const hasUnreadReply = (known: Answered, lastRead: LastRead): boolean =>
+  newestTime(repliesTo(known).filter((item) => !isStep(item))) > (lastRead[known.comment.id] ?? "");

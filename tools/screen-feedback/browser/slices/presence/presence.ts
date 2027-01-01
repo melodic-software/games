@@ -20,8 +20,10 @@ function subjectOf({ is }: Shown): "ofAgent" | "ofComments" | "ofTool" {
   if (is === "disconnected") {
     return "ofTool";
   }
-  return is === "unread" || is === "read" ? "ofComments" : "ofAgent";
+  return is === "sent" || is === "read" ? "ofComments" : "ofAgent";
 }
+
+const helpOf = ({ is }: Shown): string => (is === "sent" ? word("presence.sentHelp") : "");
 
 const inUnit = (count: number, unit: "minute" | "hour" | "day"): string =>
   new Intl.NumberFormat("en", { style: "unit", unit }).format(Math.floor(count));
@@ -67,7 +69,9 @@ export const presence: PanelSlice<"used"> = ({ screen, session, areWordsAtRisk, 
   function aboutOf(shown: Shown): string {
     switch (shown.is) {
       case "disconnected":
-        return word(`presence.${shown.connection}`);
+        return word(
+          shown.connection === "reconnecting" ? "presence.reconnecting" : "presence.openAgain",
+        );
       case "working":
         return nameOf(shown.step);
       case "not-responding":
@@ -114,7 +118,9 @@ export const presence: PanelSlice<"used"> = ({ screen, session, areWordsAtRisk, 
     say(head, state);
     drawTimes(shown, about);
     node.ariaLabel = words;
-    node.title = `${words}${age.textContent}\n${more.textContent}`.trim();
+    node.title = [`${words}${age.textContent}`, helpOf(shown), more.textContent]
+      .filter(Boolean)
+      .join("\n");
   }
   return {
     node,

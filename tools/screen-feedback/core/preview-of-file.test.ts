@@ -6,8 +6,8 @@ import { previewOf } from "./preview-of-file.ts";
 test("what a file is shows in its type, or else in its name", () => {
   for (const [type, name, preview] of [
     ["image/png", "page.png", "picture"],
-    ["video/webm", "click.webm", "film"],
-    ["audio/wav", "sound.wav", "film"],
+    ["video/webm", "click.webm", "video"],
+    ["audio/wav", "sound.wav", "video"],
     ["text/csv", "measures", "text"],
     ["application/json", "data", "text"],
     ["application/ld+json", "data", "text"],

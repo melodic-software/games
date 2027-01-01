@@ -58,7 +58,7 @@ test(
     await mended.sees("Offline");
     assert.equal(await mended.words(field), "Half written");
     await page.keyboard.press("Enter");
-    await mended.sees("Not sent");
+    await mended.sees("Draft");
     for (const words of ["Once more", "And again"]) {
       await mended.press("Whole page");
       await mended.write(words);
@@ -71,14 +71,19 @@ test(
     assert.deepEqual(numbers, ["1", "2", "3"]);
 
     const said = await run(["comments"]);
-    assert.deepEqual([said.answer.unsentCount, said.answer.update], [3, undefined]);
+    assert.deepEqual([said.answer.draftCount, said.answer.update], [3, undefined]);
     appendFileSync(join(tool, "core", "text.ts"), "\n");
     assert.match((await run(["comments"])).answer.update, /close the session and open the page/);
-    writeFileSync(texts, old.replace('": "Unread"', '": "Nobody is here"'));
+    writeFileSync(
+      texts,
+      old.replace('"presence.sent": "Sent"', '"presence.sent": "Nobody is here"'),
+    );
     await mended.press("Send all");
     await mended.sees("Sent");
     await run(["open", `${site}/next`]);
-    await (await personAt(page)).sees("Unread");
+    const next = await personAt(page);
+    await next.sees("Sent");
+    await next.seesNoLonger("Nobody is here");
   },
 );
 
@@ -152,7 +157,7 @@ test(
           { timeout: 5_000 },
         );
       }
-      writeFileSync(file, before);
+      await save(page, file, before);
       await problemIs(ask, /^undefined$/);
     }
     const heard = await heardBy(page);
@@ -224,6 +229,6 @@ test(
     await problemIs(ask, /^undefined$/);
     await after.seesKey("Send all");
     assert.equal(await after.words("Comment"), "Only on the page");
-    assert.equal((await run(["comments"])).answer.unsentCount, 1);
+    assert.equal((await run(["comments"])).answer.draftCount, 1);
   },
 );

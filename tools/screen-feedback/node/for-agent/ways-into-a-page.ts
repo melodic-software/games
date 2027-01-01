@@ -6,8 +6,8 @@ export const waysIntoPage = `How the tool gets into a page:
   A dev server can bring it along, in whichever browser the person uses. Nobody runs "open" then: the
       session begins when a page is loaded, and you listen in the same working copy. With Vite:
         // vite.config.js
-        import { screenFeedbackForVite } from "./.shared-files/tools/tools/screen-feedback/node/vite-plugin.ts";
-        export default { plugins: [screenFeedbackForVite()] };
+        import { screenFeedbackVitePlugin } from "./.shared-files/tools/tools/screen-feedback/node/vite-plugin.ts";
+        export default { plugins: [screenFeedbackVitePlugin()] };
       What lies in a frame is a point in that frame; only "open" names the thing itself. A build holds
       nothing of it. Another server in Node gives the answers of node/http-handler.ts to
       serveLocally(), and its pages load ${scriptOfTool} with the first script tag, only while

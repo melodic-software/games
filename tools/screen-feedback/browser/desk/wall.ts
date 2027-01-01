@@ -1,4 +1,4 @@
-import { heardPassively } from "../heard-passively.ts";
+import { passiveEvents } from "../passive-events.ts";
 import { longestDoubleTapMilliseconds } from "../second-tap.ts";
 
 const typed = [
@@ -36,7 +36,7 @@ const pointed = [
   "drop",
 ] as const;
 const onlyStopped: readonly string[] = [
-  ...heardPassively,
+  ...passiveEvents,
   "textInput",
   "selectionchange",
   "pointerover",
@@ -78,14 +78,14 @@ export function openDoor(): Door {
     door.types.add(type);
     addEventListener(type, (event) => door.guard?.(event), {
       capture: true,
-      passive: heardPassively.includes(type),
+      passive: passiveEvents.includes(type),
     });
   }
   return door;
 }
 
 const isOfPointer = ({ type }: Event): boolean =>
-  (pointed as readonly string[]).includes(type) || heardPassively.includes(type);
+  (pointed as readonly string[]).includes(type) || passiveEvents.includes(type);
 
 const makesWebKitAct: readonly string[] = ["charCode", "keyIdentifier"];
 const leftOut: readonly string[] = ["view", "relatedTarget", ...makesWebKitAct];
@@ -127,13 +127,17 @@ const pressing: readonly string[] = [
   "dblclick",
 ];
 export const mostPixelsBetweenClicks = 5;
+interface Pressed {
+  readonly control: Element | null;
+  readonly uniqueName?: string | undefined;
+}
 const noPress = {
   at: Number.NEGATIVE_INFINITY,
   x: 0,
   y: 0,
   isInTool: true,
   isMisplaced: false,
-  control: undefined as Element | null | undefined,
+  pressed: undefined as Pressed | undefined,
 };
 const controlAt = (target: EventTarget | null): Element | null =>
   target instanceof Element ? (target.closest("button") ?? target) : null;
@@ -143,8 +147,9 @@ function isToggle(target: EventTarget): boolean {
   return control instanceof HTMLInputElement && ["checkbox", "radio"].includes(control.type);
 }
 const nameOf = (control: Element): string => control.ariaLabel ?? control.textContent;
-const isSameControl = (one: Element | null, other: Element | null): boolean =>
-  one === other || (one !== null && other !== null && nameOf(one) === nameOf(other));
+const isSameControl = (one: Pressed, other: Pressed): boolean =>
+  one.control === other.control ||
+  (one.uniqueName !== undefined && one.uniqueName === other.uniqueName);
 
 const keysThatLeave: readonly string[] = ["Tab", "Escape"];
 const pointer = "pointer";
@@ -176,7 +181,7 @@ export function buildWall({
   const { pressedInTool } = door;
   const leaving = new Set<string>();
   let lastPress = noPress;
-  let firstPressedInTool: Element | null = null;
+  let firstPressedInTool: Pressed = { control: null };
   let hadFocus: Element | null = null;
   let selected = selectionNow();
 
@@ -226,21 +231,34 @@ export function buildWall({
     return event.type === "focusout" || event.type === "blur" ? hadFocus : root.activeElement;
   }
 
+  function pressedAt(target: EventTarget | null): Pressed {
+    const control = controlAt(target);
+    if (!control) {
+      return { control };
+    }
+    const name = nameOf(control);
+    const sharing = [...root.querySelectorAll("button")].filter(
+      (one) => one !== control && nameOf(one) === name && one.checkVisibility(),
+    );
+    return { control, uniqueName: sharing.length === 0 ? name : undefined };
+  }
   function notePress(event: PointerEvent, isInside: boolean): void {
     const { timeStamp: at, clientX: x, clientY: y } = event;
     const isRepeated =
       at - lastPress.at < longestDoubleTapMilliseconds &&
       Math.hypot(x - lastPress.x, y - lastPress.y) < mostPixelsBetweenClicks;
-    const pressedInTool = isInside ? controlAt(targetOf(event)) : null;
+    const pressedInTool = pressedAt(isInside ? targetOf(event) : null);
     firstPressedInTool = isRepeated ? firstPressedInTool : pressedInTool;
     const isMisplaced = !isSameControl(pressedInTool, firstPressedInTool);
-    lastPress = { at, x, y, isInTool: isInside, isMisplaced, control: pressedInTool };
+    lastPress = { at, x, y, isInTool: isInside, isMisplaced, pressed: pressedInTool };
   }
   function endsOnAnotherKey(click: Event): boolean {
     const target = targetOf(click);
     const key = target instanceof Element ? target.closest("button") : null;
     return (
-      key !== null && lastPress.control !== undefined && !isSameControl(key, lastPress.control)
+      key !== null &&
+      lastPress.pressed !== undefined &&
+      !isSameControl(pressedAt(key), lastPress.pressed)
     );
   }
   function noteBeginning(event: Event, isInside: boolean): void {

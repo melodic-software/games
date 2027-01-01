@@ -2,15 +2,15 @@ import { followDrag, make, say, unitOf } from "@melodic-software/design-system";
 
 import {
   beginsDrag,
-  comeLoose,
   corners,
   dockAt,
   type Edge,
   type Form,
+  floatFrom,
   isBound,
   keptInside,
   landing,
-  type Place,
+  type Position,
   pulled,
   sides,
   sizeToKeep,
@@ -29,23 +29,23 @@ const edges: readonly Edge[] = ([-1, 0, 1] as const).flatMap((across) =>
 );
 const nearStep = 12;
 const farStep = 48;
-const foldsBelow = 0.8;
+const collapsesBelow = 0.8;
 const leastSheet = 13.5;
 
 const pointOf = ({ clientX, clientY }: PointerEvent): Point => ({ x: clientX, y: clientY });
 const between = (from: Point, to: Point): Point => ({ x: to.x - from.x, y: to.y - from.y });
 
-type DockedPlace = Exclude<Place, "loose">;
+type DockedPosition = Exclude<Position, "floating">;
 interface Dressed {
-  readonly place: Place;
-  readonly isFolded: boolean;
+  readonly position: Position;
+  readonly isCollapsed: boolean;
   readonly isAtFoot: boolean;
 }
 interface Dockable {
   readonly node: HTMLElement;
   readonly handle: HTMLElement;
-  readonly offers: () => readonly Place[];
-  readonly start: DockedPlace;
+  readonly offers: () => readonly Position[];
+  readonly start: DockedPosition;
   readonly panel?: () => Box;
   readonly standAtMark?: () => void;
   readonly keep: (change: WindowPlacement) => void;
@@ -55,7 +55,7 @@ interface Hold {
   readonly pointer: number;
   readonly hand: Point;
   readonly box: Box;
-  readonly from: Place;
+  readonly from: Position;
   hasBegun: boolean;
   isGivenUp: boolean;
 }
@@ -73,8 +73,8 @@ export function openDock({
   const narrowWindow = matchMedia(narrow);
   const isSheet = (): boolean => !panel && narrowWindow.matches;
   const preview = make("div", { class: "docked landing", hidden: true });
-  const goals = [...corners, ...sides].map((place) =>
-    make("i", { class: "dock-goal", "data-goal": place }),
+  const goals = [...corners, ...sides].map((position) =>
+    make("i", { class: "dock-goal", "data-goal": position }),
   );
   const says = make("output", { class: "dock-says" });
   const signs = make("div", { class: "docking-signs" }, ...goals, preview, says);
@@ -83,43 +83,43 @@ export function openDock({
   let passing: WindowPlacement = {};
   let given = "";
   let hold: Hold | undefined;
-  let isFoldedForNow: boolean | undefined;
+  let isCollapsedForNow: boolean | undefined;
   let isAside = false;
   let wasAside = false;
 
   const now = (): WindowPlacement => ({ ...kept, ...passing });
-  function placeNow(): Place {
-    const { place = start } = now();
+  function positionNow(): Position {
+    const { position = start } = now();
     if (panel && narrowWindow.matches) {
       return "panel";
     }
-    return offers().includes(place) ? place : start;
+    return offers().includes(position) ? position : start;
   }
-  const isFolded = (): boolean =>
-    !panel && (isFoldedForNow ?? (isAside || (now().isFolded ?? true)));
-  function unfoldForNow(isWanted: boolean): void {
-    if (isWanted !== (isFoldedForNow === false)) {
-      isFoldedForNow = isWanted ? false : undefined;
+  const isCollapsed = (): boolean =>
+    !panel && (isCollapsedForNow ?? (isAside || (now().isCollapsed ?? true)));
+  function expandForNow(isWanted: boolean): void {
+    if (isWanted !== (isCollapsedForNow === false)) {
+      isCollapsedForNow = isWanted ? false : undefined;
       dress();
     }
   }
-  function foldForNow(): void {
-    isFoldedForNow = true;
+  function collapseForNow(): void {
+    isCollapsedForNow = true;
     dress();
   }
   function stepAside(isWanted: boolean): void {
     if (isWanted !== wasAside) {
       wasAside = isWanted;
       isAside = isWanted;
-      isFoldedForNow = isWanted ? undefined : isFoldedForNow;
+      isCollapsedForNow = isWanted ? undefined : isCollapsedForNow;
       dress();
     }
   }
-  const formNow = (): Form => (isSheet() ? "sheet" : placeNow());
+  const formNow = (): Form => (isSheet() ? "sheet" : positionNow());
   const roomNow = (): Box => boxOf(signs);
 
-  function wear(one: HTMLElement, { place = start, ...sizes }: WindowPlacement): void {
-    one.dataset.place = place;
+  function wear(one: HTMLElement, { position = start, ...sizes }: WindowPlacement): void {
+    one.dataset.position = position;
     const { x, y, width, height, sideWidth, bottomHeight, sheetHeight } = sizes;
     const lines = {
       "--x": x === undefined ? undefined : `${x}px`,
@@ -135,19 +135,19 @@ export function openDock({
     }
   }
   function dress(): void {
-    const place = placeNow();
-    node.classList.toggle("docked", place !== "panel");
-    if (place === "panel") {
+    const position = positionNow();
+    node.classList.toggle("docked", position !== "panel");
+    if (position === "panel") {
       node.removeAttribute("tabindex");
     } else {
       node.tabIndex = 0;
     }
-    wear(node, { ...now(), place });
-    node.toggleAttribute("data-folded", isFolded());
-    const isAtFoot = isSheet() || place.startsWith("bottom");
-    dressed({ place, isFolded: isFolded(), isAtFoot });
+    wear(node, { ...now(), position });
+    node.toggleAttribute("data-collapsed", isCollapsed());
+    const isAtFoot = isSheet() || position.startsWith("bottom");
+    dressed({ position, isCollapsed: isCollapsed(), isAtFoot });
     node.style.setProperty("--own-height", `${node.offsetHeight}px`);
-    if (place === "mark") {
+    if (position === "mark") {
       standAtMark?.();
     } else {
       for (const name of ["left", "top", "max-height"]) {
@@ -157,40 +157,40 @@ export function openDock({
   }
   function put(change: WindowPlacement): void {
     kept = { ...kept, ...change };
-    isFoldedForNow = change.isFolded === undefined ? isFoldedForNow : undefined;
-    isAside &&= change.isFolded === undefined;
+    isCollapsedForNow = change.isCollapsed === undefined ? isCollapsedForNow : undefined;
+    isAside &&= change.isCollapsed === undefined;
     passing = {};
     dress();
     keep(change);
   }
-  function goTo(place: Place): void {
-    if (place !== "loose") {
-      put(dockAt(place));
+  function goTo(position: Position): void {
+    if (position !== "floating") {
+      put(dockAt(position));
       return;
     }
     const { x, y } = now();
     const at =
       x === undefined || y === undefined ? towardsMiddle(boxOf(node), roomNow()) : { x, y };
-    put(comeLoose(placeNow(), keptInside(at, boxOf(node), roomNow())));
+    put(floatFrom(positionNow(), keptInside(at, boxOf(node), roomNow())));
   }
-  function hint(goal: Place | undefined): void {
+  function hint(goal: Position | undefined): void {
     signs.toggleAttribute("data-on", goal !== undefined);
-    preview.hidden = goal === undefined || goal === "loose" || goal === "panel";
+    preview.hidden = goal === undefined || goal === "floating" || goal === "panel";
     node.toggleAttribute("data-held", goal !== undefined);
     if (goal === undefined) {
       return;
     }
     for (const one of goals) {
-      one.hidden = !offers().some((place) => place === one.dataset.goal);
+      one.hidden = !offers().some((position) => position === one.dataset.goal);
     }
     say(says, word(`dock.${goal}`));
     wear(says, now());
-    wear(preview, { ...now(), place: goal });
+    wear(preview, { ...now(), position: goal });
     preview.style.setProperty("--own-height", `${node.offsetHeight}px`);
   }
 
-  const goalNow = (hand: Point): Place =>
-    landing({ hand, box: boxOf(node), room: roomNow(), places: offers(), panel: panel?.() });
+  const goalNow = (hand: Point): Position =>
+    landing({ hand, box: boxOf(node), room: roomNow(), positions: offers(), panel: panel?.() });
   function moveTo(held: Hold, hand: Point): void {
     const by = between(held.hand, hand);
     held.hasBegun ||= beginsDrag(held.from, by);
@@ -198,7 +198,7 @@ export function openDock({
       return;
     }
     const share = (held.hand.x - held.box.x) / held.box.width;
-    passing = comeLoose(held.from, { x: held.box.x + by.x, y: held.box.y + by.y });
+    passing = floatFrom(held.from, { x: held.box.x + by.x, y: held.box.y + by.y });
     if (isBound(held.from)) {
       dress();
       passing = { ...passing, x: Math.round(hand.x - share * node.offsetWidth) };
@@ -212,9 +212,9 @@ export function openDock({
   function sizeOf(edge: Edge, box: Box): WindowPlacement {
     const isFreed = formNow() === "mark";
     return {
-      ...(isFreed && comeLoose("mark", box)),
-      ...sizeToKeep(isFreed ? "loose" : formNow(), box, edge, unitOf(node)),
-      ...(isSheet() && { isFolded: false }),
+      ...(isFreed && floatFrom("mark", box)),
+      ...sizeToKeep(isFreed ? "floating" : formNow(), box, edge, unitOf(node)),
+      ...(isSheet() && { isCollapsed: false }),
     };
   }
   function pull(held: Hold, edge: Edge, hand: Point): void {
@@ -223,8 +223,8 @@ export function openDock({
     dress();
   }
   function endPull(edge: Edge): void {
-    const isPushedDown = (passing.sheetHeight ?? leastSheet) < leastSheet * foldsBelow;
-    put(isPushedDown ? { isFolded: true } : sizeOf(edge, boxOf(node)));
+    const isPushedDown = (passing.sheetHeight ?? leastSheet) < leastSheet * collapsesBelow;
+    put(isPushedDown ? { isCollapsed: true } : sizeOf(edge, boxOf(node)));
   }
   function letHold(
     grip: HTMLElement,
@@ -241,7 +241,7 @@ export function openDock({
           pointer: event.pointerId,
           hand: last,
           box: boxOf(node),
-          from: placeNow(),
+          from: positionNow(),
           hasBegun: false,
           isGivenUp: false,
         };
@@ -295,11 +295,15 @@ export function openDock({
         return;
       }
       const goal = goalNow(hand);
-      put(goal === "loose" ? comeLoose(held.from, boxOf(node)) : dockAt(goal));
+      put(goal === "floating" ? floatFrom(held.from, boxOf(node)) : dockAt(goal));
     },
   );
   for (const edge of edges) {
-    const grip = make("i", { class: "edge", "data-across": edge.across, "data-down": edge.down });
+    const grip = make("i", {
+      class: "resize-handle",
+      "data-across": edge.across,
+      "data-down": edge.down,
+    });
     letHold(
       grip,
       (held, hand) => pull(held, edge, hand),
@@ -309,7 +313,7 @@ export function openDock({
   }
   handle.addEventListener("dblclick", () => {
     if (!narrowWindow.matches) {
-      goTo(placeNow() === "loose" ? (now().lastPlace ?? start) : "loose");
+      goTo(positionNow() === "floating" ? (now().lastDockPosition ?? start) : "floating");
     }
   });
   function resizeBy(across: number, down: number): void {
@@ -330,9 +334,9 @@ export function openDock({
     const box = boxOf(node);
     if (event.altKey) {
       resizeBy(across, down);
-    } else if (!(isSheet() || isBound(placeNow()))) {
+    } else if (!(isSheet() || isBound(positionNow()))) {
       const at = keptInside({ x: box.x + across, y: box.y + down }, box, roomNow());
-      put(comeLoose(placeNow(), at));
+      put(floatFrom(positionNow(), at));
     }
   });
   const ownSize = new ResizeObserver(() => {
@@ -343,9 +347,9 @@ export function openDock({
   dress();
   return {
     signs,
-    at: placeNow,
+    at: positionNow,
     form: formNow,
-    isFolded,
+    isCollapsed,
     goTo,
     resizeBy,
     dress,
@@ -353,13 +357,13 @@ export function openDock({
       ownSize.disconnect();
       narrowWindow.removeEventListener("change", dress);
     },
-    fold: (folds: boolean): void => put({ isFolded: folds }),
+    collapse: (isCollapsed: boolean): void => put({ isCollapsed }),
     stepAside,
-    unfoldForNow,
-    foldForNow,
-    startAt(place: DockedPlace): void {
-      if (place !== start) {
-        start = place;
+    expandForNow,
+    collapseForNow,
+    startAt(position: DockedPosition): void {
+      if (position !== start) {
+        start = position;
         dress();
       }
     },

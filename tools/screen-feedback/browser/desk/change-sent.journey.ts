@@ -34,7 +34,7 @@ export const changeSentJourney: Journey = {
     const { answer: open } = await run(["comments"]);
     assert.equal(open.comments[0].status, "question");
 
-    await person.press("Change");
+    await person.press("Edit");
     assert.equal(await person.words("Comment"), "Too small");
     await person.write(" on a phone");
     await page.keyboard.press("Control+Enter");
@@ -42,14 +42,14 @@ export const changeSentJourney: Journey = {
     assert.deepEqual([changed.comment, changed.text], ["c1", "Too small on a phone"]);
 
     await person.press("1");
-    await person.press("Change");
+    await person.press("Edit");
     await page.keyboard.press("Escape");
     await person.seesNoLonger("Add");
-    assert.equal((await run(["comments"])).answer.unsentCount, 0, "nothing was changed");
+    assert.equal((await run(["comments"])).answer.draftCount, 0, "nothing was changed");
 
     await person.press("1");
     await person.press("Withdraw");
-    await person.press("Done");
+    await person.press("Resolved");
     await person.sees("Withdrawn");
     const [gone] = await heard();
     assert.deepEqual([gone.comment, gone.withdrawn], ["c1", true]);

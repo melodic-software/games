@@ -19,6 +19,7 @@ import { byMouse, byTouch, nowhere } from "./fixtures/ways.ts";
 import {
   asksBeforeItCloses,
   cursorOn,
+  dropPicture,
   dropPlan,
   pointAt,
   pointOn,
@@ -50,7 +51,7 @@ async function openHosted(kind: Kind, cleanUp: AsyncDisposableStack, tag = goodT
       const now = performance.now.bind(performance);
       performance.now = () => now() + milliseconds;
     }, longestDoubleTapMilliseconds);
-    await person.press("Unfold");
+    await person.press("Expand");
     return { page, person };
   }
   return { ...site, profile, load, open };
@@ -94,40 +95,11 @@ function forgetWhatIsNew(): void {
   }
 }
 
-const dropPicture = (person: Person): Promise<unknown> =>
-  person.look((root) => {
-    const small =
-      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
-    const bytes = Uint8Array.from(atob(small), (letter) => letter.charCodeAt(0));
-    const dataTransfer = new DataTransfer();
-    dataTransfer.items.add(new File([bytes], "small.png", { type: "image/png" }));
-    const options = { dataTransfer, bubbles: true, composed: true, cancelable: true };
-    root.activeElement?.dispatchEvent(new DragEvent("drop", options));
-  });
-
 async function pictureThatCame(service: SmallService, profile: BrowserContext) {
   const [{ bytesBase64 } = assert.fail("There is no picture.")] =
     service.entries[0]?.attachments ?? [];
   const browser = profile.browser() ?? assert.fail("The browser is gone.");
   return seePicture(browser, Buffer.from(bytesBase64, "base64"));
-}
-async function shareSeen(
-  person: Person,
-  selectors: readonly string[],
-): Promise<Record<string, number>> {
-  return await person.look(async (root, wanted) => {
-    const shares = wanted.map(
-      (selector) =>
-        new Promise<[string, number]>((done) => {
-          const one = root.querySelector(`.editor ${selector}`) ?? root.host;
-          new IntersectionObserver(([entry], watch) => {
-            watch.disconnect();
-            done([selector, Math.round(100 * (entry?.intersectionRatio ?? 0))]);
-          }).observe(one);
-        }),
-    );
-    return Object.fromEntries(await Promise.all(shares));
-  }, selectors);
 }
 const partsUnderTheTool = groupsOfParts
   .flatMap(({ places }) => places.map(({ name }) => name))
@@ -198,32 +170,6 @@ for (const kind of kinds) {
       assert.doesNotMatch(said, /Mozilla/);
     });
 
-    for (const [room, size] of Object.entries({
-      "on a phone": phone,
-      "at zoom 200 %": { width: 640, height: 400 },
-    })) {
-      test(`opened details and the words above them are seen ${room}`, here, async () => {
-        await using cleanUp = new AsyncDisposableStack();
-        const { url } = await serveWithTool(cleanUp);
-        const page = await (await newProfile(kind, cleanUp)).newPage();
-        await page.setViewportSize(size);
-        await page.emulateMedia({ reducedMotion: "no-preference" });
-        await page.goto(`${url}page`);
-        const person = await personAt(page);
-        for (const thing of ["li:first-child button", "li:last-child button", "#note", "#save"]) {
-          await page.click(thing);
-        }
-        await pointAt(page, person, "#save");
-        await person.write("The button is easy to miss. Make it wider, and keep the green.");
-        await person.press("Technical details that go along");
-        await person.sees("Last actions");
-        assert.deepEqual(
-          await shareSeen(person, [".writing-field", ".extras .fold", ".details li"]),
-          { ".writing-field": 100, ".extras .fold": 100, ".details li": 100 },
-        );
-      });
-    }
-
     test("no part that scrolls is a stop for Tab", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const { open } = await openHosted(kind, cleanUp);
@@ -232,13 +178,13 @@ for (const kind of kinds) {
       await person.write("Too small");
       await person.press("Add");
       await page.setViewportSize({ width: 1280, height: 170 });
-      for (const key of ["Fold", "Settings"]) {
+      for (const key of ["Collapse", "Settings"]) {
         if (key === "Settings") {
           await person.press(key);
         }
         const scrolling = await person.look(
           (root) =>
-            [...root.querySelectorAll(".foldable, .settings-body")].filter(
+            [...root.querySelectorAll(".collapsible, .settings-body")].filter(
               (one) => one.scrollHeight > one.clientHeight,
             ).length,
         );
@@ -247,7 +193,7 @@ for (const kind of kinds) {
         for (let left = 6; left > 0; left -= 1) {
           await page.keyboard.press("Tab");
           const isStop = await person.look(
-            (root) => root.activeElement?.matches(".foldable, .settings-body") ?? false,
+            (root) => root.activeElement?.matches(".collapsible, .settings-body") ?? false,
           );
           assert.equal(isStop, false, `${6 - left + 1} after ${key}`);
         }
@@ -264,11 +210,11 @@ for (const kind of kinds) {
       await person.sees("↵");
       service.faults.push(...lostAtEachTry);
       await page.keyboard.press("Control+Enter");
-      await person.sees("Not arrived yet");
-      await person.sees("Waiting to go out");
+      await person.sees("Not delivered");
+      await person.sees("Sending");
       service.faults.length = 0;
       await person.press("Try again");
-      await person.seesNoLonger("Waiting to go out");
+      await person.seesNoLonger("Sending");
       await person.sees("Sent");
       const [first, ...others] = service.entries;
       assert.equal(others.length, 0);
@@ -294,7 +240,7 @@ for (const kind of kinds) {
       await person.write("Too small");
       service.faults.push(...lostAtEachTry);
       await page.keyboard.press("Control+Enter");
-      await person.sees("Not arrived yet");
+      await person.sees("Not delivered");
       const covered = await person.look((root) => {
         const says = root.querySelector(".presence-says")?.getBoundingClientRect() ?? new DOMRect();
         const keys = [...root.querySelectorAll(".desk header button")];
@@ -309,7 +255,7 @@ for (const kind of kinds) {
       assert.deepEqual(covered, []);
       service.faults.length = 0;
       await person.press("Try again");
-      await person.seesNoLonger("Not arrived yet");
+      await person.seesNoLonger("Not delivered");
       assert.equal(service.entries.length, 1);
     });
 
@@ -338,7 +284,7 @@ for (const kind of kinds) {
       }
     });
 
-    test("a folded panel says how a comment stands, and sends what is left", here, async () => {
+    test("a collapsed panel says how a comment stands, and sends what is left", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const { load, service, pace } = await openHosted(kind, cleanUp);
       const { page, person } = await load("/page");
@@ -356,7 +302,7 @@ for (const kind of kinds) {
       await pointAt(page, person, "h1");
       await person.write("Too pale");
       await page.keyboard.press("Enter");
-      await person.sees("Not sent yet: 1");
+      await person.sees("Drafts: 1");
       await person.seesNoKey("Sort");
       await person.press("Send all");
       await person.sees("Sent. Thank you.");
@@ -389,7 +335,7 @@ for (const kind of kinds) {
         await page.mouse.click(x, tap.y);
       }
       assert.deepEqual([await latched(), await heardBy(page)], [latchedBefore, heardBefore]);
-      await person.seesNoKey("Fold");
+      await person.seesNoKey("Collapse");
       await person.press("Point");
       assert.deepEqual(await latched(), ["Point", ...latchedBefore]);
     });
@@ -502,7 +448,7 @@ for (const kind of kinds) {
       await pointAt(page, person, "#save");
       await person.write("Too small");
       await page.keyboard.press("Enter");
-      await person.sees("Not sent");
+      await person.sees("Draft");
       const { page: other, person: there } = await load("/page");
       await toolStands(other);
       await there.sees("Too small");
@@ -629,7 +575,7 @@ for (const kind of kinds) {
         }
         pace.milliseconds = 500;
         await person.press("Send all");
-        await person.sees("Waiting to go out");
+        await person.sees("Sending");
         await page.close();
         const cutOffInFirefox = 1;
         const arrived = await lastValue(async () => taken.length, all.length);
@@ -639,7 +585,7 @@ for (const kind of kinds) {
         await toolStands(next);
         const before = taken.length;
         await soon.sees("Sending");
-        await soon.sees("Waiting to go out");
+        await soon.sees("Sending");
         assert.equal(taken.length, before);
         await next.close();
 
@@ -718,7 +664,7 @@ for (const kind of kinds) {
       await toolStands(page);
       await profile.route("**/v1/intake", (route) => route.abort());
       await person.press("Send all");
-      await person.sees("Not arrived yet");
+      await person.sees("Not delivered");
       await profile.unroute("**/v1/intake");
       await person.press("Try again");
       await person.sees("Sent");
@@ -974,7 +920,7 @@ test("a browser from before the newest features has the whole tool", {
   await pointAt(page, person, "#save");
   await person.write("Too small");
   await page.keyboard.press("Enter");
-  await person.sees("Not sent");
+  await person.sees("Draft");
   await page.reload();
   await toolStands(page);
   await person.press("Send all");

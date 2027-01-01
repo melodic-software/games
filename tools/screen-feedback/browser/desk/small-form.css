@@ -7,21 +7,22 @@
   padding-block: var(--space-near);
   overflow: visible;
 }
-.docked[data-small][data-place] {
+.docked[data-small][data-position] {
+  --sheet: auto;
   height: auto;
   max-height: calc(100% - 2 * var(--inset) - var(--room-for-hint));
 }
-.docked[data-small]:is([data-place="left"], [data-place="right"]) {
+.docked[data-small]:is([data-position="left"], [data-position="right"]) {
   bottom: auto;
 }
-.docked[data-small][data-place="loose"] {
+.docked[data-small][data-position="floating"] {
   top: max(0px, min(var(--y, 0px), 100% - var(--own-height, 0px) - var(--room-for-hint)));
 }
-.docked[data-small] > .edge:not([data-down="0"]) {
+.docked[data-small] > .resize-handle:not([data-down="0"]) {
   display: none;
 }
-.desk[data-small]:has(> .foldable + footer) {
-  & > :is(header, .front) {
+.desk[data-small]:has(> .collapsible + footer) {
+  & > :is(header, .trouble, .front) {
     order: 1;
   }
   & > footer {
@@ -36,17 +37,17 @@
   min-width: 0;
   min-height: 0;
 }
-.desk[data-small] > .foldable {
+.desk[data-small] > .collapsible {
   flex: 0 1000 auto;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-near);
   min-height: calc(5 * var(--u));
 }
-.desk[data-small] > .foldable:has(+ footer) {
+.desk[data-small] > .collapsible:has(+ footer) {
   padding-bottom: var(--space-near);
   border-bottom: 1px solid var(--groove-dark);
 }
-.desk[data-small][data-folded] > .foldable {
+.desk[data-small][data-collapsed] > .collapsible {
   display: grid;
 }
 .small-header {
@@ -59,14 +60,14 @@
 .small-header > .keys {
   flex: none;
 }
-.foldable:has(> .behind-key:not([hidden])) > .small-header {
+.collapsible:has(> .behind-key:not([hidden])) > .small-header {
   position: sticky;
   top: calc(-1 * var(--ring));
   z-index: 2;
   background: var(--paint);
 }
-.desk[data-small="closed"] > .foldable:not(:has(.zone > .editor:not([hidden]))),
-.desk[data-small="closed"] > .foldable > :not(.zones),
+.desk[data-small="closed"] > .collapsible:not(:has(.pane > .editor:not([hidden]))),
+.desk[data-small="closed"] > .collapsible > :not(.panes),
 .desk[data-small] .presence-says,
 .desk[data-small] > footer > .send:has(.cap:disabled) {
   display: none;
@@ -75,6 +76,6 @@
   order: 1;
   flex: none;
 }
-.desk[data-folded]:not([data-small]) > .front {
+.desk[data-collapsed]:not([data-small]) > .front {
   display: none;
 }

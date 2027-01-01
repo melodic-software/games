@@ -16,13 +16,13 @@ import { bin, eraser, iconOfComment } from "../state-icons.ts";
 import { word } from "../strings.ts";
 import { momentOf } from "../time.ts";
 import { wordsField } from "../words-field.ts";
-import { keysOfSent, keyToChange } from "./change-sent.ts";
+import { keysOfSent, keyToEdit } from "./change-sent.ts";
 import { detailsList } from "./details-list.ts";
 import { hideMark } from "./hide-mark.ts";
 import { holdFocus } from "./hold-focus.ts";
 import { kindField } from "./kind-field.ts";
 import { restoreState } from "./restore-state.ts";
-import { rewordingFields } from "./rewording-fields.ts";
+import { suggestedEditFields } from "./suggested-edit-fields.ts";
 import { suggestedValues } from "./suggested-values.ts";
 
 const gap = 8;
@@ -41,7 +41,7 @@ export function openEditor(
   const { drafts } = desk;
   const field = wordsField(desk, word("editor.comment"));
   const kind = kindField({ drafts, kindsNow });
-  const rewordings = rewordingFields(drafts, field.enter);
+  const suggestedEdits = suggestedEditFields(drafts, field.enter);
   const values = suggestedValues(drafts);
   const details = detailsList(drafts, field.send);
   const hiding = hideMark(desk);
@@ -74,17 +74,17 @@ export function openEditor(
   const drop = quietKey(
     { words: "", icon: bin, name: word("write.delete"), help: word("write.deleteHelp") },
     () => {
-      drafts.deleteUnsent();
+      drafts.deleteDraft();
       desk.focusPanel();
     },
   );
   const marksKeys = make("div", { class: "marks-keys" }, oneMore, undo, redo, clear);
-  const number = make("b", { class: "number unsent" });
+  const number = make("b", { class: "number draft" });
   const title = make("h2", {});
   const status = make("span", { class: "status" });
   const answers = make("p", { class: "answers" });
   const said = make("ol", { class: "said" });
-  const extras = make("div", { class: "extras" }, rewordings.key, restoring.key, details.key);
+  const extras = make("div", { class: "extras" }, suggestedEdits.key, restoring.key, details.key);
   const afterSaid = make("div", { class: "extras" });
   const talk = make(
     "div",
@@ -123,9 +123,11 @@ export function openEditor(
       talk,
       kind.node,
       field.box.node,
-      rewordings.node,
+      suggestedEdits.node,
       values.node,
-      make("div", { class: "with-details", tabindex: -1 }, extras, restoring.told, details.node),
+      extras,
+      restoring.told,
+      details.node,
     ),
     make(
       "footer",
@@ -156,7 +158,7 @@ export function openEditor(
       : [];
   }
   function place(): void {
-    if (node.hidden || node.dataset.place !== "mark") {
+    if (node.hidden || node.dataset.position !== "mark") {
       return;
     }
     const { box, arrow, number: pin } = drafts.now()?.where ?? {};
@@ -210,13 +212,13 @@ export function openEditor(
     }
   }
   function showMessages(known: KnownComment | undefined, item: Draft["item"]): void {
-    const unsent = known?.unsent ?? [];
-    const others = unsent.filter(({ id }) => id !== item.id);
-    const isElsewhere = new Set([item.id, ...unsent.map(({ id }) => id)]);
+    const written = known?.drafts ?? [];
+    const others = written.filter(({ id }) => id !== item.id);
+    const isElsewhere = new Set([item.id, ...written.map(({ id }) => id)]);
     const messages = (known?.thread?.messages ?? []).filter(
       (one) => one.item["sf:status"] !== "withdrawn" && !isElsewhere.has(one.item.id),
     );
-    const next = JSON.stringify([threadIdOf(item), messages, others, unsent.length > 0]);
+    const next = JSON.stringify([threadIdOf(item), messages, others, written.length > 0]);
     if (next === drawn) {
       return;
     }
@@ -237,11 +239,11 @@ export function openEditor(
       ...others.map((one) =>
         make(
           "li",
-          { class: "unsent" },
-          make("small", {}, `${word("said.you")} · ${word("status.unsent")}`),
+          { class: "draft" },
+          make("small", {}, `${word("said.you")} · ${word("status.draft")}`),
           make("p", {}, saidIn(one)),
           showFiles({ item: one }),
-          make("span", { class: "keys" }, keyToChange(drafts, one)),
+          make("span", { class: "keys" }, keyToEdit(drafts, one)),
         ),
       ),
     );
@@ -283,7 +285,7 @@ export function openEditor(
       oneMore.hidden = desk.toolsToMarkWith().length === 0;
       undo.disabled = !drafts.canUndo();
       redo.disabled = !drafts.canRedo();
-      drop.disabled = !drafts.hasUnsent();
+      drop.disabled = !drafts.isDraft();
       drop.hidden = drop.disabled && draft.item.motivation === "replying";
       showComment(view, draft.item);
       hiding.show(view, draft.item);
@@ -295,14 +297,14 @@ export function openEditor(
       talk.hidden = said.hidden;
       newSize.observe(node);
       newSize.observe(panel);
-      newPlace.observe(panel, { attributeFilter: ["style", "data-place"] });
+      newPlace.observe(panel, { attributeFilter: ["style", "data-position"] });
       addEventListener("resize", place);
     } else {
       stop();
     }
     kind.show();
     field.show();
-    rewordings.show();
+    suggestedEdits.show();
     values.show();
     details.show();
     place();

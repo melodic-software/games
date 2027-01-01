@@ -27,19 +27,19 @@ import {
 import type { Comment, LogEvent, Reply } from "./generated/feedback-log.ts";
 import { emptyState, merge } from "./log.ts";
 import { type KnownComment, knownComments } from "./query.ts";
-import { withRewording } from "./rewording.ts";
+import { withSuggestedEdit } from "./suggested-edit.ts";
 
-const everything: Wanted = { filter: "all", seen: {}, search: "", sorting: "number" };
+const everything: Wanted = { filter: "all", lastRead: {}, search: "", sorting: "number" };
 const nameOf = ({ id: wanted }: Comment): string => `Thing ${Number(wanted.slice(-12))}`;
 
 const known = (
   numbers: readonly number[],
   events: readonly LogEvent[],
-  unsent: readonly (Comment | Reply)[] = [],
+  drafts: readonly (Comment | Reply)[] = [],
 ): KnownComment[] => [
   ...knownComments({
     state: merge(emptyState, events),
-    unsent,
+    drafts,
     numberedComments: numbered(...numbers),
   }).values(),
 ];
@@ -49,7 +49,7 @@ const shownIn = (groups: readonly CommentGroup[]): number[] =>
 const listed = (all: readonly KnownComment[], wanted: Partial<Wanted>): number[] =>
   shownIn(groupsOf(all, nameOf, { ...everything, ...wanted }));
 const grouped = (all: readonly KnownComment[]) =>
-  groupsOf(all, nameOf, { ...everything, sorting: "agent" }).map((group) => [
+  groupsOf(all, nameOf, { ...everything, sorting: "status" }).map((group) => [
     group.name,
     shownIn([group]),
   ]);
@@ -63,11 +63,11 @@ const kinds = [
   "done",
   "declined",
   "withdrawn",
-  "unsent-reply",
+  "draft-reply",
 ] as const;
 type Kind = (typeof kinds)[number];
-const finishedKinds: readonly Kind[] = ["done", "declined", "withdrawn"];
-const openKinds = kinds.filter((kind) => !finishedKinds.includes(kind));
+const resolvedKinds: readonly Kind[] = ["done", "declined", "withdrawn"];
+const openKinds = kinds.filter((kind) => !resolvedKinds.includes(kind));
 
 function eventsOf(kind: Kind, number: number, minute: number): LogEvent[] {
   const begin = sent(minute, comment(number, "Wider", kind === "withdrawn" ? withdrawn : {}));
@@ -77,7 +77,7 @@ function eventsOf(kind: Kind, number: number, minute: number): LogEvent[] {
       return [];
     case "sent":
     case "withdrawn":
-    case "unsent-reply":
+    case "draft-reply":
       return [begin];
     case "read":
       return [begin, acknowledged(minute)];
@@ -85,11 +85,11 @@ function eventsOf(kind: Kind, number: number, minute: number): LogEvent[] {
       return [begin, acknowledged(minute), replied(minute + 30, about, kind)];
   }
 }
-function unsentOf(kind: Kind, number: number): (Comment | Reply)[] {
+function draftsOf(kind: Kind, number: number): (Comment | Reply)[] {
   if (kind === "never-sent") {
     return [comment(number, "Wider")];
   }
-  return kind === "unsent-reply" ? [reply(number + 100, number)] : [];
+  return kind === "draft-reply" ? [reply(number + 100, number)] : [];
 }
 function conversationsOf(all: readonly Kind[], minutes: readonly number[] = []): KnownComment[] {
   const each = all.map((kind, index) => ({
@@ -100,7 +100,7 @@ function conversationsOf(all: readonly Kind[], minutes: readonly number[] = []):
   return known(
     each.map(({ number }) => number),
     each.flatMap(({ kind, number, minute }) => eventsOf(kind, number, minute)),
-    each.flatMap(({ kind, number }) => unsentOf(kind, number)),
+    each.flatMap(({ kind, number }) => draftsOf(kind, number)),
   );
 }
 const conversations = fc
@@ -112,7 +112,7 @@ const conversations = fc
     ),
   })
   .map(({ all, minutes }) => ({ all, comments: conversationsOf(all, minutes) }));
-const sorting = fc.constantFrom<SortingName[]>("number", "newest", "agent");
+const sorting = fc.constantFrom<SortingName[]>("number", "newest", "status");
 const always = { seed: 11, numRuns: 1000 };
 
 const ascending = (numbers: readonly number[]): number[] =>
@@ -123,12 +123,12 @@ const placesOf = (all: readonly Kind[], wanted: readonly Kind[]): number[] =>
 test("filter, sorting and groups lose no comment and show none twice", async () => {
   const kindsIn: Readonly<Record<FilterName, readonly Kind[]>> = {
     question: ["question"],
-    new: ["question", "done", "declined"],
+    unread: ["question", "done", "declined"],
     open: openKinds,
-    done: finishedKinds,
+    resolved: resolvedKinds,
     all: kinds,
   };
-  const filter = fc.constantFrom<FilterName[]>("question", "new", "open", "done", "all");
+  const filter = fc.constantFrom<FilterName[]>("question", "unread", "open", "resolved", "all");
   await fc.assert(
     fc.property(conversations, filter, sorting, ({ all, comments }, wanted, order) => {
       const shown = listed(comments, { filter: wanted, sorting: order });
@@ -138,11 +138,11 @@ test("filter, sorting and groups lose no comment and show none twice", async () 
   );
 });
 
-test("a seen reply is no longer new, and the opened comment stays in its list", () => {
+test("a reply that was read is no longer unread, and the opened comment stays in its list", () => {
   const all = conversationsOf(["question", "done", "sent"]);
-  const seen = { [id(2)]: all[1]?.thread?.messages.at(-1)?.item.created ?? "" };
-  assert.deepEqual(listed(all, { filter: "new", seen }), [1]);
-  assert.deepEqual(listed(all, { filter: "new", seen, opened: id(2) }), [1, 2]);
+  const lastRead = { [id(2)]: all[1]?.thread?.messages.at(-1)?.item.created ?? "" };
+  assert.deepEqual(listed(all, { filter: "unread", lastRead }), [1]);
+  assert.deepEqual(listed(all, { filter: "unread", lastRead, opened: id(2) }), [1, 2]);
 });
 
 test("a search for nothing that is there leaves none", async () => {
@@ -154,7 +154,7 @@ test("a search for nothing that is there leaves none", async () => {
   );
 });
 
-test("a search finds names, everybody's words, unsent words and names of files", () => {
+test("a search finds names, everybody's words, drafts and names of files", () => {
   const file = { type: "Image", id: id(90), format: "image/png", label: "Plan.PNG" } as const;
   const quoted = comment(5, "", {
     target: [{ ...target(50), selector: [{ type: "TextQuoteSelector", exact: "Save parcel" }] }],
@@ -170,7 +170,7 @@ test("a search finds names, everybody's words, unsent words and names of files",
     [
       reply(21, 3),
       comment(4, "Straße"),
-      withRewording(quoted, { target: id(50), to: "Keep parcel" }),
+      withSuggestedEdit(quoted, { target: id(50), to: "Keep parcel" }),
     ],
   );
   const found = (search: string): number[] => listed(all, { search });
@@ -190,7 +190,7 @@ test("without groups there is one group without a name, also when nothing is fou
     groupsOf(all, nameOf, { ...everything, ...wanted });
   assert.deepEqual(groupsFor({}), [{ comments: all }]);
   assert.deepEqual(groupsFor({ search: "nowhere", sorting: "newest" }), [{ comments: [] }]);
-  assert.deepEqual(groupsFor({ search: "nowhere", sorting: "agent" }), []);
+  assert.deepEqual(groupsFor({ search: "nowhere", sorting: "status" }), []);
 });
 
 test("the smallest number comes first, whatever the order of the comments", () => {
@@ -214,19 +214,19 @@ test("the newest is by the latest message of anybody, sent or not", () => {
   assert.deepEqual(listed(all, { sorting: "newest" }), [3, 2, 4, 1, 5]);
 });
 
-test("for the agent, groups come in the order of its work, without empty ones", () => {
+test("grouped by status, what the agent works on comes first, without empty groups", () => {
   const all = conversationsOf([...kinds].toReversed());
   assert.deepEqual(grouped(all), [
-    ["now", [6]],
-    ["next", [7]],
-    ["waiting", [8]],
+    ["in-progress", [6]],
+    ["read", [7]],
+    ["sent", [8]],
     ["question", [5]],
-    ["not-sent", [1, 9]],
-    ["finished", [2, 3, 4]],
+    ["draft", [1, 9]],
+    ["resolved", [2, 3, 4]],
   ]);
   assert.deepEqual(grouped(conversationsOf(["declined", "sent"])), [
-    ["waiting", [2]],
-    ["finished", [1]],
+    ["sent", [2]],
+    ["resolved", [1]],
   ]);
 });
 
@@ -248,15 +248,15 @@ test("in a group comes first what the person sent something for the longest ago"
     [comment(4, "New")],
   );
   assert.deepEqual(grouped(all), [
-    ["not-sent", [4]],
-    ["finished", [2, 3, 1]],
+    ["draft", [4]],
+    ["resolved", [2, 3, 1]],
   ]);
   const withReply = known(
     [2, 1],
     [sent(10, comment(1, "Wider"))],
     [comment(2, "New"), reply(20, 1)],
   );
-  assert.deepEqual(grouped(withReply), [["not-sent", [1, 2]]]);
+  assert.deepEqual(grouped(withReply), [["draft", [1, 2]]]);
 });
 
 const besides = (all: readonly KnownComment[], opened: number, wanted: Partial<Wanted> = {}) => {
@@ -266,12 +266,12 @@ const besides = (all: readonly KnownComment[], opened: number, wanted: Partial<W
 };
 
 test("next and previous follow the screen, around the end, past what was never sent", () => {
-  const all = conversationsOf(["sent", "never-sent", "in-progress", "unsent-reply"]);
+  const all = conversationsOf(["sent", "never-sent", "in-progress", "draft-reply"]);
   assert.deepEqual(besides(all, 1), [4, 3]);
   assert.deepEqual(besides(all, 3), [1, 4]);
   assert.deepEqual(besides(all, 4), [3, 1]);
   assert.deepEqual(besides(all, 2), [1, 3]);
-  assert.deepEqual(besides(all, 1, { sorting: "agent" }), [3, 4]);
+  assert.deepEqual(besides(all, 1, { sorting: "status" }), [3, 4]);
 });
 
 test("an opened comment that is filtered out counts as the last one", () => {

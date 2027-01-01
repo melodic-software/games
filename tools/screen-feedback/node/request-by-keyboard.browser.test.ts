@@ -93,8 +93,8 @@ suite("a request with the keyboard alone", { concurrency: 3 }, () => {
     await person.write("Here");
     await page.keyboard.press("Enter");
     await person.sees('Goes out with "Send": 1 answer and 1 comment.');
-    const unsent = async () => (await ask({ word: "comments" })).unsentCount;
-    assert.equal(await valueAtLast(unsent, 2), 2, "the comment and the answer");
+    const draftCount = async () => (await ask({ word: "comments" })).draftCount;
+    assert.equal(await valueAtLast(draftCount, 2), 2, "the comment and the answer");
   });
 
   for (const name of ["choose", "approve", "guide"] as const) {

@@ -34,7 +34,7 @@ export function testThemes(
     const { name, values } = JSON.parse(readFileSync(await file.path(), "utf8"));
     const wanted = { palette: "own", colorScheme: "light" };
     assert.deepEqual({ name, values }, { name: "Light 2", values: wanted });
-    await person.seesNoKey("Give to the repository");
+    await person.seesNoKey("Set as repository default");
   });
 
   test("one press of a key counts once", here, async () => {
@@ -44,7 +44,7 @@ export function testThemes(
     await person.press("Themes");
     const isOpen = (): Promise<string | null | undefined> =>
       person.look((root) => root.activeElement?.ariaExpanded);
-    await person.goToKey("Edit look");
+    await person.goToKey("Customize theme");
     const states: unknown[] = [];
     for (const key of ["Enter", "Enter", "Space", "Space", "Enter"]) {
       await page.keyboard.press(key);
@@ -77,21 +77,21 @@ export function testThemes(
     await person.seesKey("More for My neutral");
     await person.seesNoKey("Undo");
     await note("Undo");
-    await person.pressByKeyboard("Edit look");
+    await person.pressByKeyboard("Customize theme");
     await person.pressByKeyboard("Compare");
     await person.goToKey("Shadow");
     await page.keyboard.press("ArrowRight");
     await person.pressByKeyboard("Copy to B");
     await person.sees("Both are the same");
     await note("Copy to B");
-    await person.pressByKeyboard("Forget mine");
-    await person.seesNoKey("Forget mine");
-    await note("Forget mine");
+    await person.pressByKeyboard("Reset theme");
+    await person.seesNoKey("Reset theme");
+    await note("Reset theme");
     assert.deepEqual(staysAfter, {
       Delete: "Themes",
       Undo: "Themes",
       "Copy to B": "Themes",
-      "Forget mine": "Themes",
+      "Reset theme": "Themes",
     });
     await page.keyboard.press("Escape");
     await person.seesNoLonger("Contrast: AA");
@@ -113,7 +113,7 @@ export function testThemes(
     await wears(neutral);
     await page.keyboard.up("x");
     await wears(light);
-    await person.pressByKeyboard("Edit look");
+    await person.pressByKeyboard("Customize theme");
     await person.pressByKeyboard("Compare");
     await person.pressByKeyboard("Put another set in B");
     await person.pressByKeyboard("Neutral");

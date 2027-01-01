@@ -1,7 +1,7 @@
 import {
-  joinWindowOfPerson,
-  startWindowForPerson,
-  type WindowForPerson,
+  type HeadedBrowser,
+  joinHeadedBrowser,
+  startHeadedBrowser,
 } from "@melodic-software/browser-launcher";
 import { tellAll } from "@melodic-software/browser-launcher/command-error.ts";
 import { goOnceReached } from "@melodic-software/browser-launcher/go-once-reached.ts";
@@ -47,7 +47,7 @@ export function windowOfPerson({ build, openTab, changed }: Given) {
   let attachedTo: string | undefined;
   let lastUsed: Page | undefined;
   let problemOfTool: () => string | undefined = () => undefined;
-  let addressOf: WindowForPerson["addressOf"] = (address) => address;
+  let addressOf: HeadedBrowser["addressOf"] = (address) => address;
 
   function renew(): void {
     for (const tab of tabs.values()) {
@@ -84,7 +84,7 @@ export function windowOfPerson({ build, openTab, changed }: Given) {
       await using opening = new AsyncDisposableStack();
       const { browser, name, ...about } = await (attach
         ? attachWindow(attach, opening)
-        : startWindowForPerson(opening));
+        : startHeadedBrowser(opening));
       ({ addressOf } = about);
       const context = browser.contexts()[0] ?? (await browser.newContext({ viewport: null }));
       if (!attach) {
@@ -181,8 +181,8 @@ export function windowOfPerson({ build, openTab, changed }: Given) {
 const attachWindow = async (
   attach: string,
   cleanUp: AsyncDisposableStack,
-): Promise<WindowForPerson> => ({
-  browser: await joinWindowOfPerson(attach, cleanUp),
+): Promise<HeadedBrowser> => ({
+  browser: await joinHeadedBrowser(attach, cleanUp),
   name: "The browser that was joined",
   addressOf: (address) => address,
 });

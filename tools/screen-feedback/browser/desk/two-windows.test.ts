@@ -37,7 +37,7 @@ const quiet = (): Promise<void> => setImmediate();
 type Written = Comment | Reply;
 interface LateWindow {
   readonly drafts: ReturnType<typeof openDrafts>;
-  unsent(): readonly Written[];
+  written(): readonly Written[];
   sent(): readonly Comment[];
   sendAll(): Promise<void>;
   readMail(): Promise<number>;
@@ -82,11 +82,11 @@ function openLateWindow(tab: WriteCalls & Pick<HostCalls, "open">): LateWindow {
     setWriting: tab.setWriting,
     setUnsaved: tab.setUnsaved,
   };
-  const unsent = (): readonly Written[] => (shown?.unsent ?? []).filter(hasBody);
+  const written = (): readonly Written[] => (shown?.drafts ?? []).filter(hasBody);
   const drafts = openDrafts({
     session,
     pictures: picturesAtOnce,
-    kept: (id) => unsent().find((item) => item.id === id),
+    kept: (id) => written().find((item) => item.id === id),
     sent: (item) => newestSent(stateNow(), item),
     connection: () => "connected",
     explain: String,
@@ -96,12 +96,12 @@ function openLateWindow(tab: WriteCalls & Pick<HostCalls, "open">): LateWindow {
   return {
     leave: () => end.abort(),
     drafts,
-    unsent,
+    written,
     sent: (): readonly Comment[] => commentThreads(stateNow()).map(({ comment: one }) => one),
     sendAll: () =>
       drafts.sendAll(() =>
-        unsent()
-          .filter((item) => !whyNotSent(item, stateNow(), unsent()))
+        written()
+          .filter((item) => !whyNotSent(item, stateNow(), written()))
           .map(({ id }) => id),
       ),
     async readMail(): Promise<number> {
@@ -201,7 +201,7 @@ class TwoWindows {
   async turn([which = 0, action = 0, choice = 0]: readonly number[]): Promise<void> {
     const window = this.windows[which % 2] ?? assert.fail();
     const { drafts } = window;
-    const all = [...window.unsent(), ...window.sent()];
+    const all = [...window.written(), ...window.sent()];
     const chosen = all[choice % (all.length || 1)];
     const settled = (done: Promise<unknown>): unknown => done.catch(() => undefined);
     switch (action % 12) {
@@ -290,7 +290,7 @@ class TwoWindows {
       void drafts.undo();
     } else if (choice % 3 === 1) {
       erase(saidIn(item));
-      drafts.deleteUnsent();
+      drafts.deleteDraft();
     } else {
       erase(textOf(item));
       drafts.write("");
@@ -332,10 +332,10 @@ class TwoWindows {
       this.windows.every(({ drafts }) => !drafts.now()),
       "every editor can be closed",
     );
-    const unsent = this.windows.flatMap((window) =>
-      window.unsent().flatMap((item) => partsOf(saidIn(item))),
+    const written = this.windows.flatMap((window) =>
+      window.written().flatMap((item) => partsOf(saidIn(item))),
     );
-    const there = new Set([...this.#everSent, ...unsent]);
+    const there = new Set([...this.#everSent, ...written]);
     const lost = [...this.#typed].filter((part) => !there.has(part));
     return [...this.#faults, ...lost.map((part) => `${part} was lost`)];
   }
@@ -379,7 +379,7 @@ for (const way of ["send", "close"] as const) {
     there.drafts.write("Narrower");
     void there.drafts[way]();
     await windows.readAll();
-    assert.deepEqual(here.unsent().map(textOf), ["Wider", "Narrower"]);
+    assert.deepEqual(here.written().map(textOf), ["Wider", "Narrower"]);
     assert.equal(wordsIn(there), "Narrower");
     assert.equal(there.drafts.trouble(), word("write.changedElsewhere"));
     assert.deepEqual(there.sent(), []);
@@ -401,7 +401,7 @@ test("comments that were refused come back one after the other when a later one 
     void here.drafts.close();
     await windows.readAll();
     seen.push(wordsIn(here));
-    assert.equal(here.drafts.trouble(), word("write.notKept"));
+    assert.equal(here.drafts.trouble(), word("write.notSaved"));
   }
   assert.deepEqual(seen, ["Wide", "Slow", "Wide"]);
 });
@@ -436,7 +436,7 @@ for (const way of ["discard", "send"] as const) {
       await quiet();
       await there.readMail();
     });
-    assert.deepEqual([wordsIn(again), again.unsent()], [undefined, []]);
+    assert.deepEqual([wordsIn(again), again.written()], [undefined, []]);
   });
 }
 
@@ -463,7 +463,7 @@ test("a click that another window added without words stays when this one is clo
   again.drafts.begin({ item: { ...onThing, body: [] } });
   void again.drafts.close();
   await windows.readAll();
-  assert.deepEqual(here.unsent().map(textOf), [""]);
+  assert.deepEqual(here.written().map(textOf), [""]);
 });
 
 test("words that cannot be deleted stay open, and say so", async () => {
@@ -475,7 +475,7 @@ test("words that cannot be deleted stay open, and say so", async () => {
   windows.isRefusing = true;
   void here.drafts.close();
   await windows.readAll();
-  assert.equal(here.drafts.trouble(), word("write.notKept"));
+  assert.equal(here.drafts.trouble(), word("write.notSaved"));
 });
 
 test("words that are erased while they are being saved are gone", async () => {
@@ -485,7 +485,7 @@ test("words that are erased while they are being saved are gone", async () => {
   here.drafts.write("");
   void here.drafts.close();
   await windows.readAll();
-  assert.deepEqual([here.drafts.now(), here.unsent()], [undefined, []]);
+  assert.deepEqual([here.drafts.now(), here.written()], [undefined, []]);
 });
 
 test("a refused comment that was deleted is gone after the page is loaded again", async () => {
@@ -510,7 +510,7 @@ test("words that were erased are gone, also when the storage refused the empty c
   await windows.readAll();
   void here.drafts.close();
   await windows.readAll();
-  assert.deepEqual(here.unsent(), []);
+  assert.deepEqual(here.written(), []);
 });
 
 test("a comment that is only on its way stays closed", async () => {
@@ -521,7 +521,7 @@ test("a comment that is only on its way stays closed", async () => {
   await quiet();
   assert.equal(here.drafts.now(), undefined);
   await windows.readAll();
-  assert.deepEqual(here.unsent().map(textOf), ["Wide"]);
+  assert.deepEqual(here.written().map(textOf), ["Wide"]);
 });
 
 test("Send all leaves a comment whose newest words are only here, and sends the others", async () => {

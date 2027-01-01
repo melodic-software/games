@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -15,7 +15,7 @@ import { openWholeLoop } from "./fixtures/loop.ts";
 import { servePages } from "./fixtures/pages.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
-import { asksBeforeItCloses, say, sendAll } from "./fixtures/work-on-page.ts";
+import { asksBeforeItCloses, pointAt, say, sendAll } from "./fixtures/work-on-page.ts";
 import { runProcess } from "./process.ts";
 
 const inBrowser = { skip: whyNoChromium(), timeout: 30_000 };
@@ -76,6 +76,35 @@ test("answers given while the session is gone outlive the next open", inBrowser,
   assert.equal(await valueAtLast(asksBeforeClosing, false), false);
   await page.reload();
   await goesOnAfterTheAnswer();
+});
+
+test("choices made while the session is gone outlive the next open", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open, kill, personFile } = await openWholeLoop(cleanUp);
+  const page = await open("/page");
+  const before = await personAt(page);
+  await pointAt(page, before, "#save");
+  await before.write("Too small");
+  await page.keyboard.press("Enter");
+  await before.seesNoLonger("Send now");
+  await sendAll(before);
+  await kill();
+  await before.sees("Disconnected");
+  await before.press("Resolved");
+  await before.press("Show marks");
+
+  await open("/page");
+  const after = await personAt(page);
+  await after.seesNoLonger("Disconnected");
+  const shown = (): Promise<unknown> =>
+    after.look((root) => [
+      root.querySelector('.filters [aria-checked="true"]')?.textContent.trim(),
+      root.querySelector('[aria-label="Show marks"]')?.ariaPressed,
+    ]);
+  assert.deepEqual(await valueAtLast(shown, ["Resolved", "false"]), ["Resolved", "false"]);
+  const areMarksKept = async (): Promise<unknown> =>
+    JSON.parse(readFileSync(personFile, "utf8")).marks;
+  assert.equal(await valueAtLast(areMarksKept, false), false);
 });
 
 test("a session that was killed at any step goes on with the next open", inBrowser, async () => {

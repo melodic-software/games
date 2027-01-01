@@ -895,7 +895,7 @@ suite("marks", { concurrency: 4 }, () => {
     await page.keyboard.insertText("Both are too narrow");
     assert.equal(await person.words("Comment"), "Both are too narrow");
     await person.press("Send now");
-    await person.sees("Unread");
+    await person.sees("Sent");
     const { comments } = await ask({ word: "comments" });
     assert.equal(comments.length, 1);
     assert.equal(comments[0].about, '#north, "[North]"; #south, "[South]"');

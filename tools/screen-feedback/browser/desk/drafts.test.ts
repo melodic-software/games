@@ -39,7 +39,7 @@ const draftsOver = (
     pictures,
     kept,
     sent: () => undefined,
-    connection: () => (isDisconnected() ? "lost" : "connected"),
+    connection: () => (isDisconnected() ? "disconnected" : "connected"),
     explain: String,
     changed: () => undefined,
   });
@@ -361,7 +361,7 @@ test("a tool that has handed over its comments saves nothing more, and two windo
     const shown = windowIn(tab);
     const kept = (one: string) =>
       shown()
-        .unsent.filter(hasBody)
+        .drafts.filter(hasBody)
         .find((item) => item.id === one);
     const hold = (held: unknown): unknown => told.push(held);
     return draftsOver(
@@ -376,7 +376,7 @@ test("a tool that has handed over its comments saves nothing more, and two windo
     );
   }
   const inStore = async (): Promise<string[]> =>
-    (await storage.load()).unsent.map(textOf).toSorted();
+    (await storage.load()).drafts.map(textOf).toSorted();
   const picture = Promise.withResolvers<Blob>();
   const old = openWindow();
   old.adopt({
@@ -571,7 +571,7 @@ for (const [name, end, expected] of [
     markOn(2);
     drafts.write("One");
     await settled();
-    drafts.deleteUnsent();
+    drafts.deleteDraft();
     await settled();
     assert.equal(stored.size, 0);
     end(arrivals[0] ?? assert.fail());

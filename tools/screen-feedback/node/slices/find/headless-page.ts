@@ -71,7 +71,7 @@ function hearPlaces() {
   };
 }
 
-export async function openHiddenPage(
+export async function openHeadlessPage(
   scripts: Scripts,
   { url, seen, signIn, events, numberedComments }: Wanted,
   cleanUp: AsyncDisposableStack,

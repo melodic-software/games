@@ -12,13 +12,13 @@
     },
     "theme": {
       "title": "Theme",
-      "description": "A look with a name. What you set below lies on top of it.",
+      "description": "Values with a name. What you set below lies on top of them.",
       "default": "Neutral",
       "$ref": "feedback-theme.schema.json#/$defs/name"
     },
     "enter": {
       "title": "Enter",
-      "description": "What Enter does with a comment. Ctrl+Enter always sends it.",
+      "description": "Adds or sends a comment. Ctrl+Enter always sends it.",
       "default": "add",
       "oneOf": [{ "const": "add", "title": "Adds" }, { "const": "send", "title": "Sends" }]
     },
@@ -33,8 +33,8 @@
         { "const": "Alt+Shift+K", "title": "Alt+Shift+K" }
       ]
     },
-    "letters": {
-      "title": "Shortcut letters",
+    "singleKeyShortcuts": {
+      "title": "Single-key shortcuts",
       "description": "They act only while you are in the tool, never while you are in the page.",
       "default": true,
       "oneOf": [{ "const": true, "title": "On" }, { "const": false, "title": "Off" }]
@@ -50,7 +50,7 @@
     },
     "marks": {
       "title": "Marks",
-      "description": "Marks of the listed comments. A new comment shows hidden ones again.",
+      "description": "Of the listed comments. A new comment shows hidden ones again.",
       "default": true,
       "oneOf": [{ "const": true, "title": "Shown" }, { "const": false, "title": "Hidden" }]
     },
@@ -81,7 +81,7 @@
         { "const": "stays", "title": "Stays" }
       ]
     },
-    "actions": {
+    "breadcrumbs": {
       "title": "Last actions",
       "x-group": "Technical details",
       "description": "What you clicked and opened. Never what you typed.",
@@ -124,7 +124,7 @@
         "marks": { "title": "Marks", "$ref": "#/$defs/toolState" },
         "screenshot": { "title": "Screenshot", "$ref": "#/$defs/toolState" },
         "sendAll": { "title": "Send all", "$ref": "#/$defs/toolState" },
-        "place": { "title": "Place", "$ref": "#/$defs/toolState" },
+        "position": { "title": "Position", "$ref": "#/$defs/toolState" },
         "search": { "title": "Search", "$ref": "#/$defs/partState" },
         "comments": { "title": "List of comments", "$ref": "#/$defs/partState" },
         "files": { "title": "Files", "$ref": "#/$defs/partState" },
@@ -156,9 +156,9 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "place": {
-            "title": "Place",
-            "description": "Docked in a corner or at a side, beside the mark, in the panel, or loose.",
+          "position": {
+            "title": "Position",
+            "description": "Docked in a corner or at a side, beside the mark, in the panel, or floating.",
             "oneOf": [
               { "const": "bottom-right", "title": "Bottom right" },
               { "const": "bottom-left", "title": "Bottom left" },
@@ -169,12 +169,12 @@
               { "const": "bottom", "title": "Bottom side" },
               { "const": "panel", "title": "In the panel" },
               { "const": "mark", "title": "At the mark" },
-              { "const": "loose", "title": "Loose" }
+              { "const": "floating", "title": "Floating" }
             ]
           },
-          "lastPlace": {
-            "title": "Last place",
-            "description": "Where a loose window docks again.",
+          "lastDockPosition": {
+            "title": "Last dock position",
+            "description": "Where a floating window docks again.",
             "oneOf": [
               { "const": "bottom-right", "title": "Bottom right" },
               { "const": "bottom-left", "title": "Bottom left" },
@@ -189,7 +189,7 @@
           },
           "x": {
             "title": "Left",
-            "description": "Of a loose window.",
+            "description": "Of a floating window.",
             "type": "number",
             "minimum": 0,
             "maximum": 100000,
@@ -197,7 +197,7 @@
           },
           "y": {
             "title": "Top",
-            "description": "Of a loose window.",
+            "description": "Of a floating window.",
             "type": "number",
             "minimum": 0,
             "maximum": 100000,
@@ -205,7 +205,7 @@
           },
           "width": {
             "title": "Width",
-            "description": "In a corner or loose.",
+            "description": "In a corner or floating.",
             "type": "number",
             "minimum": 1,
             "maximum": 500,
@@ -213,7 +213,7 @@
           },
           "height": {
             "title": "Height",
-            "description": "In a corner or loose. 0 is as high as its content.",
+            "description": "In a corner or floating. 0 is as high as its content.",
             "type": "number",
             "minimum": 0,
             "maximum": 500,
@@ -243,23 +243,23 @@
             "maximum": 500,
             "x-unit": "text sizes"
           },
-          "zones": {
-            "title": "Order of the zones",
+          "panes": {
+            "title": "Pane order",
             "description": "Of the panel at a whole side, the first one first. What is not named comes last.",
             "type": "array",
             "uniqueItems": true,
             "items": { "type": "string", "pattern": "^[a-z][a-z-]*$" }
           },
-          "share": {
-            "title": "Share of the side",
-            "description": "Of the room that the zones of the panel have together at a whole side.",
+          "size": {
+            "title": "Pane size",
+            "description": "Of the room that the panes of the panel have together at a whole side.",
             "type": "number",
             "minimum": 1,
             "maximum": 100,
             "x-unit": "parts"
           },
-          "isFolded": {
-            "title": "Folded",
+          "isCollapsed": {
+            "title": "Collapsed",
             "description": "Only its title shows.",
             "oneOf": [{ "const": true, "title": "Yes" }, { "const": false, "title": "No" }]
           }

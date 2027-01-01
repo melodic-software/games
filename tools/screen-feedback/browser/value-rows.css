@@ -1,9 +1,9 @@
-.foldable:has(> .settings:not([hidden])) {
+.collapsible:has(> .settings:not([hidden])) {
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
-.foldable > .settings {
+.collapsible > .settings {
   flex: 0 1 auto;
   display: flex;
   flex-direction: column;
@@ -37,10 +37,10 @@
   gap: var(--space-tight);
 }
 @media (height < 32em) {
-  .foldable:has(> .settings:not([hidden])) {
+  .collapsible:has(> .settings:not([hidden])) {
     overflow: hidden auto;
   }
-  .foldable > .settings {
+  .collapsible > .settings {
     flex: none;
   }
   .settings-body {
@@ -67,12 +67,6 @@
   font-size: var(--small);
   line-height: 1.3;
 }
-.settings-trouble {
+.settings-foot > .trouble {
   flex: 1 1 100%;
-  margin: 0;
-  font-size: var(--small);
-  font-weight: 700;
-}
-.settings-trouble:empty {
-  display: none;
 }

@@ -27,7 +27,7 @@ const filesWindow: PanelSlice<"pass"> = ({
   let timesLoaded = 0;
   let shown: readonly Attachment[] = [];
   const which = lever({
-    name: word("files.which"),
+    name: word("files.filter"),
     options: kinds.map((value) => ({
       value,
       words: word(`files.${value}`),
@@ -112,7 +112,7 @@ const filesWindow: PanelSlice<"pass"> = ({
     help: word("files.help"),
     letter: "F",
     atFirst: "open",
-    share: 16,
+    size: 16,
     head: { handle, keys },
     show(view) {
       last = view;

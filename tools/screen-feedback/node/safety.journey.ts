@@ -28,7 +28,7 @@ export const safetyJourney: Journey = {
     await page.keyboard.down("Enter");
     await person.seesNoLonger("Add");
     await page.keyboard.up("Enter");
-    await person.sees("Not sent");
+    await person.sees("Draft");
     await person.press("1");
     await person.press("Close");
     await person.sees("QuietlyQuietly");
@@ -53,6 +53,6 @@ export const safetyJourney: Journey = {
     });
     assert.deepEqual(found, { hosts: 1, roots: 0, calls: 0, handOver: "pause" });
     const { answer } = await run(["comments"]);
-    assert.deepEqual([answer.unsentCount, answer.comments], [1, []]);
+    assert.deepEqual([answer.draftCount, answer.comments], [1, []]);
   },
 };

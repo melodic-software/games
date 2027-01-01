@@ -1,5 +1,5 @@
+import { builtIn, type Theme } from "./built-in.ts";
 import { lookNames } from "./look-rules.ts";
-import { readyMade, type Theme } from "./ready-made.ts";
 import { Refused } from "./refused.ts";
 import {
   differing,
@@ -195,7 +195,7 @@ export function openSettings(place: SettingsPlace) {
         if (wished === name) {
           return name;
         }
-        const next = freeName(wished, [...readyMade, ...themesWithout(said, layer, name)]);
+        const next = freeName(wished, [...builtIn, ...themesWithout(said, layer, name)]);
         const renamed = { ...theme, name: next };
         if (said.given[layer]?.theme === name) {
           keepBoth(layer, renamed, { theme: next });

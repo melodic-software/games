@@ -6,8 +6,8 @@ import { comment, id, target } from "./fixtures/conversation.ts";
 import type { Comment, TextQuoteSelector } from "./generated/feedback-log.ts";
 import { limits } from "./limits.ts";
 import { toolSource } from "./own-targets.ts";
-import { rewordingsOf, withRewording, wordsToReplace } from "./rewording.ts";
 import { whyNotSent } from "./sendable.ts";
+import { suggestedEditsOf, withSuggestedEdit, wordsToReplace } from "./suggested-edit.ts";
 
 const quote: TextQuoteSelector = { type: "TextQuoteSelector", exact: "Three parcels" };
 const marked = (selector: TextQuoteSelector): Comment["target"][0] => ({
@@ -25,12 +25,12 @@ test("only words that are quoted whole can be replaced", () => {
 
 test("the same words are no suggestion, and none at all are one", () => {
   const { id } = target(31);
-  const change = (to: string): Comment => withRewording(quoting(quote), { target: id, to });
+  const change = (to: string): Comment => withSuggestedEdit(quoting(quote), { target: id, to });
   assert.equal(isWorthSending(change("")), true);
-  assert.deepEqual(rewordingsOf(change("")), [{ target: id, from: "Three parcels", to: "" }]);
-  assert.deepEqual(rewordingsOf(change("Three parcels")), []);
+  assert.deepEqual(suggestedEditsOf(change("")), [{ target: id, from: "Three parcels", to: "" }]);
+  assert.deepEqual(suggestedEditsOf(change("Three parcels")), []);
   assert.deepEqual(
-    withRewording(change("Two"), { target: id, to: undefined }).body,
+    withSuggestedEdit(change("Two"), { target: id, to: undefined }).body,
     quoting(quote).body,
   );
 });
@@ -45,22 +45,22 @@ test("taking back a mark keeps the new words of the others", () => {
   const first = quoting(quote);
   const second = { ...marked({ ...quote, exact: "Two" }), id: id(32) };
   const both = { ...first, target: [...first.target, second] satisfies Comment["target"] };
-  const suggested = withRewording(withRewording(both, { target: id(31), to: "Four" }), {
+  const suggested = withSuggestedEdit(withSuggestedEdit(both, { target: id(31), to: "Four" }), {
     target: id(32),
     to: "Five",
   });
   const left = withoutStep(suggested, { before: first, after: both });
-  assert.deepEqual(rewordingsOf(left), [{ target: id(31), from: "Three parcels", to: "Four" }]);
+  assert.deepEqual(suggestedEditsOf(left), [{ target: id(31), from: "Three parcels", to: "Four" }]);
   assert.equal(left.body.length, first.body.length + 1);
   const again = withoutStep(left, { before: suggested, after: left });
   assert.deepEqual(
-    rewordingsOf(again).map(({ to }) => to),
+    suggestedEditsOf(again).map(({ to }) => to),
     ["Four", "Five"],
   );
 });
 
 test("new words can be too long like others", () => {
-  const long = withRewording(quoting(quote), {
+  const long = withSuggestedEdit(quoting(quote), {
     target: id(31),
     to: "a".repeat(limits.letters + 1),
   });
@@ -74,9 +74,9 @@ test("new words for one of several marks replace only the earlier ones for that 
     [id(31), "Four"],
     [id(32), "Five"],
     [id(31), "Six"],
-  ].reduce((all, [target = "", to]) => withRewording(all, { target, to }), both as Comment);
+  ].reduce((all, [target = "", to]) => withSuggestedEdit(all, { target, to }), both as Comment);
   assert.deepEqual(
-    rewordingsOf(suggested).map(({ target, to }) => [target, to]),
+    suggestedEditsOf(suggested).map(({ target, to }) => [target, to]),
     [
       [id(32), "Five"],
       [id(31), "Six"],
