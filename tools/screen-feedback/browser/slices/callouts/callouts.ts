@@ -427,7 +427,9 @@ function openCallouts(around: AroundCallouts) {
       [right, abovePanel],
       [fromEdge, fromEdge],
       [right, fromEdge],
-    ].map(([x = 0, y = 0]) => ({ x, y, width, height }));
+    ]
+      .map(([x = 0, y = 0]) => ({ x, y, width, height }))
+      .filter(({ x, y }) => x >= 0 && y >= 0);
     const steps = (from: number, to: number, step: number): number[] =>
       Array.from(
         { length: Math.max(0, Math.ceil((to - from) / step)) },

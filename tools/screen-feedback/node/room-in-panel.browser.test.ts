@@ -145,19 +145,31 @@ suite("the room in the panel", () => {
     assert.deepEqual(tall, []);
   });
 
-  test("no control of the settings or the tools is smaller than 24 px", inBrowser, async () => {
-    await using cleanUp = new AsyncDisposableStack();
-    const { open } = await openLoop(cleanUp);
-    const person = await personAt(await open("/page"));
-    await person.press("Settings");
-    await person.sees("Theme");
-    const small = await person.look((root) =>
-      [...root.querySelectorAll<HTMLElement>(".desk :is(button, .number-window)")]
-        .filter((one) => one.checkVisibility())
-        .map((one) => ({ one, box: one.getBoundingClientRect() }))
-        .filter(({ box }) => Math.min(box.width, box.height) < 24)
-        .map(({ one, box }) => `${one.ariaLabel ?? one.textContent}: ${box.width} x ${box.height}`),
-    );
-    assert.deepEqual(small, []);
-  });
+  test(
+    "each control of the settings and the tools has 24 px, and ends at the same edge",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { open } = await openLoop(cleanUp);
+      const person = await personAt(await open("/page"));
+      await person.press("Settings");
+      await person.sees("Theme");
+      const small = await person.look((root) =>
+        [...root.querySelectorAll<HTMLElement>(".desk :is(button, .number-window)")]
+          .filter((one) => one.checkVisibility())
+          .map((one) => ({ one, box: one.getBoundingClientRect() }))
+          .filter(({ box }) => Math.min(box.width, box.height) < 24)
+          .map(
+            ({ one, box }) => `${one.ariaLabel ?? one.textContent}: ${box.width} x ${box.height}`,
+          ),
+      );
+      assert.deepEqual(small, []);
+      const ends = await person.look((root) =>
+        [".settings-list", ".layout-row > :last-child"].map((one) =>
+          Math.round(root.querySelector(one)?.getBoundingClientRect().right ?? 0),
+        ),
+      );
+      assert.equal(ends[1], ends[0], "the keys for the size end where the other settings end");
+    },
+  );
 });
