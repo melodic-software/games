@@ -75,14 +75,23 @@ function openPane(
     name,
     title,
     node,
-    keys: [collapse, move],
     heading,
+    putKeysAround(title: HTMLElement): void {
+      title.before(collapse);
+      title.after(move);
+    },
     keep,
     setSize,
     size: (): number => size,
     isOpen: (): boolean => content !== undefined && !(node.hidden || isAway(node) || isCollapsed),
     count: (count: number): void => say(heading, word("panes.count", { title, count })),
     setCollapsed,
+    setHidden(isHidden: boolean): void {
+      if (isHidden !== node.hidden) {
+        node.hidden = isHidden;
+        changed();
+      }
+    },
     showMove(isFirst: boolean, way: Way | undefined): void {
       const isFocused = move.matches(":focus");
       move.hidden = isFirst;

@@ -35,6 +35,8 @@
   "panel.keys": "Arrow keys move it, with Alt they change its size, with Shift in larger steps",
   "dock.position": "Position",
   "dock.isHere": "Here now",
+  "dock.taken": "Taken: {$title}",
+  "dock.ofPanel": "Panel",
   "dock.bottom-right": "Bottom right",
   "dock.bottom-left": "Bottom left",
   "dock.top-right": "Top right",

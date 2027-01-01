@@ -552,9 +552,9 @@ test("listFiles skips sandbox character devices while keeping regular files and 
   const maskedPath = join(root, ".env");
   const charDeviceStat =
     process.platform === "win32" ? { isCharacterDevice: () => true } : lstatSync("/dev/null");
-  const files = listFiles(root, (file: string) =>
-    file === maskedPath ? charDeviceStat : lstatSync(file, { throwIfNoEntry: false }),
-  );
+  const statOf = (file: string) =>
+    file === maskedPath ? charDeviceStat : lstatSync(file, { throwIfNoEntry: false });
+  const files = listFiles(root, { statOf });
   assert.ok(!files.includes(".env"), "character-device bind mount should be skipped");
   assert.ok(files.includes("libraries/kites/browser/note.txt"), "regular files should stay listed");
   assert.ok(

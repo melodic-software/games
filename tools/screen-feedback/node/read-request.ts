@@ -8,7 +8,7 @@ import { WrongRequest } from "../core/mistake.ts";
 import { layers, readWritten } from "../core/settings.ts";
 import { isAgentName, lettersOfAgentName } from "./agent-name.ts";
 import { callerFolder } from "./caller-folder.ts";
-import { isKey, keyOf, readFrom, required, urlOf } from "./from-caller.ts";
+import { exampleUrl, isKey, keyOf, readFrom, required, urlOf } from "./from-caller.ts";
 import type { ListSessions, Request, Said, SessionRequest } from "./requests.ts";
 import { commandsWith } from "./slices.ts";
 
@@ -114,7 +114,7 @@ const commands: Readonly<Record<SessionRequest["word"], Command>> = {
     most: 1,
     parse: ([page], { attach }) => ({
       word: "open",
-      url: urlOf(required(page, "Say which page: open http://localhost:5173")),
+      url: urlOf(required(page, `Say which page: open ${exampleUrl}`)),
       ...(attach && { attach }),
     }),
   },

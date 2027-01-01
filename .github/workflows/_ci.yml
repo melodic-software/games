@@ -194,6 +194,29 @@ jobs:
             exit 1
           fi
 
+  check-edge:
+    name: Check Edge
+    needs: [detect-changes]
+    if: ${{ !cancelled() && !contains(needs.detect-changes.outputs.results, '"code":"false"') }}
+    runs-on: windows-2025
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+      - name: Install packages
+        run: npm ci --ignore-scripts
+      - name: Test pages in the installed Edge
+        run: node --test tools/page-audit/node/edge.on-github.ts
+
   check-servers:
     name: Check Servers
     needs: [detect-changes]

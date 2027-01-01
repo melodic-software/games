@@ -8,7 +8,7 @@ import { house } from "./repository.ts";
 import { run } from "./run.ts";
 import schema from "./schemas/settings.schema.json" with { type: "json" };
 import { readSettings, settingsFile } from "./settings.ts";
-import { commit, merge, put, tryRules, useOwnSettings } from "./try-rules.ts";
+import { commit, merge, put, tryRules } from "./try-rules.ts";
 
 const shallow = "a/kites";
 const deep = "b/c/lamps";
@@ -45,7 +45,16 @@ const { accepts, refuses, good, workshop, inspectAfter, reportAfter } = tryRules
 
 accepts("a repository with other folders, which its settings name", () => {});
 
-const faults: Record<string, { finding: RegExp; plant: (root: string) => void }> = {
+interface Fault {
+  readonly finding: RegExp;
+  readonly plant: (root: string) => void;
+  readonly settingsWithoutIt?: object;
+}
+const onlyShallowModules = {
+  modules: ["a/*"],
+  root: { allowedDirectories: ["b"], allowedFiles: ["*.json"] },
+};
+const faults: Record<string, Fault> = {
   layout: {
     finding: /^b\/c\/loose\/ has no module\.json/m,
     plant: (root) => put(root, "b/c/loose/src/index.ts", ""),
@@ -76,29 +85,33 @@ const faults: Record<string, { finding: RegExp; plant: (root: string) => void }>
     plant: (root) => merge(root, `${deep}/module.json`, { useWhen: undefined }),
   },
   ports: {
-    finding: /^a\/kites\/src\/port\.ts:1 claims port 4730, as b\/c\/lamps\/src\/port\.ts:1 does/m,
+    finding:
+      /^a\/kites\/src\/port\.ts:1 claims port 4730, as b\/c\/lamps\/src\/glass\/port\.ts:1 does/m,
     plant: (root) => {
       put(root, `${shallow}/src/port.ts`, "export const port = 4730;\n");
-      put(root, `${deep}/src/port.ts`, "export const port = 4730;\n");
+      put(root, `${deep}/src/glass/port.ts`, "export const port = 4730;\n");
+      put(root, `${deep}/src/glass/LICENSE`, "MIT\n");
     },
+    settingsWithoutIt: { vendorDirectories: ["glass"] },
   },
 };
-for (const [name, { finding, plant }] of Object.entries(faults)) {
-  refuses(`a fault for ${name} in folders that only the settings name`, finding, plant);
-  test(`without its settings, no fault for ${name} is found`, async () => {
-    const withoutSettings = inspectAfter((root) => {
+for (const [name, { finding, plant, settingsWithoutIt = onlyShallowModules }] of Object.entries(
+  faults,
+)) {
+  refuses(`a fault for ${name} where only the settings say that it is one`, finding, plant);
+  test(`every rule runs and finds nothing when other settings cover the fault for ${name}`, async () => {
+    const found = await inspectAfter((root) => {
       plant(root);
-      rmSync(join(root, settingsFile));
+      merge(root, settingsFile, settingsWithoutIt);
     });
-    await assert.rejects(withoutSettings, /^Error: repository-linter\.json: The file is missing/);
-    const withSettingsOfAnother = await inspectAfter((root) => {
-      plant(root);
-      useOwnSettings(root);
-    });
-    assert.doesNotMatch(withSettingsOfAnother, finding);
-    assert.match(withSettingsOfAnother, /b\/ is not a folder this repository knows/);
+    assert.equal(found, "");
   });
 }
+
+test("a repository without its settings stops the linter", async () => {
+  const withoutSettings = inspectAfter((root) => rmSync(join(root, settingsFile)));
+  await assert.rejects(withoutSettings, /^Error: repository-linter\.json: The file is missing/);
+});
 
 refuses(
   "a word that only these settings forbid",
@@ -163,12 +176,48 @@ refuses(
     asksForSail(root);
   },
 );
-for (const workspaces of [["./boats/*"], ["boats/sail/"], { packages: ["boats/*"] }]) {
+for (const workspaces of [
+  ["./boats/*"],
+  ["boats/sail/"],
+  { packages: ["boats/*"] },
+  ["{boats,harbors}/*"],
+  ["{boats/sail,harbors}"],
+  ["*/sail"],
+  ["boats/*", "!boats/mast"],
+]) {
   accepts(`a folder and a package that only ${JSON.stringify(workspaces)} names`, (root) => {
     put(root, "package.json", { workspaces });
     put(root, "boats/sail/package.json", { name: "@melodic-software/sail" });
     asksForSail(root);
   });
+}
+
+refuses(
+  "a folder that no pattern of the workspaces names",
+  /^oars\/ is not a folder this repository knows\. Known: a, b, boats\. /m,
+  (root) => {
+    put(root, "package.json", { workspaces: ["{boats,harbors}/*", "!boats/mast"] });
+    put(root, "boats/sail/package.json", { name: "@melodic-software/sail" });
+    put(root, "oars/blade/package.json", { name: "@melodic-software/blade" });
+  },
+);
+
+function useSharedParent(root: string): void {
+  merge(root, settingsFile, { modules: ["a/shared/*", "b/c/*"], rules: undefined });
+  rmSync(join(root, shallow), { recursive: true });
+  addModule(root, "a/shared/cards");
+}
+accepts("a forbidden word in a parent folder that the settings name", useSharedParent);
+for (const path of ["a/shared/utils", "a/shared/cards/src/shared"]) {
+  refuses(
+    `the same word below that parent folder, in ${path}`,
+    new RegExp(`^${path} has "`, "m"),
+    (root) => {
+      useSharedParent(root);
+      addModule(root, "a/shared/utils");
+      put(root, "a/shared/cards/src/shared/edge.ts", "export const edge = 1;\n");
+    },
+  );
 }
 
 const wrongSettings: Record<string, [change: object, message: RegExp]> = {
