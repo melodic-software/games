@@ -24,3 +24,33 @@ jobs:
           node-version-file: package.json
       - name: Install packages in three ways
         run: bash scripts/measure/packages.sh
+  repeat:
+    name: Repeat (${{ matrix.commit }})
+    if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
+    runs-on: ${{ vars.RUNNER_ROLE_HOSTED_BUILD || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        commit: [80d60d05, accf4d59]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+      - name: Repeat one test
+        env:
+          COMMIT: ${{ matrix.commit }}
+        run: |
+          git checkout -q "$COMMIT"
+          npm ci --ignore-scripts
+          npx playwright-core install --with-deps --no-shell chromium
+          cd tools/screen-feedback
+          for round in 1 2 3 4 5 6; do
+            node --test --test-reporter=spec --test-name-pattern="makes room when the panel grows|lever follows" node/theme.browser.test.ts || echo "RESULT failed in round $round"
+          done
