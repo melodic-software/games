@@ -1,11 +1,5 @@
 .front {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-near);
-  min-width: 0;
-}
-.front:not(:has(> :not([hidden]))) {
-  display: none;
+  display: contents;
 }
 .desk[data-small] {
   --room-for-hint: calc(4 * var(--u));
@@ -36,6 +30,10 @@
 }
 .desk[data-small] > .front {
   flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-near);
+  min-width: 0;
   min-height: 0;
 }
 .desk[data-small] > .foldable {
@@ -66,4 +64,7 @@
 .desk[data-small] .presence {
   order: 1;
   flex: none;
+}
+.desk[data-folded]:not([data-small]) > .front {
+  display: none;
 }

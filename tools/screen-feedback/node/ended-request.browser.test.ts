@@ -78,6 +78,7 @@ suite("a request that ends before its answers are sent", { concurrency: 4 }, () 
       "the agent learns what stands in the way",
     );
     await person.press("Details");
+    await person.press("Settings");
     await person.press("Clear history");
     await person.sees(`What you have not sent for "${title}" goes too.`);
     await person.press("Delete");

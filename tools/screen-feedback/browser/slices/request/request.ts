@@ -385,6 +385,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     offerTools(phase === "sent" ? undefined : now.request.tools);
     seats.stand(phase !== "sent");
     seats.show(true);
+    standSmall(formIn(phase, now.isOpen));
     const isNumbered = phase === "step" && !isShort();
     const numbers = { step: stepNow() + 1, all: lastStep() + 1 };
     say(name, now.request.title);

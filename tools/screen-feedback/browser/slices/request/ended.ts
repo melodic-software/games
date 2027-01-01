@@ -121,7 +121,7 @@ export function endedRequests({
 
   const part: PanelPart = {
     node: make("div", { class: "request-ended" }, news, node),
-    place: "body",
+    place: "front",
     show(next) {
       view = next;
       lastOpen = requestOn(next.state, urlHere())?.request.id ?? lastOpen;

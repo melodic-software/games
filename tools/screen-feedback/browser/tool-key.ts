@@ -33,6 +33,7 @@ export const toolGroupKey: KeyOf<Grouped> =
   (desk) => {
     const keys = tools.map((tool) => ({ tool, part: toolKey(tool)(desk) }));
     let chosen = tools[0];
+    let chosenByPerson = chosen;
     const others = quietKey({ words: "", icon: "down", name: nameOfOthers, class: "others" }, () =>
       openMenu(
         others,
@@ -57,12 +58,16 @@ export const toolGroupKey: KeyOf<Grouped> =
       place: "tools",
       tools: tools.map(({ name }) => name),
       prefer(names) {
-        chosen =
-          names.flatMap((name) => tools.find((tool) => tool.name === name) ?? [])[0] ?? chosen;
+        const [first] = names.flatMap((name) => tools.find((tool) => tool.name === name) ?? []);
+        chosen = first ?? chosenByPerson;
         showChosen();
       },
       show(view) {
-        chosen = tools.find((tool) => tool.name === view.tool) ?? chosen;
+        const inUse = tools.find((tool) => tool.name === view.tool);
+        if (inUse) {
+          chosen = inUse;
+          chosenByPerson = inUse;
+        }
         for (const { part } of keys) {
           part.show(view);
         }

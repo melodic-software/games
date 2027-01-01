@@ -17,16 +17,15 @@ test("a request puts its tools first, and all others stay in reach", inBrowser, 
   await using cleanUp = new AsyncDisposableStack();
   const stage = await asked(cleanUp, "approve", { "steps[0].target.selector": "#row-1" });
   const { person, page, ask } = stage;
-  const usual = await toolsOf(stage);
+  const usual = "Point Rectangle Arrow Pen";
+  assert.equal(await toolsOf(stage), usual);
   const limited = request("choose", { id: "limited", tools: ["ellipse", "point"] });
   await ask({ word: "request", request: limited });
   assert.equal(await valueAtLast(() => toolsOf(stage), "Ellipse Point"), "Ellipse Point");
 
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await person.pressSlowly("All tools");
-  const all = await toolsOf(stage);
-  assert.ok(all.startsWith("Ellipse Point "));
-  assert.deepEqual(all.split(" ").toSorted(), usual.split(" ").toSorted());
+  assert.equal(await toolsOf(stage), "Ellipse Point Arrow Pen");
 
   await person.goToKey("Pen");
   await person.pressSlowly("All tools");
