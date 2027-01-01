@@ -16,8 +16,21 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [0689ce3e927e21691166e719685459bc9663eac5, ece1b12e532d12d439c8775232e97e010323a997]
-        part: [arrows, phone]
+        target: [86fe6fb627626dc74b6bd30af4d420601ce5dc00]
+        part:
+          - looks-1
+          - looks-2
+          - states
+          - keys
+          - pages
+          - journeys
+          - chromium
+          - firefox
+          - webkit
+          - controls
+          - arrows
+          - phone
+          - request
     steps:
       - name: Check out the version that is tested
         uses: actions/checkout@v7
