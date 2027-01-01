@@ -31,11 +31,12 @@ interface Around {
   readonly conversation: PaneOffer;
   readonly closeConversation: () => void;
   readonly isSending: () => boolean;
+  readonly canCollapse: boolean;
 }
 
 export function openPanel(
   parts: readonly Contribution[],
-  { root, keepPlacement, conversation, closeConversation, isSending }: Around,
+  { root, keepPlacement, conversation, closeConversation, isSending, canCollapse }: Around,
 ) {
   let isHeldOpen = false;
   let unread = 0;
@@ -54,6 +55,7 @@ export function openPanel(
   const collapse = quietKey({ words: "", icon: "down", name: word("panel.collapse") }, () =>
     dock.collapse(!dock.isCollapsed()),
   );
+  collapse.hidden = !canCollapse;
   const position = positionKey({
     at: () => dock.at(),
     goTo: (next) => dock.goTo(next),
@@ -219,7 +221,7 @@ export function openPanel(
     }
     const hadFocus = node.contains(root.activeElement);
     small = next;
-    collapse.hidden = next !== undefined;
+    collapse.hidden = !canCollapse || next !== undefined;
     if (next === undefined) {
       delete node.dataset.small;
       header.append(windowKeysRow);

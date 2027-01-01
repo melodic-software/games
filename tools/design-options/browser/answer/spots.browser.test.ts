@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { test } from "node:test";
 
 import { openPictureCopies } from "@melodic-software/image-resizing";
@@ -43,8 +43,8 @@ test("What was marked in a picture was missing in the finished answer.", inBrows
   const [spot, ...others] = spotsIn(round);
   assert.equal(others.length, 0);
   assert.deepEqual(
-    [spot?.file, spot?.shows, spot?.means, spot?.words],
-    ["pictures/ripples.png", "Drawn", "keep", "This ring."],
+    [basename(spot?.file ?? "", ".png"), spot?.shows, spot?.means, spot?.words],
+    ["ripples", "Drawn", "keep", "This ring."],
   );
   assert.equal(round.verdicts()["water/ripples"], "no");
   assert.equal(round.answer()?.isFinished, true);

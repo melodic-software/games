@@ -18,6 +18,7 @@ import {
   replaceModel,
   showModel,
   startModel,
+  viewNow,
 } from "./fixtures/turning-model.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
@@ -72,12 +73,32 @@ async function commentOnDoor(page: Page, ask: Loop["ask"]) {
   return { page, person, read };
 }
 
+async function showsFarSide(page: Page, person: Person): Promise<void> {
+  const showPlace = "Show the place of comment 1";
+  await showModel(page, { degrees: firstView.degrees + 180 });
+  await valueAtLast(() => markNow(person), nowhere);
+  await person.press(showPlace);
+  await valueAtLast(async () => (await markNow(person)) !== nowhere, true);
+  const isStill = async (): Promise<boolean> => {
+    const before = await viewNow(page);
+    await page.waitForTimeout(100);
+    return (await viewNow(page)).degrees === before.degrees;
+  };
+  await valueAtLast(isStill, true);
+  await markFollows(page, person);
+  const { degrees } = await viewNow(page);
+  await person.press(showPlace);
+  await page.waitForTimeout(200);
+  assert.equal((await viewNow(page)).degrees, degrees, "what is in sight is not turned");
+}
+
 test("an agent's own window passes the place on a model as text", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { open, ask } = await openLoop(cleanUp);
   const { page, person } = await commentOnDoor(await open("/page"), ask);
   await showModel(page, { degrees: -35 });
   await markFollows(page, person);
+  await showsFarSide(page, person);
 });
 
 for (const kind of kinds) {
@@ -120,6 +141,12 @@ for (const kind of kinds) {
       assert.equal((await read()).place, undefined);
       await showModel(page, firstView);
       await markFollows(page, person);
+    });
+
+    test("who asks for a place on the far side sees the model turn to it", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person } = await commentInPage(cleanUp);
+      await showsFarSide(page, person);
     });
 
     test("in each frame of a moving camera the mark is on its place", here, async () => {

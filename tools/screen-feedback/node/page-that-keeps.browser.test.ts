@@ -108,7 +108,7 @@ suite("a page that keeps the comments itself", () => {
     assert.equal(await hasWindow(), false);
     await page.mouse.click(first.x, first.y);
     await person.write("Wider");
-    for (const name of ["Send", "Point", "Hide this mark", "Details", "Settings"]) {
+    for (const name of ["Send", "Point", "Hide this mark", "Collapse", "Settings"]) {
       await person.seesNoKey(name);
     }
     await page.evaluate(() => Reflect.get(globalThis, "closeComment")());

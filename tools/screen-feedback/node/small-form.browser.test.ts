@@ -39,6 +39,13 @@ const unseen = ({ person }: Person, wanted: readonly string[]): Promise<string[]
     )
     .then((seen) => wanted.filter((words) => !seen.some((one) => one.startsWith(words))));
 
+const countsIn = ({ person }: Person) =>
+  person.look((root) =>
+    [...root.querySelectorAll(".desk .count-badge")]
+      .filter((one) => one.checkVisibility({ visibilityProperty: true }))
+      .map((one) => one.closest("button")?.textContent),
+  );
+
 suite("the panel while a request is open", { concurrency: 3 }, () => {
   test("it is as high as the question, and a hint moves nothing in it", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
@@ -76,6 +83,9 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
     await person.pressSlowly("Details");
 
     await commentOnRow(stage, "Too dark");
+    await person.pressSlowly("Add");
+    await person.seesKey("Send all");
+    assert.deepEqual(await countsIn(stage), ["1"]);
     await person.press("Send all");
     await person.seesNoKey("Send all");
   });
@@ -155,12 +165,7 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
       await commentOnRow(stage, "Too dark");
       await person.pressSlowly("Add");
       await person.seesNoKey("Send now");
-      const counted = await person.look((root) =>
-        [...root.querySelectorAll(".desk .count-badge")]
-          .filter((one) => one.checkVisibility({ visibilityProperty: true }))
-          .map((one) => [one.closest("button")?.textContent, one.textContent]),
-      );
-      assert.deepEqual(counted, [["Details1", "1"]]);
+      assert.deepEqual(await countsIn(stage), ["Details1"]);
       const after = await boxes(stage);
       assert.equal(after.panel.height, before.panel.height);
       assert.deepEqual(await unseen(stage, ["Details", "Send", "Approve"]), []);
