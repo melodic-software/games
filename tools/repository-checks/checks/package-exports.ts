@@ -1,4 +1,4 @@
-import { basename } from "node:path";
+import { basename } from "node:path/posix";
 
 import { isCode } from "../imports.ts";
 import layout from "../layout.json" with { type: "json" };

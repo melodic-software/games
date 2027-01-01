@@ -200,6 +200,30 @@ test("a hidden screen rests, and one that is removed leaves nothing", inBrowser,
   assert.equal(await page.locator("[data-screen=test]").count(), 0);
 });
 
+test("A page written anew broke a drawing that was still due.", inBrowser, async (t) => {
+  const page = await openExample(t);
+  const painted = await page.evaluate(async () => {
+    const { openScreen }: typeof import("../index.ts") = Reflect.get(globalThis, "parts");
+    const nextFrame = () => new Promise((drawn) => requestAnimationFrame(drawn));
+    const screen = openScreen({ name: "test" });
+    await screen.ready;
+    let paintings = 0;
+    const drawing = screen.drawing(() => {
+      paintings += 1;
+    });
+    drawing.wish();
+    await nextFrame();
+    const before = paintings;
+    drawing.wish();
+    document.open();
+    document.write("<!doctype html><body>");
+    document.close();
+    await nextFrame();
+    return { before, after: paintings };
+  });
+  assert.deepEqual(painted, { before: 1, after: 1 });
+});
+
 test("a screen on top covers one that was opened later", inBrowser, async (t) => {
   const page = await openExample(t);
   const topmost = await page.evaluate(async () => {
