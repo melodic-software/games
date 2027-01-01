@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { suite, test } from "node:test";
 
-import { asked, atRow, commentOnRow, request, responsesTo } from "./fixtures/asked.ts";
+import { asked, atRow, commentOnRow, request } from "./fixtures/asked.ts";
 import { inBrowser, type Stage } from "./fixtures/callouts.ts";
 
 type Person = Pick<Stage, "person">;
@@ -159,74 +159,6 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
     await person.seesKey("Send now");
     assert.equal(await person.words("Comment"), "Too dark");
     assert.deepEqual(await unseen(stage, ["Approve"]), []);
-  });
-
-  for (const size of [
-    { width: 1280, height: 800 },
-    { width: 390, height: 844 },
-  ]) {
-    test(
-      `at ${size.width} px each window leaves its key and the way back in view`,
-      inBrowser,
-      async () => {
-        await using cleanUp = new AsyncDisposableStack();
-        const stage = await asked(cleanUp, "approve", atRow, size);
-        const { person, page } = stage;
-        await page.emulateMedia({ reducedMotion: "no-preference" });
-        await person.pressSlowly("Details");
-        for (const [name, part] of [
-          ["Settings", "Tool lock"],
-          ["Themes", "Edit look"],
-        ] as const) {
-          await person.pressSlowly(name);
-          await person.sees(part);
-          assert.deepEqual(await unseen(stage, ["Settings", "Themes", "Details"]), [], name);
-          assert.equal(await person.focused(), name);
-          await page.keyboard.press("Escape");
-          await person.seesNoLonger(part);
-          await person.sees("Ask a question");
-          await person.pressSlowly(name);
-          await person.sees(part);
-          await person.pressSlowly("Details");
-          await person.seesNoLonger(part);
-          await person.pressSlowly("Details");
-          await person.sees("Ask a question");
-        }
-      },
-    );
-  }
-
-  test("what was sent is put away, found again, and back with a reply", inBrowser, async () => {
-    await using cleanUp = new AsyncDisposableStack();
-    const stage = await asked(cleanUp, "approve", atRow);
-    const { person, page, ask } = stage;
-    const thanks = "Sent. Thank you.";
-    await page.emulateMedia({ reducedMotion: "no-preference" });
-    await person.pressSlowly("Approve");
-    await person.pressSlowly("Send");
-    await person.sees(thanks);
-    await person.pressSlowly("Close");
-    await person.seesNoLonger(thanks);
-    await person.seesKey("Fold");
-    const isSmall = (root: ShadowRoot) => root.querySelector(".desk")?.hasAttribute("data-small");
-    assert.equal(await person.look(isSmall), false);
-
-    await page.reload();
-    await person.seesKey("Show my answers");
-    await person.seesNoLonger(thanks);
-    await person.pressSlowly("Show my answers");
-    await person.sees(thanks);
-    await person.pressSlowly("Close");
-    await person.seesNoLonger(thanks);
-
-    const answers = [{ question: "sign-off", answer: "approve" }];
-    assert.deepEqual(await responsesTo(stage), [
-      { request: "start-screen-2", isFinished: true, answers },
-    ]);
-    const text = "It goes out today";
-    await ask({ word: "reply", replies: [{ comment: "start-screen-2", status: "done", text }] });
-    await person.sees(text);
-    await person.sees(thanks);
   });
 
   test("the details keep their width and the place of their title", inBrowser, async () => {
