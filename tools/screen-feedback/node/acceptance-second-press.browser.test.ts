@@ -127,7 +127,7 @@ for (const kind of kinds) {
   test(`${kind}: double clicks in a request`, { timeout: 500_000 }, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { site, run, page } = await openAt(cleanUp, kind, "acceptance/plants", "request");
-    const { person, step, press, note } = run;
+    const { person, step, press, write, note } = run;
     const ask = async (name: string): Promise<void> => {
       const path = join(examples, `feedback-request.${name}.example.json`);
       const request = JSON.parse(readFileSync(path, "utf8"));
@@ -165,10 +165,17 @@ for (const kind of kinds) {
       await person.sees("Sent. Thank you.");
       await expanded(run);
     });
-    await step("the conversation of the request", async () => {
-      const before = await person.look(namesIn);
-      note(`LIST ${before.join(" | ")}`);
-      await press(before.find((one) => one.startsWith("Open ")) ?? "1");
+    await step("two drafts with the same words", async () => {
+      await press("Close");
+      await ask("approve");
+      await person.sees("Is it good to merge?");
+      await press("Details");
+      for (let times = 0; times < 2; times += 1) {
+        await press("Ask a question");
+        await write("Which button?");
+        await press("Add");
+        await page.waitForTimeout(700);
+      }
     });
     await step("change twice in the conversation", () => twice("Change in it", "Change"));
     assert.deepEqual(run.failed(), []);

@@ -81,7 +81,7 @@ for (const [name, options] of Object.entries(looks)) {
     await step("the conversation", async () => {
       await page.keyboard.press("Escape");
       await expanded(run);
-      await press("Open comment 1");
+      await press("1");
       await say("conversation");
     });
     await step("the conversation out of the panel", async () => {

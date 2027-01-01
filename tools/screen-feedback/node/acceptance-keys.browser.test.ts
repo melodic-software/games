@@ -159,8 +159,8 @@ test("everything with the keyboard alone", { timeout: 600_000 }, async () => {
     note(`After Escape: ${await where()}`);
   });
   await step("lists by key", async () => {
-    await tabTo("Files");
-    await keyboard.press("Enter");
+    await tabTo("Comments");
+    await keyboard.press("ArrowRight");
     note(`Files: ${await where()}`);
   });
   await step("folded and unfolded by key", async () => {
