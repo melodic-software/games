@@ -477,7 +477,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
       item.motivation === "replying" && item.target[0] === asked?.now.request.id;
     const questions = waiting.filter(isQuestion).length;
     const comments = waiting.length - questions;
-    badge.show(comments);
+    badge.show(phase === "sent" ? 0 : comments);
     const goesOut = asked ? whatGoesOut(asked.request, answers, { comments, questions }) : "";
     say(
       sendWords,
