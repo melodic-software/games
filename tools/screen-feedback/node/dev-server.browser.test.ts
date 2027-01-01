@@ -1,0 +1,269 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { suite, test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
+
+import { textOf } from "../core/text.ts";
+import type { Asked } from "../core/wire.ts";
+import { kinds, newProfile, whyNot } from "./fixtures/ordinary-browsers.ts";
+import { personAt } from "./fixtures/person.ts";
+import { seePicture } from "./fixtures/picture.ts";
+import { serveWithTool } from "./fixtures/served-site.ts";
+import { valueAtLast } from "./fixtures/value-at-last.ts";
+import {
+  asksBeforeItCloses,
+  cursorOn,
+  dropPlan,
+  pointAt,
+  pointOn,
+} from "./fixtures/work-on-page.ts";
+
+const timeForTwoTries = 2500;
+const morePagesThanConnections = 8;
+
+for (const kind of kinds) {
+  const here = { skip: whyNot(kind), timeout: 60_000 };
+  suite(`on a page of a dev server in ${kind}`, () => {
+    test("person and agent hear each other, also after the session was stopped", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const page = await (await newProfile(kind, cleanUp)).newPage();
+      const { url, ask } = await serveWithTool(cleanUp);
+      await page.goto(`${url}page`);
+      const person = await personAt(page);
+      await pointAt(page, person, "#save");
+      await person.write("Too small");
+      await ask({ word: "close" });
+      await person.sees("Disconnected");
+      await person.seesNoLonger("Disconnected");
+      await page.keyboard.press("Control+Enter");
+      const { batches } = await ask({ word: "listen" });
+      const [{ id: batch }] = batches as [{ id: string }];
+      await ask({ word: "ack", batch });
+      await ask({ word: "reply", replies: [{ comment: "c1", status: "done", text: "Bigger" }] });
+      await person.press("Done");
+      await person.sees("Bigger");
+      const comments = (await ask({ word: "comments" })).comments as readonly unknown[];
+      assert.equal(comments.length, 1);
+    });
+
+    test("a program that was killed is noticed within five seconds", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const page = await (await newProfile(kind, cleanUp)).newPage();
+      const { url, signal } = await serveWithTool(cleanUp);
+      await page.goto(`${url}page`);
+      const person = await personAt(page);
+      await person.sees("Offline");
+      const begun = Date.now();
+      signal("SIGKILL");
+      await person.sees("Disconnected");
+      assert.ok(Date.now() - begun < 5000, `It took ${Date.now() - begun} ms.`);
+      await person.sees("Offline");
+    });
+
+    test("what is sent to a program that hangs stays here, and arrives once", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const page = await (await newProfile(kind, cleanUp)).newPage();
+      const { url, ask, signal } = await serveWithTool(cleanUp);
+      await page.goto(`${url}page`);
+      const person = await personAt(page);
+      await pointAt(page, person, "#save");
+      await person.write("Too");
+      await person.seesKey("Send all");
+      signal("SIGSTOP");
+      cleanUp.defer(() => signal("SIGCONT"));
+      await person.write(" small");
+      await page.keyboard.press("Control+Enter");
+      await person.sees("Disconnected");
+      assert.equal(await person.words("Comment"), "Too small");
+      assert.equal(await asksBeforeItCloses(page), true);
+      signal("SIGCONT");
+      await person.seesNoLonger("Disconnected");
+      const { batches } = await ask({ word: "listen" });
+      const [{ comments }, ...others] = batches as [{ comments: { text: string }[] }];
+      assert.deepEqual([comments.map(({ text }) => text), others], [["Too small"], []]);
+      const all = (await ask({ word: "comments" })).comments as readonly unknown[];
+      assert.equal(all.length, 1);
+    });
+
+    test("words from while the dev server was away are stored once it is back", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const page = await (await newProfile(kind, cleanUp)).newPage();
+      const { url, ask, isAwayDuring } = await serveWithTool(cleanUp);
+      await page.goto(`${url}page`);
+      const person = await personAt(page);
+      await pointAt(page, person, "#save");
+      await person.write("Too");
+      await valueAtLast(() => asksBeforeItCloses(page), false);
+      await isAwayDuring(async () => {
+        await person.sees("Disconnected");
+        await person.write(" small");
+        await sleep(timeForTwoTries);
+      });
+      await person.seesNoLonger("Disconnected");
+      assert.equal(await valueAtLast(() => asksBeforeItCloses(page), false), false);
+      await page.keyboard.press("Control+Enter");
+      const { batches } = await ask({ word: "listen" });
+      const [{ comments }] = batches as [{ comments: { text: string }[] }];
+      assert.deepEqual(
+        comments.map(({ text }) => text),
+        ["Too small"],
+      );
+    });
+
+    test("words are stored also when many pages of the dev server are open", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const profile = await newProfile(kind, cleanUp);
+      const { url } = await serveWithTool(cleanUp);
+      for (let count = 1; count < morePagesThanConnections; count += 1) {
+        const other = await profile.newPage();
+        await other.goto(`${url}page`);
+        await (await personAt(other)).sees("Offline");
+      }
+      const page = await profile.newPage();
+      await page.goto(`${url}page`);
+      const person = await personAt(page);
+      await pointAt(page, person, "#save");
+      await person.write("Too small");
+      await person.seesKey("Send all");
+      assert.equal(await valueAtLast(() => asksBeforeItCloses(page), false), false);
+    });
+
+    test("the page asks before it closes only while words are not stored", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const page = await (await newProfile(kind, cleanUp)).newPage();
+      const { url } = await serveWithTool(cleanUp);
+      await page.goto(`${url}page`);
+      const person = await personAt(page);
+      await pointAt(page, person, "#save");
+      await person.write("Too");
+      await valueAtLast(() => asksBeforeItCloses(page), false);
+      await page.route(/session/, (route, request) =>
+        request.method() === "POST" ? route.abort() : route.continue(),
+      );
+      await person.write(" small");
+      await person.sees("Not saved yet");
+      assert.equal(await asksBeforeItCloses(page), true);
+      await page.unroute(/session/);
+      assert.equal(await valueAtLast(() => asksBeforeItCloses(page), false), false);
+    });
+
+    test("the shortcut counts also in a frame of the page", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const page = await (await newProfile(kind, cleanUp)).newPage();
+      const { url } = await serveWithTool(cleanUp);
+      await page.goto(`${url}page`);
+      const person = await personAt(page);
+      await person.sees("Offline");
+      await page.evaluate(() => {
+        const frame = document.createElement("iframe");
+        frame.src = `${location.href}?inside`;
+        document.body.append(frame);
+      });
+      const inside = page.frameLocator("iframe");
+      await inside.locator("[data-screen-feedback]").waitFor({ state: "attached" });
+      await inside.locator("#save").focus();
+      await page.keyboard.press("Alt+Shift+F");
+      assert.equal(await valueAtLast(() => cursorOn(page), "crosshair"), "crosshair");
+    });
+
+    test("a tab that is duplicated leaves the words of the first alone", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const page = await (await newProfile(kind, cleanUp)).newPage();
+      const { url } = await serveWithTool(cleanUp);
+      await page.goto(`${url}page`);
+      const first = await personAt(page);
+      await pointAt(page, first, "#save");
+      await first.write("Long words");
+      await first.seesKey("Send all");
+      const copied = await page.evaluate(() => ({ ...sessionStorage }));
+      const other = await page.context().newPage();
+      await other.addInitScript((values) => void Object.assign(sessionStorage, values), copied);
+      await other.goto(page.url());
+      const second = await personAt(other);
+      await second.sees("Offline");
+      await pointAt(other, second, "h1");
+      await second.write("Other");
+      await second.seesKey("Send all");
+      await first.write(" stay");
+      await valueAtLast(() => asksBeforeItCloses(page), false);
+      await page.reload();
+      const again = await personAt(page);
+      await again.sees("Add");
+      assert.equal(await again.words("Comment"), "Long words stay");
+      assert.equal(await second.words("Comment"), "Other");
+    });
+
+    test("pictures of the page and large files reach the agent as they are", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const page = await (await newProfile(kind, cleanUp)).newPage();
+      const { url, ask } = await serveWithTool(cleanUp);
+      await page.goto(`${url}private/password`);
+      const person = await personAt(page);
+      await pointOn(page, person, 500, 30);
+      await person.write("Look");
+      await dropPlan(person);
+      await person.sees("plan.csv");
+      await page.keyboard.press("Control+Enter");
+      await person.sees("Sent");
+      const { comment } = await ask({ word: "comments", comment: "c1" });
+      const { files, screenshots } = comment as {
+        readonly files: readonly [{ readonly path: string }];
+        readonly screenshots: readonly [{ readonly marked: string }];
+      };
+      const content = readFileSync(files[0].path);
+      assert.ok(
+        content.equals(Buffer.from(Uint8Array.from({ length: 2_500_000 }, (_, at) => at % 251))),
+      );
+      const browser = page.context().browser() ?? assert.fail("The browser is gone.");
+      const picture = await seePicture(browser, screenshots[0].marked);
+      assert.equal(picture.count("#ff0000"), 0);
+      assert.ok(picture.count("#0000ff") > 0);
+    });
+
+    test("a slow server lets no click through after the choice of a tool", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const page = await (await newProfile(kind, cleanUp)).newPage();
+      const { url } = await serveWithTool(cleanUp);
+      await page.goto(`${url}page`);
+      const person = await personAt(page);
+      await person.seesKey("Point");
+      const save = page.locator("#save");
+      await save.evaluate((key) =>
+        key.addEventListener("click", () => key.setAttribute("data-pressed", "")),
+      );
+      await page.route(/session/, async (route) => {
+        await sleep(500);
+        await route.continue();
+      });
+      const { x, y } = (await save.boundingBox()) ?? assert.fail("It is not shown.");
+      await person.press("Point");
+      await page.mouse.click(x + 5, y + 5);
+      await person.sees("Send now");
+      assert.equal(await save.getAttribute("data-pressed"), null);
+    });
+
+    test("what the server refuses holds up nothing that follows", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const page = await (await newProfile(kind, cleanUp)).newPage();
+      const { url, ask } = await serveWithTool(cleanUp);
+      await page.goto(`${url}page`);
+      const person = await personAt(page);
+      await pointAt(page, person, "#save");
+      const isTooMuch = (asked: Asked | undefined): boolean =>
+        asked?.type === "keep" && textOf(asked.edit.item) === "Far too many words";
+      await page.route(/session/, (route, request) =>
+        isTooMuch(JSON.parse(request.postData() ?? "{}"))
+          ? route.fulfill({ status: 413 })
+          : route.continue(),
+      );
+      await page.keyboard.insertText("Far too many words");
+      await person.sees("Not kept");
+      await page.keyboard.press("Control+A");
+      await person.write("Too small");
+      await person.seesNoLonger("Not kept");
+      await page.keyboard.press("Control+Enter");
+      const { batches } = await ask({ word: "listen" });
+      assert.equal((batches as readonly unknown[]).length, 1);
+    });
+  });
+}

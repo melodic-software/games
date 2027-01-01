@@ -9,6 +9,7 @@ import type { Push } from "../core/contracts.ts";
 import { comment, id } from "../core/fixtures/conversation.ts";
 import type { Asked, Outcome } from "../core/wire.ts";
 import { serveWithTool } from "./fixtures/served-site.ts";
+import { hints } from "./for-agent/hints.ts";
 
 const limit = { timeout: 20_000 };
 
@@ -99,6 +100,26 @@ test("a tab outlives a reload, and is closed when nobody hears it", limit, async
   assert.ok(sessionState.writing);
   assert.equal((await ask({ word: "comments" })).isEditorOpen, true);
 });
+
+test(
+  "callouts reach the page of a dev server, and nobody claims to have looked there",
+  limit,
+  async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { url, ask } = await serveWithTool(cleanUp);
+    const tab = await openTab(url, "one");
+    await tab.nextPush("session-state");
+    const callouts = [{ selector: "#save", text: "Make it larger." }];
+    for (const page of [undefined, `${url}page`]) {
+      const answer = await ask({ word: "callouts", callouts, ...(page && { page }) });
+      assert.deepEqual([answer.page, answer.notFound], [`${url}page`, undefined]);
+      assert.notEqual(answer.note, hints.notLookedFor, "the page is open");
+      const { event } = await tab.nextPush("event");
+      assert.equal(event.type, "callouts-replaced");
+    }
+    tab.leave();
+  },
+);
 
 test("a page is outdated until its tab loads the next one", limit, async () => {
   await using cleanUp = new AsyncDisposableStack();

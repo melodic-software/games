@@ -16,6 +16,7 @@ export interface ServedSite {
   ask(request: Request): Promise<Response["answer"]>;
   tell(request: Request): Promise<Response>;
   signal(name: "SIGKILL" | "SIGSTOP" | "SIGCONT"): void;
+  isAwayDuring(act: () => Promise<void>): Promise<void>;
 }
 const tag = '<script src="/screen-feedback/tool.js"></script>';
 
@@ -51,7 +52,9 @@ export async function serveWithTool(cleanUp: AsyncDisposableStack): Promise<Serv
   };
   const answers = { ...screenFeedback(folder), "GET /": showPage };
   cleanUp.defer(async () => void (await callProcess(store, { word: "close" })));
-  const { address: url } = cleanUp.use(await serveLocally({ port: 0, answers }));
+  let server = await serveLocally({ port: 0, answers });
+  cleanUp.defer(() => server[Symbol.asyncDispose]());
+  const { address: url } = server;
   async function tell(request: Request): Promise<Response> {
     const told = await callProcess(store, request);
     if (typeof told === "string" || told.exitCode !== 0) {
@@ -66,6 +69,14 @@ export async function serveWithTool(cleanUp: AsyncDisposableStack): Promise<Serv
     signal(name) {
       const pid = execFileSync("pgrep", ["-f", `process.ts ${folder}`], { encoding: "utf8" });
       process.kill(Number(pid), name);
+    },
+    async isAwayDuring(act) {
+      await server[Symbol.asyncDispose]();
+      try {
+        await act();
+      } finally {
+        server = await serveLocally({ port: Number(new URL(url).port), answers });
+      }
     },
   };
 }
