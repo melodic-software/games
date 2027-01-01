@@ -221,6 +221,7 @@ export function valueRows(about: About) {
   return {
     list,
     foot,
+    attempt,
     opened: (): void => say(trouble, ""),
     joinIn(node: HTMLElement): void {
       const isReadyHere = (key: KeyAction): boolean =>

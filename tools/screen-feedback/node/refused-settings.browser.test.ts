@@ -7,7 +7,7 @@ import type { Page } from "playwright-core";
 
 import { openLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
-import { inBrowser } from "./fixtures/stage.ts";
+import { inBrowser, pressInSettings } from "./fixtures/stage.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 import { pointAt } from "./fixtures/work-on-page.ts";
 
@@ -79,6 +79,33 @@ test(
     await (await personAt(page)).seesKey("Collapse");
   },
 );
+
+test("a theme that cannot be kept says why in the foot, in sight", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open, personFile } = await openLoop(cleanUp);
+  const page = await open("/page");
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const person = await personAt(page);
+  await pressInSettings(person, "Themes");
+  const folder = dirname(personFile);
+  cleanUp.defer(() => chmodSync(folder, 0o755));
+  chmodSync(folder, 0o555);
+  const inSight = (): Promise<string> =>
+    person.look((root) => {
+      const said = root.querySelector(".settings:not([hidden]) > .settings-foot > .trouble");
+      const { x, y, height } = said?.getBoundingClientRect() ?? new DOMRect();
+      return said?.contains(root.elementFromPoint(x + 2, y + height / 2)) ? said.textContent : "";
+    });
+  const why = "Not saved. Try again.";
+  await person.press("Use the theme Dark green");
+  assert.equal(await valueAtLast(inSight, why), why);
+
+  chmodSync(folder, 0o755);
+  await person.press("Use the theme Dark green");
+  assert.equal(await valueAtLast(inSight, ""), "");
+  await person.sees("Dark green: built-in");
+});
 
 test("a full disk asks for another try, in the panel and in the settings", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
