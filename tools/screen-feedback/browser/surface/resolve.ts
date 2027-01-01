@@ -1,7 +1,7 @@
 import { type Fit, isAlike, patternAlike } from "../../core/alike.ts";
 import { drawnAround, drawnWithin, isAround } from "../../core/around.ts";
 import type { Target } from "../../core/generated/feedback-log.ts";
-import { readSelectors, type Selectors, thingsOf } from "../../core/selectors.ts";
+import { coveredBy, readSelectors, type Selectors, thingsOf } from "../../core/selectors.ts";
 import type { Drawing, Shape } from "../../core/shapes.ts";
 import type { DrawnObjects } from "../adapter.ts";
 import {
@@ -18,7 +18,6 @@ import {
 } from "./describe.ts";
 import { type PageText, readPage } from "./page-text.ts";
 import { seenBoxOf } from "./things.ts";
-import { nameOfThingOn } from "./things-drawn.ts";
 
 type Read = ReturnType<typeof readSelectors>;
 type Quote = NonNullable<Read["quote"]>;
@@ -365,7 +364,7 @@ export function openFinder(findOwn: FindOwn, things: DrawnObjects) {
       if (!first) {
         return undefined;
       }
-      const name = nameOfThingOn(first.element, marked);
+      const [name] = coveredBy(marked).objects;
       if (name !== undefined) {
         const { shape: _, ...part } = first;
         const thing = things.getByName(name);

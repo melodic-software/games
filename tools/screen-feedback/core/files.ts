@@ -51,15 +51,10 @@ export function picturesOf(item: AnyItem): { readonly id: string; readonly forma
   });
   return [...attachmentsOf(item).filter(({ type }) => type === "Image"), ...taken];
 }
+export const screenshotsOf = (item: AnyItem): string[] =>
+  snapshotsOf(item).flatMap((snapshot) => pictures.flatMap((name) => snapshot[name] ?? []));
 export const filesOf = (item: AnyItem): string[] =>
-  isResponse(item)
-    ? []
-    : [
-        ...attachmentsOf(item).map(({ id }) => id),
-        ...snapshotsOf(item).flatMap((snapshot) =>
-          pictures.flatMap((name) => snapshot[name] ?? []),
-        ),
-      ];
+  isResponse(item) ? [] : [...attachmentsOf(item).map(({ id }) => id), ...screenshotsOf(item)];
 
 export async function wholeOf(
   content: AsyncIterable<Uint8Array>,
@@ -107,13 +102,12 @@ export function withoutFiles<One extends Item>(
   }
   const withoutPictures = (snapshot: Snapshot): Snapshot => {
     const kept = { ...snapshot };
-    for (const name of pictures.filter((one) => gone.has(snapshot[one] ?? ""))) {
+    const lacking = pictures.filter((one) => gone.has(snapshot[one] ?? ""));
+    for (const name of lacking) {
       delete kept[name];
-      if (noScreenshot) {
-        kept["sf:noScreenshot"] = noScreenshot;
-      }
     }
-    return kept;
+    const isNoneLeft = lacking.length > 0 && pictures.every((one) => kept[one] === undefined);
+    return isNoneLeft && noScreenshot ? { ...kept, "sf:noScreenshot": noScreenshot } : kept;
   };
   return {
     ...item,

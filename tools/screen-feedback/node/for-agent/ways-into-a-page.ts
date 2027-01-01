@@ -11,7 +11,8 @@ export const waysIntoPage = `How the tool gets into a page:
       What lies in a frame is a point in that frame; only "open" names the thing itself. A build holds
       nothing of it. Another server in Node gives the answers of node/http-handler.ts to
       serveLocally(), and its pages load ${scriptOfTool} with the first script tag, only while
-      developing. It works on this computer, over http: no other device reaches it.
+      developing. serveLocally() lets a page run no scripts until the Response of that page has a
+      "content-security-policy" of its own; "" allows all. It works on this computer, over http: no other device reaches it.
       .shared-files/tools is a part of https://github.com/melodic-software/tools that shared-files.json
       fetches: "package.json", "package-lock.json", "libraries" and "tools/screen-feedback" are its
       "paths". A whole checkout does as well. It needs Node 24, and its packages once:
@@ -44,6 +45,8 @@ export const waysIntoPage = `How the tool gets into a page:
             hitTest: ({ x, y }) => ({ name: "Ship", box: { x: 200, y: 150, width: 120, height: 60 } }),
             getByName: (name) => undefined, // the same, or undefined when there is none
           },
+          subscribe: (changed) => { afterDrawing = changed; return () => { afterDrawing = undefined; }; },
+          // call it after drawing a frame in which objects moved, and the marks follow
           pause: () => { stop(); return () => goOn(); },
           screenshot: async () => pngBlob, // the whole window, without what is private
         };

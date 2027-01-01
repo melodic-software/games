@@ -1,7 +1,7 @@
-import { isId, namespace, newIdAlsoOnPlainHttp } from "./annotation.ts";
+import { namespace, newIdAlsoOnPlainHttp } from "./annotation.ts";
 import { claimOf } from "./callout.ts";
 import type { Callout, Comment, Target } from "./generated/feedback-log.ts";
-import { withName } from "./selectors.ts";
+import { coveredBy, withName } from "./selectors.ts";
 
 type TargetHere = Omit<Target, "state">;
 export const toolSource = `${namespace}tool`;
@@ -35,16 +35,8 @@ export const aboutTool = (name: string, page: string): TargetHere => ({
   selector: [withName(name)],
 });
 
-export const coveredCallouts = ({
-  "sf:covers": covers,
-}: Pick<Target, "sf:covers">): readonly string[] =>
-  covers?.filter((one) => typeof one === "string").filter(isId) ?? [];
-export const coveredParts = ({
-  "sf:covers": covers,
-}: Pick<Target, "sf:covers">): readonly string[] =>
-  covers?.filter((one) => typeof one === "string").filter((one) => !isId(one)) ?? [];
 export const calloutsIn = ({ target }: Comment): readonly string[] => [
-  ...new Set(target.flatMap(coveredCallouts)),
+  ...new Set(target.flatMap((one) => coveredBy(one).callouts)),
 ];
 
 export function ownKindOf({

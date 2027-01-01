@@ -1,12 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import example from "../schemas/examples/feedback-log.example.json" with { type: "json" };
 import { aboutOf, pageOf } from "./about.ts";
 import { newComment } from "./annotation.ts";
 import { claimOf, type NewCallout, newCallout } from "./callout.ts";
 import { at, claim, id, page, savePath, target } from "./fixtures/conversation.ts";
-import type { Target } from "./generated/feedback-log.ts";
-import { aboutCallout, aboutTool, answerTo } from "./own-targets.ts";
+import type { Comment, FeedbackLog, Target } from "./generated/feedback-log.ts";
+import { aboutCallout, aboutTool, answerTo, calloutsIn } from "./own-targets.ts";
+import { objectNamed } from "./selectors.ts";
 import { cornersOf, svgOf } from "./shapes.ts";
 
 test("a comment on a callout says what the callout claimed, whatever is shown later", () => {
@@ -58,7 +60,10 @@ const rectangle = {
 type Covered = NonNullable<Target["sf:covers"]>[number];
 test("a mark says which things and which callouts lie under it", () => {
   const claims = new Map([[id(7), "Too small."]]);
-  const bay = (value: string): Covered => ({ selector: [{ type: "CssSelector", value }] });
+  const refinedBy = { type: "SvgSelector", value: svgOf(rectangle) } as const;
+  const bay = (value: string): Covered => ({
+    selector: [{ type: "CssSelector", value, refinedBy }],
+  });
   const drawnOver = (...covers: [Covered, ...Covered[]]): string =>
     aboutOf(
       newComment({
@@ -82,7 +87,7 @@ test("a mark says which things and which callouts lie under it", () => {
 });
 
 test("a callout under a mark does not make its target a part of a text", () => {
-  const drawnOver = (...covers: [string, ...string[]]): string =>
+  const drawnOver = (...covers: [Covered, ...Covered[]]): string =>
     aboutOf(
       newComment({
         ...target(1),
@@ -95,5 +100,28 @@ test("a callout under a mark does not make its target a part of a text", () => {
       new Map([[id(7), "Too small."]]),
     );
   assert.equal(drawnOver(id(7)), '#save, "[Save]" and your callout "Too small."');
-  assert.equal(drawnOver("#icon", id(7)), '#save, "Save" on #icon and your callout "Too small."');
+  const icon: Covered = { selector: [{ type: "CssSelector", value: "#icon" }] };
+  assert.equal(drawnOver(icon, id(7)), '#save, "Save" on #icon and your callout "Too small."');
+});
+
+test("an object that a page draws is told by its name, also when the name looks like an id", () => {
+  const onField = (name: string): string => {
+    const point = svgOf({ ...rectangle, kind: "point", points: [from] });
+    const refinedBy = { type: "SvgSelector", value: point } as const;
+    const marked = newComment({
+      ...target(1),
+      selector: [{ type: "CssSelector", value: "#field", refinedBy }],
+      "sf:covers": [objectNamed(name)],
+    });
+    assert.deepEqual(calloutsIn(marked), []);
+    return aboutOf(marked, new Map());
+  };
+  assert.equal(onField("Ball"), "a point in #field on Ball");
+  assert.equal(onField(id(7)), `a point in #field on ${id(7)}`);
+});
+
+test("the example of the format says which object was meant", () => {
+  const { events } = example as unknown as FeedbackLog;
+  const [item] = events.flatMap((one) => (one.type === "sent" ? one.batch.first.items : []));
+  assert.match(aboutOf(item as Comment, new Map()), /; a point in #yard-model on crate-1$/);
 });

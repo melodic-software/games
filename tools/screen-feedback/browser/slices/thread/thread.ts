@@ -224,7 +224,7 @@ const draw = (row: Row, acts: Acts): HTMLElement => {
 const rowOf =
   (
     { places, lastRead }: View,
-    { latest, now }: Pick<Drafts, "latest" | "now">,
+    { latest, now, isBeingSent }: Pick<Drafts, "latest" | "now" | "isBeingSent">,
   ): ((known: KnownComment) => Row) =>
   (known) => {
     const { number, comment, page, status, thread: sent, drafts } = known;
@@ -241,7 +241,7 @@ const rowOf =
       number,
       name: nameOfMark(comment),
       text: shownOf(comment),
-      status,
+      status: drafts.some(({ id }) => isBeingSent(id)) ? "sending" : status,
       ...(reply && { reply }),
       ...(toShow !== undefined && isHere(page) && { targetToShow: toShow }),
       ...(unsure !== undefined && { trouble: "unsure" }),

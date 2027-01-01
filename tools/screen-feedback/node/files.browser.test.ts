@@ -76,7 +76,7 @@ test(
     await person.sees("image.png");
     await person.seesNoLonger("Saving file");
     await page.keyboard.press("Control+Enter");
-    await person.seesNoLonger("Draft");
+    await person.seesAllSent();
     const { messages: said } = (await ask({ word: "comments", comment: "c1" })).comment;
     const [pasted] = said.at(-1).files;
     const { width, height } = await seePicture(browser, pasted.path);
@@ -94,7 +94,7 @@ test(
     await (await chooser).setFiles(list);
     await person.sees("a list.txt");
     await person.press("Send all");
-    await person.seesNoLonger("Draft");
+    await person.seesAllSent();
     const [note] = (await ask({ word: "comments", comment: "c2" })).comment.files;
     assert.ok(readFileSync(note.path).equals(notInUtf8));
     assert.match(note.path, /a list\.txt$/);
