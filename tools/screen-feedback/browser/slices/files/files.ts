@@ -1,16 +1,16 @@
 import { lever, make, say } from "@melodic-software/design-system";
-import { smallFile } from "@melodic-software/message-composer";
 
 import { allFilesOf, type FileOfComment, type KindOfFiles, kindsOfFiles } from "#core/all-files.ts";
 import { hasMark } from "#core/compose.ts";
 
+import { keyToFile } from "../../file-view/key-to-file.ts";
 import { quietKey } from "../../keys.ts";
 import type { PanelSlice, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
 
 const kinds = Object.keys(kindsOfFiles) as KindOfFiles[];
 
-export const files: PanelSlice<"goTo"> = ({ files: contents, openThread, session }) => {
+export const files: PanelSlice<"goTo"> = ({ files: contents, openThread, session, viewFiles }) => {
   let kind: KindOfFiles = "all";
   let last: View | undefined;
   let drawn = "";
@@ -42,14 +42,23 @@ export const files: PanelSlice<"goTo"> = ({ files: contents, openThread, session
     none,
   );
 
-  function draw({ attachment, known }: FileOfComment): HTMLElement {
+  function draw(
+    { attachment, known }: FileOfComment,
+    at: number,
+    all: readonly FileOfComment[],
+  ): HTMLElement {
     const { number, comment } = known;
     const [target] = comment.target;
     const name = word("files.open", { number });
     return make(
       "li",
       { class: "file" },
-      ...smallFile(contents.get(attachment, redraw)),
+      keyToFile(contents.get(attachment, redraw), () =>
+        viewFiles(
+          all.map((one) => one.attachment),
+          at,
+        ),
+      ),
       make(
         "span",
         { class: "keys" },

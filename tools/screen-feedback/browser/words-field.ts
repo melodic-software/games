@@ -32,6 +32,9 @@ export function wordsField(desk: Desk<"useTool">, name: string): WordsField {
     letters: limits.letters,
     pictures: desk.fileLimits,
     pasteOn: "box",
+    openPicture(_, at) {
+      desk.viewFiles(attachmentsOf(drafts.now()?.item ?? { body: [] }), at);
+    },
     beside: [picture.key],
     changed: takeFiles,
     draft: {
