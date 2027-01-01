@@ -157,23 +157,6 @@ describe("createGhGitHubPort", () => {
       await assert.rejects(() => portReturning({ stdout: "{}" }).port.getApiBudget());
     });
 
-    it("reads the REST and GraphQL rate limits in one request that GitHub does not count", async () => {
-      const resources = {
-        core: { limit: 5_000, used: 1, remaining: 4_999, reset: 1_893_456_000 },
-        graphql: { limit: 5_000, used: 5_000, remaining: 0, reset: 1_893_459_600 },
-      };
-      const { port, calls } = portReturning({ stdout: JSON.stringify({ resources }) });
-      assert.deepEqual(await port.getRateLimits(), {
-        rest: { remaining: 4_999, resetsAt: "2030-01-01T00:00:00.000Z" },
-        graphql: { remaining: 0, resetsAt: "2030-01-01T01:00:00.000Z" },
-      });
-      assert.deepEqual(calls, [["api", "/rate_limit"]]);
-      for (const incomplete of [{}, { resources: { core: resources.core } }]) {
-        const { port } = portReturning({ stdout: JSON.stringify(incomplete) });
-        await assert.rejects(() => port.getRateLimits(), /has no (REST|GraphQL) rate limit/);
-      }
-    });
-
     it("lists the ID and status of recent runs", async () => {
       const { port, calls } = portReturning({
         stdout: JSON.stringify({ workflow_runs: [{ id: 7, status: "queued", name: "Agent" }, {}] }),

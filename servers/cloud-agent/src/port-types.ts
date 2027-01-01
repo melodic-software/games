@@ -64,11 +64,6 @@ export interface ApiBudget {
   readonly resetsAt: string;
 }
 
-export interface RateLimits {
-  readonly rest: ApiBudget;
-  readonly graphql: ApiBudget;
-}
-
 export interface OpenPullRequest {
   readonly number: number;
   readonly title: string;
@@ -86,7 +81,6 @@ export interface OpenPullRequestList {
 export interface GitHubPort {
   getRepositoryMetadata(request: { readonly repository: string }): Promise<RepositoryMetadata>;
   getApiBudget(): Promise<ApiBudget>;
-  getRateLimits(): Promise<RateLimits>;
   /** Resolves to undefined when the repository has no such workflow. */
   listRecentRuns(request: {
     readonly repository: string;

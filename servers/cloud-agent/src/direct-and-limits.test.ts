@@ -7,7 +7,7 @@ import { CloudAgentError, createCloudAgentService } from "./core.ts";
 import { isConsoleUnreachableError, toUnsentError } from "./errors.ts";
 import { createGhGitHubPort } from "./github-port.ts";
 import { createPlacementGate } from "./placement-gate.ts";
-import { findDraftPrRunRefusals, findReadonlyRunRefusals } from "./placement-policy.ts";
+import { findOrgActiveRunRefusals, findReadonlyRunRefusals } from "./placement-policy.ts";
 import type { ConsolePort, FetchPort, ListedRun } from "./port-types.ts";
 import {
   TEST_CONFIG,
@@ -409,13 +409,7 @@ describe("Problem 5: wait refusal wording, activeRunIds, per-mode counting, and 
       ["STATE_UNKNOWN", "STATE_UNKNOWN"],
     );
 
-    const [draftRefusal] = findDraftPrRunRefusals({
-      usesContextRepositories: false,
-      apiReserve: 0,
-      apiBudget: undefined,
-      facts: { known: true, value: PUBLIC_FACTS },
-      activeRuns: { known: true, value: 0 },
-      maxActiveRuns: 3,
+    const [orgRefusal] = findOrgActiveRunRefusals({
       orgActiveRuns: { known: true, value: 2 },
       orgActiveRunIds: [401, 402],
       orgActiveRunRefs: [
@@ -423,11 +417,10 @@ describe("Problem 5: wait refusal wording, activeRunIds, per-mode counting, and 
         { repository: OTHER_REPOSITORY, runId: 402 },
       ],
       maxActiveTotal: 2,
-      publicStartsEnabled: true,
     });
-    assert.equal(draftRefusal?.code, "RUN_LIMIT_REACHED");
-    assert.deepEqual(draftRefusal?.activeRunIds, [401, 402]);
-    assert.deepEqual(draftRefusal?.activeRuns, [
+    assert.equal(orgRefusal?.code, "RUN_LIMIT_REACHED");
+    assert.deepEqual(orgRefusal?.activeRunIds, [401, 402]);
+    assert.deepEqual(orgRefusal?.activeRuns, [
       { repository: TEST_REPOSITORY, runId: 401 },
       { repository: OTHER_REPOSITORY, runId: 402 },
     ]);

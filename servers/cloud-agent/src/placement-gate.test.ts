@@ -266,7 +266,7 @@ describe("describing a target", () => {
 
     const { gate, calls } = openGate({ config: { ...TEST_CONFIG, apiReserve: 500 } });
     const bare = await gate.describe(TEST_REPOSITORY);
-    assert.deepEqual(calls, []);
+    assert.deepEqual(calls, ["gh.apiBudget"]);
     assert.equal(bare.contextRepositoriesAllowed, null);
     assert.deepEqual(
       [bare.readonlyRun, bare.draftPrRun].map(({ allowed, reasons }) => [

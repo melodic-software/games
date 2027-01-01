@@ -51,11 +51,14 @@ interface BoundedRunRequest extends RunRequest {
   readonly activeRuns: Reading<number | undefined>;
   readonly activeRunIds?: readonly number[] | undefined;
   readonly maxActiveRuns: number;
-  readonly orgActiveRuns?: Reading<number> | undefined;
-  readonly orgActiveRunRefs?: readonly ActiveRunRef[] | undefined;
-  readonly orgActiveRunIds?: readonly number[] | undefined;
-  readonly maxActiveTotal?: number | undefined;
   readonly publicStartsEnabled: boolean;
+}
+
+interface OrgActiveRunRequest {
+  readonly orgActiveRuns: Reading<number>;
+  readonly orgActiveRunRefs: readonly ActiveRunRef[];
+  readonly orgActiveRunIds: readonly number[];
+  readonly maxActiveTotal: number;
 }
 
 interface ReadonlyRunRequest extends BoundedRunRequest {
@@ -205,17 +208,8 @@ function findActiveRunRefusals(request: BoundedRunRequest): readonly Refusal[] {
   ];
 }
 
-function toNonEmptyRunRefs(
-  refs: readonly ActiveRunRef[] | undefined,
-): readonly ActiveRunRef[] | undefined {
-  return refs !== undefined && refs.length > 0 ? refs : undefined;
-}
-
-function findOrgActiveRunRefusals(request: BoundedRunRequest): readonly Refusal[] {
-  const { maxActiveTotal, orgActiveRuns } = request;
-  if (maxActiveTotal === undefined || orgActiveRuns === undefined) {
-    return [];
-  }
+export function findOrgActiveRunRefusals(request: OrgActiveRunRequest): readonly Refusal[] {
+  const { maxActiveTotal, orgActiveRuns, orgActiveRunRefs: activeRuns } = request;
   if (!orgActiveRuns.known) {
     return [stateUnknown("the active runs across allowlisted repositories", orgActiveRuns.detail)];
   }
@@ -223,13 +217,12 @@ function findOrgActiveRunRefusals(request: BoundedRunRequest): readonly Refusal[
     return [];
   }
   const activeRunIds = toNonEmptyRunIds(request.orgActiveRunIds);
-  const activeRuns = toNonEmptyRunRefs(request.orgActiveRunRefs);
   return [
     {
       code: REFUSAL_CODE.runLimitReached,
       message: `${orgActiveRuns.value} of ${maxActiveTotal} runs are active across allowlisted repositories. Wait for an active run to finish before starting another.`,
       ...(activeRunIds === undefined ? {} : { activeRunIds }),
-      ...(activeRuns === undefined ? {} : { activeRuns }),
+      ...(activeRuns.length === 0 ? {} : { activeRuns }),
     },
   ];
 }
@@ -285,7 +278,6 @@ export function findReadonlyRunRefusals(request: ReadonlyRunRequest): readonly R
     ...findReserveRefusals(request),
     ...findReadonlyFactsRefusals(request),
     ...findActiveRunRefusals(request),
-    ...findOrgActiveRunRefusals(request),
   ];
 }
 
@@ -294,7 +286,6 @@ export function findDraftPrRunRefusals(request: BoundedRunRequest): readonly Ref
     ...findReserveRefusals(request),
     ...findDraftPrFactsRefusals(request),
     ...findActiveRunRefusals(request),
-    ...findOrgActiveRunRefusals(request),
   ];
 }
 

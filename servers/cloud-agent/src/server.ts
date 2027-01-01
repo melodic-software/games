@@ -196,7 +196,7 @@ export function createCloudAgentServer(options: CreateCloudAgentServerOptions): 
         "describe_cloud_target",
         {
           description:
-            "Says whether a repository can take a read-only run or a draft pull request run right now, with every reason if not, and whether a run may read other repositories. activeRunLimits gives, for each configured limit on active runs, how many are active, the limit, and how many starts that limit leaves. rateLimits gives what GitHub reports as left for this login for REST and for GraphQL, and when each resets; GitHub's separate limit on writes in a short time (secondary limit) cannot be read. A run uses the default branch unless a branch is given. Null means unknown. Starts nothing.",
+            "Says whether a repository can take a read-only run or a draft pull request run right now, with every reason if not, and whether a run may read other repositories. activeRunLimits gives, for each configured limit on active runs, how many are active, the limit, and how many starts that limit leaves. rateLimits gives how many REST calls GitHub reports as left for this login, and when they reset; GitHub's separate limit on writes in a short time (secondary limit) cannot be read. A run uses the default branch unless a branch is given. Null means unknown. Starts nothing.",
           inputSchema: { repository: RepositorySchema },
           annotations: READ_ONLY_ANNOTATIONS,
         },

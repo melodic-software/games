@@ -5,6 +5,7 @@ import {
   asString,
   createGhRunner,
   DiagnosticError,
+  type EtagCachePort,
   type ExecPort,
   type GhRunner,
   headerNumber,
@@ -20,7 +21,7 @@ import {
 
 import { MAX_COMPARED_FILES, MAX_COMPARED_PULL_REQUESTS, MAX_COUNTED_RUNS } from "./config.ts";
 import { CloudAgentError } from "./errors.ts";
-import type { ApiBudget, GitHubPort, OpenPullRequest } from "./port-types.ts";
+import type { GitHubPort, OpenPullRequest } from "./port-types.ts";
 import { REPOSITORY_VISIBILITY } from "./repository-facts.ts";
 
 const OPEN_PULL_REQUESTS_QUERY = `query($owner:String!,$name:String!){rateLimit{cost} repository(owner:$owner,name:$name){pullRequests(states:OPEN,first:${MAX_COMPARED_PULL_REQUESTS},orderBy:{field:UPDATED_AT,direction:DESC}){totalCount nodes{number title isDraft files(first:${MAX_COMPARED_FILES}){pageInfo{hasNextPage} nodes{path}}}}}}`;
@@ -89,20 +90,6 @@ async function resolveIssueNodeId(
   return id;
 }
 
-function toApiBudget(remaining: number, resetSec: number): ApiBudget {
-  return { remaining, resetsAt: new Date(resetSec * MS_PER_SECOND).toISOString() };
-}
-
-function parseRateLimit(resource: unknown, name: string): ApiBudget {
-  const { remaining, reset } = (resource ?? {}) as Record<string, unknown>;
-  const remainingCalls = asNumber(remaining);
-  const resetSec = asNumber(reset);
-  if (remainingCalls === undefined || resetSec === undefined) {
-    throw new CloudAgentError("UPSTREAM_FAILED", `GitHub's answer has no ${name} rate limit.`);
-  }
-  return toApiBudget(remainingCalls, resetSec);
-}
-
 function isNotFoundFailure(error: unknown): boolean {
   return (
     error instanceof DiagnosticError &&
@@ -114,6 +101,7 @@ export function createGhGitHubPort(options: {
   readonly exec?: ExecPort | undefined;
   readonly ghCommand?: string | undefined;
   readonly defaultTimeoutMs?: number | undefined;
+  readonly etagCache?: EtagCachePort | undefined;
 }): GitHubPort {
   const runner = createGhRunner(options);
 
@@ -160,16 +148,7 @@ export function createGhGitHubPort(options: {
       if (remaining === undefined || resetSec === undefined) {
         throw new CloudAgentError("UPSTREAM_FAILED", "GitHub's answer has no rate limit headers.");
       }
-      return toApiBudget(remaining, resetSec);
-    },
-
-    async getRateLimits() {
-      const doc = parseJsonObject(await runner.runGh(["api", "/rate_limit"]), "rate limits");
-      const resources = doc.resources as Record<string, unknown> | undefined;
-      return {
-        rest: parseRateLimit(resources?.core, "REST"),
-        graphql: parseRateLimit(resources?.graphql, "GraphQL"),
-      };
+      return { remaining, resetsAt: new Date(resetSec * MS_PER_SECOND).toISOString() };
     },
 
     async listRecentRuns(request) {

@@ -44,9 +44,9 @@ function openService(
         requests.push(`runs:${repository}`);
         return RUNS[repository];
       },
-      getRateLimits: async () => {
-        requests.push("rateLimits");
-        return TEST_RATE_LIMITS;
+      getApiBudget: async () => {
+        requests.push("apiBudget");
+        return TEST_RATE_LIMITS.rest;
       },
       ...options.port,
     },
@@ -68,7 +68,7 @@ describe("room under the limits on active runs", () => {
     assert.deepEqual([readonlyRun.allowed, draftPrRun.allowed], [true, false]);
     assert.deepEqual(
       requests.toSorted((a, b) => a.localeCompare(b)),
-      ["rateLimits", `runs:${TEST_REPOSITORY}`, `runs:${OTHER_REPOSITORY}`],
+      ["apiBudget", `runs:${TEST_REPOSITORY}`, `runs:${OTHER_REPOSITORY}`],
     );
   });
 
@@ -133,26 +133,26 @@ describe("room under the limits on active runs", () => {
 });
 
 describe("rate limits of the login", () => {
-  it("gives what GitHub reports as left for REST and GraphQL, also with no run enabled", async () => {
+  it("gives what the API reserve is checked against, also with no reserve and no run enabled", async () => {
     const { service, requests } = openService({ config: TEST_CONFIG });
     assert.deepEqual((await service.describeTarget(TARGET)).rateLimits, TEST_RATE_LIMITS);
-    assert.deepEqual(requests, ["rateLimits"]);
+    assert.deepEqual(requests, ["apiBudget"]);
   });
 
   it("gives null when they cannot be read, and changes nothing else", async () => {
     const expected = await openService().service.describeTarget(TARGET);
     const { service, logs } = openService({
-      port: { getRateLimits: () => Promise.reject(new Error("HTTP 404")) },
+      port: { getApiBudget: () => Promise.reject(new Error("HTTP 404")) },
     });
     assert.deepEqual(await service.describeTarget(TARGET), { ...expected, rateLimits: null });
     assert.equal(logs.length, 1);
     assert.match(logs[0] ?? "", /HTTP 404/);
   });
 
-  it("does not ask for them before a start", async () => {
+  it("does not ask for them before a start without an API reserve", async () => {
     const { service, requests } = openService();
     await service.startBoundedRun("readonlyRun", { ...TARGET, task: "Look around" });
-    assert.equal(requests.includes("rateLimits"), false);
+    assert.equal(requests.includes("apiBudget"), false);
   });
 
   it("says in the tool description and the help text that the secondary limit cannot be read", async () => {
