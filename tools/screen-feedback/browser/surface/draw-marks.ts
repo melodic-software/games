@@ -247,7 +247,7 @@ export function markLayer({
       place();
     },
     placeAgain: place,
-    async goTo(id: string): Promise<void> {
+    async goTo(id: string, letSee: (box: Box | undefined) => void): Promise<void> {
       const one = drawn.find(({ mark }) => mark.target.id === id);
       const found = one && finder.place(one.mark.target);
       if (!one || !found) {
@@ -256,10 +256,12 @@ export function markLayer({
       await goTo(found);
       wanted = id;
       placeAnew();
+      letSee(look(one)?.box);
       const { finished } = one.drawing.node.animate({ opacity: [1, 0.2, 1, 0.2, 1] }, flash);
       await finished.catch(() => undefined);
       if (wanted === id) {
         wanted = undefined;
+        letSee(undefined);
         placeAnew();
       }
     },

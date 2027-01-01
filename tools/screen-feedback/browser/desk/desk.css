@@ -618,11 +618,14 @@
   --first-width: 23;
   z-index: 2;
 }
-[data-aside],
-[data-aside] * {
+[data-not-shown] {
+  visibility: hidden;
+}
+:is([data-aside], [data-see-through]),
+:is([data-aside], [data-see-through]) * {
   pointer-events: none;
 }
-[data-aside] {
+:is([data-aside], [data-see-through]) {
   opacity: 0.25;
 }
 @container style(--in-picture: nothing) {

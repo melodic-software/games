@@ -5,6 +5,7 @@ import type { FrameMark, MovedMark, SessionState, WriteCalls } from "../../core/
 import { contentOf } from "../../core/edit.ts";
 import type { Comment } from "../../core/generated/feedback-log.ts";
 import { newestSent, threadIdOf } from "../../core/log.ts";
+import { isTouching } from "../../core/place-callouts.ts";
 import { Refused } from "../../core/refused.ts";
 import { type Values, valuesAtStart } from "../../core/settings.ts";
 import type { Box } from "../../core/shapes.ts";
@@ -222,6 +223,15 @@ export function openDesk({
       scrollBy({ top: by, behavior: "instant" });
     }
   }
+  function letSee(mark: Box | undefined): void {
+    const before = scrollY;
+    uncover(mark);
+    const seen = mark && { ...mark, y: mark.y - (scrollY - before) };
+    for (const one of [panel.node, editor.node]) {
+      const isOver = seen !== undefined && isTouching(one.getBoundingClientRect(), seen);
+      one.toggleAttribute("data-see-through", isOver);
+    }
+  }
   const isJoining = ({ tool }: View): boolean => tool !== undefined && drafts.waitsFor() === "mark";
   const isWritingInPanel = (): boolean => written !== undefined && editor.isInPanel();
   const isMarkingBeside = (now: View): boolean =>
@@ -292,6 +302,7 @@ export function openDesk({
       }
     },
     openThread,
+    letSee,
     drafts,
     focus: panel.focus,
     panel: panel.node,

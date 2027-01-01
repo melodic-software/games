@@ -7,7 +7,7 @@ import type { Page } from "playwright-core";
 import type { Box, Point } from "../core/shapes.ts";
 import { type Loop, openLoopOfNewPerson } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
-import { inBrowser, openLoopFor } from "./fixtures/stage.ts";
+import { comment, inBrowser, openLoopFor } from "./fixtures/stage.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 interface Seen extends Box {
@@ -206,6 +206,30 @@ suite("the places of the panel", () => {
     await person.sees("Wider");
     await page.reload();
     await (await personAt(page)).sees("Wider");
+  });
+
+  test("it lets the place be seen that it covers, for a moment", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { loop, page, person } = await openAt(cleanUp);
+    const standAt = (place: string): Promise<unknown> =>
+      loop.ask({ word: "set", scope: "user", name: "windows.panel", value: { place } });
+    await standAt("top-left");
+    assert.equal(await placeAtLast(person, "top-left"), "top-left");
+    await page.evaluate(() => {
+      document.body.innerHTML = `<p id="low">Low</p>`;
+      document
+        .getElementById("low")
+        ?.setAttribute("style", "position: fixed; right: 80px; bottom: 60px");
+    });
+    await comment(page, person, "#low");
+    await standAt("bottom-right");
+    assert.equal(await placeAtLast(person, "bottom-right"), "bottom-right");
+    const opacity = (): Promise<string> =>
+      person.look((root) => getComputedStyle(root.querySelector(".desk") ?? root.host).opacity);
+    assert.equal(await opacity(), "1");
+    await person.press("Show the place of comment 1");
+    assert.equal(await valueAtLast(opacity, "0.25"), "0.25");
+    assert.equal(await valueAtLast(opacity, "1"), "1");
   });
 
   test(

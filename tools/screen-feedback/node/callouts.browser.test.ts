@@ -13,6 +13,7 @@ import {
   seen,
   stageAt,
 } from "./fixtures/callouts.ts";
+import { personAt } from "./fixtures/person.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 async function coveredByCards(
@@ -36,6 +37,28 @@ async function coveredByCards(
 }
 
 suite("callouts", { concurrency: 4 }, () => {
+  test("the key for the marks hides callouts too, and new ones show again", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, showCallouts } = await stageAt(cleanUp, "/bays");
+    await showCallouts(about("#row-1"));
+    await person.sees("About #row-1");
+    await person.press("Show marks");
+    await person.seesNoLonger("About #row-1");
+    await page.reload();
+    const again = await personAt(page);
+    await again.isOff("Show marks");
+    const shownNow = (): Promise<boolean | undefined> =>
+      again.look((root) =>
+        root.querySelector(".callout")?.checkVisibility({ visibilityProperty: true }),
+      );
+    assert.equal(await valueAtLast(shownNow, false), false);
+    await showCallouts(about("#row-3"));
+    await again.sees("About #row-3");
+    await again.press("Show marks");
+    await again.press("Show marks");
+    await again.sees("About #row-3");
+  });
+
   test(
     "cards stand in the order of their things, follow them, and what is away is counted",
     inBrowser,
