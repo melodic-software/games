@@ -34,7 +34,7 @@ import { openHiddenPage } from "./hidden-page.ts";
 export interface FindRequest {
   readonly word: "find";
   readonly comment: string;
-  readonly picture?: string;
+  readonly screenshot?: string;
 }
 type HiddenPage = Awaited<ReturnType<typeof openHiddenPage>>;
 type Seen = Partial<Snapshot["sf:snapshot"]>;
@@ -99,20 +99,20 @@ async function placesNow(page: HiddenPage, comment: Comment) {
   const [states, looks] = await Promise.all([goToEach(), Promise.all(marked.map(lookAt))]);
   return looks.map((look, at) => ({ state: states.get(marked[at]?.id ?? ""), ...look }));
 }
-async function keepPicture(page: HiddenPage, path: string) {
+async function keepScreenshot(page: HiddenPage, path: string) {
   try {
     writeFileSync(path, await page.picture(true), { flag: "wx" });
-    return { picture: path };
+    return { screenshot: path };
   } catch (error) {
     if (error instanceof Refused) {
-      return { noPicture: whyNoScreenshot[error.about as NoScreenshot] };
+      return { noScreenshot: whyNoScreenshot[error.about as NoScreenshot] };
     }
     throw error;
   }
 }
 
 async function find(
-  { comment: key, picture }: FindRequest,
+  { comment: key, screenshot }: FindRequest,
   { now, window }: SessionForCommand,
 ): Promise<Response> {
   const { events, numberedComments, tell } = await now();
@@ -147,7 +147,7 @@ async function find(
         },
         notRestored: whatIsMissing(original, seen, signIn),
         places,
-        ...(picture !== undefined && (await keepPicture(page, picture))),
+        ...(screenshot !== undefined && (await keepScreenshot(page, screenshot))),
       },
       ...nextOf(tell),
     );
@@ -164,7 +164,7 @@ async function find(
 export const findCommand: SliceCommand<FindRequest> = {
   word: "find",
   most: 1,
-  help: `  screen-feedback find <comment> [--picture <new file>]
+  help: `  screen-feedback find <comment> [--screenshot <new file>]
       Opens the page of a comment again, in a hidden browser of its own, and looks for the marks.
       Nothing happens in the window of the person. Use it after a change, or when "place" says that
       a place is gone or not sure. It takes the size of the window, colors and language from the
@@ -173,13 +173,17 @@ export const findCommand: SliceCommand<FindRequest> = {
       Each of "places" is one mark, with its "state": shown; hidden, it is there but nobody can see
       it; unsure, the page has changed and another thing can stand there now; gone. "was" is what
       was marked, "now" the selectors that fit now, or null. An arrow has "from" as well.
-      --picture stores a PNG with the marks, at the first one: compare it with "screenshots".`,
-  parse([comment], { picture }) {
-    const path = picture === undefined ? undefined : resolve(callerFolder, picture);
+      --screenshot stores a PNG with the marks, at the first one: compare it with "screenshots".`,
+  parse([comment], { screenshot }) {
+    const path = screenshot === undefined ? undefined : resolve(callerFolder, screenshot);
     if (path !== undefined && existsSync(path)) {
       throw new WrongRequest(`${path} is there already. Name a new file.`);
     }
-    return { word: "find", comment: keyOf(comment), ...(path !== undefined && { picture: path }) };
+    return {
+      word: "find",
+      comment: keyOf(comment),
+      ...(path !== undefined && { screenshot: path }),
+    };
   },
   run: find,
 };
