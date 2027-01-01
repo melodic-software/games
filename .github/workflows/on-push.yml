@@ -18,7 +18,7 @@ jobs:
       matrix:
         target: [3ac883b082d8500f207f8894b8f4f14713d7e37d]
         part:
-          - handover
+          - open-points
     steps:
       - name: Check out the version that is tested
         uses: actions/checkout@v7

@@ -1,4 +1,5 @@
 // biome-ignore-all lint/performance/useDomNodeTextContent: a person does not read what is hidden
+import assert from "node:assert/strict";
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -62,7 +63,48 @@ function draw() { canvas.width = innerWidth; canvas.height = innerHeight; at += 
 draw();
 </script>`;
 
+const house = `<!doctype html><html lang="en"><title>Glass house</title><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>:root { color-scheme: light dark } body { font: 16px/1.5 Georgia, serif; margin: 24px } button { font: inherit; padding: 9px 16px }</style>
+<h1 id="title">Glass house</h1><p id="air"></p><button id="open">Open the roof</button><p id="end" style="margin-top: 700px">Nothing else.</p>
+<script>
+const number = (label, start, max, unit = "") => ({ kind: "number", label, group: "Air", min: 0, max, step: 1, start, now: start, unit });
+const values = {
+  warmth: { ...number("Warmth", 21, 40, "degrees"), help: "How warm the air is.", less: "cold", more: "hot" },
+  damp: number("Damp", 60, 100, "percent"),
+  lamp: { kind: "switch", label: "Lamp", group: "Light", start: false, now: false },
+  blind: { kind: "choice", label: "Blind", group: "Light", options: ["up", "half", "down"], start: "up", now: "up" },
+  soil: { kind: "choice", label: "Soil for the plants in the long bed by the door", group: "Ground", options: ["sand", "peat-free compost with bark", "clay and gravel mixed"], start: "sand", now: "sand" },
+  glass: { kind: "color", label: "Glass", group: "Light", start: "#cfe8dd", now: "#cfe8dd" },
+};
+for (let at = 1; at <= 9; at += 1) values["fan" + at] = { ...number("Fan " + at, at, 10), group: "Fans" };
+const listeners = new Set(); let visits = 0;
+const show = () => { document.querySelector("#air").textContent = "Warmth " + values.warmth.now + ", lamp " + (values.lamp.now ? "on" : "off") + ", blind " + values.blind.now + ", visits " + visits; document.body.style.background = values.glass.now === "#cfe8dd" ? "" : values.glass.now; for (const one of listeners) one(); };
+const entry = (id, title, about, actions) => ({ id, title, about, actions });
+const load = { id: "load", title: "Load" };
+globalThis.screenFeedback = {
+  state: {
+    read: () => ({ about: "Warmth " + values.warmth.now + ", visits " + visits, now: { warmth: values.warmth.now, visits } }),
+    restore: (now) => { if (globalThis.isBroken) throw new Error("This moment belongs to an older glass house."); values.warmth.now = now.warmth; visits = now.visits; show(); },
+  },
+  values: { read: () => ({ format: "values", version: 1, subject: "glass-house", values }), set: (id, to) => { values[id].now = to; show(); } },
+  lists: {
+    read: () => [
+      { id: "moments", title: "Saved moments", entries: [
+        entry("dawn", "Dawn", "Cold, the lamp is on", [load, { id: "delete", title: "Delete", refusedBecause: "Dawn is always there." }]),
+        entry("noon", "Noon on the hottest day of the year, with all windows open", "Warmth 38", [load, { id: "delete", title: "Delete" }]),
+        entry("storm", "Storm", undefined, [{ id: "break", title: "Play" }]) ] },
+      { id: "helpers", title: "Helpers", entries: Array.from({ length: 12 }, (_, at) => entry("h" + at, "Helper " + (at + 1), undefined, [load])) },
+      { id: "none", title: "Empty list", entries: [] },
+    ],
+    act: async (list, id, action) => { if (action === "break") throw new Error("The storm is not recorded yet."); await new Promise((done) => setTimeout(done, 700)); visits += 1; values.warmth.now = id === "noon" ? 38 : 9; show(); },
+  },
+  subscribe: (changed) => { listeners.add(changed); return () => listeners.delete(changed); },
+};
+show();
+</script>`;
+
 Object.assign(pages as Record<string, string>, {
+  "/acceptance/house": house,
   "/acceptance/plants": plants,
   "/acceptance/width-first": plants
     .replace(/<meta[^>]*>/, "")
@@ -481,3 +523,23 @@ export const marked = async (
 };
 export const asksToStay = ({ page }: Run): Promise<boolean> =>
   page.evaluate(() => !dispatchEvent(new Event("beforeunload", { cancelable: true })));
+
+export const looks: Readonly<Record<string, BrowserContextOptions>> = {
+  "1280-light": {},
+  "1280-dark": { colorScheme: "dark" },
+  "390-light": { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
+  "zoom-200": { viewport: { width: 640, height: 400 }, deviceScaleFactor: 2 },
+  forced: { forcedColors: "active", colorScheme: "dark" },
+};
+export async function unfolded({ has, press }: Driven): Promise<void> {
+  if (await has("Unfold")) {
+    await press("Unfold");
+  }
+}
+export const backToList = async ({ page, has }: Driven): Promise<void> => {
+  for (let tries = 0; tries < 4 && !(await has("Files")); tries += 1) {
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+  }
+  assert.ok(await has("Files"));
+};
