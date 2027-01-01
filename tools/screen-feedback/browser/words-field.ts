@@ -103,8 +103,8 @@ export function wordsField(desk: Desk<"useTool">, name: string): WordsField {
       box.put({ words: inField, pictures });
     }
   }
+  const arrived = (): void => box.putPictures(filesNow(drafts.now()));
   function filesNow(draft: Draft | undefined): Blob[] {
-    const arrived = (): void => box.putPictures(filesNow(drafts.now()));
     const attached = draft ? attachmentsOf(draft.item) : [];
     inBox = new Map(attached.map((one) => [one.id, files.get(one, arrived)]));
     return [...inBox.values()];

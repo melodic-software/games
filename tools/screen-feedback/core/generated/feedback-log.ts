@@ -110,9 +110,7 @@ type Recommendation = [
   Explanation | Verdict | Evidence | Link,
   ...(Explanation | Verdict | Evidence | Link)[],
 ];
-type Step = (
-  { [k: string]: unknown } | { [k: string]: unknown } | { [k: string]: unknown }
-) & {
+type Step = ({ [k: string]: unknown } | { [k: string]: unknown } | { [k: string]: unknown }) & {
   id: string;
   title?: string;
   /**

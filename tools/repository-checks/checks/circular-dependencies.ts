@@ -1,4 +1,4 @@
-import { dirname, join } from "node:path";
+import { dirname, join } from "node:path/posix";
 
 import { isCode, linksBetween } from "../imports.ts";
 import type { Report } from "../report.ts";
