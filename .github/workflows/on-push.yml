@@ -39,3 +39,39 @@ jobs:
           name: pictures
           path: ${{ runner.temp }}/pictures
           retention-days: 3
+  time-files:
+    name: Time Files ${{ matrix.shard }}
+    if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
+    runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          ref: f4e5a3d080c498209ea9f88d6e50d7db9d6a5d88
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+      - name: Install packages
+        run: npm ci --ignore-scripts
+      - name: Install the browser
+        run: npx playwright-core install --no-shell chromium
+      - name: Time each file
+        working-directory: tools/screen-feedback
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          nproc
+          git ls-files '*.test.ts' | LC_ALL=C sort | awk -v s="$SHARD" '(NR-1)%8==s-1' | while read -r file; do
+            start=$(date +%s%N)
+            timeout 150 node --test --test-reporter=dot "$file" > /dev/null 2>&1 < /dev/null
+            echo "TIME $(( ($(date +%s%N) - start) / 1000000 )) exit $? $file"
+          done
+          time node --test --test-shard="$SHARD/8" | tail -60
