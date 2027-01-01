@@ -64,6 +64,12 @@ draw();
 
 Object.assign(pages as Record<string, string>, {
   "/acceptance/plants": plants,
+  "/acceptance/width-first": plants
+    .replace(/<meta[^>]*>/, "")
+    .replace(
+      "<title>",
+      '<meta name="viewport" content="width=device-width, initial-scale=1"><title>',
+    ),
   "/acceptance/views": views,
   "/acceptance/views/tools": views,
   "/acceptance/framed": framed,
@@ -351,6 +357,17 @@ export async function runOn(
       );
     },
     async on(selector, across = 0.5) {
+      const isInView = await page
+        .locator(selector)
+        .first()
+        .evaluate((one) => {
+          const { top, bottom } = one.getBoundingClientRect();
+          return top > 20 && bottom < innerHeight;
+        });
+      if (!isInView) {
+        await page.evaluate(() => scrollTo(0, 0));
+        await sleep(300);
+      }
       const box = await page.locator(selector).first().boundingBox();
       if (!box) {
         throw new Error(`${selector} is not on the page.`);

@@ -17,7 +17,7 @@ jobs:
       fail-fast: false
       matrix:
         target: [ece1b12e532d12d439c8775232e97e010323a997]
-        part: [chromium, firefox, webkit]
+        part: [chromium, firefox, webkit, controls]
         include:
           - target: cf64cb3d0ed98053f2304cd10618e9de2746af57
             part: request

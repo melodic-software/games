@@ -9,6 +9,12 @@ import { type Kind, kinds, newProfile } from "./fixtures/ordinary-browsers.ts";
 import { noteRoots } from "./fixtures/person.ts";
 import { serveWithTool } from "./fixtures/served-site.ts";
 
+const unfolded = async ({ has, press, note }: Run): Promise<void> => {
+  if (await has("Unfold")) {
+    note("It was folded.");
+    await press("Unfold");
+  }
+};
 type Away = { isAwayDuring(act: () => Promise<void>): Promise<void> };
 async function profileWith(
   cleanUp: AsyncDisposableStack,
@@ -210,7 +216,10 @@ for (const kind of kinds) {
       });
       await two.bringToFront();
       await second.step("what the second tab shows", async () => undefined);
-      await second.step("the second tab opens the same comment", () => second.press("1"));
+      await second.step("the second tab opens the same comment", async () => {
+        await unfolded(second);
+        await second.press("1");
+      });
       await second.step("the second tab changes it", () => second.write(" and the second"));
       await one.bringToFront();
       await first.step("the first tab goes on", () => first.write(", once more"));
@@ -222,10 +231,14 @@ for (const kind of kinds) {
       await second.step("the second tab afterwards", async () => undefined);
       await second.step("a reply in both tabs", async () => {
         await agent.replies(["c1", "question", "Which tab is right?"]);
+        await unfolded(second);
         await second.person.sees("Which tab");
       });
       await one.bringToFront();
-      await first.step("the reply in the first tab", () => first.person.sees("Which tab"));
+      await first.step("the reply in the first tab", async () => {
+        await unfolded(first);
+        await first.person.sees("Which tab");
+      });
       await first.step("the session stopped", async () => {
         await ask({ word: "close" });
         await first.person.sees("Disconnected");
@@ -277,7 +290,10 @@ for (const kind of kinds) {
           await page.waitForTimeout(1200);
         }),
       );
-      await step("the reply after the server is back", () => person.sees("Did you see this?"));
+      await step("the reply after the server is back", async () => {
+        await unfolded(run);
+        await person.sees("Did you see this?");
+      });
       await step("sent while the server is away", async () => {
         await marked(run, "#bed-4");
         await write("Sent into the void");
