@@ -7,13 +7,14 @@ import {
   type Repository,
   readText,
   scope,
+  selectedPieces,
   textFilesIn,
 } from "../repository.ts";
 import { moduleOf, parentFoldersOf, type Settings } from "../settings.ts";
 
 /** Libraries and tools stay apart: they meet only by the names of their packages. */
 export function checkBorrowing(repository: Repository, report: Report): void {
-  for (const owner of repository.pieces) {
+  for (const owner of selectedPieces(repository)) {
     const paths = textFilesIn(repository, owner.folder);
     for (const path of paths.filter((one) => !isOfFormats(owner.module, one))) {
       const text = readText(repository.root, path);
