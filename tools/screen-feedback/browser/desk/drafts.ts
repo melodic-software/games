@@ -753,6 +753,8 @@ const reasonsOfCamera: readonly NoScreenshot[] = [
   "late-waiting",
   "late-finding",
   "late-hiding",
+  "late-capturing",
+  "late-showing",
 ];
 const reasonIn = (why: unknown): NoScreenshot =>
   reasonsOfCamera.find((one) => why instanceof Refused && why.about === one) ?? "failed";
