@@ -76,8 +76,9 @@ function makeTooltip() {
     shown = undefined;
     hide();
   }
-  function open(control: HTMLElement): boolean {
+  function open(control: HTMLElement, isByKeyboard = false): boolean {
     close();
+    node.inert = isByKeyboard;
     shown = show(control) ? control : undefined;
     return shown !== undefined;
   }
@@ -89,11 +90,11 @@ function makeTooltip() {
     watch,
     open,
     close,
-    openSoon(control: HTMLElement): void {
+    openSoon(control: HTMLElement, isByKeyboard = false): void {
       watch(control);
       clearTimeout(opening);
       coming = control;
-      opening = window.setTimeout(() => open(control), waitMilliseconds);
+      opening = window.setTimeout(() => open(control, isByKeyboard), waitMilliseconds);
     },
     cancelOpening(control: HTMLElement): void {
       if (coming === control) {
@@ -148,7 +149,7 @@ export function openTips(root: ShadowRoot): () => void {
       const control = controlWithFocus(target);
       const isReached = target instanceof Element && target.matches(":focus-visible");
       if (control && isReached && !isPointing && !mouse.isStillOnPressed(control)) {
-        tooltip.openSoon(control);
+        tooltip.openSoon(control, true);
       }
     },
     { signal },

@@ -442,6 +442,25 @@ test("a mouse can go onto the tooltip and read on", inBrowser, async (t) => {
   assert.equal(await isOpen(page), true);
 });
 
+test(
+  "What the keyboard had opened took the press of the button under it.",
+  inBrowser,
+  async (t) => {
+    const page = await openWithMouse(t);
+    await page.keyboard.press("Tab");
+    await page.clock.runFor(wait);
+    const at = await onTooltip(page);
+    await page.locator("#copy").evaluate((button, { x, y }) => {
+      button.style.left = `${x - 30}px`;
+      button.style.top = `${y - 20}px`;
+    }, at);
+    assert.equal(await isOpen(page), true);
+    await page.mouse.click(at.x, at.y);
+    assert.deepEqual(await reachedIn(page), ["click copy"]);
+    assert.equal(await isOpen(page), false);
+  },
+);
+
 test("the tooltip waits a moment after the mouse has left", inBrowser, async (t) => {
   const page = await openWithMouse(t);
   await restOn(page, save);

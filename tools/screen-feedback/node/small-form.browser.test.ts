@@ -3,6 +3,7 @@ import { suite, test } from "node:test";
 
 import { asked, atRow, commentOnRow, request, responsesTo } from "./fixtures/asked.ts";
 import { inBrowser, type Stage } from "./fixtures/callouts.ts";
+import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 type Person = Pick<Stage, "person">;
 
@@ -195,6 +196,24 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
       },
     );
   }
+
+  test("after Close by key, the first press shows the answers again", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { person, page } = await asked(cleanUp, "approve", atRow);
+    const thanks = "Sent. Thank you.";
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await person.pressSlowly("Approve");
+    await person.pressSlowly("Send");
+    await person.sees(thanks);
+    await person.pressByKeyboard("Close");
+    await person.seesNoLonger(thanks);
+    await person.seesKey("Show my answers");
+    await page.waitForTimeout(600);
+    await person.pressSlowly("Show my answers");
+    const shown = (): Promise<boolean> =>
+      person.look((root) => root.querySelector(".desk")?.hasAttribute("data-small") === true);
+    assert.equal(await valueAtLast(shown, true), true, "the answers stand there again");
+  });
 
   test("what was sent is put away, found again, and back with a reply", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
