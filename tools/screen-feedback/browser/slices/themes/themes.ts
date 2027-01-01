@@ -10,6 +10,7 @@ import { fileNameOf, textOfTheme } from "#core/theme-file.ts";
 
 import { asControl } from "../../controls.ts";
 import { quietKey } from "../../keys.ts";
+import { whyNotSaved } from "../../refused-words.ts";
 import { saveFile } from "../../save-file.ts";
 import type { PanelSlice } from "../../slice.ts";
 import { word } from "../../strings.ts";
@@ -69,9 +70,12 @@ const themesWindow: PanelSlice<"set" | "changeThemes"> = (desk) => {
     deleted = back;
     undo.hidden = back === undefined;
   }
-  function attempt(act: () => Promise<string>, back?: typeof deleted): Promise<void> {
-    tell("");
-    return rows.attempt(async () => tell(await act(), back));
+  async function attempt(act: () => Promise<string>): Promise<void> {
+    try {
+      tell(await act());
+    } catch (error) {
+      tell(whyNotSaved(error));
+    }
   }
   const change = async (one: ThemeChange): Promise<string> =>
     (await session.changeThemes(one)) ?? "";
@@ -160,16 +164,15 @@ const themesWindow: PanelSlice<"set" | "changeThemes"> = (desk) => {
       await (wasChosen && choose(name));
     }
   }
-  function drop(theme: ThemeOnShelf): Promise<void> {
+  async function drop(theme: ThemeOnShelf): Promise<void> {
     const { name } = theme;
     const wasChosen = shown?.now.theme === name;
-    return attempt(
-      async () => {
-        const keptAs = kept(await session.changeThemes({ act: "drop", name }));
-        return `${word("themes.deleted", { name })}. ${keptAs}`.trim();
-      },
-      { theme, wasChosen },
-    );
+    try {
+      const keptAs = kept(await session.changeThemes({ act: "drop", name }));
+      tell(`${word("themes.deleted", { name })}. ${keptAs}`.trim(), { theme, wasChosen });
+    } catch (error) {
+      tell(whyNotSaved(error));
+    }
   }
   function actionsOn(theme: ThemeOnShelf, beside: HTMLElement): Actions {
     const { name } = theme;

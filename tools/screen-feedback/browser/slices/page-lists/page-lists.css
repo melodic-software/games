@@ -17,7 +17,7 @@
   flex-wrap: wrap;
   align-items: baseline;
   column-gap: var(--space-near);
-  padding: var(--room-before, 0px) 0 0;
+  padding: var(--room-before, 0px) 0 0 var(--space);
 }
 .page-lists li:has(.above) {
   align-items: last baseline;
