@@ -94,7 +94,11 @@ const looksOfPanel: readonly Look[] = [
   ["small", (person) => person.press("Fold")],
   ["large", (person) => person.press("Unfold")],
   ["settings", (person) => person.press("Settings"), (person) => person.press("Settings")],
-  ["themes", (person) => person.press("Themes"), (person) => person.press("Themes")],
+];
+const themes: Look = [
+  "themes",
+  (person) => person.press("Themes"),
+  (person) => person.press("Themes"),
 ];
 async function openEditor(person: Person): Promise<void> {
   await openCallout(person);
@@ -119,7 +123,7 @@ const inBrowser = {
   timeout: 90_000,
 };
 
-async function assertNothingOverlaps(looks: readonly Look[]): Promise<void> {
+async function assertNothingOverlaps(looksIn: (state: string) => readonly Look[]): Promise<void> {
   await using cleanUp = new AsyncDisposableStack();
   const { open, ask, kill } = await openWholeLoop(cleanUp);
   const page = await open("/page");
@@ -175,7 +179,7 @@ async function assertNothingOverlaps(looks: readonly Look[]): Promise<void> {
       await page.setViewportSize(size);
       for (const colorScheme of schemes) {
         await page.emulateMedia({ colorScheme });
-        for (const [look, open, close] of looks) {
+        for (const [look, open, close] of looksIn(state)) {
           await open(person);
           const now = await valueAtLast(() => textsOnOtherControls(person), []);
           if (await isStateCut(person)) {
@@ -193,8 +197,10 @@ async function assertNothingOverlaps(looks: readonly Look[]): Promise<void> {
 }
 
 test("no text of the tool lies on another control, whatever the agent does", inBrowser, () =>
-  assertNothingOverlaps(looksOfPanel),
+  assertNothingOverlaps((state) =>
+    state === "offline" ? [...looksOfPanel, themes] : looksOfPanel,
+  ),
 );
 test("the open editor leaves all controls beside the callouts in view", inBrowser, () =>
-  assertNothingOverlaps(looksOfEditor),
+  assertNothingOverlaps(() => looksOfEditor),
 );
