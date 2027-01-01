@@ -53,7 +53,17 @@ test("a tooltip comes for a mouse from the page, and goes with it", inBrowser, a
     await page.mouse.move(key.x, key.y);
     assert.equal(await valueAtLast(tooltip, says), says);
   }
-  await page.mouse.move(key.x - 60, key.y);
+  const nothing = await person.look((root) => {
+    const bare = ".desk, .desk > header, .desk > footer, .keys";
+    const { right, top, height } =
+      root.querySelector(".desk")?.getBoundingClientRect() ?? new DOMRect();
+    return Array.from({ length: Math.floor(height) * 60 }, (_, at) => ({
+      x: right - 12 - (at % 60) * 2,
+      y: top + 12 + Math.floor(at / 60),
+    })).find(({ x, y }) => root.elementFromPoint(x, y)?.matches(bare));
+  });
+  assert.ok(nothing);
+  await page.mouse.move(nothing.x, nothing.y);
   assert.equal(await valueAtLast(tooltip, ""), "");
   await page.waitForTimeout(600);
   assert.equal(await tooltip(), "", "where nothing is, the panel does not explain itself");
