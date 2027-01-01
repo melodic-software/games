@@ -17,6 +17,7 @@
   min-height: 0;
   margin: calc(-1 * var(--ring)) calc(-1 * var(--space)) 0;
   padding: var(--ring) var(--space);
+  scroll-padding-block: var(--space-near);
   overflow: hidden auto;
 }
 .layout {
