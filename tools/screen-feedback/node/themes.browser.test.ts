@@ -7,6 +7,7 @@ import { setTimeout } from "node:timers/promises";
 import { openLoop } from "./fixtures/loop.ts";
 import { personAt } from "./fixtures/person.ts";
 import { inBrowser } from "./fixtures/stage.ts";
+import { openThemes } from "./fixtures/themes-window.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 test("a slow hand reaches what a theme offers, with all motion on", inBrowser, async () => {
@@ -26,7 +27,6 @@ test("a slow hand reaches what a theme offers, with all motion on", inBrowser, a
     await page.mouse.down();
     await setTimeout(300);
     await page.mouse.up();
-    await setTimeout(300);
   }
   await pressSlowly("Themes");
   await pressSlowly("More for Neutral");
@@ -44,9 +44,7 @@ test("a slow hand reaches what a theme offers, with all motion on", inBrowser, a
 
 test("each control of the window says what it does", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
-  const { open } = await openLoop(cleanUp);
-  const person = await personAt(await open("/next"));
-  await person.press("Themes");
+  const { person } = await openThemes(cleanUp);
   await person.press("Save as");
   const [all, silent] = await person.look((root) => {
     const controls = [
@@ -64,30 +62,34 @@ test("each control of the window says what it does", inBrowser, async () => {
   assert.deepEqual(silent, []);
 });
 
-test("an open window follows the page from light to dark", inBrowser, async () => {
-  await using cleanUp = new AsyncDisposableStack();
-  const { open } = await openLoop(cleanUp);
-  const page = await open("/next");
-  const person = await personAt(page);
-  await person.press("Themes");
-  const groundsOfNeutral = () =>
-    person.look((root) => {
-      const parts = [root.querySelector(".theme-sample"), root.querySelector(".panel")];
-      return parts.map((part) => part && getComputedStyle(part).getPropertyValue("--paint"));
+test(
+  "an open window follows the page from light to dark, and a change goes on",
+  inBrowser,
+  async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, keeps } = await openThemes(cleanUp);
+    await person.pressByKeyboard("Edit look");
+    await person.goToKey("Shadow");
+    const groundsOfNeutral = () =>
+      person.look((root) => {
+        const parts = [root.querySelector(".theme-sample"), root.querySelector(".panel")];
+        return parts.map((part) => part && getComputedStyle(part).getPropertyValue("--paint"));
+      });
+    assert.deepEqual(await groundsOfNeutral(), ["#f5f5f6", "#f5f5f6"]);
+    await page.evaluate(() => {
+      document.body.style.background = "#101418";
     });
-  assert.deepEqual(await groundsOfNeutral(), ["#f5f5f6", "#f5f5f6"]);
-  await page.evaluate(() => {
-    document.body.style.background = "#101418";
-  });
-  const dark = ["#27272a", "#27272a"];
-  assert.deepEqual(await valueAtLast(groundsOfNeutral, dark), dark);
-});
+    const dark = ["#27272a", "#27272a"];
+    assert.deepEqual(await valueAtLast(groundsOfNeutral, dark), dark);
+    assert.equal(await person.focused(), "Shadow");
+    await page.keyboard.press("ArrowRight");
+    await keeps({ shadow: 110 });
+  },
+);
 
 test("a person gives the look to the repository", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
-  const { open, folder } = await openLoop(cleanUp);
-  const person = await personAt(await open("/next"));
-  await person.press("Themes");
+  const { person, folder } = await openThemes(cleanUp);
   await person.pressByKeyboard("Use the theme Light");
   await person.sees("Light: ready-made");
   await person.pressByKeyboard("Give to the repository");

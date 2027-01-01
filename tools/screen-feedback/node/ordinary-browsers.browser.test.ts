@@ -19,6 +19,7 @@ import { handOverPicture } from "./fixtures/sample-adapter.ts";
 import { serveWithTool } from "./fixtures/served-site.ts";
 import type { SmallService } from "./fixtures/small-service.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
+import { testThemes } from "./themes-in-each-browser.ts";
 
 const toolStands = (page: Page): Promise<unknown> =>
   page.waitForFunction(() => {
@@ -615,25 +616,7 @@ for (const kind of kinds) {
       );
     });
 
-    test("a hosted page keeps a copy of a theme and exports it", here, async () => {
-      await using cleanUp = new AsyncDisposableStack();
-      const { open, profile } = await openHosted(kind, cleanUp);
-      await profile.addInitScript(() => void Reflect.deleteProperty(window, "showSaveFilePicker"));
-      const { page, person } = await open("/page");
-      await person.press("Themes");
-      await person.pressByKeyboard("More for Light");
-      await person.pressByKeyboard("Duplicate");
-      await person.sees("Saved: Light 2");
-      await person.pressByKeyboard("More for Light 2");
-      const saved = page.waitForEvent("download");
-      await person.pressByKeyboard("Export");
-      const file = await saved;
-      assert.equal(file.suggestedFilename(), "light-2.json");
-      const { name, values } = JSON.parse(readFileSync(await file.path(), "utf8"));
-      const wanted = { palette: "own", colorScheme: "light" };
-      assert.deepEqual({ name, values }, { name: "Light 2", values: wanted });
-      await person.seesNoKey("Give to the repository");
-    });
+    testThemes(here, (cleanUp) => openHosted(kind, cleanUp));
 
     test("the page hears nothing, and words that are dictated may come late", here, async () => {
       await using cleanUp = new AsyncDisposableStack();

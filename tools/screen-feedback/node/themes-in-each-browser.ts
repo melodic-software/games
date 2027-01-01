@@ -1,0 +1,69 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { type TestOptions, test } from "node:test";
+
+import type { BrowserContext, Page } from "playwright-core";
+
+import type { Person } from "./fixtures/person.ts";
+import { groundOf } from "./fixtures/themes-window.ts";
+import { valueAtLast } from "./fixtures/value-at-last.ts";
+
+interface Hosted {
+  readonly profile: BrowserContext;
+  open(path: string): Promise<{ page: Page; person: Person }>;
+}
+
+export function testThemes(
+  here: TestOptions,
+  openHosted: (cleanUp: AsyncDisposableStack) => Promise<Hosted>,
+): void {
+  test("a hosted page keeps a copy of a theme and exports it", here, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { open, profile } = await openHosted(cleanUp);
+    await profile.addInitScript(() => void Reflect.deleteProperty(window, "showSaveFilePicker"));
+    const { page, person } = await open("/page");
+    await person.press("Themes");
+    await person.pressByKeyboard("More for Light");
+    await person.pressByKeyboard("Duplicate");
+    await person.sees("Saved: Light 2");
+    await person.pressByKeyboard("More for Light 2");
+    const saved = page.waitForEvent("download");
+    await person.pressByKeyboard("Export");
+    const file = await saved;
+    assert.equal(file.suggestedFilename(), "light-2.json");
+    const { name, values } = JSON.parse(readFileSync(await file.path(), "utf8"));
+    const wanted = { palette: "own", colorScheme: "light" };
+    assert.deepEqual({ name, values }, { name: "Light 2", values: wanted });
+    await person.seesNoKey("Give to the repository");
+  });
+
+  test("a look is compared with another one for as long as X is down", here, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { open } = await openHosted(cleanUp);
+    const { page, person } = await open("/page");
+    await person.press("Themes");
+    const neutral = await groundOf(person);
+    const light = "#f3f5ee";
+    const wears = async (wanted: string): Promise<void> =>
+      assert.equal(await valueAtLast(() => groundOf(person), wanted), wanted);
+    await person.pressByKeyboard("Use the theme Light");
+    await person.sees("Hold X: Neutral");
+    await wears(light);
+    await page.keyboard.down("x");
+    await wears(neutral);
+    await page.keyboard.up("x");
+    await wears(light);
+    await person.pressByKeyboard("Edit look");
+    await person.pressByKeyboard("Compare");
+    await person.pressByKeyboard("Put another set in B");
+    await person.pressByKeyboard("Neutral");
+    await person.goToKey("Shadow");
+    await page.keyboard.down("x");
+    await wears(neutral);
+    await page.keyboard.up("x");
+    await wears(light);
+    await person.goToKey("Find a value");
+    await person.write("depth of");
+    await person.seesNoLonger("Opacity");
+  });
+}
