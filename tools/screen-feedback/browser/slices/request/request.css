@@ -312,7 +312,7 @@
 [data-small]:has(> .collapsible + footer) :is(.request-in-front, footer) .told {
   inset: auto 0 calc(100% + 6px);
 }
-[data-small] > footer:has(.request-foot:not([data-sent])) > .send > .cap {
+[data-small] > footer:has(.request-foot:not([data-sent])) > .send {
   display: none;
 }
 .request-in-title {
