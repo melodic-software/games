@@ -1,9 +1,13 @@
-import type { GitHubPort } from "../port-types.ts";
+import type { GitHubPort, RateLimits } from "../port-types.ts";
 import { TEST_RUN_ID } from "./config.ts";
 
 type RepositoryMetadata = Awaited<ReturnType<GitHubPort["getRepositoryMetadata"]>>;
 
 const API_RESET = "2030-01-01T00:00:00.000Z";
+export const TEST_RATE_LIMITS: RateLimits = {
+  rest: { remaining: 4_900, resetsAt: API_RESET },
+  graphql: { remaining: 4_800, resetsAt: API_RESET },
+};
 
 export function createFakeGitHub(
   state: {
@@ -31,6 +35,9 @@ export function createFakeGitHub(
     async getApiBudget() {
       calls.push("gh.apiBudget");
       return { remaining: remainingApiCalls, resetsAt: API_RESET };
+    },
+    async getRateLimits() {
+      return TEST_RATE_LIMITS;
     },
     async listRecentRuns(req) {
       calls.push(`gh.recentRuns:${req.workflow}`);

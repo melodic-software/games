@@ -68,11 +68,16 @@ Write opt-ins (these commands are refused without theirs):
 Commands:
   targets
   describe       --repo <o/r>
+                 Says whether each kind of run can start, how many starts each limit on
+                 active runs leaves, and what is left of the REST and GraphQL rate limits.
+                 GitHub's secondary limit on writes in a short time cannot be read.
   start-readonly --repo <o/r> --task <text> [--context-repo <o/r> ...] [--branch <name>]
                  The agent reads the default branch, or <name>. It gets a sandboxed
                  shell when the config sets readonlyRun.verifyMode, and none otherwise.
   start-draft-pr --repo <o/r> --task <text> [--context-repo <o/r> ...] [--branch <name>]
+                 [--closes-issue <num>]
                  The draft starts from <name> and targets it, instead of the default branch.
+                 Merging its pull request closes the issue <num> of the same repository.
   dispatch       --repo <o/r> --workflow <file.yml> [--ref main] [--input k=v ...]
                  [--context-repo <o/r> ...] [--prefetch-url <https-url> ...]
   delegate       --repo <o/r> --title <text> [--body <text> | --body-file <path|->]
@@ -114,7 +119,7 @@ const ALLOWED_FLAGS_BY_COMMAND: Readonly<Record<string, ReadonlySet<string>>> = 
   targets: new Set(["config", "help", "version"]),
   describe: new Set(["config", "help", "repo"]),
   "start-readonly": START_FLAGS,
-  "start-draft-pr": START_FLAGS,
+  "start-draft-pr": new Set([...START_FLAGS, "closes-issue"]),
   dispatch: new Set([
     "config",
     "help",
@@ -339,11 +344,13 @@ async function resolveDelegateBody(
 }
 
 function startBoundedRun(service: CloudAgentService, kind: BoundedRunKind, flags: ParsedFlags) {
+  const closesIssue = flags.singles.get("closes-issue");
   return service.startBoundedRun(kind, {
     repository: requireString(flags, "repo"),
     task: requireString(flags, "task"),
     contextRepos: flags.multis.get("context-repo"),
     branch: flags.singles.get("branch"),
+    closesIssue: closesIssue === undefined ? undefined : parseIntFlag(closesIssue, "closes-issue"),
   });
 }
 

@@ -9,7 +9,7 @@ import { CloudAgentError } from "./errors.ts";
 import { createPlacementGate } from "./placement-gate.ts";
 import { TEST_CONFIG, TEST_REPOSITORY, TEST_WORKFLOW } from "./test-support/config.ts";
 import { createFactsExec, PUBLIC_FACTS } from "./test-support/facts-command.ts";
-import { createFakeGitHub } from "./test-support/github-port.ts";
+import { createFakeGitHub, TEST_RATE_LIMITS } from "./test-support/github-port.ts";
 
 const TARGET = { repository: TEST_REPOSITORY, usesContextRepositories: false };
 const CONFIG: ResolvedCloudAgentConfig = {
@@ -248,6 +248,11 @@ describe("describing a target", () => {
         allowed: false,
         reasons: await refusalsOf(gate.authorizeBoundedRun("draftPrRun", TARGET)),
       },
+      activeRunLimits: {
+        readonlyRun: { active: 1, limit: 1, startsLeft: 0 },
+        draftPrRun: { active: 1, limit: 1, startsLeft: 0 },
+      },
+      rateLimits: TEST_RATE_LIMITS,
     });
   });
 
