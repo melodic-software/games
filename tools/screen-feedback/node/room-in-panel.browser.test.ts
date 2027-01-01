@@ -83,9 +83,9 @@ suite("the room in the panel", () => {
     test(`a long name ends before the keys, ${at}`, inBrowser, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const rows = ["Harbor", "Northgate", "Quarry", "Foundry"]
-        .map((one) => `<tr><td id="${one}">${one}</td><td>2.1 kg</td><td>Late</td></tr>`)
+        .map((one) => `<tr><td id="${one}">${one}</td><td>Second quay at the harbor</td></tr>`)
         .join("");
-      const table = `<style>td { padding: 8px 40px }</style><table>${rows}</table>`;
+      const table = `<style>td { padding: 8px 20px }</style><table>${rows}</table>`;
       const { page, person } = await stageWith(cleanUp, table, width);
       const [from, to] = [await middle(page, "#Harbor"), await middle(page, "#Foundry")];
       await useTool(page, person, "Pen");
