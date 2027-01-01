@@ -18,7 +18,8 @@ interface Seat {
 const count = (person: Person, selector: string): Promise<number> =>
   person.look((root, wanted) => root.querySelectorAll(wanted).length, selector);
 
-async function pressesOn({ page, person }: Seat, selector: string, at: number) {
+async function takesOneAway({ page, person }: Seat, selector: string, at: number): Promise<void> {
+  const all = await count(person, selector);
   const { x, y } = await person.look(
     (root, wanted) => {
       const box = [...root.querySelectorAll(wanted.selector)]
@@ -29,25 +30,13 @@ async function pressesOn({ page, person }: Seat, selector: string, at: number) {
     },
     { selector, at },
   );
-  return async (milliseconds: number): Promise<number> => {
-    await page.waitForTimeout(milliseconds);
-    await page.mouse.click(x, y);
-    await page.waitForTimeout(100);
-    return count(person, selector);
-  };
-}
-
-async function takesOneAway(seat: Seat, selector: string, at: number): Promise<void> {
-  const all = await count(seat.person, selector);
-  const press = await pressesOn(seat, selector, at);
-  assert.deepEqual(
-    {
-      first: await press(0),
-      secondOfDoubleClick: await press(50),
-      later: await press(longestDoubleTapMilliseconds + 100),
-    },
-    { first: all - 1, secondOfDoubleClick: all - 1, later: all - 2 },
-  );
+  await page.mouse.dblclick(x, y);
+  await page.waitForTimeout(longestDoubleTapMilliseconds + 100);
+  const afterDoubleClick = await count(person, selector);
+  await page.mouse.click(x, y);
+  await page.waitForTimeout(100);
+  const later = await count(person, selector);
+  assert.deepEqual({ afterDoubleClick, later }, { afterDoubleClick: all - 1, later: all - 2 });
 }
 
 const offerLevels = (page: Page, titles: readonly string[]): Promise<void> =>

@@ -1,5 +1,5 @@
 {
-  "$schema": "../repository-checks/schemas/module.schema.json",
+  "$schema": "../repository-linter/schemas/module.schema.json",
   "summary": "Acquire media, clean captions, transcribe audio, and sample video frames",
   "useWhen": [
     "You need to download video, audio, or subtitles with throttling and structured results",

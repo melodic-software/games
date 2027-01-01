@@ -106,10 +106,10 @@ const mistakes: [string, unknown][] = [
     }),
   ]),
   [
-    "a goal that names no mark",
-    exampleWith(`${first}.body.7`, (goal) => {
-      assert.equal(goal.purpose, "editing");
-      delete goal["sf:target"];
+    "a place where something should move to, which the tool never writes",
+    exampleWith(`${first}.body.6`, (origin) => {
+      assert.equal(origin.purpose, "linking");
+      origin.purpose = "editing";
     }),
   ],
   [

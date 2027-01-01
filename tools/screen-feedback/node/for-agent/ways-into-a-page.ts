@@ -11,7 +11,8 @@ export const waysIntoPage = `How the tool gets into a page:
       What lies in a frame is a point in that frame; only "open" names the thing itself. A build holds
       nothing of it. Another server in Node gives the answers of node/http-handler.ts to
       serveLocally(), and its pages load ${scriptOfTool} with the first script tag, only while
-      developing. It works on this computer, over http: no other device reaches it.
+      developing. serveLocally() lets a page run no scripts until the Response of that page has a
+      "content-security-policy" of its own; "" allows all. It works on this computer, over http: no other device reaches it.
       .shared-files/tools is a part of https://github.com/melodic-software/tools that shared-files.json
       fetches: "package.json", "package-lock.json", "libraries" and "tools/screen-feedback" are its
       "paths". A whole checkout does as well. It needs Node 24, and its packages once:
@@ -32,10 +33,11 @@ export const waysIntoPage = `How the tool gets into a page:
       The person should know who can read it: data-notice="Everybody can read this."
       data-request="/visit.json" and data-callouts="/hints.json" name files of the same site, written as
       for the commands request and callouts. build-hosted.ts checks them with --request and --callouts.
-      An answer comes as a message too: JSON with the ids of its questions, and a line such as
-        Response 0c9e5b7d21aa to request 5f1e02c7b9d4
-      These are the ends of ids that the tool gives when it records them. The id in your file is not
-      there, so give each question an id that no other request has.
+      An answer comes as a message too. Its first line is JSON with the id that the request has in
+      your file, and below it stands for people what it is:
+        {"request":"first-visit","isFinished":true,"answers":[{"question":"join","answer":"done"}]}
+      For each question the newest answer counts. {"request":"first-visit","withdrawn":true} takes
+      back what was answered.
   A page that draws on a canvas is one thing to the tool, until it says what it draws and how it stops.
       Each part may be left out, points and boxes are in pixels of the window:
         globalThis.screenFeedback = {
@@ -43,6 +45,8 @@ export const waysIntoPage = `How the tool gets into a page:
             hitTest: ({ x, y }) => ({ name: "Ship", box: { x: 200, y: 150, width: 120, height: 60 } }),
             getByName: (name) => undefined, // the same, or undefined when there is none
           },
+          subscribe: (changed) => { afterDrawing = changed; return () => { afterDrawing = undefined; }; },
+          // call it after drawing a frame in which objects moved, and the marks follow
           pause: () => { stop(); return () => goOn(); },
           screenshot: async () => pngBlob, // the whole window, without what is private
         };

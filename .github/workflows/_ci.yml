@@ -37,13 +37,14 @@ jobs:
           package-lock.json
           tsconfig.json
           biome.json
+          repository-linter.json
           shared-files.json
           .github/workflows/pr-require-checks.yml
           .github/workflows/_ci.yml
         servers:
           packages/**
           servers/**
-          tools/repository-checks/**
+          tools/repository-linter/**
           scripts/**
           docs/**
           README.md
@@ -52,6 +53,7 @@ jobs:
           package-lock.json
           tsconfig.json
           tsconfig.base.json
+          repository-linter.json
           shared-files.json
           .github/workflows/pr-require-checks.yml
           .github/workflows/_ci.yml
@@ -77,15 +79,15 @@ jobs:
       - name: Fetch shared files
         uses: melodic-software/ci-workflows/.github/actions/download-shared-files@main
       - parallel:
-          - name: Test the checks
+          - name: Test the rules
             run: npm run tests
           - name: Check files
-            run: node tools/repository-checks/commands/check.ts --files-only
+            run: node tools/repository-linter/commands/check.ts --files-only
           - name: Test Python ASR engine
             run: python3 -B -m unittest discover -s tools/video-ingest/engines -p 'test_*.py'
 
-  check-capabilities:
-    name: Check Capabilities (${{ matrix.shard }}/${{ strategy.job-total }})
+  check-modules:
+    name: Check Modules (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: [detect-changes]
     if: ${{ !cancelled() && !contains(needs.detect-changes.outputs.results, '"code":"false"') }}
     runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
@@ -95,7 +97,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -123,10 +125,10 @@ jobs:
         uses: melodic-software/ci-workflows/.github/actions/download-shared-files@main
       - name: Fetch the browsers that shared tools are tested with
         run: npx playwright-core install --no-shell chromium
-      - name: Test shared capability tools
+      - name: Test the modules
         env:
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-        run: node tools/repository-checks/commands/check.ts --skip-self-tests --only tools --tool-shard "$SHARD"
+        run: node tools/repository-linter/commands/check.ts --skip-self-tests --only tools --tool-shard "$SHARD"
       - name: Check the Go program for races and on Windows
         if: ${{ matrix.shard == 1 }}
         working-directory: tools/claude-statusline/go
@@ -149,13 +151,17 @@ jobs:
           version: ${{ steps.govulncheck_scan.outputs.version }}
 
   check-browsers:
-    name: Check Browsers
+    name: Check Browsers (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: [detect-changes]
     if: ${{ !cancelled() && !contains(needs.detect-changes.outputs.results, '"code":"false"') }}
     runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
     timeout-minutes: 10
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -174,10 +180,12 @@ jobs:
         working-directory: tools/screen-feedback
         env:
           NEEDS_ALL_BROWSERS: "true"
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         shell: bash
         run: |
           grep --recursive --files-with-matches --include='*.test.ts' --exclude-dir=node_modules 'fixtures/ordinary-browsers\.ts' . |
-            xargs --no-run-if-empty node --test \
+            LC_ALL=C sort |
+            xargs --no-run-if-empty node --test --test-shard="$SHARD" \
               --test-reporter=spec --test-reporter-destination=stdout \
               --test-reporter=tap --test-reporter-destination="$RUNNER_TEMP/browsers.tap"
           if ! grep --quiet --line-regexp '# skipped 0' "$RUNNER_TEMP/browsers.tap"; then
@@ -210,4 +218,4 @@ jobs:
       - name: Fetch shared files
         uses: melodic-software/ci-workflows/.github/actions/download-shared-files@main
       - name: Build and test the servers
-        run: node tools/repository-checks/commands/check.ts --skip-self-tests --only servers
+        run: node tools/repository-linter/commands/check.ts --skip-self-tests --only servers

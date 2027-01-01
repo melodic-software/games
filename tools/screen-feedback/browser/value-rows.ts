@@ -1,10 +1,6 @@
 import { type KeyAction, listenWithin, make, say } from "@melodic-software/design-system";
-import {
-  type SavedSet,
-  type Value,
-  type Values,
-  valueEditor,
-} from "@melodic-software/tuning-panel";
+import { type SavedSet, valueEditor } from "@melodic-software/tuning-panel";
+import type { Value, Values } from "@melodic-software/tuning-values/value.ts";
 
 import type { LookValues, Theme } from "../core/built-in.ts";
 import type { allRules, SettingName, Settings } from "../core/settings.ts";

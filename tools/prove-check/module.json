@@ -1,5 +1,5 @@
 {
-  "$schema": "../repository-checks/schemas/module.schema.json",
+  "$schema": "../repository-linter/schemas/module.schema.json",
   "summary": "Prove a check fails on a mistake and passes once fixed, on refs or fixtures",
   "useWhen": [
     "You wrote a lint, test or check to prevent a bug and must prove it catches the mistake",

@@ -5,6 +5,7 @@ import { suite, test } from "node:test";
 
 import { unzipSync } from "fflate";
 
+import { hasBody } from "../core/annotation.ts";
 import { textOf } from "../core/text.ts";
 import { openLoop } from "./fixtures/loop.ts";
 import { personAt } from "./fixtures/person.ts";
@@ -18,7 +19,7 @@ async function openWithOneDraft(cleanUp: AsyncDisposableStack) {
   const person = await personAt(page);
   await comment(page, person, "#save");
   await person.press("Send all");
-  await person.seesNoLonger("Draft");
+  await person.seesAllSent();
   const list = join(loop.folder, "a list.txt");
   writeFileSync(list, "one, two");
   await person.press("Whole page");
@@ -51,7 +52,7 @@ suite("a copy of all comments", () => {
     }
     const events = readLog(folder);
     const items = events.flatMap((event) => (event.type === "sent" ? event.batch.first.items : []));
-    assert.deepEqual(items.map(textOf), ["Here", "Wider"]);
+    assert.deepEqual(items.filter(hasBody).map(textOf), ["Here", "Wider"]);
     const list = filesOfLog(folder, events).find(({ name }) => name === "a list.txt");
     assert.equal(readFileSync(list?.path ?? "", "utf8"), "one, two");
     const { draftCount } = await loop.ask({ word: "comments" });

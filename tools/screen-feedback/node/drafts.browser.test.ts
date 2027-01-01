@@ -35,6 +35,35 @@ const toldBy = async (loop: Loop, words: "comments" | "listen") => {
   return { draftCount, draftsSince };
 };
 
+suite("a comment that is being written", () => {
+  const isOpen = (person: Person): Promise<boolean> =>
+    person.look((root) => root.querySelector(".editor")?.checkVisibility() ?? false);
+
+  test(
+    "waits as a draft on another page, and is open again after a reload",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { site, open } = await openLoop(cleanUp);
+      const page = await open("/page?model=car");
+      const person = await personAt(page);
+      const { x, y } = await middle(page, "#save");
+      await useTool(page, person, "Point");
+      await person.mark(x, y);
+      await person.write("Wider");
+      await page.reload();
+      const again = await personAt(page);
+      await again.seesKey("Send now");
+      assert.equal(await isOpen(again), true);
+      await page.goto(`${site}/page?model=boat`);
+      const elsewhere = await personAt(page);
+      await elsewhere.seesKey(sign(1));
+      assert.equal(await isOpen(elsewhere), false);
+      await opensIt(elsewhere);
+    },
+  );
+});
+
 suite("a small panel with a draft", () => {
   test("says so after a reload and in every tab, and leads to it", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();

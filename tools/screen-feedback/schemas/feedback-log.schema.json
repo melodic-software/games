@@ -201,7 +201,6 @@
               { "$ref": "#/$defs/valueChanges" },
               { "$ref": "#/$defs/suggestedEdit" },
               { "$ref": "#/$defs/attachment" },
-              { "$ref": "#/$defs/goal" },
               { "$ref": "#/$defs/origin" }
             ]
           }
@@ -599,23 +598,6 @@
         "label": { "type": "string" }
       }
     },
-    "goal": {
-      "type": "object",
-      "description": "Where the target named by sf:target should move.",
-      "additionalProperties": false,
-      "required": ["type", "purpose", "source", "sf:target"],
-      "properties": {
-        "type": { "const": "SpecificResource" },
-        "purpose": { "const": "editing" },
-        "source": {
-          "type": "string",
-          "description": "URL of the document, https://melodicsoftware.com/ns/screen-feedback#tool, or the id of a callout, which is then quoted."
-        },
-        "scope": { "$ref": "#/$defs/scope" },
-        "selector": { "$ref": "#/$defs/selectors" },
-        "sf:target": { "$ref": "#/$defs/iri" }
-      }
-    },
     "origin": {
       "type": "object",
       "description": "Where the arrow begins that points at the target named by sf:target.",
@@ -670,7 +652,7 @@
           "minItems": 1,
           "items": {
             "oneOf": [
-              { "type": "string" },
+              { "$ref": "#/$defs/iri" },
               {
                 "type": "object",
                 "additionalProperties": false,
@@ -679,7 +661,7 @@
               }
             ]
           },
-          "description": "What the mark is around when that is more than one thing: each with the shape as drawn on it. A string is a part of the element, or the id of a callout. A callout is here when more than half of it lies in the mark, when more than half of the mark lies on it, or when the comment replies to it."
+          "description": "What the mark is around or on, apart from the element in the selector. An element with the shape as drawn on it is one of several things that the mark is around. An element without a shape is the part of the element that was clicked. A FragmentSelector for https://melodicsoftware.com/ns/screen-feedback#object is an object that the application draws there. A string is the id of a callout. A callout is here when more than half of it lies in the mark, when more than half of the mark lies on it, or when the comment replies to it."
         }
       }
     },
@@ -745,11 +727,10 @@
         "type": { "const": "FragmentSelector" },
         "conformsTo": {
           "type": "string",
-          "description": "What the value is: http://www.w3.org/TR/media-frags/ for a time in a video, https://melodicsoftware.com/ns/screen-feedback#role for a role with a name, https://melodicsoftware.com/ns/screen-feedback#object for an object of the application."
+          "description": "What the value is: http://www.w3.org/TR/media-frags/ for a time in a video, https://melodicsoftware.com/ns/screen-feedback#role for a role with a name, https://melodicsoftware.com/ns/screen-feedback#object for the name that the application gives to an object that it draws, in sf:covers."
         },
         "value": { "type": "string" },
         "refinedBy": { "$ref": "#/$defs/svgSelector" },
-        "label": { "type": "string" },
         "sf:isAmbiguous": { "$ref": "#/$defs/isAmbiguous" },
         "sf:isUniqueWithoutNumbers": { "$ref": "#/$defs/isUniqueWithoutNumbers" }
       }

@@ -4,7 +4,14 @@ import { type Browser, chromium } from "playwright-core";
 
 import type { BrowserAdapter } from "../../browser-adapter.ts";
 import { findGraphicsCard } from "../../graphics-card.ts";
-import { convertPath, openRelay, openRun, startOwner, waitForAddress } from "./launcher.ts";
+import {
+  convertPath,
+  openRelay,
+  openRun,
+  startOwner,
+  waitForAddress,
+  whyNotInstalled,
+} from "./launcher.ts";
 import { readProcessMegabytes } from "./process-memory.ts";
 
 const ownerScript = "run-chromium.ps1";
@@ -57,6 +64,7 @@ export function windowsChromium({ name, brand, file }: Installed): WindowsChromi
     needsGraphicsCard: true,
     findGraphicsCard,
     readProcessMegabytes,
+    whyNotHere: () => whyNotInstalled(brand, file),
     open: (cleanUp, program) => start({ program }, cleanUp),
     openHeaded: (cleanUp) => start({ isVisible: true }, cleanUp),
   };
