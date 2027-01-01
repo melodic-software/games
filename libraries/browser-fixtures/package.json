@@ -5,7 +5,8 @@
   "type": "module",
   "license": "MIT",
   "exports": {
-    ".": "./node/index.ts"
+    ".": "./node/index.ts",
+    "./three-renderer.ts": "./browser/three-renderer.ts"
   },
   "scripts": {
     "test": "node --test --test-concurrency=4"
@@ -14,5 +15,17 @@
     "@melodic-software/browser-launcher": "*",
     "playwright-core": "1.66.1",
     "vite": "8.4.5"
+  },
+  "peerDependencies": {
+    "three": "0.188.0"
+  },
+  "peerDependenciesMeta": {
+    "three": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/three": "0.188.0",
+    "three": "0.188.0"
   }
 }
