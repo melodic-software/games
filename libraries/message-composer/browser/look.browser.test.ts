@@ -28,11 +28,24 @@ for (const look of ["dark", "light", "forced"] as const) {
     const page = await screen.openPage(t, { width: 1280, height: 800 });
     await wear(page, look);
     await shoot(page, `${look}-message-composer-1`);
-    const keys = page.locator("button[aria-haspopup]:visible");
-    assert.ok((await keys.count()) >= 0);
-    if ((await keys.count()) > 0) {
-      await keys.first().click();
-      await shoot(page, `${look}-message-composer-2-menu`);
-    }
+    await page.getByRole("textbox", { name: "Your letter" }).evaluate(async (field) => {
+      const canvas = Object.assign(document.createElement("canvas"), { width: 60, height: 40 });
+      const paint = canvas.getContext("2d");
+      if (paint) {
+        paint.fillStyle = "teal";
+        paint.fillRect(0, 0, 60, 40);
+      }
+      const blob = await new Promise<Blob | null>((done) => {
+        canvas.toBlob(done);
+      });
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File([blob ?? ""], "harbor.png", { type: "image/png" }));
+      const about = { bubbles: true, composed: true, cancelable: true };
+      field.dispatchEvent(new DragEvent("drop", { ...about, dataTransfer }));
+    });
+    await page.locator(".writing-drop").first().waitFor();
+    await shoot(page, `${look}-message-composer-2-picture`);
+    await page.getByRole("button", { name: "Add pictures" }).first().hover();
+    await shoot(page, `${look}-message-composer-3-hover`);
   });
 }

@@ -30,7 +30,7 @@ async function shoot(page: Page, name: string): Promise<void> {
 
 for (const look of ["dark", "light", "forced"] as const) {
   test(`picking a picture, ${look}`, { ...screen.inBrowser, timeout: 60_000 }, async (t) => {
-    const pair = coloredRound("brass-orchard-1", { ink: "teal", chalk: "peru" });
+    const pair = coloredRound("brass-orchard-1", { ink: "teal", chalk: "teal" });
     const { address } = await openPage(t, (port) =>
       askForPicks({ rounds: [pair], picks: join(scratch, `look-${look}`), by: "test", port }),
     );

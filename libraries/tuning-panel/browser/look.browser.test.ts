@@ -28,11 +28,13 @@ for (const look of ["dark", "light", "forced"] as const) {
     const page = await screen.openPage(t, { width: 1280, height: 800 });
     await wear(page, look);
     await shoot(page, `${look}-tuning-panel-1`);
-    const keys = page.locator("button[aria-haspopup]:visible");
-    assert.ok((await keys.count()) >= 0);
-    if ((await keys.count()) > 0) {
-      await keys.first().click();
-      await shoot(page, `${look}-tuning-panel-2-menu`);
-    }
+    await page.keyboard.press("v");
+    await page.locator(".value-panel").waitFor();
+    await shoot(page, `${look}-tuning-panel-2-values`);
+    await page.locator(".number-window input").last().focus();
+    await shoot(page, `${look}-tuning-panel-3-number`);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("b");
+    await shoot(page, `${look}-tuning-panel-4-compare`);
   });
 }
