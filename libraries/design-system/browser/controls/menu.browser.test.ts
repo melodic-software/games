@@ -25,7 +25,7 @@ for (const { width, height } of [window, { width: 320, height: 568 }]) {
       screen.add(make("div", { style: middle }, key));
     });
     await page.getByRole("button", { name: "Sort" }).click();
-    const [menu, tip] = [page.getByRole("menu"), page.locator(".tip")];
+    const [menu, tip] = [page.getByRole("menu"), page.locator('[data-screen="test"] .tip')];
     for (const name of ["Newest first", "Order of the agent"]) {
       await menu.getByRole("menuitem", { name, exact: true }).hover();
       await tip.getByText(`${name}:`).waitFor();

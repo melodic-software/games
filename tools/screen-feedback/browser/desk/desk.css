@@ -290,6 +290,9 @@
   min-width: max(24px, 1.5 * var(--u));
   padding: 0;
 }
+.open-not-sent[disabled] {
+  visibility: hidden;
+}
 .desk[data-folded] > header .icon-down,
 .previous .icon {
   rotate: 180deg;
