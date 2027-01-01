@@ -61,14 +61,34 @@ test("Escape goes back one step at a time, and closes the window last", inBrowse
   await person.write("depth");
   await page.keyboard.press("Escape");
   assert.equal(await person.words("Find a value"), "");
+  await person.goToKey("Shadow");
+  await page.keyboard.press("ArrowRight");
   await person.pressByKeyboard("Changed");
-  await person.sees("Nothing is changed");
+  await person.seesNoLonger("Opacity");
   await page.keyboard.press("Escape");
+  await person.sees("Opacity");
   await person.goToKey("Shadow");
   await person.sees("Neutral: ready-made");
   await page.keyboard.press("Escape");
   await person.seesNoLonger("Neutral: ready-made");
   assert.match(await person.focused(), /^Themes/);
+});
+
+test("the values are in sight as soon as they are opened", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { page, person } = await openThemes(cleanUp);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await person.pressByKeyboard("Edit look");
+  const seen = await person.look((root) =>
+    [...root.querySelectorAll(".settings-list .row-name")]
+      .slice(0, 3)
+      .filter((one) => {
+        const { x, y, height } = one.getBoundingClientRect();
+        return one.contains(root.elementFromPoint(x + 3, y + height / 2));
+      })
+      .map(({ textContent }) => textContent),
+  );
+  assert.deepEqual(seen, ["Colors from", "Light or dark", "Page color"]);
 });
 
 test("another tab changes the theme under an open editor", inBrowser, async () => {
@@ -140,16 +160,26 @@ const unseenStops = async (person: Person): Promise<string[]> =>
       ...(window?.querySelectorAll<HTMLElement>("button, input, [tabindex='0']") ?? []),
     ];
     const covered: string[] = [];
+    const foot = root.querySelector(".settings:not([hidden]) > .settings-foot");
     for (const stop of stops.filter((one) => one.checkVisibility() && one.tabIndex >= 0)) {
       stop.focus();
       await new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen)));
       const { x, y, width, height } = stop.getBoundingClientRect();
-      const top = root.elementFromPoint(x + width / 2, y + height / 2);
-      if (!(stop.contains(top) || top?.contains(stop))) {
+      const isSeenAt = (down: number): boolean => {
+        const top = root.elementFromPoint(x + width / 2, y + down);
+        return stop.contains(top) || (top?.contains(stop) ?? false);
+      };
+      if (![3, height / 2, height - 3].every(isSeenAt)) {
         covered.push(stop.ariaLabel ?? stop.textContent);
       }
     }
-    return covered;
+    const [left = 0, top = 0] = [
+      foot?.getBoundingClientRect().left,
+      foot?.getBoundingClientRect().top,
+    ];
+    return foot?.contains(root.elementFromPoint(left + 20, top + 6))
+      ? covered
+      : [...covered, "foot"];
   });
 for (const [name, size] of [
   ["zoom 200 %", { width: 640, height: 360 }],

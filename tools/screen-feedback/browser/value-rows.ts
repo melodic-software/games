@@ -80,6 +80,7 @@ export function valueRows(about: About) {
   let given = listOf(subject, rules, { start: {}, now: {} });
   let handedOver = settingsIn(given);
   let waitsFor = 0;
+  let isBehind = false;
   let worn: string | undefined;
   let isHearing = false;
 
@@ -127,22 +128,24 @@ export function valueRows(about: About) {
 
   const isMine = (name: SettingName): boolean => shown?.from[name] === "user";
   async function attempt(act: () => Promise<unknown>): Promise<void> {
+    say(trouble, "");
+    waitsFor += 1;
     try {
-      say(trouble, "");
       await act();
     } catch (error) {
       say(trouble, explain(error));
+      isBehind = true;
+    }
+    waitsFor -= 1;
+    if (waitsFor === 0 && isBehind) {
       draw();
     }
   }
   const set = (name: SettingName, value: unknown): Promise<void> =>
     attempt(() => session.set(name, value));
-  async function wear(theme: Theme): Promise<void> {
-    waitsFor += 1;
+  function wear(theme: Theme): Promise<void> {
     worn = theme.name;
-    await attempt(async () => sets?.wear(theme));
-    waitsFor -= 1;
-    draw();
+    return attempt(async () => sets?.wear(theme));
   }
   async function takeAllBack(): Promise<void> {
     const mine = takenBack.filter(isMine);
@@ -183,7 +186,8 @@ export function valueRows(about: About) {
       book.follow(given, worn);
     });
   function draw(): void {
-    if (!shown || waitsFor > 0) {
+    isBehind = waitsFor > 0;
+    if (!shown || isBehind) {
       return;
     }
     const settings = shown;

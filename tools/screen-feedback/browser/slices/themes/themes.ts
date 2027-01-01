@@ -92,6 +92,7 @@ export const themes: PanelSlice<"set" | "changeThemes"> = (desk) => {
       rows.edit(!isEditing());
       edit.ariaExpanded = String(isEditing());
       draw();
+      edit.scrollIntoView({ block: isEditing() ? "start" : "nearest" });
     },
   );
   rows.edit(false);

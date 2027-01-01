@@ -684,6 +684,22 @@
   background: var(--paint);
   box-shadow: 0 -1px 0 var(--slot);
 }
+.settings-list {
+  isolation: isolate;
+}
+.settings-list :where(button, input, [tabindex]),
+:where(.themes-list, .themes-keys) :where(button) {
+  scroll-margin-block: 3em 13em;
+}
+@media (height < 32em) {
+  .desk .settings-foot {
+    position: static;
+  }
+  .settings-list :where(button, input, [tabindex]),
+  :where(.themes-list, .themes-keys) :where(button) {
+    scroll-margin-block: 3em;
+  }
+}
 .settings-foot > .quiet {
   margin-left: auto;
 }
@@ -754,6 +770,11 @@
 }
 @media (forced-colors: active) {
   .theme-key[aria-pressed="true"] .theme-name {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .theme-key[aria-pressed="true"] + .quiet {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
