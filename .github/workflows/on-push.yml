@@ -41,7 +41,7 @@ jobs:
         run: |
           mkdir -p "$TRIAL_PICTURES"
           if [ "$PART" = proof ]; then
-            node --test node/room-in-panel.browser.test.ts node/marks.browser.test.ts
+            NEEDS_ALL_BROWSERS=true node --test --test-name-pattern="a finger marks|a long name|a long word" node/room-in-panel.browser.test.ts node/ordinary-browsers.browser.test.ts
           elif [ "$PART" = tip ]; then
             node --test node/trial-tip.browser.test.ts
           elif [ "$PART" = 4/6 ]; then
