@@ -166,17 +166,35 @@ for (const isLoadedAnew of [true, false]) {
         const [said = "sure"] = /not sure|gone/.exec(place) ?? [];
         return said;
       };
+      const spent = new Map<string, number>();
+      let since = performance.now();
+      const note = (name: string): void => {
+        const now = performance.now();
+        spent.set(name, (spent.get(name) ?? 0) + now - since);
+        since = now;
+      };
+      cleanUp.defer(() => {
+        const all = [...spent].map(([name, time]) => `${name} ${(time / 1000).toFixed(1)}`);
+        process.stderr.write(`SEEN load ${when}: ${all.join(", ")}\n`);
+      });
       for (const { what, selector, body, next, found, at } of cases) {
+        note("mark");
         await show(body);
+        note("show");
         await comment(page, person, selector);
+        note("comment");
         await person.press("Send all");
         await person.seesNoLonger("Not sent");
+        note("send");
         assert.equal(await placeNow(), "sure", what);
+        note("place");
         if (isLoadedAnew) {
           await page.reload();
         }
+        note("reload");
         await show(next);
         assert.equal(await valueAtLast(placeNow, found), found, what);
+        note("found");
         if (at) {
           const { x, y } = (await page.locator(at).boundingBox()) ?? assert.fail();
           const isThere = async (): Promise<boolean> => {
