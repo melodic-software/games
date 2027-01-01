@@ -96,6 +96,7 @@ const sortedBy = {
   agent: groupsForAgent,
 } satisfies Readonly<Record<string, (comments: readonly KnownComment[]) => CommentGroup[]>>;
 export type SortingName = keyof typeof sortedBy;
+export const sortingAtStart: SortingName = "number";
 
 export interface Wanted {
   readonly filter: FilterName;

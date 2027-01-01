@@ -5,6 +5,7 @@ import {
   filterAtStart,
   passes,
   type SortingName,
+  sortingAtStart,
   type Wanted,
 } from "#core/comment-list.ts";
 import type { KnownComment } from "#core/query.ts";
@@ -24,11 +25,12 @@ const sortPicture: OwnIcon = {
 interface Around {
   readonly changed: () => void;
   readonly filter: (filter: FilterName) => void;
+  readonly sort: (sorting: SortingName) => void;
   readonly markAllSeen: () => void;
 }
 
-export function openFind({ changed, filter, markAllSeen }: Around) {
-  let sorting: SortingName = "number";
+export function openFind({ changed, filter, sort: sortBy, markAllSeen }: Around) {
+  let used = sortingAtStart;
   const which = lever({
     name: word("find.which"),
     options: filters.map((value) => ({
@@ -59,11 +61,8 @@ export function openFind({ changed, filter, markAllSeen }: Around) {
       orders.map((order) => ({
         words: word(`find.${order}`),
         help: word(`find.${order}Help`),
-        ...(order === sorting && { note: word("find.isUsed") }),
-        choose() {
-          sorting = order;
-          changed();
-        },
+        ...(order === used && { note: word("find.isUsed") }),
+        choose: () => sortBy(order),
       })),
     );
   });
@@ -71,14 +70,15 @@ export function openFind({ changed, filter, markAllSeen }: Around) {
   return {
     filters: make("div", { class: "filters" }, which.node, seeAll),
     keys: make("div", { class: "find" }, search, sort),
-    wanted: ({ filter, seen }: View, opened: string | undefined): Wanted => ({
+    wanted: ({ filter, sorting, seen }: View, opened: string | undefined): Wanted => ({
       filter,
       seen,
       opened,
       search: search.value,
       sorting,
     }),
-    show({ filter, seen }: View, known: readonly KnownComment[]): void {
+    show({ filter, sorting, seen }: View, known: readonly KnownComment[]): void {
+      used = sorting;
       which.show(filter);
       for (const one of counted) {
         const count = known.filter((comment) => passes(one, comment, seen)).length;

@@ -39,6 +39,8 @@ export function shownAfter(
       return { ...shown, hiddenComments: push.hiddenComments };
     case "filter":
       return { ...shown, filter: push.filter };
+    case "sorting":
+      return { ...shown, sorting: push.sorting };
     case "settings":
       return { ...shown, settings: push.settings };
     case "mark":

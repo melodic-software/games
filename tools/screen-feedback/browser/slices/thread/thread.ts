@@ -39,7 +39,7 @@ interface Section {
   readonly rows: readonly Row[];
 }
 
-export const thread: PanelSlice<"filter" | "goTo" | "tellSeen"> = ({
+export const thread: PanelSlice<"filter" | "sort" | "goTo" | "tellSeen"> = ({
   openThread,
   listed,
   session,
@@ -53,6 +53,7 @@ export const thread: PanelSlice<"filter" | "goTo" | "tellSeen"> = ({
   const find = openFind({
     changed: () => last && show(last),
     filter: session.filter,
+    sort: session.sort,
     markAllSeen() {
       const { comments, seen } = last ?? {};
       for (const one of comments?.values() ?? []) {
