@@ -39,6 +39,20 @@ test("a donation never joins a plain text, or a sum that already fades", () => {
   assert.deepEqual(textsOf(donations.advance(0)), ["Thank you", "+5", "+3"]);
 });
 
+test("donations into two tins read as two sums, each at its own tin", () => {
+  const donations = collectionTin();
+  donations.addAmount(5, "left tin");
+  donations.addAmount(3, "right tin");
+  donations.addAmount(2, "left tin");
+  assert.deepEqual(
+    donations.advance(0).map(({ text, anchor }) => [text, anchor]),
+    [
+      ["+7", "left tin"],
+      ["+3", "right tin"],
+    ],
+  );
+});
+
 test("no donation is lost or counted twice, whatever the time between them", () => {
   const random = mulberry32(99);
   const donations = collectionTin();

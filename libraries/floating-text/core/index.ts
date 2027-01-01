@@ -69,7 +69,8 @@ export function createFloatingTexts<Anchor>(
     },
     addAmount(amount, anchor) {
       const running = entries.find(
-        ({ total, sinceChange }) => total !== undefined && sinceChange < fadeOutStart,
+        (entry) =>
+          entry.total !== undefined && entry.anchor === anchor && entry.sinceChange < fadeOutStart,
       );
       if (running?.total === undefined) {
         append(formatTotal(amount), anchor, amount);
