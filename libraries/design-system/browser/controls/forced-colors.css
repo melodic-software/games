@@ -1,6 +1,6 @@
 /* https://drafts.csswg.org/css-color-adjust-1/#forced-colors-mode: shadows are gone, and only system colors show a state. */
 @media (forced-colors: active) {
-  :is(.panel, .sheet, .tip, .notice) {
+  :is(.panel, .sheet, .tip, .notice, .glass) {
     border: 1px solid CanvasText;
     background-color: Canvas;
   }
