@@ -15,6 +15,17 @@ export async function pointOn(page: Page, person: Person, x: number, y: number):
   await person.sees("Add");
 }
 
+export const dropPicture = (person: Person): Promise<unknown> =>
+  person.look((root) => {
+    const small =
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    const bytes = Uint8Array.from(atob(small), (letter) => letter.charCodeAt(0));
+    const dataTransfer = new DataTransfer();
+    dataTransfer.items.add(new File([bytes], "small.png", { type: "image/png" }));
+    const options = { dataTransfer, bubbles: true, composed: true, cancelable: true };
+    root.activeElement?.dispatchEvent(new DragEvent("drop", options));
+  });
+
 export const dropPlan = (person: Person): Promise<unknown> =>
   person.look((root) => {
     const dataTransfer = new DataTransfer();

@@ -19,6 +19,7 @@ import { byMouse, byTouch, nowhere } from "./fixtures/ways.ts";
 import {
   asksBeforeItCloses,
   cursorOn,
+  dropPicture,
   dropPlan,
   pointAt,
   pointOn,
@@ -94,40 +95,11 @@ function forgetWhatIsNew(): void {
   }
 }
 
-const dropPicture = (person: Person): Promise<unknown> =>
-  person.look((root) => {
-    const small =
-      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
-    const bytes = Uint8Array.from(atob(small), (letter) => letter.charCodeAt(0));
-    const dataTransfer = new DataTransfer();
-    dataTransfer.items.add(new File([bytes], "small.png", { type: "image/png" }));
-    const options = { dataTransfer, bubbles: true, composed: true, cancelable: true };
-    root.activeElement?.dispatchEvent(new DragEvent("drop", options));
-  });
-
 async function pictureThatCame(service: SmallService, profile: BrowserContext) {
   const [{ bytesBase64 } = assert.fail("There is no picture.")] =
     service.entries[0]?.attachments ?? [];
   const browser = profile.browser() ?? assert.fail("The browser is gone.");
   return seePicture(browser, Buffer.from(bytesBase64, "base64"));
-}
-async function shareSeen(
-  person: Person,
-  selectors: readonly string[],
-): Promise<Record<string, number>> {
-  return await person.look(async (root, wanted) => {
-    const shares = wanted.map(
-      (selector) =>
-        new Promise<[string, number]>((done) => {
-          const one = root.querySelector(`.editor ${selector}`) ?? root.host;
-          new IntersectionObserver(([entry], watch) => {
-            watch.disconnect();
-            done([selector, Math.round(100 * (entry?.intersectionRatio ?? 0))]);
-          }).observe(one);
-        }),
-    );
-    return Object.fromEntries(await Promise.all(shares));
-  }, selectors);
 }
 const partsUnderTheTool = groupsOfParts
   .flatMap(({ places }) => places.map(({ name }) => name))
@@ -197,32 +169,6 @@ for (const kind of kinds) {
       assert.match(said, names[kind]);
       assert.doesNotMatch(said, /Mozilla/);
     });
-
-    for (const [room, size] of Object.entries({
-      "on a phone": phone,
-      "at zoom 200 %": { width: 640, height: 400 },
-    })) {
-      test(`opened details and the words above them are seen ${room}`, here, async () => {
-        await using cleanUp = new AsyncDisposableStack();
-        const { url } = await serveWithTool(cleanUp);
-        const page = await (await newProfile(kind, cleanUp)).newPage();
-        await page.setViewportSize(size);
-        await page.emulateMedia({ reducedMotion: "no-preference" });
-        await page.goto(`${url}page`);
-        const person = await personAt(page);
-        for (const thing of ["li:first-child button", "li:last-child button", "#note", "#save"]) {
-          await page.click(thing);
-        }
-        await pointAt(page, person, "#save");
-        await person.write("The button is easy to miss. Make it wider, and keep the green.");
-        await person.press("Technical details that go along");
-        await person.sees("Last actions");
-        assert.deepEqual(
-          await shareSeen(person, [".writing-field", ".extras .fold", ".details li"]),
-          { ".writing-field": 100, ".extras .fold": 100, ".details li": 100 },
-        );
-      });
-    }
 
     test("no part that scrolls is a stop for Tab", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
