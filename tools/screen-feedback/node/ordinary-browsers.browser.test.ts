@@ -733,11 +733,13 @@ for (const kind of kinds) {
   });
 }
 
-async function openOnPhone(cleanUp: AsyncDisposableStack) {
+async function openOnPhone(cleanUp: AsyncDisposableStack, kind: Kind = "chromium") {
   const { url } = await serveHosted(cleanUp);
-  const browser = (await newProfile("chromium", cleanUp)).browser() ?? assert.fail("It is gone.");
-  const profile = await browser.newContext({ viewport: phone, hasTouch: true, isMobile: true });
-  cleanUp.defer(() => profile.close());
+  const profile = await newProfile(kind, cleanUp, {
+    viewport: phone,
+    hasTouch: true,
+    isMobile: true,
+  });
   const page = await profile.newPage();
   await page.goto(`${url}/page`);
   const person = await personAt(page);
@@ -745,6 +747,30 @@ async function openOnPhone(cleanUp: AsyncDisposableStack) {
   await toolStands(page);
   await page.waitForTimeout(longestDoubleTapMilliseconds);
   return { page, person };
+}
+
+for (const kind of ["chromium", "webkit"] as const) {
+  test(`in ${kind} the words go into the comment, also where the sheet opens under the finger`, {
+    skip: whyNot(kind),
+    timeout: 60_000,
+  }, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person } = await openOnPhone(cleanUp, kind);
+    await person.press("Point");
+    await person.mayMark();
+    await page.touchscreen.tap(195, 490);
+    await person.sees("Add");
+    const isHeadUnderFinger = await person.look((root) =>
+      root.elementFromPoint(195, 490)?.matches(".docked > header"),
+    );
+    assert.ok(isHeadUnderFinger, "The head of the sheet, beside its keys and its grip.");
+    await page.waitForTimeout(longestDoubleTapMilliseconds);
+    await page.keyboard.type("Mend and dig");
+    const words = await person.look((root) =>
+      [...root.querySelectorAll("textarea")].flatMap(({ value }) => value || []),
+    );
+    assert.deepEqual(words, ["Mend and dig"]);
+  });
 }
 
 test("a finger marks, and the console of the page stays empty", {

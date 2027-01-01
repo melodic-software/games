@@ -258,7 +258,7 @@ export function buildWall({
     }
     return (
       lastPress.isMisplaced ||
-      (isClick && isInside && (!lastPress.isInTool || endsOnAnotherKey(event)))
+      (isInside && (!lastPress.isInTool || (isClick && endsOnAnotherKey(event))))
     );
   }
 
