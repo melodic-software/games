@@ -2,6 +2,8 @@ import { setTimeout } from "node:timers/promises";
 
 import type { BrowserContext, Frame, Page } from "playwright-core";
 
+import { mostPixelsBetweenClicks } from "../../browser/desk/wall.ts";
+import { longestDoubleTapMilliseconds } from "../../browser/second-tap.ts";
 import type { Point } from "./places.ts";
 
 interface Node_ {
@@ -232,6 +234,15 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
     }
   }
 
+  let lastPress = { name: "", x: 0, y: 0, at: Number.NEGATIVE_INFINITY };
+  async function beNoDoubleTap(name: string, { x, y }: Point): Promise<void> {
+    const isSamePlace = Math.hypot(x - lastPress.x, y - lastPress.y) < mostPixelsBetweenClicks;
+    const left = lastPress.at + longestDoubleTapMilliseconds - performance.now();
+    if (isSamePlace && name !== lastPress.name && left > 0) {
+      await setTimeout(left);
+    }
+  }
+
   const person: Person = {
     look: async <Result>(find: (root: ShadowRoot) => Result) =>
       (await call(`function () { return (${find.toString()})(this); }`)) as Result,
@@ -240,8 +251,12 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
       settles(`No ${words}`, (tool, unwanted) => !tool.words().includes(unwanted), words),
     async press(name) {
       await person.seesKey(name);
-      const { x, y } = await ask((tool, wanted) => tool.middleOf(tool.key(wanted)), name);
+      const middle = (): Promise<Point> =>
+        ask((tool, wanted) => tool.middleOf(tool.key(wanted)), name);
+      await beNoDoubleTap(name, await middle());
+      const { x, y } = await middle();
       await page.mouse.click(x, y);
+      lastPress = { name, x, y, at: performance.now() };
     },
     async click(selector) {
       const { x, y } = await ask((tool, wanted) => {
