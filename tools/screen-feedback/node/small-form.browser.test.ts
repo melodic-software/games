@@ -181,7 +181,9 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
           await person.pressSlowly(name);
           await person.sees(part);
           assert.deepEqual(await unseen(stage, ["Settings", "Themes", "Details"]), [], name);
+          assert.equal(await person.focused(), name);
           await page.keyboard.press("Escape");
+          await person.seesNoLonger(part);
           await person.sees("Ask a question");
           await person.pressSlowly(name);
           await person.sees(part);
