@@ -13,7 +13,6 @@ const renamed: ReadonlyMap<unknown, string> = new Map([
   ["compared-pictures", "compared-images"],
 ]);
 
-// Why: older files can also embed documents with earlier format names.
 export function withTodaysNames<Value>(value: Value): Value {
   if (Array.isArray(value)) {
     return value.map(withTodaysNames) as Value;

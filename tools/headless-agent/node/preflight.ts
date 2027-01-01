@@ -55,14 +55,15 @@ const failedCheck = (
   advisories: [],
 });
 
-async function probeStreamCapability(ctx: ProbeSandboxContext): Promise<
+type StreamCapabilityResult =
   | { readonly aborted: true }
   | {
       readonly aborted: false;
       readonly streamFormat: StreamFormat;
       readonly advisories: readonly CapabilityAdvisory[];
-    }
-> {
+    };
+
+async function probeStreamCapability(ctx: ProbeSandboxContext): Promise<StreamCapabilityResult> {
   const { descriptor } = ctx;
   if (descriptor.streamFormat !== "jsonl" || descriptor.streamArgs.length === 0) {
     return { aborted: false, streamFormat: "text", advisories: [] };

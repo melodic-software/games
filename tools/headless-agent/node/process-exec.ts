@@ -50,10 +50,7 @@ function spawnChildSafe(
     });
     return { ok: true, child };
   } catch (error) {
-    return {
-      ok: false,
-      err: error instanceof Error ? error.message : String(error),
-    };
+    return { ok: false, err: error instanceof Error ? error.message : String(error) };
   }
 }
 
@@ -161,7 +158,6 @@ function executeChildProcess(spec: ProcessExecSpec): Promise<ProcessExecResult> 
       if (graceTimer !== undefined || finished) {
         return;
       }
-      // Why: keep timer referenced so orphaned pipe holders cannot hang settlement.
       graceTimer = setTimeout(() => {
         child.stdout?.destroy();
         child.stderr?.destroy();

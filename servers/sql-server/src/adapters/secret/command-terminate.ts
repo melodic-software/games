@@ -73,7 +73,7 @@ export function terminateProcessTree({
     try {
       child?.kill();
     } catch {
-      // Why: the child may have already exited before fallback termination.
+      return false;
     }
     return false;
   };

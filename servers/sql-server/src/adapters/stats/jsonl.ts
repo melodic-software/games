@@ -103,7 +103,7 @@ export function createJsonlStatsSink({
     try {
       onError(new Error(`stats line not written to ${file}: ${causeClass}`, { cause: error }));
     } catch {
-      // Why: a throwing stats error callback must never interrupt the stats queue or caller.
+      return;
     }
   };
 

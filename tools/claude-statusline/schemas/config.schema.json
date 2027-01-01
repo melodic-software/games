@@ -1,0 +1,207 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/melodic-software/tools/main/tools/claude-statusline/schemas/config.schema.json",
+  "title": "Claude Statusline Configuration",
+  "description": "Optional user configuration at ~/.config/claude-statusline/config.json. Partial overrides merge over built-in defaults.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Optional JSON Schema reference."
+    },
+    "color": {
+      "type": "string",
+      "enum": ["auto", "always", "never"],
+      "default": "auto",
+      "description": "ANSI color output mode. auto turns color off for TERM=dumb. A non-empty NO_COLOR always disables color."
+    },
+    "hyperlinks": {
+      "type": "boolean",
+      "default": true,
+      "description": "Emit OSC-8 clickable hyperlinks for pull requests and merge requests."
+    },
+    "padding": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 40,
+      "default": 0,
+      "description": "Extra horizontal padding matching Claude Code statusLine.padding (2*padding subtracted in addition to the 4-column margin)."
+    },
+    "gitCacheTtlSec": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 3600,
+      "default": 5,
+      "description": "Maximum seconds to reuse stat-validated git status cache before re-probing. Set 0 to disable cache."
+    },
+    "showResetClock": {
+      "type": "boolean",
+      "default": true,
+      "description": "Include local wall-clock reset time alongside relative countdown in rate-limit windows."
+    },
+    "showTotalCost": {
+      "type": "boolean",
+      "default": true,
+      "description": "Display cumulative session USD cost."
+    },
+    "showCostPerLine": {
+      "type": "boolean",
+      "default": false,
+      "description": "Display USD cost per changed line when edits exist."
+    },
+    "expectedAddedDirs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "default": [],
+      "description": "Directory basenames or normalized paths to suppress from the dirs segment."
+    },
+    "stateDirectory": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Absolute path of the directory for usage documents, which other programs read. CLAUDE_STATUSLINE_STATE_DIR comes first. Default: $XDG_STATE_HOME/claude-statusline, else %LOCALAPPDATA%\\claude-statusline\\state on Windows and ~/.local/state/claude-statusline elsewhere."
+    },
+    "barWidth": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "narrow": { "type": "integer", "minimum": 3, "maximum": 40, "default": 6 },
+        "default": { "type": "integer", "minimum": 3, "maximum": 40, "default": 10 },
+        "wide": { "type": "integer", "minimum": 3, "maximum": 40, "default": 16 }
+      }
+    },
+    "contextBands": {
+      "$ref": "#/$defs/fourTierBands",
+      "description": "Percentage thresholds for context bar colors: green < yellow < orange < red."
+    },
+    "rateLimitBands": {
+      "$ref": "#/$defs/fourTierBands",
+      "description": "Percentage thresholds for 5h/7d/spend rate-limit colors: green < yellow < orange < red."
+    },
+    "cacheBands": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Prompt cache hit-rate thresholds: green >= green, yellow >= yellow, else red.",
+      "properties": {
+        "green": { "type": "integer", "minimum": 1, "maximum": 100, "default": 80 },
+        "yellow": { "type": "integer", "minimum": 0, "maximum": 99, "default": 50 }
+      }
+    },
+    "burnThresholds": {
+      "$ref": "#/$defs/burnThreshold",
+      "description": "Standalone $/hr budget thresholds (zero hardcoded model pricing tables)."
+    },
+    "burnThresholdsByModel": {
+      "type": "object",
+      "description": "Optional per-model substring overrides for $/hr burn thresholds.",
+      "additionalProperties": {
+        "$ref": "#/$defs/burnThreshold"
+      }
+    },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The account from ~/.claude.json. Unless enabled is false, the usage document contains its email address, also when showEmail is false or the segment is hidden.",
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "showPlan": { "type": "boolean", "default": true },
+        "showEmail": { "type": "boolean", "default": true },
+        "showExtraUsage": { "type": "boolean", "default": true }
+      }
+    },
+    "hiddenSegments": {
+      "type": "array",
+      "uniqueItems": true,
+      "default": [],
+      "description": "Segment names to suppress across all lines without overriding the default lines layout.",
+      "items": {
+        "$ref": "#/$defs/segmentName"
+      }
+    },
+    "lines": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Ordered rows to render. Rows with zero non-empty segments are automatically omitted.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["segments"],
+        "properties": {
+          "prefix": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "Optional static row prefix (omitted whenever the row has no active segments)."
+          },
+          "segments": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/$defs/segmentName"
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "segmentName": {
+      "type": "string",
+      "enum": [
+        "model",
+        "location",
+        "repo",
+        "from",
+        "dirs",
+        "vim",
+        "agent",
+        "effort",
+        "fast",
+        "thinking",
+        "style",
+        "version",
+        "session",
+        "branch",
+        "sync",
+        "staged",
+        "modified",
+        "untracked",
+        "stashes",
+        "worktree",
+        "pr",
+        "context",
+        "tokens",
+        "cache",
+        "cost",
+        "burn",
+        "cost_per_line",
+        "time",
+        "api",
+        "edits",
+        "five_hour",
+        "seven_day",
+        "spend",
+        "identity"
+      ]
+    },
+    "fourTierBands": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "yellow": { "type": "integer", "minimum": 1, "maximum": 98, "default": 50 },
+        "orange": { "type": "integer", "minimum": 2, "maximum": 99, "default": 75 },
+        "red": { "type": "integer", "minimum": 3, "maximum": 100, "default": 90 }
+      }
+    },
+    "burnThreshold": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "yellow": { "type": "number", "minimum": 0, "default": 5.0 },
+        "red": { "type": "number", "minimum": 0, "default": 15.0 }
+      }
+    }
+  }
+}

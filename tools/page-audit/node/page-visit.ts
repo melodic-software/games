@@ -102,7 +102,6 @@ const triedEveryMilliseconds = 50;
 const refused = /CONNECTION_REFUSED/;
 const interrupted = /interrupted by another navigation/;
 
-// Why: Windows reaches a port that was just opened in WSL up to a second later than WSL does.
 async function goOnceReached(page: Page, address: string, patience: AbortSignal): Promise<void> {
   let refusal: unknown;
   for (;;) {
@@ -111,7 +110,6 @@ async function goOnceReached(page: Page, address: string, patience: AbortSignal)
       return;
     } catch (error) {
       const message = readMessage(error);
-      // Why: the browser's own page about a refusal can interrupt the next try, and hide the cause.
       refusal = refused.test(message) ? error : interrupted.test(message) && refusal;
       if (!refusal) {
         throw error;

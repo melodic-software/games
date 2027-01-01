@@ -11,10 +11,10 @@ import { webkit } from "playwright-core";
 import {
   address,
   newRepository,
+  patiently,
   scratch,
   toolbox,
   tryPage,
-  waitUntil,
   withChromium,
 } from "./fixtures/try-page.ts";
 
@@ -32,19 +32,21 @@ test("a folder that is not needed any more goes at once", async () => {
 test(
   "A capture that was killed outright left the folder of its browser.",
   withChromium,
-  async () => {
+  async (t) => {
     const words = ["--url", `${address}/playground.html`, "--folder", join(scratch, "killed")];
     const child = spawn(
       process.execPath,
       [toolbox, "--root", newRepository(), "capture", ...words, "--wait", "60000"],
       { stdio: "ignore" },
     );
-    await waitUntil(() =>
-      readdirSync(temporary).some((name) => readdirSync(join(temporary, name)).length > 0),
-    );
+    await t.waitFor(() => {
+      const filled = readdirSync(temporary).filter(
+        (name) => readdirSync(join(temporary, name)).length > 0,
+      );
+      assert.notDeepEqual(filled, []);
+    }, patiently);
     child.kill("SIGKILL");
-    await waitUntil(() => readdirSync(temporary).length === 0);
-    assert.deepEqual(readdirSync(temporary), []);
+    await t.waitFor(() => assert.deepEqual(readdirSync(temporary), []), patiently);
   },
 );
 

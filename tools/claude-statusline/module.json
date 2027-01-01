@@ -1,0 +1,14 @@
+{
+  "$schema": "../repository-checks/schemas/module.schema.json",
+  "summary": "Status line for Claude Code: model, Git, context, cost and usage limits",
+  "useWhen": [
+    "You want a status line for Claude Code that shows Git state, context, cost and usage limits",
+    "Another program needs the usage limits that Claude Code reports to its status line"
+  ],
+  "provenBy": "The owner's computers, on Windows and in WSL",
+  "pieces": {
+    "go": {
+      "test": ["go", "test", "-count=1", "./..."]
+    }
+  }
+}
