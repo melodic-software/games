@@ -212,7 +212,7 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
     assert.equal(await person.look(isSmall), false);
 
     await page.reload();
-    await person.press("Unfold");
+    await person.seesKey("Show my answers");
     await person.seesNoLonger(thanks);
     await person.pressSlowly("Show my answers");
     await person.sees(thanks);

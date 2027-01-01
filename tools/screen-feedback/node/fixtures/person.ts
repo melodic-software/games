@@ -230,8 +230,14 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
     );
     const patience = new AbortController();
     const isTooLate = setTimeout(patienceMilliseconds, undefined, patience).then(async () => {
-      const words = await ask((tool) => tool.words().split(/\n+/), undefined);
-      throw new Error(`${wanted}. There is: ${words.join(" | ")}`);
+      const [words, panel] = await ask(
+        ({ root, words }) => [
+          words().split(/\n+/),
+          { ...root.querySelector<HTMLElement>(".desk")?.dataset },
+        ],
+        undefined,
+      );
+      throw new Error(`${wanted}. There is: ${words.join(" | ")}. Panel: ${JSON.stringify(panel)}`);
     });
     try {
       await Promise.race([settled, isTooLate]);
