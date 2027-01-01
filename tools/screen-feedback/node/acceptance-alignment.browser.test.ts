@@ -5,7 +5,15 @@ import { test } from "node:test";
 
 import type { BrowserContextOptions } from "playwright-core";
 
-import { agentWith, dropNoise, expanded, marked, type Run, runOn } from "./fixtures/acceptance.ts";
+import {
+  agentWith,
+  dropNoise,
+  expanded,
+  marked,
+  type Run,
+  runOn,
+  toThemes,
+} from "./fixtures/acceptance.ts";
 import { type Box, type Item, type Row, readRows } from "./fixtures/acceptance-rows.ts";
 import { largePanel } from "./fixtures/loop.ts";
 import { type Kind, kinds, newProfile } from "./fixtures/ordinary-browsers.ts";
@@ -254,10 +262,7 @@ async function settingsOf({ part, press, page, person }: Walk): Promise<void> {
 async function themesOf({ part, press, page, person, has }: Walk): Promise<void> {
   await part("themes", async () => {
     await expanded({ has, press });
-    if (!(await has("Themes"))) {
-      await press("Settings");
-    }
-    await press("Themes");
+    await toThemes({ has, press });
   });
   await part("more for a theme", () => press("More for Dark green"));
   await part("a theme is customized", async () => {

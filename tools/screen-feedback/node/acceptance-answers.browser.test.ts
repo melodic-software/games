@@ -16,6 +16,7 @@ import {
   marked,
   type Run,
   runOn,
+  toThemes,
 } from "./fixtures/acceptance.ts";
 import { newProfile } from "./fixtures/ordinary-browsers.ts";
 import { pages } from "./fixtures/pages.ts";
@@ -112,10 +113,10 @@ for (const [name, options] of Object.entries(looks)) {
     await step("details open", () => press("Details"));
     for (const window of ["Settings", "Themes"]) {
       await step(`${window} over the details`, async () => {
-        await press(window);
+        await (window === "Themes" ? toThemes(run) : press(window));
         await page.waitForTimeout(400);
         await noteKeys(run, `${window} over the details`);
-        assert.ok(await has(window));
+        assert.ok(await has(window === "Themes" ? "Customize theme" : window));
       });
       await step(`${window} closed by Escape`, async () => {
         await page.keyboard.press("Escape");

@@ -3,7 +3,7 @@ import { test } from "node:test";
 
 import type { BrowserContextOptions } from "playwright-core";
 
-import { drivenAt, expanded } from "./fixtures/acceptance.ts";
+import { drivenAt, expanded, toThemes } from "./fixtures/acceptance.ts";
 
 const looks: Readonly<Record<string, BrowserContextOptions>> = {
   "1280-light": {},
@@ -33,7 +33,7 @@ for (const [name, options] of Object.entries(looks)) {
     const { page, person, step, press, has, hit, on, write, note } = run;
     await step("themes", async () => {
       await expanded(run);
-      await press("Themes");
+      await toThemes(run);
     });
     await step("themes in the middle", () => person.look(toTheMiddle));
     await step("themes at the end", () => person.look(toTheEnd));

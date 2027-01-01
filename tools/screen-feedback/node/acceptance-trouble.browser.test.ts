@@ -3,7 +3,7 @@ import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { test } from "node:test";
 
-import { backToList, drivenAt, expanded, looks, marked } from "./fixtures/acceptance.ts";
+import { backToList, drivenAt, expanded, looks, marked, toThemes } from "./fixtures/acceptance.ts";
 
 const troubleIn = (root: ShadowRoot): string =>
   [...root.querySelectorAll<HTMLElement>(".trouble")]
@@ -83,7 +83,7 @@ for (const [name, options] of Object.entries(looks)) {
     });
     await step("locked folder, a theme", async () => {
       await backToList(run);
-      await press("Themes");
+      await toThemes(run);
       await press("Use the theme Dark green");
       await says("locked, a theme");
     });

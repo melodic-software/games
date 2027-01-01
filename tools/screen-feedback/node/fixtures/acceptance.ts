@@ -601,6 +601,12 @@ export async function expanded({ has, press }: Pick<Run, "has" | "press">): Prom
     await press("Expand");
   }
 }
+export async function toThemes({ has, press }: Pick<Run, "has" | "press">): Promise<void> {
+  if (!(await has("Themes"))) {
+    await press("Settings");
+  }
+  await press("Themes");
+}
 export const backToList = async ({ page, has }: Driven): Promise<void> => {
   for (let tries = 0; tries < 4 && !(await has("Files")); tries += 1) {
     await page.keyboard.press("Escape");
