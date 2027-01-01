@@ -94,8 +94,8 @@ test("A color was written outside the look, and a new look missed it.", () => {
 
 test("a page in a single file gets the whole look with it", () => {
   const text = lookText({ hasFigures: true });
-  assert.match(text, /:root \{ color-scheme: dark; --paint: #/);
-  assert.match(text, /\(prefers-color-scheme: light\) \{ :root \{ color-scheme: light; --paint: #/);
+  assert.match(text, /:root \{ --paint: #/);
+  assert.match(text, /\(prefers-color-scheme: light\) \{ :root \{ --paint: #/);
   assert.match(text, /:root,\s+\.wears-theme \{\s+--words: "Screen Words"/);
   assert.match(text, /\.cap \{/);
   assert.equal(text.match(/base64,/g)?.length, 3);

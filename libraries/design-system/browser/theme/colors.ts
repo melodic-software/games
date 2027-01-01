@@ -5,7 +5,7 @@ const sets = { dark, light } satisfies Record<string, Record<keyof typeof dark, 
 type Place = ":host" | ":root";
 
 const ruleOf = (place: Place, set: keyof typeof sets): string =>
-  `${place} { color-scheme: ${set}; ${Object.entries(sets[set])
+  `${place} { ${Object.entries(sets[set])
     .map(([name, color]) => `--${name}: ${color};`)
     .join(" ")} }`;
 
