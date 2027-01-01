@@ -91,15 +91,16 @@
   cursor: pointer;
 }
 .has-news {
+  --dot: max(9px, 0.5625 * var(--u));
   position: relative;
 }
 .has-news::before {
   content: "";
   position: absolute;
-  top: -4px;
-  right: -4px;
-  width: 9px;
-  height: 9px;
+  top: calc(var(--dot) / -2.25);
+  right: calc(var(--dot) / -2.25);
+  width: var(--dot);
+  height: var(--dot);
   border-radius: 50%;
   background: var(--go);
   box-shadow: 0 0 0 2px var(--paint);
@@ -110,7 +111,7 @@
 }
 .thread > .has-news::before {
   top: calc(100% + 6px);
-  right: calc(50% - 4.5px);
+  right: calc(50% - var(--dot) / 2);
 }
 .marking .pin {
   touch-action: none;
