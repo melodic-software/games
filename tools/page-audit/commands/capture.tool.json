@@ -50,7 +50,7 @@
   },
   "settings": {
     "browser": {
-      "description": "local-chromium runs on this computer, often drawn in software: right for layout, not for 3D looks or speed. The three of Windows are started from WSL and drawn by the graphics card: windows-chrome, windows-edge and windows-firefox (set \"browser\": \"windows-chrome\" in ~/.config/toolbox/settings.json on WSL). linux-webkit has the engine of Safari, but is not Safari: right for layout only.",
+      "description": "local-chromium runs on this computer, often drawn in software: right for layout, not for 3D looks or speed. Those of Windows are started from WSL and drawn by the graphics card: windows-chrome and windows-firefox (set \"browser\": \"windows-chrome\" in ~/.config/toolbox/settings.json on WSL). windows-edge opens only on a Windows machine of GitHub. linux-webkit has the engine of Safari, but is not Safari: right for layout only.",
       "adapters": "@melodic-software/browser-launcher/browsers",
       "default": "local-chromium"
     }
