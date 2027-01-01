@@ -160,6 +160,18 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
           .filter((one) => one.checkVisibility({ visibilityProperty: true }))
           .map((one) => [one.closest("button")?.textContent, one.textContent]),
       );
+      const clip = {
+        x: Math.max(0, size.width - 420),
+        y: size.height - 220,
+        width: Math.min(420, size.width),
+        height: 220,
+      };
+      const picture = (await page.screenshot({ clip })).toString("base64");
+      const lines = (picture.match(/.{1,3000}/g) ?? []).map(
+        (part, at) => `PIC ${size.width} ${at} ${part}`,
+      );
+      const seen = JSON.stringify([size.width, before, counted, await boxes(stage)]);
+      process.stdout.write(`${[...lines, `SEEN ${seen}`].join("\n")}\n`);
       assert.deepEqual(counted, [["Details1", "1"]]);
       const after = await boxes(stage);
       assert.equal(after.panel.height, before.panel.height);

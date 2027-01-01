@@ -194,6 +194,36 @@ jobs:
             exit 1
           fi
 
+  show-request:
+    name: Show Request (${{ matrix.name }})
+    runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [before, after]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+      - name: Install packages
+        run: npm ci --ignore-scripts
+      - name: Install the browser
+        run: npx playwright-core install --with-deps --no-shell chromium
+      - name: Use the styles of before
+        if: ${{ matrix.name == 'before' }}
+        run: sed -i 's/data-sent\])) > .send {/data-sent])) > .send > .cap {/' tools/screen-feedback/browser/slices/request/request.css
+      - name: Run the test
+        run: node --test --test-reporter=spec tools/screen-feedback/node/small-form.browser.test.ts
+
   check-servers:
     name: Check Servers
     needs: [detect-changes]
