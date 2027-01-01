@@ -18,7 +18,7 @@
 .docked[data-small][data-place="loose"] {
   top: max(0px, min(var(--y, 0px), 100% - var(--own-height, 0px) - var(--room-for-hint)));
 }
-.docked[data-small] > .edge:not([data-down="0"]) {
+.docked[data-small] > .resize-handle:not([data-down="0"]) {
   display: none;
 }
 .desk[data-small]:has(> .foldable + footer) {

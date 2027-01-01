@@ -28,7 +28,7 @@ const gripOf = (person: Person): Promise<Point> =>
   });
 async function edgeOf(person: Person, across: number, down: number): Promise<Point> {
   const all = await person.look((root) =>
-    [...root.querySelectorAll<HTMLElement>(".desk > .edge")].map((edge) => {
+    [...root.querySelectorAll<HTMLElement>(".desk > .resize-handle")].map((edge) => {
       const { x, y, width, height } = edge.getBoundingClientRect();
       const { across: toSide, down: toEnd } = edge.dataset;
       return { toSide, toEnd, x: x + width / 2, y: y + height / 2 };
