@@ -28,9 +28,5 @@ jobs:
           npx playwright-core install --with-deps --no-shell chromium
       - name: Take the tool into a new repository
         run: bash scripts/measure/consumer.sh
-      - name: Keep the pictures
-        if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7
-        with:
-          name: pages
-          path: /tmp/tmp.*/*.png
+      - name: Comment on the pages
+        run: xvfb-run -a npm run measure -- "$APP"

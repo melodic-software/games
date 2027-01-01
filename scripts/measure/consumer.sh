@@ -42,5 +42,5 @@ if diff -r without with; then echo "RESULT the release is the same with and with
 echo "RESULT mentions in the release: $(grep -rli feedback with | wc -l)"
 git add -A
 echo "RESULT files that git would take: $(git diff --cached --name-only | grep -v '^with' | tr '\n' ' ')"
-xvfb-run -a node "$source/scripts/measure/trial.mjs" "$app"
+echo "APP=$app" >>"${GITHUB_ENV:?}"
 git status --short | grep -v '^A'

@@ -17,7 +17,6 @@ workflows:
     '.github/workflows/on-push.yml':
         - 'actions/checkout@v7'
         - 'actions/setup-node@v7'
-        - 'actions/upload-artifact@v7'
     '.github/workflows/on-work-implement.yml': []
     '.github/workflows/pr-check-contract.yml':
         - 'melodic-software/ci-workflows@main'
