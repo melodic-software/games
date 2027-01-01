@@ -553,6 +553,9 @@ for (const width of [1280, 390]) {
     await shoot(page, `found-${width}-question`);
     await page.keyboard.press("Escape");
     await person.press("Settings");
+    if (width < 480) {
+      await person.press("Unfold");
+    }
     await person.press("1");
     await person.press("Withdraw");
     await shoot(page, `found-${width}-withdrawn`);
