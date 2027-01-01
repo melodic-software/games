@@ -14,7 +14,7 @@ export function shortened(text: string): string {
 }
 const lastStep = (path: string): string =>
   path
-    .split(/[ >]+/)
+    .split(" > ")
     .at(-1)
     ?.replace(/^#|:nth-of-type\(\d+\)/g, "") ?? "";
 
