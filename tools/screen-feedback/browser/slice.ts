@@ -184,6 +184,7 @@ export interface CalloutsOnPage {
   answerTo(callout: Callout): Answering;
   calloutAt(element: Element): Callout | undefined;
   nodeOf(callout: string): HTMLElement | undefined;
+  boxes(): readonly Box[];
   under(boxes: readonly Box[]): readonly string[];
   open(callout: string): void;
 }
