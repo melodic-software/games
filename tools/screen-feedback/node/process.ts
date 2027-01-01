@@ -141,6 +141,8 @@ const aboutMissingSteps =
   "Nothing on the page fits what these steps point at, or several things do. The person sees these steps without a frame. If the thing does not come later, name it with selector, quote or both and send the request again: the newest request of a page takes the place of the one before.";
 const aboutAsked =
   "The person sees the request beside the page. What they answer comes with listen, like comments.";
+const aboutWithdrawn =
+  "The person sees that the request is withdrawn. Answers they had begun stay theirs: they can still send them, and then they come with listen.";
 const aboutNotFound =
   "Nothing on the page fits, or several things do. Name one thing with selector, quote or both, and give the whole list again.";
 const notOnWindows =
@@ -332,6 +334,15 @@ function handlerOf({ agent, settings, window, urlNow, ended, pathOf }: Parts): H
       "listen",
     );
   }
+  async function withdraw(key: string): Promise<Response> {
+    const { tell } = await now();
+    const request = tell.request(key) ? tell.idOf(key) : undefined;
+    if (request === undefined) {
+      return refusal(`There is no request ${key}. Nothing was changed.`, ["comments"]);
+    }
+    await agent.withdraw(request);
+    return done({ withdrawn: key, note: aboutWithdrawn, ...toolNow() }, ...nextOf(tell));
+  }
   async function calloutsOn(
     written: readonly WrittenCallout[],
     wanted?: string,
@@ -445,6 +456,8 @@ function handlerOf({ agent, settings, window, urlNow, ended, pathOf }: Parts): H
         return calloutsOn(request.callouts, request.page);
       case "request":
         return showRequest(request.request, request.page);
+      case "withdraw":
+        return withdraw(request.request);
       case "comments":
         return comments(request.comment);
       case "settings":
@@ -504,6 +517,8 @@ function explain({ reason, about, others }: Refused, keyOf: (comment: string) =>
       return refusal(`The person took comment ${keyOf(about)} back. Nothing was stored.`, [
         "listen",
       ]);
+    case "request-withdrawn":
+      return refusal(`Request ${keyOf(about)} is withdrawn. Nothing was stored.`, ["listen"]);
     case "no-words":
       return refusal(`Say why for comment ${keyOf(about)}. Nothing was stored.`);
     case "comment-unknown":

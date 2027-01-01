@@ -1,5 +1,7 @@
+.request-ended {
+  display: contents;
+}
 .request {
-  order: 1;
   display: grid;
   gap: var(--space-near);
   min-width: 0;
@@ -286,4 +288,22 @@
   color: var(--on-go);
   font-size: var(--small);
   white-space: nowrap;
+}
+@media (forced-colors: active) {
+  .options {
+    border: 1px solid ButtonBorder;
+  }
+  .option:has(:checked) {
+    forced-color-adjust: none;
+    --cap: Highlight;
+    --paint: Highlight;
+    --on-paint: HighlightText;
+    --on-paint-soft: HighlightText;
+    color: HighlightText;
+  }
+  .choices .cap:has(:checked) {
+    forced-color-adjust: none;
+    --on-paint: Highlight;
+    --paint: HighlightText;
+  }
 }

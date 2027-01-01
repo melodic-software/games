@@ -31,7 +31,7 @@
           "id": "cards-1",
           "title": "Layout of the parcel page",
           "purpose": "Three drafts of one page. Nothing is final, and parts can be mixed.",
-          "tools": ["point", "rectangle"],
+          "tools": ["point", "ellipse"],
           "commentKinds": { "keep": "Keep", "change": "Change" },
           "values": {
             "layout": {
@@ -514,6 +514,11 @@
           ]
         }
       }
+    },
+    {
+      "type": "request-withdrawn",
+      "request": "urn:uuid:00000000-0000-4000-8000-000000000100",
+      "at": "2026-12-30T12:27:00.000Z"
     }
   ]
 }

@@ -385,17 +385,20 @@ test("the service gets the words first, and then what they are about", async () 
   assert.ok(ids.every((one) => /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(one)));
 });
 
-test("the service gets a response as the data that it is", async () => {
+test("the service gets a response as the data that it is, and a question with its step", async () => {
   const { person, request: showRequest, shown, deliver } = await openWindow(memoryStorage());
   const { id: request } = await showRequest(page, cards);
   const answers = [{ question: "layout", answer: "cards" }];
   await person.keep(response(1, 0, answers, { target: [request] }));
+  await sendAll(person, shown);
+  await person.keep(reply(2, 0, { target: [request], "sf:step": "layout" }));
   await sendAll(person, shown);
   await deliver();
   assert.deepEqual(
     service.entries.map(({ message }) => message),
     [
       `${JSON.stringify({ isFinished: false, answers })}\n\nResponse 000000000001 to request ${request.slice(-12)}`,
+      `Which one?\n\nQuestion 000000000002 about step "layout" of request ${request.slice(-12)}`,
     ],
   );
 });

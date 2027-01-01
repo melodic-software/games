@@ -128,14 +128,11 @@ export interface FeedbackRequest {
    */
   purpose?: string;
   /**
-   * The tools that stand in front, the first one ready when a question asks for a mark. All others stay within reach. Left out: point and rectangle.
+   * The tools that the person sees first, in this order. The first one starts when a question asks for a mark. The others stay one press away. Left out: all, in their usual order.
    *
    * @minItems 1
    */
-  tools?: [
-    "point" | "rectangle" | "ellipse" | "arrow" | "pen",
-    ...("point" | "rectangle" | "ellipse" | "arrow" | "pen")[],
-  ];
+  tools?: ["point" | "ellipse" | "arrow" | "pen", ...("point" | "ellipse" | "arrow" | "pen")[]];
   /**
    * What a comment can be, each kind by its id with the label that the person reads.
    */

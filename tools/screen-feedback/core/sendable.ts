@@ -26,6 +26,7 @@ export function whyNotSent(
   }
   return item.motivation === "commenting" ? undefined : whyNoThread(item, threads, together);
 }
+const isLive = (item: Item): boolean => item["sf:status"] !== "withdrawn";
 function whyNoThread(
   item: Reply | Response,
   threads: State["threads"],
@@ -34,7 +35,9 @@ function whyNoThread(
   const [about] = item.target;
   const thread = threads.get(about);
   if (thread && isAboutRequest(thread)) {
-    return undefined;
+    return thread.isWithdrawn && !isResponse(item) && isLive(item)
+      ? "request-withdrawn"
+      : undefined;
   }
   const comment = isResponse(item)
     ? undefined
@@ -42,8 +45,7 @@ function whyNoThread(
   if (!comment) {
     return "comment-unknown";
   }
-  const isLive = item["sf:status"] !== "withdrawn";
-  return isLive && comment["sf:status"] === "withdrawn" ? "comment-withdrawn" : undefined;
+  return isLive(item) && comment["sf:status"] === "withdrawn" ? "comment-withdrawn" : undefined;
 }
-export const hasLostItsComment = (reason: Reason | undefined): boolean =>
-  reason === "comment-unknown" || reason === "comment-withdrawn";
+export const hasLostItsThread = (reason: Reason | undefined): boolean =>
+  reason === "comment-unknown" || reason === "comment-withdrawn" || reason === "request-withdrawn";

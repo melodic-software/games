@@ -17,6 +17,7 @@ export type Request =
       readonly page?: string;
     }
   | { readonly word: "request"; readonly request: FeedbackRequest; readonly page?: string }
+  | { readonly word: "withdraw"; readonly request: string }
   | { readonly word: "comments"; readonly comment?: string }
   | { readonly word: "settings"; readonly name?: string }
   | { readonly word: "set"; readonly name: string; readonly value?: unknown; readonly scope: Layer }

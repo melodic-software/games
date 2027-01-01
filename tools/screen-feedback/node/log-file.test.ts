@@ -41,6 +41,7 @@ test("a history that is read in elsewhere gives the same requests and answers", 
       id: "cards-1",
       page,
       title: "Layout of the parcel page",
+      isWithdrawn: true,
       isFinished: true,
       answers: [
         {

@@ -149,6 +149,7 @@ export interface AgentSession {
   tellProgress(text: string): Promise<void>;
   reply(replies: Some<NewAgentReply>): Promise<void>;
   request(page: string, request: FeedbackRequest): Promise<Request>;
+  withdraw(request: string): Promise<void>;
   showCallouts(page: string, callouts: readonly NewCallout[]): Promise<readonly Callout[]>;
   tellNewVersion(): void;
   import(events: readonly LogEvent[]): Promise<number>;

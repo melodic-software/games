@@ -2,13 +2,14 @@ import { cap } from "../../keys.ts";
 import { word } from "../../strings.ts";
 import type { ViewOfKind } from "./question-view.ts";
 
-export const mark: ViewOfKind<"mark"> = (_question, { point }) => ({
-  node: cap(
+export const mark: ViewOfKind<"mark"> = (_question, { point }) => {
+  const key = cap(
     { words: word("request.point"), icon: "spot", help: word("request.pointHelp") },
-    point,
+    () => {
+      key.blur();
+      point();
+    },
     "small",
-  ),
-  more: [],
-  hint: word("request.pointAtIt"),
-  show: () => undefined,
-});
+  );
+  return { node: key, more: [], hint: word("request.pointAtIt"), show: () => undefined };
+};

@@ -64,7 +64,8 @@
         { "$ref": "#/$defs/acknowledged" },
         { "$ref": "#/$defs/replied" },
         { "$ref": "#/$defs/calloutsReplaced" },
-        { "$ref": "#/$defs/requested" }
+        { "$ref": "#/$defs/requested" },
+        { "$ref": "#/$defs/requestWithdrawn" }
       ]
     },
     "sent": {
@@ -117,6 +118,17 @@
       "properties": {
         "type": { "const": "requested" },
         "request": { "$ref": "#/$defs/request" }
+      }
+    },
+    "requestWithdrawn": {
+      "type": "object",
+      "description": "The agent no longer needs an answer to a request. What was said to it stays.",
+      "additionalProperties": false,
+      "required": ["type", "request", "at"],
+      "properties": {
+        "type": { "const": "request-withdrawn" },
+        "request": { "$ref": "#/$defs/iri" },
+        "at": { "$ref": "#/$defs/time" }
       }
     },
     "batch": {

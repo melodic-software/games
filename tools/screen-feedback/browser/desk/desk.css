@@ -181,6 +181,7 @@
   bottom: 12px;
   width: min(calc(25 * var(--u)), 100vw - 24px);
   max-height: calc(100vh - 24px);
+  scroll-padding-bottom: calc(4 * var(--u));
 }
 .words,
 .answer,
@@ -772,4 +773,9 @@
 }
 .callouts-more[hidden] {
   display: none;
+}
+@media (forced-colors: active) {
+  :is(.number, .callout-letter, .callout-badge) {
+    border: 1px solid CanvasText;
+  }
 }

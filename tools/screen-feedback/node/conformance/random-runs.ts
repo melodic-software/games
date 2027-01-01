@@ -239,7 +239,7 @@ class Run {
       if (!(error instanceof Refused)) {
         throw error;
       }
-      assert.equal(error.reason, "comment-withdrawn");
+      assert.match(error.reason, /^(comment|request)-withdrawn$/);
       await this.#drop(person, stored, error.about);
       const unsent = stored.unsent.filter(({ id }) => id !== error.about);
       await this.#send(person, { ...stored, unsent });
@@ -289,6 +289,8 @@ class Run {
       await this.#readInCopy(agent);
     } else if (copying === 3) {
       await agent.request(page, cards);
+    } else if (copying === 4) {
+      await this.#withdrawRequest(agent);
     }
     for (const { id } of await this.#receive(agent)) {
       if (this.#random(3) > 0) {
@@ -301,6 +303,14 @@ class Run {
     );
     if (open) {
       await agent.reply([{ comment: beginningOf(open), status: "done" }]);
+    }
+  }
+
+  async #withdrawRequest(agent: AgentSession): Promise<void> {
+    const requests = threadsIn(await agent.read()).filter(isAboutRequest);
+    const thread = requests[this.#random(this.#written + 1)];
+    if (thread) {
+      await agent.withdraw(thread.request.id);
     }
   }
 
@@ -354,8 +364,10 @@ class Run {
         (one) =>
           one.by === "user" && !isWithdrawn(one.item) && sentAt(before, one.batch) > lastAnswered,
       );
-      if (isNewer && ["sent", "read"].includes(statusOf(thread))) {
-        const status = statusOf(both.threads.get(id) ?? assert.fail());
+      const together = both.threads.get(id) ?? assert.fail();
+      const isWithdrawnThere = isAboutRequest(together) && together.isWithdrawn;
+      if (isNewer && !isWithdrawnThere && ["sent", "read"].includes(statusOf(thread))) {
+        const status = statusOf(together);
         assert.ok(["sent", "read"].includes(status), `${id} is ${status}`);
       }
     }

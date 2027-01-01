@@ -25,15 +25,16 @@ import { whyNotSent } from "#core/sendable.ts";
 import { textOf } from "#core/text.ts";
 
 import { cap, quietKey } from "../../keys.ts";
-import type { Desk, PanelSlice, View } from "../../slice.ts";
+import type { Desk, PanelSlice, PanelWindow, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
 import { isHere, urlHere } from "../../surface/describe.ts";
 import { conversation } from "./conversation.ts";
+import { endedRequests } from "./ended.ts";
 import { type Line, linesOf, whatGoesOut } from "./in-words.ts";
 import { type KeptAnswers, keepAnswers } from "./kept-answers.ts";
-import { hearKeyboard } from "./keyboard.ts";
+import { hearKeyboard, isTextField } from "./keyboard.ts";
 import { lineList } from "./line-list.ts";
-import { showOnPage } from "./page-settings.ts";
+import { valuesOnPage } from "./page-settings.ts";
 import { type StepActs, type StepView, stepView } from "./step-view.ts";
 
 type Calls = "useTool" | "keep" | "drop" | "withdraw";
@@ -56,18 +57,23 @@ const threadOf = ({ state }: View, id: string): RequestThread | undefined => {
 
 export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
   const { screen, session, drafts, explain, pointAt, unfold, focusPanel, firstTool } = desk;
-  const { offerCommentKinds } = desk;
+  const { offerCommentKinds, offerTools } = desk;
   screen.wear(new URL("./request.css", import.meta.url).href);
   let view: View | undefined;
   let asked: Asked | undefined;
   let shownStep: StepView | undefined;
   let drawn = "";
+  let drawnRequest: string | undefined;
+  let listed = "";
   let trouble = "";
+  const ended = endedRequests(desk);
+  const onPage = valuesOnPage();
 
   const title = make("h2", { class: "request-title", tabindex: -1 });
   const about = make("p", { class: "request-about" });
   const place = make("span", { class: "request-place figures" });
   const core = make("div", { class: "request-core" });
+  const list = make("div", {});
   const more = make("div", { class: "request-more" });
   const talk = conversation(desk);
   const told = make("p", { class: "told", role: "status" });
@@ -91,7 +97,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
       }
     },
   );
-  const name = make("h3", { class: "request-name" });
+  const name = make("h3", { class: "request-name", tabindex: -1 });
   const rest = make(
     "div",
     { class: "request-rest", id: "request-rest", hidden: true },
@@ -107,7 +113,13 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
       class: "fold",
       help: word("request.detailsHelp"),
     },
-    () => setOpen(!asked?.isOpen),
+    () => {
+      const isByKey = details.matches(":focus-visible");
+      setOpen(!asked?.isOpen);
+      if (isByKey && asked?.isOpen) {
+        name.focus();
+      }
+    },
   );
   details.append(badge.node);
   details.setAttribute("aria-controls", rest.id);
@@ -324,6 +336,13 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
   function lines({ request: wanted, kept }: Asked): Line[] {
     return linesOf(wanted, kept.now(), numberOf);
   }
+  function showLines(next: readonly Line[]): void {
+    const words = JSON.stringify(next);
+    if (words !== listed) {
+      listed = words;
+      list.replaceChildren(lineList(next, changeStep));
+    }
+  }
   function changeStep(step: number): void {
     if (asked) {
       asked.returnsToCheck = true;
@@ -343,6 +362,15 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     more.replaceChildren(...shownStep.more);
     foot.replaceChildren(details, told, isShort() ? sendKey : nextKey);
   }
+  function standWith(phase: Phase): void {
+    const { parentElement: panel } = node;
+    const isFirst = panel?.firstElementChild === node;
+    if (phase === "sent" && !isFirst) {
+      panel?.prepend(node);
+    } else if (phase !== "sent" && isFirst) {
+      panel?.append(node);
+    }
+  }
   function build(now: Asked, phase: Phase): void {
     shownStep = undefined;
     if (phase === "step") {
@@ -351,12 +379,15 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
       say(title, word("request.check"));
       say(about, word("request.checkMore"));
       more.replaceChildren();
+      core.replaceChildren(list, sendKey);
       foot.replaceChildren(details, told);
     } else {
       say(title, word("request.sent"));
       core.replaceChildren(withdrawKey);
       foot.replaceChildren(details, told);
     }
+    offerTools(phase === "sent" ? undefined : now.request.tools);
+    standWith(phase);
     const isNumbered = phase === "step" && !isShort();
     const numbers = { step: stepNow() + 1, all: lastStep() + 1 };
     say(name, now.request.title);
@@ -378,8 +409,13 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
       drawn = next;
       const { activeElement } = node.getRootNode() as ShadowRoot;
       const wasHere = activeElement !== null && node.contains(activeElement);
+      const isOther = drawnRequest !== undefined && drawnRequest !== asked.now.request.id;
+      const wasWriting = wasHere && isTextField(activeElement);
+      drawnRequest = asked.now.request.id;
       build(asked, phase);
-      if (wasHere) {
+      if (isOther && wasWriting) {
+        focusPanel();
+      } else if (wasHere) {
         title.focus({ preventScroll: true });
       }
     }
@@ -444,12 +480,12 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     const step = phase === "step" ? wanted.steps[stepNow()] : undefined;
     const settings: Settings = settingsOnPage(wanted, answers, at);
     shownStep?.show(answers, settings, isBefore);
-    showOnPage(wanted, { ...settings, ...(isBefore && step?.before) });
+    onPage.show(wanted, { ...settings, ...(isBefore && step?.before) });
     showPlace(asked, step);
     showQuestions(asked);
     const goesOut = showSending(phase, answers);
     if (phase === "check") {
-      core.replaceChildren(lineList(lines(asked), changeStep), sendKey);
+      showLines(lines(asked));
     } else if (phase === "sent") {
       more.replaceChildren(lineList(lines(asked)));
       say(about, word(isRead(asked) ? "request.read" : "request.onItsWay"));
@@ -510,6 +546,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
       return;
     }
     asked?.kept.stop();
+    onPage.putBack();
     const kept = keepAnswers({
       session,
       request: id,
@@ -526,18 +563,21 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
   function leave(): void {
     if (asked) {
       asked.kept.stop();
+      onPage.putBack();
       asked = undefined;
       drawn = "";
+      drawnRequest = undefined;
       pointAt(undefined);
       offerCommentKinds(undefined);
-      if (node.contains((node.getRootNode() as ShadowRoot).activeElement)) {
+      offerTools(undefined);
+      if (node.contains((node.getRootNode() as ShadowRoot).activeElement) && !ended.focus()) {
         focusPanel();
       }
     }
     node.hidden = true;
   }
 
-  return {
+  const shown: PanelWindow = {
     node,
     place: "window",
     name: "request",
@@ -560,4 +600,5 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
       draw();
     },
   };
+  return [ended.part, shown];
 };

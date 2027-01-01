@@ -8,6 +8,7 @@ export interface RequestNow {
   readonly request: Request;
   readonly page: string;
   readonly isReplaced: boolean;
+  readonly isWithdrawn: boolean;
   readonly isFinished: boolean;
   readonly answers: readonly AnswerToRequest[];
 }
@@ -36,6 +37,7 @@ export function requestsNow(state: Pick<State, "threads">): RequestNow[] {
       request: thread.request,
       page,
       isReplaced: newestOn.get(page) !== thread,
+      isWithdrawn: thread.isWithdrawn,
       isFinished: responses.at(-1)?.["sf:response"].isFinished ?? false,
       answers: newestAnswers(responses.flatMap((one) => one["sf:response"].answers)),
     };
@@ -47,5 +49,10 @@ const pagesOf = ({ request, page }: RequestNow): string[] => [
     step.page === undefined ? [] : pageAt(new URL(step.page, page).href),
   ),
 ];
+const requestsOn = (state: Pick<State, "threads">, page: string): RequestNow[] =>
+  requestsNow(state).filter((one) => pagesOf(one).includes(pageAt(page)));
+const isOver = ({ isReplaced, isWithdrawn }: RequestNow): boolean => isReplaced || isWithdrawn;
 export const requestOn = (state: Pick<State, "threads">, page: string): RequestNow | undefined =>
-  requestsNow(state).findLast((one) => !one.isReplaced && pagesOf(one).includes(pageAt(page)));
+  requestsOn(state, page).findLast((one) => !isOver(one));
+export const requestsOverOn = (state: Pick<State, "threads">, page: string): RequestNow[] =>
+  requestsOn(state, page).filter(isOver);

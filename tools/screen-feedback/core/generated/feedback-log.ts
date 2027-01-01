@@ -1,6 +1,7 @@
 // @generated from tools/screen-feedback/schemas/feedback-log.schema.json by npm run generate
 
-export type LogEvent = Sent | Acknowledged | Replied | CalloutsReplaced | Requested;
+export type LogEvent =
+  Sent | Acknowledged | Replied | CalloutsReplaced | Requested | RequestWithdrawn;
 export type Context = [
   "http://www.w3.org/ns/anno.jsonld",
   {
@@ -786,14 +787,11 @@ export interface FeedbackRequest {
    */
   purpose?: string;
   /**
-   * The tools that stand in front, the first one ready when a question asks for a mark. All others stay within reach. Left out: point and rectangle.
+   * The tools that the person sees first, in this order. The first one starts when a question asks for a mark. The others stay one press away. Left out: all, in their usual order.
    *
    * @minItems 1
    */
-  tools?: [
-    "point" | "rectangle" | "ellipse" | "arrow" | "pen",
-    ...("point" | "rectangle" | "ellipse" | "arrow" | "pen")[],
-  ];
+  tools?: ["point" | "ellipse" | "arrow" | "pen", ...("point" | "ellipse" | "arrow" | "pen")[]];
   /**
    * What a comment can be, each kind by its id with the label that the person reads.
    */
@@ -990,4 +988,12 @@ interface Mark {
   question: string;
   about?: string;
   kind: "mark";
+}
+/**
+ * The agent no longer needs an answer to a request. What was said to it stays.
+ */
+export interface RequestWithdrawn {
+  type: "request-withdrawn";
+  request: Iri;
+  at: Time;
 }

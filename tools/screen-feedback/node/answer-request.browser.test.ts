@@ -1,47 +1,9 @@
 import assert from "node:assert/strict";
 import { suite, test } from "node:test";
 
-import type { Page } from "playwright-core";
-
-import { type Changes, changedRequest, type examples } from "../core/fixtures/changed-request.ts";
-import { inBrowser, type Stage, stageAt } from "./fixtures/callouts.ts";
+import { asked, atRow, attribute, commentOnRow, request, responsesTo } from "./fixtures/asked.ts";
+import { inBrowser } from "./fixtures/callouts.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
-import { readRequest } from "./read-request.ts";
-
-type Name = keyof typeof examples;
-const request = (name: Name, changes: Changes = {}) =>
-  readRequest(JSON.stringify(changedRequest(name, changes)));
-const atRow = { "steps[0].target.selector": "#row-1" };
-
-async function asked(
-  cleanUp: AsyncDisposableStack,
-  name: Name,
-  changes: Changes = {},
-): Promise<Stage> {
-  const stage = await stageAt(cleanUp, "/bays");
-  await stage.ask({ word: "request", request: request(name, changes) });
-  await stage.person.sees(request(name, changes).steps[0]?.questions?.[0]?.question ?? "");
-  return stage;
-}
-async function responsesTo({ ask }: Pick<Stage, "ask">): Promise<unknown[]> {
-  const { batches } = await ask({ word: "listen" });
-  for (const { id } of batches) {
-    await ask({ word: "ack", batch: id });
-  }
-  return batches.flatMap(({ responses = [] }: { responses?: unknown[] }) => responses);
-}
-async function commentOnRow(
-  { person, page }: Pick<Stage, "person" | "page">,
-  words: string,
-): Promise<void> {
-  await person.press("Point");
-  const box = await page.locator("#row-1").boundingBox();
-  assert.ok(box);
-  await person.mark(box.x + 10, box.y + box.height / 2);
-  await person.write(words);
-}
-const attribute = (page: Page, name: string): Promise<string | null> =>
-  page.evaluate((wanted) => document.documentElement.getAttribute(wanted), name);
 
 suite("answers to a request", { concurrency: 4 }, () => {
   test(

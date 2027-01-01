@@ -71,6 +71,11 @@ export const requested = (minute: number, own = cards.id, where = page): LogEven
   type: "requested",
   request: { ...newRequest(where, { ...cards, id: own }, at(minute)), id: id(minute) },
 });
+export const requestWithdrawn = (minute: number, request: number): LogEvent => ({
+  type: "request-withdrawn",
+  request: id(request),
+  at: at(minute),
+});
 export const response = (
   number: number,
   about: number,

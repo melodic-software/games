@@ -133,6 +133,8 @@ const noPress = {
 };
 const controlAt = (target: EventTarget | null): Element | null =>
   target instanceof Element ? (target.closest("button") ?? target) : null;
+const isToggle = (target: EventTarget): boolean =>
+  target instanceof HTMLInputElement && ["checkbox", "radio"].includes(target.type);
 const nameOf = (control: Element): string => control.ariaLabel ?? control.textContent;
 const isSameControl = (one: Element | null, other: Element | null): boolean =>
   one === other || (one !== null && other !== null && nameOf(one) === nameOf(other));
@@ -274,6 +276,9 @@ export function buildWall({
 
   function passOn(event: Event): void {
     const target = targetOf(event) ?? root;
+    if (event.type === "click" && isToggle(target)) {
+      return;
+    }
     const isKept = target.dispatchEvent(copyOf(event));
     const isEscape = event instanceof KeyboardEvent && event.key === "Escape";
     const isDoneByCopy = event.type === "click";

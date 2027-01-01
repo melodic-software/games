@@ -648,7 +648,7 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       const session = await openWithOneTab(await newStorage());
       const { agent } = session;
       const request = await askedIn(session);
-      const answer = { comment: request, status: "done", words: "Yes" } as const;
+      const answer = { comment: request, status: "done", text: "Yes" } as const;
       await assert.rejects(agent.reply([answer]), { reason: "nothing-said" });
       const batch = await sentBatch(
         session,
@@ -659,6 +659,30 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       await agent.reply([answer]);
       const thread = merge(emptyState, (await agent.read()).events).threads.get(request);
       assert.equal(thread && statusOf(thread), "done");
+    });
+
+    test("a request is withdrawn, and answers that the person had begun can still be sent", async () => {
+      const session = await openWithOneTab(await newStorage());
+      const { person, agent } = session;
+      const request = await askedIn(session);
+      const isOpen = async (): Promise<boolean> =>
+        requestOn(merge(emptyState, (await agent.read()).events), page) !== undefined;
+      await person.keep(response(1, 0, choosing("table"), about(request)));
+      await person.keep(reply(2, 0, about(request)));
+      await agent.withdraw(request);
+      const { events } = await agent.read();
+      await agent.withdraw(request);
+      assert.equal((await agent.read()).events.length, events.length, "it is withdrawn once");
+      assert.equal(await isOpen(), false);
+      await assert.rejects(person.send([id(2)]), { reason: "request-withdrawn", about: id(2) });
+      await agent.acknowledge(
+        await sentBatch(session, response(1, 0, choosing("table"), about(request))),
+      );
+      await assert.rejects(agent.reply([{ comment: request, status: "done" }]), {
+        reason: "request-withdrawn",
+        about: request,
+      });
+      await assert.rejects(agent.withdraw(id(9)), { reason: "comment-unknown", about: id(9) });
     });
 
     test("a history with a request is cleared and read in again as a whole", async () => {

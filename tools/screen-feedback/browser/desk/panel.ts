@@ -3,6 +3,7 @@ import { make, setLatched } from "@melodic-software/design-system";
 import { quietKey } from "../keys.ts";
 import type { Contribution, PanelWindow, View } from "../slice.ts";
 import { word } from "../strings.ts";
+import { offeredTools } from "./offered-tools.ts";
 
 const narrow = "(width < 480px)";
 
@@ -82,10 +83,12 @@ export function openPanel(parts: readonly Contribution[]) {
     fold.title = fold.ariaLabel;
   }
   setFolded(matchMedia(narrow).matches);
+  const tools = offeredTools(node);
   return {
     node,
     openWindow,
     unfold: () => setFolded(false),
+    offerTools: tools.offer,
     focus(): void {
       node.tabIndex = -1;
       node.focus();
@@ -95,6 +98,7 @@ export function openPanel(parts: readonly Contribution[]) {
       for (const part of parts) {
         part.show(view);
       }
+      tools.show(view.tool);
     },
   };
 }

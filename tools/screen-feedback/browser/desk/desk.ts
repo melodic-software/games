@@ -73,9 +73,15 @@ export function openDesk({
     view?.unsent.find((item) => item.id === id);
 
   function explain(error: unknown): string {
-    return wordsForPerson(error, (id) => {
-      const item = kept(id);
-      return view?.comments.get(item ? threadIdOf(item) : id)?.number;
+    return wordsForPerson(error, {
+      numberOf(id) {
+        const item = kept(id);
+        return view?.comments.get(item ? threadIdOf(item) : id)?.number;
+      },
+      titleOf(id) {
+        const thread = view?.state.threads.get(id);
+        return thread && isAboutRequest(thread) ? thread.request["sf:request"].title : undefined;
+      },
     });
   }
   const files = openFiles({ readFile: (id) => drafts.pending(id) ?? session.readFile(id) });
@@ -105,6 +111,7 @@ export function openDesk({
     offerCommentKinds(kinds) {
       commentKinds = kinds;
     },
+    offerTools: (names) => panel.offerTools(names),
     explain,
     firstTool,
     hasReplies: isAnswered,

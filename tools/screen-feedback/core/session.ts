@@ -395,6 +395,11 @@ export async function openSession(
           agentWasHere(presence.step);
           return request;
         }),
+      withdraw: (request) =>
+        inOrder(async () => {
+          await record({ type: "request-withdrawn", request, at: timeAfter(state.latest) });
+          agentWasHere(presence.step);
+        }),
       async showCallouts(page, given) {
         let callouts: Callout[] = [];
         await inOrder(async () => {

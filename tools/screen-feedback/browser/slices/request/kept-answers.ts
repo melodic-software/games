@@ -82,7 +82,7 @@ export function keepAnswers({ session, request, failed }: Given) {
       await queue.settled();
       return hasFailed ? undefined : id;
     },
-    stop: (): void => queue.dispose(),
+    stop: (): void => void queue.settled().then(() => queue.dispose()),
   };
 }
 export type KeptAnswers = ReturnType<typeof keepAnswers>;

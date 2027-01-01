@@ -97,6 +97,7 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   unfold(): void;
   pointAt(place: Pointed | undefined): void;
   offerCommentKinds(kinds: CommentKinds | undefined): void;
+  offerTools(names: readonly Tool["name"][] | undefined): void;
   readonly firstTool: Tool["name"];
   explain(error: unknown): string;
   readonly hasReplies: boolean;

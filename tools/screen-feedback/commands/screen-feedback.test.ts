@@ -64,6 +64,8 @@ test("a wrong request says what is right, before anything starts", () => {
     [["set"], /set textSize 120/],
     [["set", "font", "page", "--scope", "page"], /repository, user/],
     [["lisen"], /--help/],
+    [["withdraw"], /Say which request/],
+    [["withdraw", "c1 c2"], /called by its id/],
     [["request"], /feedback-request\.choose/],
     [["request", "-"], /Nothing was shown.*title: It is missing.*steps: It is missing/s, "{}"],
   ];
@@ -81,6 +83,7 @@ test("without a session nothing waits", () => {
     ["reply", "c1", "done"],
     ["reply", "cards-1", "done"],
     ["request", exampleOfRequest],
+    ["withdraw", "cards-1"],
     ["comments"],
     ["close"],
   ]) {

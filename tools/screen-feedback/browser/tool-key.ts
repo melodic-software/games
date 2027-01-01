@@ -11,6 +11,7 @@ export const toolKey =
       key.blur();
       session.useTool(isOn ? undefined : name);
     });
+    key.dataset.tool = name;
     return {
       node: key,
       place: "tools",

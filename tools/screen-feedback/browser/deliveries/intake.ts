@@ -204,7 +204,10 @@ function contextOf(item: Comment | Reply): string[] {
   const name = shortId(threadIdOf(item));
   const change = changeOf(item);
   if (item.motivation === "replying") {
-    return [`Reply ${shortId(item.id)} to comment ${name}`, ...change];
+    const step = item["sf:step"];
+    return step === undefined
+      ? [`Reply ${shortId(item.id)} to comment ${name}`, ...change]
+      : [`Question ${shortId(item.id)} about step "${step}" of request ${name}`, ...change];
   }
   const { version } = snapshotOf(item) ?? {};
   return [

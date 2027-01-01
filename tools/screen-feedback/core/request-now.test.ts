@@ -12,6 +12,7 @@ import {
   replied,
   reply,
   requested,
+  requestWithdrawn,
   response,
   sent,
   withdrawn,
@@ -19,7 +20,7 @@ import {
 import type { LogEvent } from "./generated/feedback-log.ts";
 import { batchToReplyTo, emptyState, merge, type State } from "./log.ts";
 import { waitingBatches } from "./query.ts";
-import { requestOn, requestsNow } from "./request-now.ts";
+import { requestOn, requestsNow, requestsOverOn } from "./request-now.ts";
 import type { AnswerToRequest } from "./response.ts";
 
 const after = (...events: LogEvent[]): State => merge(emptyState, events);
@@ -49,6 +50,28 @@ test("the newest request on a page takes the place of the one before, and both s
       ],
     );
   }
+});
+
+test("a withdrawn request leaves its page, and neither it nor the one before comes back", () => {
+  const events = [asked, requested(2, "cards-2"), requestWithdrawn(3, 2)];
+  const state = after(...events);
+  assert.equal(requestOn(state, page), undefined);
+  assert.deepEqual(
+    requestsOverOn(state, page).map((one) => [one.isReplaced, one.isWithdrawn]),
+    [
+      [true, false],
+      [false, true],
+    ],
+  );
+  assert.equal(merge(state, [...events, requestWithdrawn(4, 2)]), state);
+  assert.throws(() => batchToReplyTo(merge(state, [sent(10, reply(5, 2))]), id(2)), {
+    reason: "request-withdrawn",
+  });
+  assert.equal(requestOn(merge(state, [requested(5, "cards-3")]), page)?.request.id, id(5));
+  assert.throws(() => after(requestWithdrawn(3, 2)), { reason: "comment-unknown" });
+  assert.throws(() => after(sent(10, comment(2, "Wider")), requestWithdrawn(11, 2)), {
+    reason: "comment-unknown",
+  });
 });
 
 test("for each question and each value the answer of the newest response wins", () => {

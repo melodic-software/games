@@ -1,0 +1,51 @@
+/* https://drafts.csswg.org/css-color-adjust-1/#forced-colors-mode: shadows are gone, and only system colors show a state. */
+@media (forced-colors: active) {
+  :is(.panel, .sheet, .tip, .notice) {
+    border: 1px solid CanvasText;
+    background-color: Canvas;
+  }
+  :is(.cap, .lever, .count-badge, textarea, input:not([type="radio"], [type="checkbox"])) {
+    border: 1px solid ButtonBorder;
+  }
+  .cap:is([aria-pressed="true"], .down) {
+    forced-color-adjust: none;
+    --cap: Highlight;
+    --cap-down: Highlight;
+    --cap-lit: Highlight;
+    --on-sheet: HighlightText;
+  }
+  .quiet[aria-pressed="true"] {
+    forced-color-adjust: none;
+    --slot: Highlight;
+    --on-paint: HighlightText;
+    --on-paint-hover: Highlight;
+  }
+  .lever-cap {
+    forced-color-adjust: none;
+    --cap: Highlight;
+  }
+  .lever:not(.unset) [aria-checked="true"] {
+    forced-color-adjust: none;
+    --on-sheet: HighlightText;
+    --on-paint: HighlightText;
+    --on-paint-hover: transparent;
+    --on-cap-soft: HighlightText;
+  }
+  :focus-visible {
+    outline-color: CanvasText;
+  }
+  .fader-run::before {
+    border: 1px solid CanvasText;
+  }
+  .fader-cap {
+    forced-color-adjust: none;
+    --cap: Highlight;
+    --cap-lit: Highlight;
+    --on-sheet: HighlightText;
+  }
+  :is(.fader-lit, .fader-start) {
+    forced-color-adjust: none;
+    --changed: CanvasText;
+    --on-paint-soft: CanvasText;
+  }
+}

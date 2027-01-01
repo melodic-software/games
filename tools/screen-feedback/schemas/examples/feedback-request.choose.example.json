@@ -4,7 +4,7 @@
   "id": "cards-1",
   "title": "Layout of the parcel page",
   "purpose": "Three drafts of one page. Nothing is final, and parts can be mixed.",
-  "tools": ["point", "rectangle"],
+  "tools": ["point", "ellipse"],
   "commentKinds": { "keep": "Keep", "change": "Change" },
   "values": {
     "layout": {

@@ -10,6 +10,7 @@ export interface Line {
   readonly step: number;
   readonly name: string;
   readonly words: string;
+  readonly isAnswered: boolean;
 }
 type NumberOf = (comment: string) => number | undefined;
 
@@ -60,7 +61,11 @@ function linesForValues(
     const read = (setting: Setting): string =>
       readSetting({ ...others, group: "", now: value.start }, setting);
     return [
-      { name: value.label, words: change ? changeInWords(change, read) : word("request.skipped") },
+      {
+        name: value.label,
+        words: change ? changeInWords(change, read) : word("request.skipped"),
+        isAnswered: change !== undefined,
+      },
     ];
   });
 }
@@ -80,6 +85,7 @@ export const linesOf = (request: FeedbackRequest, answers: Answers, numberOf: Nu
       ...questions.map((question) => ({
         name: (isAlone && step.title) || question.question,
         words: wordsFor(question, answers, numberOf),
+        isAnswered: Object.keys(saidTo(answers, question.id)).length > 0,
       })),
       ...linesForValues(request, step, answers),
     ].map((line) => ({ step: index, ...line }));

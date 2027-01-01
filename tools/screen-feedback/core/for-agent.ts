@@ -178,12 +178,13 @@ export function forAgent(
   }
   const tellToRequest = (item: Reply | Response) =>
     isResponse(item) ? tellResponse(item) : tellQuestion(item);
-  const tellRequest = ({ request, page, isReplaced, isFinished, answers }: RequestNow) => ({
+  const tellRequest = ({ request, answers, ...now }: RequestNow) => ({
     id: request["sf:request"].id,
-    page,
+    page: now.page,
     title: request["sf:request"].title,
-    ...(isReplaced && { isReplaced }),
-    isFinished,
+    ...(now.isReplaced && { isReplaced: true }),
+    ...(now.isWithdrawn && { isWithdrawn: true }),
+    isFinished: now.isFinished,
     answers: answers.map(tellAnswer),
   });
   const tellInRequest = ({ by, item }: RequestThread["messages"][number]) =>

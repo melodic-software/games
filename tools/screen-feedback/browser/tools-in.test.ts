@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import schema from "../schemas/feedback-request.schema.json" with { type: "json" };
 import type { PanelSlice, Tool } from "./slice.ts";
+import { slicesWithAgent } from "./slices.ts";
 import { panelSlicesIn, toolsIn } from "./tools-in.ts";
 
 const toolNamed = (name: string): Tool => ({
@@ -30,6 +32,14 @@ test("the keys stand in the order of the list, without those that stand elsewher
   assert.deepEqual(
     toolsIn(slices).map(({ name }) => name),
     ["spot", "inside", "line"],
+  );
+});
+
+test("a request can name each tool that has a key in the panel, and no other", () => {
+  const withKey = toolsIn(slicesWithAgent).filter((tool) => !tool.hasKeyElsewhere);
+  assert.deepEqual(
+    schema.properties.tools.items.enum,
+    withKey.map(({ name }) => name),
   );
 });
 

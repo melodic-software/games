@@ -10,6 +10,7 @@ import type {
   Reply,
   Request,
   Requested,
+  RequestWithdrawn,
   Response,
 } from "./generated/feedback-log.ts";
 import { Refused } from "./refused.ts";
@@ -35,6 +36,7 @@ export interface Thread {
 }
 export interface RequestThread {
   readonly request: Request;
+  readonly isWithdrawn: boolean;
   readonly messages: readonly Message<Reply | Response>[];
 }
 export type AnyThread = Thread | RequestThread;
@@ -91,6 +93,8 @@ function add(draft: Draft, event: LogEvent): boolean {
       return addCallouts(draft, event);
     case "requested":
       return addRequest(draft, event);
+    case "request-withdrawn":
+      return withdrawRequest(draft, event);
   }
 }
 
@@ -128,7 +132,7 @@ export const newestIn = (messages: readonly AnyMessage[]): AnyMessage | undefine
 
 export function statusOf(thread: AnyThread): Status {
   const { messages } = thread;
-  if (!isAboutRequest(thread) && thread.comment["sf:status"] === "withdrawn") {
+  if (isAboutRequest(thread) ? thread.isWithdrawn : thread.comment["sf:status"] === "withdrawn") {
     return "withdrawn";
   }
   if (messages.some(isUnread)) {
@@ -169,7 +173,7 @@ export function batchToReplyTo({ threads }: State, comment: string): string {
     throw new Refused("nothing-said", comment);
   }
   if (statusOf(thread) === "withdrawn") {
-    throw new Refused("comment-withdrawn", comment);
+    throw new Refused(isAboutRequest(thread) ? "request-withdrawn" : "comment-withdrawn", comment);
   }
   const [unread] = unreadIn(thread);
   if (unread) {
@@ -195,15 +199,23 @@ function addBatch(draft: Draft, { id, created, first: { items } }: Batch): boole
 function addRequest({ threads }: Draft, { request }: Requested): boolean {
   const isNew = !threads.has(request.id);
   if (isNew) {
-    threads.set(request.id, { request, messages: [] });
+    threads.set(request.id, { request, isWithdrawn: false, messages: [] });
   }
   return isNew;
+}
+function withdrawRequest({ threads }: Draft, { request }: RequestWithdrawn): boolean {
+  const thread = threads.get(request);
+  if (!(thread && isAboutRequest(thread))) {
+    throw new Refused("comment-unknown", request);
+  }
+  threads.set(request, { ...thread, isWithdrawn: true });
+  return !thread.isWithdrawn;
 }
 
 function beginningFor(
   item: AnyMessage["item"],
   thread: AnyThread | undefined,
-): Pick<Thread, "comment"> | Pick<RequestThread, "request"> | undefined {
+): Pick<Thread, "comment"> | Omit<RequestThread, "messages"> | undefined {
   if (item.motivation === "commenting") {
     return { comment: item };
   }

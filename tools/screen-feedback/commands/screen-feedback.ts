@@ -94,6 +94,9 @@ const help = `A person points at a running page and says what is wrong; you answ
       Never ask for passwords or keys. When the person only looks and comments, open is enough.
       ${whereExamplesAre}
       All fields: ${schemas}/feedback-request.schema.json
+  screen-feedback withdraw <request>
+      Takes a request away when you no longer need the answers. The person sees that it is gone. What
+      they sent stays, and what they had begun they can still send.
   screen-feedback comments [<comment or request>]
       Lists what was sent so far, or shows one comment or request with everything said about it.
       View the screenshots before you reply. "screenshots" has one entry per mark, captured when it
@@ -184,6 +187,14 @@ function keyOf(given: unknown): string {
   throw new WrongRequest(
     `A comment is called by its key, such as c1, not "${String(given)}". It is "comment" in the answers of listen and comments. A request is called by its id.`,
   );
+}
+
+function requestIdOf(given: string | undefined): string {
+  const id = required(given, "Say which request: withdraw <id of the request>.");
+  if (isIdOfRequest(id)) {
+    return id;
+  }
+  throw new WrongRequest(`A request is called by its id, as in its file, not "${id}".`);
 }
 
 function required(value: string | undefined, message: string): string {
@@ -309,6 +320,10 @@ const commands: Readonly<Record<Request["word"], Command>> = {
   },
   callouts: { most: 1, parse: ([source], { page }) => calloutsRequest(source, page) },
   request: { most: 1, parse: ([source], { page }) => feedbackRequest(source, page) },
+  withdraw: {
+    most: 1,
+    parse: ([request]) => ({ word: "withdraw", request: requestIdOf(request) }),
+  },
   comments: {
     most: 1,
     parse: ([comment]) => ({
