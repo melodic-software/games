@@ -203,10 +203,13 @@ test("a box for files takes every kind, up to its size", inBrowser, async (t) =>
 test("a page that shows pictures large gives each one two keys", inBrowser, async (t) => {
   const page = await openBox(t);
   await page.evaluate(async () => {
+    const { openScreen } = await import(`${location.origin}/@id/@melodic-software/design-system`);
     const { openWritingBox }: typeof import("./index.ts") = await import(
       `${location.origin}/index.ts`
     );
+    const screen = openScreen({ name: "large-pictures" });
     const box = openWritingBox({
+      screen,
       name: "Your note",
       letters: 40,
       pictures: { most: 2, mostBytes: 300_000 },
@@ -218,7 +221,8 @@ test("a page that shows pictures large gives each one two keys", inBrowser, asyn
       (name) => new File(["a"], name, { type: name === "a.txt" ? "text/plain" : "text/csv" }),
     );
     box.put({ words: "", pictures: files });
-    document.body.append(box.node);
+    screen.add(box.node);
+    await screen.ready;
   });
   await page.getByRole("button", { name: "Open b.csv" }).click();
   assert.equal(await page.title(), "text/plain,text/csv1");
