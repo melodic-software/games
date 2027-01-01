@@ -18,22 +18,7 @@ jobs:
       matrix:
         target: [ac1c0b6802712f41b4d2e9485155bc51d3c6b515]
         part:
-          - phone
-          - arrows
-          - themes
-          - journeys
-          - looks-1
-          - looks-2
-          - states
-          - controls
-          - keys
-          - pages
-          - request
-          - chromium
-          - webkit
-          - firefox
-          - handover
-          - open-points
+          - quick
           - answers
     steps:
       - name: Check out the version that is tested

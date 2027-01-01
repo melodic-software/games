@@ -35,6 +35,14 @@ const example = (name: string) =>
       "utf8",
     ),
   );
+const chosenIn = (root: ShadowRoot): string =>
+  [...root.querySelectorAll("[aria-checked=true], [aria-pressed=true], input:checked")]
+    .filter((one) => one.checkVisibility())
+    .map(
+      (one) =>
+        one.ariaLabel || one.textContent?.trim() || one.closest("label")?.textContent?.trim(),
+    )
+    .join(", ");
 const keys = ["Settings", "Themes", "Details", "Close", "Show my answers", "Send all", "Files"];
 async function noteKeys({ has, note }: Run, when: string): Promise<void> {
   const there: string[] = [];
@@ -45,6 +53,35 @@ async function noteKeys({ has, note }: Run, when: string): Promise<void> {
   }
   note(`KEYS ${when}: ${there.join(", ")}`);
 }
+
+test("control: a choice pressed without a key before", { timeout: 300_000 }, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const run = await drivenAt(cleanUp, "answers-control", "/acceptance/plants", {});
+  for (const [when, key] of [
+    ["without a key", undefined],
+    ["after Shift", "Shift"],
+    ["after Tab", "Tab"],
+  ] as const) {
+    await run.step(when, async () => {
+      await run.page.mouse.click(300, 20);
+      if (key) {
+        await run.page.keyboard.press(key);
+      }
+      await run.ask({
+        word: "request",
+        request: { ...example("choose"), id: `layout-${key ?? "none"}` },
+      } as never);
+      await run.person.sees("Which layout");
+      await run.page.waitForTimeout(1200);
+    });
+    await run.step(`${when}, pressed`, async () => {
+      await run.press("Board");
+      await run.page.waitForTimeout(400);
+      run.note(`CHOSEN ${when}: ${await run.person.look(chosenIn)}`);
+    });
+  }
+  assert.deepEqual(run.failed(), []);
+});
 
 for (const [name, options] of Object.entries(looks)) {
   test(`answers put away at ${name}`, { timeout: 600_000 }, async () => {
@@ -112,7 +149,7 @@ for (const [name, options] of Object.entries(looks)) {
     await step("closed by key", async () => {
       await person.look((root) =>
         [...root.querySelectorAll("button")]
-          .find((one) => one.textContent?.trim() === "Close")
+          .find((one) => one.checkVisibility() && one.textContent?.trim() === "Close")
           ?.focus(),
       );
       await page.keyboard.press("Enter");
@@ -139,6 +176,15 @@ for (const [name, options] of Object.entries(looks)) {
       await ask(example("choose"));
       await person.sees("Which layout");
       await noteKeys(run, "another request");
+    });
+    await step("the first press on a choice after a key", async () => {
+      await press("Board");
+      await page.waitForTimeout(400);
+      const chosen = (): Promise<string> => person.look(chosenIn);
+      note(`CHOSEN by the first press: ${await chosen()}`);
+      await press("Board");
+      await page.waitForTimeout(400);
+      note(`CHOSEN by the second press: ${await chosen()}`);
     });
     await step("the key beside Next", async () => {
       const at = await person.look((root) => {
@@ -215,6 +261,11 @@ test("a page of a real Vite server", { timeout: 300_000 }, async () => {
     note(
       `AFTER THE CHANGE: ${await page.locator("#title").innerText()}; field: ${(await has("Send now")) ? await person.words("Comment") : "closed"}`,
     );
+  });
+  await step("the comment whose thing has changed is added", async () => {
+    await press("Add");
+    await page.waitForTimeout(500);
+    await run.rows("with the changed thing");
   });
   assert.deepEqual(run.failed(), []);
 });
