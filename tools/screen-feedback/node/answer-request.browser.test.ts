@@ -97,6 +97,25 @@ suite("answers to a request", { concurrency: 4 }, () => {
     },
   );
 
+  test("a value that is kept is as dark as a choice that is made", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { person, page } = await asked(cleanUp, "choose");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await person.pressSlowly("Cards");
+    await person.pressSlowly("Next");
+    await person.seesKey("Keep 12 px");
+    const isDark = (): Promise<boolean> =>
+      person.look((root) => {
+        const [keep, name] = [".tune > .cap", ".tune h3"].map((one) => root.querySelector(one));
+        return Boolean(
+          keep && name && getComputedStyle(keep).backgroundColor === getComputedStyle(name).color,
+        );
+      });
+    assert.equal(await isDark(), false);
+    await person.pressSlowly("Keep 12 px");
+    assert.equal(await valueAtLast(isDark, true), true);
+  });
+
   test("a tuned number and a tuned choice show at once and go out", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const step = { id: "space", text: "Set the page.", tunes: ["gap", "layout"] };
