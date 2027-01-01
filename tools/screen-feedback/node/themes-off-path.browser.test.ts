@@ -83,6 +83,7 @@ test(
     assert.ok(startsOfActs.length > 2);
     assert.equal(new Set(startsOfActs).size, 1, startsOfActs.join());
     await person.press("Themes");
+    assert.equal(await scrolledDown(), 0, "a window starts at its top again");
     await person.pressByKeyboard("Edit look");
     await person.goToKey("Text size");
     const box = () =>
