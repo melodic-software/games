@@ -17,8 +17,8 @@ import test from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 
 import { startLocalChromium } from "./browsers/local-chromium.ts";
+import { joinHeadedBrowser } from "./headed-browser.ts";
 import { findNewestChromium } from "./newest-chromium.ts";
-import { joinWindowOfPerson } from "./window-for-person.ts";
 
 const POLL_MS = 100;
 const PATIENCE_MS = 15_000;
@@ -71,8 +71,8 @@ test("a window is visible, and nothing of it is left after kill -9", {
   installChromiumWithoutScreen(join(workshop, "browsers"));
   const scratch = join(workshop, "scratch");
   mkdirSync(scratch);
-  const script = `import { startWindowForPerson } from ${JSON.stringify(import.meta.resolve("./window-for-person.ts"))};
-const page = await (await startWindowForPerson(new AsyncDisposableStack())).newPage();
+  const script = `import { startHeadedBrowser } from ${JSON.stringify(import.meta.resolve("./headed-browser.ts"))};
+const page = await (await startHeadedBrowser(new AsyncDisposableStack())).newPage();
 console.log(await page.evaluate(() => navigator.userAgent + document.body.requestPointerLock));`;
   const owner = spawn(process.execPath, ["--input-type=module", "--eval", script], {
     env: {
@@ -108,7 +108,7 @@ test("a browser that was joined keeps its settings and stays open", {
   await session.send("Target.createTarget", { url: "about:blank" });
 
   const cleanUp = new AsyncDisposableStack();
-  const joined = await joinWindowOfPerson(`http://127.0.0.1:${port}`, cleanUp);
+  const joined = await joinHeadedBrowser(`http://127.0.0.1:${port}`, cleanUp);
   const page = joined.contexts()[0]?.pages()[0];
   assert.ok(await page?.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches));
   await cleanUp.disposeAsync();
