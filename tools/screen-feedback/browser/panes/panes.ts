@@ -75,8 +75,11 @@ function openPane(
     name,
     title,
     node,
-    keys: [collapse, move],
     heading,
+    putKeysAround(title: HTMLElement): void {
+      title.before(collapse);
+      title.after(move);
+    },
     keep,
     setSize,
     size: (): number => size,

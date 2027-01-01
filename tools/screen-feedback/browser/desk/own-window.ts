@@ -47,7 +47,7 @@ export function ownWindow({
   const { root } = home;
   const pane = home.paneOf(name);
   node.classList.add("headed");
-  handle.before(...pane.keys);
+  pane.putKeysAround(handle);
   const outside: readonly Position[] = [
     ...(standAtMark ? (["mark"] as const) : []),
     ...corners,
