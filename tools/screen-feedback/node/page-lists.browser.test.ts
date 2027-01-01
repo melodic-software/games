@@ -245,8 +245,10 @@ for (const kind of kinds) {
           await page.mouse.up();
         }),
       );
-      const scrolls = { skip: kind !== "chromium" && "Only Chromium takes touches by its driver." };
-      await t.test("a touch that turns into scrolling", scrolls, () =>
+      if (kind !== "chromium") {
+        return;
+      }
+      await t.test("a touch that turns into scrolling", () =>
         onList(seat, many, async () => {
           const driver = await page.context().newCDPSession(page);
           const { x, y } = await keyAt(person, 4);
