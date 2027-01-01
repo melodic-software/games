@@ -135,6 +135,8 @@ const notLookedFor =
   "The page is not open now, so nobody has looked for the places. The person sees the callouts when it is opened.";
 const aboutMissing =
   "Nothing on the page fits, or several things do. Name one thing with selector, quote or both, and give the whole list again.";
+const inOpenBrowser =
+  " To use a browser that is open already, say: open <address or file> --join <browser>.";
 const aboutSteps = `The person sees what you do, so say each step in words: answer c1 in-progress "Reading the styles", or working "Running all tests" for what belongs to no single comment. After ${patienceMinutes} minutes without a sign they see that you are not responding. When all is answered, listen again: until then they see that you are offline.`;
 
 function nextOf(tell: ReturnType<typeof forAgent>): readonly string[] {
@@ -424,15 +426,23 @@ function handlerOf({ agent, settings, window, addressNow, ended, pathOf }: Parts
         return refusal(error.message);
       }
       if (request.word === "open") {
-        const { message, exitCode } = error as Error & { exitCode?: number };
-        const [reason = ""] = stripVTControlCharacters(message).split("\n");
-        const { address } = request;
-        const said = reason.replaceAll(address, withoutSecrets(address));
-        return refusal(`The page is not open: ${said}`, undefined, exitCode);
+        return whyNotOpen(error as Failed, request);
       }
       throw error;
     }
   };
+}
+
+type Failed = Error & { readonly exitCode?: number };
+
+function whyNotOpen(
+  { message, exitCode }: Failed,
+  { address, join }: Extract<Request, { word: "open" }>,
+): Response {
+  const [reason = ""] = stripVTControlCharacters(message).split("\n");
+  const said = reason.replaceAll(address, withoutSecrets(address));
+  const advice = exitCode === exitCodes.missingHere && !join ? inOpenBrowser : "";
+  return refusal(`The page is not open: ${said}${advice}`, undefined, exitCode);
 }
 
 function explain({ reason, about, others }: Refused, keyOf: (comment: string) => string): Response {
