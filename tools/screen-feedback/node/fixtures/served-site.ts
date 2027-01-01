@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -9,6 +9,7 @@ import { callProcess } from "../call-process.ts";
 import { findStore } from "../find-store.ts";
 import { screenFeedback } from "../http-handler.ts";
 import type { Request, Response } from "../requests.ts";
+import { largePanel } from "./loop.ts";
 import { pages } from "./pages.ts";
 
 export interface ServedSite {
@@ -36,6 +37,11 @@ export async function serveWithTool(cleanUp: AsyncDisposableStack): Promise<Serv
       }
     });
   }
+  mkdirSync(join(folder, "config", "screen-feedback"), { recursive: true });
+  writeFileSync(
+    join(folder, "config", "screen-feedback", "settings.json"),
+    JSON.stringify(largePanel),
+  );
   const store = findStore(folder);
   const showPage = ({ rest }: { readonly rest: string }): globalThis.Response | undefined => {
     const page = pages[`/${rest}`]?.replace("<title>", `${tag}<title>`);

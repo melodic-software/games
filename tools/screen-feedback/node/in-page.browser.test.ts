@@ -34,6 +34,7 @@ test(
     }
 
     const before = await open(true);
+    await before.press("Unfold");
     await before.press("Whole page");
     await before.write("Wider");
     await before.press("Take a screenshot");

@@ -79,7 +79,6 @@ export function openDock({
   dressed,
 }: Dockable) {
   const narrowWindow = matchMedia(narrow);
-  const isNarrowAtStart = narrowWindow.matches;
   const isSheet = (): boolean => !panel && narrowWindow.matches;
   const preview = make("div", { class: "docked landing", hidden: true });
   const goals = [...corners, ...sides].map((place) =>
@@ -105,7 +104,7 @@ export function openDock({
     return offers().includes(place) ? place : start;
   }
   const isFolded = (): boolean =>
-    !(panel || isUnfoldedForNow) && (isAside || (now().isFolded ?? isNarrowAtStart));
+    !(panel || isUnfoldedForNow) && (isAside || (now().isFolded ?? true));
   function unfoldForNow(isWanted: boolean): void {
     if (isWanted ? isFolded() : isUnfoldedForNow) {
       isUnfoldedForNow = isWanted;

@@ -5,9 +5,9 @@ import { suite, test } from "node:test";
 import type { Page } from "playwright-core";
 
 import type { Box, Point } from "../core/shapes.ts";
-import { type Loop, openLoop } from "./fixtures/loop.ts";
+import { type Loop, openLoopOfNewPerson } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
-import { inBrowser } from "./fixtures/stage.ts";
+import { inBrowser, openLoopFor } from "./fixtures/stage.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 interface Seen extends Box {
@@ -56,7 +56,7 @@ const placeAtLast = (person: Person, wanted: string): Promise<string> =>
 const near = (one: number, other: number): boolean => Math.abs(one - other) < 2;
 
 async function openAt(cleanUp: AsyncDisposableStack, width = 1280, height = 800) {
-  const loop = await openLoop(cleanUp);
+  const loop = await openLoopFor(width)(cleanUp);
   const page = await loop.open("/next");
   await page.setViewportSize({ width, height });
   await page.reload();
@@ -189,6 +189,24 @@ suite("the places of the panel", () => {
       assert.equal(await placeAtLast(person, "top-right"), "top-right");
     },
   );
+
+  test("it is small at first, and stays large once it was unfolded", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { open } = await openLoopOfNewPerson(cleanUp);
+    const page = await open("/next");
+    const person = await personAt(page);
+    assert.equal(page.viewportSize()?.width, 1280);
+    assert.equal((await windowNow(person)).isFolded, true);
+    await person.press("Whole page");
+    await person.write("Wider");
+    assert.equal((await windowNow(person)).isFolded, false, "there is room to write");
+    await person.press("Add");
+    await person.seesKey("Unfold");
+    await person.press("Unfold");
+    await person.sees("Wider");
+    await page.reload();
+    await (await personAt(page)).sees("Wider");
+  });
 
   test(
     "in a narrow window it is a sheet that the head makes higher, lower and folded",

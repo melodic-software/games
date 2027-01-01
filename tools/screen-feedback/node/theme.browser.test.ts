@@ -291,7 +291,7 @@ test("a lever follows the hand, and the tool shows each step at once", inBrowser
     assert.deepEqual(await wornAtLast(person, wanted), wanted);
   }
   await page.mouse.up();
-  assert.deepEqual(JSON.parse(readFileSync(personFile, "utf8")), { textSize: 160 });
+  assert.equal(JSON.parse(readFileSync(personFile, "utf8")).textSize, 160);
   await person.press("Reset all");
   assert.deepEqual(await wornAtLast(person, { size }), { size });
 });

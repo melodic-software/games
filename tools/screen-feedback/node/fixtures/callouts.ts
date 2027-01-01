@@ -4,8 +4,9 @@ import type { Page } from "playwright-core";
 import type { NewEvidence } from "../../core/callout.ts";
 import type { Box } from "../../core/shapes.ts";
 import type { WrittenCallout } from "../read-callouts.ts";
-import { type Loop, openLoop } from "./loop.ts";
+import type { Loop } from "./loop.ts";
 import { type Person, personAt } from "./person.ts";
+import { openLoopFor } from "./stage.ts";
 
 export const inBrowser = {
   skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
@@ -66,7 +67,7 @@ export async function stageAt(
   path: string,
   size = { width: 1280, height: 720 },
 ): Promise<Stage> {
-  const loop = await openLoop(cleanUp);
+  const loop = await openLoopFor(size.width)(cleanUp);
   const page = await loop.open(path);
   await page.setViewportSize(size);
   const showCallouts = (...callouts: readonly WrittenCallout[]) =>

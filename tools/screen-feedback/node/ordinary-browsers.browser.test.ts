@@ -47,6 +47,7 @@ async function openHosted(kind: Kind, cleanUp: AsyncDisposableStack, tag = goodT
     await person.press("Feedback");
     await toolStands(page);
     await page.waitForTimeout(longestDoubleTapMilliseconds);
+    await person.press("Unfold");
     return { page, person };
   }
   return { ...site, profile, load, open };
