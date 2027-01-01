@@ -8,9 +8,10 @@ import type { Setting } from "#core/page-value.ts";
 
 import { cap } from "../../keys.ts";
 import { word } from "../../strings.ts";
+import { slideOf } from "./slide.ts";
 
-const subject = "request";
-
+type KnownValue = NonNullable<FeedbackRequest["values"]>[string];
+type NumberValue = Extract<KnownValue, { kind: "number" }>;
 interface Given {
   readonly screen: Pick<PartsScreen, "wear">;
   readonly values: NonNullable<FeedbackRequest["values"]>;
@@ -22,66 +23,93 @@ export interface Tunes {
   readonly hint: string;
   show(answers: Answers, onPage: Settings): void;
 }
+interface Control {
+  readonly nodes: readonly HTMLElement[];
+  show(setting: Setting): void;
+}
 
-export function tunesOf({ screen, values, step, tune }: Given): Tunes {
-  const known = (step.tunes ?? []).flatMap((id): (readonly [string, Value])[] => {
-    const { css: _, ...value } = values[id] ?? {};
-    return "kind" in value ? [[id, { ...value, group: "", now: value.start } as Value]] : [];
+const valueFrom = ({ css: _, ...value }: KnownValue): Value => ({
+  ...value,
+  group: "",
+  now: value.start,
+});
+
+function numberControl(given: NumberValue, change: (setting: Setting) => void): Control {
+  const { label, start, min, max, step } = given;
+  const value = valueFrom(given);
+  const slide = slideOf({
+    name: label,
+    scale: { min, max, step },
+    start,
+    help: word("request.tuneHelp"),
+    read: (next) => readSetting(value, next),
+    change,
   });
-  const list = {
-    format: "values",
-    version: 1,
-    subject,
-    values: Object.fromEntries(known),
-  } as const;
-  const book = new ValueBook([list]);
-  let isShowing = false;
-  let shown: Settings = {};
-  const rows = known.map(([id, value]) => {
-    const row = valueRow(screen, { book, spot: { subject, id } });
-    const keep = cap(
-      {
-        words: word("request.keep", { setting: readSetting(value, value.start) }),
-        help: word("request.keepHelp"),
-      },
-      () => tune(id, [value.start, value.start]),
-      "small",
-    );
-    return {
-      id,
-      value,
-      row,
-      keep,
-      node: make("div", { class: "tune", title: word("request.tuneHelp") }, row.node, keep),
-    };
-  });
+  return {
+    nodes: [make("h3", {}, label), slide.node],
+    show: (setting) => slide.show(Number(setting)),
+  };
+}
+
+function rowControl(
+  screen: Given["screen"],
+  given: KnownValue,
+  change: (setting: Setting) => void,
+): Control {
+  const spot = { subject: "request", id: "value" };
+  const values = { [spot.id]: valueFrom(given) };
+  const book = new ValueBook([{ format: "values", version: 1, subject: spot.subject, values }]);
+  const row = valueRow(screen, { book, spot });
+  row.node.title = word("request.tuneHelp");
+  let shown: Setting = given.start;
   book.onChange(() => {
-    for (const { id, value, row } of rows) {
-      const now = book.now(row.spot);
-      row.show();
-      if (!isShowing && now !== shown[id]) {
-        tune(id, [value.start, now]);
-      }
+    row.show();
+    const now = book.now(spot);
+    if (now !== shown) {
+      change(now);
     }
   });
-  const [first] = known;
+  return {
+    nodes: [row.node],
+    show(setting) {
+      shown = setting;
+      book.set(spot, setting);
+      book.settle();
+      row.show();
+    },
+  };
+}
+
+export function tunesOf({ screen, values, step, tune }: Given): Tunes {
+  const rows = (step.tunes ?? []).flatMap((id) => {
+    const value = values[id];
+    if (!value) {
+      return [];
+    }
+    const { start } = value;
+    const change = (setting: Setting): void => tune(id, [start, setting]);
+    const control =
+      value.kind === "number" ? numberControl(value, change) : rowControl(screen, value, change);
+    const startInWords = readSetting(valueFrom(value), start);
+    const keep = cap(
+      { words: word("request.keep", { setting: startInWords }), help: word("request.keepHelp") },
+      () => change(start),
+      "small",
+    );
+    const node = make("div", { class: "tune" }, ...control.nodes, keep);
+    return [{ id, start, startInWords, control, keep, node }];
+  });
+  const [first] = rows;
   return {
     nodes: rows.map(({ node }) => node),
-    hint: first
-      ? word("request.moveOrKeep", { setting: readSetting(first[1], first[1].start) })
-      : "",
+    hint: first ? word("request.moveOrKeep", { setting: first.startInWords }) : "",
     show(answers, onPage) {
-      shown = onPage;
-      isShowing = true;
       const tuned = answers.flatMap((one) => ("tuned" in one ? one.tuned : []));
-      for (const { id, value, row, keep } of rows) {
-        book.set(row.spot, onPage[id] ?? value.start);
-        book.settle();
-        row.show();
-        const isKept = tuned.some((one) => one.value === id && one.to === value.start);
+      for (const { id, start, control, keep } of rows) {
+        control.show(onPage[id] ?? start);
+        const isKept = tuned.some(({ value, to }) => value === id && to === start);
         keep.ariaPressed = String(isKept);
       }
-      isShowing = false;
     },
   };
 }

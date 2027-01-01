@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { suite, test } from "node:test";
 
 import { asked, atRow, attribute, commentOnRow, request, responsesTo } from "./fixtures/asked.ts";
-import { inBrowser } from "./fixtures/callouts.ts";
+import { inBrowser, stageAt } from "./fixtures/callouts.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 suite("answers to a request", { concurrency: 4 }, () => {
@@ -96,6 +96,37 @@ suite("answers to a request", { concurrency: 4 }, () => {
       ]);
     },
   );
+
+  test("a tuned number and a tuned choice show at once and go out", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const step = { id: "space", text: "Set the page.", tunes: ["gap", "layout"] };
+    const stage = await stageAt(cleanUp, "/bays");
+    const { person, page } = stage;
+    await stage.ask({ word: "request", request: request("choose", { steps: [step] }) });
+    await person.sees("12 px");
+    await person.look((root) => root.querySelector<HTMLElement>(".slide [role='slider']")?.focus());
+    await page.keyboard.press("ArrowRight");
+    await person.sees("14 px");
+    await person.press("Cards");
+    const shown = (): Promise<(string | null)[]> =>
+      page.evaluate(() => {
+        const { style } = document.documentElement;
+        const layout = document.documentElement.getAttribute("data-control-layout");
+        return [style.getPropertyValue("--card-gap"), layout];
+      });
+    assert.deepEqual(await valueAtLast(shown, ["14px", "cards"]), ["14px", "cards"]);
+    await person.press("Send");
+    await person.sees("Sent. Thank you.");
+    const [heard] = (await responsesTo(stage)) as { answers: unknown }[];
+    assert.deepEqual(heard?.answers, [
+      {
+        tuned: [
+          { value: "gap", from: 12, to: 14 },
+          { value: "layout", from: "table", to: "cards" },
+        ],
+      },
+    ]);
+  });
 
   test("answers in progress are there again after a reload", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();

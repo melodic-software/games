@@ -32,13 +32,6 @@ test("with the colors of the system, edges and states are still seen", inBrowser
     edges: ["solid", "solid", "solid"],
     areLit: [true, true],
   });
-  await person.press("Next");
-  await person.sees("Set the space until it feels right.");
-  const edgeOfNumber = await person.look((root) => {
-    const field = root.querySelector(".request .number-window");
-    return field && getComputedStyle(field).borderTopStyle;
-  });
-  assert.equal(edgeOfNumber, "solid");
   await commentOnRow(stage, "Too dark");
   const field = await person.look(
     (root) => root.activeElement && getComputedStyle(root.activeElement).borderTopStyle,

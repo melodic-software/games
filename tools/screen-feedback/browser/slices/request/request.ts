@@ -80,7 +80,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
   const news = make("p", { class: "unseen", role: "status" });
   const badge = countBadge();
   const back = quietKey(
-    { words: word("request.back"), icon: "back", help: word("request.backHelp") },
+    { words: word("request.back"), icon: "undo", help: word("request.backHelp") },
     () => moveTo(phaseNow() === "check" ? lastStep() : stepNow() - 1),
   );
   const skip = quietKey(

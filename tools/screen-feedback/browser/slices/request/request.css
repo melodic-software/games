@@ -74,7 +74,7 @@
 .request-core > .question:not(:only-child, .compare + .question) {
   flex-basis: 100%;
 }
-.question h3 {
+:is(.question, .tune) h3 {
   min-width: 0;
   font-size: var(--body);
   font-weight: 640;
@@ -140,24 +140,20 @@
 }
 .slide output {
   min-width: 4em;
+  font-weight: 640;
   text-align: right;
 }
 .tune {
   flex: 1 1 100%;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space);
+  gap: var(--space-near) var(--space);
   min-width: 0;
 }
-.tune .row {
-  flex: 1;
+.tune > :is(.slide, .row) {
+  flex: 1 1 11em;
   min-width: 0;
-}
-.tune .row-number {
-  grid-template:
-    "name run back window" auto
-    / fit-content(45%) minmax(3.5em, 1fr) auto calc(4.5 * var(--u));
-  column-gap: var(--space-near);
 }
 .request .icon-best {
   display: inline-block;
