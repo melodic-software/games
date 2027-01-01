@@ -117,7 +117,8 @@ const stubborn = `<!doctype html><title>Stubborn</title><p class="open">All may 
   });
 </script>`;
 const stuck = `<!doctype html><title>Stuck</title><p>Works</p><script>
-onmessage = () => { parent.postMessage("hangs", "*"); for (const end = performance.now() + 5000; performance.now() < end; ); };</script>`;
+function hang() { for (const end = performance.now() + 5000; performance.now() < end; ); }
+onmessage = () => { parent.postMessage("hangs", "*"); setTimeout(hang); };</script>`;
 
 const order = `<!doctype html><title>Order</title><meta name="color-scheme" content="light dark">${look}
 <h1>Order</h1><div style="height: 1500px"></div>

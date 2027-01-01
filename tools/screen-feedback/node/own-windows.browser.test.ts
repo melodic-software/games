@@ -162,7 +162,7 @@ const reachOf = (person: Person, name: Name, keys = "button"): Promise<Reach> =>
           .filter((key) => key.checkVisibility())
           .filter((key) => {
             const box = key.getBoundingClientRect();
-            return !isHit(key, box.left + box.width / 2, box.top + box.height / 2);
+            return window && !isHit(window, box.left + box.width / 2, box.top + box.height / 2);
           })
           .map((key) => key.ariaLabel ?? key.textContent),
         ...(middle !== undefined && free.length >= 24 && { gripAt: { x: middle, y } }),
@@ -325,16 +325,20 @@ suite("windows of their own", { concurrency: 4 }, () => {
                 const words = document.createRange();
                 words.selectNodeContents(title);
                 const { left = 0 } = title.closest(".desk")?.getBoundingClientRect() ?? {};
-                return [title.textContent, Math.round(words.getBoundingClientRect().left - left)];
+                return [title.textContent, words.getBoundingClientRect().left - left];
               }),
           );
-        const [[, line] = ["", 0]] = await lines();
+        const apart = async (): Promise<[string, number][]> => {
+          const all = await lines();
+          const [[, first] = ["", 0]] = all;
+          return all.map(([title, left]) => [title, Math.round(left - first)]);
+        };
         const wanted: [string, number][] = [
-          ["Comments (1)", line],
-          ["Conversation", line],
-          ["Files (0)", line],
+          ["Comments (1)", 0],
+          ["Conversation", 0],
+          ["Files (0)", 0],
         ];
-        assert.deepEqual(await valueAtLast(lines, wanted), wanted);
+        assert.deepEqual(await valueAtLast(apart, wanted), wanted);
       },
     );
   }
@@ -382,6 +386,7 @@ suite("windows of their own", { concurrency: 4 }, () => {
       await person.sees(firstQuestion(request("approve")));
       await person.seesKey("Approve");
       assert.deepEqual(await valueAtLast(covered, []), [], "a request and a callout");
+      assert.deepEqual(await valueAtLast(() => ringOf(person), wholeRing), wholeRing);
       assert.equal(await isReadable(), true);
       assert.deepEqual((await reachOf(person, "panel")).covered, []);
     },
@@ -415,6 +420,9 @@ suite("windows of their own", { concurrency: 4 }, () => {
     await person.seesKey("Callouts without a place: 1");
     const covered = () => coveredCallouts(person);
     assert.deepEqual(await valueAtLast(covered, []), [], "files at the lower left");
+    await person.press("Callouts without a place: 1");
+    await person.seesKey("Collapse callout B");
+    assert.deepEqual(await valueAtLast(covered, []), [], "the callout without a place is open");
     await placeWindow(ask, "files", "top-right");
     await placeWindow(ask, "conversation", "bottom-left");
     await valueAtLast(() => positionOf(person, "conversation"), "bottom-left");
@@ -422,9 +430,6 @@ suite("windows of their own", { concurrency: 4 }, () => {
     await placeWindow(ask, "conversation", "top-left");
     await valueAtLast(() => positionOf(person, "conversation"), "top-left");
     assert.deepEqual(await valueAtLast(covered, []), [], "the conversation at the top left");
-    await person.press("Callouts without a place: 1");
-    await person.sees("About #nowhere");
-    assert.deepEqual(await valueAtLast(covered, []), [], "the callout without a place is open");
   });
 
   test("a conversation that grows gives the page no error", inBrowser, async () => {
@@ -555,6 +560,8 @@ suite("windows of their own", { concurrency: 4 }, () => {
       }
       await detachConversation(person);
       assert.deepEqual(await valueAtLast(() => coveredInHeads(person), []), []);
+      const wholeRing = { name: "TEXTAREA", hasRing: true, cut: 0 };
+      assert.deepEqual(await valueAtLast(() => ringOf(person), wholeRing), wholeRing);
       for (const name of ["files", "panel", "conversation"] as const) {
         await bringToFront(page, person, name);
       }

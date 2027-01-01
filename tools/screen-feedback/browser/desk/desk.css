@@ -344,7 +344,7 @@
   rotate: 180deg;
 }
 .collapsible {
-  --ring: max(4px, calc(0.3125 * var(--u)));
+  --ring: max(5px, calc(0.3125 * var(--u)));
   flex: 1 1 auto;
   display: grid;
   align-content: start;

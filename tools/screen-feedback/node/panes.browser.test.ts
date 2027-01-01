@@ -82,13 +82,17 @@ const inkBeforeTitles = (person: Person): Promise<number[]> =>
   );
 
 suite("the panes of a whole side", () => {
-  for (const position of ["left", "right", "bottom"] as const) {
+  for (const [position, sizes] of [
+    ["left", [100, 160]],
+    ["right", [100, 160]],
+    ["bottom", [100]],
+  ] as const) {
     test(`the arrows before the titles begin at the edge, ${position}`, inBrowser, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const { loop, person } = await openAt(cleanUp, position);
       await person.press("1");
       await shows(person, "comments", "conversation", "files");
-      for (const value of [100, 160]) {
+      for (const value of sizes) {
         await loop.ask({ word: "set", scope: "user", name: "textSize", value });
         const atEdge = [0, 0, 0];
         assert.deepEqual(

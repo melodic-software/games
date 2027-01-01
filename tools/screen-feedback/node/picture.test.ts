@@ -23,7 +23,8 @@ test("a mark that follows another at once has its picture too, and neither shows
   };
   const camera = openCamera({
     findClosedRoots: async () => true,
-    hide: () => turn(true),
+    hideFrames: async () => true,
+    hidePage: () => turn(true),
     show: () => turn(false),
   });
   const protocol = windowThatShows(() => (isHidden ? "the page" : "the tool"));
@@ -42,7 +43,8 @@ for (const unsure of ["find", "hide", "show"]) {
     };
     const camera = openCamera({
       findClosedRoots: () => answer("find"),
-      hide: () => answer("hide"),
+      hideFrames: async () => true,
+      hidePage: () => answer("hide"),
       show: () => answer("show"),
     });
     const protocol = windowThatShows(() => "a secret");
@@ -64,7 +66,8 @@ for (const step of ["finding", "hiding", "capturing", "showing"]) {
     };
     const camera = openCamera({
       findClosedRoots: () => answer("finding", true),
-      hide: () => answer("hiding", true),
+      hideFrames: () => answer("hiding", true),
+      hidePage: async () => assert.fail("the page is not hidden for no picture"),
       show: () => answer("showing", true),
     });
     const protocol = { send: () => answer("capturing", { data: "" }) } as Partial<Protocol>;
@@ -78,7 +81,8 @@ for (const step of ["finding", "hiding", "capturing", "showing"]) {
 test("a picture that the browser refuses is no late one", async () => {
   const camera = openCamera({
     findClosedRoots: async () => true,
-    hide: async () => true,
+    hideFrames: async () => true,
+    hidePage: async () => true,
     show: async () => true,
   });
   const protocol = { send: () => Promise.reject(new Error("refused")) } as Partial<Protocol>;
@@ -92,7 +96,8 @@ test("all that is asked for while one picture is taken shares the next one", asy
   let taken = 0;
   const camera = openCamera({
     findClosedRoots: async () => true,
-    hide: async () => true,
+    hideFrames: async () => true,
+    hidePage: async () => true,
     show: async () => true,
   });
   const protocol = windowThatShows(() => {
@@ -116,7 +121,8 @@ test("pictures that wait for each other share one time limit", async (t) => {
   });
   const camera = openCamera({
     findClosedRoots: () => new Promise(() => undefined),
-    hide: async () => true,
+    hideFrames: async () => true,
+    hidePage: async () => true,
     show: async () => true,
   });
   const protocol = windowThatShows(() => "the page");

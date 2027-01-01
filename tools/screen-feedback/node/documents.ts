@@ -208,25 +208,18 @@ export async function putToolInto(
     );
     return answers.every(({ result }) => result?.value === true);
   }
-  async function hideFramesFirst(withMarks: boolean): Promise<boolean> {
-    const tools = toolsNow();
-    const isOfPage = ({ part, frame }: ToolInFrame): boolean => isOutermost(part, frame);
-    const call = `hide(${withMarks})`;
-    return (
-      isEachReached(tools) &&
-      (await askEach(
-        tools.filter((one) => !isOfPage(one)),
-        call,
-      )) &&
-      askEach(tools.filter(isOfPage), call)
-    );
-  }
+  const isOfPage = ({ part, frame }: ToolInFrame): boolean => isOutermost(part, frame);
   const camera = openCamera({
     async findClosedRoots() {
       const handedOver = await Promise.allSettled([...parts.values()].map(handOverClosedRoots));
       return handedOver.every(({ status }) => status === "fulfilled");
     },
-    hide: hideFramesFirst,
+    async hideFrames(withMarks) {
+      const tools = toolsNow();
+      const inFrames = tools.filter((one) => !isOfPage(one));
+      return isEachReached(tools) && askEach(inFrames, `hide(${withMarks})`);
+    },
+    hidePage: (withMarks) => askEach(toolsNow().filter(isOfPage), `hide(${withMarks})`),
     async show() {
       const tools = toolsNow();
       const isShown = await askEach(tools, "show()");

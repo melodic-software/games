@@ -272,7 +272,7 @@ async function hangWhenHiding(page: Page): Promise<void> {
   await page.frames()[1]?.evaluate(() => {
     const beginsToHide = new MutationObserver(() => {
       beginsToHide.disconnect();
-      dispatchEvent(new MessageEvent("message"));
+      Reflect.get(globalThis, "hang")();
     });
     for (const host of document.querySelectorAll("[data-screen-feedback]")) {
       beginsToHide.observe(host, { attributeFilter: ["style"] });
