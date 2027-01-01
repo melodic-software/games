@@ -159,6 +159,7 @@ function untilSo(root: ShadowRoot, isSo: () => boolean): Promise<boolean> {
   });
 }
 
+class NoTool extends Error {}
 type LookIntoRoot = (source: string, given?: unknown) => Promise<unknown>;
 
 async function lookByDriver(page: Page, looksAt: Page | Frame): Promise<LookIntoRoot> {
@@ -167,7 +168,7 @@ async function lookByDriver(page: Page, looksAt: Page | Frame): Promise<LookInto
     const { root } = await driver.send("DOM.getDocument", { depth: -1, pierce: true });
     const [shadow] = hostIn(root as Node_)?.shadowRoots ?? [];
     if (!shadow) {
-      throw new Error("The tool is not on the page.");
+      throw new NoTool("The tool is not on the page.");
     }
     const { object } = await driver.send("DOM.resolveNode", {
       backendNodeId: shadow.backendNodeId,
@@ -231,8 +232,18 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
       const tool = (${toolIn.toString()})(this);
       return (${untilSo.toString()})(this, () => (${isSo.toString()})(tool, given));
     }`;
-    async function isSettled(): Promise<void> {
-      while (!(patience.signal.aborted || (await call(look, given)))) {
+    async function isSoNow(): Promise<boolean> {
+      try {
+        return (await call(look, given)) === true;
+      } catch (error) {
+        if (error instanceof NoTool) {
+          return false;
+        }
+        throw error;
+      }
+    }
+    async function untilSettled(): Promise<void> {
+      while (!(patience.signal.aborted || (await isSoNow()))) {
         await setTimeout(pauseMilliseconds);
       }
     }
@@ -247,7 +258,7 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
       throw new Error(`${wanted}. There is: ${words.join(" | ")}. Panel: ${JSON.stringify(panel)}`);
     });
     try {
-      await Promise.race([isSettled(), isTooLate]);
+      await Promise.race([untilSettled(), isTooLate]);
     } finally {
       patience.abort();
     }
