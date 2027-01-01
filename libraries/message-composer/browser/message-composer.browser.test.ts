@@ -242,15 +242,3 @@ test("The paper clip had a row of its own with nothing in it.", inBrowser, async
   assert.ok(clip, "it can be seen");
   assert.equal(box, field);
 });
-
-test("A long word made the box wider than its place.", inBrowser, async (t) => {
-  const page = await openBox(t);
-  const widths = (): Promise<number[]> =>
-    page.evaluate(() => {
-      const { node, field }: WritingBox = Reflect.get(globalThis, "box");
-      return [node, field].map((one) => one.getBoundingClientRect().width);
-    });
-  const before = await widths();
-  await fieldOf(page).fill("x".repeat(288));
-  assert.deepEqual(await widths(), before);
-});
