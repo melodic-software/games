@@ -155,7 +155,8 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
     await person.seesKey("Not sent yet: 1");
     const small = await boxes(stage);
     assert.ok(small.panel.height < 190, `${small.panel.height} pixels high`);
-    assert.deepEqual(await unseen(stage, ["Not sent yet: 1", "Send all", "Approve"]), []);
+    await person.seesNoKey("Send all");
+    assert.deepEqual(await unseen(stage, ["Not sent yet: 1", "Send", "Approve"]), []);
     await person.pressSlowly("Not sent yet: 1");
     await person.seesKey("Send now");
     assert.equal(await person.words("Comment"), "Too dark");

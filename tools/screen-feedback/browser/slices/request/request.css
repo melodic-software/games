@@ -306,7 +306,7 @@
 [data-small]:has(> .foldable + footer) :is(.request-in-front, footer) .told {
   inset: auto 0 calc(100% + 6px);
 }
-[data-small] > footer:has(.request-foot:not([data-sent])) > .send {
+[data-small] > footer:has(.request-foot:not([data-sent])) > .send > .cap {
   display: none;
 }
 [data-small] .request-in-first,
