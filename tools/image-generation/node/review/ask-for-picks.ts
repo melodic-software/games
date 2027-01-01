@@ -51,6 +51,7 @@ export async function askForPicks({
   });
   await using server = await serveLocally({
     port,
+    name: "choose-pictures",
     answers: {
       "GET /": pages,
       ...(module && {

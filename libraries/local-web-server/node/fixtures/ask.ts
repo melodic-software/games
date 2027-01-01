@@ -27,7 +27,7 @@ export function newFolder(): string {
 
 export async function serve(
   answers: Answers,
-  more: { openToAll?: string[]; largestBytes?: number } = {},
+  more: { openToAll?: string[]; largestBytes?: number; name?: string } = {},
 ): Promise<LocalServer> {
   return untilTheEnd.use(await serveLocally({ port: 0, answers, ...more }));
 }
@@ -45,20 +45,25 @@ export interface Told {
 
 /** A browser lets no page choose its host or its address as it is written. This does. */
 export function ask(address: string, path: string, given: Given = {}): Promise<Told> {
-  const { hostname, port } = new URL(address);
-  const { method = "GET", headers = {}, body } = given;
+  const { hostname, host, port } = new URL(address);
+  const { method = "GET", body } = given;
+  const isNamed = hostname.endsWith(".localhost");
+  const headers = { ...(isNamed && { host }), ...given.headers };
   return new Promise((resolve, reject) => {
-    const asking = request({ hostname, port, path, method, headers }, (response) => {
-      buffer(response).then(
-        (content) =>
-          resolve({
-            status: response.statusCode ?? 0,
-            headers: response.headers,
-            text: content.toString(),
-          }),
-        reject,
-      );
-    });
+    const asking = request(
+      { hostname: isNamed ? "127.0.0.1" : hostname, port, path, method, headers },
+      (response) => {
+        buffer(response).then(
+          (content) =>
+            resolve({
+              status: response.statusCode ?? 0,
+              headers: response.headers,
+              text: content.toString(),
+            }),
+          reject,
+        );
+      },
+    );
     asking.once("error", reject);
     if (body instanceof Readable) {
       body.pipe(asking);
