@@ -21,8 +21,10 @@ import type { Request } from "../node/requests.ts";
 import { exitCodes, type Response, refusal } from "../node/responses.ts";
 import { settingsFiles } from "../node/settings-files.ts";
 
+const print = (told: object): void => void process.stdout.write(`${JSON.stringify(told)}\n`);
+
 async function run(store: Store, request: Request): Promise<Response> {
-  const response = await callProcess(store, request);
+  const response = await callProcess(store, request, print);
   if (typeof response === "object") {
     return response;
   }
@@ -53,23 +55,37 @@ async function run(store: Store, request: Request): Promise<Response> {
     answer: {
       refused:
         "No session is open here. Open a page first, or load one that brings the tool along: --help says how.",
-      openElsewhere: elsewhere,
+      openElsewhere: elsewhere.map(({ folder, store: known }) => ({ folder, store: known })),
     },
   };
 }
 
-async function openSessions(): Promise<{ folder: string; store: string }[]> {
+async function openSessions(): Promise<{ folder: string; store: string; page: unknown }[]> {
   const asked = knownStores().map(async ({ store, about }) => {
-    const isOpen = typeof (await callProcess(store, { word: "comments" })) === "object";
-    return isOpen ? [{ folder: about, store: store.folder }] : [];
+    const told = await callProcess(store, { word: "comments" });
+    return typeof told === "object"
+      ? [{ folder: about, store: store.folder, page: told.answer.page }]
+      : [];
   });
   return (await Promise.all(asked)).flat();
 }
 
 const quoted = (word: string): string =>
   /^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replaceAll("'", String.raw`'\''`)}'`;
-const commandOf = (store: Store, words: readonly string[]): string =>
-  ["node", import.meta.filename, ...words, "--store", store.folder].map(quoted).join(" ");
+const commandOf = (
+  words: readonly string[],
+  { store, agent }: { readonly store: Store; readonly agent: string | undefined },
+): string =>
+  [
+    "node",
+    import.meta.filename,
+    ...words,
+    ...(agent === undefined ? [] : ["--agent", agent]),
+    "--store",
+    store.folder,
+  ]
+    .map(quoted)
+    .join(" ");
 
 async function main(): Promise<number> {
   const { values: options, positionals } = readArguments();
@@ -78,19 +94,23 @@ async function main(): Promise<number> {
     return options.help ? exitCodes.done : exitCodes.wrongRequest;
   }
   const request = await requestOf(positionals, options);
+  if (request.word === "sessions") {
+    print({ sessions: await openSessions() });
+    return exitCodes.done;
+  }
   const store = options.store
     ? storeIn(resolve(callerFolder, options.store))
     : findStore(callerFolder);
   const { exitCode, answer, next } = await run(store, request);
-  const told = {
+  const caller = { store, agent: request.agent };
+  print({
     ...answer,
     ...("batches" in answer && {
-      askBack: commandOf(store, ["reply", "<comment>", "question", "What did you expect?"]),
+      askBack: commandOf(["reply", "<comment>", "question", "What did you expect?"], caller),
     }),
     store: store.folder,
-    ...(next && { next: commandOf(store, next) }),
-  };
-  process.stdout.write(`${JSON.stringify(told)}\n`);
+    ...(next && { next: commandOf(next, caller) }),
+  });
   return exitCode;
 }
 
@@ -98,6 +118,6 @@ try {
   process.exitCode = await main();
 } catch (error) {
   const { message } = error as Error;
-  process.stdout.write(`${JSON.stringify({ refused: message })}\n`);
+  print({ refused: message });
   process.exitCode = error instanceof WrongRequest ? exitCodes.wrongRequest : exitCodes.refused;
 }

@@ -15,6 +15,10 @@ export type SessionRequest =
   | { readonly word: "set"; readonly name: string; readonly value?: unknown; readonly scope: Layer }
   | { readonly word: "export"; readonly output: string }
   | { readonly word: "import"; readonly from: string }
+  | { readonly word: "watch" }
   | { readonly word: "clear" }
   | { readonly word: "close" };
-export type Request = SessionRequest | SliceRequest;
+export type Request = (SessionRequest | SliceRequest) & { readonly agent?: string };
+export interface ListSessions {
+  readonly word: "sessions";
+}

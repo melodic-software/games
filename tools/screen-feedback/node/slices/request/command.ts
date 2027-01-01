@@ -33,7 +33,7 @@ const notes = {
     "The person sees the request beside the page. What they answer comes with listen, like comments.",
   notShownYet: "The page is not open now. The person sees the request when it is opened.",
   missingSteps:
-    "Nothing on the page fits what these steps point at, or several things do. The person sees these steps without a frame. If the thing does not come later, name it with selector, quote or both and send the request again: the newest request of a page takes the place of the one before.",
+    "Nothing on the page fits what these steps point at, or several things do. The person sees these steps without a frame. If the thing does not come later, name it with selector, quote or both and send the request again: your newest request on a page takes the place of the one before.",
   withdrawn:
     "The person sees that the request is withdrawn. Answers they had begun stay theirs: they can still send them, and then they come with listen.",
 } as const;
@@ -78,7 +78,7 @@ export const requestCommand: SliceCommand<ShowRequest> = {
   most: 1,
   help: `  screen-feedback request <file or -> [--page <url>]
       Shows what you want from the person beside the page: what to look at, to try, to choose or to
-      judge. It is a file of data without HTML and code, and takes the place of the request before.
+      judge. It is a file of data without HTML and code, and takes the place of your request before.
       It has steps. A step can say something ("text"), point at something ("target"), show the page in a
       state ("sets", "page"), let values be tuned ("tunes") and ask ("questions"). Use only what the task
       needs; one step with one question is normal. Kinds of question: single-select,

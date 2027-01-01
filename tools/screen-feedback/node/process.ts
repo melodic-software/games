@@ -8,9 +8,11 @@ import type { Slice } from "../browser/slice.ts";
 import { slicesWithAgent } from "../browser/slices.ts";
 import { minuteMilliseconds } from "../core/agent-now.ts";
 import type { NewAgentReply, Some } from "../core/annotation.ts";
+import type { Seen } from "../core/contracts.ts";
 import { openSettings } from "../core/open-settings.ts";
 import { Refused } from "../core/refused.ts";
 import { openSession } from "../core/session.ts";
+import { whenEnded } from "../core/tab.ts";
 import { withoutSecrets } from "../core/url.ts";
 import { answerSettings } from "./answer-settings.ts";
 import { type Store, storeIn, workingCopyOf } from "./find-store.ts";
@@ -23,7 +25,7 @@ import { ordinaryTabs } from "./ordinary-tabs.ts";
 import { NoPage } from "./places-on-page.ts";
 import { programHasChanged } from "./program.ts";
 import type { Request, Said } from "./requests.ts";
-import { done, type Failed, type Response, refusal } from "./responses.ts";
+import { done, type Failed, type Response, type ResponseLine, refusal } from "./responses.ts";
 import { type Build, buildAtEachSave } from "./scripts.ts";
 import { settingsFiles } from "./settings-files.ts";
 import type { SessionForCommand } from "./slice-command.ts";
@@ -50,7 +52,7 @@ export async function runProcess(
   const files = settingsFiles(workingCopyOf(store, folder));
   const settings = openSettings(files);
   files.watch(settings.readAgain, cleanUp);
-  const { openTab, agent } = await openSession(storage, settings);
+  const { openTab, agentNamed, watch } = await openSession(storage, settings);
 
   let timer: NodeJS.Timeout | undefined;
   let tabsInWindow = 0;
@@ -72,7 +74,12 @@ export async function runProcess(
   cleanUp.defer(() => window.close());
   await window.ready;
 
-  const handle = handlerOf({ agent, settings, window, ordinary, slices, ended, storage });
+  const parts = { watch, settings, window, ordinary, slices, ended, storage };
+  const handle: Handle = (request, ...call) =>
+    handlerOf({ ...parts, name: request.agent, agent: agentNamed(request.agent) })(
+      request,
+      ...call,
+    );
   const server = createServer((request, response) => void serve(handle, request, response));
   server.on("upgrade", ordinary.join);
   rmSync(socket, { force: true });
@@ -96,7 +103,8 @@ export async function runProcess(
   }
 }
 
-type Handle = (request: Request, gone: AbortSignal) => Promise<Response>;
+type Call = readonly [gone: AbortSignal, show: (seen: Seen) => void];
+type Handle = (request: Request, ...call: Call) => Promise<Response>;
 
 async function serve(
   handle: Handle,
@@ -105,17 +113,23 @@ async function serve(
 ): Promise<void> {
   const gone = new AbortController();
   outgoing.once("close", () => gone.abort());
+  outgoing.setHeader("connection", "close");
+  const tell = (line: ResponseLine): void => void outgoing.write(`${JSON.stringify(line)}\n`);
   let response: Response;
   try {
-    response = await handle((await json(incoming)) as Request, gone.signal);
+    const request = (await json(incoming)) as Request;
+    response = await handle(request, gone.signal, (seen) => tell({ seen }));
   } catch (error) {
     response = refusal((error as Error).message);
   }
-  outgoing.setHeader("connection", "close");
-  outgoing.end(JSON.stringify(response));
+  tell(response);
+  outgoing.end();
 }
 
-interface Parts extends Pick<SessionForCommand, "agent" | "settings" | "window" | "ordinary"> {
+interface Parts
+  extends Pick<SessionForCommand, "agent" | "settings" | "window" | "ordinary">,
+    Pick<Awaited<ReturnType<typeof openSession>>, "watch"> {
+  readonly name: string | undefined;
   readonly slices: readonly Slice[];
   readonly ended: AbortController;
   readonly storage: Pick<ReturnType<typeof folderStorage>, "keepFile" | "pathOf">;
@@ -127,14 +141,14 @@ const whyEnded = {
 } as const;
 
 function handlerOf(parts: Parts): Handle {
-  const { agent, settings, window, ordinary, slices, ended, storage } = parts;
+  const { agent, name, settings, window, ordinary, slices, ended, storage } = parts;
   const { pathOf } = storage;
   const urlNow = (): string | undefined => window.url() ?? ordinary.url();
   const now = async () => {
     const read = await agent.read();
     const { draftCount, draftsSince } = read;
     const drafts = { draftCount, ...(draftsSince !== undefined && { draftsSince }) };
-    return { ...read, drafts, tell: forAgent(read, pathOf) };
+    return { ...read, drafts, tell: forAgent(read, pathOf, name) };
   };
 
   async function open(url: string, attach?: string): Promise<Response> {
@@ -167,6 +181,14 @@ function handlerOf(parts: Parts): Handle {
 
   const session: SessionForCommand = { ...parts, urlNow, now, toolNow };
 
+  const toldEnd = (): Response =>
+    done({ ended: true, note: `${ended.signal.reason} ${hints.ended}` });
+  async function watch(gone: AbortSignal, show: (seen: Seen) => void): Promise<Response> {
+    const over = AbortSignal.any([gone, ended.signal]);
+    parts.watch(show, over);
+    await new Promise<void>((resolve) => whenEnded(over, resolve));
+    return toldEnd();
+  }
   async function listen(seconds: number | undefined, gone: AbortSignal): Promise<Response> {
     const limit = seconds === undefined ? [] : [AbortSignal.timeout(seconds * secondMilliseconds)];
     const heard = await agent.listen(AbortSignal.any([gone, ended.signal, ...limit]));
@@ -174,8 +196,7 @@ function handlerOf(parts: Parts): Handle {
       return done({ replaced: true, note: hints.listensElsewhere });
     }
     if (heard.type === "stopped" && ended.signal.aborted) {
-      const note = `${ended.signal.reason} ${hints.ended}`;
-      return done({ ended: true, note });
+      return toldEnd();
     }
     const { drafts, tell } = await now();
     if (heard.type === "stopped") {
@@ -188,10 +209,12 @@ function handlerOf(parts: Parts): Handle {
   }
 
   async function acknowledge(batch: string): Promise<Response> {
+    const isNew = agent.waiting().some(({ id }) => id === batch);
     await agent.acknowledge(batch);
     const { tell } = await now();
     const comments = tell.commentsOf(batch);
-    return done({ acknowledged: batch, comments, note: hints.steps }, ...nextOf(tell));
+    const note = isNew ? hints.steps : hints.readBefore;
+    return done({ acknowledged: batch, comments, note }, ...nextOf(tell));
   }
 
   async function progress(text: string): Promise<Response> {
@@ -270,7 +293,7 @@ function handlerOf(parts: Parts): Handle {
     return done({ cleared: true, draftCount, note: hints.cleared }, "listen");
   }
 
-  async function act(request: Request, gone: AbortSignal): Promise<Response> {
+  async function act(request: Request, ...[gone, show]: Call): Promise<Response> {
     switch (request.word) {
       case "open":
         return open(request.url, request.attach);
@@ -291,6 +314,8 @@ function handlerOf(parts: Parts): Handle {
         return exportTo(request.output);
       case "import":
         return importFrom(request.from);
+      case "watch":
+        return watch(gone, show);
       case "clear":
         return clear();
       case "close": {
@@ -306,9 +331,9 @@ function handlerOf(parts: Parts): Handle {
     }
   }
 
-  return async (request, gone) => {
+  return async (request, ...call) => {
     try {
-      return await act(request, gone);
+      return await act(request, ...call);
     } catch (error) {
       if (error instanceof Refused) {
         return explain(error, (await now()).tell.keyOf);

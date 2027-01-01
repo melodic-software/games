@@ -117,10 +117,11 @@ export const calloutsReplaced = (
   at: at(minute),
   callouts: words.map((one) => newCallout(claim(one), where, at(minute))),
 });
-export const acknowledged = (minute: number): LogEvent => ({
+export const acknowledged = (minute: number, agent?: string): LogEvent => ({
   type: "acknowledged",
   batch: id(minute),
   at: at(minute),
+  ...(agent !== undefined && { agent }),
 });
 export const replied = (
   minute: number,

@@ -56,12 +56,17 @@ export const whyNoScreenshot: Readonly<Record<NoScreenshot, string>> = {
 export function forAgent(
   { events, numberedComments, places }: Read,
   pathOf: (file: string) => string | undefined,
+  agent?: string,
 ) {
   const state = merge(emptyState, events);
   const known = knownComments({ state, drafts: [], numberedComments });
   const names = namesOf(numberedComments);
+  const isOwn = ({ request }: Pick<RequestThread, "request">): boolean =>
+    request.creator.name === agent;
   const requests = new Map(
-    requestsOldestFirst(state).map(({ request }) => [request.id, request["sf:request"].id]),
+    requestsOldestFirst(state)
+      .toSorted((one, other) => Number(isOwn(one)) - Number(isOwn(other)))
+      .map(({ request }) => [request.id, request["sf:request"].id]),
   );
   const keys = new Map([...[...names].map(([id, { key }]) => [id, key] as const), ...requests]);
   const ids = new Map([...keys].map(([id, key]) => [key, id]));
@@ -196,6 +201,7 @@ export function forAgent(
     id: request["sf:request"].id,
     page: now.page,
     title: request["sf:request"].title,
+    ...(now.agent !== undefined && { agent: now.agent }),
     ...(now.isReplaced && { isReplaced: true }),
     ...(now.isWithdrawn && { isWithdrawn: true }),
     isFinished: now.isFinished,
@@ -205,6 +211,8 @@ export function forAgent(
     by === "agent"
       ? { by, text: textOf(item), at: item.created, status: item["sf:status"] }
       : { by, ...tellToRequest(item), at: item.created };
+  const isReadByAgent = ({ thread }: KnownComment): boolean =>
+    thread?.messages.findLast((one) => one.by === "user")?.readBy === agent;
   function openQuestionIn(thread: RequestThread) {
     const status = statusOf(thread);
     const question = thread.messages
@@ -233,7 +241,7 @@ export function forAgent(
     batches: (batches: readonly WaitingBatch[]) => batches.map(tellBatch),
     requests: () => requestsNow(state).map(tellRequest),
     request(key: string) {
-      const now = requestsNow(state).findLast(({ request }) => request["sf:request"].id === key);
+      const now = requestsNow(state).find(({ request }) => request.id === idOf(key));
       const thread = state.threads.get(now?.request.id ?? "");
       return (
         now &&
@@ -245,8 +253,8 @@ export function forAgent(
       );
     },
     unfinished: () => [
-      ...[...known.values()].filter(isUnfinished).map(tellShortly),
-      ...requestsOldestFirst(state).flatMap(openQuestionIn),
+      ...[...known.values()].filter(isUnfinished).filter(isReadByAgent).map(tellShortly),
+      ...requestsOldestFirst(state).filter(isOwn).flatMap(openQuestionIn),
     ],
     commentsOf: (batch: string) =>
       [...(state.batches.get(batch)?.threads ?? [])].filter((id) => !requests.has(id)).map(keyOf),

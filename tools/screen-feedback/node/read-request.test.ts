@@ -65,6 +65,8 @@ const wrong: readonly {
   { words: ["set"], says: /set textSize 120/ },
   { words: ["set", "font", "page"], options: { scope: "page" }, says: /repository, user/ },
   { words: ["lisen"], says: /--help/ },
+  { words: ["listen"], options: { agent: " " }, says: /--agent is a name such as Planner/ },
+  { words: ["listen"], options: { agent: "x".repeat(41) }, says: /at most 40 letters/ },
   { words: ["withdraw"], says: /Say which request/ },
   { words: ["withdraw", "c1 c2"], says: /called by its id/ },
   { words: ["request"], says: /feedback-request\.choose/ },

@@ -6,9 +6,10 @@ import { toolNamesIn } from "../browser/tools-in.ts";
 import type { Some } from "../core/annotation.ts";
 import { WrongRequest } from "../core/mistake.ts";
 import { layers, readWritten } from "../core/settings.ts";
+import { isAgentName, lettersOfAgentName } from "./agent-name.ts";
 import { callerFolder } from "./caller-folder.ts";
 import { isKey, keyOf, readFrom, required, urlOf } from "./from-caller.ts";
-import type { Request, Said, SessionRequest } from "./requests.ts";
+import type { ListSessions, Request, Said, SessionRequest } from "./requests.ts";
 import { commandsWith } from "./slices.ts";
 
 const statuses = ["in-progress", "done", "declined", "question"] as const;
@@ -20,6 +21,7 @@ export function readArguments() {
       allowPositionals: true,
       options: {
         store: { type: "string" },
+        agent: { type: "string" },
         attach: { type: "string" },
         timeout: { type: "string" },
         scope: { type: "string" },
@@ -170,17 +172,41 @@ const commands: Readonly<Record<SessionRequest["word"], Command>> = {
       from: folderOf(from, "Say which one: import <exported folder>."),
     }),
   },
+  watch: { most: 0, parse: () => ({ word: "watch" }) },
   clear: { most: 0, parse: () => ({ word: "clear" }) },
   close: { most: 0, parse: () => ({ word: "close" }) },
 };
+
+const listSessions = {
+  word: "sessions",
+  most: 0,
+  parse: (): ListSessions => ({ word: "sessions" }),
+} as const;
+
+function agentOf({ agent }: Options): Pick<Request, "agent"> {
+  if (agent === undefined) {
+    return {};
+  }
+  if (!isAgentName(agent)) {
+    throw new WrongRequest(
+      `--agent is a name such as Planner, of at most ${lettersOfAgentName} letters, not "${agent}".`,
+    );
+  }
+  return { agent };
+}
 
 const isOfSession = (word: string): word is SessionRequest["word"] => Object.hasOwn(commands, word);
 
 export async function requestOf(
   [word = "", ...given]: readonly string[],
   options: Options,
-): Promise<Request> {
-  const command = isOfSession(word) ? commands[word] : commandsWith(slicesWithAgent).get(word);
+): Promise<Request | ListSessions> {
+  const command =
+    word === listSessions.word
+      ? listSessions
+      : isOfSession(word)
+        ? commands[word]
+        : commandsWith(slicesWithAgent).get(word);
   if (!command) {
     throw new WrongRequest(`There is no "${word}". Run: screen-feedback --help`);
   }
@@ -189,5 +215,9 @@ export async function requestOf(
       `"${given[command.most]}" is too much for "${word}". Put words in quotes.`,
     );
   }
-  return command.parse(given, options, { tools: toolNamesIn(slicesWithAgent) });
+  const agent = agentOf(options);
+  return {
+    ...(await command.parse(given, options, { tools: toolNamesIn(slicesWithAgent) })),
+    ...agent,
+  };
 }
