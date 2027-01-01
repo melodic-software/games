@@ -69,7 +69,7 @@ Commands:
   targets
   describe       --repo <o/r>
                  Says whether each kind of run can start, how many starts each limit on
-                 active runs leaves, and what is left of the REST rate limit.
+                 active runs leaves, and what is left of the REST and GraphQL rate limits.
                  GitHub's secondary limit on writes in a short time cannot be read.
   start-readonly --repo <o/r> --task <text> [--context-repo <o/r> ...] [--branch <name>]
                  The agent reads the default branch, or <name>. It gets a sandboxed

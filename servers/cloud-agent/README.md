@@ -103,7 +103,7 @@ Two agents that change the same files at the same time often cost one of them it
 | `.capability`               | absent: not sent            | Sent as the workflow input `capability`, for a workflow that needs one                                                                                                                                                                                                                               |
 | `.maxActivePerRepository`   | 1 (up to 30)                | Active runs of that workflow at which a new start is refused. A run is excluded from a kind's count only when its title carries a recognized `[mode=<mode>]` tag of the other kind (place `[mode=<mode>]` before any caller text in `run-name`); untagged and unknown-mode runs count conservatively |
 | `readonlyRun.verifyMode`    | absent: mode `readonly`     | `"verify"` or `"readonly-verify"`. When set, every read-only run sends it instead of `readonly`, so the agent gets a sandboxed shell                                                                                                                                                                 |
-| `maxActiveTotal`            | absent: no org-wide cap     | Optional ceiling (1–100) on active bounded-workflow runs across all allowlisted repositories. A start checks every allowlisted repository × distinct bounded workflow (up to 6 at once) after all its other checks pass, and `describe` always does. See [Cost in API calls](#cost-in-api-calls)     |
+| `maxActiveTotal`            | absent: no org-wide cap     | Optional ceiling (1–100) on active bounded-workflow runs across all allowlisted repositories. Each `describe` or start checks every allowlisted repository × distinct bounded workflow (up to 6 concurrent REST calls). GitHub does not count the reads whose answer has not changed since the last one. The first read of each counts, so size `apiReserve` accordingly                                             |
 | `factsCommand`              | absent                      | A command that prints facts about a repository. The repository is added as its last argument, and no shell is used                                                                                                                                                                                   |
 | `apiReserve`                | 500                         | GitHub REST calls to keep free. `0` turns the check off                                                                                                                                                                                                                                              |
 | `publicStartsEnabled`       | `false`                     | Whether both start tools may start runs on public repositories                                                                                                                                                                                                                                       |
@@ -138,16 +138,17 @@ Without `factsCommand`, read-only runs start only on public repositories, with `
     "allRepositories": { "active": 4, "limit": 6, "startsLeft": 2 }
   },
   "rateLimits": {
-    "rest": { "remaining": 4900, "resetsAt": "2030-01-01T00:00:00.000Z" }
+    "rest": { "remaining": 4900, "resetsAt": "2030-01-01T00:00:00.000Z" },
+    "graphql": { "remaining": 4800, "resetsAt": "2030-01-01T00:00:00.000Z" }
   }
 }
 ```
 
 - `activeRunLimits` has one entry for each configured limit: `maxActivePerRepository` of each kind, and `maxActiveTotal` as `allRepositories`. The counts are those that the check before a start uses. `startsLeft` looks at that one limit only, so the smallest one applies, and `allowed` says whether a start works at all. When the runs cannot be counted, or the repository does not have the workflow, `active` and `startsLeft` are `null`. `allRepositories` does not depend on the workflow of the repository you ask about: a repository where GitHub finds no workflow adds only the runs that this server started there and GitHub does not list yet.
-- `rateLimits` is what GitHub reports as left for the login that `gh` uses, which every session with that login shares. It comes from the response headers of one counted call, the same that the `apiReserve` check reads, because [`/rate_limit`](https://docs.github.com/en/rest/rate-limit/rate-limit) can differ from them. It is `null` when it cannot be read. The GraphQL limit is not shown, because no GraphQL call is made here.
+- `rateLimits` is what GitHub reports as left for the login that `gh` uses, which every session with that login shares. Reading it takes one request to [`/rate_limit`](https://docs.github.com/en/rest/rate-limit/rate-limit), which does not count against these limits. It is `null` when it cannot be read. GitHub says that the numbers can differ from those in its response headers, which the `apiReserve` check reads.
 - GitHub's separate limit on writes in a short time (secondary limit) [cannot be read](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api), so a start can still hit it when `rateLimits` shows room.
 
-A refused call starts and creates nothing. It returns `POLICY_DENIED` with every reason found. A start checks `maxActiveTotal` only when nothing else refuses it:
+A refused call starts and creates nothing. It returns `POLICY_DENIED` with every reason found:
 
 ```json
 {
@@ -184,10 +185,6 @@ A refused call starts and creates nothing. It returns `POLICY_DENIED` with every
 - The run count inspects the newest 30 runs of the workflow (failing closed with `STATE_UNKNOWN` if all 30 are active below the configured limit). Per-repository limits exclude a listed run only when its `[mode=<mode>]` tag names a recognized mode of the other kind (runs started by this process always use their recorded kind); untagged runs and runs with other modes (such as `[mode=pr]`) count conservatively toward both per-repository limits and `maxActiveTotal`. Workflows using per-mode counting must put `[mode=<mode>]` in `run-name` ahead of any caller-supplied text.
 - One MCP server makes the starts on a repository one at a time. It also counts a run it started until GitHub lists it, for up to two minutes: GitHub does not say how late its list can be, and a run that never appears must not hold its place for long. A start without a clear answer counts for the same two minutes. One that GitHub refused, or that was never sent, does not count.
 - These limits hold only within one server process. Starts from other processes and machines, including separate CLI calls, can still pass them together, in any number. The limit across them is a `concurrency` group in your workflow.
-
-### Cost in API calls
-
-Counting active runs takes one read for each repository and workflow. All sessions of one user on a computer share a cache folder with the last answers, and ask GitHub only whether they changed. An unchanged answer [does not count](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#use-conditional-requests) against the REST limit, and the count is as fresh as without the cache. A repository that does not have the workflow costs one call each time. A cache that is missing, damaged or not writable only costs calls. It is in `melodic-software/github-cli` under `$XDG_CACHE_HOME` or `~/.cache`.
 
 ## Reading artifacts
 

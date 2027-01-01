@@ -19,7 +19,6 @@ import { CloudAgentError } from "./errors.ts";
 import {
   type ActiveRunRef,
   findDraftPrRunRefusals,
-  findOrgActiveRunRefusals,
   findOtherRunRefusals,
   findReadonlyRunRefusals,
   findReserveRefusals,
@@ -27,7 +26,7 @@ import {
   type Reading,
   type Refusal,
 } from "./placement-policy.ts";
-import type { ApiBudget, GitHubPort, ListedRun } from "./port-types.ts";
+import type { ApiBudget, GitHubPort, ListedRun, RateLimits } from "./port-types.ts";
 import { type RepositoryFacts, readRepositoryFacts } from "./repository-facts.ts";
 import { createStartedRuns, type RunLocation } from "./started-runs.ts";
 
@@ -66,7 +65,7 @@ export interface CloudTargetDescription extends Readonly<Record<BoundedRunKind, 
   readonly repository: string;
   readonly contextRepositoriesAllowed: boolean | null;
   readonly activeRunLimits: ActiveRunLimits;
-  readonly rateLimits: { readonly rest: ApiBudget } | null;
+  readonly rateLimits: RateLimits | null;
 }
 
 interface AuthorizedBoundedRun {
@@ -244,7 +243,10 @@ export function createPlacementGate(options: {
   readonly config: ResolvedCloudAgentConfig;
   readonly allowDispatch: boolean;
   readonly allowDelete: boolean;
-  readonly github: Pick<GitHubPort, "getRepositoryMetadata" | "getApiBudget" | "listRecentRuns">;
+  readonly github: Pick<
+    GitHubPort,
+    "getRepositoryMetadata" | "getApiBudget" | "getRateLimits" | "listRecentRuns"
+  >;
   readonly exec: ExecPort;
   readonly log?: WarningPort | undefined;
   readonly clock?: Pick<ClockPort, "now"> | undefined;
@@ -268,14 +270,8 @@ export function createPlacementGate(options: {
     }
   }
 
-  function readApiBudget(): Promise<Reading<ApiBudget>> {
-    return toReading(() => github.getApiBudget());
-  }
-
-  async function readReserveBudget(
-    read: typeof readApiBudget = readApiBudget,
-  ): Promise<Reading<ApiBudget> | undefined> {
-    return config.apiReserve === 0 ? undefined : read();
+  async function readApiBudget(): Promise<Reading<ApiBudget> | undefined> {
+    return config.apiReserve === 0 ? undefined : toReading(() => github.getApiBudget());
   }
 
   function readFacts(repository: string): Promise<Reading<RepositoryFacts>> {
@@ -410,10 +406,11 @@ export function createPlacementGate(options: {
   }> {
     const { repository } = readings;
     const { workflow } = settings;
-    const [apiBudget, facts, recentRuns] = await Promise.all([
-      readReserveBudget(readings.apiBudget),
+    const [apiBudget, facts, recentRuns, orgStatus] = await Promise.all([
+      readings.apiBudget(),
       readings.facts,
       readings.recentRuns(workflow),
+      readings.orgActive(),
     ]);
     const { activeRuns, activeRunIds } = countRuns(
       kind,
@@ -429,6 +426,14 @@ export function createPlacementGate(options: {
       activeRuns,
       activeRunIds,
       maxActiveRuns: settings.maxActivePerRepository,
+      ...(orgStatus === undefined
+        ? {}
+        : {
+            orgActiveRuns: orgStatus.orgActiveRuns,
+            orgActiveRunIds: orgStatus.orgActiveRunIds,
+            orgActiveRunRefs: orgStatus.orgActiveRunRefs,
+            maxActiveTotal: config.maxActiveTotal,
+          }),
       publicStartsEnabled: config.publicStartsEnabled,
     };
     switch (kind) {
@@ -445,15 +450,6 @@ export function createPlacementGate(options: {
     }
   }
 
-  async function checkOrgActiveRuns(
-    readings: ReturnType<typeof startReading>,
-  ): Promise<readonly Refusal[]> {
-    const orgStatus = await readings.orgActive();
-    return orgStatus === undefined || config.maxActiveTotal === undefined
-      ? []
-      : findOrgActiveRunRefusals({ ...orgStatus, maxActiveTotal: config.maxActiveTotal });
-  }
-
   function assertOptedIn(action: GatedAction, repository: string, optedIn: boolean): void {
     assertNoRefusals(action, repository, optedIn ? [] : [NOT_ENABLED_REFUSAL]);
   }
@@ -468,22 +464,18 @@ export function createPlacementGate(options: {
         if (settings === undefined) {
           return { verdict: { allowed: false, reasons: [NOT_ENABLED_REFUSAL] }, runLimit: {} };
         }
-        const [{ refusals, activeRuns }, orgRefusals] = await Promise.all([
-          checkBoundedRun(kind, settings, readings, false),
-          checkOrgActiveRuns(readings),
-        ]);
-        const reasons = [...refusals, ...orgRefusals];
+        const { refusals, activeRuns } = await checkBoundedRun(kind, settings, readings, false);
         return {
-          verdict: { allowed: reasons.length === 0, reasons },
+          verdict: { allowed: refusals.length === 0, reasons: refusals },
           runLimit: { [kind]: toActiveRunLimit(activeRuns, settings.maxActivePerRepository) },
         };
       };
-      const [facts, readonlyRun, draftPrRun, orgStatus, apiBudget] = await Promise.all([
+      const [facts, readonlyRun, draftPrRun, orgStatus, rateLimits] = await Promise.all([
         readings.facts,
         judge("readonlyRun"),
         judge("draftPrRun"),
         readings.orgActive(),
-        readings.apiBudget(),
+        toReading(() => github.getRateLimits()),
       ]);
       return {
         repository,
@@ -499,7 +491,7 @@ export function createPlacementGate(options: {
                 allRepositories: toActiveRunLimit(orgStatus.orgActiveRuns, config.maxActiveTotal),
               }),
         },
-        rateLimits: apiBudget.known ? { rest: apiBudget.value } : null,
+        rateLimits: rateLimits.known ? rateLimits.value : null,
       };
     },
 
@@ -516,7 +508,6 @@ export function createPlacementGate(options: {
         usesContextRepositories,
       );
       assertNoRefusals(kind, repository, refusals);
-      assertNoRefusals(kind, repository, await checkOrgActiveRuns(readings));
       return { settings, activeRuns: activeRuns.known ? activeRuns.value : undefined };
     },
 
@@ -526,7 +517,7 @@ export function createPlacementGate(options: {
 
     async authorizeOtherRun({ repository, usesContextRepositories }) {
       assertOptedIn("otherRun", repository, allowDispatch);
-      const [apiBudget, facts] = await Promise.all([readReserveBudget(), readFacts(repository)]);
+      const [apiBudget, facts] = await Promise.all([readApiBudget(), readFacts(repository)]);
       assertNoRefusals(
         "otherRun",
         repository,
@@ -541,7 +532,7 @@ export function createPlacementGate(options: {
 
     async authorizeIssue(repository) {
       assertOptedIn("issue", repository, allowDispatch);
-      const apiBudget = await readReserveBudget();
+      const apiBudget = await readApiBudget();
       assertNoRefusals(
         "issue",
         repository,

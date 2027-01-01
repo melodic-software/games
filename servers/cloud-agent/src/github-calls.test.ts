@@ -7,7 +7,6 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
-import { TEST_REPOSITORY } from "./test-support/config.ts";
 import type { StartReport, StartRequest } from "./test-support/counted-start.ts";
 
 const SESSION = fileURLToPath(new URL("./test-support/counted-start.ts", import.meta.url));
@@ -76,17 +75,6 @@ describe("GitHub calls that count against the limit", () => {
     await startInSession();
     const { outcome } = await startInSession({ activeRuns: { "acme/app-0": 4, "acme/app-1": 2 } });
     assert.match(outcome, /^6 of 6 runs are active across allowlisted repositories\./);
-  });
-
-  it("does not read the other repositories when the limit of the repository refuses", async () => {
-    const { outcome, countedCalls } = await startInSession({
-      activeRuns: { [TEST_REPOSITORY]: 2, "acme/app-0": 4 },
-    });
-    assert.match(outcome, /^2 of 2 runs are active on this repository\.[^.]*\.$/);
-    assert.deepEqual(
-      countedCalls.filter((endpoint) => !endpoint.includes(TEST_REPOSITORY)),
-      ["/user"],
-    );
   });
 
   it("leaves a valid cache when two sessions start at the same time", async () => {
