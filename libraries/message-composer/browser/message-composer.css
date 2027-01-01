@@ -89,12 +89,8 @@
 }
 :is(.writing-drop, .writing-open):has(.writing-name) canvas {
   position: static;
-  width: auto;
-  max-width: calc(2 * var(--thumb));
+  width: var(--thumb);
   margin-left: calc(-1 * var(--space-near));
-  outline: 1px solid var(--paint-edge);
-  outline-offset: -1px;
-  object-fit: contain;
 }
 .writing-drop :is(.icon, .writing-sign) {
   position: absolute;

@@ -12,11 +12,6 @@
 .settings-list {
   isolation: isolate;
 }
-.settings-acts {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-tight);
-}
 .settings :where(button, input, [tabindex]) {
   scroll-margin-block: calc(3 * var(--u)) calc(var(--foot, 0px) + var(--space-near));
 }
