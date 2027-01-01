@@ -227,7 +227,7 @@
   min-height: max(var(--target), calc(1.875 * var(--u) * var(--tall)));
 }
 .lever.small button {
-  min-height: max(calc(var(--target) - 2 * var(--rim)), calc(1.5 * var(--u) * var(--tall)));
+  min-height: max(var(--target), calc(1.5 * var(--u) * var(--tall)));
 }
 .row {
   --around: calc(0.5625 * var(--u));

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
+import { keptSettings } from "./kept-settings.ts";
 import { openLoop } from "./loop.ts";
 import { type Person, personAt } from "./person.ts";
 import { valueAtLast } from "./value-at-last.ts";
@@ -17,8 +17,7 @@ export async function openThemes(cleanUp: AsyncDisposableStack) {
   const person = await personAt(page);
   await person.press("Themes");
   await person.sees("Neutral: ready-made");
-  const file = async (): Promise<unknown> =>
-    existsSync(personFile) ? JSON.parse(readFileSync(personFile, "utf8")) : {};
+  const file = async (): Promise<unknown> => keptSettings(personFile);
   return {
     page,
     person,
