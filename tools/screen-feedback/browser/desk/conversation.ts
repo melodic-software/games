@@ -95,7 +95,7 @@ export function openConversation(
   });
   let shown: View | undefined;
   const seeAgain = (): void => shown && markRead(desk, shown);
-  editor.windowKeys.append(...between.keys, own.pullOut, ...own.keys);
+  editor.windowKeys.prepend(...between.keys, own.pullOut, ...own.keys);
   return {
     ...editor,
     isInPanel: own.isInPanel,

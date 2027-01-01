@@ -224,10 +224,8 @@ export function openDock({
     wear(says, now());
     wear(preview, { ...now(), position: goal });
     preview.style.setProperty("--own-height", `${node.offsetHeight}px`);
-    const ofNode = getComputedStyle(node);
-    for (const name of ["--first-width", "--least-beside-panel"]) {
-      preview.style.setProperty(name, ofNode.getPropertyValue(name));
-    }
+    const firstWidth = "--first-width";
+    preview.style.setProperty(firstWidth, getComputedStyle(node).getPropertyValue(firstWidth));
   }
 
   function goalNow(hand: Point): Goal {

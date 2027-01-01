@@ -94,7 +94,8 @@ export function openEditor(
   let saidAbout = "";
   const handle = make("div", { class: "name grip" }, number, make("div", {}, title, status));
   handle.addEventListener("mousedown", (event) => event.preventDefault());
-  const windowKeys = make("div", { class: "keys" });
+  const close = quietKey({ words: "", icon: "close", name: word("editor.close") }, drafts.dismiss);
+  const windowKeys = make("div", { class: "keys" }, close);
   const sendNow = cap(
     {
       words: word("editor.send"),
@@ -108,14 +109,7 @@ export function openEditor(
   const node = make(
     "section",
     { class: "editor", role: "dialog", hidden: true },
-    make(
-      "header",
-      {},
-      handle,
-      drop,
-      windowKeys,
-      quietKey({ words: "", icon: "close", name: word("editor.close") }, drafts.dismiss),
-    ),
+    make("header", {}, handle, drop, windowKeys),
     make(
       "div",
       { class: "editor-body", tabindex: -1 },

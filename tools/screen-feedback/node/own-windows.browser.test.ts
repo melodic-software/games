@@ -37,6 +37,7 @@ async function detachConversation(person: Person): Promise<void> {
 interface Head {
   readonly title: string;
   readonly isCut: boolean;
+  readonly rowsOfKeys: number;
   readonly under: readonly string[];
 }
 const headOf = (person: Person): Promise<Head> =>
@@ -54,11 +55,15 @@ const headOf = (person: Person): Promise<Head> =>
         ({ left, top, right, bottom }) =>
           left < key.right && right > key.left && top < key.bottom && bottom > key.top,
       );
+    const keys = [...(head?.querySelectorAll<HTMLElement>("button") ?? [])].filter((key) =>
+      key.checkVisibility(),
+    );
     return {
       title: title?.textContent ?? "",
       isCut: title ? title.scrollWidth > title.clientWidth : true,
-      under: [...(head?.querySelectorAll<HTMLElement>("button") ?? [])]
-        .filter((key) => key.checkVisibility() && isOver(key.getBoundingClientRect()))
+      rowsOfKeys: new Set(keys.map((key) => key.getBoundingClientRect().top)).size,
+      under: keys
+        .filter((key) => isOver(key.getBoundingClientRect()))
         .map((key) => key.ariaLabel ?? ""),
     };
   });
@@ -79,7 +84,7 @@ const boxOf = (person: Person, name: Name | "landing"): Promise<Box> =>
       } = root.querySelector(selector)?.getBoundingClientRect() ?? {};
       return { x, y, width, height };
     },
-    name === "landing" ? ".files-window ~ .docking-signs .landing:not([hidden])" : selectors[name],
+    name === "landing" ? ".docking-signs[data-on] .landing:not([hidden])" : selectors[name],
   );
 const positionOf = (person: Person, name: Name): Promise<string> =>
   person.look(
@@ -318,9 +323,9 @@ suite("windows of their own", { concurrency: 4 }, () => {
     await person.sees("How wide?");
     await detachConversation(person);
     await person.sees("In progress");
-    const { title, isCut, under } = await headOf(person);
+    const { title, ...head } = await headOf(person);
     assert.ok(longName.startsWith(title.replace("…", "")), title);
-    assert.deepEqual({ isCut, under }, { isCut: false, under: [] });
+    assert.deepEqual(head, { isCut: false, rowsOfKeys: 1, under: [] });
   });
 
   test("a conversation stands where it stood before the page loaded again", inBrowser, async () => {

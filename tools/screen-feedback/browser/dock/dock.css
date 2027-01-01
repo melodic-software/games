@@ -1,6 +1,7 @@
 .docked {
   --inset: 12px;
   --least-width: 20;
+  --least-beside-panel: 16;
   --least-height: 10;
   --wide: min(
     max(var(--least-width), var(--width, var(--first-width, 28))) *
@@ -26,7 +27,7 @@
   --wide: min(
     max(var(--least-width), var(--width, var(--first-width, 28))) *
     var(--u),
-    max(var(--least-beside-panel, 0) * var(--u), var(--free-width))
+    max(var(--least-beside-panel) * var(--u), var(--free-width))
   );
   max-height: min(
     max(var(--least-height) * var(--u), 100% - var(--taken-bottom, 0px) - 2 * var(--inset)),
@@ -97,7 +98,7 @@
   position: absolute;
   z-index: 3;
   top: max(var(--space-near), var(--y) - 2.5em);
-  left: max(var(--space-near), min(var(--x), 100% - 9em));
+  left: max(var(--space-near), min(var(--x), 100% - 13em));
   padding: var(--space-tight) var(--space);
   border-radius: 99px;
   background: var(--focus);

@@ -504,7 +504,6 @@
 }
 .own-window {
   --first-width: 23;
-  --least-beside-panel: 20;
 }
 :is(.desk, .own-window)[data-in-front] {
   z-index: 2;
@@ -663,6 +662,9 @@
   border-radius: var(--round);
   background: var(--slot);
   box-shadow: var(--edge-line);
+}
+.opens-file:has(canvas) {
+  grid-template-rows: minmax(0, 1fr);
 }
 .opens-file canvas {
   width: 100%;
