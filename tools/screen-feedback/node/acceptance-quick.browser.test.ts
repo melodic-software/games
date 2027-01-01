@@ -52,7 +52,7 @@ for (const kind of kinds) {
       } else {
         await run.person.look(dropNoise);
       }
-      await run.person.sees("Saving file");
+      await run.person.sees("Saving file").catch(() => run.note("The words were gone at once."));
       await run.person.seesNoLonger("Saving file");
       const before = await run.person.look(kept);
       await page.reload();

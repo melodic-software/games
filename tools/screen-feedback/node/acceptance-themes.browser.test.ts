@@ -63,6 +63,14 @@ for (const [name, options] of Object.entries(looks)) {
     await step("more for my theme", () => press("More for My dark green"));
     await step("deleted", () => press("Delete"));
     await step("deleted theme is back", () => press("Undo"));
+    await step("back to the settings", async () => {
+      await page.keyboard.press("Escape");
+      await expanded(run);
+      await toThemes(run);
+      await press("Settings");
+      assert.ok(await has("Themes"));
+      assert.ok(!(await has("Customize theme")));
+    });
     await step("themes closed", () => page.keyboard.press("Escape"));
     await step("closed until the list is there", async () => {
       for (let tries = 0; tries < 4 && !(await has("Files")); tries += 1) {

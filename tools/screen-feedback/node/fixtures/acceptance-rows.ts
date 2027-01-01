@@ -321,7 +321,8 @@ interface Drawn {
 }
 const drawnIn = (one: Element): Drawn[] => {
   const box = one.getBoundingClientRect();
-  if (one.localName === "svg" || (hasBody(one) && box.height < 120)) {
+  const isCard = one.matches(".theme-card, .file");
+  if (one.localName === "svg" || isCard || (hasBody(one) && box.height < 120)) {
     return [{ name: nameOf(one.closest("button") ?? one), box: plain(box) }];
   }
   const words = [...one.childNodes].filter((node) => node.nodeType === 3 && isRead(node));
@@ -330,7 +331,7 @@ const drawnIn = (one: Element): Drawn[] => {
     ...[...one.children].filter(isSeen).flatMap(drawnIn),
   ];
   const whole = around(all.map((drawn) => drawn.box));
-  return whole && one.matches(".thread-row, .theme-card, .file, .callout-head, header")
+  return whole && one.matches(".thread-row, .callout-head, header")
     ? [{ name: nameOf(one), box: whole }]
     : all;
 };
@@ -341,7 +342,8 @@ const startsOf = (one: HTMLElement): string[] => {
       (box.left + box.right) / 2,
       (box.top + box.bottom) / 2,
     );
-    return front !== null && one.contains(front) && box.left - frame.left > 2;
+    const isAsWideAsAll = box.left - frame.left <= 2 && frame.right - box.right <= 2;
+    return front !== null && one.contains(front) && !isAsWideAsAll;
   };
   const lines: Drawn[][] = [];
   for (const drawn of [...one.children].filter(isSeen).flatMap(drawnIn).filter(isSeenThere)) {

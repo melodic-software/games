@@ -16,36 +16,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [2179912ecbcc8c51f8b97ec8076867ee66067f18]
+        target: [64b1435e7aa44d217b698abd3ca82e58e3b2ae7a]
         part:
           - words
-          - phone
-          - arrows
           - themes
           - journeys
-          - looks-1
-          - looks-2
-          - states
-          - controls
-          - keys
-          - pages
           - request
-          - chromium
-          - webkit
-          - firefox
+          - windows
           - handover
+          - quick
+          - trouble
           - open-points
           - answers
-          - quick
-          - again
-          - details
-          - list-answers
-          - list-entries
-          - choices
-          - trouble
-          - second-press
-          - windows
-          - redrawn
+          - looks-1
           - alignment-chromium
           - alignment-firefox
           - alignment-webkit

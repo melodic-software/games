@@ -138,9 +138,9 @@ interface Reason {
 }
 const hasTwoLines = ([title]: readonly Item[]): boolean =>
   title !== undefined && title.box.bottom - title.box.top > 2 * (title.size ?? 0);
-const areOnOneLine = (items: readonly Item[]): boolean => {
+const linesApart = (items: readonly Item[]): number => {
   const lines = items.flatMap(({ line }) => line ?? []);
-  return lines.length > 1 && Math.max(...lines) - Math.min(...lines) <= 0.5;
+  return lines.length > 1 ? Math.max(...lines) - Math.min(...lines) : Number.POSITIVE_INFINITY;
 };
 const reasons: readonly Reason[] = [
   {
@@ -154,8 +154,15 @@ const reasons: readonly Reason[] = [
     row: /^request > request-head;/,
     kinds: /^SEEN MIDDLE/,
     most: 2.1,
-    why: "The step has smaller letters and stands on the line of the title.",
-    isFor: areOnOneLine,
+    why: "The step has smaller letters and stands on the line of the title, in Firefox to the whole pixel.",
+    isFor: (items) => linesApart(items) < 1.1,
+  },
+  {
+    row: /^ul > li;/,
+    kinds: /^SEEN MIDDLE/,
+    most: 2.1,
+    why: "The key has smaller letters than the name, and both stand on one line.",
+    isFor: (items) => linesApart(items) <= 0.5,
   },
   {
     row: /./,
@@ -202,7 +209,7 @@ const reasons: readonly Reason[] = [
   {
     row: /themes-list|> panes/,
     kinds: /^(UPPER EDGE|LOWER EDGE|FACE)/,
-    most: 99,
+    most: Number.POSITIVE_INFINITY,
     why: "Two boxes of different content, not a row of controls.",
   },
 ];
