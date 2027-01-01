@@ -140,6 +140,27 @@ test("equal and opposite places have no heading between them, and the nearest ot
   }
 });
 
+test("positions rounded to 32 bits keep their distances, and still have no heading to themselves", () => {
+  const random = seededRandom(13);
+  const rounded = ([x, y, z]: UnitVector3): UnitVector3 => [
+    Math.fround(x),
+    Math.fround(y),
+    Math.fround(z),
+  ];
+  for (let sample = 0; sample < 500; sample += 1) {
+    const position = rounded(positionOf(randomPlace(random)));
+    const [x, y, z] = position;
+    const antipode: UnitVector3 = [-x, -y, -z];
+    assert.equal(initialHeading(position, position), undefined);
+    assert.equal(initialHeading(position, antipode), undefined);
+    const doubled: UnitVector3 = [2 * x, 2 * y, 2 * z];
+    assert.ok(greatCircleDistance(position, doubled, 1) < 1e-15);
+    const target = rounded(positionOf(randomPlace(random)));
+    const heading = initialHeading(position, target) ?? assert.fail("no heading");
+    assert.ok(Math.abs(dot(heading, position)) < 1e-15, "the heading leaves the surface");
+  }
+});
+
 test("a pose stays a unit position with a unit heading along the surface over a long random walk", () => {
   const random = seededRandom(5);
   let ant = northFromEquator;

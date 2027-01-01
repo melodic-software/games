@@ -22,15 +22,17 @@ export function geodesicDistance(
   radius: number,
   { atan2 }: Trigonometry = Math,
 ): number {
-  const chord = norm(linearCombination(to, 1, from, -1));
-  const chordToAntipode = norm(linearCombination(to, 1, from, 1));
+  const [start, end] = [normalize(from), normalize(to)];
+  const chord = norm(linearCombination(end, 1, start, -1));
+  const chordToAntipode = norm(linearCombination(end, 1, start, 1));
   return 2 * atan2(chord, chordToAntipode) * radius;
 }
 
 export function geodesicThrough(from: UnitVector4, to: UnitVector4): Geodesic | undefined {
-  return norm(tangentPart(from, to)) < smallestAngleWithDirection
+  const [position, end] = [normalize(from), normalize(to)];
+  return norm(tangentPart(position, end)) < smallestAngleWithDirection
     ? undefined
-    : { position: from, direction: unitTangent(from, to) };
+    : { position, direction: unitTangent(position, end) };
 }
 
 export function advance(
