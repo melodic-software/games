@@ -491,3 +491,43 @@ test("the accepted page with its comments", { timeout: 300_000 }, async () => {
     await person.press("Close");
   }
 });
+
+for (const width of [1280, 390]) {
+  test(`what the acceptance test found, at ${width}`, { timeout: 100_000 }, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, ask } = await stageWith(cleanUp, orders, width);
+    const person = await personAt(page);
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 800 });
+    const box = await page.locator("table").boundingBox();
+    assert.ok(box);
+    await useTool(page, person, "Pen");
+    await page.mouse.move(box.x + 4, box.y + 10);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 200, box.y + 60);
+    await page.mouse.move(box.x + 180, box.y + 120);
+    await page.mouse.up();
+    await person.sees("Add");
+    await shoot(page, `found-${width}-long-name`);
+    await person.write("x".repeat(288));
+    await shoot(page, `found-${width}-long-word`);
+    const chooser = page.waitForEvent("filechooser");
+    await person.press("Add files");
+    const buffer = await page.screenshot();
+    await (await chooser).setFiles([{ name: "page.png", mimeType: "image/png", buffer }]);
+    await person.seesKey("Open page.png");
+    await shoot(page, `found-${width}-with-picture`);
+    await person.press("Send now");
+    await person.seesNoLonger("Send now");
+    const [{ id }] = (await ask({ word: "listen" })).batches;
+    await ask({ word: "ack", batch: id });
+    await person.press("Settings");
+    await shoot(page, `found-${width}-settings`);
+    await person.press("Clear history");
+    await shoot(page, `found-${width}-question`);
+    await page.keyboard.press("Escape");
+    await person.press("Settings");
+    await person.press("1");
+    await person.press("Withdraw");
+    await shoot(page, `found-${width}-withdrawn`);
+  });
+}
