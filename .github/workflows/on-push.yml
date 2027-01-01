@@ -39,15 +39,20 @@ jobs:
           name: pictures
           path: ${{ runner.temp }}/pictures
           retention-days: 3
-  check-control:
-    name: Check Control
+  time-files:
+    name: Time Files ${{ matrix.round }}
     if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
     runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
-    timeout-minutes: 10
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        round: [1, 2, 3]
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
         with:
+          ref: e29dabba576651d1a5ef0bf84be312c3fe99048b
           persist-credentials: false
       - name: Set up Node
         uses: actions/setup-node@v7
@@ -56,33 +61,18 @@ jobs:
           cache: npm
       - name: Install packages
         run: npm ci --ignore-scripts
-      - name: Install the browsers
-        run: npx playwright-core install --with-deps --no-shell chromium firefox webkit
-      - name: Run the tests of the system colors without their styles
-        if: ${{ !cancelled() }}
+      - name: Install the browser
+        run: npx playwright-core install --no-shell chromium
+      - name: Time shard 6 of 8
         working-directory: tools/screen-feedback
         run: |
-          git fetch -q --depth=1 origin 9ef4c23524d3f3a71286cfbcaea2a2c39c230992
-          git checkout -q 9ef4c23524d3f3a71286cfbcaea2a2c39c230992 -- browser
-          if node --test --test-name-pattern="chosen row" node/forced-colors.browser.test.ts; then
-            echo "The test passes without the styles: it proves nothing."
-            exit 1
-          fi
-          git checkout -q HEAD -- browser
-          node --test node/forced-colors.browser.test.ts
-      - name: Reload early and late
-        if: ${{ !cancelled() }}
-        working-directory: tools/screen-feedback
-        env:
-          NEEDS_ALL_BROWSERS: "true"
-        run: |
-          cp node/ordinary-browsers.browser.test.ts node/late.browser.test.ts
-          sed 's/^ *assert.equal(await valueAtLast(() => asksBeforeItCloses(page), false), false);$/      process.stdout.write(`ASKS ${kind} ${await asksBeforeItCloses(page)}\\n`);/' node/late.browser.test.ts > node/early.browser.test.ts
-          diff node/late.browser.test.ts node/early.browser.test.ts || true
-          for which in early late; do
-            for round in $(seq 1 40); do
-              node --test --test-reporter=spec --test-name-pattern="a picture waits through" "node/$which.browser.test.ts" > out.txt 2>&1 || true
-              { grep -oE "ASKS [a-z]+ [a-z]+" out.txt; grep -oE "ℹ (pass|fail) [0-9]+" out.txt; } | sed "s/^/RESULT $which /" >> all.txt || true
-            done
+          start=$(date +%s)
+          timeout 300 node --test --test-shard=6/8 > together.txt 2>&1 || true
+          echo "TIME together $(( $(date +%s) - start )) s"
+          grep -E "^(✔|✖|▶|ℹ)|^  (✔|✖|▶)" together.txt | grep -E "\([0-9]{5,}" || true
+          tail -12 together.txt
+          git ls-files '*.test.ts' | LC_ALL=C sort | awk '(NR-1)%8==5' | grep browser | while read -r file; do
+            start=$(date +%s%N)
+            timeout 200 node --test "$file" > /dev/null 2>&1 < /dev/null && ended=0 || ended=$?
+            echo "TIME $(( ($(date +%s%N) - start) / 1000000 )) ms, exit $ended, $file"
           done
-          sort all.txt | uniq -c
