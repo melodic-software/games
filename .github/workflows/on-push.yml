@@ -43,7 +43,8 @@ jobs:
         env:
           LOOK_PICTURES: ${{ runner.temp }}/pictures
           LIGHT_COLORS: ${{ runner.temp }}/light.css
-        run: node --test --test-concurrency=2 libraries/message-composer/browser/look.browser.test.ts libraries/tuning-panel/browser/look.browser.test.ts tools/design-options/browser/look.browser.test.ts tools/image-generation/commands/review/look.test.ts
+        timeout-minutes: 5
+        run: node --test --test-force-exit --test-concurrency=2 libraries/message-composer/browser/look.browser.test.ts libraries/tuning-panel/browser/look.browser.test.ts tools/design-options/browser/look.browser.test.ts tools/image-generation/commands/review/look.test.ts
       - name: Keep the pictures
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7.0.2
