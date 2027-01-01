@@ -542,6 +542,31 @@ test("The panel explained itself while its field was in use.", inBrowser, async 
   assert.deepEqual(await seenIn(page), ["Panel", "Arrow keys move it"]);
 });
 
+test("The help of a handle covered what stood under its title.", inBrowser, async (t) => {
+  const page = await openWithMouse(t);
+  await page.evaluate(() => {
+    const root = Reflect.get(globalThis, "root") as ShadowRoot;
+    const handle = document.createElement("div");
+    handle.title = "Drag to move";
+    const title = document.createElement("h2");
+    title.id = "title";
+    title.tabIndex = -1;
+    title.textContent = "Which one?";
+    const slide = document.createElement("input");
+    slide.id = "slide";
+    slide.type = "range";
+    handle.append(title, slide);
+    root.append(handle);
+  });
+  await page.keyboard.press("Shift");
+  await page.locator("#title").focus();
+  await page.clock.runFor(longAfter);
+  assert.equal(await isOpen(page), false);
+  await page.locator("#slide").focus();
+  await page.clock.runFor(wait);
+  assert.deepEqual(await seenIn(page), ["Drag to move"]);
+});
+
 test("The tooltip covered the field that a press had opened.", inBrowser, async (t) => {
   const page = await openWithMouse(t);
   await page.locator("#field").evaluate((field) => field.setAttribute("title", "Up to ten words"));

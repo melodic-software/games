@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { suite, test } from "node:test";
 
-import { asked, atRow, responsesTo } from "./fixtures/asked.ts";
+import { asked, atRow, request, responsesTo } from "./fixtures/asked.ts";
 import { inBrowser, type Stage } from "./fixtures/callouts.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
@@ -50,6 +50,26 @@ suite("a request with the keyboard alone", { concurrency: 3 }, () => {
     await person.sees("Sent. Thank you.");
     assert.equal(await person.focused(), "Sent. Thank you.");
     assert.equal((await responsesTo(stage)).length, 1);
+  });
+
+  test("no help stands over the choices of a request that comes later", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { person, page, ask } = await asked(cleanUp, "approve", atRow);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await person.goToKey("Details");
+    await page.keyboard.press("Shift");
+    await ask({ word: "request", request: request("choose", {}) });
+    await person.sees("Which layout should this page use?");
+    assert.equal(await person.focused(), "Which layout should this page use?");
+    await page.waitForTimeout(600);
+    const help = await person.look((root) => root.querySelector(".tip:popover-open")?.textContent);
+    await person.pressSlowly("Board");
+    const chosen = await person.look((root) =>
+      [...root.querySelectorAll(".request :checked")].map((one) =>
+        one.closest("label")?.textContent?.trim(),
+      ),
+    );
+    assert.deepEqual({ help, chosen }, { help: undefined, chosen: ["Board"] });
   });
 
   test("the space bar chooses an option that is shown as a key", inBrowser, async () => {
