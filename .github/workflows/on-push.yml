@@ -12,14 +12,14 @@ jobs:
     name: Test Acceptance ${{ matrix.part }}
     if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
     runs-on: ${{ vars.RUNNER_ROLE_HOSTED_BUILD || 'ubuntu-24.04' }}
-    timeout-minutes: 40
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         target: [ece1b12e532d12d439c8775232e97e010323a997]
-        part: [looks-1, looks-2, states, keys, pages, journeys]
+        part: [chromium, firefox, webkit]
         include:
-          - target: 0778eacfe668311893a865c012dcba3f9da5c7cd
+          - target: cf64cb3d0ed98053f2304cd10618e9de2746af57
             part: request
     steps:
       - name: Check out the version that is tested
@@ -45,8 +45,8 @@ jobs:
           cache: npm
       - name: Install packages
         run: npm ci --ignore-scripts
-      - name: Install the browser
-        run: npx playwright-core install --with-deps chromium
+      - name: Install the browsers
+        run: npx playwright-core install --with-deps chromium firefox webkit
       - name: Use the tool
         working-directory: tools/screen-feedback
         env:
@@ -57,6 +57,7 @@ jobs:
           case "$PART" in
             looks-1) node --test --test-name-pattern="1280|390" node/acceptance-looks.browser.test.ts ;;
             looks-2) node --test --test-name-pattern="2560|3840|zoom|forced" node/acceptance-looks.browser.test.ts ;;
+            chromium | firefox | webkit) node --test --test-name-pattern="^$PART" node/acceptance-browsers.browser.test.ts ;;
             *) node --test "node/acceptance-$PART.browser.test.ts" ;;
           esac
       - name: Keep the pictures

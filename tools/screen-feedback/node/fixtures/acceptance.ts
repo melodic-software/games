@@ -363,7 +363,7 @@ export async function runOn(
       }
       await press(tool);
       await person.mayMark();
-      if (isTouch) {
+      if (isTouch && page.context().browser()?.browserType().name() === "chromium") {
         const driver = await page.context().newCDPSession(page);
         const points = [0, 0.3, 0.6, 1].map((part) => ({
           x: from.x + (to.x - from.x) * part,
@@ -440,3 +440,27 @@ export const agentWith = (ask: (request: never) => Promise<unknown>) => ({
     } as never);
   },
 });
+
+export const marked = async (
+  { page, press, person, hit, on }: Run,
+  selector: string,
+): Promise<void> => {
+  await press("Point");
+  await person.mayMark();
+  await hit(await on(selector));
+  await person.sees("Add");
+  for (const end = Date.now() + 5000; Date.now() < end; await page.waitForTimeout(20)) {
+    const isReady = await person.look((root) => {
+      const field = root.activeElement;
+      return (
+        field instanceof HTMLTextAreaElement && !field.closest(".unseen") && field.value === ""
+      );
+    });
+    if (isReady) {
+      return;
+    }
+  }
+  throw new Error("The empty field has no focus.");
+};
+export const asksToStay = ({ page }: Run): Promise<boolean> =>
+  page.evaluate(() => !dispatchEvent(new Event("beforeunload", { cancelable: true })));

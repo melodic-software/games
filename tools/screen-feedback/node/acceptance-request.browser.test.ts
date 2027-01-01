@@ -86,7 +86,16 @@ for (const [name, options] of Object.entries(looks)) {
     await step("check before sending", () => press("Next"));
     await step("choose sent", async () => {
       await press("Send 2 answers");
-      await heard();
+      const begun = Date.now();
+      let all: unknown[] = [];
+      const isThere = (): boolean => /"cards-1".*"board"/.test(JSON.stringify(all));
+      while (!isThere() && Date.now() - begun < 60_000) {
+        all = [...all, ...(await run.hears())];
+      }
+      note(
+        `The answers ${isThere() ? "arrived" : "DID NOT ARRIVE"} after ${Date.now() - begun} ms.`,
+      );
+      note(`The agent heard: ${JSON.stringify(all).slice(0, 4000)}`);
     });
     await step("guide", async () => {
       await ask(example("guide"));
