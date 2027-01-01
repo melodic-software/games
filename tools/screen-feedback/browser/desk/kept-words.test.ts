@@ -14,6 +14,7 @@ import { memoryStorage } from "../../core/memory-storage.ts";
 import { type Point, svgOf } from "../../core/shapes.ts";
 import { textOf } from "../../core/text.ts";
 import type { DocumentSession } from "../../core/wire.ts";
+import type { Connection } from "../slice.ts";
 import { openDrafts } from "./drafts.ts";
 import { noPictures } from "./fixtures/pictures.ts";
 
@@ -26,11 +27,14 @@ function draftsOver(
       one === sent.id ? sent : undefined,
     forget = (_id: string): unknown => undefined,
     pictures = noPictures,
+    send = async (_ids: readonly string[]): Promise<void> => undefined,
+    connection = (): Connection => "connected",
   } = {},
 ) {
   const dropped: string[] = [];
   const session: Partial<DocumentSession> = {
     keep,
+    send,
     async drop({ item }) {
       dropped.push(item.id);
       forget(item.id);
@@ -43,7 +47,7 @@ function draftsOver(
     pictures,
     kept,
     sent: isSent,
-    isDisconnected: () => false,
+    connection,
     explain: String,
     changed: () => undefined,
   });
@@ -92,6 +96,33 @@ test("words that cannot be kept hold up no others, and come back to their field"
   assert.ok(kept.includes("Blue"));
   assert.equal(drafts.now()?.item.id, id(2));
   assert.notEqual(drafts.trouble(), "");
+});
+
+test("what is written after Send now, without a connection, is not sent unasked", async () => {
+  const back = Promise.withResolvers<void>();
+  const sends: (readonly string[])[] = [];
+  let connection: Connection = "connecting";
+  const { drafts } = draftsOver(() => back.promise, {
+    send: async (ids) => void sends.push(ids),
+    connection: () => connection,
+  });
+  drafts.begin({ item: comment(2, "Slow") });
+  void drafts.send();
+  assert.match(drafts.trouble(), /^Not sent yet/);
+  drafts.write("Slow, and");
+  assert.match(drafts.trouble(), /^Not saved yet/);
+  drafts.write("Slow, and blue");
+  void drafts.send();
+  void drafts.send();
+  assert.match(drafts.trouble(), /^Not sent yet/);
+  drafts.write("Slow, and blue, and");
+  connection = "connected";
+  back.resolve();
+  await drafts.areKept();
+  await new Promise(setImmediate);
+  assert.deepEqual(sends, []);
+  await drafts.send();
+  assert.deepEqual(sends, [[id(2)]]);
 });
 
 const thing = target(31);
@@ -261,6 +292,31 @@ test("an unsent comment that is deleted is gone from the store, and comes back w
   assert.deepEqual([...store.values()], [whole]);
 });
 
+test("redo deletes again with the newest words, and a new step leaves nothing to redo", async () => {
+  const { drafts, store } = draftsWith(drawing);
+  drafts.write("Wider");
+  drafts.deleteUnsent();
+  await drafts.undo();
+  drafts.write("Wider, please");
+  await drafts.redo();
+  await new Promise(setImmediate);
+  assert.deepEqual([drafts.now(), store.size], [undefined, 0]);
+  await drafts.undo();
+  assert.equal(wordsNow(drafts), "Wider, please");
+  drafts.clearMarks();
+  assert.equal(drafts.canRedo(), false);
+});
+
+test("redo leaves a comment alone in which the person works now", async () => {
+  const { drafts } = draftsWith(drawing);
+  drafts.write("Wider");
+  await drafts.undo();
+  drafts.begin({ item: comment(5, "Other", { target: [target(32)] }) });
+  assert.equal(drafts.canRedo(), false);
+  await drafts.close();
+  assert.equal(drafts.canRedo(), true);
+});
+
 test("a program that ends before it answers leaves one comment, not two", async () => {
   const storage = memoryStorage();
   const { person: before } = await openWithOneTab(storage);
@@ -339,7 +395,7 @@ const steps = fc.array(
 const markedNow = (drafts: OpenDrafts) =>
   ({ comment: drafts.now()?.item.id, targets: targetsNow(drafts) }) as const;
 
-test("undo goes back through all marks in any order of steps, and never touches the words", async () => {
+test("undo and redo go through all marks in any order of steps, and never touch the words", async () => {
   await fc.assert(
     fc.asyncProperty(steps, async (all) => {
       const { drafts } = draftsWith(drawing);
@@ -356,11 +412,20 @@ test("undo goes back through all marks in any order of steps, and never touches 
         }
         await (step % 2 === 0 && new Promise(setImmediate));
       }
-      for (const expected of before.toReversed()) {
-        await drafts.undo();
-        assert.deepEqual(targetsNow(drafts), expected.targets);
-        assert.equal(wordsNow(drafts), words.get(drafts.now()?.item.id) ?? "");
-      }
+      const after = [...before.slice(1), ...(before.length > 0 ? [markedNow(drafts)] : [])];
+      const passes = async (
+        turn: "undo" | "redo",
+        expected: readonly ReturnType<typeof markedNow>[],
+      ): Promise<void> => {
+        for (const { targets } of expected) {
+          await drafts[turn]();
+          assert.deepEqual(targetsNow(drafts), targets);
+          assert.equal(wordsNow(drafts), words.get(drafts.now()?.item.id) ?? "");
+        }
+      };
+      await passes("undo", before.toReversed());
+      await passes("redo", after);
+      assert.equal(drafts.canRedo(), false);
     }),
     { numRuns: 400 },
   );

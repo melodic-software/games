@@ -1,9 +1,9 @@
 import { make, type OwnIcon } from "@melodic-software/design-system";
 
-import { commentOnPage } from "../../comment-on-page.ts";
 import { quietKey } from "../../keys.ts";
 import type { PanelSlice } from "../../slice.ts";
 import { word } from "../../strings.ts";
+import { commentOnPage } from "../../surface/describe.ts";
 
 const page: OwnIcon = {
   name: "whole-page",
@@ -12,7 +12,13 @@ const page: OwnIcon = {
 
 export const wholePage: PanelSlice<"useTool"> = ({ drafts, session }) => {
   const node = quietKey(
-    { words: "", icon: page, name: word("wholePage.name"), help: word("wholePage.help") },
+    {
+      words: "",
+      icon: page,
+      name: word("wholePage.name"),
+      help: word("wholePage.help"),
+      letter: "N",
+    },
     () => {
       session.useTool(undefined);
       drafts.begin({ item: commentOnPage() });

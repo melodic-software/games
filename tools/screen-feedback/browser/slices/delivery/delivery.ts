@@ -10,12 +10,22 @@ import { type DeliveryNow, iconOfDelivery } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
 import { timeOf } from "../../time.ts";
 
-interface Given {
-  readonly notice: string;
-  readonly destination: string;
-}
+const lineStyles = new URL("../../presence-line.css", import.meta.url).href;
+const styles = new URL("./delivery.css", import.meta.url).href;
 
-export function delivery({ notice, destination }: Given) {
+export const destinationOf =
+  (destination: string): PanelSlice =>
+  ({ screen }) => {
+    screen.wear(styles);
+    const words = word("delivery.destination", { destination });
+    return {
+      node: make("p", { class: "destination" }, words),
+      place: "body",
+      show: () => undefined,
+    };
+  };
+
+export function delivery(notice: string) {
   const picture = make("span", { class: "presence-icon" });
   const head = make("span", {});
   const more = make("span", { class: "presence-more" });
@@ -25,7 +35,6 @@ export function delivery({ notice, destination }: Given) {
     picture,
     make("span", { class: "presence-says whole" }, head, more),
   );
-  const place = make("p", { class: "destination" }, word("delivery.destination", { destination }));
   let now: Deliveries = { isSending: false, refused: [], incomplete: [] };
   let isKept = true;
   let areFilesKept = true;
@@ -141,6 +150,7 @@ export function delivery({ notice, destination }: Given) {
       (tryAgain: () => void): PanelSlice =>
       (desk) => {
         risk = desk;
+        desk.screen.wear(lineStyles);
         const key = cap(
           { words: word("delivery.again"), help: word("delivery.againHelp") },
           tryAgain,
@@ -155,7 +165,6 @@ export function delivery({ notice, destination }: Given) {
         return [
           { node, place: "header", show },
           { node: key, place: "header", show: () => undefined },
-          { node: place, place: "body", show: () => undefined },
         ];
       },
   };

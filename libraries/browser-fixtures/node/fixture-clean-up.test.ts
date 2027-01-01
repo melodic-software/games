@@ -5,14 +5,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
 
-import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
+import { whyNoChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 
 const PATIENCE_MS = 60_000;
 const fixture = JSON.stringify(import.meta.resolve("./fixture-browser.ts"));
 const folder = JSON.stringify(join(import.meta.dirname, "fixtures/lamp"));
-const inBrowser = {
-  skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
-};
+const inBrowser = { skip: whyNoChromium() };
 
 function runChildFixture(t: TestContext, innerBody: string, expected: number): void {
   const scratch = mkdtempSync(join(tmpdir(), "fixture-clean-up-"));

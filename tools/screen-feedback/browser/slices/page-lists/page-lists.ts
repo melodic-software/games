@@ -7,9 +7,11 @@ import { word } from "../../strings.ts";
 
 type Entry = ListOfPage["entries"][number];
 
-export const pageLists: PanelSlice = ({ page }) => {
+export const pageLists: PanelSlice = ({ page, screen }) => {
+  screen.wear(new URL("../../value-rows.css", import.meta.url).href);
+  screen.wear(new URL("./page-lists.css", import.meta.url).href);
   const told = make("p", { class: "told", role: "status" });
-  const lists = make("div", { class: "page-lists" });
+  const lists = make("div", { class: "settings-body page-lists" });
   const node = make(
     "section",
     { class: "settings", "aria-label": word("lists.title") },

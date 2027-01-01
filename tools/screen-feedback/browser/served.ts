@@ -18,8 +18,9 @@ openFeedback({
   adapter: hearAdapter(),
   slices: slicesWithAgent,
   hasReplies: true,
+  hasRepository: true,
   marksFrames: true,
-  settingsOfNoUse: ["pageErrors", "failedRequests"],
+  details: ["actions", "browser"],
   files: { most: limits.files, mostBytes: limits.fileBytes },
   pictureGaps: word("picture.gaps"),
 });

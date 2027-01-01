@@ -5,6 +5,7 @@ import type { Recent } from "./recent.ts";
 import type { Values } from "./settings.ts";
 
 export const namesOfRecorded = ["actions", "pageErrors", "failedRequests", "browser"] as const;
+export type RecordedName = (typeof namesOfRecorded)[number];
 export const detailNames = [...namesOfRecorded, "pageState"] as const;
 export type DetailName = (typeof detailNames)[number];
 export type Details = Pick<Snapshot["sf:snapshot"], DetailName>;

@@ -3,7 +3,7 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { suite, test } from "node:test";
 
-import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
+import { whyNoChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 import type { Page } from "playwright-core";
 
 import { snapshotsOf } from "../core/files.ts";
@@ -15,10 +15,7 @@ import { valueAtLast } from "./fixtures/value-at-last.ts";
 import { byMouse, nowhere } from "./fixtures/ways.ts";
 import { folderStorage } from "./folder-storage.ts";
 
-const inBrowser = {
-  skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
-  timeout: 30_000,
-};
+const inBrowser = { skip: whyNoChromium(), timeout: 30_000 };
 interface Stage {
   readonly state: string;
   readonly page: Page;

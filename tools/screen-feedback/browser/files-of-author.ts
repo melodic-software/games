@@ -1,5 +1,5 @@
-import { readCallouts } from "#node/read-callouts.ts";
-import { readRequest } from "#node/read-request.ts";
+import { readCallouts } from "#node/slices/callouts/read-callouts.ts";
+import { readRequest } from "#node/slices/request/read-request.ts";
 
 import type { NewCallout } from "../core/callout.ts";
 import { selectorsIn } from "../core/selectors.ts";

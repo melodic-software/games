@@ -3,44 +3,22 @@
   "title": "FeedbackSettings",
   "description": "What may be set, with its default. The types, the checks, both files, the command with its help, and the menu are made from this one.",
   "type": "object",
-  "additionalProperties": false,
+  "allOf": [
+    {
+      "$ref": "feedback-theme.schema.json#/$defs/look"
+    }
+  ],
+  "unevaluatedProperties": false,
   "properties": {
     "$schema": {
       "description": "Where an editor finds these rules. It sets nothing.",
       "type": "string"
     },
-    "textSize": {
-      "title": "Text size",
-      "description": "Everything in the tool grows with it.",
-      "default": 100,
-      "type": "integer",
-      "minimum": 80,
-      "maximum": 160,
-      "multipleOf": 10,
-      "x-unit": "%"
-    },
     "theme": {
       "title": "Theme",
-      "description": "Page: like the page. Opposite: the other one, so the tool stands out.",
-      "default": "page",
-      "oneOf": [
-        {
-          "const": "page",
-          "title": "Page"
-        },
-        {
-          "const": "light",
-          "title": "Light"
-        },
-        {
-          "const": "dark",
-          "title": "Dark"
-        },
-        {
-          "const": "opposite",
-          "title": "Opposite"
-        }
-      ]
+      "description": "A look with a name. What you set below lies on top of it.",
+      "default": "Neutral",
+      "$ref": "feedback-theme.schema.json#/$defs/name"
     },
     "enter": {
       "title": "Enter",
@@ -80,6 +58,12 @@
         }
       ]
     },
+    "letters": {
+      "title": "Shortcut letters",
+      "description": "They act only while you are in the tool, never while you are in the page.",
+      "default": true,
+      "oneOf": [{ "const": true, "title": "On" }, { "const": false, "title": "Off" }]
+    },
     "screenshots": {
       "title": "Screenshots",
       "description": "Automatic: with each comment. On request: only the ones you take.",
@@ -99,7 +83,16 @@
       "title": "Marks",
       "description": "Marks of the listed comments. A new comment shows hidden ones again.",
       "default": true,
-      "oneOf": [{ "const": true, "title": "Shown" }, { "const": false, "title": "Hidden" }]
+      "oneOf": [
+        {
+          "const": true,
+          "title": "Shown"
+        },
+        {
+          "const": false,
+          "title": "Hidden"
+        }
+      ]
     },
     "reload": {
       "title": "New version",
@@ -120,21 +113,45 @@
       "title": "Pause motion",
       "description": "Animations and videos of the page stand still while you mark.",
       "default": true,
-      "oneOf": [{ "const": true, "title": "On" }, { "const": false, "title": "Off" }]
+      "oneOf": [
+        {
+          "const": true,
+          "title": "On"
+        },
+        {
+          "const": false,
+          "title": "Off"
+        }
+      ]
     },
     "toolLock": {
       "title": "Tool lock",
       "description": "On: a tool stays active after a mark, until you turn it off.",
       "default": false,
-      "oneOf": [{ "const": true, "title": "On" }, { "const": false, "title": "Off" }]
+      "oneOf": [
+        {
+          "const": true,
+          "title": "On"
+        },
+        {
+          "const": false,
+          "title": "Off"
+        }
+      ]
     },
     "whileMarking": {
       "title": "While marking",
       "description": "Steps aside: only title and tools stay until the mark is made.",
       "default": "aside",
       "oneOf": [
-        { "const": "aside", "title": "Steps aside" },
-        { "const": "stays", "title": "Stays" }
+        {
+          "const": "aside",
+          "title": "Steps aside"
+        },
+        {
+          "const": "stays",
+          "title": "Stays"
+        }
       ]
     },
     "actions": {
@@ -142,111 +159,62 @@
       "x-group": "Technical details",
       "description": "What you clicked and opened. Never what you typed.",
       "default": true,
-      "oneOf": [{ "const": true, "title": "On" }, { "const": false, "title": "Off" }]
+      "oneOf": [
+        {
+          "const": true,
+          "title": "On"
+        },
+        {
+          "const": false,
+          "title": "Off"
+        }
+      ]
     },
     "pageErrors": {
       "title": "Page errors",
       "x-group": "Technical details",
       "description": "Errors that the page reported.",
       "default": true,
-      "oneOf": [{ "const": true, "title": "On" }, { "const": false, "title": "Off" }]
+      "oneOf": [
+        {
+          "const": true,
+          "title": "On"
+        },
+        {
+          "const": false,
+          "title": "Off"
+        }
+      ]
     },
     "failedRequests": {
       "title": "Failed requests",
       "x-group": "Technical details",
       "description": "URL, method and status, also of errors such as 404. Never the content.",
       "default": true,
-      "oneOf": [{ "const": true, "title": "On" }, { "const": false, "title": "Off" }]
+      "oneOf": [
+        {
+          "const": true,
+          "title": "On"
+        },
+        {
+          "const": false,
+          "title": "Off"
+        }
+      ]
     },
     "browser": {
       "title": "Browser",
       "x-group": "Technical details",
       "description": "Its name, language, colors and zoom.",
       "default": true,
-      "oneOf": [{ "const": true, "title": "On" }, { "const": false, "title": "Off" }]
-    },
-    "mainColor": {
-      "title": "Main color",
-      "x-group": "Look",
-      "description": "Of the main button. Opposite: across on the color wheel, marks too.",
-      "default": "page",
       "oneOf": [
         {
-          "const": "page",
-          "title": "Page"
+          "const": true,
+          "title": "On"
         },
         {
-          "const": "opposite",
-          "title": "Opposite"
-        },
-        {
-          "const": "own",
-          "title": "Own"
-        }
-      ]
-    },
-    "pageColor": {
-      "title": "Page color",
-      "x-group": "Look",
-      "description": "How much color of the page comes into the panel. 0 is gray.",
-      "default": 0,
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 100,
-      "multipleOf": 10,
-      "x-unit": "%"
-    },
-    "border": {
-      "title": "Border",
-      "x-group": "Look",
-      "description": "Of the panel. 0 is none.",
-      "default": 50,
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 100,
-      "multipleOf": 10,
-      "x-unit": "%"
-    },
-    "shadow": {
-      "title": "Shadow",
-      "x-group": "Look",
-      "description": "Of the panel. 0 is none.",
-      "default": 100,
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 300,
-      "multipleOf": 20,
-      "x-unit": "%"
-    },
-    "corners": {
-      "title": "Corners",
-      "x-group": "Look",
-      "description": "Page: as round as the buttons of the page.",
-      "default": "own",
-      "oneOf": [
-        {
-          "const": "own",
-          "title": "Own"
-        },
-        {
-          "const": "page",
-          "title": "Page"
-        }
-      ]
-    },
-    "font": {
-      "title": "Font",
-      "x-group": "Look",
-      "description": "Page: the font of the page.",
-      "default": "own",
-      "oneOf": [
-        {
-          "const": "own",
-          "title": "Own"
-        },
-        {
-          "const": "page",
-          "title": "Page"
+          "const": false,
+          "title": "Off"
         }
       ]
     },
@@ -418,6 +386,16 @@
             "minimum": 1,
             "maximum": 500,
             "x-unit": "text sizes"
+          },
+          "zones": {
+            "title": "Order of the zones",
+            "description": "Of the panel at a whole side, the first one first. What is not named comes last.",
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z-]*$"
+            }
           },
           "share": {
             "title": "Share of the side",

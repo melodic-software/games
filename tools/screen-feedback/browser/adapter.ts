@@ -2,15 +2,14 @@ import type { Setting, Values } from "@melodic-software/tuning-panel";
 
 import type { Box, Point } from "../core/shapes.ts";
 
-export type Json =
-  string | number | boolean | null | readonly Json[] | { readonly [name: string]: Json };
+type Json = string | number | boolean | null | readonly Json[] | { readonly [name: string]: Json };
 export interface ObjectOnCanvas {
   readonly name: string;
   readonly box: Box;
 }
 export interface DrawnObjects {
-  hitTest(point: Point): ObjectOnCanvas | undefined;
-  getByName(name: string): ObjectOnCanvas | undefined;
+  hitTest(point: Point): { readonly name: string; readonly box: Box } | undefined;
+  getByName(name: string): { readonly name: string; readonly box: Box } | undefined;
 }
 /** "about" says the state in one sentence of plain words. "now" is what "restore" needs. */
 export interface StateNow {

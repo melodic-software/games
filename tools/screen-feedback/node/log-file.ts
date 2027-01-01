@@ -1,26 +1,57 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { basename, join } from "node:path";
 
 import { Ajv2020 } from "ajv/dist/2020.js";
 
+import {
+  filesIn,
+  folderOfFile,
+  formatOfLog as known,
+  nameOfFiles,
+  nameOfLog,
+  textOfLog,
+} from "../core/copy-of-log.ts";
 import type { FeedbackLog, LogEvent } from "../core/generated/feedback-log.ts";
 import schema from "../schemas/feedback-log.schema.json" with { type: "json" };
 import requestSchema from "../schemas/feedback-request.schema.json" with { type: "json" };
 import responseSchema from "../schemas/feedback-response.schema.json" with { type: "json" };
 
-const nameOfLog = "feedback-log.json";
-
 export class NotUsable extends Error {}
 
-const known = { format: "feedback-log", version: 1 } as const;
+type PathOf = (file: string) => string | undefined;
 
-export function writeLog(folder: string, events: readonly LogEvent[]): void {
+export function writeLog(
+  folder: string,
+  events: readonly LogEvent[],
+  pathOf: PathOf = () => undefined,
+): void {
   if (existsSync(folder) && !(statSync(folder).isDirectory() && readdirSync(folder).length === 0)) {
     throw new NotUsable(`"${folder}" is there already. Name a new folder.`);
   }
   mkdirSync(folder, { recursive: true });
-  const log: FeedbackLog = { ...known, events: [...events] };
-  writeFileSync(join(folder, nameOfLog), `${JSON.stringify(log, undefined, 2)}\n`);
+  writeFileSync(join(folder, nameOfLog), textOfLog(events));
+  for (const id of filesIn(events)) {
+    const path = pathOf(id);
+    if (path !== undefined) {
+      cpSync(path, join(folder, nameOfFiles, folderOfFile(id), basename(path)));
+    }
+  }
+}
+
+export function filesOfLog(folder: string, events: readonly LogEvent[]) {
+  return [...filesIn(events)].flatMap((id) => {
+    const own = join(folder, nameOfFiles, basename(folderOfFile(id)));
+    const [name] = existsSync(own) ? readdirSync(own) : [];
+    return name === undefined ? [] : [{ id, name, path: join(own, name) }];
+  });
 }
 
 function parsed(file: string): unknown {

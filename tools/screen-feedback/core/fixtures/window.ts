@@ -2,10 +2,10 @@ import type { Item } from "../annotation.ts";
 import type { PersonSession, SessionState, Storage } from "../contracts.ts";
 import { contentOf } from "../edit.ts";
 import { emptyState, merge, newestSent } from "../log.ts";
-import { memorySettings } from "../memory-storage.ts";
 import { openSettings } from "../open-settings.ts";
 import { openSession, type Reader } from "../session.ts";
 import { shownAfter } from "../session-state.ts";
+import { memorySettings } from "./memory-settings.ts";
 
 export async function openWithOneTab(storage: Storage, reader?: Reader) {
   const settings = openSettings(memorySettings());

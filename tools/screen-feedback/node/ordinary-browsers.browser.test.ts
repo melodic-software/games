@@ -13,8 +13,9 @@ import { heardBy } from "./fixtures/places.ts";
 import { groupsOfParts } from "./fixtures/private-parts.ts";
 import { handOverPicture } from "./fixtures/sample-adapter.ts";
 import type { SmallService } from "./fixtures/small-service.ts";
-import { valueAtLast } from "./fixtures/value-at-last.ts";
+import { lastValue, valueAtLast } from "./fixtures/value-at-last.ts";
 import { cursorOn, dropPlan, pointAt, pointOn } from "./fixtures/work-on-page.ts";
+import { testThemes } from "./themes-in-each-browser.ts";
 
 const phone = { width: 390, height: 844 };
 const mostTriesOfABrowser = 20;
@@ -37,7 +38,11 @@ async function openHosted(kind: Kind, cleanUp: AsyncDisposableStack, tag = goodT
     const { page, person } = await load(path);
     await person.press("Feedback");
     await toolStands(page);
-    await page.waitForTimeout(longestDoubleTapMilliseconds);
+    await page.evaluate((milliseconds) => {
+      const now = performance.now.bind(performance);
+      performance.now = () => now() + milliseconds;
+    }, longestDoubleTapMilliseconds);
+    await person.press("Unfold");
     return { page, person };
   }
   return { ...site, profile, load, open };
@@ -169,6 +174,31 @@ for (const kind of kinds) {
       await person.press("Try again");
       await person.seesNoLonger("Not arrived yet");
       assert.equal(service.entries.length, 1);
+    });
+
+    test("on a phone the sheet ends above the keyboard of the screen", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { open } = await openHosted(kind, cleanUp);
+      const { page, person } = await open("/page");
+      await page.setViewportSize(phone);
+      await person.press("Whole page");
+      const coverBy = (pixels: number): Promise<void> =>
+        page.evaluate((covered) => {
+          const height = { configurable: true, value: innerHeight - covered };
+          Object.defineProperty(visualViewport, "height", height);
+          visualViewport?.dispatchEvent(new Event("resize"));
+        }, pixels);
+      const ends = (): Promise<number[]> =>
+        person.look((root) => {
+          const { top = -1, bottom = -1 } =
+            root.querySelector(".desk")?.getBoundingClientRect() ?? {};
+          return [Math.min(0, Math.round(top)), Math.round(bottom)];
+        });
+      for (const covered of [0, 400, 0]) {
+        await coverBy(covered);
+        const wanted = [0, phone.height - covered];
+        assert.deepEqual(await valueAtLast(ends, wanted), wanted);
+      }
     });
 
     test("a folded panel says how a comment stands, and sends what is left", here, async () => {
@@ -465,7 +495,7 @@ for (const kind of kinds) {
         await person.sees("Waiting to go out");
         await page.close();
         const cutOffInFirefox = 1;
-        const arrived = await valueAtLast(async () => taken.length, all.length);
+        const arrived = await lastValue(async () => taken.length, all.length);
         assert.ok(arrived >= all.length - (kind === "firefox" ? cutOffInFirefox : 0));
 
         const { page: next, person: soon } = await load("/page");
@@ -601,6 +631,8 @@ for (const kind of kinds) {
         ["Look"],
       );
     });
+
+    testThemes(here, (cleanUp) => openHosted(kind, cleanUp));
 
     test("the page hears nothing, and words that are dictated may come late", here, async () => {
       await using cleanUp = new AsyncDisposableStack();

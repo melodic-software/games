@@ -4,7 +4,10 @@ import { cap } from "../../keys.ts";
 import type { PanelSlice } from "../../slice.ts";
 import { word } from "../../strings.ts";
 
-export const version: PanelSlice = ({ drafts }) => {
+const styles = new URL("./version.css", import.meta.url).href;
+
+const offerVersion: PanelSlice = ({ screen, drafts }) => {
+  screen.wear(styles);
   let isLoading = false;
   const key = cap(
     { words: word("version.load"), help: word("version.loadHelp") },
@@ -25,8 +28,8 @@ export const version: PanelSlice = ({ drafts }) => {
   return {
     node,
     place: "front",
-    show({ isOutdated, isDisconnected, settings, tool }) {
-      node.hidden = !isOutdated || isDisconnected;
+    show({ isOutdated, connection, settings, tool }) {
+      node.hidden = !isOutdated || connection !== "connected";
       say(notice, node.hidden ? "" : word("version.ready"));
       const isBusy = drafts.now() !== undefined || tool !== undefined;
       if (!node.hidden && settings.now.reload === "auto" && !isBusy && !isLoading) {
@@ -35,3 +38,5 @@ export const version: PanelSlice = ({ drafts }) => {
     },
   };
 };
+
+export const version: PanelSlice = Object.assign(offerVersion, { settings: ["reload"] as const });

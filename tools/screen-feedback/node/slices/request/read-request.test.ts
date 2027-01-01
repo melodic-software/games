@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { type Changes, changedRequest, examples } from "../core/fixtures/changed-request.ts";
-import type { Mistake } from "../core/mistake.ts";
-import schema from "../schemas/feedback-request.schema.json" with { type: "json" };
-import { NotReadable } from "./read-callouts.ts";
+import { type Changes, changedRequest, examples } from "#core/fixtures/changed-request.ts";
+import type { Mistake } from "#core/mistake.ts";
+import schema from "#schemas/feedback-request.schema.json" with { type: "json" };
+
+import { WrongRequest } from "../../responses.ts";
 import { RequestNotReadable, readRequest } from "./read-request.ts";
 import { wordsForPatterns } from "./schema-mistakes.ts";
 
@@ -12,7 +13,7 @@ function refusalOf(json: string): RequestNotReadable {
   try {
     readRequest(json);
   } catch (error) {
-    assert.ok(error instanceof NotReadable && error instanceof RequestNotReadable);
+    assert.ok(error instanceof WrongRequest && error instanceof RequestNotReadable);
     return error;
   }
   return assert.fail(`This was read: ${json}`);

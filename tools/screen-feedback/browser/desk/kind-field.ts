@@ -1,7 +1,7 @@
 import { type Lever, lever, make } from "@melodic-software/design-system";
 
 import { kindOf, withKind } from "../../core/comment-kind.ts";
-import type { CommentKinds } from "../../core/settings.ts";
+import type { CommentKinds } from "../../core/comment-kinds.ts";
 import type { Drafts } from "../slice.ts";
 import { word } from "../strings.ts";
 

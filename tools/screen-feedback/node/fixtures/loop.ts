@@ -1,7 +1,7 @@
 import { execFileSync, spawn } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { text } from "node:stream/consumers";
 import { after } from "node:test";
 import { setImmediate } from "node:timers/promises";
@@ -97,6 +97,9 @@ export async function openLoop(
 ): Promise<Loop> {
   return openLoopWith(cleanUp, { tool: ownFolder, build, unsent });
 }
+export async function openLoopOfNewPerson(cleanUp: AsyncDisposableStack): Promise<Loop> {
+  return openLoopWith(cleanUp, { tool: ownFolder, build: buildOnce, unsent: [], isNew: true });
+}
 export async function openWholeLoop(
   cleanUp: AsyncDisposableStack,
   tool = ownFolder,
@@ -104,13 +107,16 @@ export async function openWholeLoop(
   return openLoopWith(cleanUp, { tool, unsent: [] });
 }
 
+export const largePanel = { windows: { panel: { isFolded: false } } };
+interface LoopWanted {
+  readonly tool: string;
+  readonly build?: Build;
+  readonly unsent: readonly Reply[];
+  readonly isNew?: true;
+}
 async function openLoopWith(
   cleanUp: AsyncDisposableStack,
-  {
-    tool,
-    build,
-    unsent,
-  }: { readonly tool: string; readonly build?: Build; readonly unsent: readonly Reply[] },
+  { tool, build, unsent, isNew }: LoopWanted,
 ): Promise<Loop> {
   const isWhole = build === undefined;
   const command = join(tool, "commands", "screen-feedback.ts");
@@ -119,6 +125,11 @@ async function openLoopWith(
   cleanUp.defer(() => rmSync(folder, { recursive: true, force: true }));
   mkdirSync(join(folder, ".git"));
   const [state, config] = [join(folder, "state"), join(folder, "config")];
+  const personFile = join(config, "screen-feedback", "settings.json");
+  if (!isNew) {
+    mkdirSync(dirname(personFile), { recursive: true });
+    writeFileSync(personFile, JSON.stringify(largePanel));
+  }
   const { browser, endpoint } = await borrowWindow(cleanUp);
   Object.assign(process.env, { XDG_STATE_HOME: state, XDG_CONFIG_HOME: config });
   const store = findStore(folder);
@@ -184,7 +195,7 @@ async function openLoopWith(
     site,
     folder,
     state,
-    personFile: join(config, "screen-feedback", "settings.json"),
+    personFile,
     browser,
     run,
     ask,

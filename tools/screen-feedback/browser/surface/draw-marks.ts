@@ -20,8 +20,8 @@ export interface Mark extends Marked {
   readonly hasNews: boolean;
   readonly isBeingWritten: boolean;
   readonly isHidden: boolean;
+  readonly isOnlyFollowed?: boolean;
 }
-export const calloutMark = "of-callout";
 export const askedMark = "asked";
 interface Given {
   readonly host: HTMLElement;
@@ -96,9 +96,10 @@ export function markLayer({
     const carried = now && handles.nowOf(mark.target.id);
     const pinned = carried ? pinOf(rectAround(carried.points)) : now?.pin;
     const isDrawn =
-      (now?.state === "shown" && !mark.isHidden) ||
-      (now !== undefined && wanted === mark.target.id);
-    drawing.draw(isDrawn ? pathShown(now, carried) : "");
+      !mark.isOnlyFollowed &&
+      ((now?.state === "shown" && !mark.isHidden) ||
+        (now !== undefined && wanted === mark.target.id));
+    drawing.draw(now && isDrawn ? pathShown(now, carried) : "");
     drawing.node.classList.toggle("words", now?.isWords ?? false);
     pin?.toggleAttribute("hidden", !isDrawn);
     return pin && pinned && isDrawn
@@ -140,13 +141,13 @@ export function markLayer({
     numbers: ReadonlyMap<Drawn, Box>,
   ): void {
     const now = looks.flatMap(([one, look]) => {
-      const { target, isFollowed, status } = one.mark;
+      const { target, isFollowed, isOnlyFollowed } = one.mark;
       const number = numbers.get(one);
       return isFollowed && look?.path
         ? [
             {
               target: target.id,
-              ...whereIs(status === calloutMark ? seenOf(look) : look),
+              ...whereIs(isOnlyFollowed ? seenOf(look) : look),
               ...(number && { number }),
             },
           ]
@@ -250,7 +251,7 @@ export function markLayer({
       place();
     },
     placeAgain: place,
-    async goTo(id: string): Promise<void> {
+    async goTo(id: string, letSee: (box: Box | undefined) => void): Promise<void> {
       const one = drawn.find(({ mark }) => mark.target.id === id);
       const found = one && finder.place(one.mark.target);
       if (!one || !found) {
@@ -259,10 +260,13 @@ export function markLayer({
       await goTo(found);
       wanted = id;
       placeAnew();
+      const now = look(one);
+      letSee(now && whereIs(now).box);
       const { finished } = one.drawing.node.animate({ opacity: [1, 0.2, 1, 0.2, 1] }, flash);
       await finished.catch(() => undefined);
       if (wanted === id) {
         wanted = undefined;
+        letSee(undefined);
         placeAnew();
       }
     },

@@ -109,6 +109,24 @@ export function keepInside(node: HTMLElement, { room, gap }: Omit<Surroundings, 
   node.style.top = `${Math.round(fitIn(node.offsetTop, node.offsetHeight, stretch))}px`;
 }
 
+/** Outside of the whole list, so that no other row is covered. */
+export function placeBesideRow(node: HTMLElement, row: HTMLElement, list: HTMLElement): void {
+  sizeWithAllRoom(node);
+  const { left, right, top, bottom } = list.getBoundingClientRect();
+  const ofRow = row.getBoundingClientRect();
+  const room = windowBox();
+  const size = { width: node.offsetWidth, height: node.offsetHeight };
+  const apart = size.width + pixelsFromTheKey + pixelsFromTheEdge;
+  const isAtRight = room.right - right >= apart;
+  const isAside = isAtRight || left >= apart;
+  const isBelow = room.bottom - bottom >= size.height + pixelsFromTheKey + pixelsFromTheEdge;
+  const beside = isAtRight ? right + pixelsFromTheKey : left - pixelsFromTheKey - size.width;
+  const outside = isBelow ? bottom + pixelsFromTheKey : top - pixelsFromTheKey - size.height;
+  const inWindow = { from: 0, gap: pixelsFromTheEdge };
+  node.style.left = `${fitIn(isAside ? beside : left, size.width, { ...inWindow, to: room.right })}px`;
+  node.style.top = `${fitIn(isAside ? ofRow.top : outside, size.height, { ...inWindow, to: room.bottom })}px`;
+}
+
 interface BesideKey {
   readonly firstRow?: HTMLElement | undefined;
   readonly isCentered?: boolean;

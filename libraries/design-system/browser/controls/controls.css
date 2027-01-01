@@ -159,6 +159,7 @@ kbd {
   display: inline-flex;
   align-items: center;
   gap: var(--space-near);
+  min-width: 24px;
   min-height: calc(1.875 * var(--u));
   padding: 0 var(--space-near);
   border-radius: var(--round);
@@ -284,7 +285,7 @@ kbd {
   --inset: var(--rim);
 }
 .lever.small button {
-  min-height: calc(1.5 * var(--u));
+  min-height: max(24px, 1.5 * var(--u));
   padding: 0 calc(0.125 * var(--u));
   font-size: calc(0.8125 * var(--u));
 }

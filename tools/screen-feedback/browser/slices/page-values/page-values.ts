@@ -1,30 +1,32 @@
-import { make, say } from "@melodic-software/design-system";
+import { make } from "@melodic-software/design-system";
+import { type ValueEditor, type Values, valueEditor } from "@melodic-software/tuning-panel";
 
 import { changesIn, withValueChanges } from "#core/value-changes.ts";
 
-import { commentOnPage } from "../../comment-on-page.ts";
 import { quietKey } from "../../keys.ts";
 import type { PanelSlice } from "../../slice.ts";
 import { word } from "../../strings.ts";
-import { valueList } from "../../value-list.ts";
+import { commentOnPage } from "../../surface/describe.ts";
+
+const withoutNow = ({ values, ...list }: Values): string =>
+  JSON.stringify([list, Object.entries(values).map(([id, { now: _, ...value }]) => [id, value])]);
 
 export const pageValues: PanelSlice = ({ screen, page, drafts, openWindow }) => {
-  const help = make("p", { class: "settings-help", role: "status" });
-  function set(id: string, to: Parameters<typeof page.setValue>[1]): void {
-    page.setValue(id, to);
-    show();
+  screen.wear(new URL("../../value-rows.css", import.meta.url).href);
+  let shown: Values | undefined;
+  let editor: ValueEditor | undefined;
+  let isHearing = false;
+
+  function changed({ values }: Values): void {
+    const moved = Object.entries(values).filter(([id, { now }]) => shown?.values[id]?.now !== now);
+    if (isHearing || moved.length === 0) {
+      return;
+    }
+    for (const [id, { now }] of moved) {
+      page.setValue(id, now);
+    }
+    queueMicrotask(show);
   }
-  const list = valueList({
-    screen,
-    explain: help,
-    set,
-    reset(id) {
-      const value = page.values()?.values[id];
-      if (value) {
-        set(id, value.start);
-      }
-    },
-  });
   const suggest = quietKey(
     { words: word("values.suggest"), icon: "comment", help: word("values.suggestHelp") },
     () => {
@@ -42,18 +44,42 @@ export const pageValues: PanelSlice = ({ screen, page, drafts, openWindow }) => 
       }
     },
   );
+  const body = make("div", { class: "settings-body" });
+  const foot = make("footer", { class: "settings-foot" }, suggest);
   const node = make(
     "section",
     { class: "settings", "aria-label": word("values.title") },
-    list.node,
-    make("footer", { class: "settings-foot" }, help, suggest),
+    body,
+    foot,
   );
+  function build(values: Values): ValueEditor {
+    const next = valueEditor(screen, {
+      lists: [values],
+      changed,
+      wish: () => editor?.show(),
+      startsOpen: () => false,
+      advice: word("values.help"),
+    });
+    body.replaceChildren(next.list.node);
+    foot.replaceChildren(next.help, suggest);
+    return next;
+  }
   function show(): void {
     const values = node.hidden ? undefined : page.values();
-    if (values) {
-      list.show(values);
-      suggest.disabled = changesIn(values).length === 0;
+    if (!values) {
+      return;
     }
+    const isBuilt = shown !== undefined && withoutNow(shown) === withoutNow(values);
+    shown = values;
+    isHearing = true;
+    if (isBuilt) {
+      editor?.state.book.follow(values);
+    } else {
+      editor = build(values);
+    }
+    isHearing = false;
+    editor?.show();
+    suggest.disabled = changesIn(values).length === 0;
   }
   return {
     node,
@@ -64,10 +90,7 @@ export const pageValues: PanelSlice = ({ screen, page, drafts, openWindow }) => 
     help: word("values.help"),
     atFirst: "closed",
     isOffered: () => page.offers("values"),
-    opened() {
-      say(help, word("values.help"));
-      show();
-    },
+    opened: show,
     show,
   };
 };

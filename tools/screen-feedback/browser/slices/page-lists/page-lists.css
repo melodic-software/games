@@ -1,0 +1,7 @@
+.page-lists ul {
+  display: grid;
+  gap: var(--space-near);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

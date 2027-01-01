@@ -213,7 +213,7 @@ suite("answers to a request", { concurrency: 4 }, () => {
             ".request :is(button, a, label, textarea, [role='slider'], input:not(.unseen))",
           ),
         ]
-          .filter((one) => !one.closest("[title]:not([title=''])"))
+          .filter((one) => !one.closest(":is([title]:not([title='']), [aria-description])"))
           .map((one) => one.outerHTML),
       );
     await person.press("Details");

@@ -3,7 +3,8 @@ import test from "node:test";
 
 import type { NewCallout } from "../core/callout.ts";
 import { changedRequest } from "../core/fixtures/changed-request.ts";
-import { memorySettings, memoryStorage } from "../core/memory-storage.ts";
+import { memorySettings } from "../core/fixtures/memory-settings.ts";
+import { memoryStorage } from "../core/memory-storage.ts";
 import { openSettings } from "../core/open-settings.ts";
 import { openSession } from "../core/session.ts";
 import { type FromAuthor, showFromAuthor } from "./from-author.ts";

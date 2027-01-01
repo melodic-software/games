@@ -6,7 +6,8 @@ import { json } from "node:stream/consumers";
 
 import type { Store } from "./find-store.ts";
 import type { Started } from "./process.ts";
-import type { Request, Response } from "./requests.ts";
+import type { Request } from "./requests.ts";
+import type { Response } from "./responses.ts";
 
 export type Absent = "never started" | "died";
 

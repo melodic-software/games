@@ -1,6 +1,7 @@
 import type { IconName, OwnIcon } from "@melodic-software/design-system";
 import type { FileLimits, PictureLimits } from "@melodic-software/message-composer";
 
+import type { CommentKinds } from "../core/comment-kinds.ts";
 import type { Mark } from "../core/compose.ts";
 import type {
   MovedMark,
@@ -10,18 +11,23 @@ import type {
   ViewCalls,
   Where,
 } from "../core/contracts.ts";
+import type { Form } from "../core/docking.ts";
 import type { Edit } from "../core/edit.ts";
 import type { Attachment } from "../core/files.ts";
+import type { FramesAround } from "../core/frames.ts";
 import type { Callout, Comment, Reply, Response } from "../core/generated/feedback-log.ts";
 import type { State } from "../core/log.ts";
 import type { KnownComment } from "../core/query.ts";
+import type { LookValues } from "../core/ready-made.ts";
 import type { WrittenPlace } from "../core/selectors.ts";
-import type { CommentKinds, SettingName, Values } from "../core/settings.ts";
+import type { SettingName, Values } from "../core/settings.ts";
 import type { Box } from "../core/shapes.ts";
 import type { Stroke } from "../core/sides.ts";
+import type { PageSeen } from "../core/theme-colors.ts";
 import type { DocumentSession, UnstoredFile } from "../core/wire.ts";
 import type { AdapterHere } from "./adapters/hear-adapter.ts";
 import type { Files } from "./desk/files.ts";
+import type { Mark as MarkOnPage } from "./surface/draw-marks.ts";
 
 export interface ToolGroup {
   readonly title: string;
@@ -32,6 +38,7 @@ export interface Tool {
   readonly icon: IconName | OwnIcon;
   readonly title: string;
   readonly help: string;
+  readonly letter?: string;
   readonly group?: ToolGroup;
   readonly hasKeyElsewhere?: true;
   readonly takesClick: boolean;
@@ -42,13 +49,14 @@ export interface Tool {
   begin?(): Mark | undefined;
 }
 
+export type Connection = "connected" | "connecting" | "lost";
 export interface View extends Omit<SessionState, "unsent"> {
   readonly unsent: readonly (Comment | Reply)[];
   readonly unsentResponses: readonly Response[];
   readonly state: State;
   readonly comments: ReadonlyMap<string, KnownComment>;
   readonly places: Places;
-  readonly isDisconnected: boolean;
+  readonly connection: Connection;
 }
 export interface Draft {
   readonly item: Comment | Reply;
@@ -65,6 +73,8 @@ export interface Drafts {
   hasUnsent(): boolean;
   canUndo(): boolean;
   undo(): Promise<void>;
+  canRedo(): boolean;
+  redo(): Promise<void>;
   clearMarks(): void;
   deleteUnsent(): void;
   write(words: string): void;
@@ -80,7 +90,7 @@ export interface Drafts {
   sendAll(sendable: () => readonly string[]): Promise<void>;
   latest<One extends Comment | Reply>(item: One): One;
 }
-export interface ResponsesHere {
+interface ResponsesHere {
   hold(edit: Edit<Response>): void;
   release(id: string): void;
 }
@@ -92,7 +102,7 @@ interface PanelCalls
 export interface Pointed extends WrittenPlace {
   readonly label?: string;
 }
-export type PageHere = Omit<
+type PageHere = Omit<
   AdapterHere,
   "pause" | "objects" | "readState" | "screenshot" | "onChange" | "connect"
 >;
@@ -113,6 +123,8 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   focusPanel(): void;
   letFocusGo(): void;
   openWindow(name?: string): void;
+  panelForm(): Form;
+  resizePanel(across: number, down: number): void;
   unfold(): void;
   standSmall(form: SmallForm | undefined): void;
   pointAt(place: Pointed | undefined): void;
@@ -120,8 +132,11 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   offerTools(names: readonly Tool["name"][] | undefined): void;
   readonly toolsToMarkWith: readonly [Tool, ...Tool[]];
   explain(error: unknown): string;
+  pageSeen(): PageSeen;
+  tryOn(look: LookValues | undefined): void;
   readonly hasReplies: boolean;
-  readonly settingsOfNoUse: readonly SettingName[];
+  readonly hasRepository: boolean;
+  readonly settingsInUse: readonly SettingName[];
   readonly fileLimits: FileLimits | PictureLimits;
   readonly pictureGaps?: string;
 }
@@ -141,17 +156,21 @@ export interface PanelWindow extends Shown {
   readonly icon: IconName | OwnIcon;
   readonly title: string;
   readonly help: string;
+  readonly letter?: string;
   readonly atFirst: "open" | "closed";
   readonly share?: number;
   readonly atHead?: readonly HTMLElement[];
   readonly head?: { readonly handle: HTMLElement; readonly keys: HTMLElement };
   isOffered?(): boolean;
+  count?(): number;
   opened?(): void;
 }
 export type Contribution = PanelPart | PanelWindow;
-export type PanelSlice<Call extends keyof PanelCalls = keyof PanelCalls> = (
-  desk: Desk<Call>,
-) => Contribution | readonly Contribution[];
+export interface PanelSlice<Call extends keyof PanelCalls = keyof PanelCalls> {
+  (desk: Desk<Call>): Contribution | readonly Contribution[];
+  readonly settings?: readonly SettingName[];
+  readonly inside?: readonly PanelSlice[];
+}
 
 export interface Answering {
   readonly target: Mark["target"];
@@ -166,14 +185,14 @@ export interface CalloutsOnPage {
 }
 interface ShownCallouts extends CalloutsOnPage {
   readonly node: HTMLElement;
-  show(all: readonly Callout[], isNews: boolean): void;
+  show(view: View, isNews: boolean): void;
   heard(places: Places): void;
   moved(all: readonly MovedMark[]): void;
   numbered(numbers: readonly Box[]): void;
   changed(): void;
   stop(): void;
 }
-export interface AroundCallouts {
+export interface AroundCallouts extends Pick<Desk, "screen"> {
   readonly host: HTMLElement;
   readonly panel: HTMLElement;
   readonly editor: HTMLElement;
@@ -182,6 +201,7 @@ export interface AroundCallouts {
   readonly moved: () => void;
 }
 export interface CalloutSlice {
+  marksOf(view: View, frames: FramesAround | undefined): readonly MarkOnPage[];
   openCallouts(around: AroundCallouts): ShownCallouts;
 }
 export type Slice = PanelSlice | Tool | CalloutSlice;

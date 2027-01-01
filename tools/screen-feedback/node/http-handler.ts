@@ -38,7 +38,7 @@ export function screenFeedback(folder: string): Answers {
     "GET /screen-feedback/tool.js": () => scriptOf("served.ts"),
     "GET /screen-feedback/screenshot.js": () =>
       scriptOf("picture/page-picture.ts", { isModule: true }),
-    "GET /screen-feedback/session": reach,
+    "SOCKET /screen-feedback/session": reach,
   };
 }
 

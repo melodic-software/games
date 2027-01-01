@@ -184,6 +184,25 @@ test("A page with a strict policy refused the small picture.", inBrowser, async 
   assert.deepEqual(await middle.jsonValue(), [0, 0, 0, 255]);
 });
 
+test(
+  "The small picture beside a name showed a part of it, without an edge.",
+  inBrowser,
+  async (t) => {
+    const page = await openNote(t);
+    await pasteInside(page, "a.png", "image/png");
+    await page.waitForFunction("box.node.querySelector('.writing-drop canvas')?.width === 240");
+    const [ofPicture, ofBox, edge] = await page.evaluate(() => {
+      const { node }: WritingBox = Reflect.get(globalThis, "box");
+      const small = node.querySelector(".writing-drop canvas") as HTMLCanvasElement;
+      const { width, height } = small.getBoundingClientRect();
+      const { outlineStyle } = getComputedStyle(small);
+      return [small.width / small.height, width / height, outlineStyle] as const;
+    });
+    assert.ok(Math.abs(ofPicture - ofBox) < 0.1, `${ofPicture}, and ${ofBox} as shown`);
+    assert.equal(edge, "solid");
+  },
+);
+
 test("a box for files takes every kind, up to its size", inBrowser, async (t) => {
   const page = await openNote(t);
   await pasteInside(page, "plan.pdf", "application/pdf");
@@ -241,4 +260,16 @@ test("The paper clip had a row of its own with nothing in it.", inBrowser, async
   const [box, field, clip] = heights;
   assert.ok(clip, "it can be seen");
   assert.equal(box, field);
+});
+
+test("A long word made the box wider than its place.", inBrowser, async (t) => {
+  const page = await openBox(t);
+  const widths = (): Promise<number[]> =>
+    page.evaluate(() => {
+      const { node, field }: WritingBox = Reflect.get(globalThis, "box");
+      return [node, field].map((one) => one.getBoundingClientRect().width);
+    });
+  const before = await widths();
+  await fieldOf(page).fill("x".repeat(288));
+  assert.deepEqual(await widths(), before);
 });

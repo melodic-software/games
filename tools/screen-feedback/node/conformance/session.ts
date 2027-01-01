@@ -430,7 +430,8 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       );
       const heard = [await agent.read(), await agent.listen(now)];
       assert.doesNotMatch(JSON.stringify(heard), /unsent-words/);
-      assert.equal((await agent.read()).unsentCount, 3);
+      const { unsentCount, unsentSince } = await agent.read();
+      assert.deepEqual([unsentCount, unsentSince], [3, at(0)]);
     });
 
     test("a comment keeps its number, and each page begins with 1", async () => {

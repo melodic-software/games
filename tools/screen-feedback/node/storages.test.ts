@@ -246,6 +246,25 @@ test("a write that cannot be finished stores nothing", async () => {
   assert.deepEqual((await storage.load()).events, [event]);
 });
 
+test("a store that ends a write by itself says why, and goes on afterwards", async () => {
+  const path = newPath();
+  folderStorage(path)[Symbol.dispose]();
+  const database = new DatabaseSync(path);
+  const fails = (action: string): string => `
+    CREATE TRIGGER ${action.split(" ")[0]}_fails BEFORE ${action}
+    BEGIN SELECT RAISE(ROLLBACK, 'The disk is full'); END;`;
+  database.exec(fails("INSERT ON events WHEN new.event LIKE '%Wider%'"));
+  database.exec(fails("DELETE ON events"));
+  database.close();
+  using storage = folderStorage(path);
+  const event = sent(10, comment(1, "Smaller"));
+  await storage.append([event]);
+  await assert.rejects(storage.append([sent(11, comment(2, "Wider"))]), /The disk is full/);
+  await assert.rejects(storage.clearLog(), /The disk is full/);
+  await storage.append([event]);
+  assert.deepEqual((await storage.load()).events, [event, event]);
+});
+
 test("two programs never write to one store", () => {
   const path = newPath();
   using _first = folderStorage(path);

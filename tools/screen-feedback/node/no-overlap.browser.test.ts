@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
+import { whyNoChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 
 import type { AgentNow } from "../core/agent-now.ts";
 import { openWholeLoop } from "./fixtures/loop.ts";
 import { minutesPass } from "./fixtures/pass-time.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
-import { valueAtLast } from "./fixtures/value-at-last.ts";
+import { lastValue } from "./fixtures/value-at-last.ts";
 
 const isStateCut = (person: Person): Promise<boolean> =>
   person.look((root) => {
@@ -37,14 +37,10 @@ const textsOnOtherControls = (person: Person): Promise<string[]> =>
     const isOver = (one: DOMRect, other: DOMRect): boolean =>
       Math.min(one.right, other.right) - Math.max(one.left, other.left) > slack &&
       Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top) > slack;
-    const mayCover = [
-      [".editor", ".callouts"],
-      [".settings-foot", ".settings"],
-    ] as const;
     const covers = (upper: Element, lower: Element): boolean =>
-      mayCover.some(
-        ([above, below]) => upper.closest(above) && !lower.closest(above) && lower.closest(below),
-      );
+      upper.closest(".editor") !== null &&
+      lower.closest(".editor") === null &&
+      lower.closest(".callouts") !== null;
     const keys = [...root.querySelectorAll(controls)]
       .filter(isSeen)
       .map((control) => ({
@@ -95,6 +91,11 @@ const looksOfPanel: readonly Look[] = [
   ["large", (person) => person.press("Unfold")],
   ["settings", (person) => person.press("Settings"), (person) => person.press("Settings")],
 ];
+const themes: Look = [
+  "themes",
+  (person) => person.press("Themes"),
+  (person) => person.press("Themes"),
+];
 async function openEditor(person: Person): Promise<void> {
   await openCallout(person);
   await person.press("Comment on callout A");
@@ -113,12 +114,9 @@ const looksOfEditor: readonly Look[] = (["Fold", "Unfold"] as const).map((step) 
   closeEditor,
 ]);
 
-const inBrowser = {
-  skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
-  timeout: 90_000,
-};
+const inBrowser = { skip: whyNoChromium(), timeout: 90_000 };
 
-async function assertNothingOverlaps(looks: readonly Look[]): Promise<void> {
+async function assertNothingOverlaps(looksIn: (state: string) => readonly Look[]): Promise<void> {
   await using cleanUp = new AsyncDisposableStack();
   const { open, ask, kill } = await openWholeLoop(cleanUp);
   const page = await open("/page");
@@ -174,9 +172,9 @@ async function assertNothingOverlaps(looks: readonly Look[]): Promise<void> {
       await page.setViewportSize(size);
       for (const colorScheme of schemes) {
         await page.emulateMedia({ colorScheme });
-        for (const [look, open, close] of looks) {
+        for (const [look, open, close] of looksIn(state)) {
           await open(person);
-          const now = await valueAtLast(() => textsOnOtherControls(person), []);
+          const now = await lastValue(() => textsOnOtherControls(person), []);
           if (await isStateCut(person)) {
             now.push(`"${words}" is cut`);
           }
@@ -192,8 +190,10 @@ async function assertNothingOverlaps(looks: readonly Look[]): Promise<void> {
 }
 
 test("no text of the tool lies on another control, whatever the agent does", inBrowser, () =>
-  assertNothingOverlaps(looksOfPanel),
+  assertNothingOverlaps((state) =>
+    state === "offline" ? [...looksOfPanel, themes] : looksOfPanel,
+  ),
 );
 test("the open editor leaves all controls beside the callouts in view", inBrowser, () =>
-  assertNothingOverlaps(looksOfEditor),
+  assertNothingOverlaps(() => looksOfEditor),
 );

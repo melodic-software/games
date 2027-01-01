@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { browserNamed } from "@melodic-software/browser-launcher";
-import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
+import { whyNoChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 import type { Page } from "playwright-core";
 
 import type { PersonSession, Push } from "../core/contracts.ts";
@@ -11,10 +11,7 @@ import { valueAtLast } from "./fixtures/value-at-last.ts";
 import { openTypedWords } from "./page-events.ts";
 import { keepVersions } from "./versions.ts";
 
-const inBrowser = {
-  skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
-  timeout: 30_000,
-};
+const inBrowser = { skip: whyNoChromium(), timeout: 30_000 };
 const names = { ask: "ask", hear: "hear", world: "world" };
 const begins = 'window.name += " " + VERSION;';
 const opens = 'ask(JSON.stringify({ type: "open", isLate: false, request: "1" }));';

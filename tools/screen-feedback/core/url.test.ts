@@ -9,6 +9,15 @@ test("a URL keeps what names the page, and loses what opens it", () => {
     "http://localhost/a?access_token=abc&tab=2": "http://localhost/a?access_token=hidden&tab=2",
     "http://localhost/a?code=1&barcode=2": "http://localhost/a?code=hidden&barcode=2",
     "http://localhost/#id_token=abc&view=list": "http://localhost/#id_token=hidden&view=list",
+    "http://localhost/a?jwt=abc&SAMLResponse=abc&accessKey=abc&otp=1&sid=1":
+      "http://localhost/a?jwt=hidden&SAMLResponse=hidden&accessKey=hidden&otp=hidden&sid=hidden",
+    "http://localhost/a?ticket=ST-1-abc&state=eyJhbGci.eyJzdWIi.c2ln":
+      "http://localhost/a?ticket=hidden&state=hidden",
+    "http://localhost/a?ticket=42&side=left": "http://localhost/a?ticket=42&side=left",
+    "http://localhost/a?next=/cb?token=abc&tab=2":
+      "http://localhost/a?next=%2Fcb%3Ftoken%3Dhidden&tab=2",
+    "http://localhost/a?next=%2Fcb%3Ftoken%3Dabc": "http://localhost/a?next=%2Fcb%3Ftoken%3Dhidden",
+    "http://localhost/a?next=%2Fcb%3Fn%3D1&off=5%": "http://localhost/a?next=%2Fcb%3Fn%3D1&off=5%",
     "about:srcdoc": "about:srcdoc",
   };
   for (const [url, shown] of Object.entries(cases)) {

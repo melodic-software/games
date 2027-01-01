@@ -1,4 +1,4 @@
-import { type Given, mistakeIn, readWritten, withValue } from "../core/settings.ts";
+import { type Given, mistakeIn, readWritten, withChanges } from "../core/settings.ts";
 import type { Intake } from "./deliveries/intake.ts";
 import type { FilesOfAuthor } from "./files-of-author.ts";
 
@@ -47,6 +47,9 @@ export function readTag(written: Readonly<Record<string, string | undefined>>): 
       ...(request !== undefined && { request }),
       ...(callouts !== undefined && { callouts }),
     },
-    settings: given.reduce<Given>((all, { name, value }) => withValue(all, name, value), {}),
+    settings: given.reduce<Given>(
+      (all, { name, value }) => withChanges(all, { [name]: value }),
+      {},
+    ),
   };
 }

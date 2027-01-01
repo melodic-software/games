@@ -34,6 +34,7 @@ export function pictureKey(
   let about: string | undefined;
   const wayTo = (kind: PictureKind) => ({
     words: word(`picture.${kind}`),
+    help: word(`picture.${kind}Help`),
     choose(): void {
       key.blur();
       addPicture(kind, withMarks).catch((error: unknown) => failed(whyNot(error)));
@@ -47,6 +48,7 @@ export function pictureKey(
       wayTo("page"),
       {
         words: word("picture.withMarks"),
+        help: word("picture.withMarksHelp"),
         isOn: withMarks,
         choose(): void {
           withMarks = !withMarks;

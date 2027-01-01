@@ -1,0 +1,29 @@
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { text } from "node:stream/consumers";
+import { pathToFileURL } from "node:url";
+
+import { callerFolder } from "./caller-folder.ts";
+import { WrongRequest } from "./responses.ts";
+
+export function urlOf(given: string): string {
+  const file = resolve(callerFolder, given);
+  if (existsSync(file)) {
+    return pathToFileURL(file).href;
+  }
+  const url = URL.canParse(given) ? new URL(given) : undefined;
+  if (url && ["http:", "https:", "file:"].includes(url.protocol)) {
+    return url.href;
+  }
+  throw new WrongRequest(`"${given}" is no file, and no URL such as http://localhost:5173.`);
+}
+
+export function required(value: string | undefined, message: string): string {
+  if (!value) {
+    throw new WrongRequest(message);
+  }
+  return value;
+}
+
+export const readFrom = async (from: string): Promise<string> =>
+  from === "-" ? text(process.stdin) : readFileSync(resolve(callerFolder, from), "utf8");

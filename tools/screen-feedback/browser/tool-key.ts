@@ -6,10 +6,10 @@ import type { Desk, PanelPart, Tool, ToolGroup } from "./slice.ts";
 type KeyOf<What> = (what: What) => (desk: Desk<"useTool">) => PanelPart;
 
 export const toolKey: KeyOf<Tool> =
-  ({ name, icon, title, help }) =>
+  ({ name, icon, title, help, letter }) =>
   ({ session, letFocusGo }) => {
     let isOn = false;
-    const key = quietKey({ words: "", icon, name: title, help, class: "tool" }, () => {
+    const key = quietKey({ words: "", icon, name: title, help, letter, class: "tool" }, () => {
       letFocusGo();
       session.useTool(isOn ? undefined : name);
     });
@@ -40,6 +40,8 @@ export const toolGroupKey: KeyOf<Grouped> =
         name,
         tools.map((tool) => ({
           words: tool.title,
+          help: tool.help,
+          ...(tool.letter !== undefined && desk.settings().letters && { note: tool.letter }),
           choose() {
             desk.letFocusGo();
             desk.session.useTool(tool.name);

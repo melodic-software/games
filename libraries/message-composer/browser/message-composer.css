@@ -3,6 +3,7 @@
   --apart: var(--writing-apart, var(--space-near));
   --thumb: max(var(--key), 36px);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--apart);
   min-width: 0;
   border-radius: var(--round);
@@ -20,6 +21,7 @@
 .writing-field {
   field-sizing: content;
   width: 100%;
+  min-width: 0;
   min-height: var(--key);
   max-height: calc(4lh + 20px);
   padding: calc((var(--key) - 1lh) / 2) calc(0.625 * var(--u));
@@ -89,8 +91,12 @@
 }
 :is(.writing-drop, .writing-open):has(.writing-name) canvas {
   position: static;
-  width: var(--thumb);
+  width: auto;
+  max-width: calc(2 * var(--thumb));
   margin-left: calc(-1 * var(--space-near));
+  outline: 1px solid var(--paint-edge);
+  outline-offset: -1px;
+  object-fit: contain;
 }
 .writing-drop :is(.icon, .writing-sign) {
   position: absolute;

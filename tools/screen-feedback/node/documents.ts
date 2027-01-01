@@ -3,8 +3,8 @@ import type { CDPSession, Frame, Page } from "playwright-core";
 import { act as actForPerson, type Found, outcomeOf } from "../core/asked.ts";
 import type { NewCallout } from "../core/callout.ts";
 import type { Mark } from "../core/compose.ts";
-import type { PersonSession, Placed } from "../core/contracts.ts";
-import type { FrameHere, FramesAround } from "../core/frames.ts";
+import type { PersonSession } from "../core/contracts.ts";
+import { type FrameHere, type FramesAround, outermost, type Placed } from "../core/frames.ts";
 import type { Selectors } from "../core/selectors.ts";
 import { withoutSecrets } from "../core/url.ts";
 import {
@@ -51,7 +51,10 @@ interface Evaluated {
   readonly exceptionDetails?: Thrown;
 }
 
-type Fetching = Extract<FromDocument, { type: "read-file" | "picture" | "zoom" }>;
+type Answered = Extract<
+  FromDocument,
+  { type: "read-file" | "picture" | "zoom" | "set" | "themes" }
+>;
 
 const nameOfWorld = "screen-feedback";
 const addressOfVersion = new RegExp(`${nameOfVersion}(\\d+)`);
@@ -154,7 +157,7 @@ export async function putToolInto(
     tellFrame(of, await scopeOf(of.part, of.frame).catch(() => undefined));
   }
   const placed = ({ part, frame }: OpenDocument, windowWidth: number): Promise<Placed> =>
-    placedOnPage(part, frame, windowWidth).catch(() => ({ x: 0, y: 0, scale: 1 }));
+    placedOnPage(part, frame, windowWidth).catch(() => outermost);
   async function passMark(from: OpenDocument, made: MadeHere): Promise<void> {
     const { mark, gesture, path, viewport: window } = made;
     const [scope, place] = await Promise.all([
@@ -212,13 +215,16 @@ export async function putToolInto(
         const content = await person.readFile(asked.id);
         return content ? { content: Buffer.from(content).toString("base64") } : {};
       }
+      case "set":
+      case "themes":
+        return actForPerson(person, asked);
       default:
         await act(from, asked);
         return {};
     }
   }
 
-  async function act(from: OpenDocument, asked: Exclude<FromDocument, Fetching>): Promise<void> {
+  async function act(from: OpenDocument, asked: Exclude<FromDocument, Answered>): Promise<void> {
     switch (asked.type) {
       case "open":
         used();
@@ -249,7 +255,7 @@ export async function putToolInto(
           content: readFromPage(from.part.protocol, { ...asked, contextId: from.contextId }),
         });
       default:
-        return actForPerson(person, asked);
+        await actForPerson(person, asked);
     }
   }
 

@@ -1,4 +1,5 @@
 import { newIdAlsoOnPlainHttp, newReply } from "../../core/annotation.ts";
+import type { CommentKinds } from "../../core/comment-kinds.ts";
 import { neighborsOf } from "../../core/comment-list.ts";
 import { originOf } from "../../core/compose.ts";
 import type { FrameMark, MovedMark, WriteCalls } from "../../core/contracts.ts";
@@ -6,20 +7,21 @@ import { contentOf } from "../../core/edit.ts";
 import type { Comment } from "../../core/generated/feedback-log.ts";
 import { isAboutRequest, newestSent, threadIdOf } from "../../core/log.ts";
 import { Refused } from "../../core/refused.ts";
-import { type CommentKinds, type Values, valuesAtStart } from "../../core/settings.ts";
-import type { Box } from "../../core/shapes.ts";
+import { type Values, valuesAtStart } from "../../core/settings.ts";
+import { type Box, isTouching } from "../../core/shapes.ts";
 import { textOf } from "../../core/text.ts";
 import { scrollThatUncovers } from "../../core/uncover.ts";
 import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
 import { openFileView } from "../file-view/file-view.ts";
 import { wordsForPerson } from "../refused-words.ts";
 import type { CalloutsOnPage, Desk, Draft, PanelSlice, PictureKind, View } from "../slice.ts";
+import { commentOnPage } from "../surface/describe.ts";
 import { lookAt, whereIs } from "../surface/look-at.ts";
 import type { Finder } from "../surface/resolve.ts";
 import { warnOfLoss } from "../warn-of-loss.ts";
-import { openConversation } from "./conversation.ts";
+import { conversation, openConversation } from "./conversation.ts";
 import { openDrafts } from "./drafts.ts";
-import { keepPageWhenFilesDrop, openFiles } from "./files.ts";
+import { openFiles, takeFilesOn } from "./files.ts";
 import type { KeptFocus } from "./keep-focus.ts";
 import { openLateWords } from "./late-words.ts";
 import type { KeepPlacement } from "./own-window.ts";
@@ -27,6 +29,7 @@ import { openPanel } from "./panel.ts";
 import type { Pictures } from "./pictures.ts";
 import { undoByKey } from "./undo-by-key.ts";
 import { unstoredResponses } from "./unstored-responses.ts";
+import { openWayBack } from "./way-back.ts";
 
 const besideMark = 24;
 
@@ -36,10 +39,13 @@ interface Given
     | "screen"
     | "page"
     | "toolsToMarkWith"
-    | "hasReplies"
-    | "settingsOfNoUse"
-    | "pictureGaps"
     | "pointAt"
+    | "pageSeen"
+    | "tryOn"
+    | "hasReplies"
+    | "hasRepository"
+    | "settingsInUse"
+    | "pictureGaps"
   > {
   readonly files: Desk["fileLimits"];
   readonly root: ShadowRoot;
@@ -63,8 +69,11 @@ export function openDesk({
   nodeOfCallout,
   pointAt,
   toolsToMarkWith,
+  pageSeen,
+  tryOn,
   hasReplies: isAnswered,
-  settingsOfNoUse,
+  hasRepository,
+  settingsInUse,
   files: fileLimits,
   pictureGaps,
   left: leftBefore,
@@ -100,7 +109,7 @@ export function openDesk({
     pictures,
     kept,
     sent: (item) => view && newestSent(view.state, item),
-    isDisconnected: () => view?.isDisconnected ?? false,
+    connection: () => view?.connection ?? "connected",
     explain,
     changed: () => view && draw(view),
   });
@@ -129,11 +138,13 @@ export function openDesk({
     openThread,
     listed(comments): void {
       listed = comments;
-      panel.countComments(comments.length);
+      panel.count();
     },
-    focusPanel: () => panel.focus(),
+    focusPanel: () => panel.focusTools(),
     letFocusGo: () => keptFocus().letGo(),
     openWindow: (name) => panel.openWindow(name),
+    panelForm: () => panel.form(),
+    resizePanel: (across, down) => panel.resizeBy(across, down),
     unfold: () => panel.unfold(),
     standSmall: (form) => panel.standSmall(form),
     pointAt,
@@ -143,8 +154,11 @@ export function openDesk({
     offerTools: (names) => panel.offerTools(names),
     explain,
     toolsToMarkWith,
+    pageSeen,
+    tryOn,
     hasReplies: isAnswered,
-    settingsOfNoUse,
+    hasRepository,
+    settingsInUse,
     fileLimits,
     ...(pictureGaps !== undefined && { pictureGaps }),
   };
@@ -152,7 +166,7 @@ export function openDesk({
     void session.set(`windows.${window}`, change).catch(() => undefined);
   const panel = openPanel(
     slices.flatMap((slice) => slice(desk)),
-    { root, keepPlacement },
+    { root, keepPlacement, conversation, closeConversation: () => drafts.dismiss() },
   );
   const editor = openConversation(desk, {
     home: panel.home,
@@ -162,15 +176,21 @@ export function openDesk({
     kindsNow: () => commentKinds ?? view?.settings.commentKinds,
     neighborsOf: (opened) => neighborsOf([{ comments: listed }], opened),
   });
+  const wayBack = openWayBack(root);
   const late = openLateWords((last, words) => {
     const isGone = view && contentOf(newestSent(view.state, last.item)) === contentOf(last.item);
     const item = isGone ? newReply(threadIdOf(last.item)) : last.item;
     drafts.begin({ ...last, item });
     drafts.write(`${textOf(drafts.now()?.item ?? item)} ${words}`.trim());
-  });
+  }, wayBack);
   let written: Draft | undefined;
   let opened = "";
-  keepPageWhenFilesDrop(root);
+  takeFilesOn(root, (given) => {
+    if (!drafts.now()) {
+      drafts.begin({ item: commentOnPage() });
+    }
+    editor.takeFiles(given);
+  });
 
   function placeOf(comment: Comment): Pick<Draft, "target" | "where"> {
     const [target] = comment.target;
@@ -231,37 +251,63 @@ export function openDesk({
   function openThread(id: string): void {
     const known = view?.comments.get(id);
     if (known?.status === "withdrawn") {
-      void session.goTo(known.comment.target[0].id);
+      session.pass({ type: "go-to", target: known.comment.target[0].id });
     } else if (known) {
       drafts.begin({ item: known.unsent.at(-1) ?? newReply(id), ...placeOf(known.comment) });
     }
+  }
+  function followWriting(): { readonly isOver: boolean } {
+    const last = written;
+    written = drafts.now();
+    if (!last && written) {
+      wayBack.note(threadIdOf(written.item));
+    }
+    if (last && !written && drafts.isWanted(last.item) && root.activeElement) {
+      late.waitFor(last);
+    }
+    return { isOver: last !== undefined && written === undefined };
   }
   function draw(given: View): void {
     const now = responses.shownIn(given);
     if (choosing && drafts.waitsFor() !== "area") {
       stopChoosing();
     }
-    const last = written;
-    written = drafts.now();
-    if (last && !written && drafts.isWanted(last.item) && root.activeElement) {
-      late.waitFor(last);
-    }
+    const { isOver } = followWriting();
     panel.show(now, isMarkingBeside(now));
     panel.holdOpen(isWritingInPanel() && !isJoining(now));
     panel.node.toggleAttribute("data-aside", drafts.waitsFor() === "area");
     editor.show(now);
-    const next = JSON.stringify([written?.item.id, drafts.timesBegun()]);
-    if (opened !== next) {
-      opened = next;
-      const { arrow, box } = written?.where ?? {};
-      uncover(arrow ?? box);
+    if (isOver && wayBack.isLost()) {
+      wayBack.go();
     }
+    followOpened(now);
+  }
+  function followOpened(now: View): void {
+    const next = JSON.stringify([written?.item.id, drafts.timesBegun()]);
+    if (opened === next) {
+      return;
+    }
+    opened = next;
+    if (isWritingInPanel() && !isJoining(now)) {
+      panel.unfold();
+    }
+    const { arrow, box } = written?.where ?? {};
+    uncover(arrow ?? box);
   }
   function uncover(mark: Box | undefined): void {
     const windows = [panel.node, editor.node].map((one) => one.getBoundingClientRect());
     const by = mark ? scrollThatUncovers(mark, windows, innerHeight) : 0;
     if (by !== 0) {
       scrollBy({ top: by, behavior: "instant" });
+    }
+  }
+  function letSee(mark: Box | undefined): void {
+    const before = scrollY;
+    uncover(mark);
+    const seen = mark && { ...mark, y: mark.y - (scrollY - before) };
+    for (const one of [panel.node, editor.node]) {
+      const isOver = seen !== undefined && isTouching(one.getBoundingClientRect(), seen);
+      one.toggleAttribute("data-see-through", isOver);
     }
   }
   const isJoining = ({ tool }: View): boolean => tool !== undefined && drafts.waitsFor() === "mark";
@@ -284,9 +330,9 @@ export function openDesk({
         root.append(late.node, fileView.node);
         editor.enter();
       }
-      const { isDisconnected: wasDisconnected, tool: toolBefore } = view ?? {};
+      const { connection: before = "connected", tool: toolBefore } = view ?? {};
       view = next;
-      if (next.isDisconnected && !wasDisconnected) {
+      if (next.connection !== "connected" && before === "connected") {
         drafts.bringBack();
       }
       followChoice(next);
@@ -334,6 +380,7 @@ export function openDesk({
       }
     },
     openThread,
+    letSee,
     drafts,
     focus: panel.focus,
     panel: panel.node,

@@ -29,7 +29,7 @@ export interface PartsScreen {
   add(...nodes: readonly Node[]): void;
   /** For a part that brings its own styles. They come once, and before those of the page. */
   wear(styles: string): void;
-  /** A drawing that rests while this screen is hidden. */
+  /** A drawing that rests while this screen is hidden, or after the page has thrown it out. */
   drawing(paint: () => void): Drawing;
   /** Takes these keys for as long as the screen is there. Answers with a way to give them back. */
   listen(actions: readonly KeyAction[]): () => void;
@@ -107,7 +107,11 @@ export function openScreen(given: Given): PartsScreen {
     },
     add: (...nodes) => root.append(...nodes),
     drawing(paint) {
-      const drawing = new Drawing(paint);
+      const drawing = new Drawing(() => {
+        if (host.isConnected) {
+          paint();
+        }
+      });
       drawing.isSeen = !host.hidden;
       drawings.push(drawing);
       return drawing;

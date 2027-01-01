@@ -18,28 +18,20 @@ import {
 } from "../../core/docking.ts";
 import type { WindowPlacement } from "../../core/generated/feedback-settings.ts";
 import type { Box, Point } from "../../core/shapes.ts";
+import { arrows } from "../keys.ts";
 import { word } from "../strings.ts";
+import { boxOf } from "../surface/box-of.ts";
 
 const narrow = "(width < 480px)";
 const sheetEdge: Edge = { across: 0, down: -1 };
 const edges: readonly Edge[] = ([-1, 0, 1] as const).flatMap((across) =>
   ([-1, 0, 1] as const).flatMap((down) => (across === 0 && down === 0 ? [] : [{ across, down }])),
 );
-const steps: Partial<Record<string, readonly [number, number]>> = {
-  ArrowLeft: [-1, 0],
-  ArrowRight: [1, 0],
-  ArrowUp: [0, -1],
-  ArrowDown: [0, 1],
-};
 const nearStep = 12;
 const farStep = 48;
 const foldsBelow = 0.8;
 const leastSheet = 13.5;
 
-const boxOf = (node: Element): Box => {
-  const { x, y, width, height } = node.getBoundingClientRect();
-  return { x, y, width, height };
-};
 const pointOf = ({ clientX, clientY }: PointerEvent): Point => ({ x: clientX, y: clientY });
 const between = (from: Point, to: Point): Point => ({ x: to.x - from.x, y: to.y - from.y });
 
@@ -79,7 +71,6 @@ export function openDock({
   dressed,
 }: Dockable) {
   const narrowWindow = matchMedia(narrow);
-  const isNarrowAtStart = narrowWindow.matches;
   const isSheet = (): boolean => !panel && narrowWindow.matches;
   const preview = make("div", { class: "docked landing", hidden: true });
   const goals = [...corners, ...sides].map((place) =>
@@ -105,9 +96,9 @@ export function openDock({
     return offers().includes(place) ? place : start;
   }
   const isFolded = (): boolean =>
-    !panel && (isFoldedForNow ?? (isAside || (now().isFolded ?? isNarrowAtStart)));
+    !panel && (isFoldedForNow ?? (isAside || (now().isFolded ?? true)));
   function unfoldForNow(isWanted: boolean): void {
-    if (isWanted ? isFolded() : isFoldedForNow === false) {
+    if (isWanted !== (isFoldedForNow === false)) {
       isFoldedForNow = isWanted ? false : undefined;
       dress();
     }
@@ -120,6 +111,7 @@ export function openDock({
     if (isWanted !== wasAside) {
       wasAside = isWanted;
       isAside = isWanted;
+      isFoldedForNow = isWanted ? undefined : isFoldedForNow;
       dress();
     }
   }
@@ -320,8 +312,14 @@ export function openDock({
       goTo(placeNow() === "loose" ? (now().lastPlace ?? start) : "loose");
     }
   });
+  function resizeBy(across: number, down: number): void {
+    const edge: Edge = across === 0 ? { across: 0, down: 1 } : { across: 1, down: 0 };
+    passing = sizeOf(edge, pulled(boxOf(node), edge, { x: across, y: down }));
+    dress();
+    put(sizeOf(edge, boxOf(node)));
+  }
   node.addEventListener("keydown", (event) => {
-    const step = steps[event.key];
+    const step = arrows[event.key];
     if (!step || event.target !== node) {
       return;
     }
@@ -331,8 +329,7 @@ export function openDock({
     const [across, down] = [step[0] * far, step[1] * far];
     const box = boxOf(node);
     if (event.altKey) {
-      const edge: Edge = across === 0 ? { across: 0, down: 1 } : { across: 1, down: 0 };
-      put(sizeOf(edge, pulled(box, edge, { x: across, y: down })));
+      resizeBy(across, down);
     } else if (!(isSheet() || isBound(placeNow()))) {
       const at = keptInside({ x: box.x + across, y: box.y + down }, box, roomNow());
       put(comeLoose(placeNow(), at));
@@ -350,6 +347,7 @@ export function openDock({
     form: formNow,
     isFolded,
     goTo,
+    resizeBy,
     dress,
     stop(): void {
       ownSize.disconnect();

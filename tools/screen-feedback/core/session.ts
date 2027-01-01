@@ -8,6 +8,7 @@ import {
   timeNow,
 } from "./annotation.ts";
 import { newCallout } from "./callout.ts";
+import { changeThemes } from "./change-themes.ts";
 import type {
   AgentSession,
   Heard,
@@ -57,7 +58,7 @@ export async function openSession(
   let state = merge(emptyState, events);
   let { numberedComments, seen } = stored;
   const unsent = new Map(stored.unsent.map((item) => [item.id, item]));
-  let presence: Presence = { isListening: false, lastHeard: timeNow() };
+  let presence: Presence = { isListening: false };
   const tabs = new Set<ReturnType<typeof newTab>>();
   let listener: PromiseWithResolvers<Heard> | undefined;
   let last: Promise<unknown> = Promise.resolve();
@@ -314,15 +315,14 @@ export async function openSession(
         },
         hide: tab.hide,
         filter: tab.filter,
+        sort: tab.sort,
         tellSeen: (comment, time) => inOrder(() => noteSeen(comment, time)),
         passMark: tab.passMark,
         passMoved: tab.passMoved,
-        passFrameMoved: tab.passFrameMoved,
-        passStyle: tab.passStyle,
         passPlaces: tab.passPlaces,
-        goTo: tab.goTo,
-        openComment: tab.openComment,
+        pass: tab.pass,
         set: async (name, value) => settings.set("user", name, value),
+        changeThemes: async (change) => changeThemes(settings, change),
         open: (hear, signal) =>
           tab.open(hear, signal, {
             events: events,
@@ -360,6 +360,7 @@ export async function openSession(
           events,
           numberedComments,
           unsentCount: unsent.size,
+          ...sinceWhen(unsent.values()),
           isEditorOpen: [...tabs].some((tab) => tab.isEditorOpen()),
           places: placesNow(),
         })),
@@ -456,6 +457,10 @@ export async function openSession(
   };
 }
 
+function sinceWhen(items: Iterable<Item>): { readonly unsentSince?: string } {
+  const times = [...items].map(({ created, modified }) => Date.parse(modified ?? created));
+  return times.length === 0 ? {} : { unsentSince: new Date(Math.min(...times)).toISOString() };
+}
 const isSame = (one: unknown, other: unknown): boolean =>
   JSON.stringify(one) === JSON.stringify(other);
 const timeAfter = (latest: string): string =>

@@ -1,4 +1,4 @@
-import type { Push, SessionState } from "./contracts.ts";
+import type { Passed, Push, SessionState } from "./contracts.ts";
 import { withEvent } from "./recent.ts";
 
 export function shownAfter(
@@ -39,15 +39,16 @@ export function shownAfter(
       return { ...shown, hiddenComments: push.hiddenComments };
     case "filter":
       return { ...shown, filter: push.filter };
+    case "sorting":
+      return { ...shown, sorting: push.sorting };
     case "settings":
       return { ...shown, settings: push.settings };
     case "mark":
     case "moved":
-    case "frame-moved":
-    case "style":
     case "places":
-    case "go-to":
-    case "open-comment":
       return shown;
+    default:
+      return afterPassed(shown, push);
   }
 }
+const afterPassed = (shown: SessionState, _push: Passed): SessionState => shown;

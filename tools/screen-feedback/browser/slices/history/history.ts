@@ -24,6 +24,7 @@ export const history: PanelSlice<"clear" | "drop"> = ({
     () => {
       setAsking(true);
       keep.focus();
+      question.scrollIntoView({ block: "nearest" });
     },
   );
   const keep = cap(

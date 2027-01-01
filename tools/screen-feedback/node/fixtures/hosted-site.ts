@@ -1,4 +1,4 @@
-import { createServer } from "node:http";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { text } from "node:stream/consumers";
 import { setTimeout } from "node:timers/promises";
@@ -18,6 +18,8 @@ export const toolStands = (page: Page): Promise<unknown> =>
     const [host, ...others] = document.querySelectorAll<HTMLElement>("[data-screen-feedback]");
     return host?.dataset.screenFeedback === "tool" && others.length === 0;
   });
+const signedIn = "person=signed-in";
+const notSignedIn = { status: 401, headers: {}, body: "{}" };
 
 export interface HostedSite {
   readonly url: string;
@@ -36,20 +38,24 @@ export async function serveHosted(
   const taken: string[] = [];
   const pace = { milliseconds: 0 };
   const files = await building;
+  async function takeIn(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    const sent = await text(request);
+    taken.push(sent);
+    await setTimeout(pace.milliseconds);
+    if (request.socket.destroyed) {
+      return;
+    }
+    const isSignedIn = request.headers.cookie?.includes(signedIn);
+    const answer = isSignedIn ? service.answer(sent) : notSignedIn;
+    if (answer) {
+      response.writeHead(answer.status, answer.headers).end(answer.body);
+    } else {
+      request.socket.destroy();
+    }
+  }
   const server = createServer(async (request, response) => {
     if (request.method === "POST" && request.url === "/v1/intake") {
-      const sent = await text(request);
-      taken.push(sent);
-      await setTimeout(pace.milliseconds);
-      if (request.socket.destroyed) {
-        return;
-      }
-      const answer = service.answer(sent);
-      if (answer) {
-        response.writeHead(answer.status, answer.headers).end(answer.body);
-      } else {
-        request.socket.destroy();
-      }
+      await takeIn(request, response);
       return;
     }
     const { pathname } = new URL(request.url ?? "/", "http://site");
@@ -69,6 +75,7 @@ export async function serveHosted(
       .writeHead(page ? 200 : 404, {
         "content-type": "text/html",
         "content-security-policy": "script-src 'self' 'unsafe-inline'",
+        "set-cookie": `${signedIn}; Path=/`,
       })
       .end(page?.replace("<title>", `${tag}<title>`));
   });

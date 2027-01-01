@@ -1,4 +1,5 @@
-:host {
+:host,
+.wears-theme {
   --words: "Screen Words", sans-serif;
   --figures: "Screen Figures", sans-serif;
 

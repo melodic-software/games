@@ -30,6 +30,10 @@ type Value = {
   tells?: string;
   start: Setting;
   now: Setting;
+  /**
+   * For a color: the one that counts while the setting is "auto". Left out, it cannot be "auto".
+   */
+  auto?: string;
   min?: number;
   max?: number;
   /**
