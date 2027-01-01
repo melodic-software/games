@@ -168,6 +168,11 @@ test("a click into a frame leaves the tool", inBrowser, async () => {
   await person.press("Whole page");
   await person.write("One");
   const note = page.frameLocator("iframe").locator("#note");
+  const isReached = async (): Promise<boolean> => {
+    await note.hover();
+    return note.evaluate((field) => field.matches(":hover"));
+  };
+  assert.equal(await valueAtLast(isReached, true), true, "the pointer reaches the frame");
   await note.click();
   await page.keyboard.type("Mine");
   assert.deepEqual(
