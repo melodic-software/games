@@ -166,12 +166,12 @@ for (const [name, options] of Object.entries(looks)) {
     await step("bed 3 is found", async () => {
       const { comments } = (await ask({ word: "comments" } as never)) as { comments?: unknown[] };
       note(`COMMENTS ${JSON.stringify(comments).slice(0, 1500)}`);
-      const picture = join(run.loop.folder, "bed.png");
+      const screenshot = join(run.loop.folder, "bed.png");
       for (const comment of ["c5", "c4"]) {
-        const found = await ask({ word: "find", comment, picture } as never).catch(String);
+        const found = await ask({ word: "find", comment, screenshot } as never).catch(String);
         note(`FOUND ${comment}: ${JSON.stringify(found).slice(0, 1800)}`);
-        if ((found as { picture?: string }).picture) {
-          copyFileSync(picture, join(pictures, `open-${name}`, `found-${comment}.png`));
+        if ((found as { screenshot?: string }).screenshot) {
+          copyFileSync(screenshot, join(pictures, `open-${name}`, `found-${comment}.png`));
           break;
         }
       }

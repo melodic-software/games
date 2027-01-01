@@ -16,10 +16,26 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [ac1c0b6802712f41b4d2e9485155bc51d3c6b515]
+        target: [7a15b9eebe247449b8431e368a350ac74c6baad3]
         part:
-          - quick
+          - phone
+          - arrows
+          - themes
+          - journeys
+          - looks-1
+          - looks-2
+          - states
+          - controls
+          - keys
+          - pages
+          - request
+          - chromium
+          - webkit
+          - firefox
+          - handover
+          - open-points
           - answers
+          - quick
     steps:
       - name: Check out the version that is tested
         uses: actions/checkout@v7

@@ -229,15 +229,15 @@ for (const [name, options] of Object.entries(looks)) {
     const run = await drivenAt(cleanUp, group, "/acceptance/plants", options);
     const { page, person, step, press, write, note, ask, loop } = run;
     const find = async (when: string): Promise<void> => {
-      const picture = join(loop.folder, `${when}.png`);
+      const screenshot = join(loop.folder, `${when}.png`);
       const began = performance.now();
-      const found = await ask({ word: "find", comment: "c1", picture } as never);
+      const found = await ask({ word: "find", comment: "c1", screenshot } as never);
       note(
         `FOUND ${when} after ${Math.round(performance.now() - began)} ms: ${JSON.stringify(found).slice(0, 1800)}`,
       );
       mkdirSync(join(pictures, group), { recursive: true });
-      if (found.picture) {
-        copyFileSync(picture, join(pictures, group, `found-${when}.png`));
+      if (found.screenshot) {
+        copyFileSync(screenshot, join(pictures, group, `found-${when}.png`));
       }
     };
     await step("start", () => unfolded(run));
