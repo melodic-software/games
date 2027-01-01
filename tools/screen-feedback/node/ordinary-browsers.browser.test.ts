@@ -349,6 +349,7 @@ for (const kind of kinds) {
         await person.sees("the people who make this page");
         await person.seesNoLonger("example/app");
         await person.seesNoLonger("private parts");
+        await person.press("Whole page");
         await person.press("Take a screenshot");
         await person.sees("Passwords and private parts are blank.");
         await page.keyboard.press("Escape");
