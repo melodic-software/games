@@ -1,5 +1,4 @@
-import { once } from "node:events";
-import { existsSync, lstatSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
@@ -8,7 +7,6 @@ import type { CDPSession, Page } from "playwright-core";
 
 import type { PersistentProfile } from "../browser-adapter.ts";
 import { Failure, missingHere } from "../command-error.ts";
-import { connectTo, portFile } from "./connect.ts";
 import { openPersistentWindow } from "./open-window.ts";
 
 const ANSWER_LIMIT_MS = 5000;
@@ -19,27 +17,13 @@ const locks = ["SingletonLock", "lockfile"];
 const isLocked = (folder: string): boolean =>
   locks.some((lock) => lstatSync(join(folder, lock), { throwIfNoEntry: false }));
 
-async function askToClose(
-  { folder, reachPort }: PersistentProfile,
-  cleanUp: AsyncDisposableStack,
-): Promise<void> {
-  const [port = "", path = ""] = readFileSync(join(folder, portFile), "utf8").split("\n");
-  const socket = await connectTo(await reachPort(port, cleanUp), path);
-  socket.send(JSON.stringify({ id: 1, method: "Browser.close" }));
-  await once(socket, "close");
-}
-
 async function closeBrowser(profile: PersistentProfile): Promise<void> {
   await using cleanUp = new AsyncDisposableStack();
-  const isClosing = await Promise.race([
-    askToClose(profile, cleanUp).then(
-      () => true,
-      () => false,
-    ),
-    pause(ANSWER_LIMIT_MS, true, { ref: false }),
-  ]);
+  const browser = await openPersistentWindow(profile, cleanUp);
+  const session = await browser.newBrowserCDPSession();
+  await session.send("Browser.close").catch(() => undefined);
   const deadline = Date.now() + CLOSING_LIMIT_MS;
-  while (isClosing && isLocked(profile.folder)) {
+  while (isLocked(profile.folder)) {
     if (Date.now() > deadline) {
       throw new Failure(1, `A browser still uses ${profile.folder}. Close it, and try again.`);
     }
@@ -49,7 +33,9 @@ async function closeBrowser(profile: PersistentProfile): Promise<void> {
 
 /** Closes every window of the profile, and deletes all that the browser has kept there. */
 export async function forgetEverything(profile: PersistentProfile): Promise<void> {
-  await closeBrowser(profile);
+  if (isLocked(profile.folder)) {
+    await closeBrowser(profile);
+  }
   await rm(profile.folder, { recursive: true, force: true, maxRetries: 10 });
 }
 

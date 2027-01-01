@@ -183,7 +183,7 @@ await startWindowForPerson(cleanUp).catch(({ message, exitCode }) => {
   return { ...JSON.parse(stdout), started: files.map(([all, file]) => file ?? all) };
 }
 
-test("in WSL a person gets a browser of Windows or a reason, never one of Linux", {
+test("in WSL a person gets Chrome of Windows or a reason, and Chromium only when they ask for it", {
   skip: noStandIn,
 }, () => {
   const { message, exitCode, started } = openInWslWithBrokenBrowsers();
@@ -191,13 +191,19 @@ test("in WSL a person gets a browser of Windows or a reason, never one of Linux"
   assert.equal(exitCode, 3);
   assert.match(message, /Tried: Chrome on Windows\./);
   assert.match(message, /Chrome on Windows closed before it was ready\. It is broken/);
-  assert.match(message, /browsersForPerson/);
+  assert.match(message, /setting browsersForPerson .*local-chromium, windows-chrome\./);
+
+  const asked = openInWslWithBrokenBrowsers({
+    browsersForPerson: ["local-chromium"],
+    browserUserDataDir: "D:\\browsers",
+  });
+  assert.deepEqual(asked.started, ["linux"]);
+  assert.match(asked.message, /Tried: Chromium on this computer\./);
 });
 
 test("a wrong setting is refused before anything starts", { skip: noStandIn }, () => {
   for (const [settings, reason] of [
-    [{ browsersForPerson: ["local-chromium"] }, /local-chromium.*Choose from: windows-chrome\./],
-    [{ browsersForPerson: ["windows-edge"] }, /windows-edge.*Choose from: windows-chrome\./],
+    [{ browsersForPerson: ["windows-edge"] }, /windows-edge.*: local-chromium, windows-chrome\./],
     [{ browsersForPerson: [] }, /has to list browsers/],
     [{ browsersForPerson: "windows-chrome" }, /has to list browsers/],
     [{ keepSignIns: "no" }, /true or false/],

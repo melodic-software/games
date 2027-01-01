@@ -4,18 +4,23 @@ import { posix, win32 } from "node:path";
 import { settingsFileOfPerson } from "@melodic-software/command-runtime/settings.ts";
 
 import { wrongRequest } from "./command-error.ts";
+import { isOnWindows } from "./is-on-windows.ts";
 
 /** In the settings.json of the person, below ~/.config/toolbox. Each has a default. */
 export interface SettingsForPerson {
-  /** Names of files in browsers/, the first choice first. They count on Windows and in WSL. */
+  /**
+   * Names of files in browsers/, the first choice first. On Windows and in WSL it is Chrome of
+   * Windows unless the person says otherwise, and elsewhere Chromium of this computer.
+   */
   readonly browsersForPerson: readonly string[];
-  /** Holds one user data directory for each browser. In WSL it is a folder of Windows, such as "D:\\browsers". */
+  /**
+   * Holds one user data directory for each browser. In WSL it is a folder of Windows, such as
+   * "D:\\browsers", and Chromium of this computer stays where it is by default.
+   */
   readonly browserUserDataDir?: string | undefined;
   /** False gives every window a temporary profile. */
   readonly keepSignIns: boolean;
 }
-
-const usual: SettingsForPerson = { browsersForPerson: ["windows-chrome"], keepSignIns: true };
 
 function read(path: string): unknown {
   try {
@@ -32,8 +37,13 @@ const areNames = (value: unknown): value is readonly string[] =>
 
 const isDriveOfWindows = (value: string): boolean => /^[a-z]:[\\/]/i.test(win32.normalize(value));
 
+const usual: SettingsForPerson = {
+  browsersForPerson: [isOnWindows ? "windows-chrome" : "local-chromium"],
+  keepSignIns: true,
+};
+
 /** From the settings of the person, which every tool shares. They are read at each start. */
-export function readSettingsForPerson(isWindows: boolean): SettingsForPerson {
+export function readSettingsForPerson(): SettingsForPerson {
   const path = settingsFileOfPerson();
   const { settings } = (existsSync(path) ? read(path) : {}) as { settings?: object };
   const given: Partial<Record<keyof SettingsForPerson, unknown>> = { ...usual, ...settings };
@@ -46,12 +56,12 @@ export function readSettingsForPerson(isWindows: boolean): SettingsForPerson {
   if (typeof keepSignIns !== "boolean") {
     throw wrongRequest(`"keepSignIns" in ${path} has to be true or false.`);
   }
-  const isFolder = isWindows ? isDriveOfWindows : posix.isAbsolute;
+  const isFolder = isOnWindows ? isDriveOfWindows : posix.isAbsolute;
   if (
     browserUserDataDir !== undefined &&
     !(typeof browserUserDataDir === "string" && isFolder(browserUserDataDir))
   ) {
-    const example = isWindows ? "D:\\\\browsers" : "/home/me/browsers";
+    const example = isOnWindows ? "D:\\\\browsers" : "/home/me/browsers";
     throw wrongRequest(
       `"browserUserDataDir" in ${path} has to be a full path, such as "${example}".`,
     );

@@ -16,8 +16,6 @@ export interface PersistentProfile {
    * input ends. It ends with 0 before that where another try is no use, and says why on stderr.
    */
   readonly reachBrowser: (words: readonly string[], cleanUp: AsyncDisposableStack) => Command;
-  /** The port of this computer behind which the port of the browser is. */
-  readonly reachPort: (port: string, cleanUp: AsyncDisposableStack) => Promise<number>;
 }
 
 /** A window that a person sees and works in. Its pages can take the real mouse. */
@@ -28,6 +26,8 @@ export interface BrowserForPerson {
   readonly open: (cleanUp: AsyncDisposableStack) => Promise<Browser>;
   /** `parent` is a folder that the person chose for the profiles of all browsers. */
   readonly persistentProfile: (parent?: string) => PersistentProfile;
+  /** How it reaches an address of this computer. */
+  readonly addressOf: (address: string) => string;
 }
 
 /** What each file in browsers/ exports. Its name is the value of the setting. */
@@ -41,6 +41,6 @@ export interface BrowserAdapter {
   readonly findGraphicsCard: (browser: Browser) => Promise<string | null>;
   /** The memory that these processes of the browser have for themselves alone. Left out where nobody can say. */
   readonly readProcessMegabytes?: (processes: readonly number[]) => Promise<number>;
-  /** Only a browser of Windows has it. Everywhere else, a person gets the browser of their own computer. */
-  readonly forPerson?: BrowserForPerson;
+  /** Only a browser of Windows has it, and only where a person sees the windows of Windows. */
+  readonly forPerson?: BrowserForPerson | undefined;
 }

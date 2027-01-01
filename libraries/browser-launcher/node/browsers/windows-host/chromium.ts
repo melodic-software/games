@@ -9,7 +9,9 @@ import type {
   PersistentProfile,
 } from "../../browser-adapter.ts";
 import { findGraphicsCard } from "../../graphics-card.ts";
+import { isOnWindows } from "../../is-on-windows.ts";
 import {
+  addressOnWindows,
   commandOf,
   convertPath,
   findWindows,
@@ -31,9 +33,11 @@ interface Installed {
 }
 interface WindowsChromium extends Required<BrowserAdapter> {
   readonly open: (cleanUp: AsyncDisposableStack, program?: string) => Promise<Browser>;
-  readonly forPerson: BrowserForPerson & {
-    readonly persistentProfile: (parent?: string, hiddenDesktop?: string) => PersistentProfile;
-  };
+  readonly forPerson:
+    | (BrowserForPerson & {
+        readonly persistentProfile: (parent?: string, hiddenDesktop?: string) => PersistentProfile;
+      })
+    | undefined;
 }
 interface Start {
   readonly program?: string | undefined;
@@ -87,11 +91,7 @@ export function windowsChromium({ name, brand, file }: Installed): WindowsChromi
       given.push(...(hiddenDesktop ? ["-Desktop", hiddenDesktop] : []));
       return commandOf(run, { file: reachScript, given });
     }
-    return {
-      folder: convertPath("-u", folder),
-      reachBrowser,
-      reachPort: (port, cleanUp) => openRelay(openRun([], cleanUp), { browserPort: port }, cleanUp),
-    };
+    return { folder: convertPath("-u", folder), reachBrowser };
   }
   return {
     name,
@@ -99,10 +99,13 @@ export function windowsChromium({ name, brand, file }: Installed): WindowsChromi
     findGraphicsCard,
     readProcessMegabytes,
     open: (cleanUp, program) => start({ program }, cleanUp),
-    forPerson: {
-      name: `${brand} on Windows`,
-      open: (cleanUp) => start({ isVisible: true }, cleanUp),
-      persistentProfile,
-    },
+    forPerson: isOnWindows
+      ? {
+          name: `${brand} on Windows`,
+          open: (cleanUp) => start({ isVisible: true }, cleanUp),
+          persistentProfile,
+          addressOf: addressOnWindows,
+        }
+      : undefined,
   };
 }
