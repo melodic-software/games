@@ -67,7 +67,7 @@ interface Sets {
 interface About {
   readonly subject: string;
   readonly rules: Rules;
-  readonly desk: Pick<Desk<"set">, "screen" | "session" | "pageSeen">;
+  readonly desk: Pick<Desk<"set">, "screen" | "session" | "pageSeen" | "tellTrouble">;
   readonly takeBack: Parameters<typeof quietKey>[0];
   readonly takenBack: readonly SettingName[];
   readonly startsOpen: boolean;
@@ -130,12 +130,12 @@ export function valueRows(about: About) {
 
   const isMine = (name: SettingName): boolean => shown?.from[name] === "user";
   async function attempt(act: () => Promise<unknown>): Promise<void> {
-    say(trouble, "");
+    desk.tellTrouble("", trouble);
     waitsFor += 1;
     try {
       await act();
     } catch (error) {
-      say(trouble, whyNotSaved(error));
+      desk.tellTrouble(whyNotSaved(error), trouble);
       isBehind = true;
     }
     waitsFor -= 1;

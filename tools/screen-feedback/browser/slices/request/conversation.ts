@@ -11,7 +11,7 @@ import { word } from "../../strings.ts";
 type Messages = RequestThread["messages"];
 
 const row = (name: string, words: string, ...keys: HTMLElement[]): HTMLElement =>
-  make("li", {}, make("span", {}, make("b", {}, name), words), ...keys);
+  make("li", {}, make("span", {}, make("b", {}, name), ` ${words}`), ...keys);
 
 const sentRow = (message: Messages[number]): HTMLElement[] => {
   if (message.by === "agent") {

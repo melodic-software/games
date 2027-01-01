@@ -19,7 +19,6 @@ export const conversation: PaneOffer = {
 
 interface Around {
   readonly home: Home;
-  readonly panel: HTMLElement;
   readonly nodeOfCallout: CalloutsOnPage["nodeOf"];
   readonly keepPlacement: KeepPlacement;
   readonly neighborsOf: (opened: string) => Neighbors;
@@ -78,10 +77,10 @@ function markRead({ drafts, session }: Desk<"markRead">, { comments, lastRead }:
 
 export function openConversation(
   desk: Desk<"useTool" | "withdraw" | "pass" | "hide" | "markRead">,
-  { home, panel, nodeOfCallout, keepPlacement, neighborsOf, kindsNow }: Around,
+  { home, nodeOfCallout, keepPlacement, neighborsOf, kindsNow }: Around,
 ) {
   const between = keysBetween(desk, neighborsOf);
-  const editor = openEditor(desk, { panel, nodeOfCallout, kindsNow });
+  const editor = openEditor(desk, { windowsIn: home.root, nodeOfCallout, kindsNow });
   const { node, handle, place: standAtMark } = editor;
   const pane = home.paneOf(conversation.name);
   pane.node.append(pane.heading);

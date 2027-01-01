@@ -54,6 +54,25 @@ test("a free place beside a thing comes before a nearer one below it", () => {
   assert.ok(isApart([left, left + card.width], [wide.left, wide.right]));
 });
 
+test("where windows have no room beside each other, each keeps an end to take it by", () => {
+  const small = { left: 0, top: 0, right: 640, bottom: 400 };
+  const card = { width: 322, height: 290 };
+  const mark = { left: 60, right: 180, top: 200, bottom: 240 };
+  const files = { left: 12, right: 236, top: 229, bottom: 388 };
+  const panel = { left: 236, right: 628, top: 146, bottom: 388 };
+  const grips = [
+    { left: 57, right: 156, top: 241, bottom: 265 },
+    { left: 250, right: 480, top: 158, bottom: 182 },
+  ];
+  const things = [mark, files, panel] as const;
+  const freeEnds = ({ left }: { left: number }): number[] =>
+    grips.map((grip) => Math.max(left - grip.left, grip.right - left - card.width));
+  const without = besidePlace(card, { things, room: small, gap: 8 });
+  assert.ok(Math.min(...freeEnds(without)) < 44, "what hides least hides a whole grip");
+  const placed = besidePlace(card, { things, room: small, gap: 8, grips });
+  assert.ok(Math.min(...freeEnds(placed)) >= 44, String(freeEnds(placed)));
+});
+
 test("a card says so when it cannot help hiding a thing", () => {
   const filled = { left: 0, right: 1000, top: 0, bottom: 600 };
   const card = { width: 400, height: 600 };
