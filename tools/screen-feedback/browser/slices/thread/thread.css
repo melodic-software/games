@@ -69,18 +69,20 @@
   font-size: var(--small);
 }
 .threads .page {
-  padding: var(--space-near) var(--space-tight) 0;
+  padding: var(--space-near) 0 0;
   color: var(--on-paint-soft);
   font-size: var(--small);
   overflow-wrap: anywhere;
 }
 .thread {
+  --out: min(var(--space-tight), var(--ring));
   min-height: var(--target);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--space-near);
-  width: 100%;
-  padding: var(--space-tight);
+  width: calc(100% + var(--out));
+  margin-left: calc(-1 * var(--out));
+  padding: var(--space-tight) var(--space-tight) var(--space-tight) var(--out);
   border-radius: var(--round);
   font-size: var(--body);
   line-height: 1.35;
