@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         browsers: [chromium]
-        part: [1/1, proof]
+        part: [proof]
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -65,3 +65,53 @@ jobs:
           name: pictures
           path: ${{ runner.temp }}/pictures
           retention-days: 3
+  compare-touch:
+    name: touch ${{ matrix.state.name }}
+    if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
+    runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        state:
+          - { name: before, ref: ece1b12e532d12d439c8775232e97e010323a997 }
+          - { name: panel, ref: 238afb2d }
+          - { name: joined, ref: 0689ce3e }
+          - { name: repaired, ref: f5a0dc3fb2764c39eafb7510861795ba1ba593f2 }
+          - { name: unrepaired, ref: f5a0dc3fb2764c39eafb7510861795ba1ba593f2 }
+    steps:
+      - name: Check out the trial
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Take the state
+        env:
+          REF: ${{ matrix.state.ref }}
+        run: |
+          cp tools/screen-feedback/node/trial-touch.browser.test.ts "$RUNNER_TEMP/"
+          git switch --detach "$REF"
+          cp "$RUNNER_TEMP/trial-touch.browser.test.ts" tools/screen-feedback/node/
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+      - name: Install packages
+        run: npm ci --ignore-scripts
+      - name: Install the browsers
+        run: npx playwright-core install --with-deps chromium webkit
+      - name: Measure
+        working-directory: tools/screen-feedback
+        env:
+          NEEDS_ALL_BROWSERS: "true"
+          STATE: ${{ matrix.state.name }}
+        run: |
+          if [ "$STATE" = unrepaired ]; then
+            sed -i 's/(isInside \&\& (!lastPress.isInTool || (isClick \&\& endsOnAnotherKey(event))))/(isClick \&\& isInside \&\& (!lastPress.isInTool || endsOnAnotherKey(event)))/' browser/desk/wall.ts
+            git diff --stat
+          fi
+          node --test node/trial-touch.browser.test.ts | grep -E "MEASURED|^. (fail|pass) |Error"
+          if [ "$STATE" = unrepaired ] || [ "$STATE" = repaired ]; then
+            node --test --test-name-pattern="under the finger" node/ordinary-browsers.browser.test.ts
+          fi
