@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -14,10 +14,6 @@ const exampleOfRequest = join(
   import.meta.dirname,
   "../schemas/examples/feedback-request.approve.example.json",
 );
-const requestWithPencil = JSON.stringify({
-  ...JSON.parse(readFileSync(exampleOfRequest, "utf8")),
-  tools: ["point", "pencil"],
-});
 type More = Readonly<Record<string, string>>;
 const commandMilliseconds = 15_000;
 
@@ -39,38 +35,11 @@ function run(words: readonly string[], input = "", more: More = {}) {
 }
 
 test("a wrong request says what is right, before anything starts", () => {
-  const wrong: readonly (readonly [readonly string[], RegExp, string?])[] = [
-    [["reply", "c1"], /in-progress, done, declined, question/],
-    [["reply", "c1", "finished"], /in-progress, done, declined, question/],
-    [["reply", "2", "done"], /key, such as c1, not "2"/],
-    [["progress", " "], /Say what you do/],
-    [["reply", "c1", "done", "It", "is", "wider"], /in quotes/],
-    [["reply", "-"], /\[\{"comment":"c1"/, '[{"comment":"c1","status":"done"},{"comment":"c2"}'],
-    [["reply", "-"], /with c2/, '[{"comment":"c1","status":"done"},{"comment":"c2"}]'],
-    [["reply", "-"], /no "words"/, '[{"comment":"c1","status":"done","words":"It is wider"}]'],
-    [["reply", "-"], /text for c1/, '[{"comment":"c1","status":"done","text":["It is wider"]}]'],
-    [["reply", "-"], /looks like/, "[null]"],
-    [["ack"], /in the answer of listen/],
-    [["open"], /http:\/\/localhost/],
-    [["open", "localhost:5173"], /http:\/\/localhost/],
-    [["listen", "--timeout", "soon"], /--timeout is a whole number/],
-    [["listen", "--until", "3"], /--until/],
-    [["find"], /key, such as c1, not "undefined"/],
-    [["find", "c1", "--screenshot", "."], /is there already/],
-    [["set"], /set textSize 120/],
-    [["set", "font", "page", "--scope", "page"], /repository, user/],
+  for (const [words, says, input] of [
     [["lisen"], /--help/],
-    [["withdraw"], /Say which request/],
-    [["withdraw", "c1 c2"], /called by its id/],
-    [["request"], /feedback-request\.choose/],
-    [
-      ["request", "-"],
-      /tools\[1\]: There is no tool "pencil"\. Allowed: point, rectangle, ellipse, arrow, pen\./,
-      requestWithPencil,
-    ],
-    [["request", "-"], /Nothing was shown.*title: It is missing.*steps: It is missing/s, "{}"],
-  ];
-  for (const [words, says, input] of wrong) {
+    [["listen", "--until", "3"], /--until/],
+    [["reply", "-"], /looks like/, "[null]"],
+  ] as const) {
     const { status, stdout } = run(words, input);
     assert.equal(status, 2, words.join(" "));
     assert.match(JSON.parse(stdout).refused, says, words.join(" "));

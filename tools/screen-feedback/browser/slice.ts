@@ -71,6 +71,7 @@ export interface Drafts {
   waitFor(what: "mark" | "area" | undefined): void;
   waitsFor(): "mark" | "area" | undefined;
   isDraft(): boolean;
+  isBeingSent(id: string): boolean;
   canUndo(): boolean;
   undo(): Promise<void>;
   canRedo(): boolean;
@@ -119,6 +120,7 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   addPicture(kind: PictureKind, withMarks: boolean): Promise<void>;
   settings(): Values;
   keepSetting(name: string, value: unknown): void;
+  tellTrouble(words: string, at?: HTMLElement): void;
   openThread(comment: string): void;
   listed(comments: readonly KnownComment[]): void;
   focusPanel(): void;
@@ -159,6 +161,7 @@ export interface PanelWindow extends Shown {
   readonly help: string;
   readonly letter?: string;
   readonly atFirst: "open" | "closed";
+  readonly hasKeyElsewhere?: string;
   readonly size?: number;
   readonly atHead?: readonly HTMLElement[];
   readonly head?: { readonly handle: HTMLElement; readonly keys: HTMLElement };

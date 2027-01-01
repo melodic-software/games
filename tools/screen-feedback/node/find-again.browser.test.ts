@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { suite, test } from "node:test";
 
@@ -28,7 +29,7 @@ suite("find", { concurrency: 2 }, () => {
       const person = await personAt(page);
       await comment(page, person, "#line");
       await person.press("Send all");
-      await person.seesNoKey("Send all");
+      await person.seesAllSent();
       const stateNow = async () => ({
         comment: await ask({ word: "comments", comment: "c1" }),
         page: await page.evaluate(() => [location.href, scrollY, innerWidth]),
@@ -65,6 +66,17 @@ suite("find", { concurrency: 2 }, () => {
     },
   );
 
+  test(
+    "a loop that ends leaves its settings to a browser that still starts",
+    inBrowser,
+    async () => {
+      const cleanUp = new AsyncDisposableStack();
+      const { personFile } = await openLoop(cleanUp);
+      await cleanUp.disposeAsync();
+      assert.ok(existsSync(personFile));
+    },
+  );
+
   test("both ends of an arrow are looked for, in a frame as well", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { open, ask } = await openLoop(cleanUp);
@@ -80,7 +92,7 @@ suite("find", { concurrency: 2 }, () => {
     await person.write("Here");
     await page.keyboard.press("Enter");
     await person.press("Send all");
-    await person.seesNoKey("Send all");
+    await person.seesAllSent();
     const [{ state, from, things }] = (await ask({ word: "find", comment: "c1" })).places;
     assert.equal(state, "shown");
     assert.match(from[0].now[0].value, /h1$/);

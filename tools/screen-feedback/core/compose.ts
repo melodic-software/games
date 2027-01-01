@@ -3,7 +3,6 @@ import { attachmentsOf } from "./files.ts";
 import type {
   Comment,
   CommentText,
-  Goal,
   Origin,
   Reply,
   Snapshot,
@@ -17,7 +16,7 @@ import { valueChangesOf } from "./value-changes.ts";
 
 export interface Mark {
   readonly target: Target & { readonly state?: Snapshot };
-  readonly about?: Goal | Origin | CommentText;
+  readonly about?: Origin | CommentText;
 }
 interface Joining {
   readonly isJoining: boolean;

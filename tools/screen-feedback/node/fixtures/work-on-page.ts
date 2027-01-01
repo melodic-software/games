@@ -48,5 +48,5 @@ export async function say(person: Person, words: string): Promise<void> {
 
 export async function sendAll(person: Person): Promise<void> {
   await person.press("Send all");
-  await person.seesNoKey("Send all");
+  await person.seesAllSent();
 }

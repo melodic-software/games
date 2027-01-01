@@ -2,6 +2,8 @@ export interface Fault {
   readonly reason: string;
   readonly allowed?: string;
 }
+export class WrongRequest extends Error {}
+
 export interface Mistake extends Fault {
   readonly place: string;
 }

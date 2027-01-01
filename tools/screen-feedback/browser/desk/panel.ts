@@ -12,7 +12,6 @@ import { quietKey } from "../keys.ts";
 import { openPanes, type PaneOffer } from "../panes/panes.ts";
 import type { Contribution, PanelPart, PanelWindow, SmallForm, View } from "../slice.ts";
 import { word } from "../strings.ts";
-import { boxOf } from "../surface/box-of.ts";
 import { openLists } from "./lists.ts";
 import { offeredTools } from "./offered-tools.ts";
 import type { Home, KeepPlacement } from "./own-window.ts";
@@ -71,6 +70,7 @@ export function openPanel(
   const windowKeysRow = make("div", { class: "keys" }, ...keys, position.key, collapse);
   const header = make("header", {}, handle, windowKeysRow);
   const trouble = make("p", { class: "trouble", role: "alert" });
+  let toldAt: HTMLElement = trouble;
   const smallHeader = make("div", { class: "small-header" }, ...nodesAt("title"));
   const node = make(
     "section",
@@ -124,7 +124,7 @@ export function openPanel(
     keepOrder: (names) => keepPlacement(name, { panes: [...names] }),
   });
   let way: Way | undefined;
-  const home: Home = { root, paneOf: panes.paneOf, at: dock.at, box: () => boxOf(node) };
+  const home: Home = { root, node, paneOf: panes.paneOf, at: dock.at };
   const lists = openLists(openAtFirst, { home, keepPlacement });
   const controls = openControls(root);
   collapsible.prepend(...nodesAt("first"), lists.node, panes.node);
@@ -242,7 +242,13 @@ export function openPanel(
       }
     },
     openWindow,
-    tellTrouble: (words: string): void => say(trouble, words),
+    tellTrouble(words: string, at: HTMLElement = trouble): void {
+      if (toldAt !== at) {
+        say(toldAt, "");
+      }
+      toldAt = at;
+      say(at, words);
+    },
     expand: (): void => dock.expandForNow(true),
     standSmall,
     offerTools: offered.offer,

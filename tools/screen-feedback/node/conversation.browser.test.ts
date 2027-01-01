@@ -157,7 +157,7 @@ test(
       await comment(page, person, one);
     }
     await person.press("Send all");
-    await person.seesNoKey("Send all");
+    await person.seesAllSent();
     const opened = (): Promise<string | undefined> =>
       person.look((root) => root.querySelector(".editor .number")?.textContent ?? undefined);
     await person.press("1");

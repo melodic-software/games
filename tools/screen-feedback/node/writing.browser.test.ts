@@ -482,7 +482,7 @@ test(
     await person.press("Whole page");
     await person.write("Another one");
     await person.press("Send all");
-    await person.seesNoKey("Send all");
+    await person.seesAllSent();
     const wordsNow = async (): Promise<string[]> =>
       (await loop.run(["comments"])).answer.comments.map(({ text }: { text: string }) => text);
     assert.deepEqual(await wordsNow(), ["Another one"]);
@@ -491,7 +491,7 @@ test(
     await person.seesNoLonger("is gone");
     assert.equal(await person.words(field), "Half a reply");
     await page.keyboard.press("Control+Enter");
-    await person.seesNoKey("Send all");
+    await person.seesAllSent();
     assert.deepEqual(await wordsNow(), ["Another one", "Half a reply"]);
   },
 );

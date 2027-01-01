@@ -1,5 +1,6 @@
 import { make } from "@melodic-software/design-system";
-import { type ValueEditor, type Values, valueEditor } from "@melodic-software/tuning-panel";
+import { type ValueEditor, valueEditor } from "@melodic-software/tuning-panel";
+import type { Values } from "@melodic-software/tuning-values/value.ts";
 
 import { changesIn, withValueChanges } from "#core/value-changes.ts";
 

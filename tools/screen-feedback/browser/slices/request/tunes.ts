@@ -1,6 +1,7 @@
 import { make, type PartsScreen } from "@melodic-software/design-system";
-import { type Value, ValueBook, valueRow } from "@melodic-software/tuning-panel";
-import { readSetting } from "@melodic-software/tuning-values/value.ts";
+import { valueRow } from "@melodic-software/tuning-panel";
+import { readSetting, type Value } from "@melodic-software/tuning-values/value.ts";
+import { ValueBook } from "@melodic-software/tuning-values/value-store.ts";
 
 import type { Answers, Settings } from "#core/answering.ts";
 import type { FeedbackRequest, Step } from "#core/generated/feedback-request.ts";

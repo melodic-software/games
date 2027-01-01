@@ -27,8 +27,11 @@
 }
 .request-head {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-near);
+}
+.request-head:has(.request-about:empty) {
+  align-items: baseline;
 }
 .request-head > div {
   flex: 1;
@@ -57,7 +60,6 @@
   font-size: var(--small);
 }
 .request-place {
-  padding-top: 0.25em;
   font-weight: 640;
 }
 .request-core {
@@ -109,7 +111,7 @@
 }
 .request label:has(:focus-visible) {
   outline: 3px solid var(--focus);
-  outline-offset: calc(var(--lift) + 1px);
+  outline-offset: 1px;
 }
 .options {
   display: grid;

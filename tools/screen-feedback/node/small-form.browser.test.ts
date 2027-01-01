@@ -175,18 +175,23 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
         const { person, page } = stage;
         await page.emulateMedia({ reducedMotion: "no-preference" });
         await person.pressSlowly("Details");
-        for (const [name, part] of [
-          ["Settings", "Tool lock"],
-          ["Themes", "Customize theme"],
+        for (const [part, way] of [
+          ["Tool lock", ["Settings"]],
+          ["Customize theme", ["Settings", "Themes"]],
         ] as const) {
-          await person.pressSlowly(name);
+          const goThere = async (): Promise<void> => {
+            for (const key of way) {
+              await person.pressSlowly(key);
+            }
+          };
+          await goThere();
           await person.sees(part);
-          assert.deepEqual(await unseen(stage, ["Settings", "Themes", "Details"]), [], name);
-          assert.equal(await person.focused(), name);
+          assert.deepEqual(await unseen(stage, ["Settings", "Details"]), [], part);
+          assert.equal(await person.focused(), "Settings");
           await page.keyboard.press("Escape");
           await person.seesNoLonger(part);
           await person.sees("Ask a question");
-          await person.pressSlowly(name);
+          await goThere();
           await person.sees(part);
           await person.pressSlowly("Details");
           await person.seesNoLonger(part);

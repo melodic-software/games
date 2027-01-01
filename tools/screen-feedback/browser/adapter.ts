@@ -1,4 +1,4 @@
-import type { Setting, Values } from "@melodic-software/tuning-panel";
+import type { Setting, Values } from "@melodic-software/tuning-values/value.ts";
 
 import type { Box, Point } from "../core/shapes.ts";
 
@@ -42,7 +42,8 @@ export interface Feedback {
  * window. The tool takes copies, made of JSON text. "restore" and "act" refuse by throwing an Error,
  * and the person reads its message. "objects" are those that the application draws on a canvas.
  * "screenshot" is the whole window as it is now, without what is private. "subscribe" says when
- * values or lists are no longer what they were. "onReady" comes again with another Feedback when
+ * values, lists or places of objects are no longer what they were: call "changed" after drawing, also
+ * in each frame, and the marks on objects follow. "onReady" comes again with another Feedback when
  * the tool takes the place of its button: keep only the newest.
  */
 export interface Adapter {

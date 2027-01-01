@@ -209,17 +209,15 @@
   .position-key {
     display: none;
   }
-  .docked header .quiet,
-  .docked .editor footer .cap {
-    min-height: 40px;
+  .docked :is(header, .editor footer) :is(.cap, .quiet, .lever) {
+    min-height: max(40px, var(--target));
+  }
+  .docked :is(.request-core, .tools, .send, .request-foot) :is(.cap, .quiet, .lever) {
+    min-height: max(44px, var(--target));
   }
   .docked header .quiet {
     justify-content: center;
     min-width: 40px;
-  }
-  .docked .tools button,
-  .docked > footer .send .cap {
-    min-height: 44px;
   }
   .docked .tools :is(.tool-group, button:not(.others, .at-end)) {
     flex: 1;
@@ -231,5 +229,17 @@
   .docked .tools .at-end {
     justify-content: center;
     min-width: 44px;
+  }
+}
+@media (width < 480px) and (forced-colors: none) {
+  .docked .tools > button:first-child,
+  .docked .tools > .tool-group:first-child > button:first-child {
+    --round-right: calc(var(--round) + var(--unseen));
+    --unseen: max(0px, 44px - var(--u) - 2 * var(--space-near));
+
+    flex: none;
+    border-right: var(--unseen) solid transparent;
+    border-radius: var(--round) var(--round-right) var(--round-right) var(--round) / var(--round);
+    background-clip: padding-box;
   }
 }

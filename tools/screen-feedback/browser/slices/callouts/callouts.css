@@ -21,17 +21,25 @@
   visibility: hidden;
 }
 .callout-head {
+  --first-line: max(
+    24px,
+    calc(var(--target) - 0.25 * var(--u)),
+    calc(1.5 * var(--u) * var(--tall))
+  );
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: start;
 }
 .callout-head .quiet {
   min-width: calc(var(--target) - 0.25 * var(--u));
-  min-height: max(calc(var(--target) - 0.25 * var(--u)), calc(1.5 * var(--u) * var(--tall)));
+  min-height: var(--first-line);
   padding: 0 var(--space-tight);
 }
+.callout-letter {
+  margin-top: calc((var(--first-line) - 24px) / 2);
+}
 .callout-said {
-  padding: 0 var(--space-tight) 0 var(--space-near);
+  padding: calc((var(--first-line) - 1lh) / 2) var(--space-tight) 0 var(--space-near);
 }
 .callout-said small {
   color: var(--on-paint-soft);

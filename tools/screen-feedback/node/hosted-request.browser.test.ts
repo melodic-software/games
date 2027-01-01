@@ -52,6 +52,7 @@ for (const kind of kinds) {
       assert.equal(await valueAtLast(async () => service.entries.length, 1), 1);
       const [said = ""] = service.entries[0]?.message.split("\n") ?? [];
       assert.deepEqual(JSON.parse(said), {
+        request: "first-visit-1",
         isFinished: true,
         answers: [{ question: "join", answer: "done" }],
       });

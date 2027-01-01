@@ -73,7 +73,7 @@ async function markThing(page: Page, person: Person, selector: string): Promise<
 async function sent({ page, person, ask }: Stage): Promise<Told> {
   await page.keyboard.press("Control+Enter");
   await person.seesNoLonger("Add");
-  await person.seesNoLonger("Draft");
+  await person.seesAllSent();
   const { comments } = await ask({ word: "comments" });
   return (await ask({ word: "comments", comment: comments.at(-1).comment })).comment;
 }

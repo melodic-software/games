@@ -4,6 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import * as fc from "fast-check";
 
+import { hasBody } from "../../core/annotation.ts";
 import type { Mark } from "../../core/compose.ts";
 import { detailsOf, withoutDetail } from "../../core/details.ts";
 import { contentOf, type Edit } from "../../core/edit.ts";
@@ -328,13 +329,13 @@ test("a program that ends before it answers leaves one comment, not two", async 
   await new Promise(setImmediate);
   first.write("One and two");
   const left = first.leftBehind();
-  assert.equal((await storage.load()).drafts.map(textOf).join(), "One");
+  assert.equal((await storage.load()).drafts.filter(hasBody).map(textOf).join(), "One");
 
   const { openTab } = await openWithOneTab(storage);
   const { drafts: second } = draftsOver(openTab().keep);
   second.adopt(left);
   await second.areKept();
-  assert.equal((await storage.load()).drafts.map(textOf).join(), "One and two");
+  assert.equal((await storage.load()).drafts.filter(hasBody).map(textOf).join(), "One and two");
 });
 
 test("a change of a sent comment that is deleted comes back as a change", async () => {

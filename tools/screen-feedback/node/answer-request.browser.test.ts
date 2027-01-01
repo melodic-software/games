@@ -106,6 +106,21 @@ suite("answers to a request", { concurrency: 4 }, () => {
     },
   );
 
+  test("a space stands between the name of a draft and its words", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { person, page } = await asked(cleanUp, "approve", atRow);
+    await person.press("Details");
+    await person.press("Ask a question");
+    await person.write("Which button?");
+    await page.keyboard.press("Enter");
+    const rows = (): Promise<string[]> =>
+      person.look((root) =>
+        [...root.querySelectorAll(".request .said li > span")].map((one) => one.textContent),
+      );
+    const draft = ["Draft Which button?"];
+    assert.deepEqual(await valueAtLast(rows, draft), draft);
+  });
+
   test("a value that is kept is as dark as a choice that is made", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { person, page } = await asked(cleanUp, "choose");
@@ -222,7 +237,8 @@ suite("answers to a request", { concurrency: 4 }, () => {
       const text = "The one below the title";
       const comment = "start-screen-2";
       await ask({ word: "reply", replies: [{ comment, status: "done", text }] });
-      await person.sees(text);
+      await person.sees("Your question Which button?");
+      await person.sees(`Agent ${text}`);
       await person.press("Approve");
       await person.sees("Goes out with");
     },
