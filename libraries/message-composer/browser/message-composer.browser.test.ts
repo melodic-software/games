@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import test, { type TestContext } from "node:test";
 
 import { onScreen, type Page } from "@melodic-software/browser-fixtures";
@@ -55,7 +57,7 @@ test("When sending failed, the words and pictures were gone.", inBrowser, async 
   await page.getByText("At most 2 pictures fit here.").waitFor();
   await pictures.first().click();
   await give(page, "drop", "text/plain");
-  await page.getByText("Only PNG, JPEG and WebP").waitFor();
+  await page.getByText("Only pictures can go with it.").waitFor();
   assert.equal(await pictures.count(), 1);
 
   await field.press("Enter");
@@ -74,6 +76,107 @@ test("When sending failed, the words and pictures were gone.", inBrowser, async 
   await field.press("Enter");
   await page.getByText("Too long by 1, at most 40 letters.").waitFor();
   assert.equal(await page.evaluate("sent.length"), 2, "what is too long is not sent");
+});
+
+const takePicture = (
+  page: Page,
+  name: string,
+  type: string,
+  base64: string,
+  more = 0,
+): Promise<void> =>
+  page.evaluate(
+    ([name, type, base64, more]) => {
+      const { takeFiles }: WritingBox = Reflect.get(globalThis, "box");
+      const bytes = Uint8Array.from(atob(base64), (letter) => letter.charCodeAt(0));
+      takeFiles([new File([bytes, new Uint8Array(more)], name, { type })]);
+    },
+    [name, type, base64, more] as const,
+  );
+const redIn = (ending: string): string =>
+  readFileSync(join(import.meta.dirname, "fixtures", `red.${ending}`), "base64");
+const drawing = `<svg xmlns="http://www.w3.org/2000/svg" width="8" height="6" onload="top.hasRun = true">
+  <script>top.hasRun = true;</script>
+  <image href="/loaded.png" width="8" height="6"/><rect width="8" height="6" fill="red"/></svg>`;
+
+test(
+  "a box for pictures takes every format, and draws what the browser can read",
+  inBrowser,
+  async (t) => {
+    const page = await openBox(t);
+    const asked: string[] = [];
+    page.on("request", (request) => asked.push(request.url()));
+    for (const [name, type, content] of [
+      ["a.avif", "image/avif", redIn("avif")],
+      ["a.bmp", "image/bmp", redIn("bmp")],
+      ["a.gif", "image/gif", redIn("gif")],
+      ["a.svg", "image/svg+xml", btoa(drawing)],
+      ["no-type.avif", "", redIn("avif")],
+    ] as const) {
+      await takePicture(page, name, type, content);
+      await page.waitForFunction("box.pictures.length === 1");
+      const [kind, color] = await page.evaluate(async () => {
+        const { pictures, putPictures }: WritingBox = Reflect.get(globalThis, "box");
+        const [picture = new Blob()] = pictures;
+        const canvas = document.createElement("canvas");
+        const context = canvas.getContext("2d");
+        context?.drawImage(await createImageBitmap(picture), 0, 0);
+        putPictures([]);
+        return [picture.type, [...(context?.getImageData(4, 3, 1, 1).data ?? [])]] as const;
+      });
+      assert.equal(kind, "image/webp", name);
+      const [red = 0, green = 255, blue = 255] = color;
+      assert.ok(red > 200 && green < 40 && blue < 40, `${name} is ${color}`);
+    }
+    assert.equal(await page.evaluate("globalThis.hasRun"), undefined, "no script of an SVG runs");
+    assert.deepEqual(
+      asked.filter((url) => url.endsWith("loaded.png")),
+      [],
+    );
+  },
+);
+
+test(
+  "a picture that the browser cannot read goes as it is, with its name",
+  inBrowser,
+  async (t) => {
+    const page = await openBox(t);
+    const tiff = redIn("tiff");
+    const heic = btoa("\0\0\0\x18ftypheic\0\0\0\0mif1heic");
+    await takePicture(page, "scan.tiff", "image/tiff", tiff);
+    await takePicture(page, "Photo.HEIC", "", heic);
+    await picturesOf(page).filter({ hasText: "scan.tiff" }).waitFor();
+    await picturesOf(page).filter({ hasText: "Photo.HEIC" }).waitFor();
+    const taken = await page.evaluate(async () => {
+      const { pictures }: WritingBox = Reflect.get(globalThis, "box");
+      const first = new Uint8Array((await pictures[0]?.arrayBuffer()) ?? []);
+      return {
+        types: pictures.map(({ type }) => type),
+        first: btoa(String.fromCharCode(...first)),
+      };
+    });
+    assert.deepEqual(taken, { types: ["image/tiff", "image/heic"], first: tiff });
+
+    await page.evaluate("box.putPictures([])");
+    await takePicture(page, "large.heic", "image/heic", heic, 300_000);
+    await page.getByText("large.heic exceeds the limit of 292.9 KB.").waitFor();
+    assert.equal(await picturesOf(page).count(), 0);
+  },
+);
+
+test("a box for files without limits takes many and large ones", inBrowser, async (t) => {
+  const page = await openBox(t);
+  await page.evaluate(async () => {
+    const { openWritingBox }: typeof import("./index.ts") = await import(
+      `${location.origin}/index.ts`
+    );
+    const box = openWritingBox({ name: "Your note", letters: 40, pictures: {} });
+    Object.assign(globalThis, { box });
+    const many = Array.from({ length: 40 }, (_, at) => new File(["a"], `${at}.txt`));
+    box.takeFiles([...many, new File([new Uint8Array(60_000_000)], "large.bin")]);
+  });
+  await page.waitForFunction("box.pictures.length === 41");
+  assert.equal((await seenOf(page)).told, "");
 });
 
 test("a page gives the keys for pictures its own words and mark", inBrowser, async (t) => {

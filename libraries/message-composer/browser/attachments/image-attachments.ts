@@ -3,7 +3,8 @@ import { icon, make } from "@melodic-software/design-system";
 import { word } from "../strings.ts";
 import { hearFiles, type PasteTarget } from "./arriving-files.ts";
 import type { FileLimits, PictureLimits, PictureSigns } from "./limits.ts";
-import { chosenKinds, pictureFrom } from "./resize-image.ts";
+import { asPicture, pickedPictures } from "./picture-types.ts";
+import { decodePicture, pictureFrom } from "./resize-image.ts";
 import { writtenSize } from "./written-size.ts";
 
 interface Given {
@@ -37,30 +38,31 @@ interface Shown {
 
 const longestSmallSide = 240;
 
-function smallPicture(picture: Blob, isBroken: () => void = () => undefined): HTMLElement {
+function smallPicture(picture: Blob, ...whenUnreadable: readonly Node[]): HTMLElement {
   const canvas = make("canvas");
-  createImageBitmap(picture).then((drawn) => {
-    const share = Math.min(1, longestSmallSide / Math.max(drawn.width, drawn.height));
-    canvas.width = Math.max(1, Math.round(drawn.width * share));
-    canvas.height = Math.max(1, Math.round(drawn.height * share));
-    canvas.getContext("2d")?.drawImage(drawn, 0, 0, canvas.width, canvas.height);
-    drawn.close();
-  }, isBroken);
+  decodePicture(picture).then(
+    (drawn) => {
+      const share = Math.min(1, longestSmallSide / Math.max(drawn.width, drawn.height));
+      canvas.width = Math.max(1, Math.round(drawn.width * share));
+      canvas.height = Math.max(1, Math.round(drawn.height * share));
+      canvas.getContext("2d")?.drawImage(drawn, 0, 0, canvas.width, canvas.height);
+      drawn.close();
+    },
+    () => canvas.replaceWith(...whenUnreadable),
+  );
   return canvas;
 }
+const nameOf = (file: Blob): string => (file instanceof File ? file.name : file.type);
+const writtenName = (file: Blob): HTMLElement =>
+  make("span", { class: "writing-name" }, nameOf(file));
+
 export function smallFile(file: Blob): readonly HTMLElement[] {
-  const name = make(
-    "span",
-    { class: "writing-name" },
-    file instanceof File ? file.name : file.type,
-  );
+  const name = writtenName(file);
   if (!file.type.startsWith("image/") || file.size === 0) {
     return [name];
   }
-  const small = smallPicture(file, () => small.remove());
-  return [small, name];
+  return [smallPicture(file), name];
 }
-
 const isStillEmptyPicture = ({ type, size }: Blob): boolean =>
   type.startsWith("image/") && size === 0;
 
@@ -75,10 +77,12 @@ export function choosePictures(given: Given): ChosenPictures {
 
   const pictures = (): readonly Blob[] => chosen.map(({ picture }) => picture);
   function keyOf(picture: Blob): HTMLElement {
-    const name = picture instanceof File ? picture.name : picture.type;
+    const name = nameOf(picture);
+    const isComing = isStillEmptyPicture(picture);
     const small = [
-      ...(areFiles && isStillEmptyPicture(picture) ? [make("canvas")] : []),
-      ...(areFiles ? smallFile(picture) : [smallPicture(picture)]),
+      ...(isComing ? [make("canvas")] : []),
+      ...(areFiles ? smallFile(picture) : []),
+      ...(areFiles || isComing ? [] : [smallPicture(picture, writtenName(picture))]),
     ];
     const drop = make(
       "button",
@@ -129,16 +133,17 @@ export function choosePictures(given: Given): ChosenPictures {
     }
   }
   async function takeOne(file: File): Promise<string | undefined> {
-    const { name, size } = file;
-    const taken = "longestSide" in limits ? await pictureFrom(file, limits) : file;
-    if (!taken) {
+    const { most = Number.POSITIVE_INFINITY, mostBytes = Number.POSITIVE_INFINITY } = limits;
+    const given = areFiles ? file : asPicture(file);
+    if (!given) {
       return word("pictures.kinds");
     }
-    if (areFiles && size > limits.mostBytes) {
-      return word("files.tooLarge", { name, most: writtenSize(limits.mostBytes) });
+    const taken = "longestSide" in limits ? await pictureFrom(given, limits) : given;
+    if (taken.size > mostBytes) {
+      return word("files.tooLarge", { name: file.name, most: writtenSize(mostBytes) });
     }
-    if (chosen.length >= limits.most) {
-      return word(`${noun}.most`, { most: limits.most });
+    if (chosen.length >= most) {
+      return word(`${noun}.most`, { most });
     }
     put([...pictures(), taken]);
     return undefined;
@@ -165,7 +170,7 @@ export function choosePictures(given: Given): ChosenPictures {
     type: "file",
     multiple: true,
     hidden: true,
-    accept: areFiles ? "" : chosenKinds.join(","),
+    accept: areFiles ? "" : pickedPictures,
     onchange() {
       const picked = [...(files.files ?? [])];
       files.value = "";

@@ -5,6 +5,10 @@ export interface PictureSigns {
   /** A letter on each picture that leaves it out, in place of the drawn cross. */
   readonly leaveOut?: string;
 }
+/**
+ * For a receiver that takes only pictures. A picture that the browser can read is drawn anew within
+ * the limits. Another one goes as it is, with all that the camera wrote into it, such as the place.
+ */
 export interface PictureLimits {
   readonly most: number;
   readonly mostBytes: number;
@@ -13,6 +17,6 @@ export interface PictureLimits {
 }
 /** Files stay as they are. A photo also keeps what the camera wrote into it, such as the place. */
 export interface FileLimits {
-  readonly most: number;
-  readonly mostBytes: number;
+  readonly most?: number;
+  readonly mostBytes?: number;
 }

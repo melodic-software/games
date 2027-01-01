@@ -3,7 +3,7 @@
   "pictures.addHow": "Add pictures: choose them, paste them, or drop them here",
   "pictures.open": "Open {$name}",
   "pictures.leaveOut": "Leave this picture out",
-  "pictures.kinds": "Only PNG, JPEG and WebP pictures can go with it.",
+  "pictures.kinds": "Only pictures can go with it.",
   "pictures.most": "At most {$most} pictures fit here.",
   "pictures.alone": "Look at the picture.",
 

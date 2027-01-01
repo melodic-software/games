@@ -1,8 +1,8 @@
 import type { PictureLimits } from "./limits.ts";
 
-export const chosenKinds: readonly string[] = ["image/png", "image/jpeg", "image/webp"];
 const sentKind = "image/webp";
-const mostBytesToRead = 30_000_000;
+const drawing = "image/svg+xml";
+const usualSide = 512;
 const tries = [
   { share: 1, quality: 0.85 },
   { share: 1, quality: 0.6 },
@@ -33,17 +33,34 @@ export async function drawSmall(
   return undefined;
 }
 
-/** Nothing, when the file is no picture that can be sent. */
-export async function pictureFrom(file: Blob, limits: PictureLimits): Promise<Blob | undefined> {
-  if (!chosenKinds.includes(file.type) || file.size > mostBytesToRead) {
-    return undefined;
+/** Fails when this browser cannot read the picture. */
+export const decodePicture = (picture: Blob): Promise<ImageBitmap> =>
+  picture.type === drawing ? decodeDrawing(picture) : createImageBitmap(picture);
+
+async function decodeDrawing(picture: Blob): Promise<ImageBitmap> {
+  const address = URL.createObjectURL(picture);
+  const image = new Image();
+  try {
+    image.src = address;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth || usualSide;
+    canvas.height = image.naturalHeight || usualSide;
+    canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return await createImageBitmap(canvas);
+  } finally {
+    URL.revokeObjectURL(address);
   }
+}
+
+/** The file as it is, when this browser cannot read it. */
+export async function pictureFrom(file: File, limits: PictureLimits): Promise<Blob> {
   let picture: ImageBitmap | undefined;
   try {
-    picture = await createImageBitmap(file);
-    return await drawSmall(picture, limits);
+    picture = await decodePicture(file);
+    return (await drawSmall(picture, limits)) ?? file;
   } catch {
-    return undefined;
+    return file;
   } finally {
     picture?.close();
   }
