@@ -2,17 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setTimeout } from "node:timers/promises";
 
-import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
-import type { Frame, Locator, Page } from "playwright-core";
+import { whyNoChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
+import type { CDPSession, Frame, Locator, Page } from "playwright-core";
 
 import { openLoop } from "./fixtures/loop.ts";
 import { personAt } from "./fixtures/person.ts";
 import type { Point } from "./fixtures/places.ts";
 
-const inBrowser = {
-  skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
-  timeout: 30_000,
-};
+const inBrowser = { skip: whyNoChromium(), timeout: 30_000 };
 const gap = 40;
 
 async function middleOf(thing: Locator): Promise<Point> {
@@ -244,8 +241,46 @@ test("the tool also works above an open dialog, and stays when it closes", inBro
   await person.sees("Sent");
 });
 
+async function callsInWorldOfTool(
+  driver: CDPSession,
+): Promise<() => Promise<{ count: number; seconds: number }>> {
+  const worlds: number[] = [];
+  driver.on("Runtime.executionContextCreated", ({ context: { name, id } }) => {
+    if (name === "screen-feedback") {
+      worlds.push(id);
+    }
+  });
+  await driver.send("Runtime.enable");
+  const [contextId = assert.fail("The tool has no world of its own.")] = worlds;
+  const count = (): void => {
+    Reflect.set(globalThis, "calls", 0);
+    for (const name of ["setTimeout", "setInterval", "requestAnimationFrame"] as const) {
+      const usual = globalThis[name] as (
+        act: (...given: unknown[]) => void,
+        wait?: number,
+      ) => number;
+      Reflect.set(globalThis, name, (act: (...given: unknown[]) => void, wait?: number) =>
+        usual((...given) => {
+          Reflect.set(globalThis, "calls", Reflect.get(globalThis, "calls") + 1);
+          act(...given);
+        }, wait),
+      );
+    }
+  };
+  await driver.send("Runtime.evaluate", { expression: `(${count})()`, contextId });
+  return async () => {
+    const expression = "({ count: globalThis.calls, seconds: performance.now() / 1000 })";
+    const { result } = await driver.send("Runtime.evaluate", {
+      expression,
+      contextId,
+      returnByValue: true,
+    });
+    return result.value;
+  };
+}
+
 test(
-  "on a page that stands still nothing is drawn, and hardly anything runs",
+  "on a page that stands still nothing is drawn, and only the connection is checked",
   inBrowser,
   async () => {
     await using cleanUp = new AsyncDisposableStack();
@@ -261,17 +296,20 @@ test(
     await run(["listen", "--timeout", "1"]);
     const driver = await page.context().newCDPSession(page);
     await driver.send("Performance.enable");
-    const spent = async (): Promise<{ drawn: number; seconds: number }> => {
+    const drawn = async (): Promise<number> => {
       const { metrics } = await driver.send("Performance.getMetrics");
       const of = (name: string): number => metrics.find((one) => one.name === name)?.value ?? 0;
-      return { drawn: of("LayoutCount") + of("RecalcStyleCount"), seconds: of("ScriptDuration") };
+      return of("LayoutCount") + of("RecalcStyleCount");
     };
+    const calls = await callsInWorldOfTool(driver);
     await setTimeout(1000);
-    const before = await spent();
-    await setTimeout(4000);
-    const after = await spent();
-    assert.equal(after.drawn, before.drawn);
-    assert.ok(after.seconds - before.seconds < 0.02, `${after.seconds - before.seconds} s`);
+    const [drawnBefore, before] = [await drawn(), await calls()];
+    await setTimeout(3000);
+    const [drawnAfter, after] = [await drawn(), await calls()];
+    assert.equal(drawnAfter, drawnBefore);
+    const mostChecks = Math.ceil(after.seconds - before.seconds);
+    const ran = after.count - before.count;
+    assert.ok(ran > 0 && ran <= mostChecks, `${ran} ran, not 1 to ${mostChecks}`);
   },
 );
 

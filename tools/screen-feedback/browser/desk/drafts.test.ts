@@ -4,7 +4,7 @@ import { setImmediate } from "node:timers/promises";
 
 import * as fc from "fast-check";
 
-import { filesOf, snapshotsOf } from "../../core/files.ts";
+import { filesOf, type NoScreenshot, snapshotsOf } from "../../core/files.ts";
 import { comment, id, snapshot, target } from "../../core/fixtures/conversation.ts";
 import { openWithOneTab, windowIn } from "../../core/fixtures/window.ts";
 import type { Comment, Reply, Snapshot } from "../../core/generated/feedback-log.ts";
@@ -22,6 +22,7 @@ const draftsOver = (
   session: Pick<DocumentSession, "keep" | "keepFile" | "send"> & Partial<DocumentSession>,
   kept: (id: string) => Comment | Reply | undefined = () => undefined,
   pictures = noPictures,
+  isDisconnected = () => false,
 ) =>
   openDrafts({
     session: {
@@ -32,7 +33,7 @@ const draftsOver = (
     pictures,
     kept,
     sent: () => undefined,
-    isDisconnected: () => false,
+    isDisconnected,
     explain: String,
     changed: () => undefined,
   });
@@ -176,6 +177,79 @@ function storeOf() {
   return { stored, sent, session, kept: (one: string) => stored.get(one) };
 }
 
+const isShown = ({ now }: ReturnType<typeof draftsOver>, words: string): void => {
+  const { item = comment(1, "") } = now() ?? {};
+  assert.equal(textOf(item), words);
+};
+
+test("older words are not sent when the newer ones cannot be stored", async () => {
+  const { stored, sent, session, kept } = storeOf();
+  let isFull = false;
+  const keep: typeof session.keep = (edit) =>
+    isFull ? Promise.reject(new Error("The store is full.")) : session.keep(edit);
+  const drafts = draftsOver({ ...session, keep }, kept);
+  drafts.begin({ item: comment(1, "") });
+  drafts.write("Wide");
+  await settled();
+  isFull = true;
+  drafts.write("Wider");
+  await drafts.send();
+  await settled();
+  assert.deepEqual([[...stored.values()].map(textOf), sent], [["Wide"], []]);
+  isShown(drafts, "Wider");
+});
+
+test("older words are not sent either when the tool renews itself meanwhile", async () => {
+  const { stored, sent, session, kept } = storeOf();
+  const refuses = Promise.withResolvers<void>();
+  const old = draftsOver({ ...session, keep: () => refuses.promise }, kept);
+  stored.set(id(1), comment(1, "Wide"));
+  old.begin({ item: comment(1, "Wide") });
+  old.write("Wider");
+  const sending = old.send();
+  await settled();
+  const left = old.leftBehind();
+  assert.deepEqual(left.toSend, [id(1)]);
+  const isFull = new Error("The store is full.");
+  refuses.reject(isFull);
+  await sending;
+  const next = draftsOver({ ...session, keep: () => Promise.reject(isFull) }, kept);
+  next.adopt(left);
+  await settled();
+  assert.deepEqual(
+    sent.flatMap((item) => item ?? []),
+    [],
+  );
+  isShown(next, "Wider");
+});
+
+for (const way of ["send", "close"] as const) {
+  test(`without a connection "${way}" leaves the words where they are, and sends nothing later`, async () => {
+    const { sent, session, kept } = storeOf();
+    const connection = Promise.withResolvers<void>();
+    let isLost = true;
+    const keep: typeof session.keep = async (edit) => {
+      await connection.promise;
+      await session.keep(edit);
+    };
+    const drafts = draftsOver({ ...session, keep }, kept, noPictures, () => isLost);
+    drafts.begin({ item: comment(1, "") });
+    drafts.write("Wider");
+    let answer: unknown = "none yet";
+    void drafts[way]().then((given) => {
+      answer = given;
+    });
+    await settled();
+    assert.equal(answer, way === "send" ? undefined : false);
+    isShown(drafts, "Wider");
+    isLost = false;
+    connection.resolve();
+    await settled();
+    assert.deepEqual(sent, []);
+    isShown(drafts, "Wider");
+  });
+}
+
 for (const next of ["is sent", "gives way to another"]) {
   test(`a picture belongs to the comment it was taken for, also when that one ${next}`, async () => {
     const { stored, sent, session, kept } = storeOf();
@@ -233,6 +307,30 @@ test("a page that goes before its picture is stored leaves the reason", async ()
   await settled();
   assert.deepEqual([state()?.["sf:noScreenshot"], state()?.["sf:unmarked"]], [undefined, id(4)]);
 });
+
+const reasonsOfCamera: Readonly<Record<Exclude<NoScreenshot, "failed" | "unfinished">, true>> = {
+  private: true,
+  "late-waiting": true,
+  "late-finding": true,
+  "late-hiding": true,
+  "late-capturing": true,
+  "late-showing": true,
+};
+for (const why of Object.keys(reasonsOfCamera)) {
+  test(`a screenshot that is missing because of "${why}" says so`, async () => {
+    const { stored, session, kept } = storeOf();
+    const arrives = Promise.withResolvers<Blob>();
+    draftsOver(session, kept).adopt({
+      unsaved: [{ item: withPicture("One") }],
+      unstored: new Map([[id(4), { name: "page.png", content: arrives.promise }]]),
+    });
+    await settled();
+    arrives.reject(new Refused("no-picture", why));
+    await settled();
+    const [told] = snapshotsOf(stored.get(id(1)) ?? comment(1, ""));
+    assert.equal(told?.["sf:noScreenshot"], why);
+  });
+}
 
 test("a tool that has handed over its comments saves nothing more, and two windows keep both", async () => {
   const storage = memoryStorage();

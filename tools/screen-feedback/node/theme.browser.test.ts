@@ -4,7 +4,7 @@ import { dirname } from "node:path";
 import { test } from "node:test";
 import { setTimeout } from "node:timers/promises";
 
-import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
+import { whyNoChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 import type { Page } from "playwright-core";
 
 import type { FeedbackSettings } from "../core/generated/feedback-settings.ts";
@@ -13,10 +13,7 @@ import { openLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
-const inBrowser = {
-  skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
-  timeout: 30_000,
-};
+const inBrowser = { skip: whyNoChromium(), timeout: 30_000 };
 
 interface Worn {
   readonly scheme: string;

@@ -127,21 +127,18 @@ interface PageFor {
   readonly isOpen: boolean;
   readonly canLookIn: boolean;
 }
-const mayQuotePage = ["batches", "comments", "comment", "unfinished"] as const;
-function withNoteAboutTexts(answer: Response["answer"]): Response["answer"] {
-  const isQuoting = mayQuotePage.some((name) =>
-    [answer[name]].flat().some((one) => typeof one === "object"),
+const isFromOutside = (told: unknown): boolean => typeof told === "object" && told !== null;
+function done(answer: Response["answer"], ...next: readonly string[]): Response {
+  const { note, ...told } = answer;
+  const notes = [note, Object.values(told).flat().some(isFromOutside) && hints.texts].filter(
+    Boolean,
   );
-  const note = typeof answer.note === "string" ? answer.note : "";
-  return isQuoting && !note.includes(hints.texts)
-    ? { ...answer, note: `${note} ${hints.texts}`.trim() }
-    : answer;
+  return {
+    exitCode: exitCodes.done,
+    answer: { ...told, ...(notes.length > 0 && { note: notes.join(" ") }) },
+    ...(next.length > 0 && { next }),
+  };
 }
-const done = (answer: Response["answer"], ...next: readonly string[]): Response => ({
-  exitCode: exitCodes.done,
-  answer: withNoteAboutTexts(answer),
-  ...(next.length > 0 && { next }),
-});
 const whyEnded = {
   noPage: "No page was open any more.",
   closed: "The session was closed.",
@@ -199,13 +196,8 @@ function handlerOf({ agent, settings, window, ordinary, ended, pathOf }: Parts):
       return done({ waiting: true, unfinished, ...toolNow() }, ...nextOf(tell));
     }
     const batches = tell.batches(heard.batches);
-    return {
-      ...done(
-        { batches, unfinished: tell.unfinished(), note: hints.texts, ...toolNow() },
-        "ack",
-        heard.batches[0].id,
-      ),
-    };
+    const unfinished = tell.unfinished();
+    return done({ batches, unfinished, ...toolNow() }, "ack", heard.batches[0].id);
   }
 
   async function acknowledge(batch: string): Promise<Response> {
@@ -333,14 +325,12 @@ function handlerOf({ agent, settings, window, ordinary, ended, pathOf }: Parts):
         unsentCount,
         isEditorOpen,
         comments: tell.comments(),
-        note: page === undefined ? `${hints.noPage} ${hints.texts}` : hints.texts,
+        ...(page === undefined && { note: hints.noPage }),
         ...toolNow(),
       });
     }
     const comment = tell.comment(key);
-    return comment
-      ? done({ comment, note: hints.texts })
-      : refusal(`No comment ${key} was sent.`, ["comments"]);
+    return comment ? done({ comment }) : refusal(`No comment ${key} was sent.`, ["comments"]);
   }
 
   async function reload(): Promise<Response> {
