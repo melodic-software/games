@@ -302,9 +302,10 @@ kbd {
 .menu {
   position: fixed;
   z-index: 40;
-  min-width: calc(16 * var(--u));
-  max-height: 60vh;
+  min-width: min(calc(16 * var(--u)), 100% - 16px);
+  max-width: calc(100% - 16px);
   overflow: auto;
+  overscroll-behavior: contain;
   padding: var(--space-near);
 }
 .menu-row {
@@ -317,6 +318,8 @@ kbd {
   padding: 0 var(--space);
   border-radius: var(--round);
   font-weight: 620;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 .menu-row:hover,
 .menu-row:focus-visible {
@@ -327,6 +330,7 @@ kbd {
   color: var(--on-cap-soft);
   font-size: var(--small);
   font-weight: 500;
+  overflow-wrap: break-word;
 }
 
 .key-help {
