@@ -111,8 +111,11 @@ async function pictureThatCame(service: SmallService, profile: BrowserContext) {
   const browser = profile.browser() ?? assert.fail("The browser is gone.");
   return seePicture(browser, Buffer.from(bytesBase64, "base64"));
 }
-const shareSeen = (person: Person, selectors: readonly string[]): Promise<Record<string, number>> =>
-  person.look(async (root, wanted) => {
+async function shareSeen(
+  person: Person,
+  selectors: readonly string[],
+): Promise<Record<string, number>> {
+  return await person.look(async (root, wanted) => {
     const shares = wanted.map(
       (selector) =>
         new Promise<[string, number]>((done) => {
@@ -125,6 +128,7 @@ const shareSeen = (person: Person, selectors: readonly string[]): Promise<Record
     );
     return Object.fromEntries(await Promise.all(shares));
   }, selectors);
+}
 const partsUnderTheTool = groupsOfParts
   .flatMap(({ places }) => places.map(({ name }) => name))
   .filter((name) => name !== "dialogInRoot");
