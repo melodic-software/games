@@ -190,14 +190,17 @@ for (const [where, size, length] of [
         { refusal: long, all: length },
       );
       await person.press("Lists of the page");
-      const answerInView = (): Promise<string | undefined> =>
-        person.look((root) => {
+      const answerInView = (key: string): Promise<string | undefined> =>
+        person.look((root, pressed) => {
           const answer = root.querySelector<HTMLElement>(".page-lists + .told");
           const list = root.querySelector(".foldable")?.getBoundingClientRect() ?? new DOMRect();
           const { top, bottom, height } = answer?.getBoundingClientRect() ?? new DOMRect();
           const isWhole = height > 0 && top >= list.top && bottom <= list.bottom;
-          return isWhole && bottom <= innerHeight ? answer?.textContent : undefined;
-        });
+          const keys = [...root.querySelectorAll("button")];
+          const ofKey = keys.find((one) => one.ariaLabel === pressed)?.getBoundingClientRect();
+          const isBesideKey = ofKey && (bottom <= ofKey.top || top >= ofKey.bottom);
+          return isWhole && isBesideKey && bottom <= innerHeight ? answer?.textContent : undefined;
+        }, key);
       const placeOf = (name: string): Promise<{ x: number; y: number }> =>
         person.look((root, wanted) => {
           const key = [...root.querySelectorAll("button")].find((one) => one.ariaLabel === wanted);
@@ -217,7 +220,7 @@ for (const [where, size, length] of [
           await page.mouse.up();
           await person.sees(answer);
           assert.deepEqual(await placeOf(name), before, name);
-          await valueAtLast(answerInView, answer);
+          await valueAtLast(() => answerInView(name), answer);
           assert.equal(await person.focused(), name);
         }
       }
