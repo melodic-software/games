@@ -4,7 +4,7 @@ import { setImmediate } from "node:timers/promises";
 
 import * as fc from "fast-check";
 
-import { filesOf, snapshotsOf } from "../../core/files.ts";
+import { filesOf, type NoScreenshot, snapshotsOf } from "../../core/files.ts";
 import { comment, id, snapshot, target } from "../../core/fixtures/conversation.ts";
 import { openWithOneTab, windowIn } from "../../core/fixtures/window.ts";
 import type { Comment, Reply, Snapshot } from "../../core/generated/feedback-log.ts";
@@ -307,6 +307,30 @@ test("a page that goes before its picture is stored leaves the reason", async ()
   await settled();
   assert.deepEqual([state()?.["sf:noScreenshot"], state()?.["sf:unmarked"]], [undefined, id(4)]);
 });
+
+const reasonsOfCamera: Readonly<Record<Exclude<NoScreenshot, "failed" | "unfinished">, true>> = {
+  private: true,
+  "late-waiting": true,
+  "late-finding": true,
+  "late-hiding": true,
+  "late-capturing": true,
+  "late-showing": true,
+};
+for (const why of Object.keys(reasonsOfCamera)) {
+  test(`a screenshot that is missing because of "${why}" says so`, async () => {
+    const { stored, session, kept } = storeOf();
+    const arrives = Promise.withResolvers<Blob>();
+    draftsOver(session, kept).adopt({
+      unsaved: [{ item: withPicture("One") }],
+      unstored: new Map([[id(4), { name: "page.png", content: arrives.promise }]]),
+    });
+    await settled();
+    arrives.reject(new Refused("no-picture", why));
+    await settled();
+    const [told] = snapshotsOf(stored.get(id(1)) ?? comment(1, ""));
+    assert.equal(told?.["sf:noScreenshot"], why);
+  });
+}
 
 test("a tool that has handed over its comments saves nothing more, and two windows keep both", async () => {
   const storage = memoryStorage();
