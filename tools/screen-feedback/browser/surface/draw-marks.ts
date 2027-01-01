@@ -248,13 +248,17 @@ export function markLayer({
       place();
     },
     placeAgain: place,
-    async goTo(id: string): Promise<void> {
+    async goTo(id: string, withoutFlash = false): Promise<void> {
       const one = drawn.find(({ mark }) => mark.target.id === id);
       const found = one && finder.place(one.mark.target);
       if (!one || !found) {
         return;
       }
       await goTo(found);
+      if (withoutFlash) {
+        placeAnew();
+        return;
+      }
       wanted = id;
       placeAnew();
       const { finished } = one.drawing.node.animate({ opacity: [1, 0.2, 1, 0.2, 1] }, flash);

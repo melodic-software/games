@@ -1,19 +1,14 @@
-import { stripVTControlCharacters } from "node:util";
-
 import type { Refused } from "../../core/refused.ts";
-import { withoutSecrets } from "../../core/url.ts";
 import type { Request } from "../requests.ts";
-import { exitCodes, type Response, refusal } from "../responses.ts";
+import { exitCodes, type Failed, type Response, reasonOf, refusal } from "../responses.ts";
 import { hints } from "./hints.ts";
 
-export type Failed = Error & { readonly exitCode?: number };
-
 export function whyNotOpen(
-  { message, exitCode }: Failed,
+  error: Failed,
   { url, attach }: Extract<Request, { word: "open" }>,
 ): Response {
-  const [reason = ""] = stripVTControlCharacters(message).split("\n");
-  const said = `The page is not open: ${reason.replaceAll(url, withoutSecrets(url))}`;
+  const { exitCode } = error;
+  const said = `The page is not open: ${reasonOf(error, url)}`;
   const canAttach = exitCode === exitCodes.missingHere && !attach;
   return refusal(canAttach ? `${said} ${hints.inOpenBrowser}` : said, undefined, exitCode);
 }

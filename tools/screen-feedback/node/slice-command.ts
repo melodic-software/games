@@ -21,6 +21,9 @@ export interface SliceCommand<Asked extends { readonly word: string }> {
   readonly word: Asked["word"];
   readonly most: number;
   readonly help: string;
-  parse(given: readonly string[], options: { readonly page?: string }): Asked | Promise<Asked>;
+  parse(
+    given: readonly string[],
+    options: { readonly page?: string; readonly picture?: string },
+  ): Asked | Promise<Asked>;
   run(asked: Asked, session: SessionForCommand): Promise<Response>;
 }

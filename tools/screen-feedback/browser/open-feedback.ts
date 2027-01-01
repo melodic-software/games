@@ -318,8 +318,8 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   async function passMoved(all: readonly MovedMark[]): Promise<void> {
     await Promise.all(all.map((one) => session.passMoved({ ...one, viewportWidth: innerWidth })));
   }
-  function goTo(target: string): void {
-    void marks.goTo(target);
+  function goTo({ target, withoutFlash }: Extract<Push, { type: "go-to" }>): void {
+    void marks.goTo(target, withoutFlash);
     const targets = [...(view?.comments.values() ?? [])].flatMap(({ comment }) => comment.target);
     const followed = marksOfCallouts().map((one) => one.target);
     const marked = [...targets, ...followed].find(({ id }) => id === target);
@@ -359,7 +359,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
         marks.tellMovedAgain();
         return;
       case "go-to":
-        goTo(push.target);
+        goTo(push);
         return;
       case "open-comment":
         desk?.openThread(push.comment);

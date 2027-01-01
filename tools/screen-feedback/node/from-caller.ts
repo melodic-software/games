@@ -19,6 +19,17 @@ export function urlOf(given: string): string {
   throw new WrongRequest(`"${given}" is no file, and no URL such as http://localhost:5173.`);
 }
 
+export const isKey = (given: unknown): given is string =>
+  typeof given === "string" && /^c[1-9]\d*$/.test(given);
+export function keyOf(given: unknown): string {
+  if (!isKey(given)) {
+    throw new WrongRequest(
+      `A comment is called by its key, such as c1, not "${String(given)}". It is "comment" in the answers of listen and comments.`,
+    );
+  }
+  return given;
+}
+
 export function required(value: string | undefined, message: string): string {
   if (!value) {
     throw new WrongRequest(message);
