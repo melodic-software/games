@@ -9,7 +9,7 @@ import { openLoop } from "./fixtures/loop.ts";
 import { type Kind, kinds, newProfile, whyNot } from "./fixtures/ordinary-browsers.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { serveWithTool } from "./fixtures/served-site.ts";
-import { lastValue } from "./fixtures/value-at-last.ts";
+import { lastValue, valueAtLast } from "./fixtures/value-at-last.ts";
 import { pointAt } from "./fixtures/work-on-page.ts";
 
 const dropRedPicture = (person: Person): Promise<unknown> =>
@@ -38,10 +38,10 @@ async function colorAfterReload(page: Page): Promise<number[]> {
   await pointAt(page, person, "#save");
   await person.write("Like this");
   await dropRedPicture(person);
-  await person.sees("red.png");
+  await valueAtLast(() => colorOfSmallPicture(person), red);
   await person.seesNoLonger("Saving file");
   await page.reload();
-  await person.sees("red.png");
+  await toolStands(page);
   return lastValue(() => colorOfSmallPicture(person), red);
 }
 
