@@ -4,7 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after } from "node:test";
 
-import { testOpeningThePage } from "@melodic-software/local-web-server/opening-cases.ts";
+import {
+  reachableIn,
+  testOpeningThePage,
+} from "@melodic-software/local-web-server/opening-cases.ts";
 
 import { coloredRound } from "../../node/fixtures/colored-rounds.ts";
 import { askForPicks } from "../../node/review/ask-for-picks.ts";
@@ -23,14 +26,14 @@ testOpeningThePage({
       ...(openPage !== undefined && { openPage }),
     });
     const finish = async (): Promise<void> => {
-      const address = /http:\S+/.exec(said[0] ?? "")?.[0] ?? "";
+      const address = reachableIn(said);
       const round = await fetch(new URL("rounds", address));
       const { rounds } = (await round.json()) as { rounds: { pictures: { mark: string }[] }[] };
       const pictures = rounds[0]?.pictures.map(({ mark }, index) => ({
         ...{ mark, note: "" },
         verdict: index === 0 ? "best" : "no",
       }));
-      const headers = { "content-type": "application/json", origin: new URL(address).origin };
+      const headers = { "content-type": "application/json", origin: address.origin };
       for (const [path, body] of [
         [`picks/${pair.name}`, { pictures, remark: "" }],
         ["finish", {}],

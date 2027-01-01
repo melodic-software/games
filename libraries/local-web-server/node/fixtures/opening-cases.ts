@@ -91,6 +91,14 @@ async function until(isSo: () => boolean, isMocked = false): Promise<void> {
 
 const addressIn = (said: readonly string[]): string | undefined =>
   /http:\/\/[\w.:-]+\//.exec(said.join("\n"))?.[0];
+
+/** The page as a program reaches it: not every program finds a name below .localhost. */
+export function reachableIn(said: readonly string[]): URL {
+  const address = new URL(addressIn(said) ?? "");
+  address.hostname = "127.0.0.1";
+  return address;
+}
+
 const isToldByHand = (said: readonly string[]): boolean =>
   said.some((line) => line.includes(words.openByHand));
 

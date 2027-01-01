@@ -4,7 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after } from "node:test";
 
-import { testOpeningThePage } from "@melodic-software/local-web-server/opening-cases.ts";
+import {
+  reachableIn,
+  testOpeningThePage,
+} from "@melodic-software/local-web-server/opening-cases.ts";
 
 import { coloredRound } from "../../node/fixtures/colored-rounds.ts";
 import { run } from "./rank-pictures.ts";
@@ -23,8 +26,8 @@ testOpeningThePage({
       ...(openPage !== undefined && { openPage }),
     });
     const finish = async (): Promise<void> => {
-      const address = /http:\S+/.exec(said[0] ?? "")?.[0] ?? "";
-      const headers = { "content-type": "application/json", origin: new URL(address).origin };
+      const address = reachableIn(said);
+      const headers = { "content-type": "application/json", origin: address.origin };
       const sent = { method: "POST", headers, body: "{}" };
       assert.equal((await fetch(new URL("finish", address), sent)).status, 200);
       await ending;
