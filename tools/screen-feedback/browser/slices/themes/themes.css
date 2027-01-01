@@ -71,6 +71,7 @@
 .theme-key[aria-pressed="true"] {
   background: var(--slot);
   box-shadow: 0 0 0 2px var(--focus);
+  font-weight: 700;
 }
 @media (hover: hover) {
   .theme-key:hover {
@@ -79,7 +80,6 @@
 }
 .theme-name {
   min-height: var(--name-row);
-  font-weight: 640;
   padding-right: calc(var(--target) + var(--space-near));
   align-content: center;
   overflow-wrap: anywhere;
@@ -124,8 +124,8 @@
   box-shadow: inset 0 0 0 1px var(--sheet-edge);
   color: var(--on-sheet);
 }
-.theme-sample-line .cap:first-child {
-  margin-left: auto;
+.theme-sample .cap {
+  flex: 1;
 }
 .themes-keys,
 .themes-told,
