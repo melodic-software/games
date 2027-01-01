@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/melodic-software/tools/main/tools/claude-statusline/schemas/usage.schema.json",
+  "title": "Claude Code usage limits",
+  "description": "What the status line writes to <state directory>/instances/<key>/rate-limits.json. List instances/* and choose the document by config_directory: the key is private. The state directory is described under stateDirectory in config.schema.json.",
+  "type": "object",
+  "required": ["schema_version", "config_directory", "captured_at", "rate_limits"],
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "description": "Ignore a document with another version."
+    },
+    "config_directory": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Absolute path of the Claude Code configuration directory that the figures belong to."
+    },
+    "captured_at": {
+      "type": "string",
+      "description": "RFC 3339 time at which a session last reported new figures. Unchanged figures do not renew it."
+    },
+    "session_id": {
+      "type": "string"
+    },
+    "account": {
+      "type": "object",
+      "required": ["email"],
+      "properties": {
+        "email": {
+          "type": "string"
+        }
+      },
+      "description": "Absent when the account is unknown or identity is disabled in the settings."
+    },
+    "rate_limits": {
+      "type": "object",
+      "properties": {
+        "five_hour": {
+          "$ref": "#/$defs/window"
+        },
+        "seven_day": {
+          "$ref": "#/$defs/window"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "window": {
+      "type": "object",
+      "required": ["used_percentage"],
+      "properties": {
+        "used_percentage": {
+          "type": "number",
+          "minimum": 0
+        },
+        "resets_at": {
+          "type": "string",
+          "description": "RFC 3339 time. Absent when it is unknown."
+        }
+      }
+    }
+  }
+}

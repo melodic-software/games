@@ -1,0 +1,20 @@
+{
+  "name": "@melodic-software/headless-agent",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    "./harness-catalog.ts": "./core/harness-catalog.ts",
+    "./config-merge.ts": "./core/config-merge.ts",
+    "./stream-parser.ts": "./core/stream-parser.ts",
+    "./preflight.ts": "./node/preflight.ts"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=4"
+  },
+  "dependencies": {
+    "@melodic-software/command-runtime": "*",
+    "@melodic-software/process-group": "*"
+  }
+}

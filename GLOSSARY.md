@@ -32,6 +32,10 @@ An AI coding tool or MCP host client that launches registered MCP servers and me
 
 How something appears or sounds, as chosen among design options. In image comparison, the point and zoom that every picture is seen at.
 
+### Preflight
+
+A runtime startup check that verifies required external binaries and capabilities before a command runs, failing fast when required tools are missing or degrading gracefully when optional capabilities are unavailable. Distinct from [gh-preflight](https://github.com/melodic-software/gh-preflight), the local pre-PR repository check CLI.
+
 ### Round
 
 A set of options or briefs evaluated together: design questions answered beside a running game, or generated images ranked and picked from one brief.

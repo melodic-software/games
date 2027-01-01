@@ -68,7 +68,6 @@ function bindingNames(pattern: Node | undefined): string[] {
   }
 }
 
-// Why: a closure can mention a binding before its declaration, so references resolve after walking.
 class Bindings {
   readonly #names = new Map<Node, Set<string>>();
 

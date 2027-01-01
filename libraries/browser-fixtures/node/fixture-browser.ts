@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after } from "node:test";
 
+import { drawInSoftware } from "@melodic-software/browser-launcher/browsers/local-chromium.ts";
 import { pretendPointerLock } from "@melodic-software/browser-launcher/fake-pointer-lock.ts";
 import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 import { type Browser, chromium, type Page } from "playwright-core";
@@ -64,12 +65,15 @@ export async function onScreen(folder: string) {
     { width, height, page = "examples/" }: Given,
   ): Promise<Page> {
     if (!browser) {
-      browser = chromium.launch({ channel: "chromium", executablePath: newestChromium ?? "" });
+      browser = chromium.launch({
+        channel: "chromium",
+        executablePath: newestChromium ?? "",
+        args: [drawInSoftware],
+      });
       untilTheEnd.defer(async () => (await browser)?.close());
     }
     const viewport = { width, height };
     const tab = await (await browser).newPage({ viewport, reducedMotion: "reduce" });
-    // Why: concurrent tests share a browser, so page errors must fail only the test that opened the tab.
     const errors: Error[] = [];
     tab.on("pageerror", (error) => errors.push(error));
     test.after(async () => {

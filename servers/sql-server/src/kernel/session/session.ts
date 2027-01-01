@@ -85,13 +85,7 @@ export function createSession(
 ): Session {
   const settings = buildSettings(binding, role, maxConnections, idleTimeoutMs);
   const emit = (fields: PoolLogFields): void => log(formatEvent(fields));
-  const pools =
-    registry ??
-    createPoolRegistry({
-      driver: driver as DriverPort,
-      clock,
-      log: emit,
-    });
+  const pools = registry ?? createPoolRegistry({ driver: driver as DriverPort, clock, log: emit });
   const environment = binding.environment;
   const auth = binding.auth;
   const impersonate =

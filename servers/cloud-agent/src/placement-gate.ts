@@ -44,7 +44,6 @@ const ACTION_PHRASE: Readonly<Record<GatedAction, string>> = Object.freeze({
 interface RunTarget {
   readonly repository: string;
   readonly usesContextRepositories: boolean;
-  readonly runTests?: boolean | undefined;
 }
 
 interface PlacementVerdict {
@@ -454,16 +453,9 @@ export function createPlacementGate(options: {
       };
     },
 
-    async authorizeBoundedRun(kind, { repository, usesContextRepositories, runTests }) {
+    async authorizeBoundedRun(kind, { repository, usesContextRepositories }) {
       const settings = config[kind];
       if (settings === undefined) {
-        throw createDenial(kind, repository, [NOT_ENABLED_REFUSAL]);
-      }
-      if (
-        kind === "readonlyRun" &&
-        runTests &&
-        !("verifyMode" in settings && settings.verifyMode !== undefined)
-      ) {
         throw createDenial(kind, repository, [NOT_ENABLED_REFUSAL]);
       }
       const readings = startReading(repository);

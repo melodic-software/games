@@ -1,0 +1,15 @@
+{
+  "$schema": "../repository-checks/schemas/module.schema.json",
+  "summary": "Inspect failed GitHub Actions logs and check-run annotations",
+  "useWhen": [
+    "You need untruncated failed workflow job logs extracted safely from Actions ZIP archives",
+    "You need structured check-run annotations filtered by severity as JSON or JSONL",
+    "You want to verify GitHub CLI availability before inspecting failed checks"
+  ],
+  "start": ["node", "commands/failed-checks.ts"],
+  "pieces": {
+    "command": {
+      "test": ["node", "--test", "--test-concurrency=4"]
+    }
+  }
+}

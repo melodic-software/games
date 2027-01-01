@@ -68,9 +68,11 @@ Write opt-ins (these commands are refused without theirs):
 Commands:
   targets
   describe       --repo <o/r>
-  start-readonly --repo <o/r> --task <text> [--context-repo <o/r> ...] [--run-tests]
-                 [--branch <name>]
-  start-draft-pr --repo <o/r> --task <text> [--context-repo <o/r> ...]
+  start-readonly --repo <o/r> --task <text> [--context-repo <o/r> ...] [--branch <name>]
+                 The agent reads the default branch, or <name>. It gets a sandboxed
+                 shell when the config sets readonlyRun.verifyMode, and none otherwise.
+  start-draft-pr --repo <o/r> --task <text> [--context-repo <o/r> ...] [--branch <name>]
+                 The draft starts from <name> and targets it, instead of the default branch.
   dispatch       --repo <o/r> --workflow <file.yml> [--ref main] [--input k=v ...]
                  [--context-repo <o/r> ...] [--prefetch-url <https-url> ...]
   delegate       --repo <o/r> --title <text> [--body <text> | --body-file <path|->]
@@ -91,7 +93,6 @@ const BOOLEAN_FLAGS = new Set([
   "version",
   "no-issue-number-input",
   "confirm",
-  "run-tests",
   ALLOW_DISPATCH_OPTION,
   ALLOW_DELETE_OPTION,
 ]);
@@ -101,12 +102,18 @@ const START_FLAGS: ReadonlySet<string> = new Set([
   "repo",
   "task",
   "context-repo",
+  "branch",
 ]);
-const START_READONLY_FLAGS: ReadonlySet<string> = new Set([...START_FLAGS, "run-tests", "branch"]);
+const REMOVED_FLAG_MESSAGES: ReadonlyMap<string, string> = new Map([
+  [
+    "run-tests",
+    "--run-tests is no longer needed: every read-only run now uses readonlyRun.verifyMode when the config sets it. Remove the option.",
+  ],
+]);
 const ALLOWED_FLAGS_BY_COMMAND: Readonly<Record<string, ReadonlySet<string>>> = Object.freeze({
   targets: new Set(["config", "help", "version"]),
   describe: new Set(["config", "help", "repo"]),
-  "start-readonly": START_READONLY_FLAGS,
+  "start-readonly": START_FLAGS,
   "start-draft-pr": START_FLAGS,
   dispatch: new Set([
     "config",
@@ -176,6 +183,10 @@ function recordFlagValue(
 }
 
 function assertFlagAllowed(command: string, key: string): void {
+  const removed = REMOVED_FLAG_MESSAGES.get(key);
+  if (removed !== undefined) {
+    throw new CloudAgentError("USAGE", removed);
+  }
   const allowed = ALLOWED_FLAGS_BY_COMMAND[command];
   if (allowed !== undefined && !allowed.has(key)) {
     throw new CloudAgentError(
@@ -332,7 +343,6 @@ function startBoundedRun(service: CloudAgentService, kind: BoundedRunKind, flags
     repository: requireString(flags, "repo"),
     task: requireString(flags, "task"),
     contextRepos: flags.multis.get("context-repo"),
-    ...(kind === "readonlyRun" && flags.booleans.has("run-tests") ? { runTests: true } : {}),
     branch: flags.singles.get("branch"),
   });
 }
@@ -341,10 +351,7 @@ async function executeCommand(
   service: CloudAgentService,
   command: string,
   flags: ParsedFlags,
-  context: {
-    readonly io: CliIo;
-    readonly fs?: ConfigFsPort | undefined;
-  },
+  context: { readonly io: CliIo; readonly fs?: ConfigFsPort | undefined },
 ): Promise<unknown> {
   switch (command) {
     case "targets":
@@ -483,10 +490,7 @@ export async function runCli(
       fetchImpl: options.fetchImpl,
     });
 
-    const data = await executeCommand(service, command, flags, {
-      io,
-      fs: options.fs,
-    });
+    const data = await executeCommand(service, command, flags, { io, fs: options.fs });
     io.stdout(`${JSON.stringify(data, null, 2)}\n`);
     return 0;
   } catch (error) {

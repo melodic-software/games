@@ -22,9 +22,9 @@ export interface SkillRegistrableServer {
     name: string,
     uri: string,
     metadata: ResourceMetadata,
-    readCallback: (uri: URL) => Promise<{
-      contents: Array<{ uri: string; mimeType?: string; text: string }>;
-    }>,
+    readCallback: (
+      uri: URL,
+    ) => Promise<{ contents: Array<{ uri: string; mimeType?: string; text: string }> }>,
   ): unknown;
   readonly server: SkillRegistrableLowLevelServer;
 }

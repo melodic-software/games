@@ -1,5 +1,3 @@
-// Why: run by hand (test:windows), because it takes the graphics card of whoever works at that computer.
-
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
@@ -16,11 +14,11 @@ import { findWindows } from "@melodic-software/browser-launcher/windows-host.ts"
 import {
   address,
   newRepository,
+  patiently,
   scratch,
   stepsFrom,
   toolbox,
   tryPage,
-  waitUntil,
 } from "./fixtures/try-page.ts";
 
 /** Started by hand, because it opens browsers on Windows and takes the graphics card. */
@@ -110,17 +108,17 @@ test("a start that fails late leaves nothing behind", async () => {
   }
 });
 
-test("a capture that is killed outright while its page is busy takes its browser with it", async () => {
+test("a capture that is killed outright while its page is busy takes its browser with it", async (t) => {
   const words = ["--url", `${address}/broken.html`, "--folder", scratch, "--wait", "60000"];
   const child = spawn(
     process.execPath,
     [toolbox, "--root", newRepository(), "capture", ...words, "--browser", windowsChrome.name],
     { stdio: "ignore" },
   );
-  await waitUntil(() => findLeftovers(child.pid).length === 1);
+  await t.waitFor(() => assert.equal(findLeftovers(child.pid).length, 1), patiently);
   await pause(untilPageIsBusyMilliseconds);
   child.kill("SIGKILL");
-  await waitUntil(() => findLeftovers(child.pid).length === 0);
+  await t.waitFor(() => assert.deepEqual(findLeftovers(child.pid), []), patiently);
 });
 
 test("a short capture starts and ends inside a long one", async () => {

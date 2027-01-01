@@ -7,10 +7,7 @@ import {
 import type { ConfigHandle } from "../../kernel/session/config-generation-types.ts";
 
 interface ApplyConfigHandlerInput {
-  readonly args: {
-    readonly configText: string;
-    readonly expectedFingerprint: string;
-  };
+  readonly args: { readonly configText: string; readonly expectedFingerprint: string };
   readonly config: ConfigHandle;
   readonly inside?: FenceCheck | undefined;
 }

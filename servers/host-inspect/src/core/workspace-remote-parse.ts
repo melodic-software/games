@@ -86,7 +86,6 @@ function parseSummaryLine(
   );
 }
 
-// Invariant: rename lines contain a second TAB after the new path, so split once.
 function collectDirtyLine(line: string, dirtyLinesByRepo: Map<string, string[]>): void {
   const rest = line.slice(DIRTY_LINE_PREFIX.length);
   const tab = rest.indexOf("\t");

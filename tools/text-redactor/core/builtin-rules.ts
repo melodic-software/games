@@ -54,31 +54,15 @@ export const SECRET_RULES: readonly BuiltinRule[] = [
     category: "secret",
     regex: /\bsk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_-]{20,}\b/dg,
   },
-  {
-    id: "aws-access-key",
-    category: "secret",
-    regex: /\b(?:AKIA|ASIA|ABIA|ACCA)[A-Z0-9]{16}\b/dg,
-  },
-  {
-    id: "slack-token",
-    category: "secret",
-    regex: /\bxox[abposr]-[0-9A-Za-z-]{10,}\b/dg,
-  },
+  { id: "aws-access-key", category: "secret", regex: /\b(?:AKIA|ASIA|ABIA|ACCA)[A-Z0-9]{16}\b/dg },
+  { id: "slack-token", category: "secret", regex: /\bxox[abposr]-[0-9A-Za-z-]{10,}\b/dg },
   {
     id: "stripe-key",
     category: "secret",
     regex: /\b[sr]k_(?:test|live|prod)_[0-9A-Za-z]{10,}\b/dg,
   },
-  {
-    id: "google-api-key",
-    category: "secret",
-    regex: /\bAIza[0-9A-Za-z_-]{35}\b/dg,
-  },
-  {
-    id: "npm-token",
-    category: "secret",
-    regex: /\bnpm_[A-Za-z0-9]{36}\b/dg,
-  },
+  { id: "google-api-key", category: "secret", regex: /\bAIza[0-9A-Za-z_-]{35}\b/dg },
+  { id: "npm-token", category: "secret", regex: /\bnpm_[A-Za-z0-9]{36}\b/dg },
   {
     id: "jwt-token",
     category: "secret",
