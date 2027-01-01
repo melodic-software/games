@@ -19,6 +19,7 @@ const said = [
 ] as const;
 const folder = process.env.TRIAL_PICTURES ?? "/tmp/trial-pictures";
 const shoot = async (page: Page, name: string): Promise<void> => {
+  await page.mouse.move(2, 2);
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${folder}/${name}.png` });
 };

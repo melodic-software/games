@@ -65,3 +65,34 @@ jobs:
           name: pictures
           path: ${{ runner.temp }}/pictures
           retention-days: 3
+  find-first:
+    name: room ${{ matrix.ref }}
+    if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
+    runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [0689ce3e, 86fe6fb6, accf4d59, a9336b54]
+    steps:
+      - name: Check out the trial
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Take the state
+        env:
+          REF: ${{ matrix.ref }}
+        run: git switch --detach "$REF"
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+      - name: Install packages
+        run: npm ci --ignore-scripts
+      - name: Install the browser
+        run: npx playwright-core install --with-deps chromium
+      - name: Test
+        working-directory: tools/screen-feedback
+        run: node --test --test-name-pattern="makes room when the panel grows" node/theme.browser.test.ts
