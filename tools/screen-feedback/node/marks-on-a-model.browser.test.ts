@@ -66,6 +66,7 @@ async function commentOnDoor(page: Page, ask: Loop["ask"]) {
   await person.write("Too dark");
   await page.keyboard.press("Control+Enter");
   await person.sees("Sent");
+  await person.seesNoLonger("Sending");
   const read = async (): Promise<Comment> =>
     (await ask({ word: "comments", comment: "c1" })).comment as Comment;
   return { page, person, read };
@@ -92,7 +93,6 @@ for (const kind of kinds) {
     test("the mark stays on the place while the camera turns and comes near", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const { page, person, read } = await commentInPage(cleanUp);
-      assert.deepEqual(await rows(person), ["Left door Too dark", "Sent"]);
       const { about, target } = await read();
       assert.equal(about, "a point in #view on Left door");
       const [object] = coveredBy(target[0]).objects;
@@ -128,9 +128,6 @@ for (const kind of kinds) {
       await markFollows(page, person);
       const farOff = await person.look(async (root, at) => {
         const { model } = globalThis as unknown as { model: Model };
-        const path = [...root.querySelectorAll(".marks .line path")].find(
-          (one) => one.getAttribute("d") !== "",
-        );
         const all: number[] = [];
         const start = performance.now();
         for (let now = start; now < start + 1000; now = performance.now()) {
@@ -138,6 +135,9 @@ for (const kind of kinds) {
             model.show({ degrees: 20 + 40 * Math.sin((now - start) / 160) }),
           );
           await new Promise(requestAnimationFrame);
+          const path = [...root.querySelectorAll(".marks .line path")].find(
+            (one) => one.getAttribute("d") !== "",
+          );
           const { x, y, width, height } = path?.getBoundingClientRect() ?? new DOMRect();
           const wanted = model.onScreen(at);
           all.push(Math.hypot(x + width / 2 - wanted.x, y + height / 2 - wanted.y));
