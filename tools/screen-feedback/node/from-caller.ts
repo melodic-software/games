@@ -7,6 +7,8 @@ import { WrongRequest } from "../core/mistake.ts";
 import { callerFolder } from "./caller-folder.ts";
 import { isIdOfRequest } from "./request-id.ts";
 
+export const exampleUrl = "http://localhost:5173";
+
 export function urlOf(given: string): string {
   const file = resolve(callerFolder, given);
   if (existsSync(file)) {
@@ -16,7 +18,7 @@ export function urlOf(given: string): string {
   if (url && ["http:", "https:", "file:"].includes(url.protocol)) {
     return url.href;
   }
-  throw new WrongRequest(`"${given}" is no file, and no URL such as http://localhost:5173.`);
+  throw new WrongRequest(`"${given}" is no file, and no URL such as ${exampleUrl}.`);
 }
 
 export const isKey = (given: unknown): given is string =>
