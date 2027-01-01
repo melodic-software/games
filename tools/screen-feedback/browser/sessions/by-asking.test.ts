@@ -80,3 +80,52 @@ test("the older answer is held back also while the themes change", async () => {
   assert.equal(await changed, "Mine 2");
   assert.equal(heard, 1, "once the change is answered, its settings are shown");
 });
+
+test("what a person changes shows before the program answers", async () => {
+  const { calls, listen, tell } = sessionByAsking(() => new Promise(() => undefined));
+  const heard: unknown[] = [];
+  listen((push) => {
+    heard.push(
+      push.type === "settings"
+        ? [push.settings.now.marks, push.settings.now.letters, push.settings.windows["panel"]]
+        : push,
+    );
+  }, new AbortController().signal);
+  const given = { user: { windows: { panel: { place: "left" } } } };
+  tell({ type: "settings", settings: resolve({ given, themes: [] }) });
+  void calls.set("marks", false);
+  await setImmediate();
+  void calls.set("windows.panel", { isFolded: true });
+  await setImmediate();
+  void calls.set("marks", true);
+  await setImmediate();
+  const panel = { place: "left", isFolded: true };
+  assert.deepEqual(heard.splice(0), [
+    [true, true, { place: "left" }],
+    [false, true, { place: "left" }],
+    [false, true, panel],
+    [true, true, panel],
+  ]);
+  calls.hide(["1"]);
+  calls.filter("done");
+  calls.sort("newest");
+  assert.deepEqual(heard, [
+    { type: "hidden", hiddenComments: ["1"] },
+    { type: "filter", filter: "done" },
+    { type: "sorting", sorting: "newest" },
+  ]);
+});
+
+test("a change that is refused does not stay on the screen", async () => {
+  const { calls, listen, tell } = sessionByAsking(() => Promise.reject(new Error("Full")));
+  const heard: boolean[] = [];
+  listen((push) => {
+    if (push.type === "settings") {
+      heard.push(push.settings.now.marks);
+    }
+  }, new AbortController().signal);
+  tell({ type: "settings", settings: resolve({ given: {}, themes: [] }) });
+  await assert.rejects(calls.set("marks", false), /Full/);
+  await setImmediate();
+  assert.deepEqual([heard[0], heard.at(-1)], [true, true]);
+});
