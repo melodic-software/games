@@ -91,6 +91,26 @@ test("the values are in sight as soon as they are opened", inBrowser, async () =
   assert.deepEqual(seen, ["Colors from", "Light or dark", "Page color"]);
 });
 
+test("a slider stays in sight while the text grows under the hand", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { page, person, keeps } = await openThemes(cleanUp);
+  await person.pressByKeyboard("Edit look");
+  await person.goToKey("Text size");
+  const box = () =>
+    person.look((root) => {
+      const { x, y, width, height } = root.activeElement?.getBoundingClientRect() ?? new DOMRect();
+      return { x, y: y + height / 2, width, isInWindow: y > 0 && y + height < innerHeight };
+    });
+  const { x, y, width } = await box();
+  await page.mouse.move(x + 0.25 * width, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 0.98 * width, y);
+  await keeps({ textSize: 160 });
+  const isInWindow = async (): Promise<boolean> => (await box()).isInWindow;
+  assert.equal(await valueAtLast(isInWindow, true), true);
+  await page.mouse.up();
+});
+
 test("another tab changes the theme under an open editor", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { page, person, keeps } = await openThemes(cleanUp);

@@ -140,6 +140,7 @@ export function valueRows(about: About) {
     if (waitsFor === 0 && isBehind) {
       draw();
     }
+    list.querySelector(":focus")?.scrollIntoView({ block: "nearest" });
   }
   const set = (name: SettingName, value: unknown): Promise<void> =>
     attempt(() => session.set(name, value));
