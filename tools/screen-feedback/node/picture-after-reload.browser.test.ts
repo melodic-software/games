@@ -42,6 +42,9 @@ async function isRedAfterReload(page: Page): Promise<boolean> {
   await person.seesNoLonger("Saving file");
   await page.reload();
   await toolStands(page);
+  if (await person.look((root) => root.querySelector<HTMLElement>(".editor")?.hidden)) {
+    await person.press("1");
+  }
   return lastValue(() => isRedShown(person), true);
 }
 
