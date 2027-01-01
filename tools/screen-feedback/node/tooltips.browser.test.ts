@@ -84,6 +84,28 @@ test("a tooltip comes for a mouse from the page, and goes with it", inBrowser, a
   assert.equal(await valueAtLast(tooltip, explains), explains);
 });
 
+test("while a person writes, no help stands over the page", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open } = await openLoop(cleanUp);
+  const page = await open("/page");
+  const person = await personAt(page);
+  await person.goToKey("Point");
+  await page.keyboard.press("Enter");
+  await person.mayMark();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Space");
+  await person.sees("Add");
+  await person.write("Wider");
+  const helpOverPage = (): Promise<string | undefined> =>
+    person.look((root) => root.querySelector(".tip:popover-open")?.textContent ?? undefined);
+  await page.waitForTimeout(600);
+  assert.equal(await helpOverPage(), undefined, "after a mark by key");
+  await page.reload();
+  await person.sees("Add");
+  await page.waitForTimeout(600);
+  assert.equal(await helpOverPage(), undefined, "after a reload");
+});
+
 test("every control of every window says what it does", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { open, ask } = await openLoop(cleanUp);
