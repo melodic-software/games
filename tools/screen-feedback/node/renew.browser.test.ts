@@ -81,7 +81,9 @@ test(
     await mended.press("Send all");
     await mended.sees("Sent");
     await run(["open", `${site}/next`]);
-    await (await personAt(page)).sees("Sent");
+    const next = await personAt(page);
+    await next.sees("Sent");
+    await next.seesNoLonger("Nobody is here");
   },
 );
 

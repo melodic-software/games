@@ -126,7 +126,7 @@ test("where a window stands is merged field by field, and a field that cannot be
   assert.deepEqual(resolve(given).windowsOfUser, ["panel", "comments"]);
   const [ofPanel = "", ofComments = "", ...others] = mistakesIn(given);
   assert.match(ofPanel, /user: "windows\.panel\.y" cannot be -1.*0 to 100000/);
-  assert.match(ofComments, /"windows\.comments" is an object with any of: place, /);
+  assert.match(ofComments, /"windows\.comments" is an object with any of: position, /);
   assert.deepEqual(others, []);
   assert.match(mistakeIn("windows.panel", { color: "red" }) ?? "", /has no "color"/);
 });

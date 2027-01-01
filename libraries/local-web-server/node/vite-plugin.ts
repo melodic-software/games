@@ -40,8 +40,8 @@ export interface VitePlugin {
 
 /**
  * The same answers under the same rules, for a page that Vite serves. All other addresses stay with Vite.
- * Leave Vite's `https` off: with it, every save is refused. In middleware mode web sockets need your
- * server in `server.middlewareMode.server`.
+ * Leave Vite's `https` off: with it, every save is refused. In middleware mode WebSocket connections
+ * need your server in `server.middlewareMode.server`.
  */
 export function forVite(name: string, given: Given): VitePlugin {
   const isOurs = ({ url = "" }: IncomingMessage, ...asked: readonly string[]): boolean => {

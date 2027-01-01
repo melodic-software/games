@@ -128,7 +128,7 @@ for (const kind of kinds) {
       await person.write("Too small");
       await valueAtLast(() => asksBeforeItCloses(page), false);
       await isAwayDuring(async () => {
-        await person.sees("Disconnected\nConnecting again");
+        await person.sees("Disconnected\nReconnecting");
         await person.press("Send now");
         await person.sees("Not sent yet. Leave this page open.");
         await person.press("Send now");
