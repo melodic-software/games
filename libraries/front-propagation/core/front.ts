@@ -19,7 +19,8 @@ interface Trial {
 }
 
 // https://en.wikipedia.org/wiki/Fast_marching_method
-export function createFront({ columns, rows, cellSize, speedAt }: Medium): Front {
+export function createFront(medium: Medium): Front {
+  const { columns, rows, cellSize } = medium;
   const cells = columns * rows;
   const isGrid = Number.isSafeInteger(columns) && Number.isSafeInteger(rows) && cells > 0;
   if (!(isGrid && columns > 0 && cellSize > 0 && Number.isFinite(cellSize))) {
@@ -66,7 +67,7 @@ export function createFront({ columns, rows, cellSize, speedAt }: Medium): Front
   };
 
   const speedOf = (cell: number): number => {
-    const speed = speedAt(cell);
+    const speed = medium.speedAt(cell);
     if (!(speed >= 0 && Number.isFinite(speed))) {
       throw new RangeError(`The speed in cell ${cell} is ${speed}, not zero or more.`);
     }

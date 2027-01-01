@@ -27,13 +27,14 @@ const heightsOf = (field: HeightField): number[] =>
 const isNear = (actual: number, expected: number, tolerance: number): boolean =>
   Math.abs(actual - expected) <= tolerance;
 
-function steepestSlope(field: HeightField, floor: HeightField): number {
+function steepestSlope(
+  field: HeightField,
+  floor: HeightField,
+  { minimumDepth } = startingGranularSettings,
+): number {
   const { columns, cellSize } = field;
   const slopes = cellsOf(field)
-    .filter(
-      (cell) =>
-        field.heightAt(cell) - floor.heightAt(cell) > startingGranularSettings.minimumDepth + 1e-9,
-    )
+    .filter((cell) => field.heightAt(cell) - floor.heightAt(cell) > minimumDepth * (1 + 1e-6))
     .flatMap((cell) =>
       [
         cell % columns > 0 ? cell - 1 : cell,
@@ -119,7 +120,16 @@ test("material of any shape on any ground keeps its volume, rests, and is nowher
   for (let count = 0; count < 60; count += 1) {
     const columns = 1 + Math.floor(random() * 16);
     const rows = 1 + Math.floor(random() * 16);
-    const cellSize = [0.1, 0.5, 2][Math.floor(random() * 3)] ?? 1;
+    const cellSize = [0.02, 0.1, 0.5, 2][Math.floor(random() * 4)] ?? 1;
+    const kineticFriction = random();
+    const staticFriction = kineticFriction + 0.02 + random() * 0.3;
+    const settings = {
+      ...startingGranularSettings,
+      staticFriction,
+      kineticFriction,
+      weakenedFriction: kineticFriction * random(),
+      minimumDepth: (0.2 + random() * 0.79) * (staticFriction - kineticFriction) * cellSize,
+    };
     const [tiltX, tiltZ, roughness] = [random() * 2 - 1, random() * 2 - 1, random() * 2];
     const floor = floorOf(
       columns,
@@ -133,6 +143,7 @@ test("material of any shape on any ground keeps its volume, rests, and is nowher
       bedDepthAt: (cell) => bed[cell] ?? 0,
       tracers: 1,
       bedTracerAt: () => 0.5,
+      settings,
     });
     for (let load = 0; load < 3; load += 1) {
       flow.pour(Math.floor(random() * columns * rows), random() * 5 * cellSize, {
@@ -143,7 +154,7 @@ test("material of any shape on any ground keeps its volume, rests, and is nowher
     const volume = volumeOf(flow, floor);
     runUntilRest(flow);
     assert.ok(isNear(volumeOf(flow, floor), volume, volume * 1e-9));
-    assert.ok(steepestSlope(flow, floor) <= startingGranularSettings.staticFriction + 1e-9);
+    assert.ok(steepestSlope(flow, floor, settings) <= staticFriction + 1e-9);
     for (const cell of cellsOf(floor)) {
       assert.ok(isNear(flow.tracerAt(cell, 0), 0.5, 1e-9));
     }
@@ -332,6 +343,20 @@ test("no function is used that computers may round differently", (t) => {
   assert.deepEqual(heightsOf(again), heightsOf(gravel));
 });
 
+test("grains too coarse for small cells are refused, because they could never rest", () => {
+  const tray = floorOf(20, 1, 0.02);
+  const bedDepthAt = (cell: number): number => 0.4 - 0.8 * 0.02 * cell;
+  assert.throws(
+    () => createGranularFlow({ floor: tray, bedDepthAt }),
+    /cells of 0\.02, minimumDepth can be at most 0\.00/,
+  );
+  const settings = { ...startingGranularSettings, minimumDepth: 0.001 };
+  const sand = createGranularFlow({ floor: tray, bedDepthAt, settings });
+  assert.ok(steepestSlope(sand, tray, settings) > settings.staticFriction);
+  runUntilRest(sand);
+  assert.ok(steepestSlope(sand, tray, settings) <= settings.staticFriction);
+});
+
 test("impossible input is refused", () => {
   const floor = floorOf(2, 2, 1);
   const flow = createGranularFlow({ floor, tracers: 1 });
@@ -346,7 +371,12 @@ test("impossible input is refused", () => {
   assert.throws(() => flow.step(Number.NaN), /duration of a step/);
   assert.throws(() => flow.tracerAt(0, 1), /no tracer 1/);
   assert.throws(() => createGranularFlow({ floor, bedDepthAt: () => -1 }), /depth of the bed/);
-  for (const broken of [{ gravity: 0 }, { minimumDepth: -1 }, { kineticFriction: 0.9 }]) {
+  for (const broken of [
+    { gravity: 0 },
+    { minimumDepth: -1 },
+    { kineticFriction: 0.9 },
+    { staticFriction: 0.6 },
+  ]) {
     const settings = { ...startingGranularSettings, ...broken };
     assert.throws(() => createGranularFlow({ floor, settings }), RangeError);
   }

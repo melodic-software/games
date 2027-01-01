@@ -96,6 +96,22 @@ test("a front slows down where the medium is slow", () => {
   assert.equal(heat.arrivalTimeAt(10), 5 / 4 + 5 / 0.5);
 });
 
+test("a medium may look its speeds up in itself", () => {
+  const rod = {
+    columns: 3,
+    rows: 1,
+    cellSize: 1,
+    speeds: [1, 2, 4],
+    speedAt(cell: number): number {
+      return this.speeds[cell] ?? 0;
+    },
+  };
+  const heat = createFront(rod);
+  heat.seed(0);
+  heat.advance(9);
+  assert.equal(heat.arrivalTimeAt(2), 1 / 2 + 1 / 4);
+});
+
 test("a second crack can start later, and each cell belongs to the earlier one", () => {
   const glass = { columns: 101, rows: 1, cellSize: 1, speedAt: () => 1 };
   const crack = createFront(glass);

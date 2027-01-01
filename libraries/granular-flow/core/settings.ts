@@ -20,7 +20,12 @@ export const startingGranularSettings: GranularSettings = {
   minimumDepth: 0.005,
 };
 
-export function requireValid(settings: GranularSettings): void {
+export const restingSlopeOf = (
+  { kineticFriction, minimumDepth }: GranularSettings,
+  cellSize: number,
+): number => kineticFriction + minimumDepth / cellSize;
+
+export function requireValid(settings: GranularSettings, cellSize: number): void {
   const { staticFriction, kineticFriction, weakenedFriction } = settings;
   for (const [name, value] of Object.entries(settings)) {
     if (!(Number.isFinite(value) && value >= 0)) {
@@ -34,5 +39,11 @@ export function requireValid(settings: GranularSettings): void {
   }
   if (!(staticFriction >= kineticFriction && kineticFriction >= weakenedFriction)) {
     throw new RangeError("Friction at rest is the highest, and friction at full speed the lowest.");
+  }
+  if (restingSlopeOf(settings, cellSize) > staticFriction) {
+    const deepest = (staticFriction - kineticFriction) * cellSize;
+    throw new RangeError(
+      `For this friction and cells of ${cellSize}, minimumDepth can be at most ${deepest}.`,
+    );
   }
 }

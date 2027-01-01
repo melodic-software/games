@@ -2,7 +2,12 @@ import type { HeightField } from "@melodic-software/height-field";
 
 import { Bed, type TracerAt } from "./bed.ts";
 import { type Rectangle, RowSpans } from "./row-spans.ts";
-import { type GranularSettings, requireValid, startingGranularSettings } from "./settings.ts";
+import {
+  type GranularSettings,
+  requireValid,
+  restingSlopeOf,
+  startingGranularSettings,
+} from "./settings.ts";
 
 const sides = ["minX", "maxX", "minZ", "maxZ"] as const;
 export type Side = (typeof sides)[number];
@@ -96,6 +101,7 @@ class TwoLayerFlow implements GranularFlow {
   readonly #isOutlet: readonly boolean[];
   readonly #edges: Uint8Array;
   readonly #longestSubstep: number;
+  readonly #restingSlope: number;
   readonly #touched: RowSpans;
   readonly #dirty: RowSpans;
   readonly #active: RowSpans;
@@ -109,7 +115,7 @@ class TwoLayerFlow implements GranularFlow {
     outlets = [],
     settings = startingGranularSettings,
   }: GranularFlowOptions) {
-    requireValid(settings);
+    requireValid(settings, floor.cellSize);
     if (!(Number.isSafeInteger(tracers) && tracers >= 0)) {
       throw new RangeError("The number of tracers is a whole number, zero or more.");
     }
@@ -135,6 +141,7 @@ class TwoLayerFlow implements GranularFlow {
     this.#strides = [-1, 1, -columns, columns];
     this.#isOutlet = sides.map((side) => outlets.includes(side));
     this.#edges = edgesOf(floor);
+    this.#restingSlope = restingSlopeOf(settings, floor.cellSize);
     this.#longestSubstep = 0.1 * Math.sqrt(floor.cellSize / settings.gravity);
     this.#touched = new RowSpans(columns, rows);
     this.#dirty = new RowSpans(columns, rows);
@@ -339,7 +346,6 @@ class TwoLayerFlow implements GranularFlow {
     const slope = Math.sqrt(slopeX * slopeX + slopeZ * slopeZ);
     const steepest = Math.max(west, east, north, south);
     const steepness = Math.max(slope, steepest);
-    const restingSlope = kineticFriction + minimumDepth / this.cellSize;
     if (steepness > staticFriction) {
       const excess = ((steepness - kineticFriction) * this.cellSize) / 2;
       this.#mobilize(cell, Math.max(excess, 2 * minimumDepth));
@@ -349,7 +355,7 @@ class TwoLayerFlow implements GranularFlow {
       return false;
     }
     const speed = depth < minimumDepth ? 0 : this.#accelerate(cell, slopeX, slopeZ, duration);
-    const isSpent = speed * speed <= 2 * gravity * minimumDepth && steepness <= restingSlope;
+    const isSpent = speed * speed <= 2 * gravity * minimumDepth && steepness <= this.#restingSlope;
     if (depth < minimumDepth || isSpent) {
       this.#settle(cell);
     } else if (slope > kineticFriction) {
