@@ -7,6 +7,7 @@
   "exports": {
     ".": "./node/index.ts",
     "./format-names.ts": "./node/format-names.ts",
+    "./ignore-closed-pipe.ts": "./node/ignore-closed-pipe.ts",
     "./mcp-server.ts": "./node/mcp-server.ts",
     "./preflight": "./core/preflight.ts",
     "./tool.schema.json": "./schemas/tool.schema.json",

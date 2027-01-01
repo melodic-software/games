@@ -95,12 +95,6 @@ async function withPackages<Part>(part: Promise<Part>): Promise<Part> {
   }
 }
 
-function letReaderLeave(error: NodeJS.ErrnoException): void {
-  if (error.code !== "EPIPE") {
-    throw error;
-  }
-}
-
 const needsEveryTool = ["", "--help", "mcp"];
 
 function takePlaces(words: string[], refuse: (message: string) => never) {
@@ -123,8 +117,10 @@ async function answer(words: string[]): Promise<void> {
   const [wanted = "", ...rest] = words;
   const isServing = wanted === "mcp" && rest.length === 0;
   if (!isServing) {
-    process.stdout.on("error", letReaderLeave);
-    process.stderr.on("error", letReaderLeave);
+    const { ignoreClosedPipe } = await import(
+      "@melodic-software/command-runtime/ignore-closed-pipe.ts"
+    );
+    ignoreClosedPipe();
   }
   const toolbox = await openToolbox(places.root, {
     beside: places.beside,

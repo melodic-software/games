@@ -303,8 +303,8 @@ export function openDesk({
     panel.node.hidden = !(hasReceiver || isWritingInPanel());
     panel.node.toggleAttribute("data-aside", drafts.waitsFor() === "area");
     editor.show(now);
-    if (isOver && returnFocus.isLost()) {
-      returnFocus.go();
+    if (isOver && returnFocus.isLost() && !returnFocus.go()) {
+      keptFocus().letGo();
     }
     followOpened();
   }
