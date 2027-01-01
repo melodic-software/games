@@ -80,7 +80,7 @@
   white-space: nowrap;
 }
 .number-window:focus-within {
-  box-shadow: 0 0 0 calc(0.1875 * var(--u)) var(--other);
+  box-shadow: 0 0 0 calc(0.1875 * var(--u)) var(--focus);
 }
 .number-window:has([aria-invalid="true"]) {
   box-shadow: 0 0 0 calc(0.1875 * var(--u)) var(--alarm-edge);

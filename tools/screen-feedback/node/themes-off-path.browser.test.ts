@@ -72,6 +72,14 @@ test(
     assert.notEqual(await scrolledDown(), 0);
     await person.press("Settings");
     assert.equal(await scrolledDown(), 0);
+    const startsOfActs = await person.look((root) => {
+      const keys = [...root.querySelectorAll(".settings-acts button")];
+      return keys
+        .filter((key) => key.checkVisibility())
+        .map((key) => key.getBoundingClientRect().x);
+    });
+    assert.ok(startsOfActs.length > 2);
+    assert.equal(new Set(startsOfActs).size, 1, startsOfActs.join());
     await person.press("Themes");
     await person.pressByKeyboard("Edit look");
     await person.goToKey("Text size");
