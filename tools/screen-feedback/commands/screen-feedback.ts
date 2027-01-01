@@ -2,6 +2,7 @@ import { resolve } from "node:path";
 
 import { settingsInUse } from "../browser/settings-in-use.ts";
 import { slicesWithAgent } from "../browser/slices.ts";
+import { WrongRequest } from "../core/mistake.ts";
 import { openSettings } from "../core/open-settings.ts";
 import { answerSettings } from "../node/answer-settings.ts";
 import { callProcess, startProcess } from "../node/call-process.ts";
@@ -17,7 +18,7 @@ import {
 import { helpWith } from "../node/for-agent/help.ts";
 import { readArguments, requestOf } from "../node/read-request.ts";
 import type { Request } from "../node/requests.ts";
-import { exitCodes, type Response, refusal, WrongRequest } from "../node/responses.ts";
+import { exitCodes, type Response, refusal } from "../node/responses.ts";
 import { settingsFiles } from "../node/settings-files.ts";
 
 async function run(store: Store, request: Request): Promise<Response> {

@@ -1,9 +1,7 @@
-import { mistakesIn, type Offered } from "#core/check-request.ts";
-import type { FeedbackRequest } from "#core/generated/feedback-request.ts";
-import { lineFor, type Mistake } from "#core/mistake.ts";
-
-import { WrongRequest } from "../../responses.ts";
+import { mistakesIn, type Offered } from "./check-request.ts";
 import { fitsSchema } from "./check-request-schema.ts";
+import type { FeedbackRequest } from "./generated/feedback-request.ts";
+import { lineFor, type Mistake, WrongRequest } from "./mistake.ts";
 import { mistakesOfSchema, wholeRequest } from "./schema-mistakes.ts";
 
 export class RequestNotReadable extends WrongRequest {
