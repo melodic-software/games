@@ -31,7 +31,7 @@ for (const look of ["dark", "light", "forced"] as const) {
     await page.keyboard.press("v");
     await page.locator(".value-panel").waitFor();
     await shoot(page, `${look}-tuning-panel-2-values`);
-    await page.locator(".number-window input").last().focus();
+    await page.locator(".value-panel .number-window").first().click();
     await shoot(page, `${look}-tuning-panel-3-number`);
     await page.keyboard.press("Escape");
     await page.keyboard.press("b");

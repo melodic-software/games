@@ -35,6 +35,14 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Install the browser
         run: npx playwright-core install --with-deps --no-shell chromium
+      - name: Test the grip of the slider without and with the repair
+        if: ${{ matrix.state == 'after' }}
+        run: |
+          sed -i '58s/height: calc(1.375 \* var(--u));$/height: calc(1.25 * var(--u));/' libraries/design-system/browser/controls/sliders/sliders.css
+          git diff --stat
+          node --test --test-force-exit libraries/design-system/browser/controls/sliders/slider-with-reset.browser.test.ts || echo "FAILS WITHOUT THE REPAIR"
+          git checkout -- libraries/design-system/browser/controls/sliders/sliders.css
+          node --test --test-force-exit libraries/design-system/browser/controls/sliders/slider-with-reset.browser.test.ts
       - name: Write the light colors as a page would
         run: >-
           node -e 'const colors = Object.entries(JSON.parse(require("fs").readFileSync("libraries/design-system/browser/theme/light-colors.json", "utf8")));
