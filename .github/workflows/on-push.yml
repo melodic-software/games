@@ -40,15 +40,19 @@ jobs:
           path: ${{ runner.temp }}/pictures
           retention-days: 3
   time-files:
-    name: Control
+    name: Theme Tests ${{ matrix.round }}
     if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
     runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        round: [1, 2, 3]
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
         with:
-          ref: 4256a1af61ac4c6f52864fabbe278ba11f4eaf4c
+          ref: 7a15b9eebe247449b8431e368a350ac74c6baad3
           persist-credentials: false
       - name: Set up Node
         uses: actions/setup-node@v7
@@ -57,10 +61,8 @@ jobs:
           cache: npm
       - name: Install packages
         run: npm ci --ignore-scripts
-      - name: Test with and without the repair
+      - name: Install the browser
+        run: npx playwright-core install --no-shell chromium
+      - name: Test the themes
         working-directory: tools/screen-feedback
-        run: |
-          node --test browser/sessions/by-asking.test.ts | grep -E "✔|✖|ℹ (pass|fail)" | sort -u | sed 's/^/WITH /'
-          sed -i 's|changeThemes: (one) => change(.*|changeThemes: async (one) => (await ask({ type: "themes", change: one })).theme,|' browser/sessions/by-asking.ts
-          git diff --stat
-          (node --test browser/sessions/by-asking.test.ts || true) | grep -E "✔|✖|ℹ (pass|fail)" | sort -u | sed 's/^/WITHOUT /'
+        run: (node --test node/theme.browser.test.ts || true) | sed 's/^/THEME /'
