@@ -12,9 +12,10 @@ const thisComputer = /^(?:::ffff:)?127\.|^::1$/;
 export const isReading = ({ method }: Pick<Request, "method">): boolean =>
   method === "GET" || method === "HEAD";
 
-/** The one place that decides who gets an answer. */
-export function refuseStrangers(request: Request, isOpenToAll: boolean): void {
-  if (!isFromHere(request) || !isUnderOurName(request)) {
+/** The one place that decides who gets an answer. `ownName` is that of a page below .localhost. */
+export function refuseStrangers(request: Request, isOpenToAll: boolean, ownName?: string): void {
+  const names = ownName ? [...ownNames, `${ownName}.localhost`] : ownNames;
+  if (!isFromHere(request) || !isUnder(names, request)) {
     throw new Refusal(words.notOurPage, http.HTTP_STATUS_FORBIDDEN);
   }
   if (isReading(request)) {
@@ -30,8 +31,8 @@ export function refuseStrangers(request: Request, isOpenToAll: boolean): void {
 
 const isFromHere = ({ socket }: Request): boolean => thisComputer.test(socket.remoteAddress ?? "");
 
-const isUnderOurName = ({ headers, socket }: Request): boolean =>
-  ownNames.some((name) => headers.host === `${name}:${socket.localPort}`);
+const isUnder = (names: readonly string[], { headers, socket }: Request): boolean =>
+  names.some((name) => headers.host === `${name}:${socket.localPort}`);
 
 function mayRead({ headers }: Request): boolean {
   const from = headers["sec-fetch-site"] ?? "none";

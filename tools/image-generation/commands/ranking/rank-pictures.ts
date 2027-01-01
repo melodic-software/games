@@ -27,6 +27,7 @@ export async function run({ port, rounds, ...given }: Given): Promise<ImageRanki
   const folder = join(import.meta.dirname, "../../browser/ranking");
   await using server = await serveLocally({
     port,
+    name: "rank-pictures",
     answers: {
       "GET /": pagesFrom({ folder, start: "index.html", packages }),
       "GET /pictures/": ({ rest }) => fileAt(table.pictureOf(rest)),

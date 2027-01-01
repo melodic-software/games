@@ -7,6 +7,7 @@
   "nothingHere": "There is nothing here.",
   "nothingSent": "Nothing was sent to keep.",
   "badName": "Use letters, digits and spaces in the name.",
+  "badAddress": "The name of a local page starts with a small letter, has only small letters, digits and hyphens, does not end in a hyphen, and has at most 63 characters, unlike {name}.",
   "longName": "This name is too long. Use at most {most} characters.",
   "failed": "This did not work. The reason stands where this was started.",
   "noError": "An answer threw something that is no error.",
