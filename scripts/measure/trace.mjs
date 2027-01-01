@@ -29,6 +29,18 @@ if (what === "deliveries") {
     const answer`,
     ],
   ]);
+} else if (what === "presses") {
+  const see = (state) => `(Reflect.get(globalThis, "pressesSeen") ?? []).push(${state});`;
+  change("browser/slices/marks/marks.ts", [
+    ["() => set(!areShown),", `() => { ${see("areShown")} set(!areShown); },`],
+  ]);
+  change("browser/desk/hide-mark.ts", [
+    [
+      "() => session.hide([...others, about]),",
+      `() => { ${see('"hide"')} session.hide([...others, about]); },`,
+    ],
+    ["    session.hide(others),", `    { ${see('"show"')} session.hide(others); },`],
+  ]);
 } else {
   const log = (words) => `appendFileSync("/tmp/trace.txt", \`\${Date.now()} ${words}\\n\`);`;
   change("node/page-events.ts", [
