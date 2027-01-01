@@ -17,6 +17,7 @@ export const comments =
         title: word("comments.title"),
         help: word("comments.help"),
         atFirst: "open",
+        share: 32,
         show,
       },
       ...others,

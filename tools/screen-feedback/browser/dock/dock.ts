@@ -105,7 +105,7 @@ export function openDock({
     return offers().includes(place) ? place : start;
   }
   const isFolded = (): boolean =>
-    !isUnfoldedForNow && (isAside || (now().isFolded ?? isNarrowAtStart));
+    !(panel || isUnfoldedForNow) && (isAside || (now().isFolded ?? isNarrowAtStart));
   function unfoldForNow(isWanted: boolean): void {
     if (isWanted ? isFolded() : isUnfoldedForNow) {
       isUnfoldedForNow = isWanted;
@@ -343,6 +343,7 @@ export function openDock({
   return {
     signs,
     at: placeNow,
+    form: formNow,
     isFolded,
     goTo,
     dress,

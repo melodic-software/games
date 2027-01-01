@@ -96,6 +96,7 @@ export function openDesk({
     openThread,
     listed(comments): void {
       listed = comments;
+      panel.countComments(comments.length);
     },
     focusPanel: () => panel.focus(),
     letFocusGo: () => keptFocus().letGo(),

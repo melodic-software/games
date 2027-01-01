@@ -1,0 +1,100 @@
+.zones,
+.zone {
+  display: contents;
+}
+.foldable:is([data-way], :has(.zone > .editor:not([hidden]))) {
+  display: flex;
+  flex-direction: column;
+}
+.foldable:not([data-way]):has(.zone > .editor:not([hidden])) :is(.lists, .comments, .files-window),
+.foldable:not([data-way])
+  :is(.zone-edge, .zone-fold, .zone-title, .files-window:not(.own-window) > header) {
+  display: none;
+}
+.foldable[data-way] {
+  overflow: visible;
+}
+[data-way] > * {
+  flex: none;
+}
+[data-way] > .zones {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+[data-way="down"] > .zones {
+  flex-direction: column;
+}
+[data-way] .zone {
+  flex: var(--share) 1 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-near);
+  min-width: 0;
+  min-height: 0;
+}
+[data-way] .zone:is([data-folded], [data-empty]) {
+  flex: none;
+}
+.zone:not([data-empty]) > .zone-title,
+[data-way] .zone[data-folded] > :not(header, .editor, .files-window),
+[data-way] .zone[data-folded] > :is(.editor, .files-window) > :not(header),
+[data-way="across"] .zone[data-folded] header > :not(.zone-fold),
+[data-way="across"] .zone[data-empty] {
+  display: none;
+}
+[data-way] .zone > :is(.comments, .editor, .files-window) {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-near);
+  min-height: 0;
+}
+[data-way] :is(.comments, .editor, .all-files) {
+  margin: calc(-1 * var(--ring));
+  padding: var(--ring);
+  overflow: hidden auto;
+}
+[data-way] .all-files {
+  flex: 0 1 auto;
+}
+[data-way="across"] .zone-fold[aria-expanded] .icon {
+  rotate: 90deg;
+}
+[data-way="across"] .zone-fold[aria-expanded="false"] .icon {
+  rotate: -90deg;
+}
+.zone-edge {
+  flex: none;
+  display: grid;
+  place-content: center;
+  border-radius: 4px;
+  touch-action: none;
+}
+.zone-edge::before {
+  content: "";
+  border-radius: 2px;
+  background: var(--on-paint-soft);
+  opacity: 0.5;
+}
+.zone-edge[aria-orientation="horizontal"] {
+  height: 10px;
+  cursor: ns-resize;
+}
+.zone-edge[aria-orientation="horizontal"]::before {
+  width: 36px;
+  height: 3px;
+}
+.zone-edge[aria-orientation="vertical"] {
+  width: 12px;
+  cursor: ew-resize;
+}
+.zone-edge[aria-orientation="vertical"]::before {
+  width: 3px;
+  height: 36px;
+}
+@media (hover: hover) {
+  .zone-edge:hover {
+    background: color-mix(in srgb, var(--focus) 35%, transparent);
+  }
+}

@@ -93,6 +93,7 @@ export const files: PanelSlice<"goTo"> = ({ files: contents, openThread, session
     title: word("files.title"),
     help: word("files.help"),
     atFirst: "open",
+    share: 16,
     head: { handle, keys },
     show(view) {
       last = view;

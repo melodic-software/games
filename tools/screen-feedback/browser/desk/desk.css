@@ -229,6 +229,7 @@
 .desk header,
 .editor header,
 .files-window header,
+.zone > header,
 .lists,
 .desk footer,
 .editor footer,
@@ -594,16 +595,6 @@
 .own-window {
   --first-width: 23;
   z-index: 2;
-}
-.files-window:not(.own-window) > header {
-  display: none;
-}
-.foldable:has(> .editor:not([hidden])) {
-  display: flex;
-  flex-direction: column;
-}
-.foldable:has(> .editor:not([hidden])) > :is(.lists, .comments, .files-window) {
-  display: none;
 }
 [data-aside],
 [data-aside] * {
