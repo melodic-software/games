@@ -96,6 +96,28 @@ const placeOf = (person: Person): Promise<string> =>
     return `${Math.round(x)},${Math.round(y)}`;
   });
 
+const ringOf = (person: Person) =>
+  person.look((root) => {
+    const field = root.activeElement;
+    const box = field?.getBoundingClientRect() ?? new DOMRect();
+    const { outlineWidth, outlineOffset } = getComputedStyle(field ?? root.host);
+    const reach = Number.parseFloat(outlineWidth) + Number.parseFloat(outlineOffset);
+    let cut = 0;
+    for (let one = field?.parentElement; one; one = one.parentElement) {
+      if (getComputedStyle(one).overflowY !== "visible") {
+        const [edge, x, y] = [one.getBoundingClientRect(), one.clientLeft, one.clientTop];
+        cut = Math.max(
+          cut,
+          edge.left + x - (box.left - reach),
+          edge.top + y - (box.top - reach),
+          box.right + reach - (edge.left + x + one.clientWidth),
+          box.bottom + reach - (edge.top + y + one.clientHeight),
+        );
+      }
+    }
+    return { name: field?.tagName ?? "", hasRing: reach > 0, cut: Math.round(cut) };
+  });
+
 interface Reach {
   readonly covered: readonly string[];
   readonly gripAt?: { readonly x: number; readonly y: number };
@@ -330,20 +352,33 @@ suite("windows of their own", { concurrency: 4 }, () => {
       await person.sees("This button is wider now");
       assert.deepEqual(await valueAtLast(covered, []), [], "the panel and a callout");
       assert.equal(await isReadable(), true);
-      const isFieldSeen = (): Promise<boolean> =>
-        person.look((root) => {
-          const field = root.activeElement;
-          const { x, y, width, height } = field?.getBoundingClientRect() ?? new DOMRect();
-          const isThere = root.elementFromPoint(x + width / 2, y + height / 2) === field;
-          return field !== null && isThere;
-        });
-      assert.equal(await valueAtLast(isFieldSeen, true), true, "one sees where one writes");
+      const wholeRing = { name: "TEXTAREA", hasRing: true, cut: 0 };
+      assert.deepEqual(await valueAtLast(() => ringOf(person), wholeRing), wholeRing);
       await ask({ word: "request", request: request("approve", atSave) });
       await person.sees(firstQuestion(request("approve")));
       await person.seesKey("Approve");
       assert.deepEqual(await valueAtLast(covered, []), [], "a request and a callout");
       assert.equal(await isReadable(), true);
       assert.deepEqual((await reachOf(person, "panel")).covered, []);
+    },
+  );
+
+  test(
+    "the ring around the field is whole in the panel, also with large text",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { person, ask } = await openThree(cleanUp);
+      const wholeRing = { name: "TEXTAREA", hasRing: true, cut: 0 };
+      for (const textSize of [100, 160]) {
+        await ask({ word: "set", scope: "user", name: "textSize", value: textSize });
+        for (const position of ["bottom-right", "right", "bottom"] as const) {
+          await placeWindow(ask, "panel", position);
+          await valueAtLast(() => positionOf(person, "panel"), position);
+          const ring = await valueAtLast(() => ringOf(person), wholeRing);
+          assert.deepEqual(ring, wholeRing, `${position}, ${textSize} %`);
+        }
+      }
     },
   );
 
