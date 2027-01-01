@@ -264,6 +264,7 @@
   "settings.reset": "Reset all",
   "settings.resetHelp": "Undo every change that you made here",
   "settings.notSet": "Not changed. {$why}",
+  "settings.notSaved": "Not saved. Try again.",
   "themes.open": "Themes",
   "themes.help": "Choose, customize and save a theme for this tool",
   "themes.use": "Use the theme {$name}",
