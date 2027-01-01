@@ -39,7 +39,6 @@ export function windowOfPerson({ build, openTab, changed }: Given) {
   const late = new Set<Page>();
   const typed = openTypedWords();
   let opened: Promise<OpenWindow> | undefined;
-  let lastCleanUp: Promise<unknown> = Promise.resolve();
   let attachedTo: string | undefined;
   let lastUsed: Page | undefined;
   let problemOfTool: () => string | undefined = () => undefined;
@@ -82,16 +81,14 @@ export function windowOfPerson({ build, openTab, changed }: Given) {
         ? attachWindow(attach, opening)
         : startWindowForPerson(opening));
       ({ addressOf } = about);
+      browser.once("disconnected", () => {
+        opened = undefined;
+      });
       const context = browser.contexts()[0] ?? (await browser.newContext({ viewport: null }));
       if (!attach) {
         context.on("page", (page) => void take(page).catch(tellProblem));
       }
-      const cleanUp = opening.move();
-      browser.once("disconnected", () => {
-        opened = undefined;
-        lastCleanUp = Promise.all([lastCleanUp, cleanUp.disposeAsync().catch(tellProblem)]);
-      });
-      return { name, context, cleanUp };
+      return { name, context, cleanUp: opening.move() };
     } catch (error) {
       throw tellAll(error);
     }
@@ -156,7 +153,6 @@ export function windowOfPerson({ build, openTab, changed }: Given) {
       await Promise.allSettled([...tabs.values()].map(async (tab) => (await tab).leave()));
       const last = await opened?.catch(() => undefined);
       await last?.cleanUp.disposeAsync();
-      await lastCleanUp;
     },
   };
 }
