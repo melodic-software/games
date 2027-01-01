@@ -16,9 +16,13 @@ function setOff(key: HTMLElement, isOff: boolean): void {
   if (!(isOff || key.ariaDisabled)) {
     return;
   }
-  const reason = `\n${word("controls.off")}`;
-  const usual = key.title.replace(reason, "");
-  key.title = isOff ? `${usual}${reason}` : usual;
+  const reason = word("controls.off");
+  const help = key.title || (key.ariaDescription ?? "");
+  const usual = help.replace(reason, "").trim();
+  const next = isOff ? `${usual} ${reason}`.trim() : usual;
+  if (next !== help) {
+    key.title = next;
+  }
   key.ariaDisabled = isOff ? "true" : null;
 }
 

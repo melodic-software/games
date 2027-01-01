@@ -97,16 +97,20 @@ suite("controls", inBrowser, () => {
     assert.equal(await valueAtLast(inHand, "rectangle"), "rectangle");
     await person.press("Point");
     assert.equal(await inHand(), "rectangle");
-    const help = await person.look(
-      (root) => root.querySelector<HTMLElement>('button[data-control="point"]')?.title,
-    );
-    assert.match(help ?? "", /Off\. The settings turn it on\.$/);
+    const help = (): Promise<string> =>
+      person.look((root) => {
+        const key = root.querySelector<HTMLElement>('button[data-control="point"]');
+        return key?.title || key?.ariaDescription || "";
+      });
+    assert.match(await help(), /\w.* Off\. The settings turn it on\.$/);
     await set("rectangle", "hidden");
     assert.equal(await valueAtLast(inHand, "ellipse"), "ellipse");
     await page.keyboard.press("Alt+Shift+F");
     assert.equal(await valueAtLast(inHand, ""), "");
     await set("point");
     await set("rectangle");
+    const saysOff = (): Promise<boolean> => help().then((words) => words.includes("Off."));
+    assert.equal(await valueAtLast(saysOff, false), false);
     await person.press("Point");
     assert.equal(await valueAtLast(inHand, "point"), "point");
     await person.press("Point");
