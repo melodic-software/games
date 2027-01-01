@@ -179,15 +179,15 @@ test("checkBrowserAutomation accepts isolated headless Playwright and CDP-guarde
 });
 
 test("only the window for a person may be visible, however another file starts its browser", () => {
-  const windowForPerson = "libraries/browser-launcher/node/window-for-person.ts";
+  const headedBrowser = "libraries/browser-launcher/node/headed-browser.ts";
   const startVisibly = ["startLocalChromium({ headless: false }, cleanUp);"];
-  assert.equal(checkScript(windowForPerson, startVisibly), "");
+  assert.equal(checkScript(headedBrowser, startVisibly), "");
   assert.match(
     checkScript("libraries/browser-launcher/node/preview.ts", startVisibly),
     /preview\.ts launches a visible browser window by default/,
   );
   assert.match(
-    checkScript(windowForPerson, [
+    checkScript(headedBrowser, [
       'chromium.launchPersistentContext(".config/google-chrome", { headless: false });',
     ]),
     /points browser automation at a host browser profile/,
