@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         browsers: [chromium]
-        part: [1/1]
+        part: [tip, 4/6]
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -40,7 +40,12 @@ jobs:
           TRIAL_PICTURES: ${{ runner.temp }}/pictures
         run: |
           mkdir -p "$TRIAL_PICTURES"
-          if [ "$PART" = frame ]; then
+          if [ "$PART" = tip ]; then
+            node --test node/trial-tip.browser.test.ts
+          elif [ "$PART" = 4/6 ]; then
+            rm node/trial-*
+            time node --test --test-shard=4/6 --test-reporter=tap | grep -E "^# Subtest|^(not )?ok|^  duration_ms|^    *(not )?ok|duration_ms"
+          elif [ "$PART" = frame ]; then
             node --test node/trial-frame.browser.test.ts
           elif [ "$PART" = 1/1 ]; then
             NEEDS_ALL_BROWSERS=true node --test --test-concurrency=3 node/trial-look.browser.test.ts
