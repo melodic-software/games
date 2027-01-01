@@ -20,7 +20,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: 7a38515dfdeafc0c9a2038c35e1f98ec1657d857
+          ref: e1a1c9e362857cd01bc91603b95fbbbe0660db58
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
