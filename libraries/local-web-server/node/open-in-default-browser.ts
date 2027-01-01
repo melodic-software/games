@@ -28,7 +28,7 @@ function openerFor(address: string): readonly [string, readonly string[]] {
  * nothing controls. It does nothing when `isWanted` is false, in CI and in tests. When the opener is
  * missing, fails or takes too long, it tells `say` that the person has to open the address by hand.
  */
-export async function openForPerson(
+export async function openInDefaultBrowser(
   { address }: Pick<LocalServer, "address">,
   say: (words: string) => void,
   isWanted = true,

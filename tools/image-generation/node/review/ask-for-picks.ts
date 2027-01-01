@@ -1,7 +1,12 @@
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { fileAt, openForPerson, pagesFrom, serveLocally } from "@melodic-software/local-web-server";
+import {
+  fileAt,
+  openInDefaultBrowser,
+  pagesFrom,
+  serveLocally,
+} from "@melodic-software/local-web-server";
 
 import type { Judgment, Opening } from "../../browser/review/messages.ts";
 import { roundOfToday } from "../candidates/upgrade-formats.ts";
@@ -26,7 +31,7 @@ interface Wanted {
   readonly port: number;
   readonly lenses?: OwnLenses;
   /** False leaves the browser alone. */
-  readonly openPage?: boolean;
+  readonly openBrowser?: boolean;
 }
 
 const packages = {
@@ -40,7 +45,7 @@ export async function askForPicks({
   port,
   rounds,
   lenses,
-  openPage = true,
+  openBrowser = true,
   ...given
 }: Wanted): Promise<ImagePickTally> {
   const table = openPickingTable({ ...given, rounds: rounds.map(roundOfToday) });
@@ -78,6 +83,6 @@ export async function askForPicks({
   console.error(
     `Open ${server.address} and pick. Every round is saved in ${given.picks} once it is judged, so you can stop and go on later.`,
   );
-  await openForPerson(server, console.error, openPage);
+  await openInDefaultBrowser(server, console.error, openBrowser);
   return await finished.promise;
 }

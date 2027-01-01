@@ -18,12 +18,12 @@ after(() => rmSync(home, { recursive: true, force: true }));
 
 testOpeningThePage({
   runsInThisProcess: true,
-  start(context, openPage) {
+  start(context, openBrowser) {
     const said: string[] = [];
     context.mock.method(console, "error", (words: string) => said.push(words));
     const ending = run({
       ...{ rounds: [pair], rankings: mkdtempSync(join(home, "rankings-")), by: "test", port: 0 },
-      ...(openPage !== undefined && { openPage }),
+      ...(openBrowser !== undefined && { openBrowser }),
     });
     const finish = async (): Promise<void> => {
       const address = reachableIn(said);

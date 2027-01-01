@@ -1,6 +1,11 @@
 import { join } from "node:path";
 
-import { fileAt, openForPerson, pagesFrom, serveLocally } from "@melodic-software/local-web-server";
+import {
+  fileAt,
+  openInDefaultBrowser,
+  pagesFrom,
+  serveLocally,
+} from "@melodic-software/local-web-server";
 
 import type { Saving } from "../../browser/ranking/messages.ts";
 import { roundOfToday } from "../../node/candidates/upgrade-formats.ts";
@@ -15,7 +20,7 @@ interface Given {
   readonly by: string;
   readonly port: number;
   /** False leaves the browser alone. */
-  readonly openPage?: boolean;
+  readonly openBrowser?: boolean;
 }
 
 const packages = {
@@ -26,7 +31,7 @@ const packages = {
 export async function run({
   port,
   rounds,
-  openPage = true,
+  openBrowser = true,
   ...given
 }: Given): Promise<ImageRankingTally> {
   const table = openRankingTable({ ...given, rounds: rounds.map(roundOfToday) });
@@ -52,6 +57,6 @@ export async function run({
   console.error(
     `Open ${server.address} and rank. Every key is saved in ${given.rankings}, so you can stop and go on later.`,
   );
-  await openForPerson(server, console.error, openPage);
+  await openInDefaultBrowser(server, console.error, openBrowser);
   return await finished.promise;
 }

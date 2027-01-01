@@ -16,8 +16,8 @@ export interface Started {
 }
 
 export interface ToolWithPage {
-  /** Starts the tool. It may answer before the address is said. `openPage` left out is not given. */
-  readonly start: (context: TestContext, openPage?: boolean) => Started | Promise<Started>;
+  /** Starts the tool. It may answer before the address is said. `openBrowser` left out is not given. */
+  readonly start: (context: TestContext, openBrowser?: boolean) => Started | Promise<Started>;
   /** True lets a test skip the wait for a hanging opener by mocking the timers. */
   readonly runsInThisProcess: boolean;
 }
@@ -160,15 +160,15 @@ export function testOpeningThePage({ start, runsInThisProcess }: ToolWithPage): 
     assert.equal(process.kill(asked()[0]?.pid ?? 0, 0), true);
   });
 
-  for (const [why, openPage, environment] of [
-    ["openPage is false", false, forAPerson],
+  for (const [why, openBrowser, environment] of [
+    ["openBrowser is false", false, forAPerson],
     ["it runs in CI", undefined, { ...forAPerson, CI: "true" }],
     ["it runs in a test", undefined, { CI: undefined }],
   ] as const) {
     test(`no window opens when ${why}`, onLinux, async (context) => {
       const asked = standInOpener(context, "opens");
       changeEnvironment(context, environment);
-      const { said, finish } = await start(context, openPage);
+      const { said, finish } = await start(context, openBrowser);
       await until(() => addressIn(said()) !== undefined);
       await finish();
       assert.deepEqual(asked(), []);

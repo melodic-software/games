@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { openForPerson } from "./open-for-person.ts";
+import { openInDefaultBrowser } from "./open-in-default-browser.ts";
 
 test("only an address that a local server made is opened", async () => {
   for (const address of ["http://127.0.0.1:4640/", "http://rank-pictures.localhost:4640/"]) {
-    await openForPerson({ address }, assert.fail);
+    await openInDefaultBrowser({ address }, assert.fail);
   }
   for (const address of [
     "https://127.0.0.1:4640/",
@@ -19,7 +19,7 @@ test("only an address that a local server made is opened", async () => {
     "--help",
   ]) {
     await assert.rejects(
-      openForPerson({ address }, () => undefined),
+      openInDefaultBrowser({ address }, () => undefined),
       /local server/,
       address,
     );
