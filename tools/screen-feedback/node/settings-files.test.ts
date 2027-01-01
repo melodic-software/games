@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import {
+  existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -40,6 +41,29 @@ test("a file in the middle of an edit changes nothing, and is not written over",
   assert.match(settings.mistakes().join(), /settings\.json is not an object in JSON/);
   assert.throws(() => settings.set("repository", "textSize", 120), /Correct it first/);
   assert.equal(readFileSync(path, "utf8"), half);
+});
+
+test("what another program is just setting is waited for, and both are kept", (t) => {
+  const { settings, path } = openIn(t);
+  writeFileSync(`${path}.new`, '{ "font": "page" }');
+  const wait = t.mock.method(Atomics, "wait", () => {
+    renameSync(`${path}.new`, path);
+    return "timed-out";
+  });
+  settings.set("repository", "textSize", 90);
+  assert.equal(wait.mock.callCount(), 1);
+  assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), { font: "page", textSize: 90 });
+});
+
+test("what a program left that was stopped while it set something is named, and stays", (t) => {
+  const { settings, path } = openIn(t);
+  writeFileSync(`${path}.new`, "");
+  t.mock.method(Atomics, "wait", () => "timed-out");
+  assert.throws(
+    () => settings.set("repository", "textSize", 90),
+    /settings\.json\.new is left from a program that was stopped/,
+  );
+  assert.deepEqual([existsSync(path), existsSync(`${path}.new`)], [false, true]);
 });
 
 function replace(path: string, text: string): void {

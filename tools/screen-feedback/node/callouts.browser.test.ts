@@ -13,7 +13,10 @@ import {
   seen,
   stageAt,
 } from "./fixtures/callouts.ts";
-import { valueAtLast } from "./fixtures/value-at-last.ts";
+import { passTime } from "./fixtures/pass-time.ts";
+import { lastValue, valueAtLast } from "./fixtures/value-at-last.ts";
+
+const secondsToPlaceAnew = 1;
 
 async function coveredByCards(
   { page, person }: Pick<Stage, "page" | "person">,
@@ -539,7 +542,7 @@ suite("callouts", { concurrency: 4 }, () => {
     await show(["Beta"]);
     const drawn = () =>
       person.look((root) => root.querySelectorAll('.callout-line path[d]:not([d=""])').length);
-    await setTimeout(500);
+    await passTime(page, secondsToPlaceAnew);
     assert.equal(await drawn(), 0);
     assert.equal((await seen(person)).count, "Callouts without a place: 3");
     await person.press("Callouts without a place: 3");
@@ -563,8 +566,15 @@ suite("callouts", { concurrency: 4 }, () => {
     await person.sees("Beside a list");
     await setTimeout(500);
     assert.equal((await seen(person)).cards.length, 1);
-    await page.locator("#list").evaluate((one) => one.scrollTo(0, 450));
-    await setTimeout(50);
+    const isUnderCard = await page.locator("#list").evaluate((list) => {
+      list.scrollTo(0, 450);
+      return [...list.querySelectorAll("button")].some((entry) => {
+        const { x, y, width, height } = entry.getBoundingClientRect();
+        const top = document.elementFromPoint(x + width / 2, y + height / 2);
+        return top?.matches("[data-screen-feedback]");
+      });
+    });
+    assert.ok(isUnderCard, "an entry comes to lie under the card");
     assert.equal(await valueAtLast(isCovered, false), false, "a list without a target scrolls");
 
     await page.evaluate((html) => {
@@ -581,14 +591,17 @@ suite("callouts", { concurrency: 4 }, () => {
     await setTimeout(500);
     const card = (await seen(person)).cards.find(({ name }) => name === "A");
     assert.ok(card);
-    await page.evaluate(({ x, y }) => {
+    const isUnderA = await page.evaluate(({ x, y }) => {
       const entry = document.createElement("button");
       entry.id = "entry";
       entry.textContent = "Entry";
       entry.style.cssText = `position: absolute; left: ${x + 40}px; top: ${y + 10}px`;
       document.body.append(entry);
+      const { width, height } = entry.getBoundingClientRect();
+      const top = document.elementFromPoint(x + 40 + width / 2, y + 10 + height / 2);
+      return top?.matches("[data-screen-feedback]");
     }, card);
-    assert.ok(await isCovered());
+    assert.ok(isUnderA, "the entry lies under the card");
     assert.equal(await valueAtLast(isCovered, false), false, "while a target moves");
   });
 
@@ -678,7 +691,7 @@ suite("callouts", { concurrency: 4 }, () => {
         await page.evaluate((next) => history.pushState({}, "", next), path);
         await (path === "/next" ? person.sees("The second") : person.seesNoLonger("The second"));
       }
-      await setTimeout(300);
+      await passTime(page, secondsToPlaceAnew);
       assert.equal(await told(), 2, "these are not new");
 
       await person.press("Make callout A small");
@@ -777,7 +790,7 @@ suite("callouts", { concurrency: 4 }, () => {
     let order = "";
     for (const name of "BCDEABCDE") {
       await person.press("Callouts out of view");
-      order += (await valueAtLast(async () => (await cardNow()).includes(name), true)) ? name : "-";
+      order += (await lastValue(async () => (await cardNow()).includes(name), true)) ? name : "-";
     }
     assert.equal(order, "BCDEABCDE");
     await person.sees("Its place is gone");
@@ -900,7 +913,7 @@ suite("callouts", { concurrency: 4 }, () => {
     await page.locator("#save").evaluate((save) => save.remove());
     await person.sees("Callouts without a place: 1");
     await page.evaluate(() => document.body.append("More words"));
-    await setTimeout(600);
+    await passTime(page, secondsToPlaceAnew);
     assert.deepEqual(await cardNow(), before);
   });
 
@@ -922,7 +935,7 @@ suite("callouts", { concurrency: 4 }, () => {
     const before = await badgeNow();
     await person.press("Callout A");
     await person.sees("About #save");
-    await setTimeout(300);
+    await passTime(page, secondsToPlaceAnew);
     assert.deepEqual(await badgeNow(), before);
   });
 

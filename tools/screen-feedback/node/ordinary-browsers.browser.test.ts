@@ -18,7 +18,7 @@ import { groupsOfParts } from "./fixtures/private-parts.ts";
 import { handOverPicture } from "./fixtures/sample-adapter.ts";
 import { serveWithTool } from "./fixtures/served-site.ts";
 import type { SmallService } from "./fixtures/small-service.ts";
-import { valueAtLast } from "./fixtures/value-at-last.ts";
+import { lastValue, valueAtLast } from "./fixtures/value-at-last.ts";
 
 const toolStands = (page: Page): Promise<unknown> =>
   page.waitForFunction(() => {
@@ -46,7 +46,10 @@ async function openHosted(kind: Kind, cleanUp: AsyncDisposableStack, tag = goodT
     const { page, person } = await load(path);
     await person.press("Feedback");
     await toolStands(page);
-    await page.waitForTimeout(longestDoubleTapMilliseconds);
+    await page.evaluate((milliseconds) => {
+      const now = performance.now.bind(performance);
+      performance.now = () => now() + milliseconds;
+    }, longestDoubleTapMilliseconds);
     return { page, person };
   }
   return { ...site, profile, load, open };
@@ -478,7 +481,7 @@ for (const kind of kinds) {
         await person.sees("Waiting to go out");
         await page.close();
         const cutOffInFirefox = 1;
-        const arrived = await valueAtLast(async () => taken.length, all.length);
+        const arrived = await lastValue(async () => taken.length, all.length);
         assert.ok(arrived >= all.length - (kind === "firefox" ? cutOffInFirefox : 0));
 
         const { page: next, person: soon } = await load("/page");

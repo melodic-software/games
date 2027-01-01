@@ -7,7 +7,7 @@ import type { AgentNow } from "../core/agent-now.ts";
 import { openWholeLoop } from "./fixtures/loop.ts";
 import { minutesPass } from "./fixtures/pass-time.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
-import { valueAtLast } from "./fixtures/value-at-last.ts";
+import { lastValue } from "./fixtures/value-at-last.ts";
 
 const isStateCut = (person: Person): Promise<boolean> =>
   person.look((root) => {
@@ -173,7 +173,7 @@ async function assertNothingOverlaps(looks: readonly Look[]): Promise<void> {
         await page.emulateMedia({ colorScheme });
         for (const [look, open, close] of looks) {
           await open(person);
-          const now = await valueAtLast(() => textsOnOtherControls(person), []);
+          const now = await lastValue(() => textsOnOtherControls(person), []);
           if (await isStateCut(person)) {
             now.push(`"${words}" is cut`);
           }

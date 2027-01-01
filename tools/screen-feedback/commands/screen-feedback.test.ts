@@ -1,19 +1,9 @@
 import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
-import { once } from "node:events";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { after, test } from "node:test";
-import { setTimeout } from "node:timers/promises";
 
 import { environmentWithoutScreen } from "@melodic-software/browser-launcher/without-screen.ts";
 
@@ -23,18 +13,17 @@ after(() => rmSync(folder, { recursive: true, force: true }));
 type More = Readonly<Record<string, string>>;
 const commandMilliseconds = 15_000;
 
-function howToRun(words: readonly string[], more: More = {}) {
+function run(words: readonly string[], input = "", more: More = {}) {
   const { INIT_CWD: _own, ...env } = environmentWithoutScreen;
   const own = { XDG_STATE_HOME: join(folder, "state"), XDG_CONFIG_HOME: join(folder, "config") };
-  return {
-    words: [join(import.meta.dirname, "screen-feedback.ts"), ...words],
-    given: { cwd: folder, env: { ...env, ...own, ...more }, timeout: commandMilliseconds },
-  };
-}
-function run(asked: readonly string[], input = "", more: More = {}) {
-  const { words, given } = howToRun(asked, more);
-  const options = { ...given, input, encoding: "utf8" } as const;
-  const { status, stdout, error } = spawnSync(process.execPath, words, options);
+  const command = [join(import.meta.dirname, "screen-feedback.ts"), ...words];
+  const { status, stdout, error } = spawnSync(process.execPath, command, {
+    cwd: folder,
+    env: { ...env, ...own, ...more },
+    timeout: commandMilliseconds,
+    input,
+    encoding: "utf8",
+  });
   if (error) {
     throw error;
   }
@@ -107,19 +96,6 @@ test("where a window stands can be set before a page is open", () => {
   assert.equal(status, 1);
   assert.match(JSON.parse(stdout).refused, /bottom-right, bottom-left/);
   assert.deepEqual(JSON.parse(run(["set", "windows.panel"]).stdout).windows, {});
-});
-
-test("what another program is just setting is not lost", async () => {
-  const path = join(folder, ".screen-feedback", "settings.json");
-  mkdirSync(dirname(path), { recursive: true });
-  writeFileSync(`${path}.new`, '{ "font": "page" }');
-  const { words, given } = howToRun(["set", "textSize", "90", "--scope", "repository"]);
-  const second = spawn(process.execPath, words, given);
-  const ended = once(second, "exit");
-  await setTimeout(500);
-  renameSync(`${path}.new`, path);
-  assert.deepEqual(await ended, [0, null]);
-  assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), { font: "page", textSize: 90 });
 });
 
 test("started through npm, the folder of the caller counts", () => {
