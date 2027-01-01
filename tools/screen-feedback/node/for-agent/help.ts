@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { settingsInUse } from "../../browser/settings-in-use.ts";
 import type { Slice } from "../../browser/slice.ts";
 import { patienceMinutes } from "../../core/agent-now.ts";
+import { exampleOfKinds } from "../../core/comment-kinds.ts";
 import { isLook, lookNames } from "../../core/look-rules.ts";
 import { allowedBy, allRules } from "../../core/settings.ts";
 import { allowedPlaces } from "../../core/window-placements.ts";
@@ -67,8 +68,9 @@ export const helpWith = (
       Password, payment and one-time-code fields and [data-private] are blank. "noScreenshot" says why
       there is none. "files" are the attachments, each with its "path". "missingFiles" could not be
       kept: ask for one if you need it. "details" is what went before the comment: "breadcrumbs" are
-      the last actions, page errors and failed requests, "browser" is the browser. "leftOut" names
-      what is off or what the person removed. "rewordings" are words to put in place of others.
+      the last actions, page errors and failed requests, "browser" is the browser, and "pageState" the
+      state that the page itself handed over. "values" are values of the page that the person wants
+      changed. "leftOut" names what is off or what the person removed. "rewordings" are words to put in place of others.
   screen-feedback settings [<name>]
       What can be set: the value now, who set it, what else is allowed, and mistakes in the files.
   screen-feedback set <name> [<value>] [--scope user|repository]
@@ -76,6 +78,7 @@ export const helpWith = (
       .screen-feedback/settings.json. An open window shows it at once. What the user has set wins
       over the repository. Without a value it is reset. The settings and their defaults:
 ${linesOfSettings(slices)}
+      What a comment can be: set commentKinds "${exampleOfKinds}"
       Where a window stands: set windows.panel.place left  (${allowedPlaces})
       The look begins with the theme, and these lie on top. "settings <name>" says what each can be:
 ${linesOfLook}

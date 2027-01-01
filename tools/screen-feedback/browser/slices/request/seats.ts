@@ -1,25 +1,25 @@
 import { make } from "@melodic-software/design-system";
 
 import type { PanelPart } from "../../slice.ts";
-import { word } from "../../strings.ts";
 
 interface Pieces {
+  readonly name: string;
   readonly head: HTMLElement;
   readonly front: readonly HTMLElement[];
   readonly rest: HTMLElement;
   readonly foot: HTMLElement;
 }
 
-export function seatsOf({ head, front, rest, foot }: Pieces) {
-  const seat = (name: string): HTMLElement =>
-    make("div", { class: `request request-in-${name}`, hidden: true });
+export function seatsOf({ name, head, front, rest, foot }: Pieces) {
+  const seat = (place: string): HTMLElement =>
+    make("div", { class: `request request-in-${place}`, hidden: true });
   const seats = {
     header: seat("header"),
     front: seat("front"),
     first: seat("first"),
     footer: seat("footer"),
   };
-  Object.assign(seats.front, { role: "group", ariaLabel: word("request.window") });
+  Object.assign(seats.front, { role: "group", ariaLabel: name });
   seats.header.append(head);
   seats.front.append(...front);
   seats.first.append(rest);

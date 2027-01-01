@@ -9,15 +9,13 @@ import { watchPasswords } from "./surface/shown-passwords.ts";
 
 const url = document.currentScript?.getAttribute("src") ?? "";
 const beside = (name: string): string => new URL(name, new URL(url, document.baseURI)).href;
-const adapter = hearAdapter();
 const takePicture = pictureFrom(cameraAt(beside("screenshot.js")), {
   wasPassword: watchPasswords(new AbortController().signal),
-  fromPage: adapter.screenshot,
 });
 
 openFeedback({
   session: (around) => ({ ...sessionOverSocket(beside("session"), around), takePicture }),
-  adapter,
+  adapter: hearAdapter(),
   slices: slicesWithAgent,
   hasReplies: true,
   hasRepository: true,

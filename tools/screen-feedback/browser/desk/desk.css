@@ -587,6 +587,14 @@
 .foldable:has(> .behind-key:not([hidden])) > :not(.behind-key) {
   display: none;
 }
+.suggested-values {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-near);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .line.on-tool,
 .pin.on-tool {
   z-index: 1;

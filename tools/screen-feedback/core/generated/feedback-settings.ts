@@ -22,6 +22,7 @@ export type FeedbackSettings = Look & {
   pageErrors?: PageErrors;
   failedRequests?: FailedRequests;
   browser?: Browser;
+  commentKinds?: KindsOfComments;
   windows?: Windows;
   [k: string]: unknown;
 };
@@ -392,6 +393,12 @@ interface Look {
   keyDepth?: DepthOfKeys;
   opacity?: Opacity;
   [k: string]: unknown;
+}
+/**
+ * What a comment can be, each kind by its id with the label that the person reads. A request that names its own shows those instead.
+ */
+interface KindsOfComments {
+  [k: string]: string;
 }
 /**
  * Where each window of the tool stands. Sizes are in text sizes, so a window grows with its text.

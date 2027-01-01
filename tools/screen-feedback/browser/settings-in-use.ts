@@ -1,4 +1,4 @@
-import { type DetailName, detailNames } from "../core/details.ts";
+import { namesOfRecorded, type RecordedName } from "../core/details.ts";
 import { lookNames } from "../core/look-rules.ts";
 import type { SettingName } from "../core/settings.ts";
 import type { PanelSlice, Slice } from "./slice.ts";
@@ -22,7 +22,7 @@ const settingsOf = ({
 
 export const settingsInUse = (
   slices: readonly Slice[],
-  details: readonly DetailName[] = detailNames,
+  details: readonly RecordedName[] = namesOfRecorded,
 ): readonly SettingName[] => [
   ...settingsOfKernel,
   ...details,
