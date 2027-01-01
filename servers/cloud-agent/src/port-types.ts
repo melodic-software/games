@@ -69,6 +69,20 @@ export interface RateLimits {
   readonly graphql: ApiBudget;
 }
 
+export interface OpenPullRequest {
+  readonly number: number;
+  readonly title: string;
+  readonly isDraft: boolean;
+  readonly files: readonly string[];
+  readonly hasAllFiles: boolean;
+}
+
+export interface OpenPullRequestList {
+  readonly total: number;
+  readonly pullRequests: readonly OpenPullRequest[];
+  readonly graphqlPoints?: number | undefined;
+}
+
 export interface GitHubPort {
   getRepositoryMetadata(request: { readonly repository: string }): Promise<RepositoryMetadata>;
   getApiBudget(): Promise<ApiBudget>;
@@ -78,6 +92,7 @@ export interface GitHubPort {
     readonly repository: string;
     readonly workflow: string;
   }): Promise<readonly ListedRun[] | undefined>;
+  listOpenPullRequests(request: { readonly repository: string }): Promise<OpenPullRequestList>;
   dispatchWorkflow(request: DispatchWorkflowRequest): Promise<DispatchWorkflowResult>;
   createIssue(request: CreateIssueRequest): Promise<CreatedIssue>;
   linkSubIssue(request: {

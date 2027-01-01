@@ -101,6 +101,18 @@ describe("room under the limits on active runs", () => {
     });
   });
 
+  it("counts a started run for all repositories also when GitHub does not find the workflow there", async () => {
+    let isFound = true;
+    const { service } = openService({
+      port: { listRecentRuns: async () => (isFound ? [] : undefined) },
+    });
+    await service.startBoundedRun("draftPrRun", { ...TARGET, task: "Change it" });
+    isFound = false;
+    const { activeRunLimits } = await service.describeTarget(TARGET);
+    assert.deepEqual(activeRunLimits.draftPrRun, { active: null, limit: 2, startsLeft: null });
+    assert.deepEqual(activeRunLimits.allRepositories, { active: 1, limit: 6, startsLeft: 5 });
+  });
+
   it("gives null for a count that cannot be read, and still the limit", async () => {
     const { service } = openService({
       port: { listRecentRuns: () => Promise.reject(new Error("HTTP 502")) },

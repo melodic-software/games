@@ -79,6 +79,8 @@ Commands:
                  The draft starts from <name> and targets it, instead of the default branch.
                  Merging its pull request closes the issue <num> of the same repository.
                  GitHub does that only on the default branch, so leave out --branch then.
+                 The answer names the open pull requests that change files or folders
+                 that the task names, and counts the other active draft runs.
   dispatch       --repo <o/r> --workflow <file.yml> [--ref main] [--input k=v ...]
                  [--context-repo <o/r> ...] [--prefetch-url <https-url> ...]
   delegate       --repo <o/r> --title <text> [--body <text> | --body-file <path|->]

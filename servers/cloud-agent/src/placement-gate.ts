@@ -68,16 +68,14 @@ export interface CloudTargetDescription extends Readonly<Record<BoundedRunKind, 
   readonly rateLimits: RateLimits | null;
 }
 
-type AuthorizedBoundedRunSettings = BoundedRunSettings & {
-  readonly verifyMode?: AllowedVerifyMode | undefined;
-};
+interface AuthorizedBoundedRun {
+  readonly settings: BoundedRunSettings & { readonly verifyMode?: AllowedVerifyMode | undefined };
+  readonly activeRuns: number | undefined;
+}
 
 export interface PlacementGate {
   describe(repository: string): Promise<CloudTargetDescription>;
-  authorizeBoundedRun(
-    kind: BoundedRunKind,
-    target: RunTarget,
-  ): Promise<AuthorizedBoundedRunSettings>;
+  authorizeBoundedRun(kind: BoundedRunKind, target: RunTarget): Promise<AuthorizedBoundedRun>;
   /** Counts a started run against the run limit until GitHub lists it as completed. */
   recordBoundedRun(kind: BoundedRunKind, location: RunLocation, runId: number | undefined): void;
   authorizeOtherRun(target: RunTarget): Promise<void>;
@@ -214,14 +212,12 @@ function summarizeOrgActiveRuns(
     if (!reading.known) {
       return { orgActiveRuns: reading, orgActiveRunIds: [], orgActiveRunRefs: [] };
     }
-    if (reading.value === undefined) {
-      continue;
-    }
-    const activeListed = reading.value.filter((run) => !isRunCompleted(run));
+    const listed = reading.value ?? [];
+    const activeListed = listed.filter((run) => !isRunCompleted(run));
     if (activeListed.length >= MAX_COUNTED_RUNS) {
       truncated = true;
     }
-    const started = startedRuns.countUnfinished(location, reading.value);
+    const started = startedRuns.countUnfinished(location, listed);
     total += activeListed.length + started.unlisted;
     refs.push(...collectLocationActiveRefs(location.repository, activeListed, started.unlistedIds));
   }
@@ -505,9 +501,14 @@ export function createPlacementGate(options: {
         throw createDenial(kind, repository, [NOT_ENABLED_REFUSAL]);
       }
       const readings = startReading(repository);
-      const { refusals } = await checkBoundedRun(kind, settings, readings, usesContextRepositories);
+      const { refusals, activeRuns } = await checkBoundedRun(
+        kind,
+        settings,
+        readings,
+        usesContextRepositories,
+      );
       assertNoRefusals(kind, repository, refusals);
-      return settings;
+      return { settings, activeRuns: activeRuns.known ? activeRuns.value : undefined };
     },
 
     recordBoundedRun(kind, location, runId) {
