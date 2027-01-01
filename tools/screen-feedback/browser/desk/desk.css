@@ -412,12 +412,8 @@
   margin-left: calc(-1 * var(--space-near));
 }
 [data-control][aria-disabled="true"] {
+  opacity: 0.5;
   cursor: default;
-}
-@media (forced-colors: none) {
-  [data-control][aria-disabled="true"] {
-    opacity: 0.5;
-  }
 }
 .extras:not(:has(> :not([hidden]))) {
   display: none;

@@ -15,17 +15,6 @@
     background: Highlight;
     color: HighlightText;
   }
-  :is(.cap, .quiet, .field):is([disabled], [aria-disabled="true"]) {
-    border-color: GrayText;
-    color: GrayText;
-  }
-  :is(.cap, .quiet)[aria-pressed="true"]:is([disabled], [aria-disabled="true"]):is(
-    :hover,
-    :not(:hover)
-  ) {
-    background: GrayText;
-    color: Canvas;
-  }
   .cap.latch::before {
     border: 1px solid currentColor;
   }
