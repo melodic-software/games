@@ -52,7 +52,21 @@ async function makeFolderForCommand(): Promise<SweptFolder> {
   return saved;
 }
 
+function placesOf(url: string): string[] {
+  const place = URL.parse(url);
+  if (!place?.hostname.endsWith(".localhost")) {
+    return [url];
+  }
+  place.hostname = "127.0.0.1";
+  return [url, place.href];
+}
+
 export async function answers(url: string, signal: AbortSignal): Promise<boolean> {
+  const all = await Promise.all(placesOf(url).map((place) => answersAt(place, signal)));
+  return all.includes(true);
+}
+
+async function answersAt(url: string, signal: AbortSignal): Promise<boolean> {
   try {
     const { body } = await fetch(url, { signal, redirect: "manual" });
     await body?.cancel();

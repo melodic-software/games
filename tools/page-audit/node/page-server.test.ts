@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { chmodSync, globSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { createServer } from "node:net";
+import { createServer as createWebServer } from "node:http";
+import { type AddressInfo, createServer } from "node:net";
 import { dirname, join } from "node:path";
 import { describe, type TestContext, test } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
@@ -18,7 +19,7 @@ import {
   withChromium,
   withNetwork,
 } from "./fixtures/try-page.ts";
-import { type PageServer, startServer } from "./page-server.ts";
+import { answers, type PageServer, startServer } from "./page-server.ts";
 
 function newTemporaryFolder(name: string): string {
   const folder = join(scratch, name);
@@ -101,6 +102,17 @@ const describeOnceEnded = (test: TestContext, server: PageServer): Promise<strin
   );
 
 const visit = (server: PageServer) => fetch(server.url).then((response) => response.text());
+
+test(
+  "A page with a name of its own was waited for until the patience ended.",
+  withNetwork,
+  async () => {
+    await using server = createWebServer((_, response) => response.end("ours"));
+    await once(server.listen(0, "127.0.0.1"), "listening");
+    const { port } = server.address() as AddressInfo;
+    assert.ok(await answers(`http://kites.localhost:${port}/`, AbortSignal.timeout(5000)));
+  },
+);
 
 test("a page that sets a cookie and leads back to itself is an answer", withNetwork, async () => {
   assert.equal(await describeAfter(serveWith("wants a cookie")), undefined);
