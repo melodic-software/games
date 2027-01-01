@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         browsers: [chromium]
-        part: [proof]
+        part: [1/1, proof]
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -42,9 +42,9 @@ jobs:
           mkdir -p "$TRIAL_PICTURES"
           if [ "$PART" = proof ]; then
             sed -i '/x >= 0 \&\& y >= 0/s/x >= 0 \&\& y >= 0/x === x \&\& y === y/' browser/slices/callouts/callouts.ts
-            sed -i '/justify-self: stretch/d' browser/slices/settings/settings.css
+            sed -i '/--writing-key: max(40px/d' browser/dock/dock.css
             git diff --stat
-            node --test --test-name-pattern="number of callouts|ends at the same edge" node/room-in-panel.browser.test.ts node/callouts.browser.test.ts
+            node --test --test-name-pattern="as high as a finger" node/room-in-panel.browser.test.ts
           elif [ "$PART" = tip ]; then
             node --test node/trial-tip.browser.test.ts
           elif [ "$PART" = 4/6 ]; then
