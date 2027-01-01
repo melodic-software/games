@@ -352,6 +352,7 @@ export async function openSession(
           events,
           numberedComments,
           unsentCount: unsent.size,
+          ...sinceWhen(unsent.values()),
           isEditorOpen: [...tabs].some((tab) => tab.isEditorOpen()),
           places: placesNow(),
         })),
@@ -436,6 +437,10 @@ export async function openSession(
   };
 }
 
+function sinceWhen(items: Iterable<Comment | Reply>): { readonly unsentSince?: string } {
+  const times = [...items].map(({ created, modified }) => Date.parse(modified ?? created));
+  return times.length === 0 ? {} : { unsentSince: new Date(Math.min(...times)).toISOString() };
+}
 const isSame = (one: unknown, other: unknown): boolean =>
   JSON.stringify(one) === JSON.stringify(other);
 const timeAfter = (latest: string): string =>

@@ -47,6 +47,9 @@ const help = `A person points at a running page and says what is wrong; you answ
       Waits until the person sends something, prints all that waits, and ends. It changes no comment,
       so it may be stopped and started again. With --timeout it ends after that time in any case.
       One listens at a time: a new one ends the one before.
+      "unsentCount" in the answers of open, listen and comments is how many comments and replies the
+      person has begun and not sent, and "unsentSince" is when the first was begun. Only the person
+      can send them, and you do not get their words: ask whether they meant to.
   screen-feedback ack <batch>
       Says that you have read a batch. Until then it comes again.
   screen-feedback reply <comment> <in-progress|done|declined|question> [text]

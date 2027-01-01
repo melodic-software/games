@@ -285,9 +285,10 @@
   flex-wrap: wrap;
   margin-left: auto;
 }
-.room-for-count {
-  display: grid;
-  min-width: calc(1.6 * max(11px, 0.75 * var(--u)));
+.open-not-sent {
+  justify-content: center;
+  min-width: max(24px, 1.5 * var(--u));
+  padding: 0;
 }
 .desk[data-folded] > header .icon-down,
 .previous .icon {

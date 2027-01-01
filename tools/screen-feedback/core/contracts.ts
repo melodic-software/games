@@ -146,6 +146,7 @@ export interface AgentSession {
   read(): Promise<
     Omit<Stored, "unsent" | "seen"> & {
       readonly unsentCount: number;
+      readonly unsentSince?: string;
       readonly isEditorOpen: boolean;
       readonly places: Places;
     }
