@@ -9,6 +9,7 @@ import { Refused } from "../../core/refused.ts";
 import { type Values, valuesAtStart } from "../../core/settings.ts";
 import type { Box } from "../../core/shapes.ts";
 import { textOf } from "../../core/text.ts";
+import { scrollThatUncovers } from "../../core/uncover.ts";
 import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
 import { wordsForPerson } from "../refused-words.ts";
 import type { CalloutsOnPage, Desk, Draft, PanelSlice, PictureKind, View } from "../slice.ts";
@@ -123,6 +124,7 @@ export function openDesk({
     drafts.write(`${textOf(drafts.now()?.item ?? item)} ${words}`.trim());
   });
   let written: Draft | undefined;
+  let timesBegun = 0;
   keepPageWhenFilesDrop(root);
 
   function placeOf(comment: Comment): Pick<Draft, "target" | "where"> {
@@ -202,6 +204,17 @@ export function openDesk({
     panel.holdOpen(isWritingInPanel() && !isJoining(now));
     panel.node.toggleAttribute("data-aside", drafts.waitsFor() === "area");
     editor.show(now);
+    if (timesBegun !== drafts.timesBegun()) {
+      timesBegun = drafts.timesBegun();
+      uncover(written?.where?.box);
+    }
+  }
+  function uncover(mark: Box | undefined): void {
+    const windows = [panel.node, editor.node].map((one) => one.getBoundingClientRect());
+    const by = mark ? scrollThatUncovers(mark, windows, innerHeight) : 0;
+    if (by !== 0) {
+      scrollBy({ top: by, behavior: "instant" });
+    }
   }
   const isJoining = ({ tool }: View): boolean => tool !== undefined && drafts.waitsFor() === "mark";
   const isWritingInPanel = (): boolean => written !== undefined && editor.isInPanel();

@@ -203,7 +203,7 @@ test("words that are dictated may come after the key", inBrowser, async () => {
   await person.sees("Add");
 });
 
-test("after the comment on the whole page the next one is typed at once", inBrowser, async () => {
+test("after a comment on the whole page one press begins the next one", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { open } = await openLoop(cleanUp);
   const page = await open("/page");
@@ -211,8 +211,9 @@ test("after the comment on the whole page the next one is typed at once", inBrow
   await person.press("Whole page");
   await person.write("One");
   await page.keyboard.press("Control+Enter");
-  await person.write("Two");
   await person.sees("Sent");
+  await person.press("Whole page");
+  await person.write("Two");
   assert.equal(await person.words(field), "Two");
 });
 
@@ -304,7 +305,7 @@ test("what is written while nobody can keep it is not lost", inBrowser, async ()
   await person.press("Point");
   await markIn(page, person, "#save");
   await person.write("Before");
-  await person.sees("Not sent");
+  await person.seesKey("Send all");
   assert.equal(await isHeld(), true);
 
   await kill();
@@ -343,7 +344,6 @@ test("a program that slept keeps what was written meanwhile", inBrowser, async (
   await person.sees("Not saved yet");
   signal("SIGCONT");
   await person.seesNoLonger("Not saved yet");
-  await person.sees("Not sent");
   await person.press("Send all");
   await person.sees("Sent");
   assert.equal((await run(["comments"])).answer.comments[0].text, "Good morning");
@@ -508,7 +508,6 @@ test("a comment that is withdrawn takes no reply", inBrowser, async () => {
   await person.press("Done1");
   await person.sees("Withdrawn");
   await person.press("1");
-  await person.press("Whole page");
   await person.seesNoKey("Send now");
   assert.equal((await loop.ask({ word: "comments" })).unsentCount, 0);
 });

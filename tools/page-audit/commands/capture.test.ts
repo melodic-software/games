@@ -39,7 +39,6 @@ const watchContexts = (browser: Browser, see: (context: BrowserContext) => unkno
   },
 });
 
-// Why: Windows reaches a port that WSL just opened a little later than WSL itself.
 const reachingLate = (refusals: number) =>
   chromiumWith((browser) => {
     let left = refusals;

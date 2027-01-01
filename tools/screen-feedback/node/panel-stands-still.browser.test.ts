@@ -75,7 +75,7 @@ for (const kind of kinds) {
       await first.press("Point");
       await first.mark(500, 30);
       await first.write("Long words");
-      await first.sees("Not sent");
+      await first.seesKey("Send all");
       const other = await page.context().newPage();
       await other.goto(page.url());
       const second = await personAt(other);
@@ -96,7 +96,7 @@ for (const kind of kinds) {
       await first.press("Point");
       await first.mark(500, 30);
       await first.write("Long words");
-      await first.sees("Not sent");
+      await first.seesKey("Send all");
       const other = await page.context().newPage();
       await other.addInitScript(notePlacesOfKeys, { names, late: lettersLateMilliseconds });
       await other.goto(page.url());

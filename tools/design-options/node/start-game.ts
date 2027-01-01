@@ -5,7 +5,7 @@ import type { GameState } from "../core/plan.ts";
 
 export interface RunningGame {
   readonly address: string;
-  readonly state: () => GameState;
+  readonly state: () => Promise<GameState>;
 }
 
 const patienceMilliseconds = 120_000;
@@ -16,7 +16,7 @@ export async function startGame(
   cleanUp: AsyncDisposableStack,
 ): Promise<RunningGame> {
   if (serve === undefined) {
-    return { address, state: () => ({ isStarting: false }) };
+    return { address, state: async () => ({ isStarting: false }) };
   }
   const server = await startServer(
     { url: address, serve, patienceMilliseconds, startsIn: folder },
@@ -28,8 +28,8 @@ export async function startGame(
   });
   return {
     address: server.url,
-    state() {
-      const trouble = isStarting ? undefined : server.describeProblem();
+    async state() {
+      const trouble = isStarting ? undefined : await server.describeProblem();
       return { isStarting, ...(trouble !== undefined && { trouble }) };
     },
   };

@@ -125,10 +125,11 @@ test("a session that was killed at any step goes on with the next open", inBrows
   };
   const first = await personAt(await open("/page"));
   await say(first, "Not sent yet");
-  await first.sees("Not sent yet");
+  await first.seesKey("Send all");
 
   const { person } = await goOn();
-  await person.sees("Not sent yet");
+  await person.seesKey("Send all");
+  assert.equal(await person.words("Comment"), "Not sent yet");
   await sendAll(person);
 
   await goOn();
@@ -221,7 +222,8 @@ test("a command finds its session from a subfolder, and names the others", inBro
 test("of several answers all are stored or none", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { open, run } = await openLoop(cleanUp);
-  const person = await personAt(await open("/page"));
+  const page = await open("/page");
+  const person = await personAt(page);
   await say(person, "Too small");
   await sendAll(person);
   await run(["ack", (await run(["listen"])).answer.batches[0].id]);
@@ -242,6 +244,7 @@ test("of several answers all are stored or none", inBrowser, async () => {
   const unexplained = '[{"comment":"c1","status":"done"},{"comment":"c1","status":"question"}]';
   assert.match(await refused(unexplained), /Say why for comment c1/);
   assert.equal((await run(["reply", "-"], said(1))).exitCode, 0);
+  await page.keyboard.press("Escape");
   await person.press("Done1");
   await person.sees("Larger");
 });

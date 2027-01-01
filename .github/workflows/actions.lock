@@ -17,6 +17,7 @@ workflows:
         - 'actions/checkout@v7'
         - 'actions/setup-node@v7'
         - 'actions/upload-artifact@v7.0.2'
+    '.github/workflows/on-pull-request-unblock.yml': []
     '.github/workflows/pr-check-contract.yml':
         - 'melodic-software/ci-workflows@main'
     '.github/workflows/pr-require-checks.yml':
@@ -49,6 +50,6 @@ dependencies:
         repo_id: 192625955
     'melodic-software/ci-workflows@main':
         ref: 'main'
-        commit: 'sha1-30046a8debc021528852cdeb0b8807bb2662e6f3'
+        commit: 'sha1-71d24d826d93dd915f5b6bf2ad486b4e7dbee467'
         owner_id: 58273638
         repo_id: 1277198087

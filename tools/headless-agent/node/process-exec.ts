@@ -158,7 +158,6 @@ function executeChildProcess(spec: ProcessExecSpec): Promise<ProcessExecResult> 
       if (graceTimer !== undefined || finished) {
         return;
       }
-      // Why: keep timer referenced so orphaned pipe holders cannot hang settlement.
       graceTimer = setTimeout(() => {
         child.stdout?.destroy();
         child.stderr?.destroy();

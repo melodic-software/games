@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  globSync,
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import test, { type TestContext } from "node:test";
@@ -19,6 +28,17 @@ test("Chromium uses its run's profile for launch and registry cleanup", () => {
   assert.match(chromium, /"\$profilePrefix-\$safe"/);
   assert.match(chromium, /\$profileName\s*=\s*Get-ProfileName \$PSScriptRoot/);
   assert.match(chromium, /PreferenceMACs\\\$profileName/);
+});
+
+test("only the relay writes to a pipe that its reader can close before the browser is cleaned up", () => {
+  const writers = globSync("**/*.ps1", { cwd: folder }).filter((file) =>
+    /OpenStandardOutput|\[Console\]::(?:Out|Write)|Write-(?:Host|Output)/i.test(
+      readFileSync(join(folder, file), "utf8"),
+    ),
+  );
+  assert.deepEqual(writers, ["relay.ps1"]);
+  const relay = readFileSync(join(folder, "relay.ps1"), "utf8");
+  assert.doesNotMatch(relay, /Start-Process|restore-shortcuts|end-of-run/i);
 });
 
 test("the named mutex covers shared state even after abandonment", () => {
@@ -250,6 +270,18 @@ test("after a crash only dirty jump lists keep their baseline", requiresPowerShe
   assert.equal(readFileSync(edited, "utf8"), "user edit");
   assert.equal(existsSync(removed), false);
   assert.equal(existsSync(state), false);
+});
+
+test("saving the state never changes the earlier file in place", requiresPowerShell, (t) => {
+  const { execute, state, list } = fixture(t);
+  writeFileSync(list, clean);
+  execute(startFirst);
+  const earlier = readFileSync(state, "utf8");
+  const linked = `${state}.linked`;
+  linkSync(state, linked);
+  execute(startSecond);
+  assert.notEqual(readFileSync(state, "utf8"), earlier);
+  assert.equal(readFileSync(linked, "utf8"), earlier);
 });
 
 test("a reused PID cannot keep a dead owner registered", requiresPowerShell, (t) => {

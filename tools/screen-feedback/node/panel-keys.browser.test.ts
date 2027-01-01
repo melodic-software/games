@@ -9,7 +9,7 @@ import { byMouse, nowhere } from "./fixtures/ways.ts";
 
 const placesOfKeys = (person: Person): Promise<(readonly [string | null, number])[]> =>
   person.look((root) =>
-    [...root.querySelectorAll<HTMLElement>(".desk :is(header, .tools) button")].map(
+    [...root.querySelectorAll<HTMLElement>(".desk > :is(header, footer) button")].map(
       (key) =>
         [key.ariaLabel ?? key.textContent, Math.round(key.getBoundingClientRect().x)] as const,
     ),
@@ -48,19 +48,18 @@ suite("keys of the panel", { concurrency: 3 }, () => {
       await person.seesNoLonger("Send now");
       await keyboard.press("Escape");
       await person.isOff("Point");
-      const listed = await person.look((root) => {
-        const { x, y } = root.querySelector(".thread")?.getBoundingClientRect() ?? new DOMRect();
-        return { x: x + 40, y: y + 10 };
-      });
       let words = "Wider";
       for (const clicks of [1, 2]) {
+        const listed = await person.look((root) => {
+          const { x, y } = root.querySelector(".thread")?.getBoundingClientRect() ?? new DOMRect();
+          return { x: x + 40, y: y + 10 };
+        });
         await mouse.click(listed.x, listed.y, { clickCount: clicks, delay: 5 });
         await person.sees("Send now");
         await person.write("!");
         words += "!";
         assert.equal(await valueAtLast(() => person.words("Comment"), words), words);
-        await mouse.click(listed.x, listed.y);
-        await person.goToKey("1");
+        await person.goToKey("Close");
         await keyboard.press("Escape");
         await person.seesNoLonger("Send now");
       }

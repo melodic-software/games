@@ -46,6 +46,9 @@ export async function useTool(page: Page, person: Person, name: string): Promise
 export const lockTool = (ask: Loop["ask"]): Promise<unknown> =>
   ask({ word: "set", scope: "user", name: "toolLock", value: true });
 
+export const standAtMark = (ask: Loop["ask"]): Promise<unknown> =>
+  ask({ word: "set", scope: "user", name: "windows.conversation", value: { place: "mark" } });
+
 export async function comment(page: Page, person: Person, selector: string): Promise<void> {
   await useTool(page, person, "Point");
   const { x, y } = await middle(page, selector);
