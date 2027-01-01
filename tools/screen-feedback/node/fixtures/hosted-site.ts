@@ -59,7 +59,10 @@ export async function serveHosted(
     }
     const page = pages[request.url ?? ""];
     response
-      .writeHead(page ? 200 : 404, { "content-type": "text/html", "set-cookie": signedIn })
+      .writeHead(page ? 200 : 404, {
+        "content-type": "text/html",
+        "set-cookie": `${signedIn}; Path=/`,
+      })
       .end(page?.replace("<title>", `${tag}<title>`));
   });
   await new Promise<void>((resolve) => void server.listen(0, "127.0.0.1", resolve));

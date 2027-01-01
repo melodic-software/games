@@ -217,7 +217,7 @@ test("older words are not sent either when the tool renews itself meanwhile", as
   next.adopt(left);
   await settled();
   assert.deepEqual(
-    sent.map((item) => item && textOf(item)),
+    sent.flatMap((item) => item ?? []),
     [],
   );
   isShown(next, "Wider");

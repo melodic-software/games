@@ -27,19 +27,19 @@ test("an agent on this computer gets the URL with its values", () => {
 });
 
 const nextAfter = (...replies: readonly LogEvent[]): readonly string[] => {
-  const asked = [sent(1, comment(1, "Wider"), comment(2, "Slower")), acknowledged(1)];
+  const asked = [sent(10, comment(1, "Wider"), comment(2, "Slower")), acknowledged(10)];
   const read = { events: [...asked, ...replies], numberedComments: numbered(1, 2), places: {} };
   return nextOf(forAgent(read, () => undefined));
 };
 
 test("an agent that has only asked back listens for the answer", () => {
-  const first = replied(2, { comment: 1, batch: 1 }, "done");
-  const second = replied(3, { comment: 2, batch: 1 }, "question", "Which one?");
+  const first = replied(11, { comment: 1, batch: 10 }, "done");
+  const second = replied(12, { comment: 2, batch: 10 }, "question", "Which one?");
   assert.deepEqual(nextAfter(first, second), ["listen"]);
 });
 
 test("the work that was begun comes before an older comment that was only read", () => {
-  const second = replied(2, { comment: 2, batch: 1 }, "in-progress");
+  const second = replied(11, { comment: 2, batch: 10 }, "in-progress");
   assert.deepEqual(nextAfter(second), ["reply", "c2", "done"]);
 });
 
