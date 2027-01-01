@@ -358,7 +358,10 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
       await fieldHears();
       await page.keyboard.type(words);
     },
-    words: (field) => ask((tool, name) => tool.key(name).value, field),
+    async words(field) {
+      await person.seesKey(field);
+      return ask((tool, name) => tool.key(name).value, field);
+    },
     isEmpty: (field) =>
       settles(`${field} is empty`, (tool, name) => tool.key(name).value === "", field),
     isAt: (field, { x, y }, gap) =>

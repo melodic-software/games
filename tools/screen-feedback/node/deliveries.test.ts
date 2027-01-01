@@ -53,12 +53,20 @@ globalThis.localStorage = {
 } as Storage & typeof localStorage;
 let meetings = 0;
 let requests = 0;
+let endpoint = "";
+let testsBegun = 0;
 beforeEach(() => {
   mock.timers.enable({ apis: ["setTimeout", "Date"], now: Date.now() });
   requests = 0;
   kept.clear();
   service = smallService();
-  globalThis.fetch = async (_url, init) => {
+  testsBegun += 1;
+  endpoint = `http://service-${testsBegun}/v1/intake`;
+  globalThis.fetch = async (url, init) => {
+    if (url !== endpoint) {
+      throw new TypeError("The service of an earlier test is gone.");
+    }
+    const { answer: answerNow } = service;
     const body = String(init?.body);
     const { id: name } = JSON.parse(body) as { id: string };
     requests += 1;
@@ -66,7 +74,7 @@ beforeEach(() => {
     meetings += Number(onTheirWay.has(name));
     onTheirWay.add(name);
     await setImmediate();
-    const answer = service.answer(body);
+    const answer = answerNow(body);
     await setImmediate();
     onTheirWay.delete(name);
     if (!answer) {
@@ -112,12 +120,7 @@ async function openWindow(storage: Storage, name = "delivery") {
   const { deliver, tryAgain, sendBeforeLeaving } = openDeliveries({
     agent,
     delivery: intake(
-      {
-        endpoint: "http://service/v1/intake",
-        repository: "example/app",
-        kind: "issue",
-        issueNumber: 12,
-      },
+      { endpoint, repository: "example/app", kind: "issue", issueNumber: 12 },
       {
         attach: async (item) => {
           const attached = await attach(item);
