@@ -20,6 +20,9 @@
   scroll-padding-block: var(--space-near);
   overflow: hidden auto;
 }
+.settings-body > .quiet {
+  justify-self: start;
+}
 .desk .settings-foot {
   flex: none;
   flex-wrap: wrap;

@@ -38,7 +38,7 @@ test("Escape goes back one step at a time, and closes the window last", inBrowse
   await person.sees("Neutral: built-in");
   await page.keyboard.press("Escape");
   await person.seesNoLonger("Neutral: built-in");
-  assert.match(await person.focused(), /^Themes/);
+  assert.match(await person.focused(), /^Settings/);
 });
 
 test(
