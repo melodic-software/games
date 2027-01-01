@@ -77,9 +77,7 @@ export function openPanel(
     const hasNews = isFolded && newReplies > 0;
     fold.ariaExpanded = String(!isFolded);
     fold.ariaLabel = word(isFolded ? "panel.unfold" : "panel.fold");
-    fold.title = hasNews
-      ? `${fold.ariaLabel}\n${word("panel.newReplies", { count: newReplies })}`
-      : fold.ariaLabel;
+    fold.title = hasNews ? word("panel.newReplies", { count: newReplies }) : fold.ariaLabel;
     fold.classList.toggle("has-news", hasNews);
   }
   function countReplies({ comments, seen }: View): void {

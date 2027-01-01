@@ -27,6 +27,37 @@ const unexplained = (person: Person): Promise<string[]> =>
       );
   });
 
+test("a tooltip comes for a mouse from the page, and goes with it", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open } = await openLoop(cleanUp);
+  const page = await open("/page");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const person = await personAt(page);
+  await person.seesKey("Settings");
+  const key = await person.look((root) => {
+    const { x = 0, y = 0 } =
+      root.querySelector('[aria-label="Settings"]')?.getBoundingClientRect() ?? {};
+    return { x: x + 8, y: y + 8 };
+  });
+  const tooltip = (): Promise<string> =>
+    person.look((root) =>
+      [...root.querySelectorAll(".tip:popover-open :is(.tip-name span, .tip-description)")]
+        .map(({ textContent }) => textContent)
+        .join(": "),
+    );
+  const says = "Settings: Saved for you, on every page.";
+  for (const _ of ["first", "again"]) {
+    await page.mouse.move(5, 5);
+    assert.equal(await valueAtLast(tooltip, ""), "");
+    await page.mouse.move(key.x, key.y);
+    assert.equal(await valueAtLast(tooltip, says), says);
+  }
+  await page.mouse.down();
+  await page.mouse.up();
+  await person.sees("Theme");
+  assert.equal(await valueAtLast(tooltip, ""), "", "a press closes it");
+});
+
 test("every control of every window says what it does", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { open, ask } = await openLoop(cleanUp);

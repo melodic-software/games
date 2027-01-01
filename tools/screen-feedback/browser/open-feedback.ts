@@ -1,4 +1,4 @@
-import { loadLetters, partStyles } from "@melodic-software/design-system";
+import { loadLetters, openTips, partStyles } from "@melodic-software/design-system";
 import type { FileLimits, PictureLimits } from "@melodic-software/message-composer";
 
 import type { MovedMark, Places, Push } from "../core/contracts.ts";
@@ -218,6 +218,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     letsGo,
     signal,
   });
+  const closeTooltips = openTips(host.root);
   const focus = keepFocus({
     root: host.root,
     isLeaving,
@@ -416,6 +417,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
       pointing.show({});
     }
     marks.stop();
+    closeTooltips();
     desk?.stop();
     callouts?.stop();
     host.close();

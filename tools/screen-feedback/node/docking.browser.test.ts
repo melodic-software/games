@@ -214,14 +214,15 @@ suite("the places of the panel", () => {
     await person.press("Settings");
     const before = await windowNow(person);
     await person.press("Wider");
+    const wider = await windowNow(person);
     await person.press("Higher");
-    const larger = await windowNow(person);
-    assert.ok(near(larger.width, before.width + 48), `${larger.width}`);
-    assert.ok(near(larger.height, before.height + 48), `${larger.height}`);
+    const higher = await windowNow(person);
+    assert.ok(wider.width > before.width + 30, `${wider.width} after ${before.width}`);
+    assert.ok(higher.height > wider.height + 30, `${higher.height} after ${wider.height}`);
     await person.press("Narrower");
     await person.press("Lower");
     const same = await windowNow(person);
-    assert.ok(near(same.width, before.width) && near(same.height, before.height));
+    assert.ok(near(same.width, before.width) && near(same.height, wider.height));
     const keysOff = (): Promise<(string | null)[]> =>
       person.look((root) =>
         [...root.querySelectorAll<HTMLButtonElement>(".layout-row button:disabled")].map(

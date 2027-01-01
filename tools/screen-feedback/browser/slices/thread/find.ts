@@ -85,7 +85,7 @@ export function openFind({ changed, filter, sort: sortBy, markAllSeen }: Around)
         which.note(one, count > 0 ? String(count) : "");
       }
       seeAll.hidden = filter !== "new" || !known.some((one) => passes("new", one, seen));
-      sort.title = `${word("find.sort")}: ${word(`find.${sorting}`)}\n${word(`find.${sorting}Help`)}`;
+      sort.title = `${word(`find.${sorting}`)}: ${word(`find.${sorting}Help`)}`;
       for (const control of [search, sort]) {
         control.disabled = known.length === 0;
       }

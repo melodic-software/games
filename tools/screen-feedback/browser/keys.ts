@@ -9,7 +9,7 @@ type Looks = Parameters<typeof plain.cap> extends [unknown, unknown, ...infer Re
 
 function explained(key: HTMLButtonElement, face: Explained): HTMLButtonElement {
   if ("help" in face) {
-    key.title = face.words === "" && face.name ? `${face.name}\n${face.help}` : face.help;
+    key.title = face.help;
   }
   if (face.letter !== undefined) {
     key.dataset.letter = face.letter;

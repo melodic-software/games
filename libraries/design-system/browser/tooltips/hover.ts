@@ -59,7 +59,9 @@ export function followMouse({ root, tooltip, signal }: Hover) {
     node.addEventListener(kind, actForMouse, { signal, capture: kind === "pointerdown" });
   }
   hear(root, "pointerover", ({ target }) => moveTo(target instanceof Element ? target : undefined));
-  hear(root.host, "pointerleave", () => moveTo(undefined));
+  for (const edge of [root.host, root]) {
+    hear(edge, "pointerleave", () => moveTo(undefined));
+  }
   hear(root, "pointerdown", () => {
     pressed = under;
   });

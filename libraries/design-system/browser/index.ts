@@ -27,4 +27,5 @@ export { colorRule } from "./theme/colors.ts";
 export { isStill, tokenOf, unitOf } from "./theme/computed-style.ts";
 export { letterRules, loadLetters } from "./theme/fonts.ts";
 export { withinTime } from "./timeout.ts";
+export { openTips } from "./tooltips/tooltip.ts";
 export { endsAboveKeyboard, seeWholeAgain, staysInView } from "./visual-viewport.ts";

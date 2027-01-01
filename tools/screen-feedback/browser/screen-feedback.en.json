@@ -32,7 +32,6 @@
   "panel.move": "Drag to move. A double click docks it or makes it loose",
   "panel.keys": "Arrow keys move it, with Alt they change its size, with Shift in larger steps",
   "dock.place": "Place",
-  "dock.placeNow": "Place: {$place}",
   "dock.isHere": "Here now",
   "dock.bottom-right": "Bottom right",
   "dock.bottom-left": "Bottom left",
