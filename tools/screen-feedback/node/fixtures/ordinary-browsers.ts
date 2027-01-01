@@ -8,6 +8,7 @@ import {
   type BrowserContext,
   type BrowserContextOptions,
   firefox,
+  type Page,
   webkit,
 } from "playwright-core";
 
@@ -39,6 +40,23 @@ export const whyNot = (kind: Kind): string | false => {
   return isInstalled[kind] ? false : `Run: npx playwright-core install ${kind}`;
 };
 
+const answerMilliseconds = 3000;
+function loadAgainWhenAnswerIsLost(page: Page): void {
+  const { goto } = page;
+  page.goto = async (...given) => {
+    const loading = goto.apply(page, given);
+    const isOver = loading.then(
+      () => true,
+      () => true,
+    );
+    const isAnswered = page.waitForEvent("response", { timeout: answerMilliseconds }).then(
+      () => true,
+      () => false,
+    );
+    return (await Promise.race([isOver, isAnswered])) ? loading : goto.apply(page, given);
+  };
+}
+
 const started = new Map<Kind, Promise<Browser>>();
 export async function newProfile(
   kind: Kind,
@@ -52,6 +70,9 @@ export async function newProfile(
   cleanUp.defer(() => context.close());
   if (kind !== "chromium") {
     await noteRoots(context);
+  }
+  if (kind === "webkit") {
+    context.on("page", loadAgainWhenAnswerIsLost);
   }
   return context;
 }

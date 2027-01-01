@@ -115,10 +115,7 @@
       "description": "The newest request about a page takes the place of the one before.",
       "additionalProperties": false,
       "required": ["type", "request"],
-      "properties": {
-        "type": { "const": "requested" },
-        "request": { "$ref": "#/$defs/request" }
-      }
+      "properties": { "type": { "const": "requested" }, "request": { "$ref": "#/$defs/request" } }
     },
     "requestWithdrawn": {
       "type": "object",
@@ -457,7 +454,7 @@
       "properties": {
         "type": { "const": "SpecificResource" },
         "purpose": { "const": "linking" },
-        "source": { "type": "string" },
+        "source": { "$ref": "#/$defs/linkedPage" },
         "label": { "type": "string" }
       }
     },
@@ -534,6 +531,11 @@
         "value": { "type": "string", "description": "May have several lines." }
       }
     },
+    "linkedPage": {
+      "type": "string",
+      "pattern": "^https?://",
+      "description": "The person presses it. A URL of another kind, in a log from elsewhere, could run a script."
+    },
     "link": {
       "type": "object",
       "additionalProperties": false,
@@ -541,11 +543,7 @@
       "properties": {
         "type": { "const": "SpecificResource" },
         "purpose": { "const": "linking" },
-        "source": {
-          "type": "string",
-          "pattern": "^https?://",
-          "description": "The person presses it. A URL of another kind, in a log from elsewhere, could run a script."
-        },
+        "source": { "$ref": "#/$defs/linkedPage" },
         "label": { "type": "string" },
         "sf:target": { "$ref": "#/$defs/iri", "description": "The evidence that it belongs to." }
       }

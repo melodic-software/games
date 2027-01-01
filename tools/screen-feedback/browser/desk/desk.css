@@ -412,8 +412,12 @@
   margin-left: calc(-1 * var(--space-near));
 }
 [data-control][aria-disabled="true"] {
-  opacity: 0.5;
   cursor: default;
+}
+@media (forced-colors: none) {
+  [data-control][aria-disabled="true"] {
+    opacity: 0.5;
+  }
 }
 .extras:not(:has(> :not([hidden]))) {
   display: none;
@@ -589,7 +593,7 @@
 .sure[hidden] {
   display: none;
 }
-.foldable:has(> .behind-key:not([hidden])) > :not(.behind-key) {
+.foldable:has(> .behind-key:not([hidden])) > :not(.behind-key, .small-header) {
   display: none;
 }
 .suggested-values {

@@ -19,6 +19,7 @@ import { wordsField } from "../words-field.ts";
 import { keysOfSent, keyToChange } from "./change-sent.ts";
 import { detailsList } from "./details-list.ts";
 import { hideMark } from "./hide-mark.ts";
+import { holdFocus } from "./hold-focus.ts";
 import { kindField } from "./kind-field.ts";
 import { restoreState } from "./restore-state.ts";
 import { rewordingFields } from "./rewording-fields.ts";
@@ -140,6 +141,7 @@ export function openEditor(
       sendNow,
     ),
   );
+  const focus = holdFocus(node, field.box.field);
   let tool: string | undefined;
   let shown: View | undefined;
   let drawn = "";
@@ -263,6 +265,7 @@ export function openEditor(
   }
 
   function stop(): void {
+    focus.end();
     newSize.disconnect();
     newPlace.disconnect();
     removeEventListener("resize", place);
@@ -275,6 +278,7 @@ export function openEditor(
     node.hidden = draft === undefined;
     node.toggleAttribute("data-aside", drafts.waitsFor() !== undefined);
     if (draft) {
+      focus.begin();
       const { enter } = view.settings.now;
       node.dataset.enter = enter;
       say(sendNow.querySelector("kbd") ?? sendNow, word(`editor.sendWith.${enter}`));

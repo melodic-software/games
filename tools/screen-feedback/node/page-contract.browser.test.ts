@@ -27,6 +27,7 @@ interface Snapshot {
   readonly scroll?: unknown;
 }
 interface Comment {
+  readonly text: string;
   readonly about: string;
   readonly screenshots: readonly [Snapshot];
   readonly details: {
@@ -97,6 +98,14 @@ async function changeValue({ page, person, read }: Seat): Promise<void> {
 }
 async function useList({ page, person }: Seat): Promise<void> {
   await person.press("Lists of the page");
+  await person.sees("First level");
+  const looks = await person.look((root) =>
+    [".page-lists h3", ".page-lists li > span"].map((one) => {
+      const title = root.querySelector(one);
+      return title && getComputedStyle(title).fontWeight;
+    }),
+  );
+  assert.notEqual(looks[0], looks[1], "a list and an entry look different");
   await person.press("Start: First level");
   assert.equal(await valueAtLast(async () => (await gameNow(page)).ballX, 200), 200);
   await person.press("Delete: First level");
@@ -116,6 +125,74 @@ test("an agent's own window passes all that a page hands over as text", inBrowse
   const page = await open("/page");
   const seat = { page, person: await personAt(page), read: readsFrom(ask) };
   assert.deepEqual(await useAll(seat), afterAll);
+});
+
+for (const way of ["pressSlowly", "pressByKeyboard"] as const) {
+  test(`who takes suggested values away by ${way} writes on and sends`, inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { open, ask } = await openLoop(cleanUp);
+    const page = await open("/page");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const person = await personAt(page);
+    await startGame(page);
+    await person.press("Values of the page");
+    await person.sees("Speed");
+    await person.look((root) =>
+      root.querySelector<HTMLElement>(".row-number [tabindex='0']")?.focus(),
+    );
+    await page.keyboard.press("ArrowRight");
+    await person.press("Suggest these values");
+    await person.sees("Speed: 3 → 4");
+    await person.write("Faster");
+    await person[way]("Do not suggest these values");
+    await person.seesNoLonger("Speed: 3 → 4");
+    await valueAtLast(person.focused, "Comment");
+    await page.keyboard.type("!");
+    await page.keyboard.press("Control+Enter");
+    await person.sees("Sent");
+    const { text, values } = await readsFrom(ask)("c1");
+    assert.deepEqual({ text, values }, { text: "Faster!", values: undefined });
+  });
+}
+
+test("at a zoom of 200 % the person reads why an action is refused", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open } = await openLoop(cleanUp);
+  const page = await open("/page");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.setViewportSize({ width: 640, height: 360 });
+  const person = await personAt(page);
+  await page.evaluate(() => {
+    const entries = Array.from({ length: 12 }, (_, at) => ({
+      id: `level-${at}`,
+      title: `Level ${at}`,
+      actions: [
+        { id: "start", title: "Start" },
+        { id: "delete", title: "Delete", refusedBecause: "The levels stay." },
+      ],
+    }));
+    const lists = {
+      read: () => [{ id: "levels", title: "Levels", entries }],
+      act: () => Promise.reject(new Error("Another level runs.")),
+    };
+    Object.assign(globalThis, { screenFeedback: { lists } });
+  });
+  await person.press("Lists of the page");
+  const answerInView = (): Promise<string | undefined> =>
+    person.look((root) => {
+      const answer = root.querySelector<HTMLElement>(".page-lists + .told");
+      const { left, top, width, height } = answer?.getBoundingClientRect() ?? new DOMRect();
+      const seen = root.elementFromPoint(left + width / 2, top + height / 2);
+      return seen === answer ? answer?.textContent : undefined;
+    });
+  for (const [name, answer] of [
+    ["Delete: Level 0", "The levels stay."],
+    ["Start: Level 1", "Another level runs."],
+  ] as const) {
+    await person.pressSlowly(name);
+    await valueAtLast(answerInView, answer);
+    assert.equal(await person.focused(), name);
+  }
 });
 
 test(

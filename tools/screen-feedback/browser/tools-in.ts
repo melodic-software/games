@@ -21,6 +21,11 @@ export function toolsIn(slices: readonly Slice[]): readonly [Tool, ...Tool[]] {
   return [first, ...others];
 }
 
+export const toolNamesIn = (slices: readonly Slice[]): string[] =>
+  toolsIn(slices)
+    .filter((tool) => !tool.hasKeyElsewhere)
+    .map(({ name }) => name);
+
 interface Keys {
   readonly ofTool: (tool: Tool) => PanelSlice;
   readonly ofGroup: (group: Grouped) => PanelSlice;

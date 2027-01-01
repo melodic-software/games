@@ -98,6 +98,10 @@ export type AgentReply = Progress | Objection;
  */
 type Note = [Explanation | Reference, ...(Explanation | Reference)[]];
 /**
+ * The person presses it. A URL of another kind, in a log from elsewhere, could run a script.
+ */
+type LinkedPage = string;
+/**
  * Has one verdict, and the evidence for it.
  *
  * @minItems 1
@@ -726,7 +730,7 @@ interface Explanation {
 interface Reference {
   type: "SpecificResource";
   purpose: "linking";
-  source: string;
+  source: LinkedPage;
   label: string;
 }
 /**
@@ -756,10 +760,7 @@ interface Evidence {
 interface Link {
   type: "SpecificResource";
   purpose: "linking";
-  /**
-   * The person presses it. A URL of another kind, in a log from elsewhere, could run a script.
-   */
-  source: string;
+  source: LinkedPage;
   label: string;
   /**
    * The evidence that it belongs to.
@@ -817,7 +818,7 @@ export interface FeedbackRequest {
    */
   purpose?: string;
   /**
-   * The tools that the person sees first, in this order: point, rectangle, ellipse, arrow, pen. The first one starts when a question asks for a mark. The others stay one press away. A name that no tool on the page has counts as left out. Left out: all, in their usual order.
+   * The tools that the person sees first, in this order: point, rectangle, ellipse, arrow, pen. The first one starts when a question asks for a mark. The others stay one press away. Left out: all, in their usual order.
    *
    * @minItems 1
    */
