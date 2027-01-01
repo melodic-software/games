@@ -99,6 +99,27 @@ test(
   },
 );
 
+test("the title of the tab counts the comments with a new reply", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const loop = await openLoop(cleanUp);
+  const page = await loop.open("/page");
+  const person = await personAt(page);
+  const titleIs = async (wanted: string): Promise<void> =>
+    assert.equal(await valueAtLast(() => page.title(), wanted), wanted);
+  await sendOne(loop, page, person);
+  await answer(loop, "question", "How wide?");
+  await titleIs("(1) Parcels");
+  await answer(loop, "question", "And how high?");
+  await person.sees("And how high?");
+  await titleIs("(1) Parcels");
+  await page.evaluate(() => {
+    document.title = "Two parcels";
+  });
+  await titleIs("(1) Two parcels");
+  await person.press("1");
+  await titleIs("Two parcels");
+});
+
 test("a long conversation opens at its newest message and follows it", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const loop = await openLoop(cleanUp);

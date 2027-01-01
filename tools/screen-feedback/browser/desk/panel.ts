@@ -11,6 +11,7 @@ import { word } from "../strings.ts";
 import { openZones } from "../zones/zones.ts";
 import { openLists } from "./lists.ts";
 import type { Home, KeepPlacement } from "./own-window.ts";
+import { openTabTitle } from "./tab-title.ts";
 import { toolRow } from "./tool-row.ts";
 import { windowKeys } from "./window-keys.ts";
 
@@ -30,6 +31,7 @@ export function openPanel(
 ) {
   let isHeldOpen = false;
   let newReplies = 0;
+  const tabTitle = openTabTitle();
   const windows = parts.filter((part) => part.place === "window");
   const { keys, openWindow } = windowKeys(
     windows.filter(({ atFirst }) => atFirst === "closed"),
@@ -76,6 +78,7 @@ export function openPanel(
   function countReplies({ comments, seen }: View): void {
     newReplies = [...comments.values()].filter((one) => hasNewReply(one, seen)).length;
     nameKeys(dock.isFolded());
+    tabTitle.count(newReplies);
   }
   const dock = openDock({
     node,
@@ -150,6 +153,7 @@ export function openPanel(
       newSize.disconnect();
       lists.stop();
       dock.stop();
+      tabTitle.stop();
     },
     focus: () => node.focus(),
     show(view: View, isAside: boolean): void {
