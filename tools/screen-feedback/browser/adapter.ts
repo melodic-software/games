@@ -53,7 +53,7 @@ export interface Feedback {
 }
 /**
  * What an application may hand over as globalThis.screenFeedback, before or after the tool starts.
- * Each part may be left out, and then nothing of it is shown. Points and boxes are in pixels of its
+ * Each field may be left out, and then nothing of it is shown. Points and boxes are in pixels of its
  * window. The tool takes copies, made of JSON text. "restore" and "act" refuse by throwing an Error,
  * and the person reads its message. "objects" are those that the application draws on a canvas.
  * "screenshot" is the whole window as it is now, without what is private. "subscribe" says when
@@ -73,4 +73,16 @@ export interface Adapter {
   screenshot?(): Promise<Blob>;
   subscribe?(changed: () => void): () => void;
   onReady?(feedback: Feedback): void;
+}
+/**
+ * What one part of a page hands over, such as a panel beside a game, when it does not know who else
+ * does. It sends itself as "detail" of a CustomEvent "screen-feedback:part" to the window, at once
+ * and again at each event "screen-feedback:ask", which the tool sends when it starts. It goes away
+ * when its "signal" is aborted. The tool joins the objects and the lists of all, so give each list
+ * an id of its own, and it calls "pause", "subscribe" and "onReady" of each. Of "state", "values"
+ * and "screenshot" it takes one: that of globalThis.screenFeedback, or else of the first part that
+ * has it.
+ */
+export interface PartOfPage extends Adapter {
+  readonly signal?: AbortSignal;
 }

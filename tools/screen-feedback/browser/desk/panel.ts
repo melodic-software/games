@@ -1,4 +1,4 @@
-import { make, say, unitOf } from "@melodic-software/design-system";
+import { icon, make, say, unitOf } from "@melodic-software/design-system";
 
 import { corners, type Position, sides } from "../../core/docking.ts";
 import { type Corner, freeCorner } from "../../core/free-corner.ts";
@@ -11,6 +11,7 @@ import { positionKey } from "../dock/position-key.ts";
 import { quietKey } from "../keys.ts";
 import { openPanes, type PaneOffer } from "../panes/panes.ts";
 import type { Contribution, PanelPart, PanelWindow, SmallForm, View } from "../slice.ts";
+import { iconOfComment } from "../state-icons.ts";
 import { word } from "../strings.ts";
 import { openLists } from "./lists.ts";
 import { offeredTools } from "./offered-tools.ts";
@@ -29,11 +30,12 @@ interface Around {
   readonly keepPlacement: KeepPlacement;
   readonly conversation: PaneOffer;
   readonly closeConversation: () => void;
+  readonly isSending: () => boolean;
 }
 
 export function openPanel(
   parts: readonly Contribution[],
-  { root, keepPlacement, conversation, closeConversation }: Around,
+  { root, keepPlacement, conversation, closeConversation, isSending }: Around,
 ) {
   let isHeldOpen = false;
   let unread = 0;
@@ -86,11 +88,19 @@ export function openPanel(
     collapsible,
     tools,
   );
+  const signs = { collapse: icon("down"), sending: iconOfComment("sending") };
   function nameKeys(isCollapsed: boolean): void {
     const hasUnread = isCollapsed && unread > 0;
+    const isOnItsWay = isCollapsed && isSending();
+    const name = word(isCollapsed ? "panel.expand" : "panel.collapse");
+    const about = hasUnread ? word("panel.unread", { count: unread }) : name;
     collapse.ariaExpanded = String(!isCollapsed);
-    collapse.ariaLabel = word(isCollapsed ? "panel.expand" : "panel.collapse");
-    collapse.title = hasUnread ? word("panel.unread", { count: unread }) : collapse.ariaLabel;
+    collapse.ariaLabel = name;
+    collapse.title = isOnItsWay ? word("status.sending") : about;
+    const sign = isOnItsWay ? signs.sending : signs.collapse;
+    if (!collapse.contains(sign)) {
+      collapse.replaceChildren(sign);
+    }
     collapse.classList.toggle("has-unread", hasUnread);
   }
   function countUnread({ comments, lastRead }: View): void {
