@@ -2,12 +2,14 @@ import type { AskedOfPage, Found } from "../../core/asked.ts";
 import type { Push } from "../../core/contracts.ts";
 import type { Edit } from "../../core/edit.ts";
 import { shownAfter } from "../../core/session-state.ts";
+import { type Settings, withSetting } from "../../core/settings.ts";
 import type { DocumentSession } from "../../core/wire.ts";
 import { watchSilence } from "./watch-silence.ts";
 
 type OfFiles = "keepFile" | "readFile" | "takePicture";
 type Hear = (push: Push) => void;
-type ToldHere = Extract<Push, { type: "editor" | "tool" }>;
+type Chosen = Extract<Push, { type: "filter" | "hidden" | "sorting" | "tool" }>;
+type ToldHere = Chosen | Extract<Push, { type: "editor" }>;
 
 interface Asking {
   readonly calls: Omit<DocumentSession, "open" | OfFiles>;
@@ -23,8 +25,10 @@ export function sessionByAsking(
   const listeners = new Set<Hear>();
   let heard = (): void => undefined;
   const toldHere = new Map<Push["type"], ToldHere>();
+  let settingsAsked: readonly (readonly [name: string, value: unknown])[] = [];
+  let settingsStored: Settings | undefined;
   let changesAsked = 0;
-  let heldSettings: Push | undefined;
+  let areSettingsOld = false;
   const act = async (asked: AskedOfPage): Promise<void> => void (await ask(asked));
   const say = (asked: AskedOfPage): void => void act(asked).catch(() => undefined);
 
@@ -40,22 +44,48 @@ export function sessionByAsking(
       toldHere.delete(push.type);
     }
   }
+  const withAsked = (stored: Settings): Settings =>
+    settingsAsked.reduce((now, [name, value]) => withSetting(now, name, value), stored);
+  function showSettings(): void {
+    if (settingsStored) {
+      tellAll({ type: "settings", settings: withAsked(settingsStored) });
+    }
+  }
+  function settle(): void {
+    if (changesAsked === 0) {
+      settingsAsked = [];
+      if (areSettingsOld) {
+        areSettingsOld = false;
+        showSettings();
+      }
+    }
+  }
   async function change(asked: AskedOfPage): Promise<Found["theme"]> {
     changesAsked += 1;
     try {
       return (await ask(asked)).theme;
+    } catch (error) {
+      areSettingsOld = true;
+      throw error;
     } finally {
       changesAsked -= 1;
-      if (changesAsked === 0 && heldSettings) {
-        tellAll(heldSettings);
-        heldSettings = undefined;
-      }
+      settle();
     }
+  }
+  function set(name: string, value: unknown): Promise<Found["theme"]> {
+    settingsAsked = [...settingsAsked, [name, value]];
+    if (settingsStored) {
+      queueMicrotask(showSettings);
+    }
+    return change({ type: "set", name, value });
+  }
+  function choose(chosen: Chosen, asked: AskedOfPage): void {
+    void untilAnswered(chosen, asked);
+    tellAll(chosen);
   }
   function useTool(tool: string | undefined): void {
     const chosen = { type: "tool", ...(tool !== undefined && { tool }) } as const;
-    void untilAnswered(chosen, chosen);
-    tellAll(chosen);
+    choose(chosen, chosen);
   }
   function setWriting(writing: Edit | undefined): void {
     const given = writing && { writing };
@@ -75,11 +105,14 @@ export function sessionByAsking(
     },
     tell(push) {
       if (push.type === "session-state") {
-        const sessionState = [...toldHere.values()].reduce(shownAfter, push.sessionState);
-        heldSettings = undefined;
-        tellAll({ ...push, sessionState });
-      } else if (push.type === "settings" && changesAsked > 0) {
-        heldSettings = push;
+        const shown = [...toldHere.values()].reduce(shownAfter, push.sessionState);
+        settingsStored = shown.settings;
+        areSettingsOld = false;
+        tellAll({ ...push, sessionState: { ...shown, settings: withAsked(shown.settings) } });
+      } else if (push.type === "settings") {
+        settingsStored = push.settings;
+        areSettingsOld = true;
+        settle();
       } else if (!toldHere.has(push.type)) {
         tellAll(push);
       }
@@ -90,15 +123,16 @@ export function sessionByAsking(
       setUnsaved: (unsaved) => say({ type: "unsaved", unsaved }),
       useTool,
       tellAction: (action) => say({ type: "acted", action }),
-      hide: (comments) => say({ type: "hide", comments }),
-      filter: (filter) => say({ type: "filter", filter }),
-      sort: (sorting) => say({ type: "sorting", sorting }),
+      hide: (comments) =>
+        choose({ type: "hidden", hiddenComments: comments }, { type: "hide", comments }),
+      filter: (filter) => choose({ type: "filter", filter }, { type: "filter", filter }),
+      sort: (sorting) => choose({ type: "sorting", sorting }, { type: "sorting", sorting }),
       tellSeen: (comment, time) => act({ type: "seen", comment, time }),
       passMark: (made) => say({ type: "mark", made }),
       passMoved: (moved) => act({ type: "moved", moved }),
       passPlaces: (places) => say({ type: "places", places }),
       pass: (push) => say({ type: "pass", push }),
-      set: (name, value) => change({ type: "set", name, value }),
+      set,
       changeThemes: (one) => change({ type: "themes", change: one }),
       keep: (edit) => act({ type: "keep", edit }),
       drop: (edit) => act({ type: "drop", edit }),
