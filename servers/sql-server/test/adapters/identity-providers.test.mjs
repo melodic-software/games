@@ -3,17 +3,17 @@ import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { describe, it } from "node:test";
 
-import { systemClock } from "../../src/adapters/clock/system.mjs";
-import { createEntraDefaultIdentity } from "../../src/adapters/identity/entra-default.mjs";
-import { createSqlLoginIdentity } from "../../src/adapters/identity/sql-login.mjs";
+import { systemClock } from "../../src/adapters/clock/system.ts";
+import { createEntraDefaultIdentity } from "../../src/adapters/identity/entra-default.ts";
+import { createSqlLoginIdentity } from "../../src/adapters/identity/sql-login.ts";
 import {
   createCommandSecretProvider,
   SecretCommandError,
   SOFT_EXIT_CODE,
-} from "../../src/adapters/secret/command.mjs";
-import { createEnvSecretProvider } from "../../src/adapters/secret/env.mjs";
-import { createFakeSecretProvider } from "../../src/adapters/secret/fake.mjs";
-import { OutcomeError } from "../../src/kernel/policy/outcomes.mjs";
+} from "../../src/adapters/secret/command.ts";
+import { createEnvSecretProvider } from "../../src/adapters/secret/env.ts";
+import { createFakeSecretProvider } from "../../src/adapters/secret/fake.ts";
+import { OutcomeError } from "../../src/kernel/policy/outcomes.ts";
 import { byCodeUnit } from "../support/by-code-unit.mjs";
 
 const SENTINEL = "sentinel-7c-4be1d0a9";

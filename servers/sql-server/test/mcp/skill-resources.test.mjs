@@ -6,10 +6,10 @@ import { fileURLToPath } from "node:url";
 
 import { loadSkillCatalog } from "@melodic-software/mcp-skills";
 
-import { bindRegistration } from "../../src/kernel/config/registration.mjs";
-import { createRedactor } from "../../src/kernel/policy/redactor.mjs";
-import { createServer } from "../../src/main.mjs";
-import { ERROR_CODES } from "../../src/mcp/server.mjs";
+import { bindRegistration } from "../../src/kernel/config/registration.ts";
+import { createRedactor } from "../../src/kernel/policy/redactor.ts";
+import { createServer } from "../../src/main.ts";
+import { ERROR_CODES } from "../../src/mcp/server.ts";
 import { byCodeUnit } from "../support/by-code-unit.mjs";
 import { modernMeta, serveLines, sha256 } from "./server-harness.mjs";
 

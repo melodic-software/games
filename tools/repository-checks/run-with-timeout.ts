@@ -5,7 +5,6 @@ import { detached, signalGroup } from "@melodic-software/process-group";
 
 import { millisecondsPerSecond } from "./run.ts";
 
-// Why: Node's own timeout stops only the first process, so its children could run for hours.
 const [reasonFile = "", seconds = "", program = "", ...words] = process.argv.slice(2);
 const child = spawn(program, words, { stdio: "inherit", detached });
 const stopAll = (): void => signalGroup(child.pid, "SIGKILL");

@@ -6,11 +6,11 @@ import { join } from "node:path";
 import { describe, it, type TestContext } from "node:test";
 import { inflateRawSync } from "node:zlib";
 
-import type { TargetConfig } from "./config.ts";
-import { type ExecPort, type ExecResult, nodeExecPort } from "./exec.ts";
-import { probeHostHealth } from "./probes/health.ts";
-import { probeActiveProcesses } from "./probes/processes.ts";
-import { probeGitWorkspaces } from "./probes/workspaces.ts";
+import type { TargetConfig } from "./core/config-types.ts";
+import { type ExecPort, type ExecResult, nodeExecPort } from "./node/exec.ts";
+import { probeHostHealth } from "./node/probe-health.ts";
+import { probeActiveProcesses } from "./node/probe-processes.ts";
+import { probeGitWorkspaces } from "./node/probe-workspaces.ts";
 
 interface RecordedCall {
   readonly file: string;
@@ -913,6 +913,55 @@ describe("probeGitWorkspaces dirty paths", () => {
           assert.equal(localRes.workspaces[0]?.dirtyPathsTruncated, maxDirtyPaths === 2);
           assert.deepEqual(remoteRes.workspaces, localRes.workspaces);
         }
+      }
+    } finally {
+      rmSync(tmpRoot, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps every dirty line whole while repositories are probed in parallel", async () => {
+    const tmpRoot = mkdtempSync(join(os.tmpdir(), "host-inspect-dirty-parallel-"));
+    try {
+      const reposDir = join(tmpRoot, "repos");
+      const bin = join(tmpRoot, "bin");
+      mkdirSync(bin);
+      const repoNames = Array.from({ length: 8 }, (_, at) => `repo-${at}`);
+      for (const name of repoNames) {
+        mkdirSync(join(reposDir, name, ".git"), { recursive: true });
+      }
+      const untracked = Array.from({ length: 100 }, (_, at) => `${at}-${"x".repeat(1500)}`);
+      const statusFile = join(tmpRoot, "status");
+      writeFileSync(statusFile, untracked.map((path) => `? ${path}\n`).join(""), "utf8");
+      writeFileSync(
+        join(bin, "git"),
+        `#!/bin/sh\ncase " $* " in *" status "*) cat '${statusFile}' ;; esac\n`,
+        { mode: 0o755 },
+      );
+      const shell = execWithEnv({ PATH: `${bin}:${process.env.PATH}` });
+      const result = await probeGitWorkspaces(
+        {
+          name: "remote",
+          transport: "ssh",
+          sshHost: "loop",
+          sshCommand: "ssh",
+          os: "linux",
+          reposRoot: reposDir,
+          worktreeRoots: [],
+          timeoutMs: 30_000,
+        },
+        {
+          includeDirtyPaths: true,
+          maxDirtyPaths: untracked.length,
+          exec: {
+            execFile: (_file, args, options) =>
+              shell.execFile("sh", ["-c", args.at(-1) ?? ""], options),
+          },
+        },
+      );
+      const byPath = new Map(result.workspaces.map(({ path, dirtyPaths }) => [path, dirtyPaths]));
+      assert.equal(byPath.size, repoNames.length);
+      for (const name of repoNames) {
+        assert.deepEqual(byPath.get(join(reposDir, name)), untracked);
       }
     } finally {
       rmSync(tmpRoot, { recursive: true, force: true });

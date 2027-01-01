@@ -20,6 +20,7 @@ import { z } from "zod";
 import {
   ALLOW_DELETE_OPTION,
   ALLOW_DISPATCH_OPTION,
+  type AllowedVerifyMode,
   isDeleteEnabledFromEnv,
   isDispatchEnabledFromEnv,
   type ResolvedCloudAgentConfig,
@@ -95,6 +96,21 @@ const ContextReposSchema = z
 const START_GUIDANCE =
   "On a public repository, assume anyone can read the task and the result. If refused, the reasons say what to do. Wait for the run with github-wait.";
 
+const BRANCH_PURPOSE: Readonly<Record<BoundedRunKind, string>> = Object.freeze({
+  readonlyRun:
+    "Branch of the same repository for the agent to read, for example the head branch of an open pull request. Without it, the run reads the default branch.",
+  draftPrRun:
+    "Branch of the same repository that the draft pull request starts from and targets. Without it, the draft starts from and targets the default branch.",
+});
+const BRANCH_LIMITS =
+  "A branch of a fork, a pull request ref or a commit SHA does not work, nor does a name with other characters than letters, digits, '.', '_', '/' and '-'.";
+
+function describeShell(verifyMode: AllowedVerifyMode | undefined): string {
+  return verifyMode === undefined
+    ? "The agent has no shell, so it cannot run or measure anything."
+    : "The agent has a sandboxed shell, so it can run commands and tests and report what it measured.";
+}
+
 const START_TOOLS: readonly {
   readonly kind: BoundedRunKind;
   readonly name: string;
@@ -169,7 +185,7 @@ export function createCloudAgentServer(options: CreateCloudAgentServerOptions): 
         "describe_cloud_target",
         {
           description:
-            "Says whether a repository can take a read-only run or a draft pull request run right now, with every reason if not, and whether a run may read other repositories. Null means unknown. Starts nothing.",
+            "Says whether a repository can take a read-only run or a draft pull request run right now, with every reason if not, and whether a run may read other repositories. A run uses the default branch unless a branch is given. Null means unknown. Starts nothing.",
           inputSchema: { repository: RepositorySchema },
           annotations: READ_ONLY_ANNOTATIONS,
         },
@@ -180,41 +196,27 @@ export function createCloudAgentServer(options: CreateCloudAgentServerOptions): 
         if (config[kind] === undefined) {
           continue;
         }
-        const baseInputSchema = {
-          repository: RepositorySchema,
-          task: z.string().describe(`${TASK_BRIEF} In 1 to ${MAX_PROMPT_CHARS} characters.`),
-          contextRepos: ContextReposSchema.describe(
-            "Optional read-only context repositories. Each needs the same owner and must be allowlisted.",
-          ),
-        };
-        if (kind === "readonlyRun") {
-          server.registerTool(
-            name,
-            {
-              description,
-              inputSchema: {
-                ...baseInputSchema,
-                runTests: z
-                  .boolean()
-                  .optional()
-                  .describe(
-                    "When true, starts in verify mode so the cloud agent can run repository tests inside the sandbox and return a report without opening a pull request.",
-                  ),
-              },
-              annotations: DISPATCH_ANNOTATIONS,
-            },
-            ({ repository, task, contextRepos, runTests }) =>
-              runTool((service) =>
-                service.startBoundedRun(kind, { repository, task, contextRepos, runTests }),
-              ),
-          );
-          continue;
-        }
         server.registerTool(
           name,
-          { description, inputSchema: baseInputSchema, annotations: DISPATCH_ANNOTATIONS },
-          ({ repository, task, contextRepos }) =>
-            runTool((service) => service.startBoundedRun(kind, { repository, task, contextRepos })),
+          {
+            description:
+              kind === "readonlyRun"
+                ? `${description} ${describeShell(config.readonlyRun?.verifyMode)}`
+                : description,
+            inputSchema: {
+              repository: RepositorySchema,
+              task: z.string().describe(`${TASK_BRIEF} In 1 to ${MAX_PROMPT_CHARS} characters.`),
+              contextRepos: ContextReposSchema.describe(
+                "Optional read-only context repositories. Each needs the same owner and must be allowlisted.",
+              ),
+              branch: z.string().optional().describe(`${BRANCH_PURPOSE[kind]} ${BRANCH_LIMITS}`),
+            },
+            annotations: DISPATCH_ANNOTATIONS,
+          },
+          ({ repository, task, contextRepos, branch }) =>
+            runTool((service) =>
+              service.startBoundedRun(kind, { repository, task, contextRepos, branch }),
+            ),
         );
       }
 

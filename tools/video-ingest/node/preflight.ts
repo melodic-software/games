@@ -1,13 +1,19 @@
-import { accessSync, constants as fsConstants } from "node:fs";
-import { delimiter, join } from "node:path";
+import {
+  type CapabilityAdvisory,
+  type CapabilityMode,
+  EXIT_PRECONDITION,
+  formatMissingDependency,
+  type DependencySpec as PreflightDependencySpec,
+  type ProbeResult,
+  runPreflight,
+} from "@melodic-software/command-runtime/preflight";
 
-import type { CapabilityAdvisory } from "../core/envelope.ts";
-import type { BinaryProbePort, BinaryProbeResult, ProcessRunnerPort } from "../core/ports.ts";
-import { createProcessRunner } from "./process-runner.ts";
+import type { BinaryProbePort, BinaryProbeResult } from "../core/ports.ts";
+import { compareVersions, createNodeBinaryProbe } from "./binary-probe.ts";
 
-export const EXIT_MISSING_DEPENDENCY = 2;
-export type DependencyMode =
-  "required_fail_fast" | "opt_in_fail_fast" | "preferred_graceful_degrade";
+export { compareVersions, createNodeBinaryProbe };
+export const EXIT_MISSING_DEPENDENCY = EXIT_PRECONDITION;
+export type DependencyMode = CapabilityMode;
 
 export interface DependencySpec {
   readonly id: string;
@@ -60,105 +66,7 @@ export type CapabilityNegotiation<Value> =
       readonly message: string;
     };
 
-const VERSION_RE = /(\d+(?:\.\d+)+)/;
-const PROBE_TIMEOUT_MS = 10_000;
-
-export function compareVersions(actual: string, minimum: string): number {
-  const left = actual.split(".").map((p) => Number.parseInt(p, 10) || 0);
-  const right = minimum.split(".").map((p) => Number.parseInt(p, 10) || 0);
-  for (let i = 0; i < Math.max(left.length, right.length); i += 1) {
-    const [a, b] = [left[i] ?? 0, right[i] ?? 0];
-    if (a !== b) {
-      return a > b ? 1 : -1;
-    }
-  }
-  return 0;
-}
-
-function isExecutable(filePath: string): boolean {
-  try {
-    accessSync(filePath, fsConstants.X_OK);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function findBinaryInDir(
-  dir: string,
-  binary: string,
-  suffixes: readonly string[],
-): string | undefined {
-  for (const suffix of suffixes) {
-    const candidate = join(dir, `${binary}${suffix}`);
-    if (isExecutable(candidate)) {
-      return candidate;
-    }
-  }
-  return undefined;
-}
-
-function locateOnPath(binary: string, pathEnv: string): string | undefined {
-  if (binary.includes("/") || binary.includes("\\")) {
-    return isExecutable(binary) ? binary : undefined;
-  }
-  const suffixes = process.platform === "win32" ? ["", ".exe", ".cmd", ".bat"] : [""];
-  for (const dir of pathEnv.split(delimiter).filter(Boolean)) {
-    const hit = findBinaryInDir(dir, binary, suffixes);
-    if (hit !== undefined) {
-      return hit;
-    }
-  }
-  return undefined;
-}
-
-export function createNodeBinaryProbe(
-  runner: ProcessRunnerPort = createProcessRunner(),
-  env: NodeJS.ProcessEnv = process.env,
-): BinaryProbePort {
-  const locate = async (binary: string): Promise<string | undefined> =>
-    locateOnPath(binary, env.PATH ?? "");
-  const runVersionCheck = async (
-    binary: string,
-    args: readonly string[],
-    pattern = VERSION_RE,
-  ): Promise<BinaryProbeResult> => {
-    const resolvedPath = await locate(binary);
-    if (!resolvedPath) {
-      return { found: false, detail: `${binary} not found on PATH` };
-    }
-    const out = await runner.run({ command: resolvedPath, args, timeoutMs: PROBE_TIMEOUT_MS });
-    if (out.missingBinary || out.exitCode !== 0) {
-      return {
-        found: false,
-        resolvedPath,
-        detail: out.stderr.trim() || out.stdout.trim() || `exit ${out.exitCode}`,
-      };
-    }
-    const match = pattern.exec(`${out.stdout}\n${out.stderr}`);
-    const version = match?.[1] ?? match?.[0];
-    return version === undefined
-      ? { found: true, resolvedPath }
-      : { found: true, resolvedPath, version };
-  };
-  return { locate, runVersionCheck };
-}
-
-const failCheck = (spec: DependencySpec, reason: string): DependencyFailure => ({
-  ok: false,
-  id: spec.id,
-  binary: spec.binary,
-  mode: spec.mode,
-  exitCode: EXIT_MISSING_DEPENDENCY,
-  reason,
-  installHint: spec.installHint,
-  purpose: spec.purpose,
-});
-
-export async function checkDependency(
-  spec: DependencySpec,
-  probePort: BinaryProbePort = createNodeBinaryProbe(),
-): Promise<DependencyCheck> {
+async function probeBinary(spec: DependencySpec, probePort: BinaryProbePort): Promise<ProbeResult> {
   const res = spec.customProbe
     ? await spec.customProbe(probePort)
     : await probePort.runVersionCheck(
@@ -167,26 +75,74 @@ export async function checkDependency(
         spec.versionPattern,
       );
   if (!res.found) {
-    return failCheck(spec, res.detail ?? `missing binary "${spec.binary}"`);
+    return { available: false, detail: res.detail ?? `missing binary "${spec.binary}"` };
   }
   if (spec.minVersion !== undefined) {
     if (res.version === undefined) {
-      return failCheck(
-        spec,
-        `could not determine version for "${spec.binary}" (minimum ${spec.minVersion})`,
-      );
+      return {
+        available: false,
+        detail: `could not determine version for "${spec.binary}" (minimum ${spec.minVersion})`,
+      };
     }
     if (compareVersions(res.version, spec.minVersion) < 0) {
-      return failCheck(
-        spec,
-        `"${spec.binary}" version ${res.version} is below minimum ${spec.minVersion}`,
-      );
+      return {
+        available: false,
+        detail: `"${spec.binary}" version ${res.version} is below minimum ${spec.minVersion}`,
+      };
     }
   }
-  const resolvedPath = res.resolvedPath ?? spec.binary;
-  return res.version === undefined
-    ? { ok: true, id: spec.id, binary: spec.binary, resolvedPath }
-    : { ok: true, id: spec.id, binary: spec.binary, resolvedPath, version: res.version };
+  return {
+    available: true,
+    resolvedPath: res.resolvedPath ?? spec.binary,
+    ...(res.version === undefined ? {} : { version: res.version }),
+  };
+}
+
+export async function checkDependency(
+  spec: DependencySpec,
+  probePort: BinaryProbePort = createNodeBinaryProbe(),
+): Promise<DependencyCheck> {
+  const base = {
+    id: spec.id,
+    name: spec.binary,
+    purpose: spec.purpose,
+    installHint: spec.installHint,
+    probe: () => probeBinary(spec, probePort),
+  };
+  const runtimeSpec: PreflightDependencySpec =
+    spec.mode === "opt_in_fail_fast"
+      ? { ...base, mode: "opt_in_fail_fast", invoked: true }
+      : spec.mode === "preferred_graceful_degrade"
+        ? {
+            ...base,
+            mode: "preferred_graceful_degrade",
+            fallback: "fallback",
+            tradeOff: "degraded",
+          }
+        : { ...base, mode: "required_fail_fast" };
+  const check = (await runPreflight([runtimeSpec])).checks[0];
+  if (check?.status === "available") {
+    const resolvedPath = check.resolvedPath ?? spec.binary;
+    return check.version === undefined
+      ? { ok: true, id: spec.id, binary: spec.binary, resolvedPath }
+      : { ok: true, id: spec.id, binary: spec.binary, resolvedPath, version: check.version };
+  }
+  const reason =
+    check?.status === "missing"
+      ? check.failure.reason
+      : check?.status === "degraded"
+        ? check.reason
+        : `missing binary "${spec.binary}"`;
+  return {
+    ok: false,
+    id: spec.id,
+    binary: spec.binary,
+    mode: spec.mode,
+    exitCode: EXIT_MISSING_DEPENDENCY,
+    reason,
+    installHint: spec.installHint,
+    purpose: spec.purpose,
+  };
 }
 
 export async function negotiateCapability<Value>(
@@ -229,7 +185,15 @@ export async function negotiateCapability<Value>(
 }
 
 export const formatDependencyFailure = (check: DependencyFailure): string =>
-  `Missing dependency "${check.binary}" (${check.purpose}): ${check.reason}\nInstall: ${check.installHint}`;
+  formatMissingDependency({
+    id: check.id,
+    name: check.binary,
+    mode: check.mode === "opt_in_fail_fast" ? "opt_in_fail_fast" : "required_fail_fast",
+    purpose: check.purpose,
+    reason: check.reason,
+    installHint: check.installHint,
+    exitCode: check.exitCode,
+  });
 
 export const REQUIRED_MEDIA_DEPS: readonly DependencySpec[] = [
   {

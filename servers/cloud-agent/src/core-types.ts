@@ -25,7 +25,7 @@ export interface StartCloudRunInput {
   readonly repository: string;
   readonly task: string;
   readonly contextRepos?: readonly string[] | undefined;
-  readonly runTests?: boolean | undefined;
+  readonly branch?: string | undefined;
 }
 
 export interface StartCloudRunResult {

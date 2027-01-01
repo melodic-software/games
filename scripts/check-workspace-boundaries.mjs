@@ -25,8 +25,8 @@ const STDOUT_ALLOWED_FILES = new Set([
   "servers/cloud-agent/src/cli.ts",
   "servers/github-wait/src/cli.ts",
   "servers/host-inspect/src/cli.ts",
-  "servers/sql-server/src/main.mjs",
-  "servers/sql-server/src/mcp/server.mjs",
+  "servers/sql-server/src/main.ts",
+  "servers/sql-server/src/mcp/server.ts",
 ]);
 const PROCESS_STDOUT_PATTERN = /\bprocess\.stdout\b/;
 

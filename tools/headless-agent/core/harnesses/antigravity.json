@@ -1,0 +1,33 @@
+{
+  "format": "harness",
+  "version": 1,
+  "id": "antigravity",
+  "binary": "agy",
+  "displayName": "Antigravity CLI",
+  "installHint": "Install: https://antigravity.google/docs/cli",
+  "versionArgs": ["--version"],
+  "headlessArgs": ["--disable-slash-commands", "--no-server"],
+  "modelFlag": "--model",
+  "sandboxFlags": {
+    "read-only": ["--sandbox", "--mode", "plan"],
+    "workspace-write": ["--sandbox", "--mode", "accept-edits"],
+    "unsandboxed": ["--mode", "auto"]
+  },
+  "promptDelivery": "flag",
+  "promptFlag": "-p",
+  "streamFormat": "jsonl",
+  "streamArgs": ["--output-format", "stream-json"],
+  "streamProbeArgs": ["--help"],
+  "streamProbeToken": "stream-json",
+  "subscriptionAuthEnvVars": ["GOOGLE_CLOUD_PROJECT"],
+  "meteredApiEnvVars": [
+    "ANTIGRAVITY_API_KEY",
+    "GEMINI_API_KEY",
+    "GOOGLE_API_KEY",
+    "GOOGLE_GENAI_USE_VERTEXAI",
+    "GOOGLE_CLOUD_LOCATION",
+    "GOOGLE_APPLICATION_CREDENTIALS"
+  ],
+  "workspaceIsolationUnverified": true,
+  "authModeDescription": "Uses local Antigravity subscription login by default; ANTIGRAVITY_API_KEY, GEMINI_API_KEY, GOOGLE_API_KEY, GOOGLE_GENAI_USE_VERTEXAI, GOOGLE_CLOUD_LOCATION, and GOOGLE_APPLICATION_CREDENTIALS are stripped unless --allow-metered-api is enabled."
+}

@@ -23,7 +23,6 @@ function Invoke-ShellTurn {
     } finally { $mutex.Dispose() }
 }
 
-# Why: owners can finish in either order, so the baseline must outlive the first owner's run folder.
 function Invoke-RunState {
     param([string]$Path, [scriptblock]$Change, [switch]$Leaving)
     $stateFile = $Path
@@ -55,7 +54,6 @@ function Invoke-RunState {
         if ($state.Runs.Count -eq 0) {
             [IO.File]::Delete($stateFile)
         } else {
-            # Why: atomic write-and-move ensures an abandoned mutex leaves the next owner a complete snapshot.
             $pending = "$stateFile.new"
             [IO.File]::WriteAllText($pending, (ConvertTo-Json $state -Compress))
             [IO.File]::Move($pending, $stateFile, $true)
@@ -102,7 +100,6 @@ function Save-ShellFile {
             if (-not (Test-Mention $bytes $anyRun)) {
                 $state.Files[$file] = [Convert]::ToBase64String($bytes)
             } elseif ($first) {
-                # Why: a crashed owner may hold the only clean copy. Null protects an unknown file from deletion.
                 $state.Files[$file] = $previous[$file]
             }
         }

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import * as defaults from "#src/kernel/config/defaults.mjs";
+import * as defaults from "#src/kernel/config/defaults.ts";
 
 import { chosen } from "../../support/chosen-defaults.mjs";
 

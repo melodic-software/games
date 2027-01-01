@@ -127,7 +127,7 @@ Credentials resolve lazily, on the first connection that needs them, and a resol
 in memory for the process. One helper per reference runs at a time, and concurrent calls share
 it; a call whose own budget runs out stops waiting without ending the shared fetch.
 
-The helper runs with no shell. `src/kernel/config/secret-ref.mjs` requires an absolute executable path in `argv[0]` and refuses literal passwords, connection strings, or password-named flags carrying inline values (`env:NAME` and `file:PATH` locators pass). The check inspects configured `argv` only—wrapper commands (`sh -c`, `cmd /c`, `env`) are not scanned, and `argv` is visible to other local users in process lists, so keep secrets out of `argv` and read from an environment variable, file, or secret store instead. On Windows, `.bat`/`.cmd` targets and NTFS alternate data streams (`:` past the drive/share root) are refused; point at an executable or absolute `node`/`pwsh` path. The helper runs with closed stdin in a private temp directory (`0700` on POSIX, verified before each run) with only PATH/profile/system-root plus `allowedEnv` variables (never other credential variables).
+The helper runs with no shell. `src/kernel/config/model.ts` requires an absolute executable path in `argv[0]` and refuses literal passwords, connection strings, or password-named flags carrying inline values (`env:NAME` and `file:PATH` locators pass). The check inspects configured `argv` only—wrapper commands (`sh -c`, `cmd /c`, `env`) are not scanned, and `argv` is visible to other local users in process lists, so keep secrets out of `argv` and read from an environment variable, file, or secret store instead. On Windows, `.bat`/`.cmd` targets and NTFS alternate data streams (`:` past the drive/share root) are refused; point at an executable or absolute `node`/`pwsh` path. The helper runs with closed stdin in a private temp directory (`0700` on POSIX, verified before each run) with only PATH/profile/system-root plus `allowedEnv` variables (never other credential variables).
 
 ### Secret command exit-code contract
 
@@ -143,7 +143,7 @@ write diagnostics there. A failure names the reference's config pointer, an erro
 example `secret-command-exit`, `secret-command-timeout` or `secret-command-batch`), the exit code
 or signal and whether it timed out; it never holds an argv element or any helper output.
 
-Every resolved password is registered with one redactor (`src/kernel/policy/redactor.mjs`) that scrubs raw, JSON-escaped, URL, base64, and other encoded forms from every stdout JSON-RPC message and stderr line. An unregistered pattern backstop (connection strings, JSON/key-value pairs, CLI flags, URLs) also applies to refusals, errors, and stderr—never to tool success results (query rows/columns, `list_objects`, `describe_object`) so ordinary data cells stay intact. Values under 4 characters are masked only as exact whole strings (with one stderr warning per principal; use longer passwords), and login names are never registered so `SUSER_SNAME()` stays readable. The backstop is a heuristic (it misses XML elements, YAML block scalars, and URL passwords with unescaped `/` or spaces); registered values are always removed regardless of shape.
+Every resolved password is registered with one redactor (`src/kernel/policy/redactor.ts`) that scrubs raw, JSON-escaped, URL, base64, and other encoded forms from every stdout JSON-RPC message and stderr line. An unregistered pattern backstop (connection strings, JSON/key-value pairs, CLI flags, URLs) also applies to refusals, errors, and stderr—never to tool success results (query rows/columns, `list_objects`, `describe_object`) so ordinary data cells stay intact. Values under 4 characters are masked only as exact whole strings (with one stderr warning per principal; use longer passwords), and login names are never registered so `SUSER_SNAME()` stays readable. The backstop is a heuristic (it misses XML elements, YAML block scalars, and URL passwords with unescaped `/` or spaces); registered values are always removed regardless of shape.
 
 Residual risks: a descendant that leaves the helper's process tree (on POSIX one that calls
 `setsid` or `setpgid`; on Windows one that breaks away from the job or is orphaned before the kill
@@ -207,8 +207,9 @@ databases and limits it is never wider than the file either:
 
 - A `databases` edit that drops names applies on the next call, even when it moves the default
   database or leaves one name where there were several; one that also adds names applies the
-  removal and holds the addition. Adding a name or a pattern waits, and so does a reorder alone that
-  moves the default.
+  removal and holds the addition. Adding a name or a pattern waits, and so does moving a
+  default database that the new list still allows, by its name or through a pattern: by a reorder,
+  or by dropping the default's own name. Other names dropped in the same edit still go at once.
 - A removal that would leave nothing to serve closes its environment: a `databases` list that keeps
   no name of the one in force (a renamed single database, say, or `["app"]` replaced by `["app*"]`,
   since the server never infers that a pattern covers a name), or an edit that keeps no environment
@@ -248,9 +249,10 @@ valid config, the whole change waits. A narrowing key that would widen access wi
 key held beside it waits with it. A first valid config after a start on an invalid one waits whole.
 While a key is held, every tool result carries `pendingWidening`, the pointer of each widening key,
 and a `configHeld` note naming them and, under `narrowingHeld` with a `reason`, any narrowing key
-held with them. While an environment is closed, `configHeld` also names it under `closed` with its
-reason, `describe_environments` lists it under `closed` instead of among the environments it
-serves, the `apply_config` result names it under `closed`, and the closing pointer applies with the
+held with them. Its `next` also recalls that removals may already apply and that the default database
+can change at the next start; `describe_environments` shows the present one. While an environment is
+closed, `configHeld` also names it under `closed` with its reason, `describe_environments` lists it
+under `closed` instead of among the environments it serves, the `apply_config` result names it under `closed`, and the closing pointer applies with the
 rule `environment-closed`. A reload never adds an environment the launch line does not name.
 
 A config file that turns invalid after a valid start keeps the config in force for reads: every
@@ -285,7 +287,7 @@ the file. Keying it per registration is a follow-up.
 `configText` and the fingerprint of the file the change was made from: the `configHeld` or
 `configInvalid` note's fingerprint while a result carries one (the file on disk then differs from the
 config in force), otherwise the one `describe_environments` reports; `fileFingerprint` in
-`src/kernel/session/config-fingerprint.mjs` computes it from the file's bytes. It writes nothing
+`src/kernel/session/config-fingerprint.ts` computes it from the file's bytes. It writes nothing
 unless the text parses and passes every check, no key of it widens the config in force
 (`config-widening`; with no config in force every config widens), and the file's fingerprint
 still matches; then it

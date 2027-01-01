@@ -1,5 +1,6 @@
 import { make } from "../dom/element.ts";
 import { focusedIn, rootOf } from "../dom/shadow-root.ts";
+import { placeBesideKey } from "../placement/place-beside.ts";
 
 export interface MenuRow {
   readonly words: string;
@@ -7,9 +8,13 @@ export interface MenuRow {
   readonly choose: () => void;
 }
 
-const pixelsFromTheKey = 6;
-const pixelsFromTheEdge = 8;
 const closings = new WeakMap<HTMLElement, () => void>();
+
+function whereUnpressed(key: HTMLElement): readonly number[] {
+  const { x, y } = key.getBoundingClientRect();
+  const pressedBy = new DOMMatrixReadOnly(getComputedStyle(key).transform);
+  return [x - pressedBy.e, y - pressedBy.f, innerWidth, innerHeight];
+}
 
 /**
  * A short list that opens beside the key that was pressed, and goes away by itself. The same key
@@ -21,17 +26,18 @@ export function openMenu(beside: HTMLElement, name: string, rows: readonly MenuR
     closeAgain();
     return;
   }
+  const listening = new AbortController();
   const close = (): void => {
     node.remove();
     closings.delete(beside);
-    removeEventListener("pointerdown", leave, true);
+    listening.abort();
     beside.setAttribute("aria-expanded", "false");
   };
   const goBack = (): void => {
     close();
     beside.focus({ preventScroll: true });
   };
-  const leave = (event: PointerEvent): void => {
+  const leave = (event: Event): void => {
     const path = event.composedPath();
     if (!path.includes(node) && !path.includes(beside)) {
       close();
@@ -61,26 +67,38 @@ export function openMenu(beside: HTMLElement, name: string, rows: readonly MenuR
   const node = make("div", { class: "menu sheet", role: "menu", "aria-label": name }, ...keys);
   node.addEventListener("keydown", (event) => {
     event.stopPropagation();
-    const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
-    const place = keys.indexOf(focusedIn(node) as HTMLButtonElement);
-    if (step) {
+    const row = keys.indexOf(focusedIn(node) as HTMLButtonElement);
+    const next = { ArrowDown: row + 1, ArrowUp: row - 1, Home: 0, End: -1 }[event.key];
+    if (next !== undefined) {
       event.preventDefault();
-      keys[(place + step + keys.length) % keys.length]?.focus();
+      keys[(next + keys.length) % keys.length]?.focus();
     } else if (event.key === "Escape" || event.key === "Tab") {
       event.preventDefault();
       goBack();
     }
   });
-  rootOf(beside).append(node);
+  const root = rootOf(beside);
+  root.append(node);
   closings.set(beside, close);
-  const box = beside.getBoundingClientRect();
-  const isLow = box.bottom + node.offsetHeight > innerHeight - pixelsFromTheEdge;
-  node.style.left = `${Math.min(box.left, innerWidth - node.offsetWidth - pixelsFromTheEdge)}px`;
-  const top = isLow
-    ? box.top - node.offsetHeight - pixelsFromTheKey
-    : box.bottom + pixelsFromTheKey;
-  node.style.top = `${top}px`;
+  placeBesideKey(node, beside, { firstRow: keys[0] });
+  const before = whereUnpressed(beside);
+  const closeIfKeyMoved = (): void => {
+    const now = whereUnpressed(beside);
+    if (now.every((pixels, at) => Math.abs(pixels - (before[at] ?? 0)) <= 1)) {
+      return;
+    }
+    if (focusedIn(node)) {
+      goBack();
+    } else {
+      close();
+    }
+  };
+  const { signal } = listening;
+  for (const scrollsIn of [root, window]) {
+    scrollsIn.addEventListener("scroll", closeIfKeyMoved, { capture: true, passive: true, signal });
+  }
+  addEventListener("resize", closeIfKeyMoved, { signal });
+  addEventListener("pointerdown", leave, { capture: true, signal });
   beside.setAttribute("aria-expanded", "true");
-  addEventListener("pointerdown", leave, true);
   keys[0]?.focus();
 }

@@ -1,0 +1,16 @@
+{
+  "$schema": "../repository-checks/schemas/module.schema.json",
+  "summary": "Dispatch headless prompts to local coding agent CLI harnesses safely",
+  "useWhen": [
+    "You need to run a headless prompt against codex, gemini, claude, or antigravity harnesses",
+    "You want strict trust separation between user policy and untrusted repository config",
+    "You need normalized JSONL or plain-text event streaming with process-group teardown",
+    "You want to strip metered API key variables by default and verify harness binaries before running"
+  ],
+  "start": ["node", "commands/headless-agent.ts"],
+  "pieces": {
+    "command": {
+      "test": ["node", "--test", "--test-concurrency=4"]
+    }
+  }
+}

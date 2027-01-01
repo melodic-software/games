@@ -6,10 +6,10 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { after } from "node:test";
 
-import { createFakeClock } from "../../src/adapters/clock/fake.mjs";
-import { createFakeConfigSource } from "../../src/adapters/config/fake.mjs";
-import { createFakeDriver } from "../../src/adapters/driver/fake.mjs";
-import { createTediousExecutor, main } from "../../src/main.mjs";
+import { createFakeClock } from "../../src/adapters/clock/fake.ts";
+import { createFakeConfigSource } from "../../src/adapters/config/fake.ts";
+import { createFakeDriver } from "../../src/adapters/driver/fake.ts";
+import { createTediousExecutor, main } from "../../src/main.ts";
 import { rpcClient } from "../support/json-rpc-client.mjs";
 
 const projectDir = mkdtempSync(join(tmpdir(), "sql-server-project-"));

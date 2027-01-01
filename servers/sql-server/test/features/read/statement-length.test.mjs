@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 
-import { describeEnvironment } from "#src/kernel/config/describe.mjs";
-import { ConfigError, createConfigParser } from "#src/kernel/config/model.mjs";
-import { REFUSALS } from "#src/kernel/policy/refusals.mjs";
+import { describeEnvironment } from "#src/kernel/config/describe.ts";
+import { ConfigError, createConfigParser } from "#src/kernel/config/model.ts";
+import { REFUSALS } from "#src/kernel/policy/refusals.ts";
 
 import { call, stack } from "../../mcp/stack.mjs";
 

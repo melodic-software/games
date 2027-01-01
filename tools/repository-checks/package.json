@@ -9,13 +9,12 @@
     "test": "node --test --test-concurrency=4"
   },
   "dependencies": {
-    "rolldown": "1.5.1"
+    "rolldown": "1.6.0"
   },
   "devDependencies": {
     "@melodic-software/localization": "*",
     "@melodic-software/process-group": "*",
     "ajv": "8.20.0",
-    "jscpd": "5.4.4",
     "json-schema-to-typescript": "16.0.0"
   }
 }

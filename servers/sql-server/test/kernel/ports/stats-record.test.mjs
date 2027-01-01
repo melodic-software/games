@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { STATS_FIELDS, statsRecord } from "#src/kernel/ports/stats-record.mjs";
+import { STATS_FIELDS, statsRecord } from "#src/kernel/ports/stats-record.ts";
 
 const SENTINEL = "SELECT secret FROM zq_sentinel_7731";
 

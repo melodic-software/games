@@ -4,10 +4,10 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { after, describe, it } from "node:test";
 
-import { systemClock } from "../../src/adapters/clock/system.mjs";
-import { resolveStateDir } from "../../src/adapters/config/file.mjs";
-import { createFakeDriver } from "../../src/adapters/driver/fake.mjs";
-import { main } from "../../src/main.mjs";
+import { systemClock } from "../../src/adapters/clock/system.ts";
+import { resolveStateDir } from "../../src/adapters/config/file.ts";
+import { createFakeDriver } from "../../src/adapters/driver/fake.ts";
+import { main } from "../../src/main.ts";
 import { trackedTempDirs } from "../support/jsonl-sink.mjs";
 import { until } from "./stack.mjs";
 

@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join, parse, relative, sep } from "node:path";
 import { after, describe, it } from "node:test";
 
-import { projectInsideRoots, resolveProjectRoot } from "../../src/adapters/config/file.mjs";
-import { fenceRefusal, resolveFences } from "../../src/kernel/policy/project-fence.mjs";
+import { projectInsideRoots, resolveProjectRoot } from "../../src/adapters/config/file.ts";
+import { fenceRefusal, resolveFences } from "../../src/kernel/policy/project-fence.ts";
 
 const WINDOWS = process.platform === "win32";
 const windowsOnly = { skip: !WINDOWS };

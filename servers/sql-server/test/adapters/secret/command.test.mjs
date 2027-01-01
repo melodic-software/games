@@ -3,13 +3,13 @@ import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
 import { describe, it } from "node:test";
 
-import { createFakeClock } from "#src/adapters/clock/fake.mjs";
+import { createFakeClock } from "#src/adapters/clock/fake.ts";
 import {
   createCommandSecretProvider,
   SECRET_COMMAND_CODES,
   SecretCommandError,
   SOFT_EXIT_CODE,
-} from "#src/adapters/secret/command.mjs";
+} from "#src/adapters/secret/command.ts";
 
 const SENTINEL = 'sentinel-7c-9f31d2a8"\\e';
 const ARG_SENTINEL = "sentinel-7c-argv-55e0";
@@ -520,6 +520,20 @@ describe("the command secret provider: a tree it cannot reach", () => {
     assertUnclean(outcome);
     assert.equal(h.execs.length, 1);
     assert.equal(outcome.child.directKills.length, 1);
+  });
+
+  it("CMD-UNCLEAN win32: a direct kill that throws still ends hard with the streams destroyed", async () => {
+    const h = harness({
+      platform: "win32",
+      behave: (child) => {
+        child.kill = () => {
+          throw Object.assign(new Error("kill EPERM"), { code: "EPERM" });
+        };
+      },
+      taskkillError: Object.assign(new Error("taskkill exited 128"), { code: 128 }),
+    });
+    assertUnclean(await timeOut(h));
+    assert.equal(h.execs.length, 1);
   });
 
   it("CMD-UNCLEAN win32: with no SystemRoot to find taskkill, the call ends hard with the streams destroyed", async () => {

@@ -6,14 +6,14 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import { inflateRawSync } from "node:zlib";
 
-import type { TargetConfig } from "./config.ts";
-import { type ExecPort, type ExecResult, nodeExecPort } from "./exec.ts";
-import { probeHostHygiene } from "./probes/hygiene.ts";
+import type { TargetConfig } from "./core/config-types.ts";
 import {
   DEFAULT_SYSTEMD_UNIT_TYPES,
   normalizeSystemdUnitTypes,
   SYSTEMD_UNIT_TYPES,
-} from "./probes/hygiene-scripts.ts";
+} from "./core/hygiene-types.ts";
+import { type ExecPort, type ExecResult, nodeExecPort } from "./node/exec.ts";
+import { probeHostHygiene } from "./node/probe-hygiene.ts";
 
 interface RecordedCall {
   readonly file: string;
@@ -378,7 +378,6 @@ describe("probeHostHygiene", () => {
   });
 
   it("runs local Linux hygiene end-to-end matching SSH loopback while respecting filter hooks and worktrees", async () => {
-    // Why: this runs real programs, which take more than 5 s when the computer is busy.
     const patientTimeoutMs = 30_000;
     const tmpRoot = mkdtempSync(join(os.tmpdir(), "host-inspect-hygiene-"));
     const fakeGlobalCfg = join(tmpRoot, "empty.gitconfig");

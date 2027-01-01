@@ -309,7 +309,6 @@
   display: none;
 }
 .round:not([data-view="playing"]) .playing.is-preparing {
-  /* Why: Chrome throttles display: none and opacity: 0 frames to <=1 fps, stalling game preloading. */
   --unseen-but-drawn: 0.002;
   opacity: var(--unseen-but-drawn);
   pointer-events: none;

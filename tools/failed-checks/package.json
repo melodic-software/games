@@ -1,0 +1,20 @@
+{
+  "name": "@melodic-software/failed-checks",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    "./annotations.ts": "./core/annotations.ts",
+    "./log-extractor.ts": "./core/log-extractor.ts",
+    "./preflight.ts": "./node/preflight.ts"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=4"
+  },
+  "dependencies": {
+    "@melodic-software/command-runtime": "*",
+    "@melodic-software/github-cli": "^0.1.0",
+    "@melodic-software/process-group": "*"
+  }
+}

@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { dirname } from "node:path";
 import { describe, it } from "node:test";
 
-import { systemClock } from "#src/adapters/clock/system.mjs";
-import { createHelperDirectory, createSecretProviders } from "#src/main.mjs";
+import { systemClock } from "#src/adapters/clock/system.ts";
+import { createHelperDirectory, createSecretProviders } from "#src/main.ts";
 
 const WIN = process.platform === "win32";
 const canonical = (dir) =>

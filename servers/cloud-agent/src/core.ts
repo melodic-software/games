@@ -19,6 +19,7 @@ import {
   DEFAULT_REF,
 } from "./core-types.ts";
 import {
+  assertValidBranch,
   assertValidRef,
   injectIssueNumberInput,
   planDelegateDispatch,
@@ -208,33 +209,27 @@ export function createCloudAgentService(
 
     async startBoundedRun(kind, input) {
       const repository = assertRepositoryAllowed(config, input.repository);
+      const branch = input.branch === undefined ? undefined : assertValidBranch(input.branch);
       const context = planContextDispatch({
         targetRepository: repository,
         contextRepos: input.contextRepos,
-        baseInputs: sanitizeInputs(buildTaskInputs(input.task)),
+        baseInputs: sanitizeInputs(buildTaskInputs(input.task, branch)),
       });
       for (const contextRepository of context.contextRepositories) {
         assertRepositoryAllowed(config, contextRepository);
       }
       const queueKey = config.maxActiveTotal === undefined ? repository : ORG_START_QUEUE_KEY;
-      const runTests = kind === "readonlyRun" && Boolean(input.runTests);
       const runId = await runInTurn(queueKey, async () => {
         const { workflow, capability, verifyMode } = await gate.authorizeBoundedRun(kind, {
           repository,
           usesContextRepositories: context.contextRepositories.length > 0,
-          runTests,
         });
         const inputs = await resolveContextDispatchInputs(context, github);
         return dispatchBoundedRun(kind, {
           repository,
           workflow,
           ref: DEFAULT_REF,
-          inputs: applyBoundedRunMode({
-            kind,
-            capability,
-            inputs,
-            verifyMode: runTests ? verifyMode : undefined,
-          }),
+          inputs: applyBoundedRunMode({ kind, capability, inputs, verifyMode }),
         });
       });
       return runId === undefined

@@ -64,9 +64,42 @@ function copyFiles({ root, files }: Repository, copy: string): void {
   }
 }
 
-async function testPiece(
+const testFilesIn = (repository: Repository, folder: string): string[] =>
+  filesIn(repository, folder).filter((path) =>
+    matches(path, ["{libraries,tools}/**/*.test.{cjs,mjs,js,cts,mts,ts}"]),
+  );
+
+function isDivisible(
+  repository: Repository,
+  { folder, capability, host }: Piece,
+  { total }: ToolShard,
+): boolean {
+  const [program, flag] = readCapability(repository.root, capability).pieces[host]?.test ?? [];
+  const isNodeTest = program === "node" && flag === "--test";
+  const hasFileForEachShard = testFilesIn(repository, folder).length >= total;
+  return isNodeTest && hasFileForEachShard;
+}
+
+interface Part {
+  readonly piece: Piece;
+  readonly share?: ToolShard;
+}
+
+function partsOfShard(repository: Repository, shard: ToolShard): Part[] {
+  const large = repository.pieces.filter((piece) => isDivisible(repository, piece, shard));
+  const small = repository.pieces.filter((piece) => !large.includes(piece));
+  return [
+    ...large.map((piece) => ({ piece, share: shard })),
+    ...piecesOfShard(small, shard).map((piece) => ({ piece })),
+  ];
+}
+
+const commandOf = (test: string[], share?: ToolShard): string[] =>
+  share ? test.toSpliced(2, 0, `--test-shard=${share.index}/${share.total}`) : test;
+
+async function testPart(
   { repository, copy }: { readonly repository: Repository; readonly copy: string },
-  piece: Piece,
+  { piece, share }: Part,
   report: Report,
 ): Promise<boolean> {
   const { folder, capability, host } = piece;
@@ -82,7 +115,7 @@ async function testPiece(
   }
   const slug = `${capability.replaceAll("/", "-")}-${host}`;
   const place = { owner: folder, cwd: join(copy, folder), settings: settingsInside(copy, slug) };
-  return tryCommand({ words: test, isTest: true }, place, report);
+  return tryCommand({ words: commandOf(test, share), isTest: true }, place, report);
 }
 
 export const mostWorkers = 2;
@@ -93,26 +126,30 @@ export async function testTools(
   report: Report,
   shard?: ToolShard,
 ): Promise<string[]> {
-  const pieces = shard ? piecesOfShard(repository.pieces, shard) : repository.pieces;
+  const parts: Part[] = shard
+    ? partsOfShard(repository, shard)
+    : longestFirst(repository.pieces, readTimes(repository.root)).map((piece) => ({ piece }));
   return inCleanCopy(repository, async (copy) => {
-    const queue = longestFirst(pieces, readTimes(repository.root));
+    const queue = [...parts];
     const times: Record<string, number> = {};
     const workers = shard
       ? 1
-      : Math.max(1, Math.min(mostWorkers, pieces.length, availableParallelism()));
+      : Math.max(1, Math.min(mostWorkers, parts.length, availableParallelism()));
 
     async function runWorker(): Promise<void> {
-      for (let piece = queue.shift(); piece; piece = queue.shift()) {
+      for (let part = queue.shift(); part; part = queue.shift()) {
         const started = performance.now();
-        if (await testPiece({ repository, copy }, piece, report)) {
-          times[piece.folder] = Math.round(performance.now() - started);
+        if (await testPart({ repository, copy }, part, report)) {
+          times[part.piece.folder] = Math.round(performance.now() - started);
         }
       }
     }
 
     await Promise.all(Array.from({ length: workers }, () => runWorker()));
-    keepTimes(repository.root, times);
-    return pieces.map(({ folder }) => folder).filter((folder) => folder in times);
+    if (!shard) {
+      keepTimes(repository.root, times);
+    }
+    return repository.pieces.map(({ folder }) => folder).filter((folder) => folder in times);
   });
 }
 
@@ -121,9 +158,7 @@ function refuseIdleTests(
   { folder, capability, host }: Piece,
   report: Report,
 ): void {
-  const tests = filesIn(repository, folder).filter((path) =>
-    matches(path, ["{libraries,tools}/**/*.test.{cjs,mjs,js,cts,mts,ts}"]),
-  );
+  const tests = testFilesIn(repository, folder);
   if (tests.length > 0) {
     report.refuse(
       folder,

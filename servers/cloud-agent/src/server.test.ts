@@ -39,6 +39,13 @@ const FIXED_MODE_CONFIG: ResolvedCloudAgentConfig = {
   draftPrRun: { workflow: TEST_WORKFLOW, maxActivePerRepository: 1 },
 };
 
+const BRANCH_CONFIG: ResolvedCloudAgentConfig = {
+  ...TEST_CONFIG,
+  factsCommand: ["facts"],
+  readonlyRun: { workflow: TEST_WORKFLOW, maxActivePerRepository: 2 },
+  draftPrRun: { workflow: TEST_WORKFLOW, maxActivePerRepository: 2 },
+};
+
 const READONLY_TOOL = "start_readonly_cloud_run";
 const DRAFT_PR_TOOL = "start_draft_pr_cloud_run";
 
@@ -162,17 +169,111 @@ describe("createCloudAgentServer", () => {
           names,
         );
         for (const tool of startTools) {
-          const expectedKeys =
-            tool.name === READONLY_TOOL
-              ? ["repository", "task", "contextRepos", "runTests"]
-              : ["repository", "task", "contextRepos"];
-          assert.deepEqual(Object.keys(tool.inputSchema.properties ?? {}), expectedKeys);
+          assert.deepEqual(Object.keys(tool.inputSchema.properties ?? {}), [
+            "repository",
+            "task",
+            "contextRepos",
+            "branch",
+          ]);
           assert.equal(tool.annotations?.readOnlyHint, false);
           assert.equal(tool._meta?.[REQUIRES_USER_INTERACTION_KEY], undefined);
         }
       } finally {
         await close();
       }
+    }
+  });
+
+  it("says in the read-only tool description whether the run gets a shell", async () => {
+    for (const [verifyMode, expected] of [
+      ["verify", /sandboxed shell/],
+      [undefined, /no shell/],
+    ] as const) {
+      const { client, close } = await connectServer({
+        config: {
+          ...BRANCH_CONFIG,
+          readonlyRun: { workflow: TEST_WORKFLOW, maxActivePerRepository: 1, verifyMode },
+        },
+      });
+      try {
+        const { tools } = await client.listTools();
+        assert.match(
+          tools.find((tool) => tool.name === READONLY_TOOL)?.description ?? "",
+          expected,
+        );
+      } finally {
+        await close();
+      }
+    }
+  });
+
+  it("sends branch as base_branch, and no extra input without it", async () => {
+    const { port, calls } = createFakeGitHub();
+    const { client, close } = await connectServer({
+      config: BRANCH_CONFIG,
+      github: port,
+      exec: createFactsExec().exec,
+    });
+    try {
+      for (const name of [READONLY_TOOL, DRAFT_PR_TOOL]) {
+        for (const branch of ["feature/review-me", undefined]) {
+          await client.callTool({
+            name,
+            arguments: { repository: TEST_REPOSITORY, task: "Review", branch },
+          });
+        }
+      }
+      const prefix = `gh.dispatch:${TEST_REPOSITORY}:${TEST_WORKFLOW}@${TEST_REF}:`;
+      assert.deepEqual(
+        calls.filter((call) => call.startsWith("gh.dispatch:")),
+        [
+          `${prefix}{"task_instructions":"Review","base_branch":"feature/review-me","mode":"readonly"}`,
+          `${prefix}{"task_instructions":"Review","mode":"readonly"}`,
+          `${prefix}{"task_instructions":"Review","base_branch":"feature/review-me","mode":"draft-pr"}`,
+          `${prefix}{"task_instructions":"Review","mode":"draft-pr"}`,
+        ],
+      );
+    } finally {
+      await close();
+    }
+  });
+
+  it("refuses an invalid branch name before any request", async () => {
+    const { port, calls } = createFakeGitHub();
+    const facts = createFactsExec();
+    const { client, close } = await connectServer({
+      config: BRANCH_CONFIG,
+      github: port,
+      exec: facts.exec,
+    });
+    try {
+      const invalid = [
+        "",
+        "has space",
+        "a..b",
+        "line\nbreak",
+        "fix/#123-crash",
+        "refs/heads/main",
+        "refs/pull/7/head",
+        " refs/pull/7/head",
+        "pull/7/head",
+        "a".repeat(40),
+        "-upload-pack",
+      ];
+      for (const name of [READONLY_TOOL, DRAFT_PR_TOOL]) {
+        for (const branch of invalid) {
+          const result = await client.callTool({
+            name,
+            arguments: { repository: TEST_REPOSITORY, task: "Review", branch },
+          });
+          assert.equal(result.isError, true, JSON.stringify(branch));
+          assert.match(JSON.stringify(result.content), /Invalid branch .*Only letters, digits/);
+        }
+      }
+      assert.deepEqual(calls, []);
+      assert.deepEqual(facts.calls, []);
+    } finally {
+      await close();
     }
   });
 
@@ -361,10 +462,7 @@ describe("createCloudAgentDescriptor", () => {
       assert.ok(descriptor.capabilities);
       assert.equal(Object.hasOwn(descriptor.capabilities, "emitsUserInteractionMeta"), false);
 
-      const attested = createCloudAgentDescriptor({
-        ...options,
-        emitsUserInteractionMeta: true,
-      });
+      const attested = createCloudAgentDescriptor({ ...options, emitsUserInteractionMeta: true });
       assert.equal(attested.capabilities?.emitsUserInteractionMeta, true);
       assert.equal((await registrar.apply("claude-code", attested)).applied, true);
       await assert.rejects(registrar.apply("codex", attested), {

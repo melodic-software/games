@@ -5,8 +5,8 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
-import { AUDIT_HOME } from "../src/adapters/audit/jsonl.mjs";
-import { APP_NAME } from "../src/kernel/session/session.mjs";
+import { AUDIT_HOME } from "../src/adapters/audit/jsonl.ts";
+import { APP_NAME } from "../src/kernel/session/session.ts";
 import { fingerprintQuery, LOGIN_COUNT } from "./target.mjs";
 
 export const PACKAGE_ROOT = fileURLToPath(new URL("..", import.meta.url));
