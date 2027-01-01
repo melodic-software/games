@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { suite, test } from "node:test";
 
-import { asked, atRow, request, responsesTo } from "./fixtures/asked.ts";
+import { asked, atRow, attribute, request, responsesTo } from "./fixtures/asked.ts";
 import { inBrowser, type Stage } from "./fixtures/callouts.ts";
-import { valueAtLast } from "./fixtures/value-at-last.ts";
+import { lastValue, valueAtLast } from "./fixtures/value-at-last.ts";
 
 const focusInWindow = ({ person }: Pick<Stage, "person">) =>
   person.look((root) => {
@@ -64,12 +64,8 @@ suite("a request with the keyboard alone", { concurrency: 3 }, () => {
     await page.waitForTimeout(600);
     const help = await person.look((root) => root.querySelector(".tip:popover-open")?.textContent);
     await person.pressSlowly("Board");
-    const chosen = await person.look((root) =>
-      [...root.querySelectorAll(".request :checked")].map((one) =>
-        one.closest("label")?.textContent?.trim(),
-      ),
-    );
-    assert.deepEqual({ help, chosen }, { help: undefined, chosen: ["Board"] });
+    const layout = await lastValue(() => attribute(page, "data-control-layout"), "board");
+    assert.deepEqual({ help, layout }, { help: undefined, layout: "board" });
   });
 
   test("the space bar chooses an option that is shown as a key", inBrowser, async () => {

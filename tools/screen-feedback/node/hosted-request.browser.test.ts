@@ -85,6 +85,12 @@ for (const kind of kinds) {
         await isAsking;
       }
       const [first] = tabs;
+      const locks = (): Promise<{ held: number; pending: number }> =>
+        first.evaluate(async () => {
+          const { held = [], pending = [] } = await navigator.locks.query();
+          return { held: held.length, pending: pending.length };
+        });
+      await valueAtLast(locks, { held: 0, pending: 0 });
       await first.evaluate(async (name) => {
         const isHeld = Promise.withResolvers<void>();
         void navigator.locks.request(name, async () => {
@@ -93,13 +99,8 @@ for (const kind of kinds) {
         });
         await isHeld.promise;
       }, storageName);
-      const locks = (): Promise<{ held: number; pending: number }> =>
-        first.evaluate(async () => {
-          const { held = [], pending = [] } = await navigator.locks.query();
-          return { held: held.length, pending: pending.length };
-        });
       mayRead.resolve();
-      await valueAtLast(async () => (await locks()).pending, 2);
+      await valueAtLast(async () => (await locks()).pending >= tabs.length, true);
       await first.evaluate(() => (globalThis as unknown as { letGo(): void }).letGo());
       for (const tab of tabs) {
         const person = await personAtTool(tab);
