@@ -73,7 +73,6 @@ test(
       );
     assert.notEqual(await scrolledDown(), 0);
     await person.press("Settings");
-    await person.press("Settings");
     assert.equal(await scrolledDown(), 0);
     await person.press("Themes");
     assert.equal(await scrolledDown(), 0, "a window starts at its top again");
