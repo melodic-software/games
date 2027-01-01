@@ -215,8 +215,9 @@ for (const [where, size, length] of [
           await page.mouse.down();
           await page.waitForTimeout(150);
           await page.mouse.up();
-          await valueAtLast(answerInView, answer);
+          await person.sees(answer);
           assert.deepEqual(await placeOf(name), before, name);
+          await valueAtLast(answerInView, answer);
           assert.equal(await person.focused(), name);
         }
       }
