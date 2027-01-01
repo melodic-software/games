@@ -508,6 +508,20 @@ test("a mark that is undone while its screenshot is on the way leaves neither", 
   assert.deepEqual([drafts.now(), stored.size, files], [undefined, 0, []]);
 });
 
+test("a mark that comes back by redo has its screenshot again, also one that was on the way", async () => {
+  const { drafts, files, arrivals, markOn, pictureNow } = withWaitingPictures();
+  markOn(2);
+  await settled();
+  await drafts.undo();
+  arrivals[0]?.resolve(new Blob(["a"]));
+  await settled();
+  assert.deepEqual(files, []);
+  await drafts.redo();
+  void drafts.add();
+  await settled();
+  assert.deepEqual([pictureNow(), files], [[id(41)], [id(41)]]);
+});
+
 test("the mark that stays keeps its screenshot when the next one is undone", async () => {
   const { drafts, files, arrivals, markOn, pictureNow } = withWaitingPictures();
   markOn(2);

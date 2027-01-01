@@ -27,6 +27,12 @@ type AltShiftC = "Alt+Shift+C";
 type AltShiftP = "Alt+Shift+P";
 type AltShiftK = "Alt+Shift+K";
 /**
+ * They act only while you are in the tool, never while you are in the page.
+ */
+type ShortcutLetters = On | Off;
+type On = true;
+type Off = false;
+/**
  * Automatic: with each comment. On request: only the ones you take.
  */
 type Screenshots = Automatic | OnRequest;
@@ -47,15 +53,15 @@ type Loads = "auto";
 /**
  * Animations and videos of the page stand still while you mark.
  */
-type PauseMotion = On | Off;
-type On = true;
-type Off = false;
+type PauseMotion = On1 | Off1;
+type On1 = true;
+type Off1 = false;
 /**
  * On: a tool stays active after a mark, until you turn it off.
  */
-type ToolLock = On1 | Off1;
-type On1 = true;
-type Off1 = false;
+type ToolLock = On2 | Off2;
+type On2 = true;
+type Off2 = false;
 /**
  * Steps aside: only title and tools stay until the mark is made.
  */
@@ -65,27 +71,27 @@ type Stays = "stays";
 /**
  * What you clicked and opened. Never what you typed.
  */
-type LastActions = On2 | Off2;
-type On2 = true;
-type Off2 = false;
-/**
- * Errors that the page reported.
- */
-type PageErrors = On3 | Off3;
+type LastActions = On3 | Off3;
 type On3 = true;
 type Off3 = false;
 /**
- * URL, method and status, also of errors such as 404. Never the content.
+ * Errors that the page reported.
  */
-type FailedRequests = On4 | Off4;
+type PageErrors = On4 | Off4;
 type On4 = true;
 type Off4 = false;
 /**
- * Its name, language, colors and zoom.
+ * URL, method and status, also of errors such as 404. Never the content.
  */
-type Browser = On5 | Off5;
+type FailedRequests = On5 | Off5;
 type On5 = true;
 type Off5 = false;
+/**
+ * Its name, language, colors and zoom.
+ */
+type Browser = On6 | Off6;
+type On6 = true;
+type Off6 = false;
 /**
  * Of the main button. Opposite: across on the color wheel, marks too.
  */
@@ -192,6 +198,10 @@ type HeightAtTheBottom = number;
  */
 type HeightOfTheSheet = number;
 /**
+ * Of the panel at a whole side, the first one first. What is not named comes last.
+ */
+type OrderOfTheZones = string[];
+/**
  * Of the room that the zones of the panel have together at a whole side.
  */
 type ShareOfTheSide = number;
@@ -214,6 +224,7 @@ export interface FeedbackSettings {
   theme?: Theme;
   enter?: Enter;
   shortcut?: Shortcut;
+  letters?: ShortcutLetters;
   screenshots?: Screenshots;
   marks?: Marks;
   reload?: NewVersion;
@@ -248,6 +259,7 @@ export interface WindowPlacement {
   sideWidth?: WidthAtASide;
   bottomHeight?: HeightAtTheBottom;
   sheetHeight?: HeightOfTheSheet;
+  zones?: OrderOfTheZones;
   share?: ShareOfTheSide;
   isFolded?: Folded;
 }

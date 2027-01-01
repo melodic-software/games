@@ -205,6 +205,10 @@
   .docked .editor footer .cap {
     min-height: 40px;
   }
+  .docked header .quiet {
+    justify-content: center;
+    min-width: 40px;
+  }
   .docked .tools button,
   .docked > footer .send .cap {
     min-height: 44px;
@@ -215,5 +219,9 @@
   }
   .docked .tools .tool-group {
     flex: 1.7;
+  }
+  .docked .tools .at-end {
+    justify-content: center;
+    min-width: 44px;
   }
 }

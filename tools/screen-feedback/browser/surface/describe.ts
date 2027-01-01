@@ -1,7 +1,12 @@
 import { type Fit, hasNumber, isAlike } from "../../core/alike.ts";
-import { newIdAlsoOnPlainHttp } from "../../core/annotation.ts";
+import { newComment, newIdAlsoOnPlainHttp } from "../../core/annotation.ts";
 import type { FrameHere } from "../../core/frames.ts";
-import type { Origin, Target, TextQuoteSelector } from "../../core/generated/feedback-log.ts";
+import type {
+  Comment,
+  Origin,
+  Target,
+  TextQuoteSelector,
+} from "../../core/generated/feedback-log.ts";
 import { quoteOf } from "../../core/quote.ts";
 import type { Located } from "../../core/recent.ts";
 import { atTime, type Selectors, withName } from "../../core/selectors.ts";
@@ -44,6 +49,8 @@ const mostLettersOfSelection = 1000;
 
 export const urlHere = (): string => withoutSecrets(location.href);
 export const isHere = (url: string): boolean => pageAt(url) === pageAt(urlHere());
+export const commentOnPage = (source = urlHere()): Comment =>
+  newComment({ type: "SpecificResource", id: newIdAlsoOnPlainHttp(), source });
 const here = () => ({ type: "SpecificResource", source: urlHere() }) as const;
 
 export function describeActedOn(element: Element, point?: Point): Located {

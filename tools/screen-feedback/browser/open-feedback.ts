@@ -1,4 +1,4 @@
-import { loadLetters, partStyles } from "@melodic-software/design-system";
+import { loadLetters, openTips, partStyles } from "@melodic-software/design-system";
 import type { FileLimits, PictureLimits } from "@melodic-software/message-composer";
 
 import type { MovedMark, Places, Push } from "../core/contracts.ts";
@@ -81,6 +81,7 @@ const look = {
     new URL("./dock/dock.css", import.meta.url),
     new URL("./file-view/file-view.css", import.meta.url),
     new URL("./zones/zones.css", import.meta.url),
+    new URL("./slices/settings/settings.css", import.meta.url),
   ],
   own: new URL("./desk/desk.css", import.meta.url),
 } as const;
@@ -218,6 +219,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     letsGo,
     signal,
   });
+  const closeTooltips = openTips(host.root);
   const focus = keepFocus({
     root: host.root,
     isLeaving,
@@ -287,6 +289,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   function drawMarks(hasNewCallouts = false): void {
     if (view && (isOutermost || frames !== undefined)) {
       const pointed = placesOfCallouts(view, frames);
+      callouts?.node.toggleAttribute("data-not-shown", !view.settings.now.marks);
       callouts?.show(calloutsOf(view, frames), hasNewCallouts);
       marks.show([...marksIn(frames, view), ...pointed], frameOfEditor(frames, view));
     }
@@ -301,7 +304,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     await Promise.all(all.map((one) => session.passMoved({ ...one, viewportWidth: innerWidth })));
   }
   function goTo(target: string): void {
-    void marks.goTo(target);
+    void marks.goTo(target, (box) => desk?.letSee(box));
     const targets = [...(view?.comments.values() ?? [])].flatMap(({ comment }) => comment.target);
     const pointed = view ? calloutsOf(view, frames).map((one) => one.target[0]) : [];
     const marked = [...targets, ...pointed].find(({ id }) => id === target);
@@ -415,6 +418,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
       pointing.show({});
     }
     marks.stop();
+    closeTooltips();
     desk?.stop();
     callouts?.stop();
     host.close();

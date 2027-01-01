@@ -70,6 +70,18 @@
 [data-way] .all-files {
   flex: 0 1 auto;
 }
+[data-way] .editor-body {
+  gap: var(--space-near);
+}
+.zone-earlier {
+  display: none;
+}
+[data-way] .zone-earlier:not([hidden]) {
+  display: inline-flex;
+}
+[data-way="across"] .zone-earlier .icon {
+  rotate: -90deg;
+}
 [data-way="across"] .zone-fold[aria-expanded] .icon {
   rotate: 90deg;
 }

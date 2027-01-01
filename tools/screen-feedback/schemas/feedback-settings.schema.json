@@ -80,6 +80,12 @@
         }
       ]
     },
+    "letters": {
+      "title": "Shortcut letters",
+      "description": "They act only while you are in the tool, never while you are in the page.",
+      "default": true,
+      "oneOf": [{ "const": true, "title": "On" }, { "const": false, "title": "Off" }]
+    },
     "screenshots": {
       "title": "Screenshots",
       "description": "Automatic: with each comment. On request: only the ones you take.",
@@ -405,6 +411,16 @@
             "minimum": 1,
             "maximum": 500,
             "x-unit": "text sizes"
+          },
+          "zones": {
+            "title": "Order of the zones",
+            "description": "Of the panel at a whole side, the first one first. What is not named comes last.",
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-z-]*$"
+            }
           },
           "share": {
             "title": "Share of the side",

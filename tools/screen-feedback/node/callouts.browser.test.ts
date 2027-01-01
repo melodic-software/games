@@ -14,6 +14,7 @@ import {
   stageAt,
 } from "./fixtures/callouts.ts";
 import { passTime } from "./fixtures/pass-time.ts";
+import { personAt } from "./fixtures/person.ts";
 import { lastValue, valueAtLast } from "./fixtures/value-at-last.ts";
 
 const secondsToPlaceAnew = 1;
@@ -39,6 +40,28 @@ async function coveredByCards(
 }
 
 suite("callouts", { concurrency: 4 }, () => {
+  test("the key for the marks hides callouts too, and new ones show again", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, showCallouts } = await stageAt(cleanUp, "/bays");
+    await showCallouts(about("#row-1"));
+    await person.sees("About #row-1");
+    await person.press("Show marks");
+    await person.seesNoLonger("About #row-1");
+    await page.reload();
+    const again = await personAt(page);
+    await again.isOff("Show marks");
+    const shownNow = (): Promise<boolean | undefined> =>
+      again.look((root) =>
+        root.querySelector(".callout")?.checkVisibility({ visibilityProperty: true }),
+      );
+    assert.equal(await valueAtLast(shownNow, false), false);
+    await showCallouts(about("#row-3"));
+    await again.sees("About #row-3");
+    await again.press("Show marks");
+    await again.press("Show marks");
+    await again.sees("About #row-3");
+  });
+
   test(
     "cards stand in the order of their things, follow them, and what is away is counted",
     inBrowser,
@@ -307,7 +330,7 @@ suite("callouts", { concurrency: 4 }, () => {
       await person.press("Callout C");
       await person.sees("About #save");
       await check();
-      for (const key of ["Fold", "Unfold"]) {
+      for (const key of ["Unfold", "Fold", "Unfold"]) {
         await person.press(key);
         await valueAtLast(async () => {
           const { cards, panel } = await seen(person);
@@ -810,6 +833,7 @@ suite("callouts", { concurrency: 4 }, () => {
       width: 360,
       height: 740,
     });
+    await person.press("Unfold");
     await showCallouts(about("#save", "A long sentence that says what is wrong here. ".repeat(40)));
     await person.press("Callout A");
     const isWhole = async () => {

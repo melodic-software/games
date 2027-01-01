@@ -1,0 +1,163 @@
+import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { suite, test } from "node:test";
+
+import type { Page } from "playwright-core";
+
+import { openLoop } from "./fixtures/loop.ts";
+import { type Person, personAt } from "./fixtures/person.ts";
+import {
+  cards,
+  comment,
+  inBrowser,
+  middle,
+  openLoopFor,
+  stageWith,
+  useTool,
+} from "./fixtures/stage.ts";
+import { valueAtLast } from "./fixtures/value-at-last.ts";
+import { byMouse, nowhere } from "./fixtures/ways.ts";
+
+const isFocusSeen = (person: Person): Promise<boolean> =>
+  person.look((root) => {
+    const { activeElement } = root;
+    const control = activeElement?.closest(".lever") ?? activeElement;
+    const { x, y, width, height } = control?.getBoundingClientRect() ?? new DOMRect();
+    const ends = [y + 2, y + height - 2];
+    return ends.every((at) => control?.contains(root.elementFromPoint(x + width / 2, at)));
+  });
+const isSendSeen = (person: Person): Promise<boolean[]> =>
+  person.look((root) =>
+    [...root.querySelectorAll(".editor footer .cap")].map((key) => {
+      const { x, y, width, height } = key.getBoundingClientRect();
+      const ends = [y + 2, y + height - 2];
+      return ends.every((at) => key.contains(root.elementFromPoint(x + width / 2, at)));
+    }),
+  );
+
+async function openSettings(page: Page, person: Person): Promise<void> {
+  await page.evaluate((html) => {
+    document.body.innerHTML = html;
+  }, cards);
+  await comment(page, person, "#north");
+  await person.press("Send all");
+  await person.seesNoLonger("Not sent");
+  await person.press("Settings");
+}
+
+suite("the room in the panel", () => {
+  for (const width of [1280, 390]) {
+    const at = `at ${width} px`;
+    test(`the question before the history goes can be seen whole, ${at}`, inBrowser, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person } = await stageWith(cleanUp, cards, width);
+      await openSettings(page, person);
+      await person.press("Clear history");
+      assert.equal(await valueAtLast(person.focused, "Keep"), "Keep");
+      const covered = await person.look((root) =>
+        [...root.querySelectorAll<HTMLElement>(".sure :is(.told:not(:empty), button)")]
+          .filter((one) => {
+            const { x, y, width, height } = one.getBoundingClientRect();
+            return !one.contains(root.elementFromPoint(x + width / 2, y + height - 2));
+          })
+          .map(({ textContent }) => textContent),
+      );
+      assert.deepEqual(covered, []);
+    });
+
+    test(`each setting that Tab reaches can be seen, ${at}`, inBrowser, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person } = await stageWith(cleanUp, cards, width);
+      await openSettings(page, person);
+      await person.goToKey("Settings");
+      const seen: string[] = [];
+      while (seen.at(-1) !== "Point" && seen.length < 40) {
+        await page.keyboard.press("Tab");
+        seen.push(await person.focused());
+        assert.equal(await isFocusSeen(person), true, seen.join(", "));
+      }
+      assert.ok(seen.includes("Steps aside"), seen.join(", "));
+    });
+
+    test(`a long name ends before the keys, ${at}`, inBrowser, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person } = await stageWith(
+        cleanUp,
+        `${cards}<p>${"Long ".repeat(40)}</p>`,
+        width,
+      );
+      const [from, to] = [await middle(page, "h1"), await middle(page, "#south")];
+      await useTool(page, person, "Pen");
+      await byMouse(
+        page,
+        [
+          { x: 12, y: from.y },
+          { x: 180, y: to.y },
+        ],
+        nowhere,
+      );
+      await person.sees("Add");
+      const room = await person.look((root) => {
+        const end = root.querySelector(".editor h2")?.getBoundingClientRect().right ?? 0;
+        const keys = [...root.querySelectorAll(".editor > header button")]
+          .filter((key) => key.checkVisibility())
+          .map((key) => key.getBoundingClientRect().left);
+        return Math.min(...keys) - end;
+      });
+      assert.ok(room >= 0, `${room} px`);
+    });
+
+    test(`the keys that send stay while words and files grow, ${at}`, inBrowser, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { open, folder } = await openLoopFor(width)(cleanUp);
+      const page = await open("/page");
+      await page.setViewportSize({ width, height: 844 });
+      const person = await personAt(page);
+      const names = ["one.csv", "two.csv", "three.csv"];
+      const paths = names.map((name) => join(folder, name));
+      for (const path of paths) {
+        writeFileSync(path, "a,b");
+      }
+      await person.press("Whole page");
+      for (const line of ["One", "two", "three", "four"]) {
+        await person.write(line);
+        await page.keyboard.press("Shift+Enter");
+      }
+      const chooser = page.waitForEvent("filechooser");
+      await person.press("Add files");
+      await (await chooser).setFiles(paths);
+      await person.seesKey("Open three.csv");
+      await person.seesNoLonger("Saving file");
+      assert.deepEqual(await valueAtLast(() => isSendSeen(person), [true, true]), [true, true]);
+    });
+  }
+
+  test("on a phone no key of the head or the tools is higher than wide", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { person } = await stageWith(cleanUp, cards, 390);
+    await person.seesKey("Settings");
+    const tall = await person.look((root) =>
+      [...root.querySelectorAll<HTMLElement>(".desk > header button, .tools > .at-end")]
+        .filter((key) => key.checkVisibility() && key.offsetHeight > key.offsetWidth)
+        .map((key) => `${key.ariaLabel}: ${key.offsetWidth} x ${key.offsetHeight}`),
+    );
+    assert.deepEqual(tall, []);
+  });
+
+  test("no control of the settings or the tools is smaller than 24 px", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { open } = await openLoop(cleanUp);
+    const person = await personAt(await open("/page"));
+    await person.press("Settings");
+    await person.sees("Theme");
+    const small = await person.look((root) =>
+      [...root.querySelectorAll<HTMLElement>(".desk :is(button, .number-window)")]
+        .filter((one) => one.checkVisibility())
+        .map((one) => ({ one, box: one.getBoundingClientRect() }))
+        .filter(({ box }) => Math.min(box.width, box.height) < 24)
+        .map(({ one, box }) => `${one.ariaLabel ?? one.textContent}: ${box.width} x ${box.height}`),
+    );
+    assert.deepEqual(small, []);
+  });
+});

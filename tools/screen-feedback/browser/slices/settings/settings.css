@@ -1,0 +1,64 @@
+.foldable:has(> .settings:not([hidden])) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.foldable > .settings {
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.settings-body {
+  display: grid;
+  align-content: start;
+  gap: var(--space-near);
+  min-height: 0;
+  margin: calc(-1 * var(--ring)) calc(-1 * var(--space)) 0;
+  padding: var(--ring) var(--space);
+  overflow: hidden auto;
+}
+.layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-near) var(--space);
+}
+.copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-near) var(--space);
+}
+.layout-row {
+  display: flex;
+  flex: 1 0 100%;
+  align-items: center;
+  gap: var(--space-near);
+}
+.layout-row > span {
+  flex: 1;
+}
+.settings-fold {
+  margin-left: calc(-1 * var(--space-near));
+}
+.desk .settings-foot {
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin: 0 calc(-1 * var(--space)) calc(-1 * var(--ring));
+  padding: var(--space-near) var(--space) 0;
+  box-shadow: 0 -1px 0 var(--slot);
+}
+.settings-foot > .quiet {
+  margin-left: auto;
+}
+.settings-help {
+  flex: 1 1 15em;
+  height: 2.6em;
+  align-content: center;
+  color: var(--on-paint-soft);
+  font-size: var(--small);
+  line-height: 1.3;
+}

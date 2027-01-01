@@ -2,6 +2,7 @@ import { make } from "@melodic-software/design-system";
 
 import type { Draft } from "../slice.ts";
 import { word } from "../strings.ts";
+import type { WayBack } from "./way-back.ts";
 
 const keysOfDictation: readonly string[] = [
   "Control",
@@ -14,7 +15,10 @@ const keysOfDictation: readonly string[] = [
 const isPaste = ({ ctrlKey, metaKey, shiftKey, code }: KeyboardEvent): boolean =>
   ((ctrlKey || metaKey) && code === "KeyV") || (shiftKey && code === "Insert");
 
-export function openLateWords(arrived: (last: Draft, words: string) => void) {
+export function openLateWords(
+  arrived: (last: Draft, words: string) => void,
+  { go: goBack }: Pick<WayBack, "go">,
+) {
   const node = make("textarea", {
     class: "unseen",
     tabIndex: -1,
@@ -45,10 +49,11 @@ export function openLateWords(arrived: (last: Draft, words: string) => void) {
         !isPaste(event) &&
         !keysOfDictation.includes(event.key);
       const isOver = isKey && node.matches(":focus");
-      if (isOver) {
-        node.blur();
+      if (!isOver || (event.key === "Escape" && goBack())) {
+        return false;
       }
-      return isOver;
+      node.blur();
+      return true;
     },
   };
 }

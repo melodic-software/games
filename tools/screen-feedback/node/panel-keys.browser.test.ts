@@ -12,9 +12,15 @@ const placesOfKeys = (person: Person): Promise<(readonly [string | null, number]
     [...root.querySelectorAll<HTMLElement>(".desk > :is(header, footer) button")]
       .filter((key) => key.checkVisibility())
       .map((key) => {
-        const isShape = key.matches(".tool-group > .tool");
-        const name = isShape ? "the last shape" : (key.ariaLabel ?? key.textContent);
-        return [name, Math.round(key.getBoundingClientRect().x)] as const;
+        const changing = [
+          [".tool-group > .tool", "the last shape"],
+          [".open-not-sent", "the number"],
+        ] as const;
+        const [, name] = changing.find(([selector]) => key.matches(selector)) ?? [];
+        return [
+          name ?? key.ariaLabel ?? key.textContent,
+          Math.round(key.getBoundingClientRect().x),
+        ] as const;
       }),
   );
 const isRingWhole = (person: Person): Promise<boolean> =>

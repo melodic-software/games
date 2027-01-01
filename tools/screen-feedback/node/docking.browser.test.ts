@@ -5,9 +5,9 @@ import { suite, test } from "node:test";
 import type { Page } from "playwright-core";
 
 import type { Box, Point } from "../core/shapes.ts";
-import { type Loop, openLoop } from "./fixtures/loop.ts";
+import { type Loop, openLoopOfNewPerson } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
-import { inBrowser } from "./fixtures/stage.ts";
+import { comment, inBrowser, openLoopFor } from "./fixtures/stage.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 interface Seen extends Box {
@@ -56,7 +56,7 @@ const placeAtLast = (person: Person, wanted: string): Promise<string> =>
 const near = (one: number, other: number): boolean => Math.abs(one - other) < 2;
 
 async function openAt(cleanUp: AsyncDisposableStack, width = 1280, height = 800) {
-  const loop = await openLoop(cleanUp);
+  const loop = await openLoopFor(width)(cleanUp);
   const page = await loop.open("/next");
   await page.setViewportSize({ width, height });
   await page.reload();
@@ -134,7 +134,7 @@ suite("the places of the panel", () => {
     const wider = await windowNow(person);
     assert.ok(near(wider.width, before.width + 80), String(wider.width));
     assert.ok(near(wider.x + wider.width, before.x + before.width));
-    assert.deepEqual(Object.keys(keptIn(loop)), ["width"]);
+    assert.deepEqual(Object.keys(keptIn(loop)), ["isFolded", "width"]);
     const top = await edgeOf(person, 0, -1);
     await pull(page, top, { x: top.x, y: top.y - 100 });
     await page.mouse.up();
@@ -189,6 +189,105 @@ suite("the places of the panel", () => {
       assert.equal(await placeAtLast(person, "top-right"), "top-right");
     },
   );
+
+  test("it is small at first, and stays large once it was unfolded", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { open } = await openLoopOfNewPerson(cleanUp);
+    const page = await open("/next");
+    const person = await personAt(page);
+    assert.equal(page.viewportSize()?.width, 1280);
+    assert.equal((await windowNow(person)).isFolded, true);
+    await person.press("Whole page");
+    await person.write("Wider");
+    assert.equal((await windowNow(person)).isFolded, false, "there is room to write");
+    await person.press("Add");
+    await person.seesKey("Unfold");
+    await person.press("Unfold");
+    await person.sees("Wider");
+    await page.reload();
+    await (await personAt(page)).sees("Wider");
+  });
+
+  test("settings change its size by press, and put the whole layout back", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { loop, page, person } = await openAt(cleanUp);
+    await person.press("Settings");
+    const before = await windowNow(person);
+    await person.press("Wider");
+    const wider = await windowNow(person);
+    await person.press("Higher");
+    const higher = await windowNow(person);
+    assert.ok(wider.width > before.width + 30, `${wider.width} after ${before.width}`);
+    assert.ok(higher.height > wider.height + 30, `${higher.height} after ${wider.height}`);
+    await person.press("Narrower");
+    await person.press("Lower");
+    const same = await windowNow(person);
+    assert.ok(near(same.width, before.width) && near(same.height, wider.height));
+    const keysOff = (): Promise<(string | null)[]> =>
+      person.look((root) =>
+        [...root.querySelectorAll<HTMLButtonElement>(".layout-row button:disabled")].map(
+          ({ ariaLabel }) => ariaLabel,
+        ),
+      );
+    await loop.ask({ word: "set", scope: "user", name: "windows.files", value: { place: "left" } });
+    for (const [place, off] of [
+      ["bottom", ["Narrower", "Wider"]],
+      ["left", ["Lower", "Higher"]],
+    ] as [string, string[]][]) {
+      await loop.ask({ word: "set", scope: "user", name: "windows.panel", value: { place } });
+      assert.deepEqual(await valueAtLast<(string | null)[]>(keysOff, off), off);
+    }
+    await person.press("Reset the layout");
+    assert.equal(await placeAtLast(person, "bottom-right"), "bottom-right");
+    const kept = (): unknown => JSON.parse(readFileSync(loop.personFile, "utf8")).windows;
+    assert.deepEqual(await valueAtLast(async () => kept(), {}), {});
+    await person.press("Settings");
+    await person.seesKey("Unfold");
+    await page.keyboard.press("Escape");
+  });
+
+  test("it folds while a comment is written, and keeps the words", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { person } = await openAt(cleanUp);
+    await person.press("Whole page");
+    await person.write("Half a");
+    const isWritingSeen = (): Promise<boolean | undefined> =>
+      person.look((root) => root.querySelector(".editor")?.checkVisibility());
+    await person.press("Fold");
+    assert.equal(await valueAtLast(isWritingSeen, false), false);
+    await person.press("Unfold");
+    assert.equal(await valueAtLast(isWritingSeen, true), true);
+    assert.equal(await person.words("Comment"), "Half a");
+
+    await person.press("Fold");
+    assert.equal(await valueAtLast(isWritingSeen, false), false);
+    await person.press("Whole page");
+    assert.equal(await valueAtLast(isWritingSeen, true), true, "a new one opens it");
+  });
+
+  test("it lets the place be seen that it covers, for a moment", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { loop, page, person } = await openAt(cleanUp);
+    const standAt = (place: string): Promise<unknown> =>
+      loop.ask({ word: "set", scope: "user", name: "windows.panel", value: { place } });
+    await standAt("top-left");
+    assert.equal(await placeAtLast(person, "top-left"), "top-left");
+    await page.evaluate(() => {
+      document.body.innerHTML = `<p id="low">Low</p>`;
+      document
+        .getElementById("low")
+        ?.setAttribute("style", "position: fixed; right: 80px; bottom: 60px");
+    });
+    await comment(page, person, "#low");
+    await standAt("bottom-right");
+    assert.equal(await placeAtLast(person, "bottom-right"), "bottom-right");
+    const opacity = (): Promise<string> =>
+      person.look((root) => getComputedStyle(root.querySelector(".desk") ?? root.host).opacity);
+    assert.equal(await opacity(), "1");
+    await person.press("Show the place of comment 1");
+    assert.equal(await valueAtLast(opacity, "0.25"), "0.25");
+    assert.equal(await valueAtLast(opacity, "1"), "1");
+  });
 
   test(
     "in a narrow window it is a sheet that the head makes higher, lower and folded",

@@ -27,6 +27,7 @@
     "@melodic-software/tuning-panel": "*",
     "ajv": "8.20.0",
     "culori": "4.0.2",
+    "fflate": "0.8.4",
     "html2canvas-pro": "2.6.9",
     "idb": "8.0.4",
     "playwright-core": "1.66.1",

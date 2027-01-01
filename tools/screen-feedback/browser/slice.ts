@@ -10,6 +10,7 @@ import type {
   ViewCalls,
   Where,
 } from "../core/contracts.ts";
+import type { Form } from "../core/docking.ts";
 import type { Attachment } from "../core/files.ts";
 import type { Callout, Comment, Reply } from "../core/generated/feedback-log.ts";
 import type { State } from "../core/log.ts";
@@ -29,6 +30,7 @@ export interface Tool {
   readonly icon: IconName | OwnIcon;
   readonly title: string;
   readonly help: string;
+  readonly letter?: string;
   readonly group?: ToolGroup;
   readonly hasKeyElsewhere?: true;
   readonly takesClick: boolean;
@@ -61,6 +63,8 @@ export interface Drafts {
   hasUnsent(): boolean;
   canUndo(): boolean;
   undo(): Promise<void>;
+  canRedo(): boolean;
+  redo(): Promise<void>;
   clearMarks(): void;
   deleteUnsent(): void;
   write(words: string): void;
@@ -91,6 +95,8 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   focusPanel(): void;
   letFocusGo(): void;
   openWindow(name?: string): void;
+  panelForm(): Form;
+  resizePanel(across: number, down: number): void;
   readonly firstTool: Tool["name"];
   explain(error: unknown): string;
   readonly hasReplies: boolean;
@@ -111,6 +117,7 @@ export interface PanelWindow extends Shown {
   readonly icon: IconName | OwnIcon;
   readonly title: string;
   readonly help: string;
+  readonly letter?: string;
   readonly atFirst: "open" | "closed";
   readonly share?: number;
   readonly atHead?: readonly HTMLElement[];

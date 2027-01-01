@@ -23,6 +23,8 @@ export async function act(person: AllButHost, asked: AskedOfPerson): Promise<voi
       return person.hide(asked.comments);
     case "filter":
       return person.filter(asked.filter);
+    case "sorting":
+      return person.sort(asked.sorting);
     case "seen":
       return person.tellSeen(asked.comment, asked.time);
     case "frame-moved":

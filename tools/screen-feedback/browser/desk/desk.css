@@ -46,6 +46,7 @@
 }
 .mark.done,
 .mark.declined,
+.mark.withdrawn,
 .mark.of-callout {
   display: none;
 }
@@ -91,15 +92,16 @@
   cursor: pointer;
 }
 .has-news {
+  --dot: max(9px, 0.5625 * var(--u));
   position: relative;
 }
 .has-news::before {
   content: "";
   position: absolute;
-  top: -4px;
-  right: -4px;
-  width: 9px;
-  height: 9px;
+  top: calc(var(--dot) / -2.25);
+  right: calc(var(--dot) / -2.25);
+  width: var(--dot);
+  height: var(--dot);
   border-radius: 50%;
   background: var(--go);
   box-shadow: 0 0 0 2px var(--paint);
@@ -110,7 +112,7 @@
 }
 .thread > .has-news::before {
   top: calc(100% + 6px);
-  right: calc(50% - 4.5px);
+  right: calc(50% - var(--dot) / 2);
 }
 .marking .pin {
   touch-action: none;
@@ -118,6 +120,10 @@
 .pin.number.done {
   background: var(--best);
   color: var(--on-mark);
+}
+.pin.number.withdrawn {
+  background: var(--count);
+  color: var(--on-count);
 }
 .line.outline {
   pointer-events: auto;
@@ -205,8 +211,20 @@
   min-height: 0;
 }
 .editor > *,
-.files-window > * {
+.files-window > *,
+.editor-body > * {
   flex: none;
+}
+.editor > .editor-body {
+  --around: 6px;
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space);
+  min-height: 0;
+  margin: calc(-1 * var(--around));
+  padding: var(--around);
+  overflow: hidden auto;
 }
 .desk {
   display: flex;
@@ -255,6 +273,9 @@
   gap: 0 var(--space-near);
   min-width: 0;
 }
+.name > div {
+  min-width: 0;
+}
 .keys {
   display: flex;
   flex-wrap: wrap;
@@ -285,9 +306,13 @@
   flex-wrap: wrap;
   margin-left: auto;
 }
-.room-for-count {
-  display: grid;
-  min-width: calc(1.6 * max(11px, 0.75 * var(--u)));
+.open-not-sent {
+  justify-content: center;
+  min-width: max(24px, 1.5 * var(--u));
+  padding: 0;
+}
+.open-not-sent[disabled] {
+  visibility: hidden;
 }
 .desk[data-folded] > header .icon-down,
 .previous .icon {
@@ -306,9 +331,6 @@
 }
 .comments {
   display: contents;
-}
-.desk[data-folded] .foldable {
-  display: none;
 }
 .desk .title {
   font-size: var(--large);
@@ -496,7 +518,8 @@
   display: flex;
 }
 .tool-group > .others {
-  min-width: 0;
+  min-width: 24px;
+  justify-content: center;
   padding-inline: 2px;
 }
 .tools > .at-end,
@@ -614,11 +637,14 @@
   --first-width: 23;
   z-index: 2;
 }
-[data-aside],
-[data-aside] * {
+[data-not-shown] {
+  visibility: hidden;
+}
+:is([data-aside], [data-see-through]),
+:is([data-aside], [data-see-through]) * {
   pointer-events: none;
 }
-[data-aside] {
+:is([data-aside], [data-see-through]) {
   opacity: 0.25;
 }
 @container style(--in-picture: nothing) {
@@ -664,14 +690,14 @@
   font-size: var(--body);
   overflow-wrap: anywhere;
 }
-.editor > .talk {
+.editor-body > .talk {
   flex: 0 1 auto;
   display: flex;
   flex-direction: column-reverse;
   min-height: 2em;
   overflow: auto;
 }
-.editor > .talk:has(> div > .said:not([hidden])) {
+.editor-body > .talk:has(> div > .said:not([hidden])) {
   min-height: 4.5em;
 }
 .talk > div {
@@ -712,11 +738,6 @@
     max-height: calc(100vh - 24px);
   }
 }
-.settings {
-  display: grid;
-  gap: var(--space-near);
-  min-width: 0;
-}
 .version {
   display: flex;
   flex-wrap: wrap;
@@ -747,31 +768,6 @@
 }
 .foldable:has(> .settings:not([hidden])) > .destination {
   display: block;
-}
-.settings-fold {
-  margin-left: calc(-1 * var(--space-near));
-}
-.desk .settings-foot {
-  flex-wrap: wrap;
-  position: sticky;
-  bottom: calc(-1 * var(--space));
-  z-index: 1;
-  justify-content: space-between;
-  margin: 0 calc(-1 * var(--space)) calc(-1 * var(--space));
-  padding: var(--space-near) var(--space);
-  background: var(--paint);
-  box-shadow: 0 -1px 0 var(--slot);
-}
-.settings-foot > .quiet {
-  margin-left: auto;
-}
-.settings-help {
-  flex: 1 1 15em;
-  height: 2.6em;
-  align-content: center;
-  color: var(--on-paint-soft);
-  font-size: var(--small);
-  line-height: 1.3;
 }
 .line.on-tool,
 .pin.on-tool {

@@ -14,6 +14,7 @@ export interface Settings {
   readonly from: Readonly<Record<SettingName, Layer | "default">>;
   readonly without: Values;
   readonly windows: Readonly<Record<string, WindowPlacement>>;
+  readonly windowsOfUser: readonly string[];
 }
 
 interface About {
@@ -30,7 +31,10 @@ interface Range {
   readonly multipleOf?: number;
   readonly "x-unit": string;
 }
-type Allowed = OneOf<string | boolean> | Range;
+interface Names {
+  readonly items: { readonly pattern: string };
+}
+type Allowed = OneOf<string | boolean> | Range | Names;
 interface Choice extends About, OneOf<string | boolean> {
   readonly default: string | boolean;
 }
@@ -45,14 +49,29 @@ const placementRules: Readonly<Record<string, Allowed>> = windows.additionalProp
 export const allRules = Object.entries(rules) as [SettingName, Rule][];
 
 const isKnown = (name: string): name is SettingName => Object.hasOwn(rules, name);
-export const allowedBy = (rule: Allowed): string =>
-  "oneOf" in rule
+export function allowedBy(rule: Allowed): string {
+  if ("items" in rule) {
+    return "different names, with commas between them";
+  }
+  return "oneOf" in rule
     ? rule.oneOf.map((one) => one.const).join(", ")
     : `${rule.minimum} to ${rule.maximum}${rule.multipleOf ? ` in steps of ${rule.multipleOf}` : ""}`;
+}
 
 export const allowedPlaces = allowedBy(windows.additionalProperties.properties.place);
 
+function areNames({ items }: Names, value: unknown): boolean {
+  const pattern = new RegExp(items.pattern);
+  return (
+    Array.isArray(value) &&
+    value.every((one) => typeof one === "string" && pattern.test(one)) &&
+    new Set(value).size === value.length
+  );
+}
 function fits(rule: Allowed, value: unknown): boolean {
+  if ("items" in rule) {
+    return areNames(rule, value);
+  }
   if ("oneOf" in rule) {
     return rule.oneOf.some((one) => one.const === value);
   }
@@ -159,6 +178,7 @@ export function resolve(given: GivenBy): Settings {
     from: each(({ from }) => from) as Settings["from"],
     without: each(({ without }) => without) as Values,
     windows: placementsIn(given),
+    windowsOfUser: Object.keys(windowsOf(given.user)),
   };
 }
 
@@ -167,6 +187,9 @@ export const valuesAtStart: Values = resolve({}).now;
 function readAs(rule: Allowed | undefined, text: string): unknown {
   if (rule && "oneOf" in rule) {
     return rule.oneOf.find((one) => String(one.const) === text)?.const ?? text;
+  }
+  if (rule && "items" in rule) {
+    return text.split(",").map((one) => one.trim());
   }
   const isNumber = rule !== undefined && text.trim() !== "" && !Number.isNaN(Number(text));
   return isNumber ? Number(text) : text;

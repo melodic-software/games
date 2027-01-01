@@ -4,10 +4,10 @@ import { test } from "node:test";
 
 import type { Page } from "playwright-core";
 
-import { type Loop, openLoop } from "./fixtures/loop.ts";
+import type { Loop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import type { Point } from "./fixtures/places.ts";
-import { cards, comment, inBrowser, middle, useTool } from "./fixtures/stage.ts";
+import { cards, comment, inBrowser, middle, openLoopFor, useTool } from "./fixtures/stage.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 const seen = (person: Person) =>
@@ -33,7 +33,7 @@ const keptIn = ({ personFile }: Loop) =>
   JSON.parse(readFileSync(personFile, "utf8")).windows.conversation;
 
 async function openAt(cleanUp: AsyncDisposableStack, width = 1280) {
-  const loop = await openLoop(cleanUp);
+  const loop = await openLoopFor(width)(cleanUp);
   const page = await loop.open("/next");
   await page.setViewportSize({ width, height: 800 });
   await page.reload();

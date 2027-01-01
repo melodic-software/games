@@ -1,5 +1,5 @@
 import { once } from "node:events";
-import { rmSync } from "node:fs";
+import { createReadStream, rmSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { json } from "node:stream/consumers";
 
@@ -19,7 +19,7 @@ import { folderStorage, StoreInUse } from "./folder-storage.ts";
 import { explain, type Failed, whyNotOpen } from "./for-agent/explain.ts";
 import { forAgent } from "./for-agent/for-agent.ts";
 import { hints, nextOf } from "./for-agent/hints.ts";
-import { NotUsable, readLog, writeLog } from "./log-file.ts";
+import { filesOfLog, NotUsable, readLog, writeLog } from "./log-file.ts";
 import { ordinaryTabs } from "./ordinary-tabs.ts";
 import { programHasChanged } from "./program.ts";
 import { selectorsIn, type WrittenCallout } from "./read-callouts.ts";
@@ -70,8 +70,7 @@ export async function runProcess(
   cleanUp.defer(() => window.close());
   await window.ready;
 
-  const { pathOf } = storage;
-  const handle = handlerOf({ agent, settings, window, ordinary, ended, pathOf });
+  const handle = handlerOf({ agent, settings, window, ordinary, ended, storage });
   const server = createServer((request, response) => void serve(handle, request, response));
   server.on("upgrade", ordinary.join);
   rmSync(socket, { force: true });
@@ -120,7 +119,7 @@ interface Parts {
   readonly window: ReturnType<typeof windowOfPerson>;
   readonly ordinary: Pick<ReturnType<typeof ordinaryTabs>, "url" | "isAt">;
   readonly ended: AbortController;
-  readonly pathOf: (file: string) => string | undefined;
+  readonly storage: Pick<ReturnType<typeof folderStorage>, "keepFile" | "pathOf">;
 }
 interface PageFor {
   readonly url: string;
@@ -145,16 +144,19 @@ const whyEnded = {
   stopped: "The session was stopped from outside.",
 } as const;
 
-function handlerOf({ agent, settings, window, ordinary, ended, pathOf }: Parts): Handle {
+function handlerOf({ agent, settings, window, ordinary, ended, storage }: Parts): Handle {
+  const { pathOf } = storage;
   const urlNow = (): string | undefined => window.url() ?? ordinary.url();
   const now = async () => {
     const read = await agent.read();
-    return { ...read, tell: forAgent(read, pathOf) };
+    const { unsentCount, unsentSince } = read;
+    const notSent = { unsentCount, ...(unsentSince !== undefined && { unsentSince }) };
+    return { ...read, notSent, tell: forAgent(read, pathOf) };
   };
 
   async function open(url: string, attach?: string): Promise<Response> {
     agent.opens();
-    const { unsentCount, isEditorOpen, tell } = await now();
+    const { unsentCount, notSent, isEditorOpen, tell } = await now();
     const shown = window.url();
     if (attach !== undefined && !window.canAttach(attach)) {
       return refusal(
@@ -172,7 +174,7 @@ function handlerOf({ agent, settings, window, ordinary, ended, pathOf }: Parts):
     const note = wasOpen && { note: hints.openAlready };
     const page = withoutSecrets(url);
     const unfinished = tell.unfinished();
-    return done({ page, browser, unsentCount, unfinished, ...note, ...toolNow() }, ...nextOf(tell));
+    return done({ page, browser, ...notSent, unfinished, ...note, ...toolNow() }, ...nextOf(tell));
   }
   const toolNow = () => ({
     ...(window.problemOfTool() && { problem: window.problemOfTool() }),
@@ -190,14 +192,14 @@ function handlerOf({ agent, settings, window, ordinary, ended, pathOf }: Parts):
       const note = `${ended.signal.reason} ${hints.ended}`;
       return done({ ended: true, note });
     }
-    const { tell } = await now();
+    const { notSent, tell } = await now();
     if (heard.type === "stopped") {
       const unfinished = tell.unfinished();
-      return done({ waiting: true, unfinished, ...toolNow() }, ...nextOf(tell));
+      return done({ waiting: true, ...notSent, unfinished, ...toolNow() }, ...nextOf(tell));
     }
     const batches = tell.batches(heard.batches);
     const unfinished = tell.unfinished();
-    return done({ batches, unfinished, ...toolNow() }, "ack", heard.batches[0].id);
+    return done({ batches, ...notSent, unfinished, ...toolNow() }, "ack", heard.batches[0].id);
   }
 
   async function acknowledge(batch: string): Promise<Response> {
@@ -317,12 +319,12 @@ function handlerOf({ agent, settings, window, ordinary, ended, pathOf }: Parts):
   }
 
   async function comments(key: string | undefined): Promise<Response> {
-    const { unsentCount, isEditorOpen, tell } = await now();
+    const { notSent, isEditorOpen, tell } = await now();
     if (key === undefined) {
       const page = urlNow();
       return done({
         page: page === undefined ? null : withoutSecrets(page),
-        unsentCount,
+        ...notSent,
         isEditorOpen,
         comments: tell.comments(),
         ...(page === undefined && { note: hints.noPage }),
@@ -346,11 +348,16 @@ function handlerOf({ agent, settings, window, ordinary, ended, pathOf }: Parts):
 
   async function exportTo(folder: string): Promise<Response> {
     const { events, tell } = await now();
-    writeLog(folder, events);
+    writeLog(folder, events, pathOf);
     return done({ exported: folder, comments: tell.comments().length }, ...nextOf(tell));
   }
   async function importFrom(path: string): Promise<Response> {
     const events = readLog(path);
+    for (const { id, name, path: from } of filesOfLog(path, events)) {
+      if (pathOf(id) === undefined) {
+        await storage.keepFile({ id, name, content: createReadStream(from) });
+      }
+    }
     const added = await agent.import(events);
     const { tell } = await now();
     const known = events.length - added;

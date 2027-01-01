@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { pipeline } from "node:stream/promises";
 
 import type { Storage } from "../core/contracts.ts";
+import { folderOfFile, nameOfFiles, portableName } from "../core/copy-of-log.ts";
 
 export class StoreInUse extends Error {}
 export class UnknownVersion extends Error {}
@@ -16,8 +17,6 @@ const databaseIsLocked = 5;
 
 const onlyOwnerFolder = 0o700;
 const dayMilliseconds = 86_400_000;
-const nameOfFiles = "files";
-const mostLettersOfName = 80;
 
 function makeTables(database: DatabaseSync, path: string): void {
   const { user_version: version } = { ...database.prepare("PRAGMA user_version").get() };
@@ -41,15 +40,9 @@ interface FolderStorage extends Storage, Disposable {
   pathOf(id: string): string | undefined;
 }
 
-const portableName = (name: string): string =>
-  name
-    .replaceAll(/[\p{Cc}\\/:*?"<>|]/gu, "_")
-    .slice(-mostLettersOfName)
-    .replace(/^\.+/, "") || "file";
-
 export function folderStorage(path: string): FolderStorage {
   const files = join(dirname(path), nameOfFiles);
-  const folderOf = (id: string): string => join(files, basename(id.replace("urn:uuid:", "")));
+  const folderOf = (id: string): string => join(files, basename(folderOfFile(id)));
   function pathOf(id: string): string | undefined {
     try {
       const [name] = readdirSync(folderOf(id));

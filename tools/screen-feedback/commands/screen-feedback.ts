@@ -48,6 +48,9 @@ const help = `A person points at a running page and says what is wrong; you answ
       Waits until the person sends something, prints all that waits, and ends. It changes no comment,
       so it may be stopped and started again. With --timeout it ends after that time in any case.
       One listens at a time: a new one ends the one before.
+      "unsentCount" in the answers of open, listen and comments is how many comments and replies the
+      person has begun and not sent, and "unsentSince" is when the first was begun. Only the person
+      can send them, and you do not get their words: ask whether they meant to.
   screen-feedback ack <batch>
       Says that you have read a batch. Until then it comes again.
   screen-feedback reply <comment> <in-progress|done|declined|question> [text]
@@ -96,9 +99,11 @@ ${linesOfSettings}
       The page has a newer version now. The person is asked to load it, or it loads by itself (setting
       "reload"), but never while they write. Needless when the page takes your changes over by itself.
   screen-feedback export --output <new folder>
-      Writes the history, all that was sent and all replies. What is not sent yet is not in it.
+      Writes the history, all that was sent and all replies, with the files. What is not sent yet is
+      not in it.
   screen-feedback import <folder>
-      Adds an exported history to this one. What is known already is not added again.
+      Adds an exported history to this one. What is known already is not added again. A copy that a
+      person saved in the panel is such a folder in a zip file: unpack it first.
   screen-feedback clear
       Deletes the history. Export it first if anybody may need it. Refused while the person has words
       for it that are not sent, or you have not read all.

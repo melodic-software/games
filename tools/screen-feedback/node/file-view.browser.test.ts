@@ -91,3 +91,24 @@ test("a file opens large, and the keys go from one to the next", inBrowser, asyn
   await person.press("Open page.png");
   assert.equal((await seen(person)).isOpen, true);
 });
+
+test("one file has no keys to the next", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open, folder } = await openLoop(cleanUp);
+  const page = await open("/page");
+  const person = await personAt(page);
+  const path = join(folder, "measures.csv");
+  writeFileSync(path, "a,b");
+  await person.press("Whole page");
+  const chooser = page.waitForEvent("filechooser");
+  await person.press("Add files");
+  await (await chooser).setFiles(path);
+  await person.press("Open measures.csv");
+  await person.seesKey("Close the file");
+  const keys = await person.look((root) =>
+    [...root.querySelectorAll<HTMLElement>(".file-view header button")]
+      .filter((key) => key.checkVisibility())
+      .map((key) => key.ariaLabel),
+  );
+  assert.deepEqual(keys, ["Close the file"]);
+});

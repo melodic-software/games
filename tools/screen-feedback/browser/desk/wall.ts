@@ -1,3 +1,5 @@
+import { heardPassively } from "../heard-passively.ts";
+
 const typed = [
   "keydown",
   "keypress",
@@ -32,20 +34,19 @@ const pointed = [
   "dragleave",
   "drop",
 ] as const;
-const scrolling: readonly string[] = ["wheel", "touchstart", "touchmove", "touchend"];
 const onlyStopped: readonly string[] = [
-  ...scrolling,
+  ...heardPassively,
   "textInput",
   "selectionchange",
   "pointerover",
   "pointerout",
   "pointerenter",
-  "pointerleave",
   "mouseover",
   "mouseout",
   "mouseenter",
   "mouseleave",
 ];
+const pointerLeaves = "pointerleave";
 const nameOfDoor = "screenFeedbackDoor";
 export interface Door {
   readonly isLate: boolean;
@@ -70,20 +71,20 @@ export function openDoor(): Door {
   const isLate = document.documentElement !== null && location.href !== "about:blank";
   const door = known && isStanding(known) ? known : { isLate, types: new Set<string>() };
   Reflect.set(globalThis, nameOfDoor, door);
-  for (const type of [...typed, ...pointed, ...onlyStopped, nameOfDoor].filter(
+  for (const type of [...typed, ...pointed, pointerLeaves, ...onlyStopped, nameOfDoor].filter(
     (one) => !door.types.has(one),
   )) {
     door.types.add(type);
     addEventListener(type, (event) => door.guard?.(event), {
       capture: true,
-      passive: scrolling.includes(type),
+      passive: heardPassively.includes(type),
     });
   }
   return door;
 }
 
 const isOfPointer = ({ type }: Event): boolean =>
-  (pointed as readonly string[]).includes(type) || scrolling.includes(type);
+  (pointed as readonly string[]).includes(type) || heardPassively.includes(type);
 
 function copyOf(event: Event): Event {
   const about = { bubbles: event.bubbles, cancelable: event.cancelable, composed: false };
@@ -205,6 +206,9 @@ export function buildWall({
   );
 
   function targetOf(event: Event): EventTarget | null {
+    if (event.type === pointerLeaves) {
+      return root;
+    }
     if (held?.isConnected && event instanceof PointerEvent) {
       return held;
     }

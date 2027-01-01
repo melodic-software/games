@@ -6,11 +6,13 @@ import { type Way, wayOfZones } from "../../core/zones.ts";
 import { openDock } from "../dock/dock.ts";
 import { placeKey } from "../dock/place-key.ts";
 import { quietKey } from "../keys.ts";
-import type { Contribution, View } from "../slice.ts";
+import type { Contribution, PanelWindow, View } from "../slice.ts";
 import { word } from "../strings.ts";
 import { openZones } from "../zones/zones.ts";
+import { type Lettered, openLetters } from "./letters.ts";
 import { openLists } from "./lists.ts";
 import type { Home, KeepPlacement } from "./own-window.ts";
+import { openTabTitle } from "./tab-title.ts";
 import { toolRow } from "./tool-row.ts";
 import { windowKeys } from "./window-keys.ts";
 
@@ -24,12 +26,19 @@ const conversation = {
   unfoldsWithContent: true,
 };
 
+interface Around {
+  readonly root: ShadowRoot;
+  readonly keepPlacement: KeepPlacement;
+  readonly closeConversation: () => void;
+}
+
 export function openPanel(
   parts: readonly Contribution[],
-  { root, keepPlacement }: { readonly root: ShadowRoot; readonly keepPlacement: KeepPlacement },
+  { root, keepPlacement, closeConversation }: Around,
 ) {
   let isHeldOpen = false;
   let newReplies = 0;
+  const tabTitle = openTabTitle();
   const windows = parts.filter((part) => part.place === "window");
   const { keys, openWindow } = windowKeys(
     windows.filter(({ atFirst }) => atFirst === "closed"),
@@ -68,14 +77,13 @@ export function openPanel(
     const hasNews = isFolded && newReplies > 0;
     fold.ariaExpanded = String(!isFolded);
     fold.ariaLabel = word(isFolded ? "panel.unfold" : "panel.fold");
-    fold.title = hasNews
-      ? `${fold.ariaLabel}\n${word("panel.newReplies", { count: newReplies })}`
-      : fold.ariaLabel;
+    fold.title = hasNews ? word("panel.newReplies", { count: newReplies }) : fold.ariaLabel;
     fold.classList.toggle("has-news", hasNews);
   }
   function countReplies({ comments, seen }: View): void {
     newReplies = [...comments.values()].filter((one) => hasNewReply(one, seen)).length;
     nameKeys(dock.isFolded());
+    tabTitle.count(newReplies);
   }
   const dock = openDock({
     node,
@@ -85,6 +93,7 @@ export function openPanel(
     keep: (change) => keepPlacement(name, change),
     dressed({ place: at, isFolded, isAtFoot }) {
       nameKeys(isFolded);
+      foldable.hidden = isFolded;
       place.show(at);
       if (isAtFoot === (foldable.previousElementSibling === tools)) {
         foldable[isAtFoot ? "after" : "before"](tools);
@@ -94,7 +103,10 @@ export function openPanel(
   const [first, ...others] = windows
     .filter(({ atFirst }) => atFirst === "open")
     .map(({ name, title, share = 16 }) => ({ name, title, share }));
-  const zones = openZones([...(first ? [first] : []), conversation, ...others], keepPlacement);
+  const zones = openZones([...(first ? [first] : []), conversation, ...others], {
+    keepPlacement,
+    keepOrder: (names) => keepPlacement(name, { zones: [...names] }),
+  });
   let way: Way | undefined;
   const home: Home = {
     root,
@@ -110,6 +122,46 @@ export function openPanel(
     { home, keepPlacement },
   );
   foldable.prepend(lists.node, zones.node);
+
+  const isCovered = (): boolean =>
+    (isHeldOpen && way === undefined) ||
+    windows.some(({ atFirst, node: content }) => atFirst === "closed" && !content.hidden);
+  const isShown = (list: string): boolean =>
+    !(dock.isFolded() || isCovered()) &&
+    (way === undefined ? lists.isChosen(list) : zones.zoneOf(list).isOpen());
+  function showList(list: string): void {
+    openWindow();
+    if (isHeldOpen && way === undefined) {
+      closeConversation();
+    }
+    dock.fold(false);
+    lists.choose(list);
+    const zone = zones.zoneOf(list);
+    if (!zone.isOpen()) {
+      zone.setFolded(false);
+      zone.keep({ isFolded: false });
+    }
+  }
+  function toggleList({ name: list }: PanelWindow): void {
+    if (lists.isOutside(list)) {
+      return;
+    }
+    if (isShown(list)) {
+      dock.fold(true);
+    } else {
+      showList(list);
+    }
+    if (!root.activeElement?.checkVisibility()) {
+      node.focus();
+    }
+  }
+  const ofTools = [...tools.querySelectorAll<HTMLElement>("[data-letter]")].map(
+    (key): Lettered => [key.dataset.letter ?? "", () => key.click()],
+  );
+  const ofLists = windows.flatMap((window): Lettered[] =>
+    window.letter === undefined ? [] : [[window.letter, () => toggleList(window)]],
+  );
+  const letters = openLetters(root, [...ofTools, ...ofLists]);
   function arrange(): void {
     const room = { width: node.offsetWidth, height: node.offsetHeight };
     const next = dock.isFolded() ? way : wayOfZones(dock.form(), room, unitOf(node));
@@ -145,13 +197,17 @@ export function openPanel(
     openWindow,
     unfold: (): void => dock.unfoldForNow(true),
     startAt: dock.startAt,
+    form: dock.form,
+    resizeBy: dock.resizeBy,
     countComments: (count: number): void => zones.zoneOf("comments").count(count),
     stop(): void {
       newSize.disconnect();
       lists.stop();
       dock.stop();
+      tabTitle.stop();
     },
     focus: () => node.focus(),
+    focusTools: () => row.focus() || node.focus(),
     show(view: View, isAside: boolean): void {
       dock.show(view.settings.windows[name]);
       dock.stepAside(isAside);
@@ -160,9 +216,10 @@ export function openPanel(
       }
       countReplies(view);
       lists.show(view);
-      zones.show(view.settings.windows);
+      zones.show(view.settings.windows, view.settings.windows[name]?.zones);
       arrange();
       row.show();
+      letters.show(view.settings.now.letters);
     },
   };
 }
