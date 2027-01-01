@@ -91,13 +91,15 @@ test("a page that writes itself anew keeps the tool and the words", inBrowser, a
   const page = await open("/page");
   await (await personAt(page)).press("Say what you want");
   await page.keyboard.type("One");
-  await page.evaluate(() => {
+  const isBackAtOnce = await page.evaluate(async () => {
     const { documentElement: old } = document;
     const next = old.cloneNode(true) as Element;
     next.querySelector("[data-screen-feedback]")?.remove();
     old.replaceWith(next);
+    await Promise.resolve();
+    return document.activeElement?.matches("[data-screen-feedback]:popover-open");
   });
-  await page.waitForFunction(() => document.querySelector("[data-screen-feedback]:popover-open"));
+  assert.equal(isBackAtOnce, true, "no key reaches the page before the tool has the focus again");
   await page.keyboard.type(" and");
   assert.equal(await (await personAt(page)).words(field), "One and");
   const isTyping = (one: string): boolean => /^(key|beforeinput|input)/.test(one);
