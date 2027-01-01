@@ -45,6 +45,7 @@ export interface Person {
   ): Promise<Result>;
 }
 const patienceMilliseconds = 10_000;
+const pauseMilliseconds = 20;
 
 function hostIn(node: Node_): Node_ | undefined {
   if (node.attributes?.includes("data-screen-feedback")) {
@@ -129,21 +130,25 @@ function toolIn(root: ShadowRoot): Tool {
     },
   };
 }
-function untilSo(root: ShadowRoot, isSo: () => boolean): Promise<void> {
+function untilSo(root: ShadowRoot, isSo: () => boolean): Promise<boolean> {
   return new Promise((resolve) => {
-    if (isSo()) {
-      resolve();
+    const isThere = (): boolean => root.host.isConnected;
+    if (!isThere() || isSo()) {
+      resolve(isThere());
       return;
     }
     const listening = new AbortController();
     const look = (): void => {
-      if (isSo()) {
+      if (!isThere() || isSo()) {
         changes.disconnect();
+        removals.disconnect();
         listening.abort();
-        resolve();
+        resolve(isThere());
       }
     };
     const changes = new MutationObserver(look);
+    const removals = new MutationObserver(() => isThere() || look());
+    removals.observe(document, { subtree: true, childList: true });
     root.addEventListener("focusin", look, { signal: listening.signal });
     changes.observe(root, {
       subtree: true,
@@ -221,14 +226,16 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
     isSo: (tool: Tool, given: Given) => boolean,
     given: Given,
   ): Promise<void> {
-    const settled = call(
-      `function (given) {
-        const tool = (${toolIn.toString()})(this);
-        return (${untilSo.toString()})(this, () => (${isSo.toString()})(tool, given));
-      }`,
-      given,
-    );
     const patience = new AbortController();
+    const look = `function (given) {
+      const tool = (${toolIn.toString()})(this);
+      return (${untilSo.toString()})(this, () => (${isSo.toString()})(tool, given));
+    }`;
+    async function isSettled(): Promise<void> {
+      while (!(patience.signal.aborted || (await call(look, given)))) {
+        await setTimeout(pauseMilliseconds);
+      }
+    }
     const isTooLate = setTimeout(patienceMilliseconds, undefined, patience).then(async () => {
       const [words, panel] = await ask(
         ({ root, words }) => [
@@ -240,7 +247,7 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
       throw new Error(`${wanted}. There is: ${words.join(" | ")}. Panel: ${JSON.stringify(panel)}`);
     });
     try {
-      await Promise.race([settled, isTooLate]);
+      await Promise.race([isSettled(), isTooLate]);
     } finally {
       patience.abort();
     }
