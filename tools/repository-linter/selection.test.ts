@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { cpSync, mkdtempSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { extname, join } from "node:path";
 import test from "node:test";
 
 import { house } from "./repository.ts";
@@ -270,6 +270,11 @@ test("an untouched module.json that lacks a field is named", () => {
   assert.equal(status, 1);
 });
 
+const contentOf = (path: string) =>
+  ({
+    ".json": { page: 4730 },
+    ".ts": 'import type { Wave } from "../core/generated/wave.ts";\n\nexport type Crest = Wave;\n',
+  })[extname(path)] ?? "\n";
 const readBy = {
   [`${kites}/browser/second.ts`]: [
     "package.json",
@@ -280,6 +285,7 @@ const readBy = {
   [`${kites}/browser/page.css`]: ["libraries/design-system/browser/theme/colors.json"],
   "libraries/counting/ports.json": [`${kites}/ports.json`],
   [`${waving}/schemas/wave.example.json`]: [`${waving}/schemas/wave.schema.json`],
+  [`${waving}/commands/crest.ts`]: [`${waving}/schemas/wave.schema.json`],
 };
 for (const [staged, others] of Object.entries(readBy)) {
   for (const path of others) {
@@ -287,7 +293,7 @@ for (const [staged, others] of Object.entries(readBy)) {
       const { root, stage, look } = plantCommit();
       put(root, path, "{");
       commit(root);
-      put(root, staged, staged.endsWith(".json") ? { page: 4730 } : "\n");
+      put(root, staged, contentOf(staged));
       stage(staged);
       const { status, output } = look();
       assert.match(output, new RegExp(`^${RegExp.escape(path)}\\n {2}is not valid JSON`, "m"));
