@@ -83,6 +83,7 @@ test(
     assert.ok(startsOfActs.length > 2);
     assert.equal(new Set(startsOfActs).size, 1, startsOfActs.join());
     await person.press("Themes");
+    assert.equal(await scrolledDown(), 0, "a window starts at its top again");
     await person.pressByKeyboard("Edit look");
     await person.goToKey("Text size");
     const box = () =>
@@ -223,6 +224,23 @@ test(
         return [...rows.values()].map(({ length }) => length);
       }, width);
     assert.deepEqual(await rowsAt("380px"), [2, 2, 2]);
+    const { keysAtRight, weights } = await person.look((root) => {
+      const edgesOf = (one: Element | null | undefined): DOMRect =>
+        one?.getBoundingClientRect() ?? new DOMRect();
+      const lines = [...root.querySelectorAll(".theme-sample-line:has(.cap)")];
+      return {
+        keysAtRight: lines.every((line) => {
+          const [first, last] = [line.firstElementChild, line.lastElementChild].map(edgesOf);
+          const { left, right } = edgesOf(line);
+          return (first?.left ?? 0) > left + 1 && Math.abs((last?.right ?? 0) - right) < 1;
+        }),
+        weights: new Set(
+          [...root.querySelectorAll(".theme-name")].map((one) => getComputedStyle(one).fontWeight),
+        ).size,
+      };
+    });
+    assert.equal(keysAtRight, true, "the keys of a sample stand at its right");
+    assert.equal(weights, 1, "each name is as heavy as the others");
     assert.deepEqual(await rowsAt("1100px"), [6]);
     assert.deepEqual(await rowsAt("2400px"), [6]);
     await page.emulateMedia({ forcedColors: "active" });
@@ -235,6 +253,13 @@ test(
     });
     assert.equal(chosen?.length, 1);
     assert.equal(others?.includes(chosen?.[0] ?? ""), false);
+    const [ofName, ofKey] = await person.look((root) =>
+      [".theme-name", ".quiet"].map((part) => {
+        const box = root.querySelector(`.theme-card ${part}`)?.getBoundingClientRect();
+        return [Math.round(box?.top ?? 0), Math.round(box?.bottom ?? 0)];
+      }),
+    );
+    assert.deepEqual(ofKey, ofName, "the key stands in the row of the name");
     await person.pressByKeyboard("Edit look");
     const { ground, samples, swatch } = await person.look((root) => {
       const grounds = (selector: string): string[] =>
