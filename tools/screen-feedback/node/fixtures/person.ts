@@ -14,6 +14,7 @@ interface Node_ {
 export interface Person {
   press(name: string): Promise<void>;
   pressSlowly(name: string): Promise<void>;
+  click(selector: string): Promise<void>;
   goToKey(name: string): Promise<void>;
   focused(): Promise<string>;
   seesNoKey(name: string): Promise<void>;
@@ -58,6 +59,7 @@ interface Tool {
   words(): string;
   hasKey(name: string): boolean;
   key(name: string): Key;
+  middleOf(one: Element): Promise<Point>;
 }
 
 function toolIn(root: ShadowRoot): Tool {
@@ -99,6 +101,20 @@ function toolIn(root: ShadowRoot): Tool {
         throw new Error(`There is no key ${name}`);
       }
       return found;
+    },
+    async middleOf(one) {
+      const middle = (): Point => {
+        const box = one.getBoundingClientRect();
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      };
+      for (let last = middle(); ; ) {
+        await new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen)));
+        const now = middle();
+        if (now.x === last.x && now.y === last.y) {
+          return now;
+        }
+        last = now;
+      }
     },
   };
 }
@@ -210,21 +226,7 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
 
   async function placeOf(name: string): Promise<Point> {
     await settles(`A key ${name}`, (tool, wanted) => tool.hasKey(wanted), name);
-    return ask(async (tool, wanted) => {
-      const key = tool.key(wanted);
-      const middle = (): Point => {
-        const box = key.getBoundingClientRect();
-        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-      };
-      for (let last = middle(); ; ) {
-        await new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen)));
-        const now = middle();
-        if (now.x === last.x && now.y === last.y) {
-          return now;
-        }
-        last = now;
-      }
-    }, name);
+    return ask((tool, wanted) => tool.middleOf(tool.key(wanted)), name);
   }
 
   const person: Person = {
@@ -235,6 +237,16 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
       settles(`No ${words}`, (tool, unwanted) => !tool.words().includes(unwanted), words),
     async press(name) {
       const { x, y } = await placeOf(name);
+      await page.mouse.click(x, y);
+    },
+    async click(selector) {
+      const { x, y } = await ask((tool, wanted) => {
+        const found = tool.root.querySelector(wanted);
+        if (!found) {
+          throw new Error(`There is no ${wanted}`);
+        }
+        return tool.middleOf(found);
+      }, selector);
       await page.mouse.click(x, y);
     },
     async pressSlowly(name) {

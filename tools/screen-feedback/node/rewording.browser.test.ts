@@ -28,11 +28,7 @@ test(
     await person.press("Point");
     await person.press("Reword");
     assert.equal(await person.words("New words"), "Three parcels");
-    const old = await person.look((root) => {
-      const { x = 0, y = 0 } = root.querySelector(".rewording s")?.getBoundingClientRect() ?? {};
-      return { x, y };
-    });
-    await page.mouse.click(old.x + 5, old.y + 5);
+    await person.click(".rewording s");
     await page.keyboard.type("Two parcels");
     await page.reload();
     await person.sees("Add");
