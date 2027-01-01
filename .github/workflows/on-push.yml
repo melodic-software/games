@@ -73,6 +73,8 @@ jobs:
       - name: Reload early and late
         if: ${{ !cancelled() }}
         working-directory: tools/screen-feedback
+        env:
+          NEEDS_ALL_BROWSERS: "true"
         run: |
           cp node/ordinary-browsers.browser.test.ts node/late.browser.test.ts
           sed 's/^ *assert.equal(await valueAtLast(() => asksBeforeItCloses(page), false), false);$/      process.stdout.write(`ASKS ${kind} ${await asksBeforeItCloses(page)}\\n`);/' node/late.browser.test.ts > node/early.browser.test.ts
