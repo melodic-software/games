@@ -208,6 +208,43 @@ suite("the places of the panel", () => {
     await (await personAt(page)).sees("Wider");
   });
 
+  test("settings change its size by press, and put the whole layout back", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { loop, page, person } = await openAt(cleanUp);
+    await person.press("Settings");
+    const before = await windowNow(person);
+    await person.press("Wider");
+    await person.press("Higher");
+    const larger = await windowNow(person);
+    assert.ok(near(larger.width, before.width + 48), `${larger.width}`);
+    assert.ok(near(larger.height, before.height + 48), `${larger.height}`);
+    await person.press("Narrower");
+    await person.press("Lower");
+    const same = await windowNow(person);
+    assert.ok(near(same.width, before.width) && near(same.height, before.height));
+    const keysOff = (): Promise<(string | null)[]> =>
+      person.look((root) =>
+        [...root.querySelectorAll<HTMLButtonElement>(".layout-row button:disabled")].map(
+          ({ ariaLabel }) => ariaLabel,
+        ),
+      );
+    await loop.ask({ word: "set", scope: "user", name: "windows.files", value: { place: "left" } });
+    for (const [place, off] of [
+      ["bottom", ["Narrower", "Wider"]],
+      ["left", ["Lower", "Higher"]],
+    ] as [string, string[]][]) {
+      await loop.ask({ word: "set", scope: "user", name: "windows.panel", value: { place } });
+      assert.deepEqual(await valueAtLast<(string | null)[]>(keysOff, off), off);
+    }
+    await person.press("Reset the layout");
+    assert.equal(await placeAtLast(person, "bottom-right"), "bottom-right");
+    const kept = (): unknown => JSON.parse(readFileSync(loop.personFile, "utf8")).windows;
+    assert.deepEqual(await valueAtLast(async () => kept(), {}), {});
+    await person.press("Settings");
+    await person.seesKey("Unfold");
+    await page.keyboard.press("Escape");
+  });
+
   test("it lets the place be seen that it covers, for a moment", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { loop, page, person } = await openAt(cleanUp);

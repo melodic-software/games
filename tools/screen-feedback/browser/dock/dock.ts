@@ -315,6 +315,12 @@ export function openDock({
       goTo(placeNow() === "loose" ? (now().lastPlace ?? start) : "loose");
     }
   });
+  function resizeBy(across: number, down: number): void {
+    const edge: Edge = across === 0 ? { across: 0, down: 1 } : { across: 1, down: 0 };
+    passing = sizeOf(edge, pulled(boxOf(node), edge, { x: across, y: down }));
+    dress();
+    put(sizeOf(edge, boxOf(node)));
+  }
   node.addEventListener("keydown", (event) => {
     const step = steps[event.key];
     if (!step || event.target !== node) {
@@ -326,8 +332,7 @@ export function openDock({
     const [across, down] = [step[0] * far, step[1] * far];
     const box = boxOf(node);
     if (event.altKey) {
-      const edge: Edge = across === 0 ? { across: 0, down: 1 } : { across: 1, down: 0 };
-      put(sizeOf(edge, pulled(box, edge, { x: across, y: down })));
+      resizeBy(across, down);
     } else if (!(isSheet() || isBound(placeNow()))) {
       const at = keptInside({ x: box.x + across, y: box.y + down }, box, roomNow());
       put(comeLoose(placeNow(), at));
@@ -345,6 +350,7 @@ export function openDock({
     form: formNow,
     isFolded,
     goTo,
+    resizeBy,
     dress,
     stop(): void {
       ownSize.disconnect();

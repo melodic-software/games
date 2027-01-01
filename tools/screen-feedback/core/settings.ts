@@ -14,6 +14,7 @@ export interface Settings {
   readonly from: Readonly<Record<SettingName, Layer | "default">>;
   readonly without: Values;
   readonly windows: Readonly<Record<string, WindowPlacement>>;
+  readonly windowsOfUser: readonly string[];
 }
 
 interface About {
@@ -177,6 +178,7 @@ export function resolve(given: GivenBy): Settings {
     from: each(({ from }) => from) as Settings["from"],
     without: each(({ without }) => without) as Values,
     windows: placementsIn(given),
+    windowsOfUser: Object.keys(windowsOf(given.user)),
   };
 }
 

@@ -10,6 +10,7 @@ import type {
   ViewCalls,
   Where,
 } from "../core/contracts.ts";
+import type { Form } from "../core/docking.ts";
 import type { Attachment } from "../core/files.ts";
 import type { Callout, Comment, Reply } from "../core/generated/feedback-log.ts";
 import type { State } from "../core/log.ts";
@@ -93,6 +94,8 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   focusPanel(): void;
   letFocusGo(): void;
   openWindow(name?: string): void;
+  panelForm(): Form;
+  resizePanel(across: number, down: number): void;
   readonly firstTool: Tool["name"];
   explain(error: unknown): string;
   readonly hasReplies: boolean;

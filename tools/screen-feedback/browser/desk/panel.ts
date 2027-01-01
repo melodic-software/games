@@ -151,6 +151,8 @@ export function openPanel(
     openWindow,
     unfold: (): void => dock.unfoldForNow(true),
     startAt: dock.startAt,
+    form: dock.form,
+    resizeBy: dock.resizeBy,
     countComments: (count: number): void => zones.zoneOf("comments").count(count),
     stop(): void {
       newSize.disconnect();

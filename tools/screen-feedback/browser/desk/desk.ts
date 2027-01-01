@@ -102,6 +102,8 @@ export function openDesk({
     focusPanel: () => panel.focus(),
     letFocusGo: () => keptFocus().letGo(),
     openWindow: (name) => panel.openWindow(name),
+    panelForm: () => panel.form(),
+    resizePanel: (across, down) => panel.resizeBy(across, down),
     explain,
     firstTool,
     hasReplies: isAnswered,
