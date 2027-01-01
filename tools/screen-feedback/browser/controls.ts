@@ -1,4 +1,4 @@
-import { type ControlValues, stateOfControl } from "../core/controls.ts";
+import { type ControlValues, isControl, stateOfControl } from "../core/controls.ts";
 import { word } from "./strings.ts";
 
 export const isUsable = (now: ControlValues, name: string): boolean =>
@@ -8,7 +8,9 @@ export const isHidden = (now: ControlValues, name: string): boolean =>
 export const isAway = (node: HTMLElement): boolean => node.style.display === "none";
 
 export function asControl<One extends HTMLElement>(name: string, node: One): One {
-  node.dataset.control = name;
+  if (isControl(name)) {
+    node.dataset.control = name;
+  }
   return node;
 }
 
