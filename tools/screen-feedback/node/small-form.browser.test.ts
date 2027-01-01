@@ -55,29 +55,85 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
     assert.ok(approve === changes && Math.abs(Number(lever) - Number(approve)) < 4, "one row");
   });
 
-  test("it stays small after sending, until the person opens it", inBrowser, async () => {
-    await using cleanUp = new AsyncDisposableStack();
-    const stage = await asked(cleanUp, "approve", atRow);
-    const { person, page } = stage;
-    await page.emulateMedia({ reducedMotion: "no-preference" });
-    await person.pressSlowly("Approve");
-    await person.pressSlowly("Send");
-    await person.sees("Sent. Thank you.");
-    const sent = await boxes(stage);
-    assert.ok(sent.panel.height < 140, `${sent.panel.height} pixels high`);
-    assert.deepEqual(await unseen(stage, ["Sent. Thank you.", "Withdraw my answers"]), []);
-    await person.seesNoKey("Send all");
+  for (const round of Array.from({ length: 24 }, (_, index) => index)) {
+    test(
+      `it stays small after sending, until the person opens it ${round}`,
+      inBrowser,
+      async () => {
+        await using cleanUp = new AsyncDisposableStack();
+        const stage = await asked(cleanUp, "approve", atRow);
+        const { person, page } = stage;
+        await page.emulateMedia({ reducedMotion: "no-preference" });
+        await person.look((root) => {
+          const seen: string[] = [];
+          Object.assign(root.host, { seen });
+          const tell = (words: string): void =>
+            void seen.push(`${Math.round(performance.now())} ${words}`);
+          const nameOf = (one: EventTarget | null | undefined): string =>
+            one instanceof HTMLElement
+              ? `${one.localName}.${one.className}:${one.textContent.slice(0, 20)}`
+              : String(one);
+          for (const type of ["pointerdown", "pointerup", "click", "pointercancel"]) {
+            root.addEventListener(
+              type,
+              (event) => tell(`${type} ${nameOf(event.composedPath()[0])}`),
+              true,
+            );
+          }
+          const panel = root.querySelector<HTMLElement>(".desk.panel");
+          new MutationObserver((all) => {
+            for (const one of all) {
+              const now = one.attributeName
+                ? (one.target as HTMLElement).getAttribute(one.attributeName)
+                : "";
+              tell(
+                `${one.type} ${(one.target as HTMLElement).className} ${one.attributeName ?? ""} ${now} +${[...one.addedNodes].map(nameOf)} -${[...one.removedNodes].map(nameOf)}`,
+              );
+            }
+          }).observe(panel ?? root, {
+            subtree: true,
+            childList: true,
+            attributes: true,
+            attributeFilter: ["data-small", "hidden", "aria-expanded", "data-folded"],
+          });
+          panel &&
+            new ResizeObserver(() =>
+              tell(`height ${panel.offsetHeight} top ${panel.offsetTop}`),
+            ).observe(panel);
+        });
+        await person.pressSlowly("Approve");
+        await person.pressSlowly("Send");
+        await person.sees("Sent. Thank you.");
+        const sent = await boxes(stage);
+        assert.ok(sent.panel.height < 140, `${sent.panel.height} pixels high`);
+        assert.deepEqual(await unseen(stage, ["Sent. Thank you.", "Withdraw my answers"]), []);
+        await person.seesNoKey("Send all");
 
-    await person.pressSlowly("Details");
-    assert.deepEqual(await unseen(stage, ["The new start screen", "Ask a question"]), []);
-    await person.seesNoKey("Skip");
-    await person.seesNoKey("Back");
-    await person.pressSlowly("Details");
+        await person.pressSlowly("Details");
+        const missing = await unseen(stage, ["The new start screen", "Ask a question"]);
+        if (missing.length > 0) {
+          const at = await person.look((root) => {
+            const { seen = [] } = root.host as HTMLElement & { seen?: string[] };
+            return [performance.now(), ...seen.slice(-30)]
+              .map((one) => String(one).slice(0, 110))
+              .join(" # ")
+              .match(/.{1,220}/g)
+              ?.slice(-10)
+              .join("\n");
+          });
+          throw new Error(`PROBE ${round} ${at}`);
+        }
+        assert.deepEqual(missing, []);
+        await person.seesNoKey("Skip");
+        await person.seesNoKey("Back");
+        await person.pressSlowly("Details");
 
-    await commentOnRow(stage, "Too dark");
-    await person.press("Send all");
-    await person.seesNoKey("Send all");
-  });
+        await commentOnRow(stage, "Too dark");
+        await person.press("Send all");
+        await person.seesNoKey("Send all");
+      },
+    );
+  }
 
   test("details open at 200 % and hide neither question nor options", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
