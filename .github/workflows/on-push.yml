@@ -74,9 +74,6 @@ jobs:
       fail-fast: false
       matrix:
         state:
-          - { name: before, ref: ece1b12e532d12d439c8775232e97e010323a997 }
-          - { name: panel, ref: 238afb2d }
-          - { name: joined, ref: 0689ce3e }
           - { name: repaired, ref: origin/feat/screen-feedback-panel-rest }
           - { name: unrepaired, ref: origin/feat/screen-feedback-panel-rest }
     steps:
