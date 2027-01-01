@@ -2,8 +2,17 @@ import { extname, relative } from "node:path";
 
 import type { PictureCopies, Size } from "@melodic-software/image-resizing";
 
+import type { BlindOpening, BlindReceipt } from "../core/blind-round.ts";
 import type { DesignRound, Option, Question, Show } from "../core/generated/design-round.ts";
-import type { Piece, Plan, PlannedOption, PlannedQuestion, PlannedShow } from "../core/plan.ts";
+import type { ToolEvent } from "../core/generated/tool-event.ts";
+import type {
+  Opening,
+  Piece,
+  Plan,
+  PlannedOption,
+  PlannedQuestion,
+  PlannedShow,
+} from "../core/plan.ts";
 import { mistakesIn } from "./round-mistakes.ts";
 
 interface Given {
@@ -20,6 +29,22 @@ export interface ShowFile {
   readonly piece: Piece;
   readonly closeUp?: Piece;
 }
+
+export interface RoundGiven {
+  readonly plan: Plan;
+  readonly shows: readonly ShowFile[];
+  readonly folder: string;
+  readonly file: string;
+  readonly tell: (event: ToolEvent) => void;
+}
+export interface OpenedRound {
+  open(): Promise<Opening | BlindOpening>;
+  save(sent: unknown): Promise<BlindReceipt>;
+  showAt(rest: string): Promise<ShowFile | undefined>;
+  close(): ToolEvent;
+}
+
+export const showAddress = (place: number | string): string => `/shows/${place}`;
 
 const kinds: Readonly<Record<string, PlannedShow["kind"]>> = {
   ".mp4": "film",
@@ -56,7 +81,7 @@ export async function planOf(round: DesignRound, { by, folder, isPractice, copie
       name,
       kind,
       file: relative(folder, file),
-      address: `/shows/${number}`,
+      address: showAddress(number),
       widths: size ? copies.widthsUpTo(Math.round(size.width * piece.width)) : [],
       shape: size ? (size.width * piece.width) / (size.height * piece.height) : usualShape,
       piece,

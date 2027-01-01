@@ -1,0 +1,287 @@
+.round.is-blind {
+  --strip: calc(3.75 * var(--u));
+}
+.round.is-blind > main {
+  grid-area: 3 / 1;
+  min-height: 0;
+  overflow: auto;
+  outline: none;
+}
+.is-blind .strip {
+  flex-wrap: nowrap;
+  gap: calc(0.75 * var(--u));
+}
+.is-blind .strip-kept {
+  margin-left: auto;
+}
+.is-blind .is-practice {
+  color: var(--on-mark);
+}
+.is-blind .steps {
+  max-width: calc(24 * var(--u));
+}
+.is-blind .lead {
+  max-width: calc(62 * var(--u));
+}
+
+.blind-start,
+.blind-check {
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: safe center;
+  gap: calc(1.25 * var(--u));
+  width: min(100%, calc(46 * var(--u)));
+  margin: 0 auto;
+  padding: calc(1.5 * var(--u)) calc(1.25 * var(--u));
+}
+.blind-start > *,
+.blind-check > * {
+  flex: none;
+}
+.blind-start .before-words {
+  overflow: visible;
+  mask-image: none;
+}
+.blind-rows {
+  display: grid;
+  width: 100%;
+}
+.blind-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: calc(0.25 * var(--u)) calc(1.5 * var(--u));
+  padding: calc(0.75 * var(--u)) calc(0.25 * var(--u));
+  border-top: 1px solid var(--ground-line);
+  font-size: calc(1.0625 * var(--u));
+  line-height: 1.3;
+}
+.blind-row:last-child {
+  border-bottom: 1px solid var(--ground-line);
+}
+.blind-row:hover b {
+  text-decoration: underline;
+}
+
+.blind-question {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+}
+.blind-question > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(0.75 * var(--u)) calc(2 * var(--u));
+  padding: calc(1 * var(--u)) calc(1.25 * var(--u)) calc(0.75 * var(--u));
+}
+.is-blind .blind-question h1 {
+  font-size: calc(2 * var(--u));
+}
+.blind-words {
+  display: grid;
+  gap: calc(0.375 * var(--u));
+}
+.blind-words .lead:empty {
+  display: none;
+}
+.blind-choices {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  gap: calc(0.5 * var(--u));
+  min-height: 0;
+  padding: 0 calc(1.25 * var(--u)) calc(1 * var(--u));
+}
+.blind-tiles {
+  display: grid;
+  grid-template-columns: repeat(var(--columns, 2), var(--tile, 30vw));
+  gap: calc(1 * var(--u));
+  place-content: safe center;
+  width: 100%;
+  min-height: 0;
+}
+.blind-tile {
+  display: grid;
+  gap: calc(0.625 * var(--u));
+  min-width: 0;
+}
+.blind-look {
+  display: block;
+  width: 100%;
+  border-radius: var(--round);
+  cursor: zoom-in;
+}
+.blind-look .small-picture {
+  height: auto;
+  aspect-ratio: 16 / 9;
+  background: var(--key);
+  object-fit: contain;
+}
+.blind-look:hover {
+  filter: brightness(1.06);
+}
+.blind-tile > .cap {
+  justify-self: center;
+  min-width: calc(11 * var(--u));
+}
+.blind-choices > .cap {
+  min-width: calc(11 * var(--u));
+  margin-bottom: var(--lift);
+}
+.is-blind .cap[aria-pressed="true"],
+.is-blind .cap[aria-pressed="true"]:not([disabled]):hover {
+  background: var(--best);
+  color: var(--on-mark);
+}
+.is-blind .cap.latch::before {
+  display: none;
+}
+.blind-answer {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: calc(0.75 * var(--u)) calc(1.25 * var(--u));
+  padding: calc(0.75 * var(--u)) calc(1.25 * var(--u)) calc(0.9375 * var(--u));
+}
+.blind-told {
+  font-weight: 680;
+  line-height: 1.3;
+}
+.blind-answer .blind-told {
+  min-width: calc(18 * var(--u));
+}
+.is-blind .field {
+  field-sizing: content;
+  width: 100%;
+  max-height: calc(8 * var(--u));
+}
+
+.round.is-blind .stage.blind-closer:not([hidden]) {
+  display: grid;
+}
+.blind-closer .cell .table {
+  cursor: grab;
+}
+.blind-closer .answer .title {
+  flex: none;
+}
+.blind-closer .answer > .cap:last-child {
+  margin-top: auto;
+}
+.blind-steps {
+  display: flex;
+  gap: calc(0.5 * var(--u));
+}
+
+.blind-reveal > * {
+  width: min(100% - 2.5 * var(--u), calc(72 * var(--u)));
+  margin-inline: auto;
+}
+.blind-reveal > header {
+  display: grid;
+  gap: calc(0.5 * var(--u));
+  padding: calc(2 * var(--u)) 0 calc(1 * var(--u));
+}
+.blind-revealed {
+  display: grid;
+  gap: calc(0.75 * var(--u));
+  padding: calc(1.25 * var(--u)) 0 calc(1.75 * var(--u));
+  border-top: 1px solid var(--ground-line);
+}
+.blind-revealed h2 {
+  color: var(--on-ground-soft);
+  font-size: calc(1.0625 * var(--u));
+  line-height: 1.3;
+}
+.blind-outcome {
+  margin-top: calc(-0.5 * var(--u));
+  font-size: calc(1.5 * var(--u));
+  font-weight: 760;
+  line-height: 1.2;
+}
+.blind-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(17 * var(--u))), 1fr));
+  gap: calc(1.25 * var(--u));
+  max-width: 100%;
+}
+.blind-card {
+  display: grid;
+  align-content: start;
+  gap: calc(0.625 * var(--u));
+  max-width: calc(34 * var(--u));
+}
+.blind-card .small-picture {
+  aspect-ratio: 16 / 9;
+  height: auto;
+  border-radius: var(--round);
+  background: var(--key);
+  object-fit: contain;
+}
+.blind-tile[data-chosen] .blind-look,
+.blind-card[data-chosen] .small-picture {
+  outline: calc(0.25 * var(--u)) solid var(--best);
+  outline-offset: 0;
+}
+.blind-card figcaption {
+  display: grid;
+  gap: calc(0.25 * var(--u));
+  line-height: 1.4;
+}
+.blind-name {
+  display: flex;
+  align-items: center;
+  gap: calc(0.5 * var(--u));
+}
+.blind-name h3 {
+  font-size: calc(1.1875 * var(--u));
+  line-height: 1.2;
+}
+.blind-chosen {
+  display: flex;
+  align-items: center;
+  gap: calc(0.375 * var(--u));
+  color: var(--best);
+  font-weight: 700;
+}
+
+@container frame (max-width: 56em) {
+  .round.is-blind {
+    --strip: calc(3.75 * var(--u));
+  }
+  .blind-question {
+    grid-template-rows: auto minmax(max-content, 1fr) auto;
+  }
+  .is-blind .blind-question h1 {
+    font-size: calc(1.625 * var(--u));
+  }
+  .blind-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stage.blind-closer[data-pictures] {
+    --wide: calc(100vw - 2 * var(--gap));
+    --high: calc(var(--wide) * 9 / 16 + var(--under));
+  }
+  .blind-answer {
+    position: sticky;
+    bottom: 0;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .blind-answer .blind-told {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+}
+@media (prefers-color-scheme: light) {
+  .round.is-blind {
+    --ground: var(--table);
+    --ground-lit: var(--table-lit);
+    --on-ground: var(--on-paint);
+    --on-ground-soft: var(--on-paint-soft);
+    --ground-line: var(--groove-dark);
+    --key: var(--slot);
+  }
+}

@@ -12,17 +12,17 @@ import type { DesignRoundEvent } from "../core/generated/design-round-event.ts";
 import type { ToolEvent } from "../core/generated/tool-event.ts";
 import { askedOptions, everyOption, type Plan } from "../core/plan.ts";
 
-interface Given {
+export interface EventsGiven {
   readonly plan: Plan;
   readonly file: string;
   readonly tell: (event: ToolEvent) => void;
   readonly pauseMilliseconds?: number;
 }
 
-const usualPauseMilliseconds = 6000;
+export const usualPauseMilliseconds = 6000;
 const mostLetters = 160;
 
-function quoted(words: string): string {
+export function quoted(words: string): string {
   const line = words.trim().replaceAll(/\s+/g, " ");
   return `“${line.length > mostLetters ? `${line.slice(0, mostLetters).trimEnd()} …` : line}”`;
 }
@@ -46,6 +46,23 @@ function sentenceOf(option: AnsweredOption, before: AnsweredOption | undefined):
   return told.join(" ");
 }
 
+export const lookEvent = (
+  what: "answered" | "finished" | "closed",
+  text: string,
+  data: DesignRoundEvent,
+): ToolEvent => ({
+  format: "tool-event",
+  version: 1,
+  id: randomUUID(),
+  name: `look.${what}`,
+  at: Date.now(),
+  from: "choose-look",
+  text,
+  data: { ...data },
+});
+export const countIn = ({ answered, of }: DesignRoundEvent): string =>
+  `${answered} of ${of} answered`;
+
 const said = ({ verdict, words, keep, spots }: AnsweredOption): string =>
   JSON.stringify([verdict, words.trim(), keep.trim(), spots.filter(isSaid)]);
 const nothing = JSON.stringify([null, "", "", []]);
@@ -56,7 +73,7 @@ export function openEvents({
   file,
   tell,
   pauseMilliseconds = usualPauseMilliseconds,
-}: Given) {
+}: EventsGiven) {
   let told: DesignAnswer | undefined;
   let now: DesignAnswer | undefined;
   let timer: NodeJS.Timeout | undefined;
@@ -78,21 +95,6 @@ export function openEvents({
       file,
     };
   }
-  const eventOf = (
-    what: "answered" | "finished" | "closed",
-    text: string,
-    data: DesignRoundEvent,
-  ): ToolEvent => ({
-    format: "tool-event",
-    version: 1,
-    id: randomUUID(),
-    name: `look.${what}`,
-    at: Date.now(),
-    from: "choose-look",
-    text,
-    data: { ...data },
-  });
-  const countIn = ({ answered, of }: DesignRoundEvent): string => `${answered} of ${of} answered`;
 
   function tellOption(place: Place): void {
     const [before, option] = [at(told, place), at(now, place)];
@@ -100,7 +102,7 @@ export function openEvents({
       const question = plan.questions.find(({ id }) => id === place.question)?.question;
       const round = dataNow({ ...place, verdict: option.verdict });
       const text = `${sentenceOf(option, before)} (${question} ${countIn(round)})`;
-      tell(eventOf("answered", text, round));
+      tell(lookEvent("answered", text, round));
     }
   }
   function tellChanges(): void {
@@ -108,11 +110,11 @@ export function openEvents({
     places.forEach(tellOption);
     const round = dataNow();
     if (now?.words.trim() && now.words !== told?.words) {
-      tell(eventOf("answered", `About the whole round: ${quoted(now.words)}`, round));
+      tell(lookEvent("answered", `About the whole round: ${quoted(now.words)}`, round));
     }
     if (now?.isFinished && !told?.isFinished) {
       const text = `${plan.title} is finished, ${countIn(round)}. All of it: ${file}`;
-      tell(eventOf("finished", text, round));
+      tell(lookEvent("finished", text, round));
     }
     told = now;
   }
@@ -143,7 +145,7 @@ export function openEvents({
       }
       const round = dataNow();
       const state = round.isFinished ? "finished" : "not finished";
-      return eventOf("closed", `${plan.title} is closed, ${state}, ${countIn(round)}.`, round);
+      return lookEvent("closed", `${plan.title} is closed, ${state}, ${countIn(round)}.`, round);
     },
   };
 }

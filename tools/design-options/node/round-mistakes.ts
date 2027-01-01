@@ -5,13 +5,31 @@ import type { DesignRound, Option, Question } from "../core/generated/design-rou
 const portWord = "{port}";
 
 /** What a contract cannot say: names that are given twice, moments and files that are not there. */
-export function mistakesIn({ game, questions }: DesignRound): string[] {
+export function mistakesIn({ game, isBlind, questions }: DesignRound): string[] {
   return [
     ...(game && game.address.includes(portWord) !== (game.serve !== undefined)
       ? [`The address of the game has ${portWord} exactly when serve names a command that gets it.`]
       : []),
     ...twiceIn(questions, "as the id of a question"),
     ...questions.flatMap(mistakesInQuestion),
+    ...(isBlind && game
+      ? ["A blind round cannot have a game, because the running game shows which option it is."]
+      : []),
+    ...(isBlind ? questions.flatMap(whatIsNotBlindIn) : []),
+  ];
+}
+
+function whatIsNotBlindIn({ id, options }: Question): string[] {
+  return [
+    ...(options.length < 2
+      ? [`Question ${id} needs at least two options, because a blind round compares them.`]
+      : []),
+    ...options
+      .filter(({ isToday }) => isToday)
+      .map(
+        (option) =>
+          `Option ${option.id} of question ${id} is marked with isToday. A blind round cannot have that, because it shows which option it is.`,
+      ),
   ];
 }
 

@@ -27,6 +27,10 @@ const colors: Readonly<Record<string, Color>> = {
   glints: [180, 180, 190],
   orange: [230, 120, 40],
   spotted: [220, 200, 60],
+  thundercloud: [60, 60, 90],
+  gingerbread: [150, 90, 40],
+  lighthouse: [250, 250, 240],
+  buttercup: [250, 220, 30],
 };
 
 export type HeardEvent = ToolEvent & { readonly data: DesignRoundEvent };
@@ -151,6 +155,14 @@ export function openPracticeRound(round: DesignRound = smallRound()) {
         () => `${place} is saved. The file has ${JSON.stringify(own())}`,
       );
     },
+    kept: (isRight: (now: DesignAnswer) => boolean): Promise<void> =>
+      until(
+        () => {
+          const now = answer();
+          return now !== undefined && isRight(now);
+        },
+        () => `this answer is kept. The file has ${JSON.stringify(answer())}`,
+      ),
     heard: (isRight: (one: HeardEvent) => boolean): Promise<void> =>
       until(
         () => events().some(isRight),

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 import { setImmediate as settled } from "node:timers/promises";
 
+import { plannedOption, plannedQuestion, planWith } from "../node/fixtures/prepared-round.ts";
+
 function standInPage(t: TestContext, more: Record<string, unknown> = {}) {
   const observers: Watcher[] = [];
   class Watcher {
@@ -79,13 +81,10 @@ test("the page guards the newest answer through a failed save and the lamp's ret
   const page = new EventTarget();
   const canLeave = () => page.dispatchEvent(new Event("beforeunload", { cancelable: true }));
   const sent: number[] = [];
-  const plan = { ...oneQuestion, by: "test", isPractice: true };
+  const plan = { ...planWith(plannedQuestion([plannedOption("ripples")])), isPractice: true };
   standInPage(t, {
     addEventListener: page.addEventListener.bind(page),
-    fetch: async (path: string, { body }: RequestInit) => {
-      if (path === "/opening") {
-        return Response.json({ visit: 1, plan, answer: null });
-      }
+    fetch: async (_path: string, { body }: RequestInit) => {
       sent.push(JSON.parse(String(body)).answer.changedAt);
       if (sent.length === 1) {
         throw new Error("offline");
@@ -95,7 +94,7 @@ test("the page guards the newest answer through a failed save and the lamp's ret
   });
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const { openAnswerSaving } = await import("./answer/save-answer.ts");
-  const saver = await openAnswerSaving(() => undefined);
+  const saver = await openAnswerSaving({ visit: 1, plan, answer: null }, () => undefined);
   assert.ok(canLeave());
   saver.save({ ...saver.start, changedAt: 1 });
   saver.save({ ...saver.start, changedAt: 2 });

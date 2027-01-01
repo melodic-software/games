@@ -1,0 +1,33 @@
+{
+  "format": "design-answer",
+  "version": 1,
+  "round": "frog-hop-2",
+  "title": "Frog Hop, round 2",
+  "by": "owner",
+  "changedAt": 1790000000000,
+  "isFinished": true,
+  "questions": [],
+  "comparisons": [
+    {
+      "id": "water",
+      "question": "Which water do you like more?",
+      "options": [
+        { "letter": "A", "id": "glints", "name": "Glints" },
+        { "letter": "B", "id": "ripples", "name": "Ripples" }
+      ],
+      "preference": { "says": "prefers", "option": "ripples" },
+      "words": "It feels alive."
+    },
+    {
+      "id": "bank",
+      "question": "Which bank do you like more?",
+      "options": [
+        { "letter": "A", "id": "moss", "name": "Moss" },
+        { "letter": "B", "id": "sand", "name": "Sand" }
+      ],
+      "preference": { "says": "no-difference" },
+      "words": ""
+    }
+  ],
+  "words": ""
+}

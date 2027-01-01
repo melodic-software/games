@@ -8,7 +8,7 @@ import { openPictureCopies } from "@melodic-software/image-resizing";
 
 import type { DesignRound } from "../core/generated/design-round.ts";
 import { paintPicture } from "./fixtures/paint-image.ts";
-import { smallRound } from "./fixtures/small-round.ts";
+import { blindRound, smallRound } from "./fixtures/small-round.ts";
 import { planOf } from "./plan-round.ts";
 import { mistakesIn } from "./round-mistakes.ts";
 
@@ -76,4 +76,19 @@ test("Only options with a variant can be played, and only when the round has a g
   const game = { name: "Frog Hop", address: "http://localhost:4000/" };
   assert.deepEqual(await canPlay(round), [false, false]);
   assert.deepEqual(await canPlay({ ...round, game }), [true, false]);
+});
+
+test("A blind round opened with a game, with today's state or with nothing to compare.", () => {
+  const isAboutBlind = (one: string): boolean => one.includes("blind round");
+  const mistakesOf = (more: object): string[] => mistakesIn(blindRound(more)).filter(isAboutBlind);
+  assert.deepEqual(mistakesOf({}), []);
+  const game = { name: "Frog Hop", address: "http://localhost:4000/" };
+  assert.match(mistakesOf({ game }).join(), /cannot have a game/);
+  const [water] = blindRound().questions;
+  const [first, second] = water?.options ?? [];
+  const withOptions = (...options: object[]): string =>
+    mistakesOf({ questions: [{ ...water, options }] }).join();
+  assert.match(withOptions({ ...first, isToday: true }, { ...second }), /marked with isToday/);
+  assert.match(withOptions({ ...first }), /Question water needs at least two options/);
+  assert.deepEqual(mistakesIn(smallRound({ game })).filter(isAboutBlind), []);
 });

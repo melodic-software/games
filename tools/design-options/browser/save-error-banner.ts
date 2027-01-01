@@ -3,6 +3,11 @@ import { cap, make, reasonOf, say, setWords } from "@melodic-software/design-sys
 import type { Trouble } from "./answer/save-answer.ts";
 import { word } from "./strings.ts";
 
+interface Kind {
+  readonly isPractice: boolean;
+  readonly isBlind?: boolean;
+}
+
 /** A line over the page that says why what was said is not saved, and what a person can do. */
 export function openTroubleLine() {
   const words = make("span");
@@ -15,11 +20,12 @@ export function openTroubleLine() {
   );
   return {
     node,
-    show(trouble: Trouble | undefined, isPractice: boolean): void {
+    show(trouble: Trouble | undefined, { isPractice, isBlind = false }: Kind): void {
       node.hidden = trouble === undefined;
       goOn.hidden = trouble?.kind !== "taken over";
       if (trouble?.kind === "taken over") {
-        say(words, word(isPractice ? "trouble.takenOver.practice" : "trouble.takenOver"));
+        const real = isBlind ? "trouble.takenOver.blind" : "trouble.takenOver";
+        say(words, word(isPractice ? "trouble.takenOver.practice" : real));
         setWords(goOn, word(isPractice ? "trouble.goOnHere.practice" : "trouble.goOnHere"));
       } else if (trouble) {
         say(words, word("trouble.notSaved", { reason: reasonOf(trouble.error) }));

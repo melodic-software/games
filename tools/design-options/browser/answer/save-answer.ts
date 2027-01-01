@@ -10,7 +10,7 @@ const pauseMilliseconds = 300;
 export type Trouble =
   { readonly kind: "unreachable"; readonly error: unknown } | { readonly kind: "taken over" };
 
-const post = (address: string, content: unknown, signal?: AbortSignal): Promise<Response> =>
+export const post = (address: string, content: unknown, signal?: AbortSignal): Promise<Response> =>
   fetch(address, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -18,7 +18,7 @@ const post = (address: string, content: unknown, signal?: AbortSignal): Promise<
     ...(signal && { signal }),
   });
 
-async function refuseTrouble(response: Response): Promise<Response> {
+export async function refuseTrouble(response: Response): Promise<Response> {
   if (!response.ok) {
     throw new Error(await response.text());
   }
@@ -41,10 +41,9 @@ export interface AnswerSaving {
 
 /** Sends each change to the file. What could not be sent stays in the browser, also when the page is closed. */
 export async function openAnswerSaving(
+  { visit, plan, answer: found }: Opening,
   tell: (trouble: Trouble | undefined) => void,
 ): Promise<AnswerSaving> {
-  const opened = await refuseTrouble(await post("/opening", {}));
-  const { visit, plan, answer: found }: Opening = await opened.json();
   const answer = answerTo(plan, plan.by, found);
   const drafts = openDrafts(plan.isPractice ? passingShelf() : localStorage, plan.id);
   const place = drafts.placeOf(visit);

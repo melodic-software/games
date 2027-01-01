@@ -15,6 +15,8 @@ interface Given {
   readonly folder: string;
   readonly round: string;
   readonly everyOpeningStartsWith?: DesignAnswer | null;
+  readonly prepared?: (before: DesignAnswer | null) => DesignAnswer;
+  readonly checked?: (answer: DesignAnswer, before: DesignAnswer | null) => void;
   readonly opened?: (answer: DesignAnswer | null) => void;
   readonly saved?: (answer: DesignAnswer) => void;
 }
@@ -43,7 +45,15 @@ function openedSent(sent: unknown): Sent {
  * `<round>.history.jsonl` has every state that was ever sent, so nothing said is lost. What an
  * older window sent is only there, marked as refused.
  */
-export function keepAnswers({ folder, round, everyOpeningStartsWith, opened, saved }: Given) {
+export function keepAnswers({
+  folder,
+  round,
+  everyOpeningStartsWith,
+  prepared,
+  checked,
+  opened,
+  saved,
+}: Given) {
   const kept = jsonFolder(folder);
   let visit = 0;
   let turn: Promise<unknown> = Promise.resolve();
@@ -78,13 +88,24 @@ export function keepAnswers({ folder, round, everyOpeningStartsWith, opened, sav
     }
   }
 
+  async function prepare(): Promise<DesignAnswer | null> {
+    const before = await read();
+    const answer = prepared?.(before) ?? before;
+    if (answer && answer !== before) {
+      await write(answer);
+    }
+    return answer;
+  }
+
   return {
+    now: () => inTurn(read),
+
     open: () =>
       inTurn(async () => {
         if (everyOpeningStartsWith !== undefined) {
           await startAnew();
         }
-        const answer = await read();
+        const answer = await prepare();
         visit = Math.max(Date.now(), visit + 1);
         opened?.(answer);
         return { visit, answer };
@@ -101,6 +122,7 @@ export function keepAnswers({ folder, round, everyOpeningStartsWith, opened, sav
           await note(answer, true);
           throw new Refusal(words.openedElsewhere, takenOver);
         }
+        checked?.(answer, before);
         await write(answer);
         visit = Math.max(visit, from);
         saved?.(answer);

@@ -126,7 +126,7 @@ export function openStrip({ plan, goToQuestion, ...given }: Given) {
       const isInQuestion = view === "beside" || isOnOption;
       say(where, whereNow(shown, isInQuestion));
       heading.show(headingNow(shown));
-      steps.show(answer, isInQuestion ? question.id : undefined);
+      steps.show((one) => progressIn([one], answer), isInQuestion ? question.id : undefined);
       const current = isOnOption ? option : undefined;
       options.show({ question, answer, current, isPlaying });
       options.node.hidden = !isInQuestion;

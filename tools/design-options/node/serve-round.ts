@@ -9,15 +9,12 @@ import {
   serveLocally,
 } from "@melodic-software/local-web-server";
 
-import { inGameAddress, type Opening, type Plan } from "../core/plan.ts";
-import type { Answers } from "./answer-files.ts";
-import type { ShowFile } from "./plan-round.ts";
+import { inGameAddress } from "../core/plan.ts";
+import type { OpenedRound, ShowFile } from "./plan-round.ts";
 import type { RunningGame } from "./start-game.ts";
 
 interface Given {
-  readonly plan: Plan;
-  readonly shows: readonly ShowFile[];
-  readonly answers: Answers;
+  readonly round: OpenedRound;
   readonly copies: PictureCopies;
   readonly game: RunningGame | undefined;
   readonly port: number;
@@ -30,16 +27,7 @@ function originsOf({ address }: RunningGame): readonly string[] {
   return [`http://localhost:${port}`, `http://127.0.0.1:${port}`];
 }
 
-export function serveRound({
-  plan,
-  shows,
-  answers,
-  copies,
-  game,
-  port,
-}: Given): Promise<LocalServer> {
-  const itsPlan: Plan =
-    plan.game && game ? { ...plan, game: { ...plan.game, address: game.address } } : plan;
+export function serveRound({ round, copies, game, port }: Given): Promise<LocalServer> {
   const origins = game ? originsOf(game) : [];
 
   async function fileOf(show: ShowFile | undefined, asked: URLSearchParams) {
@@ -68,13 +56,11 @@ export function serveRound({
         },
         allows: { "frame-src": origins, "connect-src": origins },
       }),
-      "GET /shows/": async ({ rest, query }) => fileAt(await fileOf(shows[Number(rest)], query)),
+      "GET /shows/": async ({ rest, query }) =>
+        fileAt(await fileOf(await round.showAt(rest), query)),
       "GET /game": () => game?.state(),
-      "POST /opening": async (): Promise<Opening> => ({ ...(await answers.open()), plan: itsPlan }),
-      "POST /answer": async ({ sent }) => {
-        await answers.save(sent);
-        return { isSaved: true };
-      },
+      "POST /opening": () => round.open(),
+      "POST /answer": ({ sent }) => round.save(sent),
     },
   });
 }

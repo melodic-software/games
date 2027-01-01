@@ -3,6 +3,7 @@
   "summary": "Ask how a game should look or sound: options beside the running game, answers",
   "useWhen": [
     "A person should choose between looks, pictures, films or sounds before one is built",
+    "A label could sway the choice, so a person should compare without knowing which option is which",
     "Options should be tried in the running game, and changed while it is played",
     "The next round needs what somebody liked in an option that got a No",
     "An agent that waits for an answer should hear it at once"

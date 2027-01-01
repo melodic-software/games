@@ -1,6 +1,9 @@
 import { make, openScreen, reasonOf } from "@melodic-software/design-system";
 
-import { openAnswerSaving } from "./answer/save-answer.ts";
+import type { BlindOpening } from "../core/blind-round.ts";
+import type { Opening } from "../core/plan.ts";
+import { openAnswerSaving, post, refuseTrouble, type Trouble } from "./answer/save-answer.ts";
+import { openBlindRound } from "./blind/blind-round.ts";
 import { openRound } from "./open-round.ts";
 import { openTroubleLine } from "./save-error-banner.ts";
 import { word } from "./strings.ts";
@@ -14,6 +17,7 @@ const styles = [
   "answer/answer",
   "live-preview/live-preview",
   "summary/summary",
+  "blind/blind",
 ];
 const screen = openScreen({
   name: "choose-look",
@@ -22,8 +26,17 @@ const screen = openScreen({
 
 async function open(): Promise<void> {
   const trouble = openTroubleLine();
-  const saver = await openAnswerSaving((problem) => trouble.show(problem, saver.plan.isPractice));
-  document.title = saver.plan.title;
+  const response = await refuseTrouble(await post("/opening", {}));
+  const opening: Opening | BlindOpening = await response.json();
+  const { isPractice, title } = opening.plan;
+  document.title = title;
+  if ("isBlind" in opening) {
+    const tell = (problem: Trouble | undefined): void =>
+      trouble.show(problem, { isPractice, isBlind: true });
+    await openBlindRound({ screen, opening, trouble: trouble.node, tell });
+    return;
+  }
+  const saver = await openAnswerSaving(opening, (problem) => trouble.show(problem, { isPractice }));
   await openRound({ screen, saver, trouble: trouble.node });
 }
 
