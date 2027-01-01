@@ -57,6 +57,7 @@
   "answer.spots": "Marked spots: {$count}",
 
   "spot.title": "This spot",
+  "spot.at": "{$shows}, at {$time}",
   "spot.keep": "Keep this",
   "spot.change": "Change this",
   "spot.means": "{$meaning}.",

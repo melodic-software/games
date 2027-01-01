@@ -125,13 +125,14 @@ test("A remark on a sound forgot its second.", inBrowser, async (t) => {
     (screen.top + screen.bottom) / 2,
   ];
   await page.mouse.click(...at(0.75));
+  await person.sees("Rain, at 0:03");
   await person.write("Too loud");
   await person.press("Change this");
   await person.press("Add");
   await person.seesNoKey("Add");
   await round.saved("water/ripples", ({ spots: [spot] }) => spot?.means === "change");
-  const [{ seconds = 0, point: [right] = [0] } = {}] = spotsIn(round);
-  assert.deepEqual([seconds, Math.round(right)], [3, 75]);
+  const [{ shows: sound = "", seconds = 0, point: [right] = [0] } = {}] = spotsIn(round);
+  assert.deepEqual([sound, seconds, Math.round(right)], ["Rain", 3, 75]);
 
   await page.mouse.click(...at(0.25));
   await person.seesKey("Add");
