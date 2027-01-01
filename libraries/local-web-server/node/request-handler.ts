@@ -35,6 +35,12 @@ export interface Given {
   readonly answers: Answers;
   /** Addresses that the pages of other servers may read as well, such as a script that they load. */
   readonly openToAll?: readonly string[];
+  /**
+   * A word such as "rank-pictures", for a page at http://rank-pictures.localhost. A browser keeps its
+   * cookies and its storage apart from those of every other local page. Other programs may not find
+   * that address.
+   */
+  readonly name?: string;
   /** The most that a page can send at once. */
   readonly largestBytes?: number;
 }
@@ -76,14 +82,14 @@ export function findAnswer(
 }
 
 async function answerTo(
-  { answers, openToAll = [], largestBytes = 2_000_000 }: Given,
+  { answers, openToAll = [], name, largestBytes = 2_000_000 }: Given,
   request: IncomingMessage,
   response: ServerResponse,
 ): Promise<unknown> {
   const { path, query, isPlace } = placeIn(request.url ?? "");
   const isToRead = isReading(request);
   const isOpen = openToAll.includes(path);
-  refuseStrangers(request, isOpen);
+  refuseStrangers(request, isOpen, name);
   if (isOpen) {
     response.setHeader("access-control-allow-origin", "*");
     response.setHeader("cross-origin-resource-policy", "cross-origin");
