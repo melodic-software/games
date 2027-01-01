@@ -77,9 +77,9 @@ export function intake(given: Intake, { attach, parted }: Pictures): Delivery {
   async function sendWhole(batch: WaitingBatch, signal: AbortSignal): Promise<Arrival> {
     const [item] = batch.items;
     const { attachments, leftOut: tooMany } = await attach(item);
-    const leftOut = tooMany;
+    const leftOut = tooMany + lostPicturesIn(item);
     if (attachments.length > 0) {
-      const arrival = await post({ ...textIn(batch, missing(leftOut)), attachments }, signal);
+      const arrival = await post({ ...textIn(batch, missing(0)), attachments }, signal);
       if (arrival.status !== "refused") {
         return arrival.status === "accepted" ? { ...arrival, hasLeftOut: leftOut > 0 } : arrival;
       }

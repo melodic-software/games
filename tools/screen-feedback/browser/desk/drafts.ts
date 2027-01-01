@@ -388,6 +388,9 @@ export function openDrafts(given: Given): OwnDrafts {
       bringBack();
       return unsaved.size === 0;
     }
+    if (isDisconnected() && unsaved.has(last.item.id) && isWanted(last.item)) {
+      return false;
+    }
     set(undefined);
     return leave(last);
   }
@@ -508,7 +511,7 @@ export function openDrafts(given: Given): OwnDrafts {
   }
   async function sendForOther(ids: readonly string[]): Promise<void> {
     if (await isSavedToSend(() => ids)) {
-      await session.send([...ids]).catch(() => undefined);
+      await session.send(ids.filter((id) => !unsaved.has(id))).catch(() => undefined);
     }
   }
   async function deliver(last: Draft): Promise<string | undefined> {
@@ -689,10 +692,13 @@ export function openDrafts(given: Given): OwnDrafts {
       if (isChanged(item)) {
         keep(item);
       }
+      if (isDisconnected()) {
+        return undefined;
+      }
       lastClosed = last;
       set(undefined);
       const isSaved = await isSavedToSend(() => [item.id]);
-      return isSaved ? deliver(last) : undefined;
+      return isSaved && !unsaved.has(item.id) ? deliver(last) : undefined;
     },
     async sendAll(sendable) {
       const all = (): readonly string[] => [...sendable(), ...unsaved.keys()];
@@ -742,7 +748,14 @@ async function readable(content: UnstoredFile["content"]): Promise<Blob> {
   await file.slice(0, 1).arrayBuffer();
   return file;
 }
-const reasonsOfCamera: readonly NoScreenshot[] = ["private", "late-finding"];
+const reasonsOfCamera: readonly NoScreenshot[] = [
+  "private",
+  "late-waiting",
+  "late-finding",
+  "late-hiding",
+  "late-capturing",
+  "late-showing",
+];
 const reasonIn = (why: unknown): NoScreenshot =>
   reasonsOfCamera.find((one) => why instanceof Refused && why.about === one) ?? "failed";
 function isRefused(error: unknown): false {

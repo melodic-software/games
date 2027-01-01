@@ -96,7 +96,7 @@ export function forAgent(
   }
   function tellPlace({ target }: Comment) {
     const states = target.map(({ id }) => places[id]);
-    const worst = (["gone", "unsure"] as const).find((one) => states.includes(one));
+    const worst = (["unsure", "gone"] as const).find((one) => states.includes(one));
     return worst && { place: aboutPlace[worst] };
   }
   const tellComment = (comment: Comment) => ({
