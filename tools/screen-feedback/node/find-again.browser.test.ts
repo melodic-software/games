@@ -20,7 +20,7 @@ suite("find", { concurrency: 2 }, () => {
       const { open, ask, folder, browser } = await openLoop(cleanUp);
       const page = await open("/order");
       await page.setViewportSize({ width: 390, height: 700 });
-      await page.emulateMedia({ colorScheme: "dark" });
+      await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
       await page.context().addCookies([{ name: "name", value: "Ann", url: page.url() }]);
       await page.evaluate(() => localStorage.setItem("part", "Bolt"));
       await page.reload();
@@ -36,18 +36,20 @@ suite("find", { concurrency: 2 }, () => {
       });
       const before = await stateNow();
 
-      const picture = join(folder, "again.png");
-      const found = await ask({ word: "find", comment: "c1", picture });
+      const screenshot = join(folder, "again.png");
+      const found = await ask({ word: "find", comment: "c1", screenshot });
       assert.deepEqual(found.restored.viewport, { width: 390, height: 700, pixelRatio: 1 });
       assert.deepEqual(
-        [found.restored.colorScheme, found.restored.signIn],
-        ["dark", ["cookies", "storage"]],
+        [found.restored.colorScheme, found.restored.reducedMotion, found.restored.signIn],
+        ["dark", true, ["cookies", "storage"]],
       );
       const [{ state, things }] = found.places;
       assert.deepEqual([state, things[0].was], ["shown", '#line, "[name=Ann wants Bolt]"']);
       assert.equal(things[0].now[0].value, "#line");
-      assert.match(found.notRestored.join(" "), /State of the application/);
-      const seen = await seePicture(browser, found.picture);
+      const notRestored = found.notRestored.join(" ");
+      assert.match(notRestored, /State of the application.* Forced colors/);
+      assert.doesNotMatch(notRestored, /less motion/);
+      const seen = await seePicture(browser, found.screenshot);
       assert.deepEqual([seen.width, seen.height], [390, 700]);
       assert.ok(seen.count(darkPage) > (390 * 700) / 2, "the page is dark");
       assert.deepEqual(await stateNow(), before);
@@ -55,7 +57,7 @@ suite("find", { concurrency: 2 }, () => {
       await page.evaluate(() => localStorage.removeItem("part"));
       const gone = await ask({ word: "find", comment: "c1" });
       assert.deepEqual(
-        [gone.places[0].state, gone.places[0].things[0].now, gone.picture],
+        [gone.places[0].state, gone.places[0].things[0].now, gone.screenshot],
         ["gone", null, undefined],
       );
       assert.deepEqual(await stateNow(), before);

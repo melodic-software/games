@@ -90,6 +90,13 @@ suite("controls", inBrowser, () => {
   }
 
   test("what is off stays in its place, says why, and does nothing", inBrowser, async () => {
+    const help = (): Promise<string> =>
+      person.look((root) => {
+        const key = root.querySelector<HTMLElement>('button[data-control="point"]');
+        return key?.title || key?.ariaDescription || "";
+      });
+    const usualHelp = await help();
+    assert.match(usualHelp, /\w$/);
     await person.press("Point");
     await person.mayMark();
     await set("point", "off");
@@ -97,20 +104,14 @@ suite("controls", inBrowser, () => {
     assert.equal(await valueAtLast(inHand, "rectangle"), "rectangle");
     await person.press("Point");
     assert.equal(await inHand(), "rectangle");
-    const help = (): Promise<string> =>
-      person.look((root) => {
-        const key = root.querySelector<HTMLElement>('button[data-control="point"]');
-        return key?.title || key?.ariaDescription || "";
-      });
-    assert.match(await help(), /\w.* Off\. The settings turn it on\.$/);
+    assert.equal(await help(), `${usualHelp}. Off. The settings turn it on.`);
     await set("rectangle", "hidden");
     assert.equal(await valueAtLast(inHand, "ellipse"), "ellipse");
     await page.keyboard.press("Alt+Shift+F");
     assert.equal(await valueAtLast(inHand, ""), "");
     await set("point");
     await set("rectangle");
-    const saysOff = (): Promise<boolean> => help().then((words) => words.includes("Off."));
-    assert.equal(await valueAtLast(saysOff, false), false);
+    assert.equal(await valueAtLast(help, usualHelp), usualHelp);
     await person.press("Point");
     assert.equal(await valueAtLast(inHand, "point"), "point");
     await person.press("Point");
