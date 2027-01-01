@@ -13,13 +13,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        repair: [with]
+        repair: [with, without]
     steps:
       - name: Check out Repair
         uses: actions/checkout@v7
         with:
           persist-credentials: false
-          ref: 34070c2cf4b5bcd2ffc51116bb942dbe9d7bcac9
+          ref: 92bd5c1a7db4fc6034a6012a13923505500b3d65
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -35,34 +35,8 @@ jobs:
           REPAIR: ${{ matrix.repair }}
           NEEDS_ALL_BROWSERS: "true"
         run: |
-          mkdir -p "$RUNNER_TEMP/pictures"
-          node - <<'EOF'
-          const { readFileSync, writeFileSync } = require("node:fs");
-          const path = "node/picture-after-reload.browser.test.ts";
-          const text = readFileSync(path, "utf8").replace("  return lastValue(() => isRedShown(person), true);", `
-            const errors: string[] = [];
-            page.on("console", (one) => errors.push(one.text()));
-            for (const moment of ["2s", "4s"]) {
-              await new Promise((done) => setTimeout(done, 2000));
-              console.log("STATE", moment, await person.look((root) => JSON.stringify({
-                editor: root.querySelector<HTMLElement>(".editor")?.hidden,
-                field: root.querySelector<HTMLTextAreaElement>(".editor textarea")?.value,
-                pictures: root.querySelector(".writing-pictures")?.outerHTML.slice(0, 400),
-                sizes: [...root.querySelectorAll("canvas")].map((one) => [one.parentElement?.className, one.width, one.height, ...(one.getContext("2d")?.getImageData(5, 5, 1, 1).data ?? [])].join(" ")),
-                all: root.textContent?.slice(0, 500),
-              })));
-            }
-            await page.screenshot({ path: process.env.RUNNER_TEMP + "/pictures/" + page.context().browser()?.browserType().name() + Date.now() + ".png" });
-            console.log("ERRORS", errors.join());
-            return lastValue(() => isRedShown(person), true);`);
-          writeFileSync(path, text);
-          EOF
-          echo "$REPAIR"
+          if [ "$REPAIR" = without ]; then
+            sed -i 's/waitingFor.get(id)?.add(arrived);/if (waitingFor.get(id)?.size === 0) waitingFor.get(id)?.add(arrived);/' browser/desk/files.ts
+            git diff --stat
+          fi
           node --test node/picture-after-reload.browser.test.ts
-      - name: Keep the pictures
-        if: ${{ !cancelled() && matrix.repair == 'with' }}
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: pictures
-          path: ${{ runner.temp }}/pictures
-          retention-days: 3
