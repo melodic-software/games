@@ -217,7 +217,7 @@ test("older words are not sent when the newer ones cannot be stored", async () =
   drafts.write("Wider");
   await drafts.send();
   await settled();
-  assert.deepEqual([[...stored.values()].map(textOf), sent], [["Wide"], []]);
+  assert.deepEqual([[...stored.values()].filter(hasBody).map(textOf), sent], [["Wide"], []]);
   isShown(drafts, "Wider");
 });
 
@@ -376,7 +376,7 @@ test("a tool that has handed over its comments saves nothing more, and two windo
     );
   }
   const inStore = async (): Promise<string[]> =>
-    (await storage.load()).drafts.map(textOf).toSorted();
+    (await storage.load()).drafts.filter(hasBody).map(textOf).toSorted();
   const picture = Promise.withResolvers<Blob>();
   const old = openWindow();
   old.adopt({

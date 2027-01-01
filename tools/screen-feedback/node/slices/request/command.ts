@@ -2,6 +2,8 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import type { FeedbackRequest, Step } from "#core/generated/feedback-request.ts";
+import { WrongRequest } from "#core/mistake.ts";
+import { readRequest } from "#core/read-request.ts";
 import type { WrittenPlace } from "#core/selectors.ts";
 import { withoutSecrets } from "#core/url.ts";
 
@@ -9,9 +11,8 @@ import { hints, nextOf } from "../../for-agent/hints.ts";
 import { readFrom, required, urlOf } from "../../from-caller.ts";
 import { pageFor, thingsOf } from "../../places-on-page.ts";
 import { isIdOfRequest } from "../../request-id.ts";
-import { done, type Response, refusal, WrongRequest } from "../../responses.ts";
+import { done, type Response, refusal } from "../../responses.ts";
 import type { SessionForCommand, SliceCommand } from "../../slice-command.ts";
-import { readRequest } from "./read-request.ts";
 
 export interface ShowRequest {
   readonly word: "request";

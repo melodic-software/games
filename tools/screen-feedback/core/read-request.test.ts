@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { type Changes, changedRequest, examples } from "#core/fixtures/changed-request.ts";
-import type { Mistake } from "#core/mistake.ts";
-import schema from "#schemas/feedback-request.schema.json" with { type: "json" };
-
-import { WrongRequest } from "../../responses.ts";
+import schema from "../schemas/feedback-request.schema.json" with { type: "json" };
+import { type Changes, changedRequest, examples } from "./fixtures/changed-request.ts";
+import type { Mistake } from "./mistake.ts";
+import { WrongRequest } from "./mistake.ts";
 import { RequestNotReadable, readRequest } from "./read-request.ts";
 import { wordsForPatterns } from "./schema-mistakes.ts";
 

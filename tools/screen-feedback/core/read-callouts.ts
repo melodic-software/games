@@ -4,10 +4,9 @@ import {
   type NewEvidence,
   type NewFinding,
   type NewLink,
-} from "#core/callout.ts";
-import type { WrittenPlace } from "#core/selectors.ts";
-
-import { WrongRequest } from "../../responses.ts";
+} from "./callout.ts";
+import { WrongRequest } from "./mistake.ts";
+import type { WrittenPlace } from "./selectors.ts";
 
 export interface WrittenCallout extends WrittenPlace, Omit<NewCallout, "selectors" | "within"> {}
 export const exampleOfCallout =

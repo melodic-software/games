@@ -5,6 +5,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 import type { Page, WebSocketRoute } from "playwright-core";
 
+import { hasBody } from "../core/annotation.ts";
 import { textOf } from "../core/text.ts";
 import type { Asked, FromDocument, ToDocument } from "../core/wire.ts";
 import { kinds, newProfile, whyNot } from "./fixtures/ordinary-browsers.ts";
@@ -301,7 +302,9 @@ for (const kind of kinds) {
       const page = await (await newProfile(kind, cleanUp)).newPage();
       const { url, ask } = await serveWithTool(cleanUp);
       const isTooMuch = (asked: Asked): boolean =>
-        asked.type === "keep" && textOf(asked.edit.item) === "Far too many words";
+        asked.type === "keep" &&
+        hasBody(asked.edit.item) &&
+        textOf(asked.edit.item) === "Far too many words";
       await watchMessages(page, (asked, pass, ofPage) => {
         if (isTooMuch(asked)) {
           const { request } = asked as FromDocument;
