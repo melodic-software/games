@@ -27,21 +27,26 @@ export const hazySunlight: Penumbra = { minWidth: 0.02, angularDiameterOfLight: 
 
 const leastLength = 1e-5;
 
+interface RayNodes {
+  readonly origin: Node<"vec3">;
+  readonly direction: Node<"vec3">;
+}
+
+interface PenumbraSlope {
+  readonly spreadOfLight: number;
+  readonly minWidth: number;
+}
+
 interface CapsuleNodes {
   readonly start: Node<"vec4">;
   readonly end: Node<"vec4">;
 }
 
-interface Obstruction {
-  readonly clearance: Node<"float">;
-  readonly distance: Node<"float">;
-}
-
-function nearestToRay(
+function visibilityPastCapsule(
   { start, end }: CapsuleNodes,
-  origin: Node<"vec3">,
-  direction: Node<"vec3">,
-): Obstruction {
+  { origin, direction }: RayNodes,
+  { spreadOfLight, minWidth }: PenumbraSlope,
+): Node<"float"> {
   const toStart = start.xyz.sub(origin);
   const span = end.xyz.sub(start.xyz);
   const startAhead = toStart.dot(direction);
@@ -63,15 +68,18 @@ function nearestToRay(
     rayAlongAxis.sub(shiftByTaper).div(lengthAside),
   );
 
-  const share = shareOnOutline.clamp(0, 1);
-  const ahead = startAhead.add(spanAhead.mul(share));
-  const aside = startAside.add(spanAside.mul(share));
-  const behind = ahead.min(0);
-  const radius = mix(start.w, end.w, share);
-  return {
-    clearance: aside.dot(aside).add(behind.mul(behind)).sqrt().sub(radius),
-    distance: ahead.max(0),
+  const visibilityPastBall = (share: Node<"float">): Node<"float"> => {
+    const ahead = startAhead.add(spanAhead.mul(share));
+    const aside = startAside.add(spanAside.mul(share));
+    const behind = ahead.min(0);
+    const distanceToRay = aside.dot(aside).add(behind.mul(behind)).sqrt();
+    const clearance = distanceToRay.sub(mix(start.w, end.w, share));
+    const spread = ahead.max(0).mul(spreadOfLight);
+    return smoothstep(spread.add(minWidth).negate(), spread, clearance);
   };
+  return visibilityPastBall(shareOnOutline.clamp(0, 1))
+    .min(visibilityPastBall(float(0)))
+    .min(visibilityPastBall(float(1)));
 }
 
 export function createCapsuleShadows({
@@ -88,6 +96,7 @@ export function createCapsuleShadows({
   const boundsCenter = uniform(bounds.center);
   const boundsRadius = uniform(0);
   const spreadOfLight = Math.tan(penumbra.angularDiameterOfLight / 2);
+  const slope = { spreadOfLight, minWidth: penumbra.minWidth };
   const ball = new Sphere();
   const center = new Vector3();
 
@@ -105,14 +114,12 @@ export function createCapsuleShadows({
     const mayReachBounds = ahead
       .greaterThan(boundsRadius.negate())
       .and(aside.lessThan(boundsRadius.add(farthest.mul(spreadOfLight))));
+    const ray = { origin: position, direction };
     const visible = float(1).toVar();
     If(mayReachBounds, () => {
       Loop({ type: "int", start: 0, end: count }, ({ i }) => {
         const capsule = { start: startNodes.element(i), end: endNodes.element(i) };
-        const { clearance, distance } = nearestToRay(capsule, position, direction);
-        const spread = distance.mul(spreadOfLight);
-        const umbraEdge = spread.add(penumbra.minWidth).negate();
-        visible.assign(visible.min(smoothstep(umbraEdge, spread, clearance)));
+        visible.assign(visible.min(visibilityPastCapsule(capsule, ray, slope)));
       });
     });
     return visible;

@@ -172,6 +172,42 @@ for (const backend of ["webgpu", "webgl"]) {
   );
 }
 
+test(
+  "start and end of a capsule can change places without changing its shadow",
+  inBrowser,
+  async (t) => {
+    const page = await openFixture(t, "webgl");
+    const penumbra = { minWidth: 0.02, angularDiameterOfLight: 0.3 };
+    const upright: Capsule = { ...post, start: { x: 0, y: 1, z: 0 }, end: { x: 0, y: 3, z: 0 } };
+    const leaning: Capsule = { ...upright, end: { x: 0.01, y: 3, z: 0 }, endRadius: 0.4 };
+    for (const capsule of [upright, leaning]) {
+      const turned: Capsule = {
+        start: capsule.end,
+        startRadius: capsule.endRadius,
+        end: capsule.start,
+        endRadius: capsule.startRadius,
+      };
+      const [one, other] = [
+        await visibilityOnFloor(page, {
+          capsules: [capsule],
+          directionToLight: straightUp,
+          penumbra,
+        }),
+        await visibilityOnFloor(page, {
+          capsules: [turned],
+          directionToLight: straightUp,
+          penumbra,
+        }),
+      ];
+      assert.ok(one.some((value) => value > 0 && value < 1));
+      one.forEach((value, pixel) => {
+        const about = JSON.stringify({ capsule, place: floorAt(pixel) });
+        assert.ok(Math.abs(value - (other[pixel] ?? Number.NaN)) < 0.01, about);
+      });
+    }
+  },
+);
+
 test("without capsules everything is lit", inBrowser, async (t) => {
   const page = await openFixture(t, "webgl");
   const floor = { capsules: [], directionToLight: straightUp, penumbra: sharp };
