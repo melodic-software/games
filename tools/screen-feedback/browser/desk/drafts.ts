@@ -117,7 +117,7 @@ export function openDrafts({ session, kept, isLost, explain, changed }: Given): 
       }
       const item = withWords(draft.item, words);
       set({ ...draft, item });
-      if (words.trim() !== "" || kept(item.id)) {
+      if (words.trim() !== "" || unsaved.has(item.id) || kept(item.id)) {
         keep(item);
       }
     },
