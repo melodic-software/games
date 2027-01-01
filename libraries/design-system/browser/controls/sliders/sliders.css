@@ -55,7 +55,7 @@
   left: calc(var(--at) * 100%);
   top: calc(50% - 0.6875 * var(--u));
   width: calc(0.9375 * var(--u));
-  height: calc(1.25 * var(--u));
+  height: calc(1.375 * var(--u));
   translate: -50% 0;
   border-radius: calc(0.1875 * var(--u));
   cursor: grab;
