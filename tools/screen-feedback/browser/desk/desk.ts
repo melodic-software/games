@@ -223,21 +223,21 @@ export function openDesk({
     }
     const { isOver } = followWriting();
     panel.show(now, isMarkingBeside(now));
-    panel.holdOpen(isWritingInPanel() && !isJoining(now));
+    panel.holdOpen(isWritingInPanel());
     panel.node.toggleAttribute("data-aside", drafts.waitsFor() === "area");
     editor.show(now);
     if (isOver && wayBack.isLost()) {
       wayBack.go();
     }
-    followOpened(now);
+    followOpened();
   }
-  function followOpened(now: View): void {
+  function followOpened(): void {
     const next = JSON.stringify([written?.item.id, drafts.timesBegun()]);
     if (opened === next) {
       return;
     }
     opened = next;
-    if (isWritingInPanel() && !isJoining(now)) {
+    if (isWritingInPanel()) {
       panel.unfold();
     }
     const { arrow, box } = written?.where ?? {};
@@ -259,12 +259,9 @@ export function openDesk({
       one.toggleAttribute("data-see-through", isOver);
     }
   }
-  const isJoining = ({ tool }: View): boolean => tool !== undefined && drafts.waitsFor() === "mark";
   const isWritingInPanel = (): boolean => written !== undefined && editor.isInPanel();
   const isMarkingBeside = (now: View): boolean =>
-    now.tool !== undefined &&
-    now.settings.now.whileMarking === "aside" &&
-    (isJoining(now) || !isWritingInPanel());
+    now.tool !== undefined && now.settings.now.whileMarking === "aside" && !isWritingInPanel();
   function followChoice({ tool }: View): void {
     if (choosing?.isOn && tool === undefined) {
       stopChoosing();

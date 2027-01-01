@@ -106,6 +106,25 @@ suite("marks", { concurrency: 4 }, () => {
     });
   }
 
+  test("the mark of the open comment is thicker than the others", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person } = await stageWith(cleanUp, cards);
+    await comment(page, person, "#north");
+    await comment(page, person, "#south");
+    const widths = (): Promise<string> =>
+      person.look((root) =>
+        [...root.querySelectorAll(".mark .ink")]
+          .map((one) => getComputedStyle(one).strokeWidth)
+          .join(", "),
+      );
+    const [plain, open] = ["2.5px, 2.5px", "2.5px, 4px"];
+    assert.equal(await valueAtLast(widths, plain), plain);
+    await person.press("2");
+    assert.equal(await valueAtLast(widths, open), open);
+    await person.press("Close");
+    assert.equal(await valueAtLast(widths, plain), plain);
+  });
+
   test("the mark of a withdrawn comment is quiet", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person, ask } = await stageWith(cleanUp, cards);
