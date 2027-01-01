@@ -60,6 +60,8 @@ test("When sending failed, the words and pictures were gone.", inBrowser, async 
 
   await field.press("Enter");
   await page.getByText("The line is broken.").waitFor();
+  await page.evaluate("box.putPictures([...box.pictures])");
+  assert.ok(await page.getByText("The line is broken.").isVisible());
   assert.equal(await field.inputValue(), "Half a table");
   assert.equal(await pictures.count(), 1);
   await keyOf(page).click();
@@ -167,7 +169,7 @@ test("A paste that stays inside a closed root was not heard.", inBrowser, async 
   const page = await openNote(t);
   await pasteInside(page, "a.png", "image/png");
   await page.waitForFunction("box.pictures.length > 0");
-  assert.deepEqual((await seenOf(page)).taken, ["image/webp"]);
+  assert.deepEqual((await seenOf(page)).taken, ["image/png"], "a file stays as it is");
 });
 
 test("A page with a strict policy refused the small picture.", inBrowser, async (t) => {
@@ -182,7 +184,26 @@ test("A page with a strict policy refused the small picture.", inBrowser, async 
   assert.deepEqual(await middle.jsonValue(), [0, 0, 0, 255]);
 });
 
-test("a box takes other kinds of file only where it is told to", inBrowser, async (t) => {
+test(
+  "The small picture beside a name showed a part of it, without an edge.",
+  inBrowser,
+  async (t) => {
+    const page = await openNote(t);
+    await pasteInside(page, "a.png", "image/png");
+    await page.waitForFunction("box.node.querySelector('.writing-drop canvas')?.width === 240");
+    const [ofPicture, ofBox, edge] = await page.evaluate(() => {
+      const { node }: WritingBox = Reflect.get(globalThis, "box");
+      const small = node.querySelector(".writing-drop canvas") as HTMLCanvasElement;
+      const { width, height } = small.getBoundingClientRect();
+      const { outlineStyle } = getComputedStyle(small);
+      return [small.width / small.height, width / height, outlineStyle] as const;
+    });
+    assert.ok(Math.abs(ofPicture - ofBox) < 0.1, `${ofPicture}, and ${ofBox} as shown`);
+    assert.equal(edge, "solid");
+  },
+);
+
+test("a box for files takes every kind, up to its size", inBrowser, async (t) => {
   const page = await openNote(t);
   await pasteInside(page, "plan.pdf", "application/pdf");
   await page.waitForFunction("box.pictures.length > 0");
@@ -191,11 +212,42 @@ test("a box takes other kinds of file only where it is told to", inBrowser, asyn
     keys: ["Leave out plan.pdf"],
     told: "",
   });
-  await pasteInside(page, "long.pdf", "application/pdf", 1001);
-  await page.waitForFunction("box.node.textContent.includes('long.pdf is too large')");
-  await pasteInside(page, "notes.txt", "text/plain");
-  await page.waitForFunction("box.node.textContent.includes('notes.txt cannot go with it')");
-  assert.deepEqual((await seenOf(page)).taken, ["application/pdf"]);
+  await pasteInside(page, "long.pdf", "application/pdf", 1024 * 1024 + 1);
+  await page.waitForFunction("box.node.textContent.includes('long.pdf')");
+  await pasteInside(page, "notes", "");
+  await page.waitForFunction("box.pictures.length > 1");
+  assert.deepEqual((await seenOf(page)).taken, ["application/pdf", ""]);
+});
+
+test("a page that shows pictures large gives each one two keys", inBrowser, async (t) => {
+  const page = await openBox(t);
+  await page.evaluate(async () => {
+    const { openScreen } = await import(`${location.origin}/@id/@melodic-software/design-system`);
+    const { openWritingBox }: typeof import("./index.ts") = await import(
+      `${location.origin}/index.ts`
+    );
+    const screen = openScreen({ name: "large-pictures" });
+    const box = openWritingBox({
+      screen,
+      name: "Your note",
+      letters: 40,
+      pictures: { most: 2, mostBytes: 300_000 },
+      openPicture(pictures, at) {
+        document.title = pictures.map(({ type }) => type).join() + at;
+      },
+    });
+    const files = ["a.txt", "b.csv"].map(
+      (name) => new File(["a"], name, { type: name === "a.txt" ? "text/plain" : "text/csv" }),
+    );
+    box.put({ words: "", pictures: files });
+    screen.add(box.node);
+    await screen.ready;
+  });
+  await page.getByRole("button", { name: "Open b.csv" }).click();
+  assert.equal(await page.title(), "text/plain,text/csv1");
+  await page.getByRole("button", { name: "Leave out a.txt" }).click();
+  assert.equal(await page.getByRole("button", { name: "Open a.txt" }).count(), 0);
+  assert.equal(await page.getByRole("button", { name: "Open b.csv" }).count(), 1);
 });
 
 test("The paper clip had a row of its own with nothing in it.", inBrowser, async (t) => {

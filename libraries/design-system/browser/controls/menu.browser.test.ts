@@ -3,6 +3,48 @@ import test from "node:test";
 
 import { inBrowser, openExample } from "#open-example.ts";
 
+const window = { width: 1366, height: 768 };
+for (const { width, height } of [window, { width: 320, height: 568 }]) {
+  const title = `At ${width} x ${height} the explanation of a row stands beside the menu, over no row.`;
+  test(title, inBrowser, async (t) => {
+    const page = await openExample(t, { width, height });
+    await page.evaluate(async () => {
+      const { cap, make, openMenu, openScreen }: typeof import("../index.ts") = Reflect.get(
+        globalThis,
+        "parts",
+      );
+      const screen = openScreen({ name: "test" });
+      await screen.ready;
+      const rows = ["Number", "Newest first", "Order of the agent"].map((words) => ({
+        words,
+        help: `${words}: in this order the comments stand below each other`,
+        choose: () => undefined,
+      }));
+      const key = cap({ words: "Sort" }, () => openMenu(key, "Sort", rows));
+      const middle = "position: absolute; left: 50%; top: 50%; translate: -50% -50%";
+      screen.add(make("div", { style: middle }, key));
+    });
+    await page.getByRole("button", { name: "Sort" }).click();
+    const [menu, tip] = [page.getByRole("menu"), page.locator('[data-screen="test"] .tip')];
+    for (const name of ["Newest first", "Order of the agent"]) {
+      await menu.getByRole("menuitem", { name, exact: true }).hover();
+      await tip.getByText(`${name}:`).waitFor();
+      const [list, card] = [await menu.boundingBox(), await tip.boundingBox()];
+      assert.ok(list && card);
+      const isApart =
+        card.x >= list.x + list.width ||
+        card.x + card.width <= list.x ||
+        card.y >= list.y + list.height ||
+        card.y + card.height <= list.y;
+      assert.ok(isApart, JSON.stringify({ list, card }));
+      assert.ok(card.x >= 0 && card.y >= 0);
+      assert.ok(card.x + card.width <= width && card.y + card.height <= height);
+    }
+    await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "detached" });
+  });
+}
+
 test("A long menu began above the window, and was wider than a phone.", inBrowser, async (t) => {
   const page = await openExample(t);
   for (const [width, height] of [

@@ -3,8 +3,9 @@ interface Seen {
   readonly words: string;
   readonly key: string;
   readonly description: string;
+  readonly unwrittenKey?: string;
 }
-type Lines = Omit<Seen, "words">;
+type Lines = Omit<Seen, "words" | "unwrittenKey">;
 interface Given {
   readonly attribute: "aria-label" | "aria-description";
   readonly words: string;
@@ -12,13 +13,18 @@ interface Given {
 
 const withExplanation = ":is([title], [aria-description]):not(iframe)";
 const valueHolders = "select, textarea";
+const controls = "a[href], button, input, select, summary, textarea, [role]";
 const becameOf = new WeakMap<Element, Given | "nothing">();
 
 const plain = (words: string): string => words.replaceAll(/\s+/g, " ").trim();
 
 export function linesOf(seen: Seen): Lines | undefined {
   const [name, words, description] = [seen.name, seen.words, seen.description].map(plain);
-  const first = name && name !== words ? { name, key: plain(seen.key) } : { name: "", key: "" };
+  const unwritten = plain(seen.unwrittenKey ?? "");
+  const first =
+    name && (name !== words || unwritten)
+      ? { name, key: plain(seen.key) || unwritten }
+      : { name: "", key: "" };
   const second = description && ![name, words].includes(description) ? description : "";
   return first.name || second ? { ...first, description: second } : undefined;
 }
@@ -64,15 +70,30 @@ export function readLines(control: HTMLElement): Lines | undefined {
     words: join(false),
     key: join(true),
     description: control.ariaDescription ?? "",
+    unwrittenKey: control.getAttribute("aria-keyshortcuts") ?? "",
   });
 }
 
-export function controlAt(target: EventTarget | null | undefined): HTMLElement | undefined {
+function controlAt(target: EventTarget | null | undefined): HTMLElement | undefined {
   let node = target instanceof Element ? target : null;
   while (node && !becameOf.has(node) && !node.matches(withExplanation)) {
     node = node.parentElement;
   }
   return node instanceof HTMLElement ? node : undefined;
+}
+
+/** A region says how the keyboard moves it. A mouse is over it wherever it is over nothing else. */
+export function controlUnder(target: EventTarget | null | undefined): HTMLElement | undefined {
+  const control = controlAt(target);
+  return control?.getAttribute("role") === "region" ? undefined : control;
+}
+export function controlWithFocus(target: EventTarget | null): HTMLElement | undefined {
+  const control = controlAt(target);
+  if (control === target) {
+    return control;
+  }
+  const isControl = target instanceof Element && target.matches(controls);
+  return isControl ? controlUnder(target) : undefined;
 }
 
 function withdrawLastTitle(control: HTMLElement): void {

@@ -97,23 +97,15 @@ export function keepKeysIn(root: ShadowRoot, hearsInTurn: boolean): () => void {
   };
 }
 
-interface Hearing extends Pick<Listener, "root" | "hearsInTurn"> {
-  readonly actions: readonly KeyAction[];
-}
-
-/** Takes these keys before the page or the game under it hears them, and leaves all others alone. */
-export function listenForKeys({ root, hearsInTurn, actions }: Hearing): () => void {
-  const over = new AbortController();
-  const { signal } = over;
+function heardBy(actions: readonly KeyAction[]) {
   let held: { readonly key: string; readonly letGo: () => void } | undefined;
   const release = (): void => {
     held?.letGo();
     held = undefined;
   };
-  const listener: Listener = {
-    root,
-    hearsInTurn,
-    takes(event) {
+  return {
+    release,
+    takes(event: KeyboardEvent): boolean {
       const [target] = event.composedPath();
       const action = actionFor(event, holderOf(target), actions);
       if (!action || event.altKey) {
@@ -130,26 +122,42 @@ export function listenForKeys({ root, hearsInTurn, actions }: Hearing): () => vo
       }
       return true;
     },
+    letGo({ key }: KeyboardEvent): void {
+      if (held?.key === key.toLowerCase()) {
+        release();
+      }
+    },
   };
+}
+
+interface Hearing extends Pick<Listener, "root" | "hearsInTurn"> {
+  readonly actions: readonly KeyAction[];
+}
+
+/** Takes these keys before the page or the game under it hears them, and leaves all others alone. */
+export function listenForKeys({ root, hearsInTurn, actions }: Hearing): () => void {
+  const over = new AbortController();
+  const { signal } = over;
+  const { takes, letGo, release } = heardBy(actions);
+  const listener: Listener = { root, hearsInTurn, takes };
   if (hearsInTurn) {
     addEventListener("keydown", (event) => offer(event, [listener]), { capture: true, signal });
   } else {
     startHearing();
   }
   listeners.add(listener);
-  addEventListener(
-    "keyup",
-    ({ key }) => {
-      if (held?.key === key.toLowerCase()) {
-        release();
-      }
-    },
-    { capture: true, signal },
-  );
+  addEventListener("keyup", letGo, { capture: true, signal });
   addEventListener("blur", release, { signal });
   return () => {
     release();
     listeners.delete(listener);
     over.abort();
   };
+}
+
+export function listenWithin(node: HTMLElement, actions: readonly KeyAction[]): void {
+  const { takes, letGo, release } = heardBy(actions);
+  node.addEventListener("keydown", takes);
+  node.addEventListener("keyup", letGo);
+  node.addEventListener("focusout", release);
 }

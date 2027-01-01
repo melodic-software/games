@@ -72,7 +72,7 @@ export async function onScreen(folder: string, { webGpu = false }: Abilities = {
       browser = chromium.launch({
         channel: "chromium",
         executablePath: newestChromium ?? "",
-        args: webGpu ? [drawInSoftware, offerWebGpu] : [drawInSoftware],
+        args: webGpu ? [...drawInSoftware, offerWebGpu] : drawInSoftware,
       });
       untilTheEnd.defer(async () => (await browser)?.close());
     }

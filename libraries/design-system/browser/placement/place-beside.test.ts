@@ -7,6 +7,23 @@ const window = { left: 0, top: 0, right: 1000, bottom: 600 };
 type Stretch = readonly [from: number, to: number];
 const isApart = (one: Stretch, other: Stretch): boolean => one[1] <= other[0] || other[1] <= one[0];
 
+test("a card stands below or above what is around a thing when there is no room at its sides", () => {
+  const narrow = { left: 0, top: 0, right: 390, bottom: 800 };
+  const thing = { left: 200, right: 250, top: 110, bottom: 150 };
+  const note = { left: 100, right: 340, top: 160, bottom: 230 };
+  const card = { width: 294, height: 150 };
+  const below = besidePlace(card, { things: [thing, note], room: narrow, gap: 8 });
+  assert.deepEqual([below.hidden, below.top], [0, 238]);
+  const upsideDown = [thing, note].map(({ top, bottom, ...sides }) => ({
+    ...sides,
+    top: 800 - bottom,
+    bottom: 800 - top,
+  }));
+  const [first = thing, ...others] = upsideDown;
+  const above = besidePlace(card, { things: [first, ...others], room: narrow, gap: 8 });
+  assert.deepEqual([above.hidden, above.top], [0, 800 - 238 - card.height]);
+});
+
 test("The card of a coat covered the coat, the person beside it and the keys below.", () => {
   const card = { width: 300, height: 500 };
   const coat = { left: 380, right: 480, top: 250, bottom: 420 };
@@ -37,10 +54,38 @@ test("a free place beside a thing comes before a nearer one below it", () => {
   assert.ok(isApart([left, left + card.width], [wide.left, wide.right]));
 });
 
+test("where windows have no room beside each other, each keeps an end to take it by", () => {
+  const small = { left: 0, top: 0, right: 640, bottom: 400 };
+  const card = { width: 322, height: 290 };
+  const mark = { left: 60, right: 180, top: 200, bottom: 240 };
+  const files = { left: 12, right: 236, top: 229, bottom: 388 };
+  const panel = { left: 236, right: 628, top: 146, bottom: 388 };
+  const grips = [
+    { left: 57, right: 156, top: 241, bottom: 265 },
+    { left: 250, right: 480, top: 158, bottom: 182 },
+  ];
+  const things = [mark, files, panel] as const;
+  const freeEnds = ({ left }: { left: number }): number[] =>
+    grips.map((grip) => Math.max(left - grip.left, grip.right - left - card.width));
+  const without = besidePlace(card, { things, room: small, gap: 8 });
+  assert.ok(Math.min(...freeEnds(without)) < 44, "what hides least hides a whole grip");
+  const placed = besidePlace(card, { things, room: small, gap: 8, grips });
+  assert.ok(Math.min(...freeEnds(placed)) >= 44, String(freeEnds(placed)));
+});
+
 test("a card says so when it cannot help hiding a thing", () => {
   const filled = { left: 0, right: 1000, top: 0, bottom: 600 };
   const card = { width: 400, height: 600 };
   const { left, hidden } = besidePlace(card, { things: [filled], room: window, gap: 16 });
   assert.ok(left >= 16 && left + card.width <= 984);
   assert.ok(hidden > 0.35);
+});
+
+test("in a narrow window a card stands below its key, not at the far top that is free too", () => {
+  const phone = { left: 0, top: 0, right: 360, bottom: 740 };
+  const card = { width: 296, height: 122 };
+  const key = { left: 34, right: 167, top: 368, bottom: 442 };
+  const bar = { left: 0, right: 360, top: 692, bottom: 740 };
+  const { top } = besidePlace(card, { things: [key, bar], room: phone, gap: 8 });
+  assert.equal(top, key.bottom + 8);
 });

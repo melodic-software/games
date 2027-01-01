@@ -4,7 +4,10 @@ import { placeBesideKey } from "../placement/place-beside.ts";
 
 export interface MenuRow {
   readonly words: string;
+  /** What the row does, for its tooltip. */
+  readonly help?: string;
   readonly note?: string;
+  readonly isOn?: boolean;
   readonly choose: () => void;
 }
 
@@ -20,11 +23,16 @@ function whereUnpressed(key: HTMLElement): readonly number[] {
  * A short list that opens beside the key that was pressed, and goes away by itself. The same key
  * pressed again closes it.
  */
-export function openMenu(beside: HTMLElement, name: string, rows: readonly MenuRow[]): void {
+export function openMenu(
+  beside: HTMLElement,
+  name: string,
+  rows: readonly MenuRow[],
+  note?: string,
+): () => void {
   const closeAgain = closings.get(beside);
   if (closeAgain) {
     closeAgain();
-    return;
+    return closeAgain;
   }
   const listening = new AbortController();
   const close = (): void => {
@@ -43,16 +51,19 @@ export function openMenu(beside: HTMLElement, name: string, rows: readonly MenuR
       close();
     }
   };
-  const keys = rows.map(({ words, note, choose }) =>
-    make(
+  const keys = rows.map(({ words, help, note, isOn, choose }) => {
+    const key = make(
       "button",
       {
         type: "button",
         class: "menu-row",
-        role: "menuitem",
+        title: help,
+        role: isOn === undefined ? "menuitem" : "menuitemcheckbox",
         onclick: ({ detail }: MouseEvent) => {
           const isFromKeyboard = detail === 0;
-          if (isFromKeyboard) {
+          if (isOn !== undefined) {
+            key.ariaChecked = String(key.ariaChecked !== "true");
+          } else if (isFromKeyboard) {
             goBack();
           } else {
             close();
@@ -62,9 +73,23 @@ export function openMenu(beside: HTMLElement, name: string, rows: readonly MenuR
       },
       words,
       note ? make("small", { class: "menu-note" }, note) : undefined,
-    ),
+    );
+    if (isOn !== undefined) {
+      key.ariaChecked = String(isOn);
+    }
+    return key;
+  });
+  const node = make(
+    "div",
+    {
+      class: "menu sheet",
+      role: "menu",
+      "aria-label": name,
+      ...(note && { "aria-describedby": "menu-about" }),
+    },
+    ...keys,
+    note ? make("small", { class: "menu-note", id: "menu-about" }, note) : undefined,
   );
-  const node = make("div", { class: "menu sheet", role: "menu", "aria-label": name }, ...keys);
   node.addEventListener("keydown", (event) => {
     event.stopPropagation();
     const row = keys.indexOf(focusedIn(node) as HTMLButtonElement);
@@ -96,9 +121,11 @@ export function openMenu(beside: HTMLElement, name: string, rows: readonly MenuR
   const { signal } = listening;
   for (const scrollsIn of [root, window]) {
     scrollsIn.addEventListener("scroll", closeIfKeyMoved, { capture: true, passive: true, signal });
+    scrollsIn.addEventListener("pointerdown", leave, { capture: true, signal });
   }
   addEventListener("resize", closeIfKeyMoved, { signal });
-  addEventListener("pointerdown", leave, { capture: true, signal });
+  addEventListener("blur", close, { signal });
   beside.setAttribute("aria-expanded", "true");
   keys[0]?.focus();
+  return close;
 }

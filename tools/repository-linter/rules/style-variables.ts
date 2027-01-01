@@ -26,7 +26,7 @@ export function readStyles({ root, files, settings }: HeldFiles): {
     known: {
       shared: sources.filter(({ module }) => module === designSystem),
       colors: files.includes(colorFile) ? Object.keys(readJson(root, colorFile)) : [],
-      builtAtRunTime: [],
+      builtAtRunTime: ["go-line", "on-count", "on-ink"],
     },
   };
 }
