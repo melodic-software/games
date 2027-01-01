@@ -634,6 +634,9 @@
   .number {
     border: 1px solid CanvasText;
   }
+  .handle::before {
+    outline: 2px solid CanvasText;
+  }
   .has-news::before {
     forced-color-adjust: none;
     background: Highlight;

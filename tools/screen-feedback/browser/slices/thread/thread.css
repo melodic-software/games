@@ -88,6 +88,12 @@
 .thread[aria-current="true"] {
   background: var(--slot);
 }
+@media (forced-colors: active) {
+  .thread[aria-current="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
 .excerpt {
   display: -webkit-box;
   overflow: hidden;
