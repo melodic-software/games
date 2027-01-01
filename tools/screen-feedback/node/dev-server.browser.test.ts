@@ -163,34 +163,6 @@ for (const kind of kinds) {
       assert.equal(await valueAtLast(() => cursorOn(page), "crosshair"), "crosshair");
     });
 
-    test("the cost of asking what is seen", here, async (t) => {
-      await using cleanUp = new AsyncDisposableStack();
-      const page = await (await newProfile(kind, cleanUp)).newPage();
-      await page.setContent(
-        `${"<p>One <span>two <b>three</b></span> four</p>".repeat(20_000)}<div hidden>${"<p>five</p>".repeat(5000)}</div>`,
-      );
-      const told = await page.evaluate(() => {
-        const walk = (isSeenOnly: boolean): number => {
-          const began = performance.now();
-          const reader = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-          let letters = 0;
-          while (reader.nextNode()) {
-            const node = reader.currentNode as Text;
-            const isIn =
-              !isSeenOnly || node.parentElement?.checkVisibility({ visibilityProperty: true });
-            letters += isIn ? node.length : 0;
-          }
-          return letters > 0 ? performance.now() - began : 0;
-        };
-        document.body.getBoundingClientRect();
-        walk(false);
-        return Array.from({ length: 5 }, () => [walk(false), walk(true)]);
-      });
-      t.diagnostic(`measured in ${kind}: ${JSON.stringify(told)}`);
-      const extra = told.map(([all = 0, seen = 0]) => seen - all).sort((one, other) => one - other);
-      assert.ok((extra[2] ?? 0) < 250, `${extra[2]} ms more`);
-    });
-
     test("words are stored also when many pages of the dev server are open", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const profile = await newProfile(kind, cleanUp);

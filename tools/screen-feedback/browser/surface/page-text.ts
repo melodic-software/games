@@ -15,6 +15,10 @@ interface Piece extends TextHere {
   readonly end: number;
   readonly isAfterSpace: boolean;
 }
+interface Wanted {
+  readonly leavesOut: string;
+  readonly isSeenOnly: boolean;
+}
 export interface Part {
   readonly start: number;
   readonly end: number;
@@ -35,6 +39,12 @@ function* aroundUpTo(node: Node, other: Node): Generator<Element> {
 const areInOneLine = (one: Text, other: Text): boolean =>
   [...aroundUpTo(one, other), ...aroundUpTo(other, one)].every(isInline);
 
+function isSeen(holder: Element | null): boolean {
+  if (!holder || holder.checkVisibility({ visibilityProperty: true })) {
+    return true;
+  }
+  return getComputedStyle(holder).display === "contents" && isSeen(holder.parentElement);
+}
 function* textsIn(
   root: Node,
   hidden: string,
@@ -69,12 +79,18 @@ function* textsIn(
   }
 }
 
-function readPieces(hidden: string): { readonly page: string; readonly pieces: readonly Piece[] } {
+function readPieces({ leavesOut, isSeenOnly }: Wanted): {
+  readonly page: string;
+  readonly pieces: readonly Piece[];
+} {
   const pieces: Piece[] = [];
   let page = "";
   let before: Text | undefined;
   let lastLetter = " ";
-  for (const { node, holders, isAfterBreak } of textsIn(document.body, hidden)) {
+  for (const { node, holders, isAfterBreak } of textsIn(document.body, leavesOut)) {
+    if (isSeenOnly && !isSeen(node.parentElement)) {
+      continue;
+    }
     const isAfterSpace = lastLetter === " ";
     const text = withSingleSpaces(node.data, isAfterSpace);
     const isJoined = !isAfterSpace && before && !text.startsWith(" ");
@@ -110,8 +126,8 @@ function offsetIn({ node, start, isAfterSpace }: Piece, position: number): numbe
   return low;
 }
 
-export function readPage(hidden = masked) {
-  const { page, pieces } = readPieces(hidden);
+export function readPage({ leavesOut = masked, isSeenOnly = true }: Partial<Wanted> = {}) {
+  const { page, pieces } = readPieces({ leavesOut, isSeenOnly });
 
   function trimmed(start: number, end: number): Part | undefined {
     const text = page.slice(start, end);
