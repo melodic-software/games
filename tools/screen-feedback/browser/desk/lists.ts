@@ -69,6 +69,7 @@ export function openLists(windows: readonly PanelWindow[], { home, keepPlacement
     node,
     isOutside: (name: string): boolean =>
       all.some(({ window, own }) => window.name === name && own?.isInPanel() === false),
+    isChosen: (name: string): boolean => name === chosen,
     choose(name: string): void {
       chosen = name;
       showChosen();

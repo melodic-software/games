@@ -124,25 +124,33 @@ export function openPanel(
   );
   foldable.prepend(lists.node, zones.node);
 
-  function toggleList({ name: list, node: content }: PanelWindow): void {
+  const isCovered = (): boolean =>
+    (isHeldOpen && way === undefined) ||
+    windows.some(({ atFirst, node: content }) => atFirst === "closed" && !content.hidden);
+  const isShown = (list: string): boolean =>
+    !(dock.isFolded() || isCovered()) &&
+    (way === undefined ? lists.isChosen(list) : zones.zoneOf(list).isOpen());
+  function showList(list: string): void {
+    openWindow();
+    if (isHeldOpen && way === undefined) {
+      closeConversation();
+    }
+    dock.fold(false);
+    lists.choose(list);
+    const zone = zones.zoneOf(list);
+    if (!zone.isOpen()) {
+      zone.setFolded(false);
+      zone.keep({ isFolded: false });
+    }
+  }
+  function toggleList({ name: list }: PanelWindow): void {
     if (lists.isOutside(list)) {
       return;
     }
-    const zone = zones.zoneOf(list);
-    const isUnfolded = way === undefined || zone.isOpen();
-    if (!dock.isFolded() && isUnfolded && content.checkVisibility()) {
+    if (isShown(list)) {
       dock.fold(true);
     } else {
-      openWindow();
-      if (isHeldOpen && way === undefined) {
-        closeConversation();
-      }
-      dock.fold(false);
-      lists.choose(list);
-      if (!zone.isOpen()) {
-        zone.setFolded(false);
-        zone.keep({ isFolded: false });
-      }
+      showList(list);
     }
     if (!root.activeElement?.checkVisibility()) {
       node.focus();

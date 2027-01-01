@@ -205,6 +205,31 @@ for (const kind of kinds) {
       assert.equal(service.entries.length, 1);
     });
 
+    test("on a phone the sheet ends above the keyboard of the screen", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { open } = await openHosted(kind, cleanUp);
+      const { page, person } = await open("/page");
+      await page.setViewportSize(phone);
+      await person.press("Whole page");
+      const coverBy = (pixels: number): Promise<void> =>
+        page.evaluate((covered) => {
+          const height = { configurable: true, value: innerHeight - covered };
+          Object.defineProperty(visualViewport, "height", height);
+          visualViewport?.dispatchEvent(new Event("resize"));
+        }, pixels);
+      const ends = (): Promise<number[]> =>
+        person.look((root) => {
+          const { top = -1, bottom = -1 } =
+            root.querySelector(".desk")?.getBoundingClientRect() ?? {};
+          return [Math.min(0, Math.round(top)), Math.round(bottom)];
+        });
+      for (const covered of [0, 400, 0]) {
+        await coverBy(covered);
+        const wanted = [0, phone.height - covered];
+        assert.deepEqual(await valueAtLast(ends, wanted), wanted);
+      }
+    });
+
     test("a folded panel says how a comment stands, and sends what is left", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const { load, service, pace } = await openHosted(kind, cleanUp);

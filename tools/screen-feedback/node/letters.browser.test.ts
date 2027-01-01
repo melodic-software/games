@@ -3,7 +3,7 @@ import { suite, test } from "node:test";
 
 import { openLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
-import { inBrowser } from "./fixtures/stage.ts";
+import { comment, inBrowser } from "./fixtures/stage.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 const pressedTool = (person: Person): Promise<string | null | undefined> =>
@@ -11,7 +11,7 @@ const pressedTool = (person: Person): Promise<string | null | undefined> =>
 const isListSeen = (person: Person, list: string): Promise<boolean | undefined> =>
   list === "files"
     ? person.look((root) => root.querySelector(".all-files")?.checkVisibility())
-    : person.look((root) => root.querySelector(".comments")?.checkVisibility());
+    : person.look((root) => root.querySelector(".threads")?.checkVisibility());
 
 async function openInPanel(cleanUp: AsyncDisposableStack) {
   const loop = await openLoop(cleanUp);
@@ -54,6 +54,8 @@ suite("the letters of the tools and lists", () => {
   test("a list is shown, and the same letter folds the panel", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { loop, page, person } = await openInPanel(cleanUp);
+    await comment(page, person, "#save");
+    await person.goToKey("Point");
     const sees = async (list: string, wanted: boolean): Promise<void> =>
       assert.equal(await valueAtLast(() => isListSeen(person, list), wanted), wanted, list);
     await sees("comments", true);
