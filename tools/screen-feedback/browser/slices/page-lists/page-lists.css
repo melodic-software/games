@@ -1,3 +1,28 @@
+.foldable > .settings:has(> .page-lists) {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.settings > .page-lists,
+.page-lists + .told {
+  grid-area: 1 / 1;
+}
+.settings > .page-lists {
+  padding-bottom: calc(2 * var(--u));
+}
+.page-lists + .told {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  align-self: end;
+  margin: 0;
+  padding: var(--space-tight) var(--space-near);
+  outline: 1px solid transparent;
+  outline-offset: -1px;
+  border-radius: var(--round);
+  background: var(--glass);
+  color: var(--on-glass);
+  pointer-events: none;
+}
 .page-lists ul {
   display: grid;
   gap: var(--space-near);

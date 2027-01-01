@@ -21,10 +21,6 @@ export const pageLists: PanelSlice = ({ page, screen }) => {
   let drawn = "";
   let keys = new Map<string, HTMLButtonElement>();
 
-  function tell(words: string): void {
-    say(told, words);
-    told.scrollIntoView({ block: "nearest" });
-  }
   async function act(list: string, entry: Entry, action: ActionInList): Promise<void> {
     say(told, "");
     let refusal = "";
@@ -34,12 +30,12 @@ export const pageLists: PanelSlice = ({ page, screen }) => {
       refusal = error instanceof Error ? error.message : String(error);
     }
     show();
-    tell(refusal);
+    say(told, refusal);
   }
   function drawAction(list: string, entry: Entry, action: ActionInList): HTMLElement {
     const { title, refusedBecause } = action;
     const key = quietKey({ words: title, name: `${title}: ${entry.title}` }, () =>
-      refusedBecause === undefined ? void act(list, entry, action) : tell(refusedBecause),
+      refusedBecause === undefined ? void act(list, entry, action) : say(told, refusedBecause),
     );
     if (refusedBecause !== undefined) {
       key.ariaDisabled = "true";
