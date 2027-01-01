@@ -24,8 +24,7 @@ export interface BrowserForPerson {
   readonly name: string;
   /** With a temporary profile. */
   readonly open: (cleanUp: AsyncDisposableStack) => Promise<Browser>;
-  /** `parent` is a folder that the person chose for the profiles of all browsers. */
-  readonly persistentProfile: (parent?: string) => PersistentProfile;
+  readonly persistentProfile: () => PersistentProfile;
   /** How it reaches an address of this computer. */
   readonly addressOf: (address: string) => string;
 }

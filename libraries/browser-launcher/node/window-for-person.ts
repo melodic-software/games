@@ -50,9 +50,7 @@ export async function startWindowForPerson(
   const { browser, choice } = await openFirst(
     await browsersOfPerson(settings),
     (one, own) =>
-      isPersistent
-        ? openPersistentWindow(one.persistentProfile(settings.browserUserDataDir), own)
-        : one.open(own),
+      isPersistent ? openPersistentWindow(one.persistentProfile(), own) : one.open(own),
     cleanUp,
   );
   const { name, addressOf } = choice;
@@ -125,9 +123,8 @@ async function browsersOfPerson({
 
 /** Forgets one host with the names below it, or everything, in each browser that a person can choose. */
 export async function forgetSignIns(host?: string): Promise<void> {
-  const { browserUserDataDir: parent } = readSettingsForPerson();
   for (const browser of (await browsersForPersons()).values()) {
-    const profile = browser.persistentProfile(parent);
+    const profile = browser.persistentProfile();
     await (host === undefined ? forgetEverything(profile) : forgetSite(profile, host));
   }
 }

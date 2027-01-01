@@ -53,10 +53,10 @@ function stateFolder(): string {
 
 const reachScript = fileURLToPath(import.meta.resolve("../persistent-profile/reach-browser.ts"));
 
-/** `parent` counts where it is a full path of this system, and not one of Windows in WSL. */
-export function persistentProfile(parent = ""): PersistentProfile {
-  const usual = join(stateFolder(), "toolbox", "browser-user-data");
-  const folder = join(isAbsolute(parent) ? parent : usual, name);
+export function persistentProfile(
+  parent = join(stateFolder(), "toolbox", "browser-user-data"),
+): PersistentProfile {
+  const folder = join(parent, name);
   return {
     folder,
     reachBrowser(words) {

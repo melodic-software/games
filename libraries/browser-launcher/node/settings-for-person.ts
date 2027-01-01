@@ -1,5 +1,4 @@
 import { existsSync, readFileSync } from "node:fs";
-import { posix, win32 } from "node:path";
 
 import { settingsFileOfPerson } from "@melodic-software/command-runtime/settings.ts";
 
@@ -13,11 +12,6 @@ export interface SettingsForPerson {
    * Windows unless the person says otherwise, and elsewhere Chromium of this computer.
    */
   readonly browsersForPerson: readonly string[];
-  /**
-   * Holds one user data directory for each browser. In WSL it is a folder of Windows, such as
-   * "D:\\browsers", and Chromium of this computer stays where it is by default.
-   */
-  readonly browserUserDataDir?: string | undefined;
   /** False gives every window a temporary profile. */
   readonly keepSignIns: boolean;
 }
@@ -35,8 +29,6 @@ function read(path: string): unknown {
 const areNames = (value: unknown): value is readonly string[] =>
   Array.isArray(value) && value.length > 0 && value.every((name) => typeof name === "string");
 
-const isDriveOfWindows = (value: string): boolean => /^[a-z]:[\\/]/i.test(win32.normalize(value));
-
 const usual: SettingsForPerson = {
   browsersForPerson: [isOnWindows ? "windows-chrome" : "local-chromium"],
   keepSignIns: true,
@@ -47,7 +39,7 @@ export function readSettingsForPerson(): SettingsForPerson {
   const path = settingsFileOfPerson();
   const { settings } = (existsSync(path) ? read(path) : {}) as { settings?: object };
   const given: Partial<Record<keyof SettingsForPerson, unknown>> = { ...usual, ...settings };
-  const { browsersForPerson, browserUserDataDir, keepSignIns } = given;
+  const { browsersForPerson, keepSignIns } = given;
   if (!areNames(browsersForPerson)) {
     throw wrongRequest(
       `"browsersForPerson" in ${path} has to list browsers, such as ${JSON.stringify(usual.browsersForPerson)}.`,
@@ -56,15 +48,5 @@ export function readSettingsForPerson(): SettingsForPerson {
   if (typeof keepSignIns !== "boolean") {
     throw wrongRequest(`"keepSignIns" in ${path} has to be true or false.`);
   }
-  const isFolder = isOnWindows ? isDriveOfWindows : posix.isAbsolute;
-  if (
-    browserUserDataDir !== undefined &&
-    !(typeof browserUserDataDir === "string" && isFolder(browserUserDataDir))
-  ) {
-    const example = isOnWindows ? "D:\\\\browsers" : "/home/me/browsers";
-    throw wrongRequest(
-      `"browserUserDataDir" in ${path} has to be a full path, such as "${example}".`,
-    );
-  }
-  return { browsersForPerson, browserUserDataDir, keepSignIns };
+  return { browsersForPerson, keepSignIns };
 }

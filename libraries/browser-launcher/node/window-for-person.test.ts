@@ -193,10 +193,7 @@ test("in WSL a person gets Chrome of Windows or a reason, and Chromium only when
   assert.match(message, /Chrome on Windows closed before it was ready\. It is broken/);
   assert.match(message, /setting browsersForPerson .*local-chromium, windows-chrome\./);
 
-  const asked = openInWslWithBrokenBrowsers({
-    browsersForPerson: ["local-chromium"],
-    browserUserDataDir: "D:\\browsers",
-  });
+  const asked = openInWslWithBrokenBrowsers({ browsersForPerson: ["local-chromium"] });
   assert.deepEqual(asked.started, ["linux"]);
   assert.match(asked.message, /Tried: Chromium on this computer\./);
 });
@@ -207,8 +204,6 @@ test("a wrong setting is refused before anything starts", { skip: noStandIn }, (
     [{ browsersForPerson: [] }, /has to list browsers/],
     [{ browsersForPerson: "windows-chrome" }, /has to list browsers/],
     [{ keepSignIns: "no" }, /true or false/],
-    [{ browserUserDataDir: "browsers" }, /full path, such as "D:/],
-    [{ browserUserDataDir: "/home/me/browsers" }, /full path, such as "D:/],
   ] as const) {
     const { message, exitCode, started } = openInWslWithBrokenBrowsers(settings);
     assert.match(message, reason);
