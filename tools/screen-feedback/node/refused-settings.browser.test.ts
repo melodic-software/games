@@ -99,7 +99,8 @@ test("a full disk asks for another try, in the panel and in the settings", inBro
   assert.equal(await valueAtLast(() => troubleIn(person), why), why);
   await person.press("Settings");
   await person.press("Reset all");
-  const inSettings = (): Promise<string> => troubleIn(person, ".settings-foot");
+  const inSettings = (): Promise<string> =>
+    troubleIn(person, ".settings:not([hidden]) .settings-foot");
   assert.equal(await valueAtLast(inSettings, why), why);
   assert.equal(await areMarksKept(), false);
 
