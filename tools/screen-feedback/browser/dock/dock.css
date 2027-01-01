@@ -202,7 +202,7 @@
     --writing-key: 40px;
   }
   .docked header .quiet,
-  .docked .send .cap {
+  .docked .editor footer .cap {
     min-height: 40px;
   }
   .docked .tools button,
