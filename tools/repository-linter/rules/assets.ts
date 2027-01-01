@@ -4,7 +4,7 @@ import { extname, join } from "node:path/posix";
 
 import records from "../asset-policy.json" with { type: "json" };
 import type { Report } from "../report.ts";
-import { isText, type Repository, readText } from "../repository.ts";
+import { isText, type Repository, readText, selectedFiles } from "../repository.ts";
 
 const shortestAnswer = 3;
 const provenanceFields = ["SPDX-FileCopyrightText", "madeWith", "madeFrom"] as const;
@@ -44,7 +44,7 @@ const isAsset = (root: string, path: string): boolean =>
   !path.endsWith(".license") && (records.assetFiles.includes(kindOf(path)) || !isText(root, path));
 
 export function checkAssets(repository: Repository, report: Report): void {
-  for (const path of repository.files) {
+  for (const path of selectedFiles(repository)) {
     if (isAsset(repository.root, path)) {
       checkRecord(repository, path, report);
       if (isText(repository.root, path) && !records.textAssets.includes(kindOf(path))) {

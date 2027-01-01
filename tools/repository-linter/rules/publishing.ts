@@ -3,7 +3,14 @@ import { join } from "node:path/posix";
 
 import forbidden from "../never-publish.json" with { type: "json" };
 import type { Report } from "../report.ts";
-import { filesIn, isBinary, matches, type Repository } from "../repository.ts";
+import {
+  filesIn,
+  isBinary,
+  matches,
+  type Repository,
+  selectedFiles,
+  selectedPieces,
+} from "../repository.ts";
 
 const person = String.raw`(?!runner\b|shared\b|Public\b)\w[\w.-]*`;
 /** In text, the shared rule finds these: https://github.com/melodic-software/standards/tree/main/components/lefthook/guardrails#the-home-folder-rule */
@@ -34,7 +41,7 @@ interface Forbidden {
 const neverPublish: readonly Forbidden[] = forbidden.forbidden;
 
 export function checkPublishing(repository: Repository, report: Report): void {
-  for (const path of repository.files) {
+  for (const path of selectedFiles(repository)) {
     const bytes = readFileSync(join(repository.root, path)).toString("latin1");
     const problems = [
       whatIsForbidden(path, bytes),
@@ -127,7 +134,7 @@ function whatIsHidden({ files }: Repository, path: string, content: string): Rea
 function checkOthersCode(repository: Repository, report: Report): void {
   const folders = repository.settings.vendorDirectories.map(RegExp.escape).join("|");
   const inside = new RegExp(`^(.*/(?:${folders}))/([^/]+)`);
-  for (const { folder } of repository.pieces) {
+  for (const { folder } of selectedPieces(repository)) {
     const files = filesIn(repository, folder);
     const licenses = files.filter((path) => /\/(licen[cs]e|copying)[^/]*$/i.test(path));
     const vendored = new Map(

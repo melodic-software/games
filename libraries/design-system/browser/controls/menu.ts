@@ -8,6 +8,8 @@ export interface MenuRow {
   readonly help?: string;
   readonly note?: string;
   readonly isOn?: boolean;
+  /** It can be reached and read, but not chosen. The note says why. */
+  readonly isOff?: boolean;
   readonly choose: () => void;
 }
 
@@ -51,7 +53,7 @@ export function openMenu(
       close();
     }
   };
-  const keys = rows.map(({ words, help, note, isOn, choose }) => {
+  const keys = rows.map(({ words, help, note, isOn, isOff = false, choose }) => {
     const key = make(
       "button",
       {
@@ -60,6 +62,9 @@ export function openMenu(
         title: help,
         role: isOn === undefined ? "menuitem" : "menuitemcheckbox",
         onclick: ({ detail }: MouseEvent) => {
+          if (isOff) {
+            return;
+          }
           const isFromKeyboard = detail === 0;
           if (isOn !== undefined) {
             key.ariaChecked = String(key.ariaChecked !== "true");
@@ -76,6 +81,9 @@ export function openMenu(
     );
     if (isOn !== undefined) {
       key.ariaChecked = String(isOn);
+    }
+    if (isOff) {
+      key.ariaDisabled = "true";
     }
     return key;
   });

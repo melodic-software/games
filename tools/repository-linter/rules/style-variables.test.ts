@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { house, listFiles } from "../repository.ts";
+import { Selection } from "../selection.ts";
 import { readSettings } from "../settings.ts";
 import { undeclaredVariables } from "../style-variables.ts";
 import { addTool, put, tryRules } from "../try-rules.ts";
@@ -34,6 +35,7 @@ test("without one color, every use of it is reported", () => {
   const { sources, known } = readStyles({
     root: house,
     files: listFiles(house),
+    selection: Selection.everything,
     settings: readSettings(house),
   });
   assert.deepEqual(undeclaredVariables(sources, known), []);

@@ -1,8 +1,15 @@
 import { basename } from "node:path/posix";
 
 import type { Report } from "../report.ts";
-import { type HeldFiles, lineOf, matches, readText, wordsOf } from "../repository.ts";
-import { isBelowParentFolder, isVendored, optionsOf } from "../settings.ts";
+import {
+  type HeldFiles,
+  lineOf,
+  matches,
+  readText,
+  selectedFiles,
+  wordsOf,
+} from "../repository.ts";
+import { isBelowParentFolder, isVendored, optionsOf, parentFoldersOf } from "../settings.ts";
 import { nameOf, nodesIn } from "../syntax-tree.ts";
 
 const givesName =
@@ -17,23 +24,28 @@ export function checkNaming(held: HeldFiles, report: Report): void {
   if (!options) {
     return;
   }
-  const files = held.files.filter(
+  const files = selectedFiles(held).filter(
     (path) => isBelowParentFolder(held.settings, path) && !isVendored(held.settings, path),
   );
-  checkNamesOfFiles(files, options.forbiddenWords, report);
+  const parents = parentFoldersOf(held.settings);
+  const leadsToModules = (path: string): boolean =>
+    parents.some((parent) => `${parent}/`.startsWith(`${path}/`));
+  const paths = files.flatMap(withFoldersAbove).filter((path) => !leadsToModules(path));
+  checkNamesOfFiles(new Set(paths), options.forbiddenWords, report);
   checkNamesInCode({ root: held.root, files }, options.forbiddenSuffixes, report);
 }
 
+function withFoldersAbove(path: string): string[] {
+  const names = path.split("/");
+  return names.map((_name, index) => names.slice(0, index + 1).join("/"));
+}
+
 function checkNamesOfFiles(
-  files: readonly string[],
+  paths: ReadonlySet<string>,
   forbiddenWords: readonly string[],
   report: Report,
 ): void {
-  const paths = files.flatMap((path) => {
-    const names = path.split("/");
-    return names.map((_name, index) => names.slice(0, index + 1).join("/"));
-  });
-  for (const path of new Set(paths)) {
+  for (const path of paths) {
     const word = wordIn(basename(path), forbiddenWords);
     if (word) {
       report.refuse(
