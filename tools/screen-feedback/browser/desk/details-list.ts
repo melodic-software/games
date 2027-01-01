@@ -27,7 +27,7 @@ export function detailsList(drafts: Drafts, send: () => Promise<void>) {
   const changes = new Map<DetailName, HTMLElement>();
   let isOpen = false;
   let shown = "";
-  const node = asControl("details", make("div", { class: "details" }));
+  const node = asControl("details", make("div", { class: "details", tabindex: -1 }));
   const about = { words: word("details.title"), name: word("details.name") };
   const fold = quietKey({ ...about, icon: "down", class: "fold" }, () => {
     isOpen = !isOpen;

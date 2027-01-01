@@ -45,6 +45,7 @@ export interface Person {
   ): Promise<Result>;
 }
 const patienceMilliseconds = 10_000;
+const pauseMilliseconds = 20;
 
 function hostIn(node: Node_): Node_ | undefined {
   if (node.attributes?.includes("data-screen-feedback")) {
@@ -129,21 +130,25 @@ function toolIn(root: ShadowRoot): Tool {
     },
   };
 }
-function untilSo(root: ShadowRoot, isSo: () => boolean): Promise<void> {
+function untilSo(root: ShadowRoot, isSo: () => boolean): Promise<boolean> {
   return new Promise((resolve) => {
-    if (isSo()) {
-      resolve();
+    const isThere = (): boolean => root.host.isConnected;
+    if (!isThere() || isSo()) {
+      resolve(isThere());
       return;
     }
     const listening = new AbortController();
     const look = (): void => {
-      if (isSo()) {
+      if (!isThere() || isSo()) {
         changes.disconnect();
+        removals.disconnect();
         listening.abort();
-        resolve();
+        resolve(isThere());
       }
     };
     const changes = new MutationObserver(look);
+    const removals = new MutationObserver(() => isThere() || look());
+    removals.observe(document, { subtree: true, childList: true });
     root.addEventListener("focusin", look, { signal: listening.signal });
     changes.observe(root, {
       subtree: true,
@@ -154,6 +159,7 @@ function untilSo(root: ShadowRoot, isSo: () => boolean): Promise<void> {
   });
 }
 
+class NoTool extends Error {}
 type LookIntoRoot = (source: string, given?: unknown) => Promise<unknown>;
 
 async function lookByDriver(page: Page, looksAt: Page | Frame): Promise<LookIntoRoot> {
@@ -162,7 +168,7 @@ async function lookByDriver(page: Page, looksAt: Page | Frame): Promise<LookInto
     const { root } = await driver.send("DOM.getDocument", { depth: -1, pierce: true });
     const [shadow] = hostIn(root as Node_)?.shadowRoots ?? [];
     if (!shadow) {
-      throw new Error("The tool is not on the page.");
+      throw new NoTool("The tool is not on the page.");
     }
     const { object } = await driver.send("DOM.resolveNode", {
       backendNodeId: shadow.backendNodeId,
@@ -221,14 +227,26 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
     isSo: (tool: Tool, given: Given) => boolean,
     given: Given,
   ): Promise<void> {
-    const settled = call(
-      `function (given) {
-        const tool = (${toolIn.toString()})(this);
-        return (${untilSo.toString()})(this, () => (${isSo.toString()})(tool, given));
-      }`,
-      given,
-    );
     const patience = new AbortController();
+    const look = `function (given) {
+      const tool = (${toolIn.toString()})(this);
+      return (${untilSo.toString()})(this, () => (${isSo.toString()})(tool, given));
+    }`;
+    async function isSoNow(): Promise<boolean> {
+      try {
+        return (await call(look, given)) === true;
+      } catch (error) {
+        if (error instanceof NoTool) {
+          return false;
+        }
+        throw error;
+      }
+    }
+    async function untilSettled(): Promise<void> {
+      while (!(patience.signal.aborted || (await isSoNow()))) {
+        await setTimeout(pauseMilliseconds);
+      }
+    }
     const isTooLate = setTimeout(patienceMilliseconds, undefined, patience).then(async () => {
       const [words, panel] = await ask(
         ({ root, words }) => [
@@ -240,7 +258,7 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
       throw new Error(`${wanted}. There is: ${words.join(" | ")}. Panel: ${JSON.stringify(panel)}`);
     });
     try {
-      await Promise.race([settled, isTooLate]);
+      await Promise.race([untilSettled(), isTooLate]);
     } finally {
       patience.abort();
     }

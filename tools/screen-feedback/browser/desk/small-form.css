@@ -8,6 +8,7 @@
   overflow: visible;
 }
 .docked[data-small][data-place] {
+  --sheet: auto;
   height: auto;
   max-height: calc(100% - 2 * var(--inset) - var(--room-for-hint));
 }
