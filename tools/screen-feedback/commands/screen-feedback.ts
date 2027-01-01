@@ -10,6 +10,7 @@ import { openSettings } from "../core/open-settings.ts";
 import { allowedBy, allowedPlaces, allRules, layers, readWritten } from "../core/settings.ts";
 import { answerSettings } from "../node/answer-settings.ts";
 import { callProcess, startProcess } from "../node/call-process.ts";
+import { callerFolder } from "../node/caller-folder.ts";
 import {
   findStore,
   knownStores,
@@ -134,8 +135,6 @@ function readArguments() {
 }
 type Options = ReturnType<typeof readArguments>["values"];
 
-const callerFolder = process.env.INIT_CWD ?? process.cwd();
-
 function urlOf(given: string): string {
   const file = resolve(callerFolder, given);
   if (existsSync(file)) {
@@ -181,7 +180,10 @@ function saidOf(given: Readonly<Record<string, unknown>>): Said {
   if (!known) {
     throw new WrongRequest(`Say how it stands with ${comment}: ${statuses.join(", ")}.`);
   }
-  const said = typeof written === "string" ? written.trim() : "";
+  if (written !== undefined && typeof written !== "string") {
+    throw new WrongRequest(`The text for ${comment} is one text in quotes.`);
+  }
+  const said = written?.trim() ?? "";
   if (known === "in-progress" || known === "done") {
     return { comment, status: known, ...(said && { text: said }) };
   }

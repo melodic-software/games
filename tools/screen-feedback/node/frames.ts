@@ -2,7 +2,7 @@ import type { Placed, Where } from "../core/contracts.ts";
 import type { FrameHere, FramesAround } from "../core/frames.ts";
 import type { Box } from "../core/shapes.ts";
 import { nameOfTool } from "../core/wire.ts";
-import type { Protocol } from "./protocol.ts";
+import type { Protocol, Thrown } from "./protocol.ts";
 
 export interface Part {
   readonly protocol: Protocol;
@@ -64,20 +64,26 @@ export async function scopeOf(part: Part, frame: string): Promise<FramesAround |
   }
   const { protocol, tools } = holder.part;
   const [tool] = [...tools].find(([, place]) => place === holder.frame) ?? [];
+  if (tool === undefined) {
+    throw new Error("The page around the frame has no tool yet.");
+  }
   const { object } = await protocol.send<{ object: { objectId: string } }>("DOM.resolveNode", {
     backendNodeId: (await ownerOf(holder.part, frame)).backendNodeId,
     executionContextId: tool,
   });
   const { objectId } = object;
-  const { result } = await protocol.send<{ result: { value: FrameHere } }>(
-    "Runtime.callFunctionOn",
-    {
-      objectId,
-      functionDeclaration: `function () { return ${nameOfTool}.describeFrame(this); }`,
-      returnByValue: true,
-    },
-  );
+  const { result, exceptionDetails } = await protocol.send<{
+    result: { value: FrameHere };
+    exceptionDetails?: Thrown;
+  }>("Runtime.callFunctionOn", {
+    objectId,
+    functionDeclaration: `function () { return ${nameOfTool}.describeFrame(this); }`,
+    returnByValue: true,
+  });
   await protocol.send("Runtime.releaseObject", { objectId });
+  if (exceptionDetails) {
+    throw new Error(`The frame cannot be described. ${exceptionDetails.text}`);
+  }
   return [result.value, ...((await scopeOf(holder.part, holder.frame)) ?? [])];
 }
 

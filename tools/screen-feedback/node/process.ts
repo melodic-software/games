@@ -127,9 +127,19 @@ interface PageFor {
   readonly isOpen: boolean;
   readonly canLookIn: boolean;
 }
+const mayQuotePage = ["batches", "comments", "comment", "unfinished"] as const;
+function withNoteAboutTexts(answer: Response["answer"]): Response["answer"] {
+  const isQuoting = mayQuotePage.some((name) =>
+    [answer[name]].flat().some((one) => typeof one === "object"),
+  );
+  const note = typeof answer.note === "string" ? answer.note : "";
+  return isQuoting && !note.includes(hints.texts)
+    ? { ...answer, note: `${note} ${hints.texts}`.trim() }
+    : answer;
+}
 const done = (answer: Response["answer"], ...next: readonly string[]): Response => ({
   exitCode: exitCodes.done,
-  answer,
+  answer: withNoteAboutTexts(answer),
   ...(next.length > 0 && { next }),
 });
 const whyEnded = {
