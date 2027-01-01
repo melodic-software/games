@@ -22,18 +22,22 @@ export interface Asked {
 
 /**
  * Gives a Response, a file from fileAt(), or anything else, which is sent as JSON. Undefined says that
- * nothing is there. For a page that opens a web socket, it gives an open connection to the program
- * that answers it, such as connect("/run/tool.sock").
+ * nothing is there. At an address for sockets it gives an open connection to the program that answers
+ * them, such as connect("/run/tool.sock").
  */
 export type Answer = (asked: Asked) => unknown;
 
 export const methods = ["GET", "POST", "PUT"] as const;
+export const forSockets = "SOCKET";
 
 /**
  * An address that ends in a slash takes all that lies below it, and the longest one wins. A GET must
- * change nothing, because a link on any site can ask for it. It answers HEAD as well.
+ * change nothing, because a link on any site can ask for it. It answers HEAD as well. "SOCKET /…" is for
+ * the web sockets that a page opens.
  */
-export type Answers = Readonly<Record<`${(typeof methods)[number]} /${string}`, Answer>>;
+export type Answers = Readonly<
+  Record<`${(typeof methods)[number] | typeof forSockets} /${string}`, Answer>
+>;
 
 export interface Given {
   readonly answers: Answers;
@@ -65,7 +69,8 @@ export async function sendAnswer(
       response.setHeader("access-control-allow-origin", "*");
       response.setHeader("cross-origin-resource-policy", "cross-origin");
     }
-    await send(await answerTo(given, request), request, response);
+    const method = isReading(request) ? "GET" : (request.method ?? "");
+    await send(await answerTo(given, request, method), request, response);
   } catch (error) {
     tellProblem(error, request, response);
   }
@@ -80,7 +85,7 @@ export async function joinSocket(
 ): Promise<void> {
   page.on("error", () => page.destroy());
   try {
-    const program = await answerTo(given, request);
+    const program = await answerTo(given, request, forSockets);
     if (!(program instanceof Duplex)) {
       throw new Refusal(words.nothingHere, http.HTTP_STATUS_NOT_FOUND);
     }
@@ -124,17 +129,15 @@ export function findAnswer(
 const isOpenToAll = ({ openToAll = [] }: Given, { url = "" }: IncomingMessage): boolean =>
   openToAll.includes(placeIn(url).path);
 
-async function answerTo(given: Given, request: IncomingMessage): Promise<unknown> {
+async function answerTo(given: Given, request: IncomingMessage, method: string): Promise<unknown> {
   const { answers, largestBytes = 2_000_000 } = given;
   const { path, query, isPlace } = placeIn(request.url ?? "");
-  const isToRead = isReading(request);
   refuseStrangers(request, isOpenToAll(given, request));
-  const method = isToRead ? "GET" : request.method;
   const found = isPlace ? findAnswer(answers, `${method} ${path}`) : undefined;
   return found?.answer({
     rest: found.rest,
     query,
-    sent: isToRead ? undefined : await readSent(request, largestBytes),
+    sent: isReading(request) ? undefined : await readSent(request, largestBytes),
   });
 }
 
@@ -178,10 +181,6 @@ async function send(
 ): Promise<void> {
   if (answered === undefined) {
     throw new Refusal(words.nothingHere, http.HTTP_STATUS_NOT_FOUND);
-  }
-  if (answered instanceof Duplex) {
-    answered.destroy();
-    throw new Refusal(words.onlySocket, http.HTTP_STATUS_UPGRADE_REQUIRED);
   }
   if (answered instanceof LocalFile) {
     await sendFile(answered, request, response);
