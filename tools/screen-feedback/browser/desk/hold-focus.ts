@@ -1,6 +1,6 @@
 const isUsable = (one: HTMLElement): boolean => one.checkVisibility() && !one.matches(":disabled");
 
-export function holdFocus(node: HTMLElement) {
+export function holdFocus(node: HTMLElement, key: HTMLElement) {
   let last: HTMLElement | undefined;
   const focused = (): Element | null => (node.getRootNode() as ShadowRoot).activeElement;
   node.tabIndex = -1;
@@ -17,7 +17,7 @@ export function holdFocus(node: HTMLElement) {
   const changes = new MutationObserver(() => {
     const now = focused();
     if (last && !isUsable(last) && (now === null || now === last)) {
-      node.focus({ preventScroll: true });
+      (isUsable(key) ? key : node).focus({ preventScroll: true });
     }
   });
   return {

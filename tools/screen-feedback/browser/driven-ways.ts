@@ -1,4 +1,4 @@
-import { detailNames } from "../core/details.ts";
+import { namesOfRecorded } from "../core/details.ts";
 import { limits } from "../core/limits.ts";
 import type { Names } from "../core/wire.ts";
 import { pageWorld } from "./adapters/page-world.ts";
@@ -14,6 +14,6 @@ export const drivenWays: Omit<Ways, "slices"> = {
   hasReplies: true,
   hasRepository: true,
   marksFrames: false,
-  details: detailNames,
+  details: namesOfRecorded,
   files: { most: limits.files, mostBytes: limits.fileBytes },
 };

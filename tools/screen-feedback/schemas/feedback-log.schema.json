@@ -573,7 +573,7 @@
         "format": { "const": "application/json" },
         "value": {
           "type": "string",
-          "description": "JSON text: a list of value, from and to, as in the format changes."
+          "description": "JSON text: a list of value, label, from and to. Value, from and to are as in the format changes."
         }
       }
     },
@@ -825,6 +825,14 @@
             "pixelRatio": { "type": "number" }
           }
         },
+        "title": { "type": "string", "description": "The title of the page." },
+        "scroll": {
+          "type": "object",
+          "description": "How far the page was scrolled, in pixels.",
+          "additionalProperties": false,
+          "required": ["x", "y"],
+          "properties": { "x": { "type": "number" }, "y": { "type": "number" } }
+        },
         "frame": {
           "type": "object",
           "description": "The document of the mark, when it is a frame.",
@@ -851,7 +859,21 @@
           "items": { "$ref": "#/$defs/failedRequest" },
           "description": "What the page asked for and did not get, as for actions."
         },
-        "browser": { "$ref": "#/$defs/browser" }
+        "browser": { "$ref": "#/$defs/browser" },
+        "pageState": { "$ref": "#/$defs/pageState" }
+      }
+    },
+    "pageState": {
+      "type": "object",
+      "description": "The state of the application, as the page itself handed it over.",
+      "additionalProperties": false,
+      "required": ["about", "now"],
+      "properties": {
+        "about": { "type": "string", "description": "One sentence in plain words." },
+        "now": {
+          "type": "string",
+          "description": "JSON text: what the page needs to stand there again."
+        }
       }
     },
     "action": {
@@ -955,7 +977,15 @@
         "platform": { "type": "string" },
         "language": { "type": "string" },
         "colorScheme": { "enum": ["light", "dark"] },
-        "zoom": { "type": "integer", "description": "In percent." }
+        "zoom": { "type": "integer", "description": "In percent." },
+        "reducedMotion": {
+          "type": "boolean",
+          "description": "Whether the person asked the system for less motion."
+        },
+        "graphics": {
+          "type": "string",
+          "description": "The graphics processor, as the browser names it. Left out: it names none."
+        }
       }
     }
   }

@@ -4,6 +4,7 @@ import { text } from "node:stream/consumers";
 import { pathToFileURL } from "node:url";
 
 import { callerFolder } from "./caller-folder.ts";
+import { isIdOfRequest } from "./request-id.ts";
 import { WrongRequest } from "./responses.ts";
 
 export function urlOf(given: string): string {
@@ -16,6 +17,17 @@ export function urlOf(given: string): string {
     return url.href;
   }
   throw new WrongRequest(`"${given}" is no file, and no URL such as http://localhost:5173.`);
+}
+
+export const isKey = (given: unknown): given is string =>
+  typeof given === "string" && /^c[1-9]\d*$/.test(given);
+export function keyOf(given: unknown): string {
+  if (isKey(given) || isIdOfRequest(given)) {
+    return given;
+  }
+  throw new WrongRequest(
+    `A comment is called by its key, such as c1, not "${String(given)}". It is "comment" in the answers of listen and comments. A request is called by its id.`,
+  );
 }
 
 export function required(value: string | undefined, message: string): string {

@@ -1,8 +1,11 @@
 import { make, unitOf } from "@melodic-software/design-system";
 
 import { corners, type Place, sides } from "../../core/docking.ts";
+import { type Corner, freeCorner } from "../../core/free-corner.ts";
 import { hasNewReply } from "../../core/new-reply.ts";
+import type { Box } from "../../core/shapes.ts";
 import { type Way, wayOfZones } from "../../core/zones.ts";
+import { isAway, openControls } from "../controls.ts";
 import { openDock } from "../dock/dock.ts";
 import { placeKey } from "../dock/place-key.ts";
 import { quietKey } from "../keys.ts";
@@ -38,7 +41,7 @@ export function openPanel(
   const tabTitle = openTabTitle();
   let small: SmallForm | undefined;
   const windows = parts.filter((part) => part.place === "window");
-  const { keys, openWindow } = windowKeys(
+  const { keys, openWindow, showOffered } = windowKeys(
     windows.filter(({ atFirst }) => atFirst === "closed"),
     (isOpen) => dock.unfoldForNow(isHeldOpen || isOpen),
   );
@@ -116,6 +119,7 @@ export function openPanel(
   let way: Way | undefined;
   const home: Home = { root, zoneOf: zones.zoneOf, at: dock.at, box: () => boxOf(node) };
   const lists = openLists(openAtFirst, { home, keepPlacement });
+  const controls = openControls(root);
   foldable.prepend(...nodesAt("first"), lists.node, zones.node);
 
   const isWindowOpen = (): boolean =>
@@ -137,8 +141,8 @@ export function openPanel(
       zone.keep({ isFolded: false });
     }
   }
-  function toggleList({ name: list }: PanelWindow): void {
-    if (small || lists.isOutside(list)) {
+  function toggleList({ name: list, node: content }: PanelWindow): void {
+    if (small || isAway(content) || lists.isOutside(list)) {
       return;
     }
     if (isShown(list)) {
@@ -151,7 +155,7 @@ export function openPanel(
     }
   }
   const ofTools = [...tools.querySelectorAll<HTMLElement>("[data-letter]")].map(
-    (key): Lettered => [key.dataset.letter ?? "", () => key.click()],
+    (key): Lettered => [key.dataset.letter ?? "", () => isAway(key) || key.click()],
   );
   const ofLists = windows.flatMap((window): Lettered[] =>
     window.letter === undefined ? [] : [[window.letter, () => toggleList(window)]],
@@ -227,7 +231,12 @@ export function openPanel(
     unfold: (): void => dock.unfoldForNow(true),
     standSmall,
     offerTools: offered.offer,
-    startAt: dock.startAt,
+    foldForNow: dock.foldForNow,
+    startAt(corner: Corner, clear: Box | undefined): void {
+      const { innerWidth: width, innerHeight: height } = globalThis;
+      const size = { width: node.offsetWidth, height: height / 2 };
+      dock.startAt(freeCorner(corner, clear, { size, room: { width, height } }));
+    },
     form: dock.form,
     resizeBy: dock.resizeBy,
     count,
@@ -242,9 +251,11 @@ export function openPanel(
     show(view: View, isAside: boolean): void {
       dock.show(view.settings.windows[name]);
       dock.stepAside(isAside);
+      showOffered();
       for (const part of parts) {
         part.show(view);
       }
+      controls.show(view.settings.now);
       count();
       countReplies(view);
       lists.show(view);

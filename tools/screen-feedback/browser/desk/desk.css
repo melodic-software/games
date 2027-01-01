@@ -411,6 +411,10 @@
   gap: 0 var(--space-near);
   margin-left: calc(-1 * var(--space-near));
 }
+[data-control][aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
+}
 .extras:not(:has(> :not([hidden]))) {
   display: none;
 }
@@ -587,6 +591,14 @@
 }
 .foldable:has(> .behind-key:not([hidden])) > :not(.behind-key) {
   display: none;
+}
+.suggested-values {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-near);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .line.on-tool,
 .pin.on-tool {

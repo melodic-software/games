@@ -1,6 +1,7 @@
 import { openMenu } from "@melodic-software/design-system";
 
 import { Refused } from "../core/refused.ts";
+import { asControl } from "./controls.ts";
 import { quietKey } from "./keys.ts";
 import type { Desk, PictureKind } from "./slice.ts";
 import { word } from "./strings.ts";
@@ -26,7 +27,12 @@ function whyNot(error: unknown): string {
 }
 
 export function pictureKey(
-  { addPicture, drafts, pictureGaps }: Pick<Desk, "addPicture" | "drafts" | "pictureGaps">,
+  {
+    addPicture,
+    drafts,
+    pictureGaps,
+    toolsToMarkWith,
+  }: Pick<Desk, "addPicture" | "drafts" | "pictureGaps" | "toolsToMarkWith">,
   failed: (why: string) => void,
 ) {
   let withMarks = true;
@@ -41,10 +47,10 @@ export function pictureKey(
     },
   });
   const face = { words: "", icon: camera, name: word("picture.add"), class: "writing-add" };
-  const key = quietKey(face, () => {
+  const press = (): void => {
     const rows = [
       ...(drafts.now()?.where ? [wayTo("mark")] : []),
-      wayTo("area"),
+      ...(toolsToMarkWith().length === 0 ? [] : [wayTo("area")]),
       wayTo("page"),
       {
         words: word("picture.withMarks"),
@@ -56,7 +62,8 @@ export function pictureKey(
       },
     ];
     closeMenu = openMenu(key, word("picture.add"), rows, pictureGaps);
-  });
+  };
+  const key = asControl("screenshot", quietKey(face, press));
   return {
     key,
     show(): void {

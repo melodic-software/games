@@ -6,10 +6,21 @@ interface Brands {
 }
 const engine = "Chromium";
 const noBrand = /not.*brand/i;
+let graphics: string | undefined;
+
+function readGraphics(): string {
+  const canvas = new OffscreenCanvas(1, 1).getContext("webgl");
+  const names = canvas?.getExtension("WEBGL_debug_renderer_info");
+  const name = canvas?.getParameter(names?.UNMASKED_RENDERER_WEBGL ?? canvas.RENDERER);
+  canvas?.getExtension("WEBGL_lose_context")?.loseContext();
+  return typeof name === "string" ? name : "";
+}
+
 export function browserNow(zoom: number | undefined): Browser {
   const { userAgentData, userAgent, language } = navigator as Navigator & {
     readonly userAgentData?: Brands;
   };
+  graphics ??= readGraphics();
   const brands = userAgentData?.brands.filter(({ brand }) => !noBrand.test(brand)) ?? [];
   const known = brands.find(({ brand }) => brand !== engine) ?? brands[0];
   return {
@@ -18,5 +29,7 @@ export function browserNow(zoom: number | undefined): Browser {
     language,
     colorScheme: matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light",
     ...(zoom !== undefined && { zoom }),
+    reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
+    ...(graphics && { graphics }),
   };
 }

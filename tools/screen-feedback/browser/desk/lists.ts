@@ -1,6 +1,7 @@
 import { lever, make } from "@melodic-software/design-system";
 
 import type { Way } from "../../core/zones.ts";
+import { asControl, isAway } from "../controls.ts";
 import type { PanelWindow, View } from "../slice.ts";
 import { word } from "../strings.ts";
 import { type Home, type KeepPlacement, ownWindow } from "./own-window.ts";
@@ -19,6 +20,9 @@ export function openLists(windows: readonly PanelWindow[], { home, keepPlacement
     const keysOfZone = head?.keys ?? make("header", {}, ...zone.keys, zone.heading);
     if (!head) {
       zone.node.append(keysOfZone, node);
+    }
+    for (const part of [node, zone.node, ...(own ? [own.pullOut] : [])]) {
+      asControl(name, part);
     }
     return { window, own, keysOfZone, keys: [...atHead, ...(own ? [own.pullOut] : [])] };
   });
@@ -43,7 +47,9 @@ export function openLists(windows: readonly PanelWindow[], { home, keepPlacement
   }
 
   function showChosen(): void {
-    const inside = all.filter(({ own }) => own?.isInPanel() ?? true);
+    const inside = all.filter(
+      ({ window, own }) => !isAway(window.node) && (own?.isInPanel() ?? true),
+    );
     if (!inside.some(({ window }) => window.name === chosen)) {
       chosen = inside[0]?.window.name ?? "";
     }
