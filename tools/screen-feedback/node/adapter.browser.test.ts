@@ -64,7 +64,8 @@ suite("what a page hands over", () => {
         const [one] = [...root.querySelectorAll("button")].filter(
           ({ ariaLabel }) => ariaLabel === "Expand",
         );
-        return one && [one.title, one.querySelectorAll(".icon-versions").length];
+        const words = one && (one.ariaDescription || one.title || one.ariaLabel);
+        return [words, one?.querySelectorAll(".icon-versions").length];
       });
     await page.keyboard.press("Control+Enter");
     await valueAtLast(key, ["Sending", 1]);
