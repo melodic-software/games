@@ -4,6 +4,8 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import test, { after } from "node:test";
 
+import { openToolbox } from "@melodic-software/command-runtime";
+
 import { generate } from "../generate.ts";
 import { house, openRepository } from "../repository.ts";
 import { askGit, run } from "../run.ts";
@@ -35,6 +37,16 @@ for (const words of [
     assert.deepEqual([status, errors], [0, ""]);
   });
 }
+
+test("a command whose reader leaves early, such as head, ends without an error", async () => {
+  const { programs } = await openToolbox(house);
+  const commands = [...programs.values()].map(({ start }) => [...start, "--help"]);
+  assert.ok(commands.length > 0);
+  for (const command of [[process.execPath, list], ...commands]) {
+    const { errors } = run("sh", ["-c", '"$@" | true', "sh", ...command], { cwd: house });
+    assert.equal(errors, "", command.join(" "));
+  }
+});
 
 test("the list has one row for each module", () => {
   const [title = "", header = "", , ...rows] = say(list).output.trim().split(/\n+/);

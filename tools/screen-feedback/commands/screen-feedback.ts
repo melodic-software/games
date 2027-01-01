@@ -1,5 +1,7 @@
 import { resolve } from "node:path";
 
+import { ignoreClosedPipe } from "@melodic-software/command-runtime/ignore-closed-pipe.ts";
+
 import { settingsInUse } from "../browser/settings-in-use.ts";
 import { slicesWithAgent } from "../browser/slices.ts";
 import { WrongRequest } from "../core/mistake.ts";
@@ -94,6 +96,7 @@ async function main(): Promise<number> {
   return exitCode;
 }
 
+ignoreClosedPipe();
 try {
   process.exitCode = await main();
 } catch (error) {

@@ -12,6 +12,7 @@
     "rolldown": "1.6.0"
   },
   "devDependencies": {
+    "@melodic-software/command-runtime": "*",
     "@melodic-software/localization": "*",
     "@melodic-software/process-group": "*",
     "ajv": "8.20.0",

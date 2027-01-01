@@ -1,6 +1,7 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { ignoreClosedPipe } from "@melodic-software/command-runtime/ignore-closed-pipe.ts";
 import { DiagnosticError } from "@melodic-software/github-cli/src";
 
 import { defaultPolicy } from "../core/policy.ts";
@@ -89,5 +90,6 @@ export async function runCli(
 
 const mainPath = process.argv[1] ? resolve(process.argv[1]) : "";
 if (mainPath === fileURLToPath(import.meta.url)) {
+  ignoreClosedPipe();
   process.exitCode = await runCli(process.argv.slice(2));
 }

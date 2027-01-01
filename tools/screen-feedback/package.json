@@ -24,6 +24,7 @@
   "dependencies": {
     "@floating-ui/dom": "1.8.1",
     "@melodic-software/browser-launcher": "*",
+    "@melodic-software/command-runtime": "*",
     "@melodic-software/design-system": "*",
     "@melodic-software/local-web-server": "*",
     "@melodic-software/localization": "*",

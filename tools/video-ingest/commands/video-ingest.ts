@@ -1,6 +1,8 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { ignoreClosedPipe } from "@melodic-software/command-runtime/ignore-closed-pipe.ts";
+
 import { defaultPolicy } from "../core/policy.ts";
 import type { ProcessRunnerPort } from "../core/ports.ts";
 import { createDefaultAsrAdapters } from "../node/asr-adapters.ts";
@@ -88,5 +90,6 @@ export async function runCli(
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  ignoreClosedPipe();
   process.exitCode = await runCli(process.argv.slice(2));
 }
