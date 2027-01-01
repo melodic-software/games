@@ -3,7 +3,7 @@ import { after } from "node:test";
 
 import { browserNamed, findNewestChromium } from "@melodic-software/browser-launcher";
 import { launchSwept } from "@melodic-software/browser-launcher/temporary-folder.ts";
-import { type Browser, type BrowserContext, firefox, webkit } from "playwright-core";
+import { type Browser, type BrowserContext, firefox, type Page, webkit } from "playwright-core";
 
 import { noteRoots } from "./person.ts";
 
@@ -33,6 +33,23 @@ export const whyNot = (kind: Kind): string | false => {
   return isInstalled[kind] ? false : `Run: npx playwright-core install ${kind}`;
 };
 
+const answerMilliseconds = 3000;
+function loadAgainWhenAnswerIsLost(page: Page): void {
+  const { goto } = page;
+  page.goto = async (...given) => {
+    const loading = goto.apply(page, given);
+    const isOver = loading.then(
+      () => true,
+      () => true,
+    );
+    const isAnswered = page.waitForEvent("response", { timeout: answerMilliseconds }).then(
+      () => true,
+      () => false,
+    );
+    return (await Promise.race([isOver, isAnswered])) ? loading : goto.apply(page, given);
+  };
+}
+
 const started = new Map<Kind, Promise<Browser>>();
 export async function newProfile(
   kind: Kind,
@@ -45,6 +62,9 @@ export async function newProfile(
   cleanUp.defer(() => context.close());
   if (kind !== "chromium") {
     await noteRoots(context);
+  }
+  if (kind === "webkit") {
+    context.on("page", loadAgainWhenAnswerIsLost);
   }
   return context;
 }
