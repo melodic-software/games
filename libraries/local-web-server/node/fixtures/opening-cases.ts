@@ -90,7 +90,7 @@ async function until(isSo: () => boolean, isMocked = false): Promise<void> {
 }
 
 const addressIn = (said: readonly string[]): string | undefined =>
-  /http:\/\/[\d.:]+\//.exec(said.join("\n"))?.[0];
+  /http:\/\/[\w.:-]+\//.exec(said.join("\n"))?.[0];
 const isToldByHand = (said: readonly string[]): boolean =>
   said.some((line) => line.includes(words.openByHand));
 

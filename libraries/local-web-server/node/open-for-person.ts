@@ -5,7 +5,7 @@ import words from "./local-web-server.en.json" with { type: "json" };
 import type { LocalServer } from "./serve-locally.ts";
 
 const patienceMilliseconds = 10_000;
-const ownAddress = /^http:\/\/127\.0\.0\.1:\d+\/$/;
+const ownAddress = /^http:\/\/(?:127\.0\.0\.1|[a-z](?:[a-z\d-]{0,61}[a-z\d])?\.localhost):\d+\/$/;
 
 /**
  * xdg-open also reaches the browser of Windows from WSL. Each gets the address without a shell.
