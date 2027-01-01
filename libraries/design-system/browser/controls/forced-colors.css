@@ -1,3 +1,4 @@
+/* https://drafts.csswg.org/css-color-adjust-1/#forced-colors-mode: shadows are gone, and only system colors show a state. */
 @media (forced-colors: active) {
   :is(.panel, .sheet, .tip, .notice, .glass) {
     border: 1px solid CanvasText;
@@ -7,7 +8,7 @@
     border: 1px solid ButtonBorder;
   }
   .cap:is([aria-pressed="true"], .down),
-  .cap:is([aria-pressed="true"], .down):not([disabled]):hover,
+  .cap[aria-pressed="true"]:not([disabled]):hover,
   .quiet[aria-pressed="true"],
   .quiet[aria-pressed="true"]:not([disabled]):hover {
     forced-color-adjust: none;

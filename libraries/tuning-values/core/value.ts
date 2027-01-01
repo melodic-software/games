@@ -6,8 +6,8 @@ export type Value = Values["values"][string];
 export type Setting = Value["now"];
 
 const automatic = "auto";
-export const colorOf = ({ auto = "" }: Value, setting: Setting): string =>
-  (setting === automatic ? asHex(auto) : undefined) ?? String(setting);
+export const colorOf = ({ auto }: Value, setting: Setting): string =>
+  setting === automatic && auto !== undefined ? auto : String(setting);
 
 /** How a setting is written out: 25 % of leg, On, #1f3f8f. */
 export function readSetting(value: Value, setting: Setting): string {
@@ -44,7 +44,7 @@ export function fitting(
     min = Number.NEGATIVE_INFINITY,
     max = Number.POSITIVE_INFINITY,
     options,
-    auto = "",
+    auto,
   }: Pick<Value, "kind" | "min" | "max" | "options" | "auto">,
   setting: unknown,
 ): Setting | undefined {
@@ -58,7 +58,7 @@ export function fitting(
     return undefined;
   }
   if (kind === "color") {
-    const isAutomatic = setting === automatic && asHex(auto) !== undefined;
+    const isAutomatic = setting === automatic && auto !== undefined;
     return isAutomatic ? automatic : asHex(setting);
   }
   return options?.find((option) => option === setting);

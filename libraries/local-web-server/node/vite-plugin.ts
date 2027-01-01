@@ -17,7 +17,6 @@ interface Joinable {
     event: "upgrade",
     join: (request: IncomingMessage, socket: Duplex, head: Buffer) => void,
   ): unknown;
-  listenerCount(event: "upgrade"): number;
 }
 interface Server {
   readonly middlewares: {
@@ -53,14 +52,12 @@ export function forVite(name: string, given: Given): VitePlugin {
   const use = ({ middlewares, httpServer, config }: Server): void => {
     const { middlewareMode } = config.server;
     const joined = typeof middlewareMode === "object" ? middlewareMode.server : httpServer;
-    if (hasSockets && joined) {
-      joined.on("upgrade", (request, socket, head) => {
-        const isForNobodyElse = joined.listenerCount("upgrade") === 1;
-        if (isOurs(request, forSockets) || isForNobodyElse) {
-          void joinSocket(given, request, socket, head);
-        }
-      });
-    } else if (hasSockets) {
+    joined?.on("upgrade", (request, socket, head) => {
+      if (isOurs(request, forSockets)) {
+        void joinSocket(given, request, socket, head);
+      }
+    });
+    if (hasSockets && !joined) {
       config.logger.warn(words.noServerToJoin.replace("{name}", name));
     }
     middlewares.use((request, response, next) => {
