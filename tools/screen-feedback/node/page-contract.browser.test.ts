@@ -156,77 +156,146 @@ for (const way of ["pressSlowly", "pressByKeyboard"] as const) {
 }
 
 const long = "This level belongs to another player, who has it open now. ".repeat(3).trim();
-for (const [where, size, length] of [
-  ["at a zoom of 200 %", { width: 640, height: 360 }, 12],
-  ["in a short list", { width: 1280, height: 800 }, 2],
-  ["on a phone", { width: 390, height: 844 }, 12],
-] as const) {
-  test(
-    `${where} the person reads why an action is refused, and no key moves`,
-    inBrowser,
-    async () => {
-      await using cleanUp = new AsyncDisposableStack();
-      const { open } = await openLoop(cleanUp);
-      const page = await open("/page");
-      await page.emulateMedia({ reducedMotion: "no-preference" });
-      await page.setViewportSize(size);
-      const person = await personAt(page);
-      await page.evaluate(
-        ({ refusal, all }) => {
-          const entries = Array.from({ length: all }, (_, at) => ({
-            id: `level-${at}`,
-            title: `Level ${at}`,
-            actions: [
-              { id: "start", title: "Start" },
-              { id: "delete", title: "Delete", refusedBecause: "The levels stay." },
-            ],
-          }));
-          const lists = {
-            read: () => [{ id: "levels", title: "Levels", entries }],
-            act: () => Promise.reject(new Error(refusal)),
-          };
-          Object.assign(globalThis, { screenFeedback: { lists } });
+const offerLevels = (page: Page, count: number): Promise<void> =>
+  page.evaluate(
+    ({ refusal, all }) => {
+      const entries = Array.from({ length: all }, (_, at) => ({
+        id: `level-${at + 1}`,
+        title: `Level ${at + 1}.`,
+        actions: [
+          { id: "start", title: "Start" },
+          { id: "delete", title: "Delete", refusedBecause: "The levels stay." },
+        ],
+      }));
+      const asked: string[] = [];
+      const lists = {
+        read: () => [{ id: "levels", title: "Levels", entries }],
+        act(_list: string, entry: string) {
+          asked.push(entry);
+          return Promise.reject(new Error(`${refusal} ${asked.length}`));
         },
-        { refusal: long, all: length },
-      );
-      await person.press("Lists of the page");
-      const answerInView = (key: string): Promise<string | undefined> =>
-        person.look((root, pressed) => {
-          const answer = root.querySelector<HTMLElement>(".page-lists + .told");
-          const list = root.querySelector(".foldable")?.getBoundingClientRect() ?? new DOMRect();
-          const { top, bottom, height } = answer?.getBoundingClientRect() ?? new DOMRect();
-          const isWhole = height > 0 && top >= list.top && bottom <= list.bottom;
-          const keys = [...root.querySelectorAll("button")];
-          const ofKey = keys.find((one) => one.ariaLabel === pressed)?.getBoundingClientRect();
-          const isBesideKey = ofKey && (bottom <= ofKey.top || top >= ofKey.bottom);
-          return isWhole && isBesideKey && bottom <= innerHeight ? answer?.textContent : undefined;
-        }, key);
-      const placeOf = (name: string): Promise<{ x: number; y: number }> =>
-        person.look((root, wanted) => {
-          const key = [...root.querySelectorAll("button")].find((one) => one.ariaLabel === wanted);
-          const { x, y } = key?.getBoundingClientRect() ?? new DOMRect();
-          return { x, y };
-        }, name);
-      for (const [name, answer] of [
-        ["Delete: Level 0", "The levels stay."],
-        ["Start: Level 1", long],
-      ] as const) {
-        await person.goToKey(name);
-        const before = await placeOf(name);
-        await page.mouse.move(before.x + 8, before.y + 8);
-        for (const _ of ["once", "again"]) {
-          await page.mouse.down();
-          await page.waitForTimeout(150);
-          await page.mouse.up();
-          await person.sees(answer);
-          assert.deepEqual(await placeOf(name), before, name);
-          await valueAtLast(() => answerInView(name), answer);
-          assert.equal(await person.focused(), name);
-        }
-      }
+      };
+      Object.assign(globalThis, { screenFeedback: { lists }, asked });
     },
+    { refusal: long, all: count },
   );
+const askedOf = (page: Page): Promise<string[]> =>
+  page.evaluate(() => Reflect.get(globalThis, "asked"));
+
+const answerOf = (person: Person, name: string) =>
+  person.look((root, pressed) => {
+    const keys = [...root.querySelectorAll<HTMLElement>(".page-lists button")];
+    const key = keys.find(({ ariaLabel }) => ariaLabel === pressed);
+    const answer = key?.closest("li")?.querySelector<HTMLElement>("[role=status]");
+    const { left, right, top, bottom } = answer?.getBoundingClientRect() ?? new DOMRect();
+    const isSeenAt = (x: number, y: number): boolean => root.elementFromPoint(x, y) === answer;
+    const titles = [...root.querySelectorAll<HTMLElement>(".page-lists :is(h3, span)")];
+    const covered = [...keys, ...titles].filter((other) => {
+      const box = other.getBoundingClientRect();
+      const isBeside = box.left >= right || box.right <= left;
+      return !isBeside && box.top < bottom - 0.5 && box.bottom > top + 0.5;
+    });
+    const { x, y } = key?.getBoundingClientRect() ?? new DOMRect();
+    return {
+      words: answer?.textContent,
+      isWhole: isSeenAt(left + 1, top + 1) && isSeenAt(right - 1, bottom - 1),
+      covers: covered.map(({ textContent }) => textContent),
+      at: { x: left + 4, y: (top + bottom) / 2 },
+      keyAt: { x, y },
+    };
+  }, name);
+
+async function pressTwice(
+  { page, person }: Pick<Seat, "page" | "person">,
+  action: "Delete" | "Start",
+  entry: number,
+): Promise<void> {
+  const name = `${action}: Level ${entry}.`;
+  await person.goToKey(name);
+  const { keyAt } = await answerOf(person, name);
+  for (const _ of ["once", "again"]) {
+    const before = await askedOf(page);
+    await page.mouse.move(keyAt.x + 8, keyAt.y + 8);
+    await page.mouse.down();
+    await page.waitForTimeout(150);
+    await page.mouse.up();
+    const after = action === "Start" ? [...before, `level-${entry}`] : before;
+    const words = action === "Start" ? `${long} ${after.length}` : "The levels stay.";
+    await valueAtLast(async () => (await answerOf(person, name)).words, words);
+    const { isWhole, covers, at, keyAt: now } = await answerOf(person, name);
+    assert.ok(Math.abs(now.y - keyAt.y) < 1, `${name} moved by ${now.y - keyAt.y}`);
+    assert.deepEqual({ isWhole, covers }, { isWhole: true, covers: [] }, name);
+    await page.mouse.click(at.x, at.y);
+    assert.deepEqual(await askedOf(page), after, name);
+  }
 }
+
+for (const [where, size, nearlyFull] of [
+  ["on a screen", { width: 1280, height: 800 }, 5],
+  ["at a zoom of 200 %", { width: 640, height: 400 }, 4],
+  ["on a phone", { width: 390, height: 844 }, 3],
+] as const) {
+  for (const [kind, place, counts] of kinds.flatMap((one) => [
+    [one, "bottom-right", [2, 12]] as const,
+    [one, "top-left", [nearlyFull]] as const,
+  ])) {
+    const here = { skip: whyNot(kind), timeout: 60_000 };
+    test(
+      `${where}, ${place}, in ${kind}, an answer stands in its entry and no key moves`,
+      here,
+      async () => {
+        await using cleanUp = new AsyncDisposableStack();
+        const { url, ask } = await serveWithTool(cleanUp);
+        const page = await (await newProfile(kind, cleanUp, { viewport: size })).newPage();
+        await page.emulateMedia({ reducedMotion: "no-preference" });
+        await page.goto(`${url}page`);
+        const person = await personAt(page);
+        await person.sees("Offline");
+        await ask({ word: "set", scope: "user", name: "windows.panel", value: { place } });
+        for (const count of counts) {
+          await offerLevels(page, count);
+          await person.press("Lists of the page");
+          for (const entry of [1, count]) {
+            await pressTwice({ page, person }, "Delete", entry);
+            await pressTwice({ page, person }, "Start", entry);
+          }
+          await person.press("Lists of the page");
+        }
+        assert.equal((await askedOf(page)).length, 4);
+      },
+    );
+  }
+}
+
+test("an answer outlives a change of the list, and of its entry", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open } = await openLoop(cleanUp);
+  const page = await open("/page");
+  const person = await personAt(page);
+  await page.evaluate(() => {
+    const start = [{ id: "start", title: "Start" }];
+    let entries = ["First", "Second"].map((title) => ({ id: title, title, actions: start }));
+    const lists = {
+      read: () => [{ id: "levels", title: "Levels", entries }],
+      act(_list: string, entry: string) {
+        entries =
+          entry === "First"
+            ? entries.map((one) => ({ ...one, title: `${one.title} level` }))
+            : entries.filter(({ id }) => id !== entry);
+        return Promise.reject(new Error(`${entry} cannot start.`));
+      },
+    };
+    Object.assign(globalThis, { screenFeedback: { lists } });
+  });
+  await person.press("Lists of the page");
+  await person.press("Start: First");
+  await person.seesKey("Start: First level");
+  await person.sees("First cannot start.");
+  await person.press("Start: Second level");
+  await person.seesNoKey("Start: Second level");
+  await person.sees("Second cannot start.");
+  assert.equal(await person.look((root) => root.querySelectorAll(".page-lists li").length), 1);
+});
 
 test(
   "a state that the page refuses is not restored, and the person reads why",

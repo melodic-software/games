@@ -1,7 +1,5 @@
 import { make, say } from "@melodic-software/design-system";
 
-import { isTouching } from "#core/shapes.ts";
-
 import type { ActionInList, ListOfPage } from "../../adapter.ts";
 import { quietKey } from "../../keys.ts";
 import type { PanelSlice } from "../../slice.ts";
@@ -9,8 +7,13 @@ import { word } from "../../strings.ts";
 
 type Entry = ListOfPage["entries"][number];
 
-const nameOf = (list: string, entry: Entry, action: ActionInList): string =>
-  JSON.stringify([list, entry.id, action.id]);
+interface Answer {
+  readonly words: string;
+  readonly isAbove: boolean;
+}
+
+const nameOf = (...ids: readonly string[]): string => JSON.stringify(ids);
+const topOf = (element: Element): number => element.getBoundingClientRect().top;
 
 export const pageLists: PanelSlice = ({ page, screen }) => {
   screen.wear(new URL("../../value-rows.css", import.meta.url).href);
@@ -20,42 +23,87 @@ export const pageLists: PanelSlice = ({ page, screen }) => {
   const node = make(
     "section",
     { class: "settings", "aria-label": word("lists.title") },
-    lists,
     told,
+    lists,
   );
   let drawn = "";
   let keys = new Map<string, HTMLButtonElement>();
+  let answerNodes = new Map<string, HTMLElement>();
+  const answers = new Map<string, Answer>();
 
-  function answer(action: string, words: string): void {
-    told.classList.remove("at-top");
-    say(told, words);
-    const key = keys.get(action)?.getBoundingClientRect();
-    const isOverKey = key !== undefined && isTouching(told.getBoundingClientRect(), key);
-    told.classList.toggle("at-top", isOverKey);
+  const scrollers = (): Element[] => [lists, ...(node.parentElement ? [node.parentElement] : [])];
+  function isSeenWhole(element: Element): boolean {
+    const { top, bottom } = element.getBoundingClientRect();
+    return scrollers().every((one) => {
+      const seen = one.getBoundingClientRect();
+      return top >= seen.top && bottom <= seen.bottom;
+    });
   }
-  async function act(list: string, entry: Entry, action: ActionInList): Promise<void> {
-    say(told, "");
-    let refusal = "";
+  function scrollTo(key: Element, top: number): void {
+    for (const one of scrollers()) {
+      one.scrollTop += topOf(key) - top;
+    }
+  }
+  function keepAt(key: Element, top: number): void {
+    scrollTo(key, top);
+    const isMissing = topOf(key) - top;
+    if (isMissing > 0) {
+      lists.style.setProperty("--room-below", `${isMissing}px`);
+      scrollTo(key, top);
+    }
+  }
+  function write(at: HTMLElement, { words, isAbove }: Answer): void {
+    at.textContent = words;
+    at.classList.toggle("above", isAbove);
+  }
+  function answer(entry: string, action: string, words: string, top: number): void {
+    const at = answerNodes.get(entry);
+    const key = keys.get(action);
+    say(told, at ? "" : words);
+    if (!(at && key)) {
+      return;
+    }
+    lists.style.removeProperty("--room-below");
+    write(at, { words, isAbove: false });
+    const isAbove = Math.abs(topOf(key) - top) >= 1 || !isSeenWhole(at);
+    at.classList.toggle("above", isAbove);
+    keepAt(key, top);
+    answers.set(entry, { words, isAbove });
+  }
+  async function refusalOf(list: string, entry: Entry, action: ActionInList): Promise<string> {
     try {
       await page.act(list, entry.id, action.id);
+      return "";
     } catch (error) {
-      refusal = error instanceof Error ? error.message : String(error);
+      return error instanceof Error ? error.message : String(error);
     }
+  }
+  async function act(list: string, entry: Entry, action: ActionInList): Promise<void> {
+    const name = nameOf(list, entry.id, action.id);
+    const refusal = action.refusedBecause ?? (await refusalOf(list, entry, action));
+    const key = keys.get(name);
+    const top = key ? topOf(key) : 0;
     show();
-    answer(nameOf(list, entry, action), refusal);
+    answer(nameOf(list, entry.id), name, refusal, top);
   }
   function drawAction(list: string, entry: Entry, action: ActionInList): HTMLElement {
     const { title, refusedBecause } = action;
-    const name = nameOf(list, entry, action);
-    const key = quietKey({ words: title, name: `${title}: ${entry.title}` }, () =>
-      refusedBecause === undefined ? void act(list, entry, action) : answer(name, refusedBecause),
+    const key = quietKey(
+      { words: title, name: `${title}: ${entry.title}` },
+      () => void act(list, entry, action),
     );
     if (refusedBecause !== undefined) {
       key.ariaDisabled = "true";
       key.title = refusedBecause;
     }
-    keys.set(name, key);
+    keys.set(nameOf(list, entry.id, action.id), key);
     return key;
+  }
+  function drawAnswer(entry: string): HTMLElement {
+    const at = make("p", { class: "told answer", role: "status" });
+    write(at, answers.get(entry) ?? { words: "", isAbove: false });
+    answerNodes.set(entry, at);
+    return at;
   }
   const drawEntry = (list: string, entry: Entry): HTMLElement =>
     make(
@@ -64,10 +112,12 @@ export const pageLists: PanelSlice = ({ page, screen }) => {
       make("span", {}, entry.title),
       entry.about === undefined ? undefined : make("p", { class: "told" }, entry.about),
       make("div", { class: "keys" }, ...entry.actions.map((one) => drawAction(list, entry, one))),
+      drawAnswer(nameOf(list, entry.id)),
     );
   function draw(all: readonly ListOfPage[]): void {
     const focused = [...keys].find(([, key]) => key.matches(":focus"))?.[0];
     keys = new Map();
+    answerNodes = new Map();
     lists.replaceChildren(
       ...all.map(({ id, title, entries }) =>
         make(
@@ -102,6 +152,9 @@ export const pageLists: PanelSlice = ({ page, screen }) => {
     isOffered: () => page.offers("lists"),
     opened() {
       say(told, "");
+      answers.clear();
+      lists.style.removeProperty("--room-below");
+      drawn = "";
       show();
     },
     show,
