@@ -133,6 +133,23 @@ suite("the room in the panel", () => {
     });
   }
 
+  test(
+    "on a phone the keys beside the field are as high as a finger needs",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { person } = await stageWith(cleanUp, cards, 390);
+      await person.press("Whole page");
+      await person.sees("Add");
+      const heights = await person.look((root) =>
+        [...root.querySelectorAll<HTMLElement>(".editor .writing-add")].map(
+          (key) => key.offsetHeight,
+        ),
+      );
+      assert.deepEqual(heights, [40, 40]);
+    },
+  );
+
   test("on a phone no key of the head or the tools is higher than wide", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { person } = await stageWith(cleanUp, cards, 390);
