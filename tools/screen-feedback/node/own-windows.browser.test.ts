@@ -84,6 +84,22 @@ const boxOf = (person: Person, name: Name | "landing"): Promise<Box> =>
     },
     name === "landing" ? ".docking-signs[data-on] .landing:not([hidden])" : selectors[name],
   );
+const coveredCallouts = (person: Person): Promise<string[]> =>
+  person.look((root) => {
+    const inSight = (selector: string): HTMLElement[] =>
+      [...root.querySelectorAll<HTMLElement>(selector)].filter((one) =>
+        one.checkVisibility({ visibilityProperty: true }),
+      );
+    const windows = inSight(".desk, .own-window").map((one) => one.getBoundingClientRect());
+    return inSight(".callout, .callout-badge, .callouts-more")
+      .filter((one) => {
+        const { left, right, top, bottom } = one.getBoundingClientRect();
+        return windows.some(
+          (by) => left < by.right && right > by.left && top < by.bottom && bottom > by.top,
+        );
+      })
+      .map(({ className }) => className);
+  });
 const positionOf = (person: Person, name: Name): Promise<string> =>
   person.look(
     (root, selector) => root.querySelector<HTMLElement>(selector)?.dataset.position ?? "",
@@ -122,35 +138,43 @@ interface Reach {
   readonly covered: readonly string[];
   readonly gripAt?: { readonly x: number; readonly y: number };
 }
-const reachOf = (person: Person, name: Name): Promise<Reach> =>
-  person.look((root, selector) => {
-    const window = root.querySelector(selector);
-    const isHit = (one: Element, x: number, y: number): boolean => {
-      const front = root.elementFromPoint(x, y);
-      return front !== null && (one.contains(front) || front.contains(one));
-    };
-    const {
-      left = 0,
-      top = 0,
-      width = 0,
-      height = 0,
-    } = window?.querySelector(".grip")?.getBoundingClientRect() ?? {};
-    const y = top + height / 2;
-    const free = Array.from({ length: Math.floor(width) }, (_, at) => left + at).filter(
-      (x) => window && root.elementFromPoint(x, y)?.closest(".grip") && isHit(window, x, y),
-    );
-    const middle = free[Math.floor(free.length / 2)];
-    return {
-      covered: [...(window?.querySelectorAll<HTMLElement>("button") ?? [])]
-        .filter((key) => key.checkVisibility())
-        .filter((key) => {
-          const box = key.getBoundingClientRect();
-          return !isHit(key, box.left + box.width / 2, box.top + box.height / 2);
-        })
-        .map((key) => key.ariaLabel ?? key.textContent),
-      ...(middle !== undefined && free.length >= 24 && { gripAt: { x: middle, y } }),
-    };
-  }, selectors[name]);
+const reachOf = (person: Person, name: Name, keys = "button"): Promise<Reach> =>
+  person.look(
+    (root, [selector, keysOf]) => {
+      const window = root.querySelector(selector);
+      const isHit = (one: Element, x: number, y: number): boolean => {
+        const front = root.elementFromPoint(x, y);
+        return front !== null && (one.contains(front) || front.contains(one));
+      };
+      const {
+        left = 0,
+        top = 0,
+        width = 0,
+        height = 0,
+      } = window?.querySelector(".grip")?.getBoundingClientRect() ?? {};
+      const y = top + height / 2;
+      const free = Array.from({ length: Math.floor(width) }, (_, at) => left + at).filter(
+        (x) => window && root.elementFromPoint(x, y)?.closest(".grip") && isHit(window, x, y),
+      );
+      const middle = free[Math.floor(free.length / 2)];
+      return {
+        covered: [...(window?.querySelectorAll<HTMLElement>(keysOf) ?? [])]
+          .filter((key) => key.checkVisibility())
+          .filter((key) => {
+            const box = key.getBoundingClientRect();
+            return !isHit(key, box.left + box.width / 2, box.top + box.height / 2);
+          })
+          .map((key) => key.ariaLabel ?? key.textContent),
+        ...(middle !== undefined && free.length >= 24 && { gripAt: { x: middle, y } }),
+      };
+    },
+    [selectors[name], keys] as const,
+  );
+const coveredInHeads = async (person: Person): Promise<readonly string[]> => {
+  const inHead = ":scope > header button";
+  const heads = [reachOf(person, "panel", inHead), reachOf(person, "files", inHead)];
+  return (await Promise.all(heads)).flatMap(({ covered }) => covered);
+};
 async function bringToFront(page: Page, person: Person, name: Name): Promise<void> {
   const { gripAt } = await reachOf(person, name);
   assert.ok(gripAt, `the head of ${name} can be pressed`);
@@ -382,6 +406,51 @@ suite("windows of their own", { concurrency: 4 }, () => {
     },
   );
 
+  test("callouts and their hint keep clear of every window", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { person, ask, showCallouts } = await openThree(cleanUp);
+    await placeWindow(ask, "files", "bottom-left");
+    await valueAtLast(() => positionOf(person, "files"), "bottom-left");
+    await showCallouts(about("#save"), about("#nowhere"));
+    await person.seesKey("Callouts without a place: 1");
+    const covered = () => coveredCallouts(person);
+    assert.deepEqual(await valueAtLast(covered, []), [], "files at the lower left");
+    await placeWindow(ask, "files", "top-right");
+    await placeWindow(ask, "conversation", "bottom-left");
+    await valueAtLast(() => positionOf(person, "conversation"), "bottom-left");
+    assert.deepEqual(await valueAtLast(covered, []), [], "the conversation at the lower left");
+    await placeWindow(ask, "conversation", "top-left");
+    await valueAtLast(() => positionOf(person, "conversation"), "top-left");
+    assert.deepEqual(await valueAtLast(covered, []), [], "the conversation at the top left");
+    await person.press("Callouts without a place: 1");
+    await person.sees("About #nowhere");
+    assert.deepEqual(await valueAtLast(covered, []), [], "the callout without a place is open");
+  });
+
+  test("a conversation that grows gives the page no error", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, ask, showCallouts } = await openThree(cleanUp);
+    await ask({ word: "set", scope: "user", name: "textSize", value: 160 });
+    await person.press("Detach Conversation");
+    await person.seesKey("In the panel");
+    await showCallouts(about("#save", "This button is wider now"));
+    await person.sees("This button is wider now");
+    await page.evaluate(() => {
+      const errors: string[] = [];
+      Reflect.set(globalThis, "errors", errors);
+      addEventListener("error", ({ message }) => errors.push(message));
+    });
+    for (const words of ["Wider", "As wide as the field beside it"]) {
+      const text = `${words}. ${longName.repeat(4)}`;
+      await ask({ word: "reply", replies: [{ comment: "c1", status: "question", text }] });
+      await person.sees(text);
+      await page.waitForTimeout(300);
+    }
+    await person.write(longName.repeat(6));
+    await page.waitForTimeout(300);
+    assert.deepEqual(await page.evaluate(() => Reflect.get(globalThis, "errors")), []);
+  });
+
   test("a corner that is taken cannot be chosen, and says by whom", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person } = await openThree(cleanUp);
@@ -485,6 +554,7 @@ suite("windows of their own", { concurrency: 4 }, () => {
         assert.deepEqual((await reachOf(person, name)).covered, [], `nothing covers ${name}`);
       }
       await detachConversation(person);
+      assert.deepEqual(await valueAtLast(() => coveredInHeads(person), []), []);
       for (const name of ["files", "panel", "conversation"] as const) {
         await bringToFront(page, person, name);
       }
@@ -492,6 +562,7 @@ suite("windows of their own", { concurrency: 4 }, () => {
       const again = await personAt(page);
       await again.sees("How wide?");
       await again.seesKey("Close");
+      assert.deepEqual(await valueAtLast(() => coveredInHeads(again), []), [], "loaded again");
       for (const name of ["panel", "files", "conversation"] as const) {
         await bringToFront(page, again, name);
       }

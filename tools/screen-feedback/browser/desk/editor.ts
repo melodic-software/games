@@ -4,6 +4,7 @@ import {
   placeBeside,
   say,
   unitOf,
+  watchSizes,
   windowBox,
 } from "@melodic-software/design-system";
 
@@ -27,6 +28,7 @@ import { detailsList } from "./details-list.ts";
 import { hideMark } from "./hide-mark.ts";
 import { holdFocus } from "./hold-focus.ts";
 import { kindField } from "./kind-field.ts";
+import { windowsIn } from "./own-window.ts";
 import { restoreState } from "./restore-state.ts";
 import { suggestedEditFields } from "./suggested-edit-fields.ts";
 import { suggestedValues } from "./suggested-values.ts";
@@ -36,14 +38,14 @@ const roomBesidePin = 10;
 const leastUnits = { width: 16, height: 13 };
 
 interface Around {
-  readonly windowsIn: ShadowRoot;
+  readonly root: ShadowRoot;
   readonly boxesOfCallouts: CalloutsOnPage["boxes"];
   readonly kindsNow: () => CommentKinds | undefined;
 }
 
 export function openEditor(
   desk: Desk<"useTool" | "withdraw" | "hide">,
-  { windowsIn, boxesOfCallouts, kindsNow }: Around,
+  { root, boxesOfCallouts, kindsNow }: Around,
 ) {
   const { drafts } = desk;
   const field = wordsField(desk, word("editor.comment"));
@@ -146,13 +148,10 @@ export function openEditor(
   let tool: string | undefined;
   let shown: View | undefined;
   let drawn = "";
-  const newSize = new ResizeObserver(() => place());
+  const newSize = watchSizes(() => place());
   const newPlace = new MutationObserver(() => place());
 
-  const otherWindows = (): HTMLElement[] =>
-    [...windowsIn.querySelectorAll<HTMLElement>(".desk, .own-window")].filter(
-      (one) => one !== node && one.checkVisibility(),
-    );
+  const otherWindows = (): readonly HTMLElement[] => windowsIn(root).filter((one) => one !== node);
   function place(): void {
     if (node.hidden || node.dataset.position !== "mark") {
       return;
@@ -161,10 +160,12 @@ export function openEditor(
     const others = otherWindows();
     const [panel = windowBox(), ...windows] = others.map(placeOf);
     const callouts = boxesOfCallouts().map(sidesOf);
-    const grips = others
-      .flatMap((one) => [...one.querySelectorAll(".grip")])
-      .filter((one) => one.checkVisibility())
-      .map(placeOf);
+    const placesOf = (parts: string): Box[] =>
+      others
+        .flatMap((one) => [...one.querySelectorAll(parts)])
+        .filter((one) => one.checkVisibility())
+        .map(placeOf);
+    const grips = placesOf(".grip");
     const roomForPin = Number.parseFloat(getComputedStyle(number).minWidth) + roomBesidePin;
     const things = box
       ? ([
@@ -188,11 +189,12 @@ export function openEditor(
       room: windowBox(),
       gap,
       grips,
+      keys: placesOf(":scope > header button"),
       clear: [panel, ...windows, ...callouts],
       least: { width: leastUnits.width * unit, height: leastUnits.height * unit },
     });
-    if (node.style.maxHeight !== maxHeight && node.contains(windowsIn.activeElement)) {
-      windowsIn.activeElement?.scrollIntoView({ block: "nearest" });
+    if (node.style.maxHeight !== maxHeight && node.contains(root.activeElement)) {
+      root.activeElement?.scrollIntoView({ block: "nearest" });
     }
   }
 
