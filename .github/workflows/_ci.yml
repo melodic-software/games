@@ -56,21 +56,31 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: frame-busy-1
+          - name: picture-1
             folder: tools/screen-feedback
-            file: node/frame-click.browser.test.ts
-            pattern: "."
-            copies: 2
-          - name: frame-busy-2
+            file: node/ordinary-browsers.browser.test.ts
+            pattern: "a picture waits through a lost connection and a reload"
+            copies: 3
+          - name: picture-2
             folder: tools/screen-feedback
-            file: node/frame-click.browser.test.ts
-            pattern: "."
-            copies: 5
-          - name: shard-3
+            file: node/ordinary-browsers.browser.test.ts
+            pattern: "a picture waits through a lost connection and a reload"
+            copies: 3
+          - name: details-busy
             folder: tools/screen-feedback
-            file: --test-shard=3/6
+            file: node/details.browser.test.ts
+            pattern: "a later mark adds only what is new"
+            copies: 3
+          - name: deliveries-both
+            folder: tools/screen-feedback
+            file: node/deliveries.test.ts
+            pattern: "what a page that is gone had sent|comes back into view knows"
+            copies: 6
+          - name: shard-4
+            folder: tools/screen-feedback
+            file: --test-shard=4/6
             pattern: "."
-            copies: 2
+            copies: 1
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -84,7 +94,7 @@ jobs:
       - name: Install packages
         run: npm ci --ignore-scripts
       - name: Install the browsers with their system libraries
-        run: npx playwright-core install --with-deps --no-shell chromium webkit
+        run: npx playwright-core install --with-deps --no-shell chromium webkit firefox
       - name: Repeat the test
         env:
           NEEDS_ALL_BROWSERS: "true"

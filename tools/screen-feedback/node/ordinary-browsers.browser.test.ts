@@ -541,6 +541,13 @@ for (const kind of kinds) {
       await person.sees("Sent");
       const [entry, ...others] = service.entries;
       assert.equal(others.length, 0);
+      const { length } = entry?.attachments ?? [];
+      const shown = await person.look(
+        (root) => root.querySelectorAll(".desk .writing-drop").length,
+      );
+      process.stderr.write(
+        `SEEN load ${kind} pictures ${length}, in the desk ${shown}: ${JSON.stringify(entry?.message)?.slice(-90)}\n`,
+      );
       assert.deepEqual(
         entry?.attachments?.map(({ filename }) => filename),
         ["picture-1.png"],
