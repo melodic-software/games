@@ -102,6 +102,7 @@ interface PageCalls {
   passMark(made: FrameMark): void;
   passMoved(moved: MovedMark): void;
   passPlaces(places: Places): void;
+  isRecorded(name: Happened["name"]): boolean;
   tellHappened(happened: Happened): void;
 }
 export interface WriteCalls {

@@ -26,6 +26,7 @@ import {
 } from "./log.ts";
 import type { OpenSettings } from "./open-settings.ts";
 import { waitingBatches } from "./query.ts";
+import type { Happened } from "./recent.ts";
 import { Refused } from "./refused.ts";
 import { whyNotSent } from "./sendable.ts";
 import type { NumberedComment, Stored } from "./stored.ts";
@@ -288,6 +289,7 @@ export async function openSession(
     });
   }
 
+  const isRecorded = (name: Happened["name"]): boolean => settings.now().now[name];
   const placesNow = (): Places => Object.assign({}, ...[...tabs].map((tab) => tab.places()));
 
   return {
@@ -299,8 +301,9 @@ export async function openSession(
         setWriting: tab.setWriting,
         setUnsaved: tab.setUnsaved,
         useTool: tab.useTool,
+        isRecorded,
         tellHappened(happened) {
-          if (settings.now().now[happened.name]) {
+          if (isRecorded(happened.name)) {
             tab.tellHappened(happened);
           }
         },

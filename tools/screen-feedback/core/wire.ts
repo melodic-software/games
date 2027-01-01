@@ -77,7 +77,7 @@ export interface Names {
 export interface DocumentSession
   extends Omit<
     PersonSession,
-    "tellHappened" | "passMark" | "passMoved" | "loaded" | "keepFile" | "readFile"
+    "isRecorded" | "tellHappened" | "passMark" | "passMoved" | "loaded" | "keepFile" | "readFile"
   > {
   tellAction(action: Action): void;
   tellTyped?(words: readonly string[]): void;
