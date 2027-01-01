@@ -353,6 +353,7 @@
   "thread.missingYet": "Not kept yet: {$names}",
   "thread.agent": "Agent",
   "thread.newReply": "New reply",
+  "thread.ownReply": "You: {$words}",
   "thread.answered": "Reply to comment {$number}: {$words}",
   "presence.available": "Available",
   "presence.unread": "Unread",

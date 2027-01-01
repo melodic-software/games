@@ -190,6 +190,7 @@
 }
 @media (width < 480px) {
   .docked[data-place] {
+    --writing-key: max(40px, calc(1.875 * var(--u) * var(--tall)));
     inset: auto 0 0;
     width: auto;
     height: calc(max(var(--least-height), var(--sheet-height, var(--first-height, 26))) * var(--u));
@@ -202,9 +203,6 @@
   .docked .out,
   .place-key {
     display: none;
-  }
-  .docked {
-    --writing-key: 40px;
   }
   .docked header .quiet,
   .docked .editor footer .cap {

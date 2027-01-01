@@ -3,7 +3,7 @@ import { placeBesideKey, placeBesideRow } from "../placement/place-beside.ts";
 import { hearFirst } from "./hear-first.ts";
 import { followMouse } from "./hover.ts";
 import { openOnLongPress } from "./long-press.ts";
-import { controlAt, readLines, takeTitle } from "./tooltip-text.ts";
+import { controlWithFocus, readLines, takeTitle } from "./tooltip-text.ts";
 
 const waitMilliseconds = 350;
 const leaveMilliseconds = 400;
@@ -145,7 +145,7 @@ export function openTips(root: ShadowRoot): () => void {
   root.addEventListener(
     "focusin",
     ({ target }) => {
-      const control = controlAt(target);
+      const control = controlWithFocus(target);
       const isReached = target instanceof Element && target.matches(":focus-visible");
       if (control && isReached && !isPointing && !mouse.isStillOnPressed(control)) {
         tooltip.openSoon(control);
