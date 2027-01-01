@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { suite, test } from "node:test";
 
@@ -62,6 +63,17 @@ suite("find", { concurrency: 2 }, () => {
       );
       assert.deepEqual(await stateNow(), before);
       await assert.rejects(ask({ word: "find", comment: "c2" }), /No comment c2 was sent/);
+    },
+  );
+
+  test(
+    "a loop that ends leaves its settings to a browser that still starts",
+    inBrowser,
+    async () => {
+      const cleanUp = new AsyncDisposableStack();
+      const { personFile } = await openLoop(cleanUp);
+      await cleanUp.disposeAsync();
+      assert.ok(existsSync(personFile));
     },
   );
 

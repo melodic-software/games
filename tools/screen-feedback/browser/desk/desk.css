@@ -504,7 +504,22 @@
 }
 .own-window {
   --first-width: 23;
+}
+.own-window.docked:is([data-position^="top-"], [data-position^="bottom-"]) {
+  --wide: min(
+    max(var(--least-width), var(--width, var(--first-width))) *
+    var(--u),
+    max(var(--least-beside-panel, 20) * var(--u), 100% - var(--panel-beside) - 3 * var(--inset))
+  );
+}
+:is(.desk, .own-window)[data-in-front] {
   z-index: 2;
+}
+.editor.own-window > header {
+  flex-wrap: wrap;
+}
+.editor.own-window > header > .name {
+  flex-basis: calc(9 * var(--u));
 }
 :is([data-aside]:not([data-position="panel"]), [data-see-through]),
 :is([data-aside]:not([data-position="panel"]), [data-see-through]) * {
@@ -530,6 +545,11 @@
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.editor.own-window h2 {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 .editor[data-enter="send"] footer .cap:not(.go) kbd {
   display: none;
