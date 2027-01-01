@@ -77,6 +77,27 @@ suite("a page that keeps the comments itself", () => {
     }
   });
 
+  test("the page has its keys as soon as the comment is away", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, open } = await pageThatKeeps(cleanUp);
+    const person = await open();
+    await page.mouse.click(first.x, first.y);
+    await person.write("Wider");
+    const hasFocus = await person.look((root) => {
+      const { promise, resolve } = Promise.withResolvers<boolean>();
+      const panel = root.querySelector(".desk.panel");
+      const isAway = new MutationObserver(() => resolve(document.activeElement === root.host));
+      const key = root.querySelector<HTMLElement>('[aria-label="Delete"]');
+      if (panel && key) {
+        isAway.observe(panel, { attributeFilter: ["hidden"] });
+        key.focus();
+        key.click();
+      }
+      return promise;
+    });
+    assert.equal(hasFocus, false);
+  });
+
   test("the next click begins the next comment", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, open, keeps } = await pageThatKeeps(cleanUp);
