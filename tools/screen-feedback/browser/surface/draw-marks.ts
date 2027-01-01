@@ -223,7 +223,11 @@ export function markLayer({
       frame = frameNow;
       drawn = marks.map((mark) => {
         const { numbered, label, status, target } = mark;
-        const kind = `${status}${ownKindOf(target) ? " on-tool" : ""}`;
+        const kind = [
+          status,
+          ...(ownKindOf(target) ? ["on-tool"] : []),
+          ...(mark.isFollowed ? ["is-open"] : []),
+        ].join(" ");
         return {
           mark,
           drawing: line(`mark ${kind}`),

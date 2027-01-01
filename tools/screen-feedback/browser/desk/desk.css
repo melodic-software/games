@@ -34,6 +34,9 @@
   stroke: var(--ink);
   stroke-width: 2.5px;
 }
+.line.is-open .ink {
+  stroke-width: 4px;
+}
 .line.aim .ink {
   stroke-dasharray: 6 5;
 }
@@ -476,11 +479,11 @@
   --first-width: 23;
   z-index: 2;
 }
-:is([data-aside], [data-see-through]),
-:is([data-aside], [data-see-through]) * {
+:is([data-aside]:not([data-place="panel"]), [data-see-through]),
+:is([data-aside]:not([data-place="panel"]), [data-see-through]) * {
   pointer-events: none;
 }
-:is([data-aside], [data-see-through]) {
+:is([data-aside]:not([data-place="panel"]), [data-see-through]) {
   opacity: 0.25;
 }
 @container style(--in-picture: nothing) {
