@@ -584,7 +584,7 @@
 .sure[hidden] {
   display: none;
 }
-.foldable:has(> .behind-key:not([hidden])) > :not(.behind-key, .small-header) {
+.foldable:has(> .behind-key:not([hidden])) > :not(.behind-key) {
   display: none;
 }
 .suggested-values {

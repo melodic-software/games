@@ -145,7 +145,7 @@ interface Shown {
   show(view: View): void;
 }
 export interface PanelPart extends Shown {
-  readonly place: "header" | "front" | "tools" | "title" | "first" | "body" | "footer";
+  readonly place: "header" | "front" | "tools" | "first" | "body" | "footer";
   readonly tools?: readonly Tool["name"][];
   prefer?(tools: readonly Tool["name"][]): void;
 }

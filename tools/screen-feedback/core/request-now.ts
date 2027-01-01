@@ -1,7 +1,6 @@
 import { isResponse } from "./annotation.ts";
 import type { Request, Response } from "./generated/feedback-log.ts";
-import { isAboutRequest, newestOf, type RequestThread, type State } from "./log.ts";
-import { isStep } from "./new-reply.ts";
+import { isAboutRequest, type RequestThread, type State } from "./log.ts";
 import { type AnswerToRequest, newestAnswers } from "./response.ts";
 import { pageAt } from "./url.ts";
 
@@ -27,13 +26,6 @@ export const responsesThatCount = ({ messages }: RequestThread): Response[] =>
     .map(({ item }) => item)
     .filter(isResponse)
     .filter((response) => response["sf:status"] !== "withdrawn");
-
-export const timeOfLastMessage = ({ messages }: RequestThread): string =>
-  newestOf(
-    messages
-      .filter((one) => one.by !== "agent" || !isStep(one.item))
-      .map(({ item }) => item.created),
-  );
 
 export function requestsNow(state: Pick<State, "threads">): RequestNow[] {
   const threads = requestsOldestFirst(state);

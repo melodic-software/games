@@ -42,7 +42,7 @@ export function openPanel(
   const windows = parts.filter((part) => part.place === "window");
   const { keys, openWindow, showOffered } = windowKeys(
     windows.filter(({ atFirst }) => atFirst === "closed"),
-    (isOpen) => standUnfolded(isOpen),
+    (isOpen) => dock.unfoldForNow(isHeldOpen || isOpen),
   );
   const at = (...places: readonly Contribution["place"][]): Contribution[] =>
     parts.filter(({ place }) => places.includes(place));
@@ -65,7 +65,6 @@ export function openPanel(
   const tools = make("footer", {}, row.node, ...nodesAt("footer"));
   const windowKeysRow = make("div", { class: "keys" }, ...keys, place.key, fold);
   const header = make("header", {}, handle, windowKeysRow);
-  const smallHeader = make("div", { class: "small-header" }, ...nodesAt("title"));
   const node = make(
     "section",
     {
@@ -121,8 +120,6 @@ export function openPanel(
   const lists = openLists(openAtFirst, { home, keepPlacement });
   foldable.prepend(...nodesAt("first"), lists.node, zones.node);
 
-  const standUnfolded = (isWindowOpen: boolean): void =>
-    dock.unfoldForNow(isHeldOpen || isWindowOpen || small === "open");
   const isWindowOpen = (): boolean =>
     windows.some(({ atFirst, node: content }) => atFirst === "closed" && !content.hidden);
   const isCovered = (): boolean => (isHeldOpen && way === undefined) || isWindowOpen();
@@ -192,15 +189,10 @@ export function openPanel(
     if (next === undefined) {
       delete node.dataset.small;
       header.append(windowKeysRow);
-      smallHeader.remove();
     } else {
       node.dataset.small = next;
-      if (smallHeader.parentNode !== foldable) {
-        smallHeader.append(windowKeysRow);
-        foldable.prepend(smallHeader);
-      }
-      if (next === "closed" && isWindowOpen()) {
-        openWindow();
+      if (windowKeysRow.parentNode !== foldable) {
+        foldable.prepend(windowKeysRow);
       }
     }
     arrange();
@@ -230,7 +222,7 @@ export function openPanel(
         if (isHeld) {
           openWindow();
         }
-        standUnfolded(isWindowOpen());
+        dock.unfoldForNow(isHeld || isWindowOpen());
       }
     },
     openWindow,
