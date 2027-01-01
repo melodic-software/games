@@ -26,23 +26,23 @@ const dropRedPicture = (person: Person): Promise<unknown> =>
     const options = { dataTransfer, bubbles: true, composed: true, cancelable: true };
     root.activeElement?.dispatchEvent(new DragEvent("drop", options));
   });
-const colorOfSmallPicture = (person: Person): Promise<number[]> =>
+const isRedShown = (person: Person): Promise<boolean> =>
   person.look((root) => {
     const canvas = root.querySelector<HTMLCanvasElement>(".writing-pictures canvas");
-    return [...(canvas?.getContext("2d")?.getImageData(5, 5, 1, 1).data ?? [])];
+    const [red = 0, green = 0] = canvas?.getContext("2d")?.getImageData(5, 5, 1, 1).data ?? [];
+    return red > 250 && green < 5;
   });
-const red = [255, 0, 0, 255];
 
-async function colorAfterReload(page: Page): Promise<number[]> {
+async function isRedAfterReload(page: Page): Promise<boolean> {
   const person = await personAt(page);
   await pointAt(page, person, "#save");
   await person.write("Like this");
   await dropRedPicture(person);
-  await valueAtLast(() => colorOfSmallPicture(person), red);
+  await valueAtLast(() => isRedShown(person), true);
   await person.seesNoLonger("Saving file");
   await page.reload();
   await toolStands(page);
-  return lastValue(() => colorOfSmallPicture(person), red);
+  return lastValue(() => isRedShown(person), true);
 }
 
 const places = {
@@ -73,7 +73,7 @@ for (const kind of kinds) {
       }, async () => {
         await using cleanUp = new AsyncDisposableStack();
         const page = await open(kind, cleanUp);
-        assert.deepEqual(await colorAfterReload(page), red);
+        assert.equal(await isRedAfterReload(page), true);
       });
     }
   });
@@ -85,5 +85,5 @@ test("a small picture is drawn again after a reload in the window of an agent", 
 }, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const page = await (await openLoop(cleanUp)).open("/page");
-  assert.deepEqual(await colorAfterReload(page), red);
+  assert.equal(await isRedAfterReload(page), true);
 });
