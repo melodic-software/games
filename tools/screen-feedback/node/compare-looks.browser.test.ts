@@ -10,7 +10,7 @@ import { inBrowser } from "./fixtures/stage.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 const neutral = "#f5f5f6";
-const light = "#f4f6f1";
+const light = "#f3f5ee";
 
 const groundOf = (person: Person) => (): Promise<string | undefined> =>
   person.look((root) => {
@@ -108,6 +108,16 @@ test(
     await lists(["Shadow"]);
   },
 );
+
+test("a value that goes back at once is kept as it was", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { page, person, keeps } = await openThemes(cleanUp);
+  await person.pressByKeyboard("Edit look");
+  await person.goToKey("Shadow");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowLeft");
+  await keeps({ shadow: 100 });
+});
 
 test("two looks are compared, and each is worn whole", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();

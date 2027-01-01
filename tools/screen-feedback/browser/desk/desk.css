@@ -726,13 +726,33 @@
 .theme-naming[hidden] {
   display: none;
 }
+.settings:has(> .themes-list) {
+  container: themes / inline-size;
+}
 .themes-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 8.5em), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space);
   margin: 0;
   padding: 3px;
   list-style: none;
+}
+@container themes (width > 30em) {
+  .themes-list {
+    grid-template-columns: repeat(auto-fill, minmax(8.5em, 1fr));
+  }
+}
+@container themes (width > 84em) {
+  .themes-list {
+    grid-template-columns: repeat(auto-fill, minmax(12.5em, 1fr));
+  }
+}
+@media (forced-colors: active) {
+  .theme-key[aria-pressed="true"] .theme-name {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
 }
 .theme-card {
   position: relative;

@@ -51,6 +51,8 @@ function listOf(
   });
   return { format: "values", version: 1, subject, values: Object.fromEntries(values) };
 }
+const settingsIn = ({ values }: Values): Given =>
+  Object.fromEntries(Object.entries(values).map(([name, { now }]) => [name, now]));
 function colorFollowed(name: ColorName, page: PageSeen, { now }: Settings): string {
   const { colors } = colorsOn(page, { ...now, [name]: "auto" });
   return colors[tokenOf(name)] ?? "";
@@ -76,6 +78,7 @@ export function valueRows(about: About) {
   const { screen, session, explain, pageSeen } = desk;
   let shown: Settings | undefined;
   let given = listOf(subject, rules, { start: {}, now: {} });
+  let handedOver = settingsIn(given);
   let waitsFor = 0;
   let worn: string | undefined;
   let isHearing = false;
@@ -152,7 +155,8 @@ export function valueRows(about: About) {
     if (isHearing) {
       return;
     }
-    const moved = rules.filter(([name]) => values.values[name]?.now !== given.values[name]?.now);
+    const moved = rules.filter(([name]) => values.values[name]?.now !== handedOver[name]);
+    handedOver = settingsIn(values);
     const [first, ...others] = moved;
     if (!first) {
       return;
@@ -190,6 +194,7 @@ export function valueRows(about: About) {
       isColorName(name) ? { ...value, auto: colorFollowed(name, page, settings) } : value,
     ]);
     given = { ...given, values: Object.fromEntries(values) };
+    handedOver = settingsIn(given);
     const { theme } = settings.now;
     const isNewTheme = theme !== worn;
     worn = theme;

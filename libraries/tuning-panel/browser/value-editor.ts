@@ -112,7 +112,7 @@ export function valueEditor(screen: Pick<PartsScreen, "wear">, given: Given): Va
     say(help, words.join(" "));
   }
   function show(): void {
-    for (const piece of [find, list, tray]) {
+    for (const piece of isComparing ? [find, list, tray] : [find, list]) {
       piece.show();
     }
     tray.node.hidden = !isComparing;
