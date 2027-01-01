@@ -70,7 +70,6 @@ suite("parts", inBrowser, () => {
           assert.equal(worn.includes(selector), !gone.includes(slice), selector);
         }
         await loop.ask({ word: "clear" });
-        await person.press("Close");
         const isWriting = async () => (await loop.ask({ word: "comments" })).isEditorOpen;
         assert.equal(await valueAtLast(isWriting, false), false);
       },
