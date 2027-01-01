@@ -1,7 +1,9 @@
 import schema from "../schemas/feedback-settings.schema.json" with { type: "json" };
 import type { FeedbackSettings, WindowPlacement } from "./generated/feedback-settings.ts";
 
-export type Values = Readonly<Required<Omit<FeedbackSettings, "$schema" | "windows">>>;
+export type Values = Readonly<
+  Required<Omit<FeedbackSettings, "$schema" | "windows" | "commentKinds">>
+>;
 export type SettingName = keyof Values;
 
 export const layers = ["repository", "user"] as const;
@@ -9,11 +11,14 @@ export type Layer = (typeof layers)[number];
 export type Given = Readonly<Record<string, unknown>>;
 export type GivenBy = Readonly<Partial<Record<Layer, Given>>>;
 
+export type CommentKinds = Readonly<Record<string, string>>;
+
 export interface Settings {
   readonly now: Values;
   readonly from: Readonly<Record<SettingName, Layer | "default">>;
   readonly without: Values;
   readonly windows: Readonly<Record<string, WindowPlacement>>;
+  readonly commentKinds?: CommentKinds;
 }
 
 interface About {
@@ -39,10 +44,35 @@ interface Amount extends About, Range {
   readonly multipleOf: number;
 }
 export type Rule = Choice | Amount;
-const { $schema: _forEditors, windows, ...settable } = schema.properties;
+const { $schema: _forEditors, windows, commentKinds, ...settable } = schema.properties;
 const rules: Readonly<Record<SettingName, Rule>> = settable;
 const placementRules: Readonly<Record<string, Allowed>> = windows.additionalProperties.properties;
 export const allRules = Object.entries(rules) as [SettingName, Rule][];
+
+const idOfKind = new RegExp(commentKinds.propertyNames.pattern);
+const labelOfKind = new RegExp(commentKinds.additionalProperties.pattern);
+export const exampleOfKinds = "fix=Fix, idea=Idea";
+function areKinds(value: unknown): value is CommentKinds {
+  const kinds = hasFields(value) ? Object.entries(value) : [];
+  return (
+    kinds.length >= commentKinds.minProperties &&
+    kinds.length <= commentKinds.maxProperties &&
+    kinds.every(
+      ([id, label]) =>
+        idOfKind.test(id) &&
+        typeof label === "string" &&
+        label.length <= commentKinds.additionalProperties.maxLength &&
+        labelOfKind.test(label),
+    )
+  );
+}
+const readKinds = (text: string): Given =>
+  Object.fromEntries(
+    text.split(",").map((kind) => {
+      const [id = "", ...label] = kind.split("=");
+      return [id.trim(), label.join("=").trim()];
+    }),
+  );
 
 const isKnown = (name: string): name is SettingName => Object.hasOwn(rules, name);
 export const allowedBy = (rule: Allowed): string =>
@@ -89,8 +119,13 @@ export function mistakeIn(name: string, value: unknown): string | undefined {
   if (windowIn(name)) {
     return mistakeInPlacement(name, value);
   }
+  if (name === "commentKinds") {
+    return areKinds(value)
+      ? undefined
+      : `"commentKinds" cannot be ${JSON.stringify(value)}. It is two to seven kinds, each an id with its label: ${exampleOfKinds}.`;
+  }
   if (!isKnown(name)) {
-    return `There is no setting "${name}". There are: ${Object.keys(rules).join(", ")}.`;
+    return `There is no setting "${name}". There are: ${Object.keys(rules).join(", ")}, commentKinds.`;
   }
   const rule = rules[name];
   return fits(rule, value)
@@ -154,7 +189,9 @@ export function resolve(given: GivenBy): Settings {
   });
   const each = (pick: (one: (typeof all)[number]) => unknown): unknown =>
     Object.fromEntries(all.map((one) => [one.name, pick(one)]));
+  const kinds = layers.map((layer) => given[layer]?.commentKinds).findLast(areKinds);
   return {
+    ...(kinds && { commentKinds: kinds }),
     now: each(({ now }) => now) as Values,
     from: each(({ from }) => from) as Settings["from"],
     without: each(({ without }) => without) as Values,
@@ -172,6 +209,9 @@ function readAs(rule: Allowed | undefined, text: string): unknown {
   return isNumber ? Number(text) : text;
 }
 export function readWritten(name: string, text: string): { name: string; value: unknown } {
+  if (name === "commentKinds") {
+    return { name, value: readKinds(text) };
+  }
   const [, window, field] = /^(windows\.[^.]+)\.([^.]+)$/.exec(name) ?? [];
   return window && field
     ? { name: window, value: { [field]: readAs(placementRules[field], text) } }

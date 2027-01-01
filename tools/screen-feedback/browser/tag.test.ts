@@ -10,13 +10,18 @@ test("each part of the script tag arrives in its field", () => {
     version: "3f2a91c",
     notice: "Only we read this.",
     textSize: "120",
+    commentKinds: "fix=Fix, idea=Good idea",
     "windows.panel.place": "left",
   };
   assert.deepEqual(readTag(written), {
     intake: { endpoint: "/v1/intake", repository: "example/app", kind: "issue", issueNumber: 12 },
     version: "3f2a91c",
     notice: "Only we read this.",
-    settings: { textSize: 120, windows: { panel: { place: "left" } } },
+    settings: {
+      textSize: 120,
+      commentKinds: { fix: "Fix", idea: "Good idea" },
+      windows: { panel: { place: "left" } },
+    },
   });
   const { intake } = readTag({ repository: "example/app", endpoint: "https://example.org/in" });
   assert.deepEqual(intake, {
@@ -34,6 +39,7 @@ test("a mistake in the script tag is an error that names it", () => {
     [{ ...right, repo: "x" }, /no setting "repo"/],
     [{ ...right, target: "12" }, /no setting "target"/],
     [{ ...right, textSize: "7" }, /"textSize" cannot be 7/],
+    [{ ...right, commentKinds: "fix" }, /"commentKinds" cannot be .*two to seven kinds/],
   ] as const) {
     assert.throws(() => readTag(written), says);
   }

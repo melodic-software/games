@@ -1,11 +1,13 @@
 import { newIdAlsoOnPlainHttp } from "../../core/annotation.ts";
-import type { DrawnObjects } from "../adapter.ts";
+import type { Box } from "../../core/shapes.ts";
+import type { DrawnObjects, Feedback } from "../adapter.ts";
 import { fromBase64 } from "../base64.ts";
 import type { AdapterHere } from "./hear-adapter.ts";
 
-type Called = "objects" | "screenshot" | "onChange";
+type Called = "objects" | "screenshot" | "onChange" | "connect";
 export interface CallsOfWorld extends DrawnObjects, Omit<AdapterHere, Called> {
   screenshot(): Promise<string | undefined>;
+  connect(): void;
 }
 type Call = keyof CallsOfWorld;
 export interface AskedOfWorld {
@@ -16,18 +18,24 @@ export interface AskedOfWorld {
 export type ToldByWorld =
   | { readonly id: string; readonly value?: unknown }
   | { readonly id: string; readonly refused: string }
-  | { readonly isChanged: true };
+  | { readonly isChanged: true }
+  | { readonly feedback: keyof Feedback; readonly box?: Box | undefined };
 export const answerOf = (name: string): string => `${name}-answer`;
 
 export function pageWorld(name: string): AdapterHere {
   const waiting = new Map<string, PromiseWithResolvers<unknown>>();
   let hear = (): void => undefined;
+  let feedback: Feedback | undefined;
   let answered: { readonly id: string; readonly value?: unknown } | undefined;
 
   addEventListener(answerOf(name), (event) => {
     const told: ToldByWorld = JSON.parse((event as CustomEvent<string>).detail);
     if ("isChanged" in told) {
       hear();
+      return;
+    }
+    if ("feedback" in told) {
+      feedback?.[told.feedback](told.box);
       return;
     }
     const asked = waiting.get(told.id);
@@ -65,6 +73,7 @@ export function pageWorld(name: string): AdapterHere {
     };
   const screenshot = askLater("screenshot");
   const lists = askNow("lists");
+  const connect = askNow("connect");
   return {
     pause: askNow("pause"),
     objects: { hitTest: askNow("hitTest"), getByName: askNow("getByName") },
@@ -81,6 +90,10 @@ export function pageWorld(name: string): AdapterHere {
     },
     onChange(next) {
       hear = next;
+    },
+    connect(next) {
+      feedback = next;
+      connect();
     },
   };
 }

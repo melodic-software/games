@@ -16,7 +16,7 @@ import type { Callout, Comment, Reply, Response } from "../core/generated/feedba
 import type { State } from "../core/log.ts";
 import type { KnownComment } from "../core/query.ts";
 import type { WrittenPlace } from "../core/selectors.ts";
-import type { SettingName, Values } from "../core/settings.ts";
+import type { CommentKinds, SettingName, Values } from "../core/settings.ts";
 import type { Box } from "../core/shapes.ts";
 import type { Stroke } from "../core/sides.ts";
 import type { DocumentSession, UnstoredFile } from "../core/wire.ts";
@@ -89,13 +89,12 @@ interface PanelCalls
   extends ViewCalls,
     RecordCalls,
     Pick<DocumentSession, "used" | "keep" | "drop"> {}
-export type CommentKinds = Readonly<Record<string, string>>;
 export interface Pointed extends WrittenPlace {
   readonly label?: string;
 }
 export type PageHere = Omit<
   AdapterHere,
-  "pause" | "objects" | "readState" | "screenshot" | "onChange"
+  "pause" | "objects" | "readState" | "screenshot" | "onChange" | "connect"
 >;
 export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   readonly screen: { wear(url: string): void };

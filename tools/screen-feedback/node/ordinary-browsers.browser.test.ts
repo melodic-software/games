@@ -358,6 +358,26 @@ for (const kind of kinds) {
       assert.equal(service.entries.length, 1);
     });
 
+    test("the service gets the kind, and the browser in which it was seen", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const tag = goodTag.replace(
+        "data-version",
+        'data-comment-kinds="fix=Fix, idea=Idea" data-version',
+      );
+      const { open, service } = await openHosted(kind, cleanUp, tag);
+      const { page, person } = await open("/page");
+      await pointAt(page, person, "#save");
+      await person.press("Idea");
+      await person.goToKey("Comment");
+      await person.write("A bell");
+      await page.keyboard.press("Control+Enter");
+      await person.sees("Sent");
+      const { message = "" } = service.entries[0] ?? {};
+      assert.match(message, /^A bell\n/);
+      assert.match(message, /\nKind: idea\n/);
+      assert.match(message, /\nBrowser: .+, light/);
+    });
+
     test("a page loads a small launcher, and the tool when somebody wants it", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const { load, loaded } = await openHosted(kind, cleanUp, automatic);

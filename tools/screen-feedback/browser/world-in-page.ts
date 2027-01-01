@@ -14,7 +14,7 @@ const { addEventListener, dispatchEvent, CustomEvent } = globalThis;
 const { parse, stringify } = JSON;
 const { apply } = Reflect;
 const detailOf = Object.getOwnPropertyDescriptor(CustomEvent.prototype, "detail")?.get;
-const { objects, onChange, screenshot, ...others } = hearAdapter();
+const { objects, onChange, screenshot, connect, ...others } = hearAdapter();
 const calls: CallsOfWorld = {
   ...others,
   ...objects,
@@ -22,6 +22,12 @@ const calls: CallsOfWorld = {
     const picture = await screenshot();
     return picture && toBase64(picture);
   },
+  connect: () =>
+    connect({
+      open: () => tell({ feedback: "open" }),
+      close: () => tell({ feedback: "close" }),
+      keepClear: (box) => tell({ feedback: "keepClear", box }),
+    }),
 };
 
 function tell(told: ToldByWorld): void {

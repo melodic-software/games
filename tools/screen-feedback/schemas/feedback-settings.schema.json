@@ -250,6 +250,19 @@
         }
       ]
     },
+    "commentKinds": {
+      "title": "Kinds of comments",
+      "description": "What a comment can be, each kind by its id with the label that the person reads. A request that names its own shows those instead.",
+      "type": "object",
+      "minProperties": 2,
+      "maxProperties": 7,
+      "propertyNames": { "pattern": "^[a-z0-9][a-z0-9-]{0,39}$" },
+      "additionalProperties": {
+        "type": "string",
+        "maxLength": 40,
+        "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
+      }
+    },
     "windows": {
       "title": "Windows",
       "description": "Where each window of the tool stands. Sizes are in text sizes, so a window grows with its text.",

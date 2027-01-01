@@ -137,6 +137,8 @@ suite("technical details", { concurrency: 4 }, () => {
         "language",
         "colorScheme",
         "zoom",
+        "reducedMotion",
+        "graphics",
       ]);
     },
   );

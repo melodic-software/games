@@ -6,9 +6,9 @@ type AboutSettings = Extract<Request, { word: "settings" | "set" }>;
 
 export function answerSettings(settings: OpenSettings, request: AboutSettings): Response {
   const wanted = allRules.filter(([name]) => (request.name ?? name) === name);
-  const isAboutWindows = request.name?.split(".")[0] === "windows";
-  if (request.name !== undefined && wanted.length === 0 && !isAboutWindows) {
-    const names = [...allRules.map(([name]) => name), "windows"].join(", ");
+  const isAbout = (name: string): boolean => (request.name?.split(".")[0] ?? name) === name;
+  if (wanted.length === 0 && !(isAbout("windows") || isAbout("commentKinds"))) {
+    const names = [...allRules.map(([name]) => name), "commentKinds", "windows"].join(", ");
     return refusal(`There is no setting "${request.name}". There are: ${names}.`, ["settings"]);
   }
   if (request.word === "set") {
@@ -21,7 +21,7 @@ export function answerSettings(settings: OpenSettings, request: AboutSettings): 
       throw error;
     }
   }
-  const { now, from, windows } = settings.now();
+  const { now, from, windows, commentKinds } = settings.now();
   const mistakes = settings.mistakes();
   const isCovered = ([name]: (typeof wanted)[number]): boolean =>
     request.word === "set" && request.value !== undefined && from[name] !== request.scope;
@@ -40,7 +40,8 @@ export function answerSettings(settings: OpenSettings, request: AboutSettings): 
           },
         ]),
       ),
-      ...((request.name === undefined || isAboutWindows) && { windows }),
+      ...(isAbout("commentKinds") && commentKinds && { commentKinds }),
+      ...(isAbout("windows") && { windows }),
       ...(wanted.some(isCovered) && {
         note: "It is kept, but does not show here: the person has set something else, and that wins.",
       }),

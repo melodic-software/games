@@ -18,6 +18,16 @@ test("a value that cannot be is passed over and named, and what lies below it ho
   assert.match(mistakes[0] ?? "", /user: "textSize" cannot be 125.*80 to 160 in steps of 10/);
 });
 
+test("the kinds of comments of the person win over those of the repository, as a whole", () => {
+  const repository = { commentKinds: { fix: "Fix", idea: "Idea" } };
+  const user = { commentKinds: { good: "Good", bad: "Bad" } };
+  assert.deepEqual(resolve({ repository, user }).commentKinds, user.commentKinds);
+  const faulty = { commentKinds: { Fix: "Fix", idea: "" } };
+  assert.deepEqual(resolve({ repository, user: faulty }).commentKinds, repository.commentKinds);
+  assert.equal(mistakesIn({ user: faulty }).length, 1);
+  assert.equal("commentKinds" in resolve({}), false);
+});
+
 test("a number can be its smallest and its largest value, and none beyond them", () => {
   const isAllowed = (value: number): boolean => mistakeIn("textSize", value) === undefined;
   assert.deepEqual([70, 80, 160, 170].map(isAllowed), [false, true, true, false]);

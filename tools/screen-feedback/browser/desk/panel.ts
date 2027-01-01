@@ -1,7 +1,9 @@
 import { make, unitOf } from "@melodic-software/design-system";
 
 import { corners, type Place, sides } from "../../core/docking.ts";
+import { type Corner, freeCorner } from "../../core/free-corner.ts";
 import { hasNewReply } from "../../core/new-reply.ts";
+import type { Box } from "../../core/shapes.ts";
 import { type Way, wayOfZones } from "../../core/zones.ts";
 import { openDock } from "../dock/dock.ts";
 import { placeKey } from "../dock/place-key.ts";
@@ -180,7 +182,12 @@ export function openPanel(
     unfold: (): void => dock.unfoldForNow(true),
     standSmall,
     offerTools: offered.offer,
-    startAt: dock.startAt,
+    foldForNow: dock.foldForNow,
+    startAt(corner: Corner, clear: Box | undefined): void {
+      const { innerWidth: width, innerHeight: height } = globalThis;
+      const size = { width: node.offsetWidth, height: height / 2 };
+      dock.startAt(freeCorner(corner, clear, { size, room: { width, height } }));
+    },
     countComments: (count: number): void => zones.zoneOf("comments").count(count),
     stop(): void {
       newSize.disconnect();

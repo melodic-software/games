@@ -7,7 +7,14 @@ import { parseArgs } from "node:util";
 import { patienceMinutes } from "../core/agent-now.ts";
 import type { Some } from "../core/annotation.ts";
 import { openSettings } from "../core/open-settings.ts";
-import { allowedBy, allowedPlaces, allRules, layers, readWritten } from "../core/settings.ts";
+import {
+  allowedBy,
+  allowedPlaces,
+  allRules,
+  exampleOfKinds,
+  layers,
+  readWritten,
+} from "../core/settings.ts";
 import { answerSettings } from "../node/answer-settings.ts";
 import { callProcess, startProcess } from "../node/call-process.ts";
 import {
@@ -106,7 +113,8 @@ const help = `A person points at a running page and says what is wrong; you answ
       Password, payment and one-time-code fields and [data-private] are blank. "noScreenshot" says why
       there is none. "files" are the attachments, each with its "path". "missingFiles" could not be
       kept: ask for one if you need it. "details" is what went before the comment: "breadcrumbs" are
-      the last actions, page errors and failed requests, "browser" is the browser. "leftOut" names
+      the last actions, page errors and failed requests, "browser" is the browser, and "pageState" the state that the page
+      itself handed over. "values" are values of the page that the person wants changed. "leftOut" names
       what is off or what the person removed. "rewordings" are words to put in place of others.
   screen-feedback settings [<name>]
       What can be set: the value now, who set it, what else is allowed, and mistakes in the files.
@@ -115,6 +123,7 @@ const help = `A person points at a running page and says what is wrong; you answ
       .screen-feedback/settings.json. An open window shows it at once. What the user has set wins
       over the repository. Without a value it is reset. The settings and their defaults:
 ${linesOfSettings}
+      What a comment can be: set commentKinds "${exampleOfKinds}"
       Where a window stands: set windows.panel.place left  (${allowedPlaces})
   screen-feedback reload
       The page has a newer version now. The person is asked to load it, or it loads by itself (setting

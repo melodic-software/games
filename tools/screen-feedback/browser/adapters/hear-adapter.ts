@@ -1,8 +1,9 @@
 import type { Setting, Values } from "@melodic-software/tuning-panel";
 
 import type { PageState } from "../../core/details.ts";
-import type { Adapter, DrawnObjects, ListOfPage } from "../adapter.ts";
+import type { DrawnObjects, Feedback, ListOfPage } from "../adapter.ts";
 import { checkedDrawing, checkedLists, checkedState, checkedValues } from "./check-handed-over.ts";
+import { handedOver } from "./handed-over.ts";
 
 type OfferedPart = "state" | "values" | "lists" | "screenshot";
 export interface AdapterHere {
@@ -17,13 +18,15 @@ export interface AdapterHere {
   act(list: string, entry: string, action: string): Promise<void>;
   screenshot(): Promise<Blob | undefined>;
   onChange(hear: () => void): void;
+  connect(feedback: Feedback): void;
 }
 type AskedOften = "objects" | "values" | "lists";
-const name = "screenFeedback";
 
 export function hearAdapter(): AdapterHere {
   const { reportError } = globalThis;
-  let adapter = Reflect.get(globalThis, name) as Adapter | undefined;
+  const adapterNow = handedOver(replaced);
+  let adapter = adapterNow();
+  let feedback: Feedback | undefined;
   let isHeld = false;
   let letGo: (() => void) | undefined;
   let hear = (): void => undefined;
@@ -60,24 +63,26 @@ export function hearAdapter(): AdapterHere {
     }
   }
 
-  Object.defineProperty(globalThis, name, {
-    configurable: true,
-    enumerable: false,
-    get: () => adapter,
-    set(next: Adapter | undefined) {
-      if (isHeld) {
-        goOn();
-      }
-      attempt(() => unsubscribe?.());
-      adapter = next;
-      faulty.clear();
-      unsubscribe = attempt(() => adapter?.subscribe?.(changed));
-      if (isHeld) {
-        pause();
-      }
-      changed();
-    },
-  });
+  function tellConnected(): void {
+    const now = feedback;
+    if (now) {
+      attempt(() => adapter?.connected?.(now));
+    }
+  }
+  function replaced(): void {
+    if (isHeld) {
+      goOn();
+    }
+    attempt(() => unsubscribe?.());
+    adapter = adapterNow();
+    faulty.clear();
+    unsubscribe = attempt(() => adapter?.subscribe?.(changed));
+    if (isHeld) {
+      pause();
+    }
+    tellConnected();
+    changed();
+  }
   return {
     pause(isWanted) {
       if (isWanted !== isHeld) {
@@ -114,6 +119,10 @@ export function hearAdapter(): AdapterHere {
     },
     onChange(next) {
       hear = next;
+    },
+    connect(next) {
+      feedback = next;
+      tellConnected();
     },
   };
 }

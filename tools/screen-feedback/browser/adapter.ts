@@ -33,12 +33,22 @@ export interface ListOfPage {
   }[];
 }
 /**
+ * What an application may do with the tool, or with its button as long as the tool is not loaded.
+ * "keepClear" only chooses the corner at the start: a place that the person has chosen stays.
+ */
+export interface Feedback {
+  open(): void;
+  close(): void;
+  keepClear(box: Box | undefined): void;
+}
+/**
  * What an application may hand over as globalThis.screenFeedback, before or after the tool starts.
  * Each part may be left out, and then nothing of it is shown. Points and boxes are in pixels of its
  * window. The tool takes copies, made of JSON text. "restore" and "act" refuse by throwing an Error,
  * and the person reads its message. "objects" are those that the application draws on a canvas.
  * "screenshot" is the whole window as it is now, without what is private. "subscribe" says when
- * values or lists are no longer what they were.
+ * values or lists are no longer what they were. "connected" comes again with another Feedback when
+ * the tool takes the place of its button: keep only the newest.
  */
 export interface Adapter {
   pause?(): () => void;
@@ -51,4 +61,5 @@ export interface Adapter {
   };
   screenshot?(): Promise<Blob>;
   subscribe?(changed: () => void): () => void;
+  connected?(feedback: Feedback): void;
 }

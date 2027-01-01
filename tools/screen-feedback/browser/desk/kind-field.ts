@@ -1,7 +1,8 @@
 import { type Lever, lever, make } from "@melodic-software/design-system";
 
 import { kindOf, withKind } from "../../core/comment-kind.ts";
-import type { CommentKinds, Drafts } from "../slice.ts";
+import type { CommentKinds } from "../../core/settings.ts";
+import type { Drafts } from "../slice.ts";
 import { word } from "../strings.ts";
 
 interface Given {
@@ -11,7 +12,7 @@ interface Given {
 
 export function kindField({ drafts, kindsNow }: Given) {
   const node = make("div", { class: "kind", hidden: true });
-  let drawn: CommentKinds | undefined;
+  let drawn = "";
   let choice: Lever<string> | undefined;
 
   const comment = () => {
@@ -38,7 +39,7 @@ export function kindField({ drafts, kindsNow }: Given) {
       look: "roomy",
     });
     node.replaceChildren(choice.node);
-    drawn = kinds;
+    drawn = JSON.stringify(kinds);
   }
   return {
     node,
@@ -46,7 +47,7 @@ export function kindField({ drafts, kindsNow }: Given) {
       const [kinds, item] = [kindsNow(), comment()];
       node.hidden = !(kinds && item);
       if (kinds && item) {
-        if (kinds !== drawn) {
+        if (JSON.stringify(kinds) !== drawn) {
           draw(kinds);
         }
         choice?.show(kindOf(item) ?? "");

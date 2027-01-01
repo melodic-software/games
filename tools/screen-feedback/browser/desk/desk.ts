@@ -6,22 +6,14 @@ import { contentOf } from "../../core/edit.ts";
 import type { Comment } from "../../core/generated/feedback-log.ts";
 import { isAboutRequest, newestSent, threadIdOf } from "../../core/log.ts";
 import { Refused } from "../../core/refused.ts";
-import { type Values, valuesAtStart } from "../../core/settings.ts";
+import { type CommentKinds, type Values, valuesAtStart } from "../../core/settings.ts";
 import type { Box } from "../../core/shapes.ts";
 import { textOf } from "../../core/text.ts";
 import { scrollThatUncovers } from "../../core/uncover.ts";
 import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
 import { openFileView } from "../file-view/file-view.ts";
 import { wordsForPerson } from "../refused-words.ts";
-import type {
-  CalloutsOnPage,
-  CommentKinds,
-  Desk,
-  Draft,
-  PanelSlice,
-  PictureKind,
-  View,
-} from "../slice.ts";
+import type { CalloutsOnPage, Desk, Draft, PanelSlice, PictureKind, View } from "../slice.ts";
 import { lookAt, whereIs } from "../surface/look-at.ts";
 import type { Finder } from "../surface/resolve.ts";
 import { warnOfLoss } from "../warn-of-loss.ts";
@@ -167,7 +159,7 @@ export function openDesk({
     panel: panel.node,
     nodeOfCallout,
     keepPlacement,
-    kindsNow: () => commentKinds,
+    kindsNow: () => commentKinds ?? view?.settings.commentKinds,
     neighborsOf: (opened) => neighborsOf([{ comments: listed }], opened),
   });
   const late = openLateWords((last, words) => {
@@ -346,6 +338,7 @@ export function openDesk({
     focus: panel.focus,
     panel: panel.node,
     startPanelAt: panel.startAt,
+    foldForNow: panel.foldForNow,
     editor: editor.node,
     placeEditor: editor.place,
     unfold: panel.unfold,

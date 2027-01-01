@@ -5,12 +5,14 @@ import { hasBody, isResponse } from "../core/annotation.ts";
 import type { MovedMark, Places, Push } from "../core/contracts.ts";
 import { type Details, detailsFor } from "../core/details.ts";
 import type { FramesAround } from "../core/frames.ts";
+import type { Corner } from "../core/free-corner.ts";
 import type { Comment } from "../core/generated/feedback-log.ts";
 import type { PageStyle } from "../core/page-colors.ts";
 import { knownComments } from "../core/query.ts";
 import { nothingRecent } from "../core/recent.ts";
 import type { Selectors } from "../core/selectors.ts";
 import { type SettingName, type Values, valuesAtStart } from "../core/settings.ts";
+import type { Box } from "../core/shapes.ts";
 import {
   type Described,
   type DocumentSession,
@@ -213,6 +215,8 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   let left = before;
   let hasShown = false;
   let areLettersThere = !isOutermost;
+  let corner: Corner = "bottom-right";
+  let clear: Box | undefined;
   let theme: ReturnType<typeof openTheme> | undefined;
   let style: PageStyle | undefined;
 
@@ -420,7 +424,8 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
       sheet: host.theme,
       levers: valuesAtStart,
       read(next) {
-        desk?.startPanelAt(next.isFromRight ? "bottom-left" : "bottom-right");
+        corner = next.isFromRight ? "bottom-left" : "bottom-right";
+        desk?.startPanelAt(corner, clear);
         if (!isOutermost && JSON.stringify(next) !== JSON.stringify(style)) {
           style = next;
           passStyle();
@@ -441,6 +446,16 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     }
     hearOtherPage(() => show(), signal);
     adapter.onChange(() => show());
+    if (desk) {
+      adapter.connect({
+        open: desk.unfold,
+        close: desk.foldForNow,
+        keepClear(box) {
+          clear = box;
+          desk.startPanelAt(corner, clear);
+        },
+      });
+    }
   }
   function leave(): LeftBehind | undefined {
     const last = hasShown && desk ? desk.leftBehind() : left;
