@@ -1,4 +1,4 @@
-import { make, placeBeside, say, windowBox } from "@melodic-software/design-system";
+import { type Box, make, placeBeside, say, windowBox } from "@melodic-software/design-system";
 
 import type { CommentKinds } from "../../core/comment-kinds.ts";
 import { type Attachment, attachmentsOf } from "../../core/files.ts";
@@ -29,14 +29,14 @@ const gap = 8;
 const roomBesidePin = 10;
 
 interface Around {
-  readonly panel: HTMLElement;
+  readonly windowsIn: ShadowRoot;
   readonly nodeOfCallout: CalloutsOnPage["nodeOf"];
   readonly kindsNow: () => CommentKinds | undefined;
 }
 
 export function openEditor(
   desk: Desk<"useTool" | "withdraw" | "hide">,
-  { panel, nodeOfCallout, kindsNow }: Around,
+  { windowsIn, nodeOfCallout, kindsNow }: Around,
 ) {
   const { drafts } = desk;
   const field = wordsField(desk, word("editor.comment"));
@@ -157,13 +157,21 @@ export function openEditor(
           .filter(({ width }) => width > 0)
       : [];
   }
+  const otherWindows = (): HTMLElement[] =>
+    [...windowsIn.querySelectorAll<HTMLElement>(".desk, .own-window")].filter(
+      (one) => one !== node && one.checkVisibility(),
+    );
   function place(): void {
     if (node.hidden || node.dataset.position !== "mark") {
       return;
     }
     const { box, arrow, number: pin } = drafts.now()?.where ?? {};
-    const { left, top, right, bottom } = panel.getBoundingClientRect();
-    const beside = { left, top, right, bottom };
+    const others = otherWindows();
+    const [panel = windowBox(), ...windows] = others.map(placeOf);
+    const grips = others
+      .flatMap((one) => [...one.querySelectorAll(".grip")])
+      .filter((one) => one.checkVisibility())
+      .map(placeOf);
     const roomForPin = Number.parseFloat(getComputedStyle(number).minWidth) + roomBesidePin;
     const things = box
       ? ([
@@ -176,10 +184,11 @@ export function openEditor(
           ...answeredHere(),
           ...(arrow ? [sidesOf(arrow)] : []),
           ...(pin ? [sidesOf(pin)] : []),
-          beside,
+          panel,
+          ...windows,
         ] as const)
-      : ([beside] as const);
-    placeBeside(node, { things, room: windowBox(), gap });
+      : ([panel, ...windows] as const);
+    placeBeside(node, { things, room: windowBox(), gap, grips });
   }
 
   function showComment({ comments, state }: View, item: Draft["item"]): void {
@@ -296,8 +305,10 @@ export function openEditor(
       }
       talk.hidden = said.hidden;
       newSize.observe(node);
-      newSize.observe(panel);
-      newPlace.observe(panel, { attributeFilter: ["style", "data-position"] });
+      for (const one of otherWindows()) {
+        newSize.observe(one);
+        newPlace.observe(one, { attributeFilter: ["style", "data-position"] });
+      }
       addEventListener("resize", place);
     } else {
       stop();
@@ -324,6 +335,10 @@ export function openEditor(
 function asksBack({ state }: Pick<View, "state">, item: Draft["item"]): boolean {
   const thread = state.threads.get(threadIdOf(item));
   return thread !== undefined && isAboutRequest(thread);
+}
+function placeOf(element: Element): Box {
+  const { left, top, right, bottom } = element.getBoundingClientRect();
+  return { left, top, right, bottom };
 }
 type Message = Thread["messages"][number];
 const drawMessage =

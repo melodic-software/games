@@ -180,7 +180,6 @@ export function openDesk({
   );
   const editor = openConversation(desk, {
     home: panel.home,
-    panel: panel.node,
     nodeOfCallout,
     keepPlacement,
     kindsNow: () => commentKinds ?? view?.settings.commentKinds,
@@ -365,7 +364,9 @@ export function openDesk({
         session.setWriting(undefined);
         return;
       }
-      drafts.begin({ item, ...(item.motivation === "commenting" && placeOf(item)) });
+      const isReply = item.motivation === "replying";
+      const comment = isReply ? now.comments.get(threadIdOf(item))?.comment : item;
+      drafts.begin({ item, ...(comment && placeOf(comment)) });
     },
     mark(made: FrameMark): void {
       if (choosing) {

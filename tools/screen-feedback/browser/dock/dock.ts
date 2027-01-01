@@ -322,6 +322,15 @@ export function openDock({
     dress();
     put(sizeOf(edge, boxOf(node)));
   }
+  function comeToFront(): void {
+    if (node.classList.contains("docked")) {
+      const root = node.getRootNode() as ShadowRoot;
+      root.querySelector("[data-in-front]")?.removeAttribute("data-in-front");
+      node.toggleAttribute("data-in-front", true);
+    }
+  }
+  node.addEventListener("pointerdown", comeToFront);
+  node.addEventListener("focusin", comeToFront);
   node.addEventListener("keydown", (event) => {
     const step = arrows[event.key];
     if (!step || event.target !== node) {

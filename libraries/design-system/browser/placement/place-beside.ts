@@ -17,6 +17,8 @@ export interface Surroundings {
   /** Where a card may stand. Keys and bars are outside of it. */
   readonly room: Box;
   readonly gap: number;
+  /** What a hand takes other windows by. Each keeps a free end, even where that hides more. */
+  readonly grips?: readonly Box[];
 }
 interface Placed {
   readonly left: number;
@@ -31,6 +33,7 @@ interface Stretch {
 }
 
 const firstMatters = 4;
+const freeEnd = 44;
 
 const shared = (from: number, to: number, [start, end]: readonly [number, number]): number =>
   Math.max(0, Math.min(to, end) - Math.max(from, start));
@@ -47,6 +50,12 @@ function hiddenOf({ left, right, top, bottom }: Box, card: Box): number {
   );
 }
 
+const freeEndOf = ({ left, right }: Box): number => Math.min(freeEnd, right - left);
+function isHeld(grip: Box, card: Box): boolean {
+  const isApart = shared(card.top, card.bottom, [grip.top, grip.bottom]) === 0;
+  return isApart || Math.max(card.left - grip.left, grip.right - card.right) >= freeEndOf(grip);
+}
+
 export function windowBox(): Box {
   const isWithoutDoctype = document.compatMode === "BackCompat";
   const withoutScrollbars = isWithoutDoctype ? document.body : document.documentElement;
@@ -55,7 +64,10 @@ export function windowBox(): Box {
 }
 
 /** Where a card hides as little as possible, and stands near what it is about. */
-export function besidePlace({ width, height }: Card, { things, room, gap }: Surroundings): Placed {
+export function besidePlace(
+  { width, height }: Card,
+  { things, room, gap, grips = [] }: Surroundings,
+): Placed {
   const [first] = things;
   const inside = (left: number, top: number): Box => {
     const x = fitIn(left, width, { from: room.left, to: room.right, gap });
@@ -64,7 +76,11 @@ export function besidePlace({ width, height }: Card, { things, room, gap }: Surr
   };
   const sides = things.flatMap(({ left, right }) => [right + gap, left - gap - width]);
   const heights = [(first.top + first.bottom - height) / 2, room.top, room.bottom];
-  const places = [...sides, room.left, room.right].flatMap((left) =>
+  const ends = grips.flatMap((grip) => [
+    grip.left + freeEndOf(grip),
+    grip.right - freeEndOf(grip) - width,
+  ]);
+  const places = [...sides, ...ends, room.left, room.right].flatMap((left) =>
     heights.map((top) => inside(left, top)),
   );
   const coveredBy = (card: Box): number =>
@@ -74,8 +90,11 @@ export function besidePlace({ width, height }: Card, { things, room, gap }: Surr
     const down = Math.abs(card.top + card.bottom - first.top - first.bottom) / 2;
     return coveredBy(card) + hiddenOf(first, card) * (firstMatters - 1) + across + down;
   };
+  const lost = (card: Box): number => grips.filter((grip) => !isHeld(grip, card)).length;
+  const isBetter = (card: Box, least: Box): boolean =>
+    (lost(card) - lost(least) || cost(card) - cost(least)) < 0;
   const cheapest = (cards: readonly Box[]): Box =>
-    cards.reduce((least, card) => (cost(card) < cost(least) ? card : least));
+    cards.reduce((least, card) => (isBetter(card, least) ? card : least));
   const beside = cheapest(places);
   const middle = (first.left + first.right - width) / 2;
   const inItsColumn = things.flatMap(({ top, bottom }) => [

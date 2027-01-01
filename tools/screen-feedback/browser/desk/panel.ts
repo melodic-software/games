@@ -12,7 +12,6 @@ import { quietKey } from "../keys.ts";
 import { openPanes, type PaneOffer } from "../panes/panes.ts";
 import type { Contribution, PanelPart, PanelWindow, SmallForm, View } from "../slice.ts";
 import { word } from "../strings.ts";
-import { boxOf } from "../surface/box-of.ts";
 import { openLists } from "./lists.ts";
 import { offeredTools } from "./offered-tools.ts";
 import type { Home, KeepPlacement } from "./own-window.ts";
@@ -125,7 +124,7 @@ export function openPanel(
     keepOrder: (names) => keepPlacement(name, { panes: [...names] }),
   });
   let way: Way | undefined;
-  const home: Home = { root, paneOf: panes.paneOf, at: dock.at, box: () => boxOf(node) };
+  const home: Home = { root, node, paneOf: panes.paneOf, at: dock.at };
   const lists = openLists(openAtFirst, { home, keepPlacement });
   const controls = openControls(root);
   collapsible.prepend(...nodesAt("first"), lists.node, panes.node);
