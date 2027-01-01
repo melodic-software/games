@@ -100,7 +100,7 @@ async function useList({ page, person }: Seat): Promise<void> {
   await person.press("Page actions");
   await person.sees("First level");
   const looks = await person.look((root) =>
-    [".page-lists h3", ".page-lists li > span"].map((one) => {
+    [".page-lists h3", ".page-lists li span"].map((one) => {
       const title = root.querySelector(one);
       return title && getComputedStyle(title).fontWeight;
     }),
@@ -263,10 +263,18 @@ async function succeedScrolledUp(
   }
 }
 
+const lastInSight = (person: Person): Promise<number> =>
+  person.look((root) => {
+    const bottomOf = (one: Element): number => one.getBoundingClientRect().bottom;
+    const ends = [...root.querySelectorAll(".page-lists, .collapsible")].map(bottomOf);
+    const entries = [...root.querySelectorAll(".page-lists li")];
+    return entries.filter((one) => bottomOf(one) <= Math.min(...ends)).length;
+  });
+
 const looks = [
-  ["on a screen", { width: 1280, height: 800 }, 5],
-  ["at a zoom of 200 %", { width: 640, height: 400 }, 4],
-  ["on a phone", { width: 390, height: 844 }, 3],
+  ["on a screen", { width: 1280, height: 800 }],
+  ["at a zoom of 200 %", { width: 640, height: 400 }],
+  ["on a phone", { width: 390, height: 844 }],
 ] as const;
 for (const kind of kinds) {
   const here = { skip: whyNot(kind), timeout: 60_000 };
@@ -289,17 +297,19 @@ for (const kind of kinds) {
         await person.press("Page actions");
       }
     }
-    for (const [where, size, nearlyFull] of looks) {
+    for (const [where, size] of looks) {
+      let last = 0;
       for (const [position, counts] of [
-        ["bottom-right", [2, 12]],
-        ["top-left", [nearlyFull]],
+        ["bottom-right", () => [2, 12]],
+        ["top-left", () => [last - 1]],
       ] as const) {
         await t.test(`${where}, ${position}`, async () => {
           await page.setViewportSize(size);
           await ask({ word: "set", scope: "user", name: "windows.panel", value: { position } });
           assert.equal(await valueAtLast(positionNow, position), position);
-          for (const count of counts) {
+          for (const count of counts()) {
             await onList(count, async () => {
+              last = await lastInSight(person);
               for (const entry of [1, count]) {
                 await pressTwice({ page, person }, "Delete", entry);
                 await pressTwice({ page, person }, "Start", entry);
@@ -309,7 +319,11 @@ for (const kind of kinds) {
         });
       }
       await t.test(`${where}, an action that works leaves its key in place`, async () => {
-        await onList(12, () => succeedScrolledUp({ page, person }, nearlyFull + 1));
+        await onList(12, async () => {
+          last = await lastInSight(person);
+          assert.ok(last > 2 && last < 12, `${last} entries in sight`);
+          await succeedScrolledUp({ page, person }, last);
+        });
       });
     }
   });

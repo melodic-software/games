@@ -15,13 +15,13 @@ interface ActionInEntry extends ActionInList {
 interface Answer {
   readonly words: string;
   readonly isAbove: boolean;
-  readonly height: number;
+  readonly roomBefore: number;
 }
 interface Part<Item> {
   readonly node: HTMLElement;
   show(item: Item): void;
 }
-const noAnswer: Answer = { words: "", isAbove: false, height: 0 };
+const noAnswer: Answer = { words: "", isAbove: false, roomBefore: 0 };
 
 const nameOf = (...ids: readonly string[]): string => JSON.stringify(ids);
 const topOf = (element: Element): number => element.getBoundingClientRect().top;
@@ -69,7 +69,7 @@ export const pageLists: PanelSlice = ({ page, screen }) => {
   const presses = pressesIn(lists, show);
 
   const entryOf = (name: string): HTMLElement | null | undefined =>
-    answerNodes.get(name)?.parentElement;
+    answerNodes.get(name)?.closest("li");
   const scrollers = (): Element[] => [lists, ...(node.parentElement ? [node.parentElement] : [])];
   function isSeenWhole(element: Element): boolean {
     const { top, bottom } = element.getBoundingClientRect();
@@ -83,10 +83,15 @@ export const pageLists: PanelSlice = ({ page, screen }) => {
       one.scrollTop += topOf(key) - top;
     }
   }
-  function write(at: HTMLElement, { words, isAbove, height }: Answer): void {
-    at.textContent = words;
+  function put(at: HTMLElement, isAbove: boolean): void {
+    const entry = at.closest("li");
+    (isAbove ? entry?.querySelector(".entry-text") : entry)?.append(at);
     at.classList.toggle("above", isAbove);
-    at.style.minHeight = `${height}px`;
+  }
+  function write(at: HTMLElement, { words, isAbove, roomBefore }: Answer): void {
+    at.textContent = words;
+    put(at, isAbove);
+    at.closest("li")?.style.setProperty("--room-before", `${roomBefore}px`);
   }
   function answer(entry: string, action: string, words: string, top: number): void {
     const at = answerNodes.get(entry);
@@ -96,15 +101,15 @@ export const pageLists: PanelSlice = ({ page, screen }) => {
     if (!(at && key)) {
       return;
     }
-    const heightBefore = heightOf(at);
+    const { paddingTop } = getComputedStyle(at.closest("li") ?? at);
+    const heightBefore = heightOf(at) + Number.parseFloat(paddingTop);
     lists.style.removeProperty("--room-below");
     write(at, { ...noAnswer, words });
     const isAbove = Math.abs(topOf(key) - top) >= 1 || !isSeenWhole(at);
-    at.classList.toggle("above", isAbove);
+    put(at, isAbove);
     scrollTo(key, top);
     const tooLow = topOf(key) - top;
-    const height = tooLow < 0 ? heightOf(at) + Math.min(-tooLow, heightBefore) : 0;
-    write(at, { words, isAbove, height });
+    write(at, { words, isAbove, roomBefore: Math.min(Math.max(0, -tooLow), heightBefore) });
     lists.style.setProperty("--room-below", `${Math.max(0, tooLow)}px`);
     scrollTo(key, top);
   }
@@ -161,7 +166,13 @@ export const pageLists: PanelSlice = ({ page, screen }) => {
     const at = make("p", { class: "told answer" });
     const showActions = openParts(actions, (action) => actionOf(list, entry, action));
     return {
-      node: make("li", { tabindex: -1 }, title, description, actions, at),
+      node: make(
+        "li",
+        { tabindex: -1 },
+        make("div", { class: "entry-text" }, title, description),
+        actions,
+        at,
+      ),
       show(now) {
         answerNodes.set(nameOf(list, entry), at);
         say(title, now.title);
