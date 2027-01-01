@@ -1,4 +1,4 @@
-import { dirname } from "node:path";
+import { dirname } from "node:path/posix";
 
 import type { Report } from "../report.ts";
 import { isText, matches, type Repository, readText } from "../repository.ts";
@@ -13,7 +13,7 @@ const skippedFiles = [
   "tools/repository-checks/checks/browser-automation.ts",
   "tools/repository-checks/**/*.test.ts",
 ];
-const windowForPerson = "libraries/browser-launcher/node/window-for-person.ts";
+const headedBrowser = "libraries/browser-launcher/node/headed-browser.ts";
 const driverLaunchPattern = /\.launch(?:PersistentContext|Server)?\s*\(|\bconnectOverCDP\s*\(/;
 const browserBinaryToken =
   /(?<![A-Za-z0-9_-])(?:google-chrome|chromium(?:-browser)?|chrome\.exe|msedge(?:\.exe)?)(?![A-Za-z0-9_-])/i;
@@ -132,11 +132,11 @@ function stripComments(path: string, text: string): string {
 }
 
 function checkVisibility(path: string, code: string, report: Report): void {
-  if (path !== windowForPerson && /\bheadless\s*:\s*false\b/.test(code)) {
+  if (path !== headedBrowser && /\bheadless\s*:\s*false\b/.test(code)) {
     report.refuse(
       path,
       "launches a visible browser window by default (headless: false)",
-      "Keep headless: true by default, or gate headed mode behind an explicit opt-in flag. For a window that a person works in, use startWindowForPerson from libraries/browser-launcher",
+      "Keep headless: true by default, or gate headed mode behind an explicit opt-in flag. For a window that a person works in, use startHeadedBrowser from libraries/browser-launcher",
     );
   }
 }
