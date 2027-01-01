@@ -27,7 +27,8 @@ export const send: PanelSlice = ({ drafts, explain, focusPanel }) => {
     "small",
     "go",
   );
-  const row = make("div", { class: "send" }, told, count.node, key);
+  const roomForCount = make("span", { class: "room-for-count" }, count.node);
+  const row = make("div", { class: "send" }, told, roomForCount, key);
   const about = make("p", { class: "told", id: "lost-about" });
   const failed = make("p", { class: "told", role: "status" });
   const wayOut = make(

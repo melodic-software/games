@@ -70,6 +70,7 @@ test("a picture shows the marks that the person sees, and no handle", inBrowser,
   await person.press("Add");
   await person.seesNoLonger("Send now");
   await person.press("Show marks");
+  await person.press("Whole page");
   await person.press("Take a screenshot");
   await person.press("Visible page");
   await person.sees("The whole page");

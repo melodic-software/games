@@ -38,14 +38,17 @@ const rowAround = (person: Person): Promise<string[]> =>
     ].map((key) => key.ariaLabel ?? ""),
   );
 async function tabTo({ keyboard }: Page, person: Person, name: string, key = "Tab"): Promise<void> {
+  const passed: string[] = [];
   for (let presses = 0; presses < 40; presses += 1) {
-    if ((await person.focused()).startsWith(name)) {
+    const focused = await person.focused();
+    if (focused.startsWith(name)) {
       return;
     }
+    passed.push(focused.slice(0, 30));
     const isInRow = (await rowAround(person)).some((one) => one.startsWith(name));
     await keyboard.press(isInRow ? "ArrowRight" : key);
   }
-  assert.fail(`Tab does not lead to ${name}`);
+  assert.fail(`Tab does not lead to ${name}, only to ${passed.join(" | ")}`);
 }
 
 suite("change marks", { concurrency: 3 }, () => {
@@ -164,7 +167,7 @@ suite("change marks", { concurrency: 3 }, () => {
         await person.sees("An ellipse on");
         assert.equal(await person.words("Comment"), "Too wide");
         await use("Add");
-        await person.seesNoLonger("An ellipse on BaysAdd");
+        await person.seesNoLonger("Send now");
 
         await use("1");
         await use("Hide mark", "Shift+Tab");

@@ -108,12 +108,16 @@ function untilSo(root: ShadowRoot, isSo: () => boolean): Promise<void> {
       resolve();
       return;
     }
-    const changes = new MutationObserver(() => {
+    const listening = new AbortController();
+    const look = (): void => {
       if (isSo()) {
         changes.disconnect();
+        listening.abort();
         resolve();
       }
-    });
+    };
+    const changes = new MutationObserver(look);
+    root.addEventListener("focusin", look, { signal: listening.signal });
     changes.observe(root, {
       subtree: true,
       childList: true,
@@ -268,6 +272,11 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
       await page.mouse.move(x, y);
       await page.mouse.click(x, y);
       await person.sees("Add");
+      await settles(
+        "A field that hears the keys",
+        ({ root }) => root.activeElement?.matches("textarea") === true,
+        undefined,
+      );
     },
     hears: () =>
       person.look((root) =>

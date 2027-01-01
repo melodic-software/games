@@ -166,7 +166,7 @@ const draw = (row: Row, acts: Acts): HTMLElement => {
     ),
     targetToShow === undefined
       ? undefined
-      : quietKey({ words: "", icon: "spot", name: word("thread.showPlace") }, () =>
+      : quietKey({ words: "", icon: "spot", name: word("thread.showPlaceOf", { number }) }, () =>
           acts.goTo(targetToShow),
         ),
   );
