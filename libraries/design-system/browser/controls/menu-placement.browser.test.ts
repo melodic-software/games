@@ -251,12 +251,16 @@ test(
     await key.hover();
     const top = (await key.boundingBox())?.y;
     await page.mouse.down();
-    await page.waitForTimeout(150);
-    assert.notEqual((await key.boundingBox())?.y, top, "the key goes down");
+    await t.waitFor(
+      async () => assert.notEqual((await key.boundingBox())?.y, top, "the key goes down"),
+      { timeout: 5000 },
+    );
     await page.mouse.up();
     await menu.waitFor();
-    await page.waitForTimeout(200);
-    assert.equal((await key.boundingBox())?.y, top, "the key is up again");
+    await t.waitFor(
+      async () => assert.equal((await key.boundingBox())?.y, top, "the key is up again"),
+      { timeout: 5000 },
+    );
     await menu.hover();
     await page.mouse.wheel(0, 200);
     await page.waitForTimeout(150);
