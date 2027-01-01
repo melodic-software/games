@@ -28,11 +28,7 @@ export function openFileView({ whole }: Pick<Files, "whole">) {
   const none = make("p", { class: "none" }, word("file.noPreview"));
   const name = make("h2", {});
   const about = make("span", { class: "file-about" });
-  const save = make(
-    "a",
-    { class: "quiet", title: word("file.saveHelp") },
-    make("span", {}, word("file.save")),
-  );
+  const save = make("a", { class: "quiet", title: word("file.saveHelp") }, word("file.save"));
   let files: readonly Attachment[] = [];
   let at = 0;
   let address = "";

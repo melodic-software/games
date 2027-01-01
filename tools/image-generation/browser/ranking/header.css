@@ -16,12 +16,8 @@
   padding: 0 calc(0.75 * var(--u)) 0 calc(1.25 * var(--u));
 }
 .winner[aria-current] {
-  box-shadow: 0 0 0 var(--frame-width) var(--on-paint);
-}
-@media (forced-colors: active) {
-  .winner[aria-current] {
-    outline: 2px solid CanvasText;
-  }
+  outline: calc(0.15625 * var(--u)) solid var(--on-paint);
+  outline-offset: calc(0.0625 * var(--u));
 }
 .winner:is([data-state="skipped"], [data-state="none"])::before,
 .winner[data-state="none"]::after {

@@ -36,7 +36,7 @@ export function openSpots({ wall, panel, write, mean, remove, turned }: Given) {
   const pins = make("div", { class: "pins" });
   let notes: readonly Spot[] = [];
   let open: number | undefined;
-  const number = make("b", { class: "badge pin-number" });
+  const number = make("b", { class: "pin-number" });
   const where = make("p", { class: "pin-where" });
   const near = closeLook("div", "pin-near");
   near.node.append(make("i"));
@@ -94,7 +94,7 @@ export function openSpots({ wall, panel, write, mean, remove, turned }: Given) {
       "button",
       {
         type: "button",
-        class: "badge pin takes-hands",
+        class: "pin takes-hands",
         "data-means": means ?? "",
         "aria-label": word("spot.number", { number: index + 1 }),
         "aria-pressed": String(id === open),
@@ -103,7 +103,7 @@ export function openSpots({ wall, panel, write, mean, remove, turned }: Given) {
           turn(id);
         },
       },
-      make("span", {}, String(index + 1)),
+      String(index + 1),
     );
     pin.style.translate = `${place.x}px ${place.y}px`;
     return [pin];

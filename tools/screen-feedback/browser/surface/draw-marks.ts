@@ -239,13 +239,13 @@ export function markLayer({
             pin: make(
               "b",
               {
-                class: `badge pin number ${kind}${mark.hasUnread ? " has-unread" : ""}`,
+                class: `pin number ${kind}${mark.hasUnread ? " has-unread" : ""}`,
                 onclick: () => opened(numbered.comment),
               },
               String(numbered.number),
             ),
           }),
-          ...(label !== undefined && { pin: make("b", { class: `badge pin tag ${kind}` }, label) }),
+          ...(label !== undefined && { pin: make("b", { class: `pin tag ${kind}` }, label) }),
         };
       });
       node.replaceChildren(

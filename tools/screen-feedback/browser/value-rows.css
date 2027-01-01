@@ -15,8 +15,8 @@
   align-content: start;
   gap: var(--space-near);
   min-height: 0;
-  margin: calc(-1 * var(--ring-room)) calc(-1 * var(--space)) 0;
-  padding: var(--ring-room) var(--space) var(--space);
+  margin: calc(-1 * var(--ring)) calc(-1 * var(--space)) 0;
+  padding: var(--ring) var(--space) var(--space);
   scroll-padding-block: var(--space-near);
   overflow: hidden auto;
 }
@@ -28,7 +28,7 @@
   flex: none;
   flex-wrap: wrap;
   justify-content: space-between;
-  margin: 0 calc(-1 * var(--space)) calc(-1 * var(--ring-room));
+  margin: 0 calc(-1 * var(--space)) calc(-1 * var(--ring));
   padding: var(--space-near) var(--space) 0;
   box-shadow: 0 -1px 0 var(--slot);
 }

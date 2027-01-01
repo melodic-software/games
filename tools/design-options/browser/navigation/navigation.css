@@ -107,7 +107,8 @@
   filter: brightness(1.2);
 }
 .step[aria-current="true"] i {
-  box-shadow: 0 0 0 var(--frame-width) var(--on-paint);
+  outline: calc(0.125 * var(--u)) solid var(--on-paint);
+  outline-offset: 1px;
 }
 .is-practice {
   padding: calc(0.125 * var(--u)) calc(0.5 * var(--u));
@@ -224,7 +225,7 @@
 }
 .begin .cap {
   min-height: calc(3 * var(--u));
-  padding-inline: calc(1.5 * var(--u));
+  padding: 0 calc(1.5 * var(--u));
   font-size: calc(1.25 * var(--u));
 }
 .getting-ready {
@@ -362,6 +363,6 @@
     );
   }
   .step[aria-current="true"] i {
-    outline: 2px solid CanvasText;
+    outline-color: CanvasText;
   }
 }

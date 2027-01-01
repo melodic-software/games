@@ -6,10 +6,6 @@
   :is(.cap, .lever, .count-badge, textarea, input:not([type="radio"], [type="checkbox"])) {
     border: 1px solid ButtonBorder;
   }
-  :is(.cap, .lever, kbd) {
-    --lift: 0px;
-    --lift-small: 1px;
-  }
   .cap:is([aria-pressed="true"], .down),
   .cap:is([aria-pressed="true"], .down):not([disabled]):hover,
   .quiet[aria-pressed="true"],
@@ -45,8 +41,7 @@
     background: none;
     color: HighlightText;
   }
-  :focus-visible,
-  .takes-ring:has(:focus-visible) {
+  :focus-visible {
     outline-color: CanvasText;
   }
   .fader-run::before {

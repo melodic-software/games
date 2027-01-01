@@ -194,11 +194,7 @@ const draw = (row: Row, acts: Acts): HTMLElement => {
         "aria-current": isOpened ? "true" : undefined,
         onclick: acts.open,
       },
-      make(
-        "b",
-        { class: `badge number ${status}${isUnread ? " has-unread" : ""}` },
-        String(number),
-      ),
+      make("b", { class: `number ${status}${isUnread ? " has-unread" : ""}` }, String(number)),
       isUnread ? make("span", { class: "unseen" }, word("thread.unread")) : undefined,
       make(
         "span",

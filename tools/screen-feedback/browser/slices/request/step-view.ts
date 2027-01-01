@@ -56,7 +56,7 @@ function linkTo(page: string | undefined): HTMLElement[] {
     return [];
   }
   const face = { class: "cap small", href: url, title: word("request.openPageHelp") };
-  return [make("a", face, make("span", {}, word("request.openPage")))];
+  return [make("a", face, word("request.openPage"))];
 }
 const paragraphs = (...all: readonly (string | false | undefined)[]): HTMLElement[] =>
   all.flatMap((words) => (words ? [make("p", { class: "lines" }, words)] : []));

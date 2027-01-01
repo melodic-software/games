@@ -63,6 +63,9 @@
   filter: drop-shadow(0 0 1px var(--ink-edge));
 }
 .number {
+  flex: none;
+  display: inline-grid;
+  place-content: center;
   min-width: 1.7em;
   height: 1.7em;
   padding: 0 0.3em;
@@ -71,6 +74,7 @@
   color: var(--on-count);
   font-size: var(--small);
   font-weight: 760;
+  line-height: 1;
 }
 .number.draft {
   background: none;
@@ -339,13 +343,14 @@
   rotate: 180deg;
 }
 .collapsible {
+  --ring: 4px;
   flex: 1 1 auto;
   display: grid;
   align-content: start;
   gap: var(--space);
   min-width: 0;
-  margin: calc(-1 * var(--ring-room)) calc(-1 * var(--space));
-  padding: var(--ring-room) var(--space);
+  margin: calc(-1 * var(--ring)) calc(-1 * var(--space));
+  padding: var(--ring) var(--space);
   overflow: hidden auto;
 }
 .desk .title {
@@ -389,9 +394,9 @@
 .tools {
   margin-left: calc(-1 * var(--space-near));
 }
-.behind-key,
-.said {
-  --ring-gap: calc(-1 * var(--ring-width));
+.behind-key:focus-visible,
+.said :focus-visible {
+  outline-offset: calc(-0.1875 * var(--u));
 }
 .agent {
   padding: var(--space-tight) var(--space-near);

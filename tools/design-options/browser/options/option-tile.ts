@@ -55,7 +55,7 @@ export function optionTile(
       "span",
       { class: "tile-picture" },
       smallPicture(show, { wide }),
-      kind ? make("small", { class: "badge" }, kind) : undefined,
+      kind ? make("small", {}, kind) : undefined,
     ),
     make(
       "span",
