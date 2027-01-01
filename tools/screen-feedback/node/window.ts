@@ -5,13 +5,13 @@ import {
 } from "@melodic-software/browser-launcher";
 import { tellAll } from "@melodic-software/browser-launcher/command-error.ts";
 import { goOnceReached } from "@melodic-software/browser-launcher/go-once-reached.ts";
-import type { BrowserContext, Page } from "playwright-core";
+import type { BrowserContext, Cookie, Page } from "playwright-core";
 
 import type { NewCallout } from "../core/callout.ts";
 import type { PersonSession } from "../core/contracts.ts";
 import type { Selectors } from "../core/selectors.ts";
 import type { Described } from "../core/wire.ts";
-import { type Lookup, putToolInto, type TabOfPerson } from "./documents.ts";
+import { type Lookup, putToolInto, type StoredByPage, type TabOfPerson } from "./documents.ts";
 import { openTypedWords } from "./page-events.ts";
 import { type Build, makeScripts } from "./scripts.ts";
 
@@ -27,6 +27,10 @@ interface OpenWindow {
   readonly context: BrowserContext;
   readonly cleanUp: AsyncDisposableStack;
 }
+export interface SignIn {
+  readonly cookies: readonly Cookie[];
+  readonly stored?: StoredByPage | undefined;
+}
 export interface Shown {
   readonly name: string;
   readonly wasOpen: boolean;
@@ -39,6 +43,7 @@ export function windowOfPerson({ build, openTab, changed }: Given) {
   const late = new Set<Page>();
   const typed = openTypedWords();
   let opened: Promise<OpenWindow> | undefined;
+  let lastCleanUp: Promise<unknown> = Promise.resolve();
   let attachedTo: string | undefined;
   let lastUsed: Page | undefined;
   let problemOfTool: () => string | undefined = () => undefined;
@@ -81,14 +86,16 @@ export function windowOfPerson({ build, openTab, changed }: Given) {
         ? attachWindow(attach, opening)
         : startWindowForPerson(opening));
       ({ addressOf } = about);
-      browser.once("disconnected", () => {
-        opened = undefined;
-      });
       const context = browser.contexts()[0] ?? (await browser.newContext({ viewport: null }));
       if (!attach) {
         context.on("page", (page) => void take(page).catch(tellProblem));
       }
-      return { name, context, cleanUp: opening.move() };
+      const cleanUp = opening.move();
+      browser.once("disconnected", () => {
+        opened = undefined;
+        lastCleanUp = Promise.all([lastCleanUp, cleanUp.disposeAsync().catch(tellProblem)]);
+      });
+      return { name, context, cleanUp };
     } catch (error) {
       throw tellAll(error);
     }
@@ -114,6 +121,19 @@ export function windowOfPerson({ build, openTab, changed }: Given) {
     problemOfTool: (): string | undefined => problemOfTool(),
     url: (): string | undefined => lastUsed?.url(),
     isAt: (url: string): boolean => lastUsed?.url() === addressOf(url),
+    scripts,
+    async signInAt(url: string): Promise<SignIn | undefined> {
+      const shown = await opened?.catch(() => undefined);
+      if (!shown) {
+        return undefined;
+      }
+      const [, tab] = [...tabs].find(([page]) => siteOf(page.url()) === siteOf(url)) ?? [];
+      const [cookies, stored] = await Promise.all([
+        shown.context.cookies(url),
+        tab?.then((one) => one.storedHere()),
+      ]);
+      return { cookies, stored };
+    },
     frameAt: async (selector: string): Promise<NewCallout["within"]> =>
       (await (lastUsed && tabs.get(lastUsed)))?.frameAt(selector),
     thingsAt: async (all: readonly Selectors[], lookup: Lookup): Promise<Described> =>
@@ -153,6 +173,7 @@ export function windowOfPerson({ build, openTab, changed }: Given) {
       await Promise.allSettled([...tabs.values()].map(async (tab) => (await tab).leave()));
       const last = await opened?.catch(() => undefined);
       await last?.cleanUp.disposeAsync();
+      await lastCleanUp;
     },
   };
 }
@@ -165,6 +186,11 @@ const attachWindow = async (
   name: "The browser that was joined",
   addressOf: (address) => address,
 });
+
+function siteOf(url: string): string {
+  const { protocol, host } = new URL(url);
+  return `${protocol}//${host}`;
+}
 
 const emptyPageIn = (context: BrowserContext): Page | undefined =>
   context.pages().find((page) => page.url() === "about:blank");

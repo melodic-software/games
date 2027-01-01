@@ -9,7 +9,7 @@ const shapes: ToolGroup = { title: word("tool.shapes"), others: word("tool.other
 
 const shape = (
   kind: "rectangle" | "ellipse",
-  about: Pick<Tool, "icon" | "title" | "help">,
+  about: Pick<Tool, "icon" | "title" | "help" | "letter">,
 ): Tool => ({
   ...about,
   name: kind,
@@ -24,9 +24,11 @@ export const rectangle = shape("rectangle", {
   icon: { name: "rectangle", lines: "M2.5 4h11v8h-11z" },
   title: word("tool.rectangle"),
   help: word("tool.rectangleHelp"),
+  letter: "R",
 });
 export const ellipse = shape("ellipse", {
   icon: { name: "ellipse", lines: "M8 3.500a6 4.500 0 1 0 0 9 6 4.500 0 0 0 0-9" },
   title: word("tool.ellipse"),
   help: word("tool.ellipseHelp"),
+  letter: "O",
 });

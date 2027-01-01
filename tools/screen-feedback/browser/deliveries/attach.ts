@@ -1,7 +1,7 @@
 import { drawSmall } from "@melodic-software/message-composer";
 
+import type { Item } from "../../core/annotation.ts";
 import { picturesOf } from "../../core/files.ts";
-import type { Comment, Reply } from "../../core/generated/feedback-log.ts";
 import { toBase64 } from "../base64.ts";
 
 export const pictureLimits = { most: 3, mostBytes: 500_000, longestSide: 1600 } as const;
@@ -15,7 +15,7 @@ export interface Attached {
   readonly attachments: readonly Attachment[];
   readonly leftOut: number;
 }
-export type Attach = (item: Comment | Reply) => Promise<Attached>;
+export type Attach = (item: Item) => Promise<Attached>;
 
 export function attachFrom(readFile: (id: string) => Promise<Uint8Array | undefined>): Attach {
   async function readSmall(id: string, format: string): Promise<Blob | undefined> {

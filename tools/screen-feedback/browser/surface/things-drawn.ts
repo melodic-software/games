@@ -2,17 +2,14 @@ import type { Mark } from "../../core/compose.ts";
 import type { Target } from "../../core/generated/feedback-log.ts";
 import { coveredParts } from "../../core/own-targets.ts";
 import type { Point } from "../../core/shapes.ts";
-import type { DrawnObjects, ObjectOnCanvas } from "../adapter.ts";
+import type { DrawnObjects } from "../adapter.ts";
 
 const draws = (element: Element): boolean => element.matches("canvas");
 
-export const thingDrawnAt = (
-  things: DrawnObjects,
-  element: Element,
-  point: Point,
-): ObjectOnCanvas | undefined => (draws(element) ? things.hitTest(point) : undefined);
+export const thingDrawnAt = (things: DrawnObjects, element: Element, point: Point) =>
+  draws(element) ? things.hitTest(point) : undefined;
 
-export const withThing = (mark: Mark, { name }: ObjectOnCanvas): Mark => ({
+export const withThing = (mark: Mark, { name }: { readonly name: string }): Mark => ({
   ...mark,
   target: { ...mark.target, "sf:covers": [name] },
 });

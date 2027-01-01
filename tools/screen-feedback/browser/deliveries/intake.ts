@@ -1,12 +1,20 @@
 import { aboutOf, pageOf } from "../../core/about.ts";
+import { type Item, isResponse } from "../../core/annotation.ts";
+import { kindOf } from "../../core/comment-kind.ts";
 import { type Arrival, type Delivery, patienceMilliseconds } from "../../core/deliver.ts";
+import { type Browser, detailsOf } from "../../core/details.ts";
 import { lostPicturesIn, picturesOf } from "../../core/files.ts";
-import type { Comment, Reply } from "../../core/generated/feedback-log.ts";
+import type {
+  Comment,
+  Reply,
+  Response as SentResponse,
+} from "../../core/generated/feedback-log.ts";
 import { threadIdOf } from "../../core/log.ts";
 import type { WaitingBatch } from "../../core/query.ts";
 import { rewordingsOf } from "../../core/rewording.ts";
 import { textOf } from "../../core/text.ts";
 import { withoutValues } from "../../core/url.ts";
+import { valueChangesOf } from "../../core/value-changes.ts";
 import type { Parted } from "../storage/on-the-way.ts";
 import type { Attach, Attached } from "./attach.ts";
 
@@ -154,11 +162,22 @@ function timeToGoOn(said: string | null): string | undefined {
 const snapshotOf = ({ target: [{ state }] }: Comment) =>
   typeof state === "object" ? state["sf:snapshot"] : undefined;
 
-function tell(item: Comment | Reply, notes: readonly string[]) {
+function tell(item: Item, notes: readonly string[]) {
+  return isResponse(item) ? tellResponse(item, notes) : tellWords(item, notes);
+}
+function tellResponse(item: SentResponse, notes: readonly string[]) {
+  const name = `Response ${shortId(item.id)} to request ${shortId(threadIdOf(item))}`;
+  const context = [name, ...changeOf(item), ...notes].join("\n");
+  return { message: [JSON.stringify(item["sf:response"]), context].join("\n\n") };
+}
+function tellWords(item: Comment | Reply, notes: readonly string[]) {
   const rewordings = rewordingsOf(item).map(({ from, to }) =>
     to === "" ? `Remove "${from}"` : `Reword "${from}" to "${to}"`,
   );
-  const text = [textOf(item).trim(), ...rewordings].filter(Boolean).join("\n");
+  const values = valueChangesOf(item).map(
+    ({ label, from, to }) => `Change "${label}" from ${from} to ${to}`,
+  );
+  const text = [textOf(item).trim(), ...rewordings, ...values].filter(Boolean).join("\n");
   const context = [...contextOf(item), ...notes].join("\n");
   const message = [text, context].filter(Boolean).join("\n\n");
   if (item.motivation === "replying") {
@@ -174,30 +193,50 @@ function tell(item: Comment | Reply, notes: readonly string[]) {
 const noCallouts: ReadonlyMap<string, string> = new Map();
 const shortId = (id: string): string => id.slice(-12);
 
-const nameOf = (item: Comment | Reply): string =>
+const nameOf = (item: Item): string =>
   item.motivation === "replying"
     ? `reply ${shortId(item.id)}`
     : `comment ${shortId(threadIdOf(item))}`;
 
+function changeOf(item: Item): string[] {
+  if (item["sf:status"] === "withdrawn") {
+    return ["The person has withdrawn this."];
+  }
+  return item.modified === undefined
+    ? []
+    : ["This replaces what was sent before under the same name."];
+}
 function contextOf(item: Comment | Reply): string[] {
   const name = shortId(threadIdOf(item));
-  const isWithdrawn = item["sf:status"] === "withdrawn";
-  const isChange = item.modified !== undefined && !isWithdrawn;
-  const change = [
-    ...(isWithdrawn ? ["The person has withdrawn this."] : []),
-    ...(isChange ? ["This replaces what was sent before under the same name."] : []),
-  ];
+  const change = changeOf(item);
   if (item.motivation === "replying") {
-    return [`Reply ${shortId(item.id)} to comment ${name}`, ...change];
+    const step = item["sf:step"];
+    return step === undefined
+      ? [`Reply ${shortId(item.id)} to comment ${name}`, ...change]
+      : [`Question ${shortId(item.id)} about step "${step}" of request ${name}`, ...change];
   }
-  const { version } = snapshotOf(item) ?? {};
+  const { version, scroll } = snapshotOf(item) ?? {};
+  const { browser, pageState } = detailsOf(item);
+  const kind = kindOf(item);
   return [
     `Comment ${name}`,
     ...change,
+    ...(kind === undefined ? [] : [`Kind: ${kind}`]),
     `About: ${aboutOf(item, noCallouts)}`,
     ...(version === undefined ? [] : [`Version: ${version}`]),
+    ...(scroll && (scroll.x || scroll.y) ? [`Scrolled: ${scroll.x}, ${scroll.y}`] : []),
+    ...(pageState ? [`State: ${pageState.about}`] : []),
+    ...(browser ? [`Browser: ${browserInText(browser)}`] : []),
   ];
 }
+
+const browserInText = ({ colorScheme, zoom, reducedMotion, graphics, ...one }: Browser): string =>
+  [
+    ...[one.name, one.platform, one.language, colorScheme],
+    ...(zoom === undefined ? [] : [`zoom ${zoom} %`]),
+    ...(reducedMotion ? ["reduced motion"] : []),
+    ...(graphics === undefined ? [] : [graphics]),
+  ].join(", ");
 
 function pathOf(page: string): string {
   const { pathname, search, hash } = new URL(page);

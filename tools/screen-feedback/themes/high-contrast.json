@@ -1,0 +1,29 @@
+{
+  "$schema": "../schemas/feedback-theme.schema.json",
+  "format": "feedback-theme",
+  "version": 1,
+  "name": "High contrast",
+  "values": {
+    "colorScheme": "dark",
+    "surface": "#000000",
+    "onSurface": "#ffffff",
+    "onSurfaceVariant": "#ffffff",
+    "primary": "#ffe100",
+    "onPrimary": "#000000",
+    "surfaceContainer": "#1a1a1a",
+    "sliderTrack": "#262626",
+    "outline": "#ffffff",
+    "input": "#000000",
+    "onInput": "#ffffff",
+    "inputBorder": "#ffffff",
+    "button": "#1a1a1a",
+    "buttonSide": "#ffffff",
+    "badge": "#ffe100",
+    "onBadge": "#000000",
+    "success": "#5cff9d",
+    "warning": "#ffe100",
+    "focusBorder": "#00e5ff",
+    "border": 2.5,
+    "shadow": 0
+  }
+}

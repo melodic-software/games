@@ -13,7 +13,7 @@ interface Given {
   readonly handles: Pick<ReturnType<typeof openHandles>, "noteKey">;
   readonly view: () => Pick<View, "tool"> | undefined;
   readonly settings: () => Values;
-  readonly firstTool: Tool["name"];
+  readonly firstTool: () => Tool["name"] | undefined;
   readonly useTool: DocumentSession["useTool"];
   readonly letFocusGo: () => void;
 }
@@ -57,7 +57,7 @@ export function openKeys(given: Given) {
         if (!isOn()) {
           letFocusGo();
         }
-        useTool(isOn() ? undefined : firstTool);
+        useTool(isOn() ? undefined : firstTool());
       }
       return true;
     },
@@ -73,7 +73,7 @@ export function openKeys(given: Given) {
       if (key === "Escape") {
         closeInnermost();
       } else {
-        pointing.press(event);
+        pointing.press(event, desk?.drafts.waitsFor() === "area");
       }
       return true;
     },

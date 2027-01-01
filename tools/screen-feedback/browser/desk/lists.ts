@@ -1,6 +1,7 @@
 import { lever, make } from "@melodic-software/design-system";
 
 import type { Way } from "../../core/zones.ts";
+import { asControl, isAway } from "../controls.ts";
 import type { PanelWindow, View } from "../slice.ts";
 import { word } from "../strings.ts";
 import { type Home, type KeepPlacement, ownWindow } from "./own-window.ts";
@@ -16,9 +17,12 @@ export function openLists(windows: readonly PanelWindow[], { home, keepPlacement
     const own = head && ownWindow({ name, node, handle: head.handle, home, keepPlacement });
     head?.keys.append(...(own?.keys ?? []));
     const zone = home.zoneOf(name);
-    const keysOfZone = head?.keys ?? make("header", {}, zone.fold, zone.heading);
+    const keysOfZone = head?.keys ?? make("header", {}, ...zone.keys, zone.heading);
     if (!head) {
       zone.node.append(keysOfZone, node);
+    }
+    for (const part of [node, zone.node, ...(own ? [own.pullOut] : [])]) {
+      asControl(name, part);
     }
     return { window, own, keysOfZone, keys: [...atHead, ...(own ? [own.pullOut] : [])] };
   });
@@ -35,9 +39,17 @@ export function openLists(windows: readonly PanelWindow[], { home, keepPlacement
     },
   });
   const node = make("div", { class: "lists" }, which.node);
+  for (const [at, stop] of which.node.querySelectorAll<HTMLElement>("[role=radio]").entries()) {
+    const { letter } = windows[at] ?? {};
+    if (letter !== undefined) {
+      stop.dataset.letter = letter;
+    }
+  }
 
   function showChosen(): void {
-    const inside = all.filter(({ own }) => own?.isInPanel() ?? true);
+    const inside = all.filter(
+      ({ window, own }) => !isAway(window.node) && (own?.isInPanel() ?? true),
+    );
     if (!inside.some(({ window }) => window.name === chosen)) {
       chosen = inside[0]?.window.name ?? "";
     }
@@ -61,6 +73,13 @@ export function openLists(windows: readonly PanelWindow[], { home, keepPlacement
   seatKeys();
   return {
     node,
+    isOutside: (name: string): boolean =>
+      all.some(({ window, own }) => window.name === name && own?.isInPanel() === false),
+    isChosen: (name: string): boolean => name === chosen,
+    choose(name: string): void {
+      chosen = name;
+      showChosen();
+    },
     enter(): void {
       for (const { own } of all) {
         own?.enter();

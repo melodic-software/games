@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
 import { Report } from "../report.ts";
+import { house } from "../repository.ts";
 import type { Outcome, runAsync } from "../run.ts";
+import { put } from "../try-checks.ts";
 import { checkDeadCode } from "./dead-code.ts";
 
 const clean: Outcome = { status: 0, output: "", errors: "", isMissing: false, isTooSlow: false };
@@ -36,6 +40,26 @@ test("knip is asked without its stale cache, and nothing unused is accepted", as
     problems: [],
     gaps: [],
   });
+});
+
+test("a build that git ignores is seen by the check after the one that refused its absence", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "dead-code-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  put(root, "package.json", { name: "lamp", type: "module", imports: { "#dist/*": "./dist/*" } });
+  put(root, ".gitignore", "node_modules\ndist/\n");
+  put(root, "index.js", 'import "#dist/lamp.js";\n');
+  put(root, "node_modules/.keep", "");
+  symlinkSync(join(house, "node_modules/knip"), join(root, "node_modules/knip"), "junction");
+  const check = async () => {
+    const report = new Report();
+    await checkDeadCode({ root }, report, { enabled: true });
+    assert.deepEqual([...report.gaps.keys()], []);
+    return report.problems.map(({ what }) => what).join("\n");
+  };
+
+  assert.match(await check(), /Unresolved imports \(1\)\n#dist\/lamp\.js/);
+  put(root, "dist/lamp.js", "export {};\n");
+  assert.equal(await check(), "");
 });
 
 test("what knip finds is refused", async () => {

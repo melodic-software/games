@@ -1,14 +1,18 @@
 import type { FileToKeep, Sharing, Storage } from "../../core/contracts.ts";
 import { wholeOf } from "../../core/files.ts";
+import type { LogEvent } from "../../core/generated/feedback-log.ts";
 import { memoryStorage } from "../../core/memory-storage.ts";
 
-export function withFallback(first: Storage, gaveUp: () => void): Storage {
+export type NotKept = "anything" | "file";
+
+export function withFallback(first: Storage, tellNotKept: (what: NotKept) => void): Storage {
   const memory = memoryStorage();
+  const undelivered = new Map<string, readonly string[]>();
   let isWorking = true;
 
   function giveUp(): void {
     isWorking = false;
-    gaveUp();
+    tellNotKept("anything");
   }
   async function on<Result>(act: (storage: Storage) => Promise<Result>): Promise<Result> {
     if (isWorking) {
@@ -22,7 +26,38 @@ export function withFallback(first: Storage, gaveUp: () => void): Storage {
   }
   async function keepFile({ content, ...file }: FileToKeep): Promise<void> {
     const whole = await wholeOf(content);
-    await on((storage) => storage.keepFile({ ...file, content: inOnePiece(whole) }));
+    const keepIn = (storage: Storage): Promise<void> =>
+      storage.keepFile({ ...file, content: inOnePiece(whole) });
+    try {
+      await keepIn(isWorking ? first : memory);
+    } catch {
+      await keepIn(memory);
+      tellNotKept("file");
+    }
+  }
+  const dropThere = (id: string): Promise<void> => first.drop(id).catch(() => undefined);
+  async function follow(event: LogEvent): Promise<void> {
+    if (event.type === "sent") {
+      undelivered.set(
+        event.batch.id,
+        event.batch.first.items.map(({ id }) => id),
+      );
+    } else if (event.type === "acknowledged") {
+      await Promise.all((undelivered.get(event.batch) ?? []).map(dropThere));
+      undelivered.delete(event.batch);
+    }
+  }
+  async function append(events: readonly LogEvent[]): Promise<void> {
+    await on((storage) => storage.append(events));
+    if (!isWorking) {
+      await Promise.all(events.map(follow));
+    }
+  }
+  async function drop(id: string): Promise<void> {
+    await on((storage) => storage.drop(id));
+    if (!(isWorking || [...undelivered.values()].flat().includes(id))) {
+      await dropThere(id);
+    }
   }
   const turnOf =
     ({ turn }: Sharing): Sharing["turn"] =>
@@ -46,10 +81,10 @@ export function withFallback(first: Storage, gaveUp: () => void): Storage {
   const { sharing } = first;
   return {
     load: () => on((storage) => storage.load()),
-    append: (events) => on((storage) => storage.append(events)),
+    append,
     clearLog: () => on((storage) => storage.clearLog()),
     keep: (item) => on((storage) => storage.keep(item)),
-    drop: (id) => on((storage) => storage.drop(id)),
+    drop,
     giveNumber: (numbered) => on((storage) => storage.giveNumber(numbered)),
     keepSeen: (comment, time) => on((storage) => storage.keepSeen(comment, time)),
     keepOnlyFiles: (named) => on((storage) => storage.keepOnlyFiles(named)),

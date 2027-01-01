@@ -1,6 +1,7 @@
 import { icon, openMenu } from "@melodic-software/design-system";
 
-import type { Place } from "../../core/docking.ts";
+import { isSide, type Place } from "../../core/docking.ts";
+import { asControl } from "../controls.ts";
 import { quietKey } from "../keys.ts";
 import { word } from "../strings.ts";
 import type { Dock } from "./dock.ts";
@@ -19,25 +20,32 @@ const windowIn: Readonly<Record<Place, string>> = {
   loose: "M5.5 5.5h5v5h-5z",
 };
 
+function kindOf(place: Place) {
+  if (isSide(place)) {
+    return "side";
+  }
+  return place === "mark" || place === "panel" || place === "loose" ? place : "corner";
+}
+
 interface Placed extends Pick<Dock, "at" | "goTo"> {
   readonly offers: () => readonly Place[];
 }
 export function placeKey({ at, goTo, offers }: Placed) {
   let shown: Place | undefined;
-  const key = quietKey(
-    { words: "", icon: "move", name: word("dock.place"), class: "place-key" },
-    () => {
-      openMenu(
-        key,
-        word("dock.place"),
-        offers().map((place) => ({
-          words: word(`dock.${place}`),
-          ...(place === at() && { note: word("dock.isHere") }),
-          choose: () => goTo(place),
-        })),
-      );
-    },
-  );
+  const face = { words: "", icon: "move", name: word("dock.place"), class: "place-key" } as const;
+  const press = (): void => {
+    openMenu(
+      key,
+      word("dock.place"),
+      offers().map((place) => ({
+        words: word(`dock.${place}`),
+        help: word(`dock.${kindOf(place)}Help`),
+        ...(place === at() && { note: word("dock.isHere") }),
+        choose: () => goTo(place),
+      })),
+    );
+  };
+  const key = asControl("place", quietKey(face, press));
   key.ariaHasPopup = "menu";
   return {
     key,
@@ -46,7 +54,7 @@ export function placeKey({ at, goTo, offers }: Placed) {
         shown = place;
         const picture = { name: `place-${place}`, lines: screen + windowIn[place] };
         key.querySelector(".icon")?.replaceWith(icon(picture));
-        key.title = word("dock.placeNow", { place: word(`dock.${place}`) });
+        key.title = word(`dock.${place}`);
       }
     },
   };

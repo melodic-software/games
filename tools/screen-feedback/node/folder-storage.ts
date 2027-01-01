@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { pipeline } from "node:stream/promises";
 
 import type { Storage } from "../core/contracts.ts";
+import { folderOfFile, nameOfFiles, portableName } from "../core/copy-of-log.ts";
 
 export class StoreInUse extends Error {}
 export class UnknownVersion extends Error {}
@@ -16,8 +17,6 @@ const databaseIsLocked = 5;
 
 const onlyOwnerFolder = 0o700;
 const dayMilliseconds = 86_400_000;
-const nameOfFiles = "files";
-const mostLettersOfName = 80;
 
 function makeTables(database: DatabaseSync, path: string): void {
   const { user_version: version } = { ...database.prepare("PRAGMA user_version").get() };
@@ -41,15 +40,9 @@ interface FolderStorage extends Storage, Disposable {
   pathOf(id: string): string | undefined;
 }
 
-const portableName = (name: string): string =>
-  name
-    .replaceAll(/[\p{Cc}\\/:*?"<>|]/gu, "_")
-    .slice(-mostLettersOfName)
-    .replace(/^\.+/, "") || "file";
-
 export function folderStorage(path: string): FolderStorage {
   const files = join(dirname(path), nameOfFiles);
-  const folderOf = (id: string): string => join(files, basename(id.replace("urn:uuid:", "")));
+  const folderOf = (id: string): string => join(files, basename(folderOfFile(id)));
   function pathOf(id: string): string | undefined {
     try {
       const [name] = readdirSync(folderOf(id));
@@ -73,6 +66,18 @@ export function folderStorage(path: string): FolderStorage {
     throw (error as { errcode?: number }).errcode === databaseIsLocked
       ? new StoreInUse("Another session has this store.")
       : error;
+  }
+  function asOne(write: () => void): void {
+    database.exec("BEGIN");
+    try {
+      write();
+      database.exec("COMMIT");
+    } catch (error) {
+      if (database.isTransaction) {
+        database.exec("ROLLBACK");
+      }
+      throw error;
+    }
   }
   const texts = (query: string): string[] =>
     database
@@ -106,19 +111,14 @@ export function folderStorage(path: string): FolderStorage {
       ),
     }),
     async append(events) {
-      database.exec("BEGIN");
-      try {
+      asOne(() => {
         for (const event of events) {
           addEvent.run(JSON.stringify(event));
         }
-        database.exec("COMMIT");
-      } catch (error) {
-        database.exec("ROLLBACK");
-        throw error;
-      }
+      });
     },
     async clearLog() {
-      database.exec("BEGIN; DELETE FROM events; DELETE FROM seen; COMMIT");
+      asOne(() => database.exec("DELETE FROM events; DELETE FROM seen"));
     },
     async keep(item) {
       keepItem.run(item.id, JSON.stringify(item));

@@ -5,6 +5,10 @@ export type { Values };
 export type Value = Values["values"][string];
 export type Setting = Value["now"];
 
+const automatic = "auto";
+export const colorOf = ({ auto }: Value, setting: Setting): string =>
+  setting === automatic && auto !== undefined ? auto : String(setting);
+
 /** How a setting is written out: 25 % of leg, On, #1f3f8f. */
 export function readSetting(value: Value, setting: Setting): string {
   if (typeof setting === "boolean") {
@@ -13,7 +17,7 @@ export function readSetting(value: Value, setting: Setting): string {
   if (value.kind === "number") {
     return withUnit(digits(value.step ?? 1, Number(setting)), value.unit);
   }
-  return value.kind === "choice" ? wordOfOption(value, setting) : String(setting);
+  return value.kind === "choice" ? wordOfOption(value, setting) : colorOf(value, setting);
 }
 
 function wordOfOption({ options, optionWords }: Value, setting: Setting): string {
@@ -34,8 +38,16 @@ export function asHex(text: string): string | undefined {
  * A setting from elsewhere, such as an old file, as far as this value can have it. A number stops at
  * the end of its range. Undefined when it means nothing here.
  */
-export function fitting(value: Value, setting: unknown): Setting | undefined {
-  const { kind, min = Number.NEGATIVE_INFINITY, max = Number.POSITIVE_INFINITY, options } = value;
+export function fitting(
+  {
+    kind,
+    min = Number.NEGATIVE_INFINITY,
+    max = Number.POSITIVE_INFINITY,
+    options,
+    auto,
+  }: Pick<Value, "kind" | "min" | "max" | "options" | "auto">,
+  setting: unknown,
+): Setting | undefined {
   if (kind === "number") {
     return Number.isFinite(setting) ? Math.min(max, Math.max(min, Number(setting))) : undefined;
   }
@@ -45,7 +57,11 @@ export function fitting(value: Value, setting: unknown): Setting | undefined {
   if (typeof setting !== "string") {
     return undefined;
   }
-  return kind === "color" ? asHex(setting) : options?.find((option) => option === setting);
+  if (kind === "color") {
+    const isAutomatic = setting === automatic && auto !== undefined;
+    return isAutomatic ? automatic : asHex(setting);
+  }
+  return options?.find((option) => option === setting);
 }
 
 export const withUnit = (number: string, unit = ""): string =>

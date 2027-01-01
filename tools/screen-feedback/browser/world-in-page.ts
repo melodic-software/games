@@ -1,7 +1,12 @@
 import type { Names } from "../core/wire.ts";
-import type { ObjectOnCanvas } from "./adapter.ts";
 import { hearAdapter } from "./adapters/hear-adapter.ts";
-import { type AskedOfWorld, answerOf } from "./adapters/page-world.ts";
+import {
+  type AskedOfWorld,
+  answerOf,
+  type CallsOfWorld,
+  type ToldByWorld,
+} from "./adapters/page-world.ts";
+import { toBase64 } from "./base64.ts";
 
 declare const NAMES: Names;
 
@@ -9,22 +14,44 @@ const { addEventListener, dispatchEvent, CustomEvent } = globalThis;
 const { parse, stringify } = JSON;
 const { apply } = Reflect;
 const detailOf = Object.getOwnPropertyDescriptor(CustomEvent.prototype, "detail")?.get;
-const { pause: hold, objects: things } = hearAdapter();
+const { objects, onChange, screenshot, connect, ...others } = hearAdapter();
+const calls: CallsOfWorld = {
+  ...others,
+  ...objects,
+  async screenshot() {
+    const picture = await screenshot();
+    return picture && toBase64(picture);
+  },
+  connect: () =>
+    connect({
+      open: () => tell({ feedback: "open" }),
+      close: () => tell({ feedback: "close" }),
+      keepClear: (box) => tell({ feedback: "keepClear", box }),
+    }),
+};
 
-function answer(asked: AskedOfWorld): ObjectOnCanvas | undefined {
-  if ("pause" in asked) {
-    hold(asked.pause);
-    return undefined;
-  }
-  return "hitTest" in asked ? things.hitTest(asked.hitTest) : things.getByName(asked.getByName);
+function tell(told: ToldByWorld): void {
+  const event = new CustomEvent(answerOf(NAMES.world), { detail: stringify(told) });
+  apply(dispatchEvent, globalThis, [event]);
 }
+function answer({ id, call, given }: AskedOfWorld): void {
+  const said: unknown = apply(calls[call], undefined, given);
+  if (said instanceof Promise) {
+    said.then(
+      (value: unknown) => tell({ id, value }),
+      (error: unknown) =>
+        tell({ id, refused: error instanceof Error ? error.message : `${error}` }),
+    );
+  } else if (said !== undefined) {
+    tell({ id, value: said });
+  }
+}
+onChange(() => tell({ isChanged: true }));
 apply(addEventListener, globalThis, [
   NAMES.world,
   (event: Event) => {
-    const said = detailOf && answer(parse(apply(detailOf, event, [])));
-    if (said) {
-      const told = new CustomEvent(answerOf(NAMES.world), { detail: stringify(said) });
-      apply(dispatchEvent, globalThis, [told]);
+    if (detailOf) {
+      answer(parse(apply(detailOf, event, [])));
     }
   },
 ]);

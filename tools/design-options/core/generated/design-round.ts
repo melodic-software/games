@@ -31,25 +31,13 @@ export interface DesignRound {
    *
    * @maxItems 5
    */
-  before?:
-    | []
-    | [string]
-    | [string, string]
-    | [string, string, string]
-    | [string, string, string, string]
-    | [string, string, string, string, string];
+  before?: string[];
   /**
    * What is good to know but not needed to begin. The page shows it when somebody asks for more.
    *
    * @maxItems 5
    */
-  more?:
-    | []
-    | [string]
-    | [string, string]
-    | [string, string, string]
-    | [string, string, string, string]
-    | [string, string, string, string, string];
+  more?: string[];
   crop?: Piece;
   game?: Game;
   /**
@@ -106,7 +94,7 @@ export interface Game {
    *
    * @maxItems 3
    */
-  commands?: [] | [Command] | [Command, Command] | [Command, Command, Command];
+  commands?: Command[];
 }
 interface Command {
   /**
@@ -155,16 +143,7 @@ export interface Question {
    * @minItems 1
    * @maxItems 9
    */
-  options:
-    | [Option]
-    | [Option, Option]
-    | [Option, Option, Option]
-    | [Option, Option, Option, Option]
-    | [Option, Option, Option, Option, Option]
-    | [Option, Option, Option, Option, Option, Option]
-    | [Option, Option, Option, Option, Option, Option, Option]
-    | [Option, Option, Option, Option, Option, Option, Option, Option]
-    | [Option, Option, Option, Option, Option, Option, Option, Option, Option];
+  options: [Option, ...Option[]];
   notes?: Notes;
 }
 /**
@@ -209,16 +188,7 @@ export interface Option {
    * @minItems 1
    * @maxItems 9
    */
-  shows:
-    | [Show]
-    | [Show, Show]
-    | [Show, Show, Show]
-    | [Show, Show, Show, Show]
-    | [Show, Show, Show, Show, Show]
-    | [Show, Show, Show, Show, Show, Show]
-    | [Show, Show, Show, Show, Show, Show, Show]
-    | [Show, Show, Show, Show, Show, Show, Show, Show]
-    | [Show, Show, Show, Show, Show, Show, Show, Show, Show];
+  shows: [Show, ...Show[]];
   notes?: Notes;
 }
 export interface Show {

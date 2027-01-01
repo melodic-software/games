@@ -1,44 +1,56 @@
 import { countBadge, make, say } from "@melodic-software/design-system";
 
-import { newComment, newIdAlsoOnPlainHttp } from "#core/annotation.ts";
 import type { Comment, Reply } from "#core/generated/feedback-log.ts";
 import { threadIdOf } from "#core/log.ts";
 import { Refused } from "#core/refused.ts";
-import { hasLostItsComment, whyNotSent } from "#core/sendable.ts";
+import { hasLostItsThread, whyNotSent } from "#core/sendable.ts";
 import { textOf, withText } from "#core/text.ts";
 
-import { cap } from "../../keys.ts";
+import { asControl } from "../../controls.ts";
+import { decision } from "../../decision.ts";
+import { cap, quietKey } from "../../keys.ts";
 import type { PanelSlice, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
-import { urlHere } from "../../surface/describe.ts";
+import { commentOnPage } from "../../surface/describe.ts";
 
 type Item = Comment | Reply;
 
-export const send: PanelSlice = ({ drafts, explain, focusPanel }) => {
+const styles = new URL("./send.css", import.meta.url).href;
+
+const sendAllKey: PanelSlice = ({ screen, drafts, explain, focusPanel, openThread }) => {
+  screen.wear(styles);
   let waiting: readonly { readonly item: Item; readonly reason: ReturnType<typeof whyNotSent> }[] =
     [];
   let pages: View["numberedComments"] = [];
   let lost: Item | undefined;
+  let toSend: readonly string[] = [];
   const count = countBadge();
   const told = make("p", { class: "told", role: "status" });
-  const key = cap(
-    { words: word("send.all"), help: word("send.allHelp") },
-    () => void sendAll(),
-    "small",
-    "go",
+  const key = asControl(
+    "sendAll",
+    cap(
+      { words: word("send.all"), help: word("send.allHelp") },
+      () => void sendAll(),
+      "small",
+      "go",
+    ),
   );
-  const roomForCount = make("span", { class: "room-for-count" }, count.node);
-  const row = make("div", { class: "send" }, told, roomForCount, key);
-  const about = make("p", { class: "told", id: "lost-about" });
-  const failed = make("p", { class: "told", role: "status" });
-  const wayOut = make(
-    "div",
-    { class: "sure", role: "group", "aria-labelledby": about.id, hidden: true },
+  const openNext = quietKey({ words: "", name: "", class: "open-not-sent" }, () => {
+    const { item } = drafts.now() ?? {};
+    const next = toSend[toSend.indexOf(item ? threadIdOf(item) : "") + 1] ?? toSend[0];
+    if (next !== undefined) {
+      openThread(next);
+    }
+  });
+  openNext.append(count.node);
+  const row = make("div", { class: "send" }, told, openNext, key);
+  const {
+    node: wayOut,
     about,
     failed,
-    make(
-      "div",
-      { class: "send" },
+  } = decision({
+    id: "lost-about",
+    keys: [
       cap(
         { words: word("lost.keep"), help: word("lost.keepHelp") },
         () => void keepAsComment(),
@@ -49,8 +61,8 @@ export const send: PanelSlice = ({ drafts, explain, focusPanel }) => {
         () => void drop(),
         "small",
       ),
-    ),
-  );
+    ],
+  });
 
   async function sendAll(): Promise<void> {
     const isByKey = key.matches(":focus-visible");
@@ -75,8 +87,7 @@ export const send: PanelSlice = ({ drafts, explain, focusPanel }) => {
       return;
     }
     const thread = threadIdOf(reply);
-    const source = pages.find(({ comment }) => comment === thread)?.page ?? urlHere();
-    const start = newComment({ type: "SpecificResource", id: newIdAlsoOnPlainHttp(), source });
+    const start = commentOnPage(pages.find(({ comment }) => comment === thread)?.page);
     const item = withText(start, textOf(open?.id === reply.id ? open : reply));
     drafts.begin({ item });
     if (await drafts.areKept(item.id)) {
@@ -107,9 +118,11 @@ export const send: PanelSlice = ({ drafts, explain, focusPanel }) => {
       show({ state, unsent, numberedComments }) {
         pages = numberedComments;
         waiting = unsent.map((item) => ({ item, reason: whyNotSent(item, state, unsent) }));
-        lost = waiting.find(({ reason }) => hasLostItsComment(reason))?.item;
+        const { item, reason } = waiting.find((one) => hasLostItsThread(one.reason)) ?? {};
+        lost = item;
+        const why = reason === "request-withdrawn" ? "lost.aboutRequest" : "lost.about";
         wayOut.hidden = lost === undefined;
-        say(about, lost ? word("lost.about", { words: textOf(lost) }) : "");
+        say(about, lost ? word(why, { words: textOf(lost) }) : "");
       },
     },
     {
@@ -118,10 +131,20 @@ export const send: PanelSlice = ({ drafts, explain, focusPanel }) => {
       show() {
         const isToSend = ({ reason }: (typeof waiting)[number]): boolean =>
           reason === undefined || reason === "too-long";
-        const { length } = waiting.filter(isToSend);
+        const all = waiting.filter(isToSend);
+        const { length } = all;
+        toSend = [...new Set(all.map(({ item }) => threadIdOf(item)))];
         count.show(length);
+        openNext.ariaLabel = word("delivery.unsent", { count: length });
+        openNext.title = openNext.ariaLabel;
+        openNext.disabled = length === 0;
         key.disabled = length === 0;
+        key.title = word(length === 0 ? "send.allNone" : "send.allHelp");
       },
     },
   ];
 };
+
+export const send: PanelSlice = Object.assign(sendAllKey, {
+  settings: ["controls.sendAll"] as const,
+});

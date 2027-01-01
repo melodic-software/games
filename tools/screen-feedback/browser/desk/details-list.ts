@@ -11,6 +11,7 @@ import {
 } from "../../core/details.ts";
 import type { Action } from "../../core/recent.ts";
 import schema from "../../schemas/feedback-settings.schema.json" with { type: "json" };
+import { asControl } from "../controls.ts";
 import { quietKey } from "../keys.ts";
 import { nameOfPage, nameOfThing } from "../name-of-mark.ts";
 import type { Drafts } from "../slice.ts";
@@ -26,12 +27,13 @@ export function detailsList(drafts: Drafts, send: () => Promise<void>) {
   const changes = new Map<DetailName, HTMLElement>();
   let isOpen = false;
   let shown = "";
-  const node = make("div", { class: "details" });
+  const node = asControl("details", make("div", { class: "details" }));
   const about = { words: word("details.title"), name: word("details.name") };
-  const key = quietKey({ ...about, icon: "down", class: "fold" }, () => {
+  const fold = quietKey({ ...about, icon: "down", class: "fold" }, () => {
     isOpen = !isOpen;
     show();
   });
+  const key = asControl("details", fold);
   function sendByKey(event: KeyboardEvent): void {
     if (isEnterToSend(event) && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();
@@ -61,7 +63,7 @@ export function detailsList(drafts: Drafts, send: () => Promise<void>) {
     }
   }
   function draw(name: DetailName, lines: readonly Line[], isOut: boolean): HTMLElement {
-    const { title } = schema.properties[name];
+    const title = titleOf(name);
     const change = isOut
       ? quietKey(
           { words: word("details.putBack"), name: word("details.putBackName", { title }) },
@@ -110,6 +112,8 @@ export function detailsList(drafts: Drafts, send: () => Promise<void>) {
   return { key, node, show };
 }
 
+const titleOf = (name: DetailName): string =>
+  name === "pageState" ? word("details.pageState") : schema.properties[name].title;
 const timeOf = (at: string): string => new Date(at).toLocaleTimeString();
 
 function linesOf(details: Details, name: DetailName): Line[] {
@@ -131,19 +135,23 @@ function linesOf(details: Details, name: DetailName): Line[] {
         .toReversed();
     case "browser":
       return browserInWords(details.browser);
+    case "pageState":
+      return details.pageState ? [{ words: details.pageState.about }] : [];
   }
 }
 function browserInWords(browser: Details["browser"]): Line[] {
   if (!browser) {
     return [];
   }
-  const { name, platform, language, colorScheme, zoom } = browser;
+  const { name, platform, language, colorScheme, zoom, reducedMotion, graphics } = browser;
   const words = [
     name,
     platform,
     language,
     word(`details.${colorScheme}`),
     ...(zoom === undefined ? [] : [word("details.zoom", { percent: zoom })]),
+    ...(reducedMotion ? [word("details.reducedMotion")] : []),
+    ...(graphics === undefined ? [] : [graphics]),
   ];
   return [{ words: words.join(" · ") }];
 }

@@ -1,3 +1,4 @@
+import type { Item } from "./annotation.ts";
 import type { AgentReply, Comment, Reply } from "./generated/feedback-log.ts";
 
 type Part = (AgentReply | Comment | Reply)["body"][number];
@@ -7,8 +8,9 @@ const isText = (part: Part): boolean =>
   (part.purpose === "commenting" || part.purpose === "replying") &&
   !("sf:target" in part);
 
-export function textOf({ body }: AgentReply | Comment | Reply): string {
-  const part = (body as readonly Part[]).find(isText);
+export function textOf(item: AgentReply | Item): string {
+  const body: readonly Part[] = "body" in item ? item.body : [];
+  const part = body.find(isText);
   return part && "value" in part ? part.value : "";
 }
 

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -8,7 +8,9 @@ import { serveLocally } from "@melodic-software/local-web-server";
 import { callProcess } from "../call-process.ts";
 import { findStore } from "../find-store.ts";
 import { screenFeedback } from "../http-handler.ts";
-import type { Request, Response } from "../requests.ts";
+import type { Request } from "../requests.ts";
+import type { Response } from "../responses.ts";
+import { largePanel } from "./loop.ts";
 import { pages } from "./pages.ts";
 
 export interface ServedSite {
@@ -16,6 +18,7 @@ export interface ServedSite {
   ask(request: Request): Promise<Response["answer"]>;
   tell(request: Request): Promise<Response>;
   signal(name: "SIGKILL" | "SIGSTOP" | "SIGCONT"): void;
+  isAwayDuring(act: () => Promise<void>): Promise<void>;
 }
 const tag = '<script src="/screen-feedback/tool.js"></script>';
 
@@ -36,6 +39,11 @@ export async function serveWithTool(cleanUp: AsyncDisposableStack): Promise<Serv
       }
     });
   }
+  mkdirSync(join(folder, "config", "screen-feedback"), { recursive: true });
+  writeFileSync(
+    join(folder, "config", "screen-feedback", "settings.json"),
+    JSON.stringify(largePanel),
+  );
   const store = findStore(folder);
   const showPage = ({ rest }: { readonly rest: string }): globalThis.Response | undefined => {
     const page = pages[`/${rest}`]?.replace("<title>", `${tag}<title>`);
@@ -51,7 +59,9 @@ export async function serveWithTool(cleanUp: AsyncDisposableStack): Promise<Serv
   };
   const answers = { ...screenFeedback(folder), "GET /": showPage };
   cleanUp.defer(async () => void (await callProcess(store, { word: "close" })));
-  const { address: url } = cleanUp.use(await serveLocally({ port: 0, answers }));
+  let server = await serveLocally({ port: 0, answers });
+  cleanUp.defer(() => server[Symbol.asyncDispose]());
+  const { address: url } = server;
   async function tell(request: Request): Promise<Response> {
     const told = await callProcess(store, request);
     if (typeof told === "string" || told.exitCode !== 0) {
@@ -66,6 +76,14 @@ export async function serveWithTool(cleanUp: AsyncDisposableStack): Promise<Serv
     signal(name) {
       const pid = execFileSync("pgrep", ["-f", `process.ts ${folder}`], { encoding: "utf8" });
       process.kill(Number(pid), name);
+    },
+    async isAwayDuring(act) {
+      await server[Symbol.asyncDispose]();
+      try {
+        await act();
+      } finally {
+        server = await serveLocally({ port: Number(new URL(url).port), answers });
+      }
     },
   };
 }

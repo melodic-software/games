@@ -4,13 +4,14 @@ import { groupsOf, passes, type Wanted } from "#core/comment-list.ts";
 import type { PlaceState } from "#core/contracts.ts";
 import { attachmentsOf, type NoScreenshot, snapshotsOf } from "#core/files.ts";
 import type { Comment, Reply } from "#core/generated/feedback-log.ts";
-import { newestOf, type Status, type Thread, threadIdOf } from "#core/log.ts";
+import { newestOf, type Status, threadIdOf } from "#core/log.ts";
 import { hasNewReply, isStep, timeOfLastReply } from "#core/new-reply.ts";
 import type { KnownComment } from "#core/query.ts";
 import { textOf } from "#core/text.ts";
 
 import { quietKey } from "../../keys.ts";
 import { nameOfMark, nameOfPage } from "../../name-of-mark.ts";
+import { openRows } from "../../rows.ts";
 import { saidIn } from "../../said-in.ts";
 import type { Drafts, PanelSlice, View } from "../../slice.ts";
 import { iconOfComment } from "../../state-icons.ts";
@@ -18,13 +19,15 @@ import { word } from "../../strings.ts";
 import { isHere } from "../../surface/describe.ts";
 import { openFind } from "./find.ts";
 
+const styles = new URL("./thread.css", import.meta.url).href;
+
 interface Row {
   readonly id: string;
   readonly number: number;
   readonly name: string;
   readonly text: string;
   readonly status: Status | "unsent" | "waiting";
-  readonly reply?: string;
+  readonly reply?: NewestReply;
   readonly targetToShow?: string;
   readonly trouble?: "gone" | "unsure";
   readonly lacks: readonly string[];
@@ -33,26 +36,34 @@ interface Row {
   readonly isOpened: boolean;
   readonly isNew: boolean;
 }
+interface NewestReply {
+  readonly by: "agent" | "user";
+  readonly words: string;
+}
 interface Section {
   readonly page?: string;
   readonly group?: string;
   readonly rows: readonly Row[];
 }
 
-export const thread: PanelSlice<"filter" | "goTo" | "tellSeen"> = ({
+const threadList: PanelSlice<"filter" | "sort" | "pass" | "tellSeen"> = ({
+  screen,
   openThread,
   listed,
   session,
   drafts,
   hasReplies,
 }) => {
+  screen.wear(styles);
   const list = make("ul", { class: "threads", "aria-label": word("thread.list") });
+  const shownRows = openRows(list);
   const news = make("p", { class: "unseen", role: "status" });
   const none = make("p", { class: "none", hidden: true });
   let last: View | undefined;
   const find = openFind({
     changed: () => last && show(last),
     filter: session.filter,
+    sort: session.sort,
     markAllSeen() {
       const { comments, seen } = last ?? {};
       for (const one of comments?.values() ?? []) {
@@ -70,7 +81,6 @@ export const thread: PanelSlice<"filter" | "goTo" | "tellSeen"> = ({
     none,
     news,
   );
-  let shown = "";
   let heard: string | undefined;
 
   function tellNews({ events, comments }: View): void {
@@ -87,7 +97,7 @@ export const thread: PanelSlice<"filter" | "goTo" | "tellSeen"> = ({
   const drawRow = (row: Row): HTMLElement =>
     draw(hasReplies ? row : { ...row, status: statusWithoutAnswers(row.status) }, {
       open: () => openThread(row.id),
-      goTo: session.goTo,
+      goTo: (target) => session.pass({ type: "go-to", target }),
     });
   function show(view: View): void {
     last = view;
@@ -100,17 +110,13 @@ export const thread: PanelSlice<"filter" | "goTo" | "tellSeen"> = ({
     none.hidden = sections.length > 0;
     say(none, word(wanted.search.trim() === "" ? `find.${wanted.filter}None` : "find.none"));
     find.show(view, known);
-    const next = JSON.stringify(sections);
-    if (next !== shown) {
-      shown = next;
-      list.replaceChildren(
-        ...sections.flatMap(({ page, group, rows }) => [
-          ...(page ? [make("li", { class: "page" }, page)] : []),
-          ...(group ? [make("li", { class: "page" }, make("h3", {}, group))] : []),
-          ...rows.map(drawRow),
-        ]),
-      );
-    }
+    shownRows.show(
+      sections.flatMap(({ page, group, rows }, at) => [
+        ...(page ? [headOf(`page ${at}`, page)] : []),
+        ...(group ? [headOf(`group ${at}`, make("h3", {}, group))] : []),
+        ...rows.map((row) => ({ key: row.id, content: row, draw: () => drawRow(row) })),
+      ]),
+    );
   }
   return [
     { node: find.keys, place: "header", show: () => undefined },
@@ -124,6 +130,16 @@ export const thread: PanelSlice<"filter" | "goTo" | "tellSeen"> = ({
     },
   ];
 };
+
+const headOf = (key: string, words: string | HTMLElement) => ({
+  key,
+  content: typeof words === "string" ? words : words.textContent,
+  draw: () => make("li", { class: "page" }, words),
+});
+export const thread: PanelSlice<"filter" | "sort" | "pass" | "tellSeen"> = Object.assign(
+  threadList,
+  { settings: ["controls.search"] as const },
+);
 
 const sectionsOf = (
   known: readonly KnownComment[],
@@ -158,9 +174,13 @@ interface Acts {
 }
 const amount = (picture: IconName, count: number, title: string): HTMLElement =>
   make("span", { class: "amount", title }, icon(picture), String(count));
+const drawReply = ({ by, words }: NewestReply): HTMLElement =>
+  by === "agent"
+    ? make("span", { class: "answer agent" }, make("span", { class: "excerpt" }, words))
+    : make("span", { class: "excerpt" }, word("thread.ownReply", { words }));
 const draw = (row: Row, acts: Acts): HTMLElement => {
-  const { number, name, text, status, reply, trouble, lacks, messages, files, isOpened } = row;
-  const { targetToShow, isNew } = row;
+  const { id, number, name, text, status, reply, trouble, lacks, messages, files } = row;
+  const { targetToShow, isNew, isOpened } = row;
   return make(
     "li",
     { class: "thread-row" },
@@ -170,6 +190,7 @@ const draw = (row: Row, acts: Acts): HTMLElement => {
         type: "button",
         class: "thread",
         title: word("thread.openHelp"),
+        "data-comment": id,
         "aria-current": isOpened ? "true" : undefined,
         onclick: acts.open,
       },
@@ -179,9 +200,7 @@ const draw = (row: Row, acts: Acts): HTMLElement => {
         "span",
         { class: "thread-says" },
         make("span", { class: "words" }, make("strong", {}, name), ` ${text}`),
-        reply
-          ? make("span", { class: "answer" }, make("span", { class: "excerpt" }, reply))
-          : undefined,
+        reply ? drawReply(reply) : undefined,
         make(
           "span",
           { class: "status" },
@@ -208,10 +227,10 @@ const rowOf =
     { latest, now }: Pick<Drafts, "latest" | "now">,
   ): ((known: KnownComment) => Row) =>
   (known) => {
-    const { number, comment, status, thread: sent, unsent } = known;
+    const { number, comment, page, status, thread: sent, unsent } = known;
     const opened = now()?.item;
     const items = [...(sent?.messages.map(({ item }) => item) ?? []), ...unsent];
-    const reply = sent && lastAnswer(sent);
+    const reply = newestReply(known);
     const targetThatIs = (state: PlaceState): string | undefined =>
       comment.target.find(({ id }) => places[id] === state)?.id;
     const unsure = targetThatIs("unsure");
@@ -221,14 +240,10 @@ const rowOf =
       id: comment.id,
       number,
       name: nameOfMark(comment),
-      text:
-        saidIn(comment) ||
-        attachmentsOf(comment)
-          .map(({ label }) => label)
-          .join(", "),
+      text: shownOf(comment),
       status,
       ...(reply && { reply }),
-      ...(toShow !== undefined && { targetToShow: toShow }),
+      ...(toShow !== undefined && isHere(page) && { targetToShow: toShow }),
       ...(unsure !== undefined && { trouble: "unsure" }),
       ...(isGone && { trouble: "gone" }),
       lacks: lacking(saidByPerson(known).map(latest), unsent),
@@ -247,22 +262,43 @@ const saidByPerson = ({ comment, thread: sent, unsent }: KnownComment): (Comment
   ...unsent.filter(({ motivation }) => motivation === "replying"),
 ];
 function lacking(items: readonly (Comment | Reply)[], unsent: KnownComment["unsent"]): string[] {
-  const missing = [...new Set(items.flatMap((one) => one["sf:missingFiles"] ?? []))];
-  const [why] = items.flatMap((item) => {
-    const mayStillCome = unsent.some(({ id }) => id === item.id);
-    return snapshotsOf(item)
+  const mayStillCome = ({ id }: Comment | Reply): boolean => unsent.some((one) => one.id === id);
+  const missingIn = (some: readonly (Comment | Reply)[]): string =>
+    [...new Set(some.flatMap((one) => one["sf:missingFiles"] ?? []))].join(", ");
+  const missing = missingIn(items.filter((item) => !mayStillCome(item)));
+  const notYet = missingIn(items.filter(mayStillCome));
+  const [why] = items.flatMap((item) =>
+    snapshotsOf(item)
       .flatMap((one) => one["sf:noScreenshot"] ?? [])
-      .filter((one) => one !== "unfinished" || !mayStillCome);
-  });
+      .filter((one) => one !== "unfinished" || !mayStillCome(item)),
+  );
   return [
-    ...(missing.length > 0 ? [word("thread.missing", { names: missing.join(", ") })] : []),
+    ...(missing ? [word("thread.missing", { names: missing })] : []),
+    ...(notYet ? [word("thread.missingYet", { names: notYet })] : []),
     ...(why ? [word(`picture.none.${isLate(why) ? "late" : why}`)] : []),
   ];
 }
 const isLate = (why: NoScreenshot): why is Extract<NoScreenshot, `late-${string}`> =>
   why.startsWith("late-");
 
-function lastAnswer({ messages }: Thread): string | undefined {
-  const last = messages.findLast(({ by }) => by === "agent");
-  return last && textOf(last.item);
+const shownOf = (item: Comment | Reply): string =>
+  saidIn(item) ||
+  attachmentsOf(item)
+    .map(({ label }) => label)
+    .join(", ");
+function newestReply({ thread: sent, unsent }: KnownComment): NewestReply | undefined {
+  const messages = sent?.messages ?? [];
+  const ownReply = (item: Comment | Reply): NewestReply[] =>
+    item.motivation === "replying" && item["sf:status"] !== "withdrawn"
+      ? [{ by: "user", words: shownOf(item) }]
+      : [];
+  const newest = [
+    ...messages.flatMap((one) =>
+      one.by === "agent"
+        ? [{ by: one.by, words: textOf(one.item) }]
+        : ownReply(unsent.find(({ id }) => id === one.item.id) ?? one.item),
+    ),
+    ...unsent.filter(({ id }) => messages.every(({ item }) => item.id !== id)).flatMap(ownReply),
+  ].at(-1);
+  return newest?.words ? newest : undefined;
 }

@@ -1,4 +1,4 @@
-import { controlAt } from "./tooltip-text.ts";
+import { controlUnder } from "./tooltip-text.ts";
 
 interface HoveredTooltip {
   readonly node: HTMLElement;
@@ -35,7 +35,7 @@ export function followMouse({ root, tooltip, signal }: Hover) {
   }
   function moveTo(target: Element | undefined): void {
     const heldOpen = holdsOpen();
-    const control = controlAt(target);
+    const control = controlUnder(target);
     place = target;
     if (control !== under) {
       arriveAt(control);
@@ -48,7 +48,7 @@ export function followMouse({ root, tooltip, signal }: Hover) {
   }
   function hear(
     node: EventTarget,
-    kind: "pointerover" | "pointerleave" | "pointerdown",
+    kind: "pointermove" | "pointerleave" | "pointerdown",
     act: (event: PointerEvent) => void,
   ): void {
     const actForMouse = (event: Event): void => {
@@ -58,8 +58,10 @@ export function followMouse({ root, tooltip, signal }: Hover) {
     };
     node.addEventListener(kind, actForMouse, { signal, capture: kind === "pointerdown" });
   }
-  hear(root, "pointerover", ({ target }) => moveTo(target instanceof Element ? target : undefined));
-  hear(root.host, "pointerleave", () => moveTo(undefined));
+  hear(root, "pointermove", ({ target }) => moveTo(target instanceof Element ? target : undefined));
+  for (const edge of [root.host, root]) {
+    hear(edge, "pointerleave", () => moveTo(undefined));
+  }
   hear(root, "pointerdown", () => {
     pressed = under;
   });

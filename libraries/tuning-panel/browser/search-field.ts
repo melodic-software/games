@@ -29,6 +29,7 @@ export function finder({ state, shortcut, sought, goToFirst }: Given): Finder {
     placeholder: word("values.find"),
     size: word("values.find").length,
     "aria-label": word("values.find"),
+    title: word("values.findHelp"),
     autocomplete: "off",
     spellcheck: "false",
     oninput: () => sought(),
@@ -43,6 +44,7 @@ export function finder({ state, shortcut, sought, goToFirst }: Given): Finder {
     "latch",
   );
   const count = make("span", { class: "figures" });
+  changed.title = word("values.onlyChangedHelp");
   changed.append(count);
   const clear = (): void => {
     input.value = "";
@@ -50,13 +52,13 @@ export function finder({ state, shortcut, sought, goToFirst }: Given): Finder {
     sought();
   };
   input.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !input.value) {
+      input.blur();
+      return;
+    }
     event.stopPropagation();
     if (event.key === "Escape") {
-      if (input.value) {
-        clear();
-      } else {
-        input.blur();
-      }
+      clear();
     } else if (["Enter", "ArrowDown", "Tab"].includes(event.key) && !event.shiftKey) {
       event.preventDefault();
       goToFirst();

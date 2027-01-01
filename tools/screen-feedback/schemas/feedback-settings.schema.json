@@ -3,96 +3,49 @@
   "title": "FeedbackSettings",
   "description": "What may be set, with its default. The types, the checks, both files, the command with its help, and the menu are made from this one.",
   "type": "object",
-  "additionalProperties": false,
+  "allOf": [{ "$ref": "feedback-theme.schema.json#/$defs/look" }],
+  "unevaluatedProperties": false,
   "properties": {
     "$schema": {
       "description": "Where an editor finds these rules. It sets nothing.",
       "type": "string"
     },
-    "textSize": {
-      "title": "Text size",
-      "description": "Everything in the tool grows with it.",
-      "default": 100,
-      "type": "integer",
-      "minimum": 80,
-      "maximum": 160,
-      "multipleOf": 10,
-      "x-unit": "%"
-    },
     "theme": {
       "title": "Theme",
-      "description": "Page: like the page. Opposite: the other one, so the tool stands out.",
-      "default": "page",
-      "oneOf": [
-        {
-          "const": "page",
-          "title": "Page"
-        },
-        {
-          "const": "light",
-          "title": "Light"
-        },
-        {
-          "const": "dark",
-          "title": "Dark"
-        },
-        {
-          "const": "opposite",
-          "title": "Opposite"
-        }
-      ]
+      "description": "A look with a name. What you set below lies on top of it.",
+      "default": "Neutral",
+      "$ref": "feedback-theme.schema.json#/$defs/name"
     },
     "enter": {
       "title": "Enter",
       "description": "What Enter does with a comment. Ctrl+Enter always sends it.",
       "default": "add",
-      "oneOf": [
-        {
-          "const": "add",
-          "title": "Adds"
-        },
-        {
-          "const": "send",
-          "title": "Sends"
-        }
-      ]
+      "oneOf": [{ "const": "add", "title": "Adds" }, { "const": "send", "title": "Sends" }]
     },
     "shortcut": {
       "title": "Shortcut",
       "description": "Starts and ends pointing. For a page that needs these keys itself.",
       "default": "Alt+Shift+F",
       "oneOf": [
-        {
-          "const": "Alt+Shift+F",
-          "title": "Alt+Shift+F"
-        },
-        {
-          "const": "Alt+Shift+C",
-          "title": "Alt+Shift+C"
-        },
-        {
-          "const": "Alt+Shift+P",
-          "title": "Alt+Shift+P"
-        },
-        {
-          "const": "Alt+Shift+K",
-          "title": "Alt+Shift+K"
-        }
+        { "const": "Alt+Shift+F", "title": "Alt+Shift+F" },
+        { "const": "Alt+Shift+C", "title": "Alt+Shift+C" },
+        { "const": "Alt+Shift+P", "title": "Alt+Shift+P" },
+        { "const": "Alt+Shift+K", "title": "Alt+Shift+K" }
       ]
+    },
+    "letters": {
+      "title": "Shortcut letters",
+      "description": "They act only while you are in the tool, never while you are in the page.",
+      "default": true,
+      "oneOf": [{ "const": true, "title": "On" }, { "const": false, "title": "Off" }]
     },
     "screenshots": {
       "title": "Screenshots",
       "description": "Automatic: with each comment. On request: only the ones you take.",
       "default": "auto",
       "oneOf": [
-        {
-          "const": "auto",
-          "title": "Automatic"
-        },
-        {
-          "const": "on-request",
-          "title": "On request"
-        }
+        { "const": "auto", "title": "Automatic" },
+        { "const": "on-request", "title": "On request" }
       ]
     },
     "marks": {
@@ -105,16 +58,7 @@
       "title": "New version",
       "description": "Loading empties forms. Never while you write here.",
       "default": "ask",
-      "oneOf": [
-        {
-          "const": "ask",
-          "title": "Asks"
-        },
-        {
-          "const": "auto",
-          "title": "Loads"
-        }
-      ]
+      "oneOf": [{ "const": "ask", "title": "Asks" }, { "const": "auto", "title": "Loads" }]
     },
     "pause": {
       "title": "Pause motion",
@@ -165,98 +109,48 @@
       "default": true,
       "oneOf": [{ "const": true, "title": "On" }, { "const": false, "title": "Off" }]
     },
-    "mainColor": {
-      "title": "Main color",
-      "x-group": "Look",
-      "description": "Of the main button. Opposite: across on the color wheel, marks too.",
-      "default": "page",
-      "oneOf": [
-        {
-          "const": "page",
-          "title": "Page"
-        },
-        {
-          "const": "opposite",
-          "title": "Opposite"
-        },
-        {
-          "const": "own",
-          "title": "Own"
-        }
-      ]
+    "controls": {
+      "title": "Controls",
+      "description": "Which tools and parts are there. The state of the agent, the settings, writing and sending are always there.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "point": { "title": "Point", "$ref": "#/$defs/toolState" },
+        "rectangle": { "title": "Rectangle", "$ref": "#/$defs/toolState" },
+        "ellipse": { "title": "Ellipse", "$ref": "#/$defs/toolState" },
+        "arrow": { "title": "Arrow", "$ref": "#/$defs/toolState" },
+        "pen": { "title": "Pen", "$ref": "#/$defs/toolState" },
+        "wholePage": { "title": "Whole page", "$ref": "#/$defs/toolState" },
+        "marks": { "title": "Marks", "$ref": "#/$defs/toolState" },
+        "screenshot": { "title": "Screenshot", "$ref": "#/$defs/toolState" },
+        "sendAll": { "title": "Send all", "$ref": "#/$defs/toolState" },
+        "place": { "title": "Place", "$ref": "#/$defs/toolState" },
+        "search": { "title": "Search", "$ref": "#/$defs/partState" },
+        "comments": { "title": "List of comments", "$ref": "#/$defs/partState" },
+        "files": { "title": "Files", "$ref": "#/$defs/partState" },
+        "details": { "title": "Details", "$ref": "#/$defs/partState" },
+        "callouts": { "title": "Callouts", "$ref": "#/$defs/partState" },
+        "themes": { "title": "Themes", "$ref": "#/$defs/toolState" }
+      }
     },
-    "pageColor": {
-      "title": "Page color",
-      "x-group": "Look",
-      "description": "How much color of the page comes into the panel. 0 is gray.",
-      "default": 0,
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 100,
-      "multipleOf": 10,
-      "x-unit": "%"
-    },
-    "border": {
-      "title": "Border",
-      "x-group": "Look",
-      "description": "Of the panel. 0 is none.",
-      "default": 50,
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 100,
-      "multipleOf": 10,
-      "x-unit": "%"
-    },
-    "shadow": {
-      "title": "Shadow",
-      "x-group": "Look",
-      "description": "Of the panel. 0 is none.",
-      "default": 100,
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 300,
-      "multipleOf": 20,
-      "x-unit": "%"
-    },
-    "corners": {
-      "title": "Corners",
-      "x-group": "Look",
-      "description": "Page: as round as the buttons of the page.",
-      "default": "own",
-      "oneOf": [
-        {
-          "const": "own",
-          "title": "Own"
-        },
-        {
-          "const": "page",
-          "title": "Page"
-        }
-      ]
-    },
-    "font": {
-      "title": "Font",
-      "x-group": "Look",
-      "description": "Page: the font of the page.",
-      "default": "own",
-      "oneOf": [
-        {
-          "const": "own",
-          "title": "Own"
-        },
-        {
-          "const": "page",
-          "title": "Page"
-        }
-      ]
+    "commentKinds": {
+      "title": "Kinds of comments",
+      "description": "What a comment can be, each kind by its id with the label that the person reads. A request that names its own shows those instead.",
+      "type": "object",
+      "minProperties": 2,
+      "maxProperties": 7,
+      "propertyNames": { "pattern": "^[a-z0-9][a-z0-9-]{0,39}$" },
+      "additionalProperties": {
+        "type": "string",
+        "maxLength": 40,
+        "pattern": "^[^\\r\\n]*\\S[^\\r\\n]*$"
+      }
     },
     "windows": {
       "title": "Windows",
       "description": "Where each window of the tool stands. Sizes are in text sizes, so a window grows with its text.",
       "type": "object",
-      "propertyNames": {
-        "pattern": "^[a-z][a-z-]*$"
-      },
+      "propertyNames": { "pattern": "^[a-z][a-z-]*$" },
       "additionalProperties": {
         "title": "WindowPlacement",
         "type": "object",
@@ -266,88 +160,31 @@
             "title": "Place",
             "description": "Docked in a corner or at a side, beside the mark, in the panel, or loose.",
             "oneOf": [
-              {
-                "const": "bottom-right",
-                "title": "Bottom right"
-              },
-              {
-                "const": "bottom-left",
-                "title": "Bottom left"
-              },
-              {
-                "const": "top-right",
-                "title": "Top right"
-              },
-              {
-                "const": "top-left",
-                "title": "Top left"
-              },
-              {
-                "const": "left",
-                "title": "Left side"
-              },
-              {
-                "const": "right",
-                "title": "Right side"
-              },
-              {
-                "const": "bottom",
-                "title": "Bottom side"
-              },
-              {
-                "const": "panel",
-                "title": "In the panel"
-              },
-              {
-                "const": "mark",
-                "title": "At the mark"
-              },
-              {
-                "const": "loose",
-                "title": "Loose"
-              }
+              { "const": "bottom-right", "title": "Bottom right" },
+              { "const": "bottom-left", "title": "Bottom left" },
+              { "const": "top-right", "title": "Top right" },
+              { "const": "top-left", "title": "Top left" },
+              { "const": "left", "title": "Left side" },
+              { "const": "right", "title": "Right side" },
+              { "const": "bottom", "title": "Bottom side" },
+              { "const": "panel", "title": "In the panel" },
+              { "const": "mark", "title": "At the mark" },
+              { "const": "loose", "title": "Loose" }
             ]
           },
           "lastPlace": {
             "title": "Last place",
             "description": "Where a loose window docks again.",
             "oneOf": [
-              {
-                "const": "bottom-right",
-                "title": "Bottom right"
-              },
-              {
-                "const": "bottom-left",
-                "title": "Bottom left"
-              },
-              {
-                "const": "top-right",
-                "title": "Top right"
-              },
-              {
-                "const": "top-left",
-                "title": "Top left"
-              },
-              {
-                "const": "left",
-                "title": "Left side"
-              },
-              {
-                "const": "right",
-                "title": "Right side"
-              },
-              {
-                "const": "bottom",
-                "title": "Bottom side"
-              },
-              {
-                "const": "panel",
-                "title": "In the panel"
-              },
-              {
-                "const": "mark",
-                "title": "At the mark"
-              }
+              { "const": "bottom-right", "title": "Bottom right" },
+              { "const": "bottom-left", "title": "Bottom left" },
+              { "const": "top-right", "title": "Top right" },
+              { "const": "top-left", "title": "Top left" },
+              { "const": "left", "title": "Left side" },
+              { "const": "right", "title": "Right side" },
+              { "const": "bottom", "title": "Bottom side" },
+              { "const": "panel", "title": "In the panel" },
+              { "const": "mark", "title": "At the mark" }
             ]
           },
           "x": {
@@ -406,6 +243,13 @@
             "maximum": 500,
             "x-unit": "text sizes"
           },
+          "zones": {
+            "title": "Order of the zones",
+            "description": "Of the panel at a whole side, the first one first. What is not named comes last.",
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "type": "string", "pattern": "^[a-z][a-z-]*$" }
+          },
           "share": {
             "title": "Share of the side",
             "description": "Of the room that the zones of the panel have together at a whole side.",
@@ -417,19 +261,24 @@
           "isFolded": {
             "title": "Folded",
             "description": "Only its title shows.",
-            "oneOf": [
-              {
-                "const": true,
-                "title": "Yes"
-              },
-              {
-                "const": false,
-                "title": "No"
-              }
-            ]
+            "oneOf": [{ "const": true, "title": "Yes" }, { "const": false, "title": "No" }]
           }
         }
       }
+    }
+  },
+  "$defs": {
+    "toolState": {
+      "description": "Off: it stays where it is, but cannot be used. Hidden: it is away.",
+      "oneOf": [
+        { "const": "shown", "title": "Shown" },
+        { "const": "off", "title": "Off" },
+        { "const": "hidden", "title": "Hidden" }
+      ]
+    },
+    "partState": {
+      "description": "Hidden: it is away.",
+      "oneOf": [{ "const": "shown", "title": "Shown" }, { "const": "hidden", "title": "Hidden" }]
     }
   }
 }

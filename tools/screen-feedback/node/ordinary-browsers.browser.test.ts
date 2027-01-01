@@ -1,15 +1,11 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { suite, test } from "node:test";
-import { setTimeout as sleep } from "node:timers/promises";
 
 import type { BrowserContext, Page } from "playwright-core";
 
 import { longestDoubleTapMilliseconds } from "../browser/second-tap.ts";
 import { patienceMilliseconds } from "../core/deliver.ts";
-import { textOf } from "../core/text.ts";
-import type { Asked } from "../core/wire.ts";
-import { goodTag, serveHosted } from "./fixtures/hosted-site.ts";
+import { goodTag, serveHosted, toolStands } from "./fixtures/hosted-site.ts";
 import { type Kind, kinds, newProfile, whyNot } from "./fixtures/ordinary-browsers.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { seePicture } from "./fixtures/picture.ts";
@@ -18,13 +14,17 @@ import { groupsOfParts } from "./fixtures/private-parts.ts";
 import { handOverPicture } from "./fixtures/sample-adapter.ts";
 import { serveWithTool } from "./fixtures/served-site.ts";
 import type { SmallService } from "./fixtures/small-service.ts";
-import { valueAtLast } from "./fixtures/value-at-last.ts";
+import { lastValue, valueAtLast } from "./fixtures/value-at-last.ts";
+import { byMouse, byTouch, nowhere } from "./fixtures/ways.ts";
+import {
+  asksBeforeItCloses,
+  cursorOn,
+  dropPlan,
+  pointAt,
+  pointOn,
+} from "./fixtures/work-on-page.ts";
+import { testThemes } from "./themes-in-each-browser.ts";
 
-const toolStands = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => {
-    const [host, ...others] = document.querySelectorAll<HTMLElement>("[data-screen-feedback]");
-    return host?.dataset.screenFeedback === "tool" && others.length === 0;
-  });
 const phone = { width: 390, height: 844 };
 const mostTriesOfABrowser = 20;
 const lostAtEachTry = Array.from({ length: mostTriesOfABrowser }, () => "lost-answer" as const);
@@ -46,7 +46,11 @@ async function openHosted(kind: Kind, cleanUp: AsyncDisposableStack, tag = goodT
     const { page, person } = await load(path);
     await person.press("Feedback");
     await toolStands(page);
-    await page.waitForTimeout(longestDoubleTapMilliseconds);
+    await page.evaluate((milliseconds) => {
+      const now = performance.now.bind(performance);
+      performance.now = () => now() + milliseconds;
+    }, longestDoubleTapMilliseconds);
+    await person.press("Unfold");
     return { page, person };
   }
   return { ...site, profile, load, open };
@@ -89,26 +93,6 @@ function forgetWhatIsNew(): void {
     }
   }
 }
-async function pointAt(page: Page, person: Person, selector: string): Promise<void> {
-  await person.press("Point");
-  const box = await page.locator(selector).boundingBox();
-  await person.mark((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + (box?.height ?? 0) / 2);
-}
-
-async function pointOn(page: Page, person: Person, x: number, y: number): Promise<void> {
-  await person.press("Point");
-  await page.waitForFunction(() => getComputedStyle(document.body).cursor === "crosshair");
-  await page.mouse.click(x, y);
-  await person.sees("Add");
-}
-const dropPlan = (person: Person): Promise<unknown> =>
-  person.look((root) => {
-    const dataTransfer = new DataTransfer();
-    const bytes = Uint8Array.from({ length: 2_500_000 }, (_, at) => at % 251);
-    dataTransfer.items.add(new File([bytes], "plan.csv", { type: "text/csv" }));
-    const options = { dataTransfer, bubbles: true, composed: true, cancelable: true };
-    root.activeElement?.dispatchEvent(new DragEvent("drop", options));
-  });
 
 const dropPicture = (person: Person): Promise<unknown> =>
   person.look((root) => {
@@ -120,10 +104,6 @@ const dropPicture = (person: Person): Promise<unknown> =>
     const options = { dataTransfer, bubbles: true, composed: true, cancelable: true };
     root.activeElement?.dispatchEvent(new DragEvent("drop", options));
   });
-const cursorOn = (page: Page): Promise<string> =>
-  page.evaluate(() => getComputedStyle(document.body).cursor);
-const asksBeforeItCloses = (page: Page): Promise<boolean> =>
-  page.evaluate(() => !dispatchEvent(new Event("beforeunload", { cancelable: true })));
 
 async function pictureThatCame(service: SmallService, profile: BrowserContext) {
   const [{ bytesBase64 } = assert.fail("There is no picture.")] =
@@ -145,6 +125,91 @@ async function pressShow(page: Page): Promise<void> {
 for (const kind of kinds) {
   const here = { skip: whyNot(kind), timeout: 60_000 };
   suite(`on a hosted page in ${kind}`, () => {
+    test("an arrow that ends at the edge of a cell is shown", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { open } = await openHosted(kind, cleanUp);
+      const { page, person } = await open("/page");
+      const ends = await page.evaluate(() => {
+        const table = document.createElement("table");
+        table.style.cssText =
+          "position: fixed; left: 100px; top: 60.4px; border-collapse: collapse; font: 16px/1.43 serif";
+        for (const words of ["Above", "Here", "Below"]) {
+          const cell = table.insertRow().insertCell();
+          cell.textContent = words;
+          cell.style.width = "200px";
+        }
+        document.body.append(table);
+        const { left, top, bottom } = table.rows[1]?.cells[0]?.getBoundingClientRect() ?? {
+          left: 0,
+          top: 0,
+          bottom: 0,
+        };
+        return [top + 0.1, bottom - 0.1].map((y) => ({ x: left + 180, y, from: left + 20 }));
+      });
+      const shown = (): Promise<number> =>
+        person.look((root) => root.querySelectorAll(".pin:not([hidden])").length);
+      for (const [at, { x, y, from }] of ends.entries()) {
+        await person.press("Arrow");
+        await person.mayMark();
+        await byMouse(
+          page,
+          [
+            { x: from, y: y + (at === 0 ? 10 : -10) },
+            { x, y },
+          ],
+          nowhere,
+        );
+        await person.sees("Add");
+        await person.write("This one");
+        await person.press("Add");
+        assert.equal(await valueAtLast(shown, at + 1), at + 1);
+      }
+    });
+
+    test("the details name the browser, not its whole line", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { url } = await serveWithTool(cleanUp);
+      const page = await (await newProfile(kind, cleanUp)).newPage();
+      await page.goto(`${url}page`);
+      const person = await personAt(page);
+      await pointAt(page, person, "#save");
+      await person.press("Technical details that go along");
+      const names = { chromium: /Chrom\w+ \d+/, firefox: /Firefox \d+/, webkit: /Safari \d+/ };
+      const said = await person.look((root) => root.querySelector(".editor")?.textContent ?? "");
+      assert.match(said, names[kind]);
+      assert.doesNotMatch(said, /Mozilla/);
+    });
+
+    test("no part that scrolls is a stop for Tab", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { open } = await openHosted(kind, cleanUp);
+      const { page, person } = await open("/page");
+      await pointAt(page, person, "#save");
+      await person.write("Too small");
+      await person.press("Add");
+      await page.setViewportSize({ width: 1280, height: 170 });
+      for (const key of ["Fold", "Settings"]) {
+        if (key === "Settings") {
+          await person.press(key);
+        }
+        const scrolling = await person.look(
+          (root) =>
+            [...root.querySelectorAll(".foldable, .settings-body")].filter(
+              (one) => one.scrollHeight > one.clientHeight,
+            ).length,
+        );
+        assert.ok(scrolling > 0, key);
+        await person.goToKey(key);
+        for (let left = 6; left > 0; left -= 1) {
+          await page.keyboard.press("Tab");
+          const isStop = await person.look(
+            (root) => root.activeElement?.matches(".foldable, .settings-body") ?? false,
+          );
+          assert.equal(isStop, false, `${6 - left + 1} after ${key}`);
+        }
+      }
+    });
+
     test("a comment arrives once, also when the answer is lost", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const { open, service, loaded } = await openHosted(kind, cleanUp);
@@ -168,7 +233,7 @@ for (const kind of kinds) {
       assert.equal(viewport, "1280x800");
       assert.match(
         first?.message ?? "",
-        /^Too small\n\nComment [0-9a-f]{12}\nAbout: #save, "\[Save\]"\nVersion: 3f2a91c$/,
+        /^Too small\n\nComment [0-9a-f]{12}\nAbout: #save, "\[Save\]"\nVersion: 3f2a91c\nBrowser: .+, light[^\n]*$/,
       );
       assert.deepEqual([first?.attachments, loaded.length], [undefined, 2], "no picture was taken");
     });
@@ -202,6 +267,31 @@ for (const kind of kinds) {
       await person.press("Try again");
       await person.seesNoLonger("Not arrived yet");
       assert.equal(service.entries.length, 1);
+    });
+
+    test("on a phone the sheet ends above the keyboard of the screen", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { open } = await openHosted(kind, cleanUp);
+      const { page, person } = await open("/page");
+      await page.setViewportSize(phone);
+      await person.press("Whole page");
+      const coverBy = (pixels: number): Promise<void> =>
+        page.evaluate((covered) => {
+          const height = { configurable: true, value: innerHeight - covered };
+          Object.defineProperty(visualViewport, "height", height);
+          visualViewport?.dispatchEvent(new Event("resize"));
+        }, pixels);
+      const ends = (): Promise<number[]> =>
+        person.look((root) => {
+          const { top = -1, bottom = -1 } =
+            root.querySelector(".desk")?.getBoundingClientRect() ?? {};
+          return [Math.min(0, Math.round(top)), Math.round(bottom)];
+        });
+      for (const covered of [0, 400, 0]) {
+        await coverBy(covered);
+        const wanted = [0, phone.height - covered];
+        assert.deepEqual(await valueAtLast(ends, wanted), wanted);
+      }
     });
 
     test("a folded panel says how a comment stands, and sends what is left", here, async () => {
@@ -386,6 +476,26 @@ for (const kind of kinds) {
       assert.equal(service.entries.length, 1);
     });
 
+    test("the service gets the kind, and the browser in which it was seen", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const tag = goodTag.replace(
+        "data-version",
+        'data-comment-kinds="fix=Fix, idea=Idea" data-version',
+      );
+      const { open, service } = await openHosted(kind, cleanUp, tag);
+      const { page, person } = await open("/page");
+      await pointAt(page, person, "#save");
+      await person.press("Idea");
+      await person.goToKey("Comment");
+      await person.write("A bell");
+      await page.keyboard.press("Control+Enter");
+      await person.sees("Sent");
+      const { message = "" } = service.entries[0] ?? {};
+      assert.match(message, /^A bell\n/);
+      assert.match(message, /\nKind: idea\n/);
+      assert.match(message, /\nBrowser: .+, light/);
+    });
+
     test("a page loads a small launcher, and the tool when somebody wants it", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const { load, loaded } = await openHosted(kind, cleanUp, automatic);
@@ -478,7 +588,7 @@ for (const kind of kinds) {
         await person.sees("Waiting to go out");
         await page.close();
         const cutOffInFirefox = 1;
-        const arrived = await valueAtLast(async () => taken.length, all.length);
+        const arrived = await lastValue(async () => taken.length, all.length);
         assert.ok(arrived >= all.length - (kind === "firefox" ? cutOffInFirefox : 0));
 
         const { page: next, person: soon } = await load("/page");
@@ -559,6 +669,7 @@ for (const kind of kinds) {
         person.look((root) => root.querySelectorAll(".desk .writing-drop").length);
       assert.equal(await valueAtLast(pictures, 1), 1);
       await person.seesNoLonger("Saving file");
+      assert.equal(await valueAtLast(() => asksBeforeItCloses(page), false), false);
       await page.reload();
       await toolStands(page);
       await profile.route("**/v1/intake", (route) => route.abort());
@@ -614,6 +725,8 @@ for (const kind of kinds) {
         ["Look"],
       );
     });
+
+    testThemes(here, (cleanUp) => openHosted(kind, cleanUp));
 
     test("the page hears nothing, and words that are dictated may come late", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
@@ -719,224 +832,77 @@ for (const kind of kinds) {
       });
     }
   });
-
-  suite(`on a page of a dev server in ${kind}`, () => {
-    test("person and agent hear each other, also after the session was stopped", here, async () => {
-      await using cleanUp = new AsyncDisposableStack();
-      const page = await (await newProfile(kind, cleanUp)).newPage();
-      const { url, ask } = await serveWithTool(cleanUp);
-      await page.goto(`${url}page`);
-      const person = await personAt(page);
-      await pointAt(page, person, "#save");
-      await person.write("Too small");
-      await ask({ word: "close" });
-      await person.sees("Disconnected");
-      await person.seesNoLonger("Disconnected");
-      await page.keyboard.press("Control+Enter");
-      const { batches } = await ask({ word: "listen" });
-      const [{ id: batch }] = batches as [{ id: string }];
-      await ask({ word: "ack", batch });
-      await ask({ word: "reply", replies: [{ comment: "c1", status: "done", text: "Bigger" }] });
-      await person.press("Done");
-      await person.sees("Bigger");
-      const comments = (await ask({ word: "comments" })).comments as readonly unknown[];
-      assert.equal(comments.length, 1);
-    });
-
-    test("a program that was killed is noticed within five seconds", here, async () => {
-      await using cleanUp = new AsyncDisposableStack();
-      const page = await (await newProfile(kind, cleanUp)).newPage();
-      const { url, signal } = await serveWithTool(cleanUp);
-      await page.goto(`${url}page`);
-      const person = await personAt(page);
-      await person.sees("Offline");
-      const begun = Date.now();
-      signal("SIGKILL");
-      await person.sees("Disconnected");
-      assert.ok(Date.now() - begun < 5000, `It took ${Date.now() - begun} ms.`);
-      await person.sees("Offline");
-    });
-
-    test("what is sent to a program that hangs stays here, and arrives once", here, async () => {
-      await using cleanUp = new AsyncDisposableStack();
-      const page = await (await newProfile(kind, cleanUp)).newPage();
-      const { url, ask, signal } = await serveWithTool(cleanUp);
-      await page.goto(`${url}page`);
-      const person = await personAt(page);
-      await pointAt(page, person, "#save");
-      await person.write("Too");
-      await person.seesKey("Send all");
-      signal("SIGSTOP");
-      cleanUp.defer(() => signal("SIGCONT"));
-      await person.write(" small");
-      await page.keyboard.press("Control+Enter");
-      await person.sees("Disconnected");
-      assert.equal(await person.words("Comment"), "Too small");
-      assert.equal(await asksBeforeItCloses(page), true);
-      signal("SIGCONT");
-      await person.seesNoLonger("Disconnected");
-      const { batches } = await ask({ word: "listen" });
-      const [{ comments }, ...others] = batches as [{ comments: { text: string }[] }];
-      assert.deepEqual([comments.map(({ text }) => text), others], [["Too small"], []]);
-      const all = (await ask({ word: "comments" })).comments as readonly unknown[];
-      assert.equal(all.length, 1);
-    });
-
-    test("the page asks before it closes only while words are not stored", here, async () => {
-      await using cleanUp = new AsyncDisposableStack();
-      const page = await (await newProfile(kind, cleanUp)).newPage();
-      const { url } = await serveWithTool(cleanUp);
-      await page.goto(`${url}page`);
-      const person = await personAt(page);
-      await pointAt(page, person, "#save");
-      await person.write("Too");
-      await valueAtLast(() => asksBeforeItCloses(page), false);
-      await page.route(/session/, (route, request) =>
-        request.method() === "POST" ? route.abort() : route.continue(),
-      );
-      await person.write(" small");
-      await person.sees("Not saved yet");
-      assert.equal(await asksBeforeItCloses(page), true);
-      await page.unroute(/session/);
-      assert.equal(await valueAtLast(() => asksBeforeItCloses(page), false), false);
-    });
-
-    test("the shortcut counts also in a frame of the page", here, async () => {
-      await using cleanUp = new AsyncDisposableStack();
-      const page = await (await newProfile(kind, cleanUp)).newPage();
-      const { url } = await serveWithTool(cleanUp);
-      await page.goto(`${url}page`);
-      const person = await personAt(page);
-      await person.sees("Offline");
-      await page.evaluate(() => {
-        const frame = document.createElement("iframe");
-        frame.src = `${location.href}?inside`;
-        document.body.append(frame);
-      });
-      const inside = page.frameLocator("iframe");
-      await inside.locator("[data-screen-feedback]").waitFor({ state: "attached" });
-      await inside.locator("#save").focus();
-      await page.keyboard.press("Alt+Shift+F");
-      assert.equal(await valueAtLast(() => cursorOn(page), "crosshair"), "crosshair");
-    });
-
-    test("a tab that is duplicated leaves the words of the first alone", here, async () => {
-      await using cleanUp = new AsyncDisposableStack();
-      const page = await (await newProfile(kind, cleanUp)).newPage();
-      const { url } = await serveWithTool(cleanUp);
-      await page.goto(`${url}page`);
-      const first = await personAt(page);
-      await pointAt(page, first, "#save");
-      await first.write("Long words");
-      await first.seesKey("Send all");
-      const copied = await page.evaluate(() => ({ ...sessionStorage }));
-      const other = await page.context().newPage();
-      await other.addInitScript((values) => void Object.assign(sessionStorage, values), copied);
-      await other.goto(page.url());
-      const second = await personAt(other);
-      await second.sees("Offline");
-      await pointAt(other, second, "h1");
-      await second.write("Other");
-      await second.seesKey("Send all");
-      await first.write(" stay");
-      await valueAtLast(() => asksBeforeItCloses(page), false);
-      await page.reload();
-      const again = await personAt(page);
-      await again.sees("Add");
-      assert.equal(await again.words("Comment"), "Long words stay");
-      assert.equal(await second.words("Comment"), "Other");
-    });
-
-    test("pictures of the page and large files reach the agent as they are", here, async () => {
-      await using cleanUp = new AsyncDisposableStack();
-      const page = await (await newProfile(kind, cleanUp)).newPage();
-      const { url, ask } = await serveWithTool(cleanUp);
-      await page.goto(`${url}private/password`);
-      const person = await personAt(page);
-      await pointOn(page, person, 500, 30);
-      await person.write("Look");
-      await dropPlan(person);
-      await person.sees("plan.csv");
-      await page.keyboard.press("Control+Enter");
-      await person.sees("Sent");
-      const { comment } = await ask({ word: "comments", comment: "c1" });
-      const { files, screenshots } = comment as {
-        readonly files: readonly [{ readonly path: string }];
-        readonly screenshots: readonly [{ readonly marked: string }];
-      };
-      const content = readFileSync(files[0].path);
-      assert.ok(
-        content.equals(Buffer.from(Uint8Array.from({ length: 2_500_000 }, (_, at) => at % 251))),
-      );
-      const browser = page.context().browser() ?? assert.fail("The browser is gone.");
-      const picture = await seePicture(browser, screenshots[0].marked);
-      assert.equal(picture.count("#ff0000"), 0);
-      assert.ok(picture.count("#0000ff") > 0);
-    });
-
-    test("a slow server lets no click through after the choice of a tool", here, async () => {
-      await using cleanUp = new AsyncDisposableStack();
-      const page = await (await newProfile(kind, cleanUp)).newPage();
-      const { url } = await serveWithTool(cleanUp);
-      await page.goto(`${url}page`);
-      const person = await personAt(page);
-      await person.seesKey("Point");
-      const save = page.locator("#save");
-      await save.evaluate((key) =>
-        key.addEventListener("click", () => key.setAttribute("data-pressed", "")),
-      );
-      await page.route(/session/, async (route) => {
-        await sleep(500);
-        await route.continue();
-      });
-      const { x, y } = (await save.boundingBox()) ?? assert.fail("It is not shown.");
-      await person.press("Point");
-      await page.mouse.click(x + 5, y + 5);
-      await person.sees("Send now");
-      assert.equal(await save.getAttribute("data-pressed"), null);
-    });
-
-    test("what the server refuses holds up nothing that follows", here, async () => {
-      await using cleanUp = new AsyncDisposableStack();
-      const page = await (await newProfile(kind, cleanUp)).newPage();
-      const { url, ask } = await serveWithTool(cleanUp);
-      await page.goto(`${url}page`);
-      const person = await personAt(page);
-      await pointAt(page, person, "#save");
-      const isTooMuch = (asked: Asked | undefined): boolean =>
-        asked?.type === "keep" && textOf(asked.edit.item) === "Far too many words";
-      await page.route(/session/, (route, request) =>
-        isTooMuch(JSON.parse(request.postData() ?? "{}"))
-          ? route.fulfill({ status: 413 })
-          : route.continue(),
-      );
-      await page.keyboard.insertText("Far too many words");
-      await person.sees("Not kept");
-      await page.keyboard.press("Control+A");
-      await person.write("Too small");
-      await person.seesNoLonger("Not kept");
-      await page.keyboard.press("Control+Enter");
-      const { batches } = await ask({ word: "listen" });
-      assert.equal((batches as readonly unknown[]).length, 1);
-    });
-  });
 }
 
-test("where nothing hovers, a key looks as before when its tap is over", {
-  skip: whyNot("chromium"),
-  timeout: 60_000,
-}, async () => {
-  await using cleanUp = new AsyncDisposableStack();
+async function openOnPhone(cleanUp: AsyncDisposableStack, kind: Kind = "chromium") {
   const { url } = await serveHosted(cleanUp);
-  const browser = (await newProfile("chromium", cleanUp)).browser() ?? assert.fail("It is gone.");
-  const profile = await browser.newContext({ viewport: phone, hasTouch: true, isMobile: true });
-  cleanUp.defer(() => profile.close());
+  const profile = await newProfile(kind, cleanUp, {
+    viewport: phone,
+    hasTouch: true,
+    isMobile: true,
+  });
   const page = await profile.newPage();
   await page.goto(`${url}/page`);
   const person = await personAt(page);
   await person.press("Feedback");
   await toolStands(page);
   await page.waitForTimeout(longestDoubleTapMilliseconds);
+  return { page, person };
+}
+
+for (const kind of ["chromium", "webkit"] as const) {
+  test(`in ${kind} the words go into the comment, also where the sheet opens under the finger`, {
+    skip: whyNot(kind),
+    timeout: 60_000,
+  }, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person } = await openOnPhone(cleanUp, kind);
+    await person.press("Point");
+    await person.mayMark();
+    await page.touchscreen.tap(195, 490);
+    await person.sees("Add");
+    const isHeadUnderFinger = await person.look((root) =>
+      root.elementFromPoint(195, 490)?.matches(".docked > header"),
+    );
+    assert.ok(isHeadUnderFinger, "The head of the sheet, beside its keys and its grip.");
+    await page.waitForTimeout(longestDoubleTapMilliseconds);
+    await page.keyboard.type("Mend and dig");
+    const words = await person.look((root) =>
+      [...root.querySelectorAll("textarea")].flatMap(({ value }) => value || []),
+    );
+    assert.deepEqual(words, ["Mend and dig"]);
+  });
+}
+
+test("a finger marks, and the console of the page stays empty", {
+  skip: whyNot("chromium"),
+  timeout: 60_000,
+}, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { page, person } = await openOnPhone(cleanUp);
+  const warned: string[] = [];
+  page.on("console", (said) => warned.push(said.text()));
+  await person.press("Pen");
+  await person.mayMark();
+  await byTouch(
+    page,
+    [
+      { x: 60, y: 80 },
+      { x: 160, y: 120 },
+      { x: 120, y: 200 },
+    ],
+    nowhere,
+  );
+  await person.sees("Add");
+  assert.deepEqual(warned, []);
+});
+
+test("where nothing hovers, a key looks as before when its tap is over", {
+  skip: whyNot("chromium"),
+  timeout: 60_000,
+}, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { person } = await openOnPhone(cleanUp);
   const looks = (): Promise<string[]> =>
     person.look((root) =>
       [...root.querySelectorAll(".desk button")].map(

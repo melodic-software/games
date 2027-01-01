@@ -1,35 +1,36 @@
 import { once } from "node:events";
-import { rmSync } from "node:fs";
+import { createReadStream, rmSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { json } from "node:stream/consumers";
 
+import { settingsInUse } from "../browser/settings-in-use.ts";
+import type { Slice } from "../browser/slice.ts";
+import { slicesWithAgent } from "../browser/slices.ts";
 import { minuteMilliseconds } from "../core/agent-now.ts";
 import type { NewAgentReply, Some } from "../core/annotation.ts";
-import { letterOf, type NewCallout } from "../core/callout.ts";
-import type { AgentSession } from "../core/contracts.ts";
-import { type OpenSettings, openSettings } from "../core/open-settings.ts";
+import { openSettings } from "../core/open-settings.ts";
 import { Refused } from "../core/refused.ts";
-import type { Selectors } from "../core/selectors.ts";
 import { openSession } from "../core/session.ts";
 import { withoutSecrets } from "../core/url.ts";
-import type { Described } from "../core/wire.ts";
 import { answerSettings } from "./answer-settings.ts";
 import { type Store, storeIn, workingCopyOf } from "./find-store.ts";
 import { folderStorage, StoreInUse } from "./folder-storage.ts";
-import { explain, type Failed, whyNotOpen } from "./for-agent/explain.ts";
+import { explain, whyNotOpen } from "./for-agent/explain.ts";
 import { forAgent } from "./for-agent/for-agent.ts";
 import { hints, nextOf } from "./for-agent/hints.ts";
-import { NotUsable, readLog, writeLog } from "./log-file.ts";
-import { ordinaryTabs, pathOfTabs } from "./ordinary-tabs.ts";
+import { filesOfLog, NotUsable, readLog, writeLog } from "./log-file.ts";
+import { ordinaryTabs } from "./ordinary-tabs.ts";
+import { NoPage } from "./places-on-page.ts";
 import { programHasChanged } from "./program.ts";
-import { selectorsIn, type WrittenCallout } from "./read-callouts.ts";
-import { exitCodes, type Request, type Response, refusal, type Said } from "./requests.ts";
+import type { Request, Said } from "./requests.ts";
+import { done, type Failed, type Response, refusal } from "./responses.ts";
 import { type Build, buildAtEachSave } from "./scripts.ts";
 import { settingsFiles } from "./settings-files.ts";
+import type { SessionForCommand } from "./slice-command.ts";
+import { commandsWith } from "./slices.ts";
 import { windowOfPerson } from "./window.ts";
 
 const secondMilliseconds = 1000;
-const patienceMilliseconds = 2000;
 
 export type Started = "ready" | "taken";
 
@@ -39,7 +40,8 @@ export async function runProcess(
     started,
     idle = minuteMilliseconds,
     build = buildAtEachSave,
-  }: { started?: () => void; idle?: number; build?: Build } = {},
+    slices = slicesWithAgent,
+  }: { started?: () => void; idle?: number; build?: Build; slices?: readonly Slice[] } = {},
 ): Promise<void> {
   const ended = new AbortController();
   await using cleanUp = new AsyncDisposableStack();
@@ -70,12 +72,9 @@ export async function runProcess(
   cleanUp.defer(() => window.close());
   await window.ready;
 
-  const urlNow = (): string | undefined => window.url() ?? ordinary.url();
-  const handle = handlerOf({ agent, settings, window, urlNow, ended, pathOf: storage.pathOf });
-  const server = createServer((request, response) => {
-    const isFromPerson = request.url?.startsWith(pathOfTabs);
-    void (isFromPerson ? ordinary.serve(request, response) : serve(handle, request, response));
-  });
+  const handle = handlerOf({ agent, settings, window, ordinary, slices, ended, storage });
+  const server = createServer((request, response) => void serve(handle, request, response));
+  server.on("upgrade", ordinary.join);
   rmSync(socket, { force: true });
   server.listen(socket);
   await once(server, "listening");
@@ -116,34 +115,31 @@ async function serve(
   outgoing.end(JSON.stringify(response));
 }
 
-interface Parts {
-  readonly agent: AgentSession;
-  readonly settings: OpenSettings;
-  readonly window: ReturnType<typeof windowOfPerson>;
-  readonly urlNow: () => string | undefined;
+interface Parts extends Pick<SessionForCommand, "agent" | "settings" | "window" | "ordinary"> {
+  readonly slices: readonly Slice[];
   readonly ended: AbortController;
-  readonly pathOf: (file: string) => string | undefined;
+  readonly storage: Pick<ReturnType<typeof folderStorage>, "keepFile" | "pathOf">;
 }
-const done = (answer: Response["answer"], ...next: readonly string[]): Response => ({
-  exitCode: exitCodes.done,
-  answer,
-  ...(next.length > 0 && { next }),
-});
 const whyEnded = {
   noPage: "No page was open any more.",
   closed: "The session was closed.",
   stopped: "The session was stopped from outside.",
 } as const;
 
-function handlerOf({ agent, settings, window, urlNow, ended, pathOf }: Parts): Handle {
+function handlerOf(parts: Parts): Handle {
+  const { agent, settings, window, ordinary, slices, ended, storage } = parts;
+  const { pathOf } = storage;
+  const urlNow = (): string | undefined => window.url() ?? ordinary.url();
   const now = async () => {
     const read = await agent.read();
-    return { ...read, tell: forAgent(read, pathOf) };
+    const { unsentCount, unsentSince } = read;
+    const notSent = { unsentCount, ...(unsentSince !== undefined && { unsentSince }) };
+    return { ...read, notSent, tell: forAgent(read, pathOf) };
   };
 
   async function open(url: string, attach?: string): Promise<Response> {
     agent.opens();
-    const { unsentCount, isEditorOpen, tell } = await now();
+    const { unsentCount, notSent, isEditorOpen, tell } = await now();
     const shown = window.url();
     if (attach !== undefined && !window.canAttach(attach)) {
       return refusal(
@@ -161,13 +157,15 @@ function handlerOf({ agent, settings, window, urlNow, ended, pathOf }: Parts): H
     const note = wasOpen && { note: hints.openAlready };
     const page = withoutSecrets(url);
     const unfinished = tell.unfinished();
-    return done({ page, browser, unsentCount, unfinished, ...note, ...toolNow() }, ...nextOf(tell));
+    return done({ page, browser, ...notSent, unfinished, ...note, ...toolNow() }, ...nextOf(tell));
   }
   const toolNow = () => ({
     ...(window.problemOfTool() && { problem: window.problemOfTool() }),
     ...(window.isLate() && { limit: hints.pageWasFirst }),
     ...(programHasChanged() && { update: hints.toolHasChanged }),
   });
+
+  const session: SessionForCommand = { ...parts, urlNow, now, toolNow };
 
   async function listen(seconds: number | undefined, gone: AbortSignal): Promise<Response> {
     const limit = seconds === undefined ? [] : [AbortSignal.timeout(seconds * secondMilliseconds)];
@@ -179,19 +177,14 @@ function handlerOf({ agent, settings, window, urlNow, ended, pathOf }: Parts): H
       const note = `${ended.signal.reason} ${hints.ended}`;
       return done({ ended: true, note });
     }
-    const { tell } = await now();
+    const { notSent, tell } = await now();
     if (heard.type === "stopped") {
       const unfinished = tell.unfinished();
-      return done({ waiting: true, unfinished, ...toolNow() }, ...nextOf(tell));
+      return done({ waiting: true, ...notSent, unfinished, ...toolNow() }, ...nextOf(tell));
     }
     const batches = tell.batches(heard.batches);
-    return {
-      ...done(
-        { batches, unfinished: tell.unfinished(), note: hints.texts, ...toolNow() },
-        "ack",
-        heard.batches[0].id,
-      ),
-    };
+    const unfinished = tell.unfinished();
+    return done({ batches, ...notSent, unfinished, ...toolNow() }, "ack", heard.batches[0].id);
   }
 
   async function acknowledge(batch: string): Promise<Response> {
@@ -211,7 +204,9 @@ function handlerOf({ agent, settings, window, urlNow, ended, pathOf }: Parts): H
     const { idOf } = (await now()).tell;
     const unknown = said.find(({ comment }) => idOf(comment) === undefined);
     if (unknown) {
-      return refusal(`There is no comment ${unknown.comment}. Nothing was stored.`, ["comments"]);
+      return refusal(`There is no comment or request ${unknown.comment}. Nothing was stored.`, [
+        "comments",
+      ]);
     }
     const replies = said.map(
       (given): NewAgentReply => ({ ...given, comment: idOf(given.comment) ?? "" }),
@@ -229,116 +224,41 @@ function handlerOf({ agent, settings, window, urlNow, ended, pathOf }: Parts): H
     );
   }
 
-  async function framesOf(
-    written: readonly WrittenCallout[],
-    isShown: boolean,
-  ): Promise<{ frames: NewCallout["within"][] } | { unknownFrame: string }> {
-    const frames: NewCallout["within"][] = [];
-    for (const { frame } of written) {
-      const within = frame !== undefined && isShown ? await window.frameAt(frame) : undefined;
-      if (frame !== undefined && !within) {
-        return { unknownFrame: frame };
-      }
-      frames.push(within);
-    }
-    return { frames };
-  }
-  async function thingsOf(written: readonly WrittenCallout[]): Promise<Described> {
-    const found: (Selectors | null)[] = written.map(() => null);
-    const inFrames = Map.groupBy(written.entries(), ([, { frame }]) => frame);
-    await Promise.all(
-      [...inFrames].map(async ([frame, all]) => {
-        const selectors = all.map(([, one]) => selectorsIn(one));
-        const lookup = { frame, patience: patienceMilliseconds };
-        const described = await window.thingsAt(selectors, lookup);
-        all.forEach(([index], place) => {
-          found[index] = described[place] ?? null;
-        });
-      }),
-    );
-    return found;
-  }
-  async function calloutsOn(
-    written: readonly WrittenCallout[],
-    wanted?: string,
-  ): Promise<Response> {
-    const isShown = wanted === undefined || window.isAt(wanted);
-    const page = isShown ? window.url() : wanted;
-    if (page === undefined) {
-      return refusal("No page is open. Open it first, or name it with --page.", ["comments"]);
-    }
-    const framed = await framesOf(written, isShown);
-    if ("unknownFrame" in framed) {
-      return refusal(
-        `The page that is shown has no frame "${framed.unknownFrame}". A callout in a frame needs its page open. Nothing was stored.`,
-        ["open", withoutSecrets(page)],
-      );
-    }
-    const found = isShown ? await thingsOf(written) : [];
-    const given = written.map((one, index): NewCallout => {
-      const { selector: _path, quote: _quote, frame: _frame, ...said } = one;
-      const within = framed.frames[index];
-      const selectors = isShown ? found[index] : selectorsIn(one);
-      return { ...said, ...(selectors && { selectors }), ...(within && { within }) };
-    });
-    await agent.showCallouts(withoutSecrets(page), given);
-    const told = written.map(({ selector, quote, recommendation }, index) => ({
-      callout: letterOf(index),
-      kind: recommendation ? "recommendation" : "note",
-      ...(selector !== undefined && { selector }),
-      ...(quote !== undefined && { quote }),
-    }));
-    const notFound = isShown ? told.filter((_, index) => found[index] === null) : [];
-    const { tell } = await now();
-    return done(
-      {
-        page: withoutSecrets(page),
-        callouts: told,
-        ...(notFound.length > 0 && { notFound, note: hints.notFound }),
-        ...(!isShown && { note: hints.notLookedFor }),
-        ...toolNow(),
-      },
-      ...nextOf(tell),
-    );
-  }
-
   async function comments(key: string | undefined): Promise<Response> {
-    const { unsentCount, isEditorOpen, tell } = await now();
+    const { notSent, isEditorOpen, tell } = await now();
     if (key === undefined) {
       const page = urlNow();
+      const requests = tell.requests();
       return done({
         page: page === undefined ? null : withoutSecrets(page),
-        unsentCount,
+        ...notSent,
         isEditorOpen,
         comments: tell.comments(),
-        note: page === undefined ? `${hints.noPage} ${hints.texts}` : hints.texts,
+        ...(requests.length > 0 && { requests }),
+        ...(page === undefined && { note: hints.noPage }),
         ...toolNow(),
       });
     }
     const comment = tell.comment(key);
-    return comment
-      ? done({ comment, note: hints.texts })
-      : refusal(`No comment ${key} was sent.`, ["comments"]);
-  }
-
-  async function reload(): Promise<Response> {
-    if (urlNow() === undefined) {
-      return refusal("No page is open, so the next one that you open is the newest.");
+    const request = tell.request(key);
+    if (!comment && !request) {
+      return refusal(`There is no comment or request ${key}.`, ["comments"]);
     }
-    agent.tellNewVersion();
-    const { isEditorOpen, tell } = await now();
-    const isAtOnce = settings.now().now.reload === "auto";
-    const note = isAtOnce ? hints.reloadsByItself : hints.reloadIsAsked;
-    return done({ note, isEditorOpen, ...toolNow() }, ...nextOf(tell));
+    return done(comment ? { comment } : { request });
   }
 
   async function exportTo(folder: string): Promise<Response> {
     const { events, tell } = await now();
-    writeLog(folder, events);
+    writeLog(folder, events, pathOf);
     return done({ exported: folder, comments: tell.comments().length }, ...nextOf(tell));
   }
   async function importFrom(path: string): Promise<Response> {
     const events = readLog(path);
+    for (const { id, name, path: from } of filesOfLog(path, events)) {
+      if (pathOf(id) === undefined) {
+        await storage.keepFile({ id, name, content: createReadStream(from) });
+      }
+    }
     const added = await agent.import(events);
     const { tell } = await now();
     const known = events.length - added;
@@ -362,15 +282,11 @@ function handlerOf({ agent, settings, window, urlNow, ended, pathOf }: Parts): H
         return progress(request.text);
       case "reply":
         return reply(request.replies);
-      case "callouts":
-        return calloutsOn(request.callouts, request.page);
       case "comments":
         return comments(request.comment);
       case "settings":
       case "set":
-        return answerSettings(settings, request);
-      case "reload":
-        return reload();
+        return answerSettings(settings, request, settingsInUse(slices));
       case "export":
         return exportTo(request.output);
       case "import":
@@ -382,6 +298,11 @@ function handlerOf({ agent, settings, window, urlNow, ended, pathOf }: Parts): H
         ended.abort(whyEnded.closed);
         return done({ closed: true, unsentCount });
       }
+      default:
+        return (
+          commandsWith(slices).get(request.word)?.run(request, session) ??
+          refusal(`"${request.word}" is not possible here. ${hints.partIsMissing}`, ["comments"])
+        );
     }
   }
 
@@ -391,6 +312,9 @@ function handlerOf({ agent, settings, window, urlNow, ended, pathOf }: Parts): H
     } catch (error) {
       if (error instanceof Refused) {
         return explain(error, (await now()).tell.keyOf);
+      }
+      if (error instanceof NoPage) {
+        return refusal("No page is open. Open it first, or name it with --page.", ["comments"]);
       }
       if (error instanceof NotUsable) {
         return refusal(error.message);

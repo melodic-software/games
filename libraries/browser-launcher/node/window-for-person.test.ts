@@ -17,21 +17,20 @@ import test from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 
 import { startLocalChromium } from "./browsers/local-chromium.ts";
-import { findNewestChromium } from "./newest-chromium.ts";
+import { findNewestChromium, whyNoChromium } from "./newest-chromium.ts";
 import { joinWindowOfPerson } from "./window-for-person.ts";
 import { environmentWithoutScreen } from "./without-screen.ts";
 
 const POLL_MS = 100;
 const PATIENCE_MS = 15_000;
 const CLOSING_MS = 1000;
-const noChromium = !findNewestChromium() && "Run: npx playwright-core install chromium";
 
 function whyNoWindow(): string | false {
   const lock = "/proc/sys/kernel/apparmor_restrict_unprivileged_userns";
   if (existsSync(lock) && readFileSync(lock, "utf8").trim() === "1") {
     return "This system lets no program start the sandbox of Chromium";
   }
-  return process.platform === "linux" ? noChromium : "A window without a screen needs Linux";
+  return process.platform === "linux" ? whyNoChromium() : "A window without a screen needs Linux";
 }
 
 function installChromiumWithoutScreen(folder: string): void {
@@ -171,7 +170,7 @@ test("a window is visible, and nothing of it is left after kill -9", {
 });
 
 test("a browser that was joined keeps its settings and stays open", {
-  skip: noChromium,
+  skip: whyNoChromium(),
 }, async () => {
   await using person = new AsyncDisposableStack();
   const port = await findFreePort();

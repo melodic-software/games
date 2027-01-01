@@ -1,37 +1,40 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
+import { hasBody, type Item, newResponse } from "../../core/annotation.ts";
 import type { AgentSession, Storage } from "../../core/contracts.ts";
 import { contentOf } from "../../core/edit.ts";
 import {
   acknowledged,
   at,
+  cards,
   claim,
   comment,
   id,
   numbered,
   page,
   reply,
+  response,
   sent,
   target,
   withdrawn,
 } from "../../core/fixtures/conversation.ts";
 import { openWithOneTab, windowIn } from "../../core/fixtures/window.ts";
-import type { Comment, Reply } from "../../core/generated/feedback-log.ts";
 import { limits } from "../../core/limits.ts";
 import { emptyState, merge, statusOf } from "../../core/log.ts";
 import { namesOf } from "../../core/names.ts";
+import { requestOn } from "../../core/request-now.ts";
+import type { AnswerToRequest } from "../../core/response.ts";
 
 type Session = Awaited<ReturnType<typeof openWithOneTab>>;
 const always = new AbortController().signal;
 const now = AbortSignal.abort();
-const wordsOf = ({ body }: Comment | Reply): string =>
-  body.map((one) => ("value" in one ? one.value : "")).join();
+const wordsOf = (item: Item): string =>
+  hasBody(item)
+    ? item.body.map((one) => ("value" in one ? one.value : "")).join()
+    : JSON.stringify(item["sf:response"]);
 
-async function sentBatch(
-  { person, agent }: Session,
-  ...items: (Comment | Reply)[]
-): Promise<string> {
+async function sentBatch({ person, agent }: Session, ...items: Item[]): Promise<string> {
   for (const item of items) {
     await person.keep(item);
   }
@@ -46,6 +49,16 @@ async function heardBatches(agent: AgentSession) {
   const heard = await agent.listen(now);
   return heard.type === "batches" ? heard.batches : [];
 }
+
+const choosing = (answer: string): AnswerToRequest[] => [{ question: "layout", answer }];
+async function requestNow({ agent }: Session) {
+  const state = merge(emptyState, (await agent.read()).events);
+  return requestOn(state, page) ?? assert.fail("Nothing was requested.");
+}
+async function askedIn(session: Session): Promise<string> {
+  return (await session.agent.request(page, cards)).id;
+}
+const about = (request: string) => ({ target: [request] as [string] });
 
 const changedElsewhere = sent(20, comment(1, "Narrower", { modified: at(15) }));
 const arrivals: readonly [string, (session: Session, storage: Storage) => Promise<Session>][] = [
@@ -353,6 +366,8 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
             return event.batch.created;
           case "replied":
             return event.reply.created;
+          case "requested":
+            return event.request.created;
           default:
             return event.at;
         }
@@ -415,7 +430,8 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       );
       const heard = [await agent.read(), await agent.listen(now)];
       assert.doesNotMatch(JSON.stringify(heard), /unsent-words/);
-      assert.equal((await agent.read()).unsentCount, 3);
+      const { unsentCount, unsentSince } = await agent.read();
+      assert.deepEqual([unsentCount, unsentSince], [3, at(0)]);
     });
 
     test("a comment keeps its number, and each page begins with 1", async () => {
@@ -579,6 +595,134 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       };
       person.passMark(made);
       assert.deepEqual(heard, [["own", made]]);
+    });
+
+    test("a request reaches each window, has no number and is there in the next session", async () => {
+      const storage = await newStorage();
+      const session = await openWithOneTab(storage);
+      const shown = windowIn(session.person);
+      const request = await session.agent.request(page, cards);
+      assert.deepEqual(shown().events, [{ type: "requested", request }]);
+      assert.deepEqual(shown().numberedComments, []);
+      const next = await openWithOneTab(storage);
+      assert.deepEqual((await requestNow(next)).request, request);
+      assert.deepEqual((await next.agent.read()).numberedComments, []);
+    });
+
+    test("a response is kept, dropped, sent, tellNewVersion and withdrawn as a comment is", async () => {
+      const storage = await newStorage();
+      const session = await openWithOneTab(storage);
+      const { person, agent } = session;
+      const request = await askedIn(session);
+      const table = response(1, 0, choosing("table"), about(request));
+      await person.keep(table);
+      assert.deepEqual((await storage.load()).unsent, [table]);
+      assert.equal((await agent.read()).unsentCount, 1);
+      assert.deepEqual(await heardBatches(agent), []);
+      await person.drop(id(1));
+      assert.equal((await agent.read()).unsentCount, 0);
+
+      await agent.acknowledge(await sentBatch(session, table));
+      assert.deepEqual((await requestNow(session)).answers, choosing("table"));
+      const next = { ...table, "sf:response": { isFinished: true, answers: choosing("cards") } };
+      await person.keep(next);
+      await person.keep(table);
+      assert.equal((await agent.read()).unsentCount, 0, "it is again what was sent");
+      await agent.acknowledge(await sentBatch(session, next));
+      assert.deepEqual((await requestNow(session)).answers, choosing("cards"));
+
+      await person.withdraw(id(1));
+      const [batch] = await heardBatches(agent);
+      assert.deepEqual(
+        batch?.items.map((item) => [item.id, item["sf:status"]]),
+        [[id(1), "withdrawn"]],
+      );
+      assert.deepEqual((await requestNow(session)).answers, []);
+      await agent.acknowledge(batch?.id ?? "");
+      await sentBatch(session, newResponse(request, { isFinished: true, answers: [] }));
+      assert.equal((await requestNow(session)).isFinished, true);
+    });
+
+    test("a response that says nothing, or too much, or answers nothing known is not sent", async () => {
+      const session = await openWithOneTab(await newStorage());
+      const { person, agent } = session;
+      const request = await askedIn(session);
+      await sentBatch(session, comment(9, "Wider"));
+      const long = "x".repeat(limits.letters + 1);
+      const refused: [Item, string][] = [
+        [response(1, 0, [], about(request)), "nothing-said"],
+        [response(2, 0, [{ question: "layout" }], about(request)), "nothing-said"],
+        [response(3, 0, [{ question: "layout", text: " " }], about(request)), "nothing-said"],
+        [response(4, 0, [{ question: "layout", text: long }], about(request)), "too-long"],
+        [response(5, 0, [{ question: "layout", answer: long }], about(request)), "too-long"],
+        [response(6, 77, choosing("cards")), "comment-unknown"],
+        [response(7, 9, choosing("cards")), "comment-unknown"],
+      ];
+      for (const [item, reason] of refused) {
+        await person.keep(item);
+        await assert.rejects(person.send([item.id]), { reason, about: item.id });
+      }
+      assert.equal((await agent.read()).events.length, 2);
+    });
+
+    test("the agent answers a question about a request as it answers a comment", async () => {
+      const session = await openWithOneTab(await newStorage());
+      const { agent } = session;
+      const request = await askedIn(session);
+      const answer = { comment: request, status: "done", text: "Yes" } as const;
+      await assert.rejects(agent.reply([answer]), { reason: "nothing-said" });
+      const batch = await sentBatch(
+        session,
+        reply(1, 0, { ...about(request), "sf:step": "layout" }),
+      );
+      await assert.rejects(agent.reply([answer]), { reason: "batch-not-acknowledged" });
+      await agent.acknowledge(batch);
+      await agent.reply([answer]);
+      const thread = merge(emptyState, (await agent.read()).events).threads.get(request);
+      assert.equal(thread && statusOf(thread), "done");
+    });
+
+    test("a request is withdrawn, and answers that the person had begun can still be sent", async () => {
+      const session = await openWithOneTab(await newStorage());
+      const { person, agent } = session;
+      const request = await askedIn(session);
+      const isOpen = async (): Promise<boolean> =>
+        requestOn(merge(emptyState, (await agent.read()).events), page) !== undefined;
+      await person.keep(response(1, 0, choosing("table"), about(request)));
+      await person.keep(reply(2, 0, about(request)));
+      await agent.withdraw(request);
+      const { events } = await agent.read();
+      await agent.withdraw(request);
+      assert.equal((await agent.read()).events.length, events.length, "it is withdrawn once");
+      assert.equal(await isOpen(), false);
+      await assert.rejects(person.send([id(2)]), { reason: "request-withdrawn", about: id(2) });
+      await agent.acknowledge(
+        await sentBatch(session, response(1, 0, choosing("table"), about(request))),
+      );
+      await assert.rejects(agent.reply([{ comment: request, status: "done" }]), {
+        reason: "request-withdrawn",
+        about: request,
+      });
+      await assert.rejects(agent.withdraw(id(9)), { reason: "comment-unknown", about: id(9) });
+    });
+
+    test("a history with a request is cleared and read in again as a whole", async () => {
+      const session = await openWithOneTab(await newStorage());
+      const { person, agent } = session;
+      const request = await askedIn(session);
+      await agent.acknowledge(
+        await sentBatch(session, response(1, 0, choosing("cards"), about(request))),
+      );
+      const { events } = await agent.read();
+      const before = await requestNow(session);
+      await person.keep(response(2, 0, choosing("table"), about(request)));
+      await assert.rejects(person.clear(), { reason: "not-sent-yet", about: request });
+      await person.drop(id(2));
+      await person.clear();
+      assert.deepEqual((await agent.read()).events, []);
+      assert.equal(await agent.import(events), events.length);
+      assert.equal(await agent.import(events), 0);
+      assert.deepEqual(await requestNow(session), before);
     });
 
     test("what is sent for a reader of single comments comes in batches of one", async () => {

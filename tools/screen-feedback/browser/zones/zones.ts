@@ -1,7 +1,8 @@
-import { followDrag, make, say, unitOf } from "@melodic-software/design-system";
+import { followDrag, make, type OwnIcon, say, unitOf } from "@melodic-software/design-system";
 
 import type { WindowPlacement } from "../../core/generated/feedback-settings.ts";
 import { sharesAfterPull, type Way } from "../../core/zones.ts";
+import { isAway } from "../controls.ts";
 import { quietKey } from "../keys.ts";
 import { word } from "../strings.ts";
 
@@ -14,7 +15,9 @@ const steps: Readonly<Partial<Record<string, number>>> = {
   ArrowDown: step,
 };
 
-interface ZoneOffer {
+const earlier: OwnIcon = { name: "zone-earlier", lines: "M8 13.2V3M3.8 7.2 8 3l4.2 4.2" };
+
+export interface ZoneOffer {
   readonly name: string;
   readonly title: string;
   readonly share: number;
@@ -22,13 +25,14 @@ interface ZoneOffer {
 }
 interface Around {
   readonly changed: () => void;
+  readonly moveEarlier: () => void;
   readonly keep: (change: WindowPlacement) => void;
 }
 export type Zone = ReturnType<typeof openZone>;
 
 function openZone(
   { name, title, share: shareAtFirst, unfoldsWithContent = false }: ZoneOffer,
-  { changed, keep }: Around,
+  { changed, moveEarlier, keep }: Around,
 ) {
   let share = shareAtFirst;
   let isFolded = false;
@@ -40,6 +44,10 @@ function openZone(
       keep({ isFolded });
     }
   });
+  const move = quietKey(
+    { words: "", icon: earlier, name: word("zones.earlier", { title }), class: "zone-earlier" },
+    moveEarlier,
+  );
   const heading = make("h2", { class: "zone-title" }, title);
   const node = make("div", { class: "zone" });
 
@@ -64,14 +72,23 @@ function openZone(
     name,
     title,
     node,
-    fold,
+    keys: [fold, move],
     heading,
     keep,
     setShare,
     share: (): number => share,
-    isOpen: (): boolean => content !== undefined && !node.hidden && !isFolded,
+    isOpen: (): boolean => content !== undefined && !(node.hidden || isAway(node) || isFolded),
     count: (count: number): void => say(heading, word("zones.count", { title, count })),
     setFolded,
+    showMove(isFirst: boolean, way: Way | undefined): void {
+      const isFocused = move.matches(":focus");
+      move.hidden = isFirst;
+      move.ariaLabel = word(way === "across" ? "zones.earlierAcross" : "zones.earlier", { title });
+      move.title = move.ariaLabel;
+      if (isFocused && isFirst) {
+        fold.focus();
+      }
+    },
     fill(next: string | undefined): void {
       if (next !== content) {
         content = next;
@@ -163,33 +180,74 @@ function openEdge(around: () => readonly [Zone, Zone] | undefined, way: () => Wa
   return { node, draw };
 }
 
-export function openZones(
-  offers: readonly ZoneOffer[],
-  keepPlacement: (window: string, change: WindowPlacement) => void,
-) {
+interface Keeping {
+  readonly keepPlacement: (window: string, change: WindowPlacement) => void;
+  readonly keepOrder: (names: readonly [string, ...string[]]) => void;
+}
+export function openZones(offers: readonly ZoneOffer[], { keepPlacement, keepOrder }: Keeping) {
   let way: Way | undefined;
-  const zones = offers.map((offer) =>
-    openZone(offer, { changed: draw, keep: (change) => keepPlacement(offer.name, change) }),
-  );
-  const edges = zones.slice(1).map((after, at) =>
+  let givenOrder = "";
+  const usual = offers.map((offer): Zone => {
+    const zone: Zone = openZone(offer, {
+      changed: draw,
+      moveEarlier: () => moveEarlier(zone),
+      keep: (change) => keepPlacement(offer.name, change),
+    });
+    return zone;
+  });
+  let zones: readonly Zone[] = usual;
+  const edges = usual.slice(1).map((_, at) =>
     openEdge(
       () => {
+        const after = zones[at + 1];
         const before = zones.slice(0, at + 1).findLast((zone) => zone.isOpen());
-        return before && after.isOpen() ? [before, after] : undefined;
+        return before && after?.isOpen() ? [before, after] : undefined;
       },
       () => way,
     ),
   );
+  const shownBefore = (zone: Zone): Zone | undefined =>
+    zones.slice(0, zones.indexOf(zone)).findLast((one) => !one.node.hidden);
   function draw(): void {
     for (const edge of edges) {
       edge.draw();
     }
+    for (const zone of zones) {
+      zone.showMove(shownBefore(zone) === undefined, way);
+    }
   }
-  const node = make(
-    "div",
-    { class: "zones" },
-    ...zones.flatMap((zone, at) => [...(at > 0 ? [edges[at - 1]?.node] : []), zone.node]),
-  );
+  const node = make("div", { class: "zones" });
+  function seat(): void {
+    const { activeElement } = node.getRootNode() as Document | ShadowRoot;
+    const all = zones.flatMap((zone, at) => [edges[at - 1]?.node ?? [], zone.node].flat());
+    for (const [at, one] of all.entries()) {
+      if (node.children[at] !== one) {
+        node.insertBefore(one, node.children[at] ?? null);
+      }
+    }
+    if (activeElement instanceof HTMLElement && node.contains(activeElement)) {
+      activeElement.focus({ preventScroll: true });
+    }
+  }
+  function moveEarlier(zone: Zone): void {
+    const before = shownBefore(zone);
+    const [first, ...others] = zones
+      .filter((one) => one !== zone)
+      .flatMap((one) => (one === before ? [zone, one] : [one]))
+      .map(({ name }) => name);
+    if (before && first !== undefined) {
+      orderBy([first, ...others]);
+      keepOrder([first, ...others]);
+    }
+  }
+  function orderBy(names: readonly string[]): void {
+    const placeOf = ({ name }: Zone): number =>
+      names.includes(name) ? names.indexOf(name) : names.length;
+    zones = usual.toSorted((one, other) => placeOf(one) - placeOf(other));
+    seat();
+    draw();
+  }
+  seat();
   return {
     node,
     zoneOf(name: string): Zone {
@@ -203,7 +261,14 @@ export function openZones(
       way = next;
       draw();
     },
-    show(placements: Readonly<Record<string, WindowPlacement>>): void {
+    show(
+      placements: Readonly<Record<string, WindowPlacement>>,
+      order: readonly string[] = [],
+    ): void {
+      if (order.join() !== givenOrder) {
+        givenOrder = order.join();
+        orderBy(order);
+      }
       for (const zone of zones) {
         zone.show(placements[zone.name] ?? {});
       }

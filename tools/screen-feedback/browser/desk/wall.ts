@@ -1,3 +1,6 @@
+import { heardPassively } from "../heard-passively.ts";
+import { longestDoubleTapMilliseconds } from "../second-tap.ts";
+
 const typed = [
   "keydown",
   "keypress",
@@ -32,20 +35,19 @@ const pointed = [
   "dragleave",
   "drop",
 ] as const;
-const scrolling: readonly string[] = ["wheel", "touchstart", "touchmove", "touchend"];
 const onlyStopped: readonly string[] = [
-  ...scrolling,
+  ...heardPassively,
   "textInput",
   "selectionchange",
   "pointerover",
   "pointerout",
   "pointerenter",
-  "pointerleave",
   "mouseover",
   "mouseout",
   "mouseenter",
   "mouseleave",
 ];
+const pointerLeaves = "pointerleave";
 const nameOfDoor = "screenFeedbackDoor";
 export interface Door {
   readonly isLate: boolean;
@@ -70,20 +72,23 @@ export function openDoor(): Door {
   const isLate = document.documentElement !== null && location.href !== "about:blank";
   const door = known && isStanding(known) ? known : { isLate, types: new Set<string>() };
   Reflect.set(globalThis, nameOfDoor, door);
-  for (const type of [...typed, ...pointed, ...onlyStopped, nameOfDoor].filter(
+  for (const type of [...typed, ...pointed, pointerLeaves, ...onlyStopped, nameOfDoor].filter(
     (one) => !door.types.has(one),
   )) {
     door.types.add(type);
     addEventListener(type, (event) => door.guard?.(event), {
       capture: true,
-      passive: scrolling.includes(type),
+      passive: heardPassively.includes(type),
     });
   }
   return door;
 }
 
 const isOfPointer = ({ type }: Event): boolean =>
-  (pointed as readonly string[]).includes(type) || scrolling.includes(type);
+  (pointed as readonly string[]).includes(type) || heardPassively.includes(type);
+
+const makesWebKitAct: readonly string[] = ["charCode", "keyIdentifier"];
+const leftOut: readonly string[] = ["view", "relatedTarget", ...makesWebKitAct];
 
 function copyOf(event: Event): Event {
   const about = { bubbles: event.bubbles, cancelable: event.cancelable, composed: false };
@@ -95,7 +100,7 @@ function copyOf(event: Event): Event {
     at = Object.getPrototypeOf(at)
   ) {
     for (const [name, { get }] of Object.entries(Object.getOwnPropertyDescriptors(at))) {
-      if (get && name !== "view" && name !== "relatedTarget") {
+      if (get && !leftOut.includes(name)) {
         given[name] = Reflect.apply(get, event, []);
       }
     }
@@ -121,8 +126,7 @@ const pressing: readonly string[] = [
   "click",
   "dblclick",
 ];
-const mostMillisecondsBetweenClicks = 500;
-const mostPixelsBetweenClicks = 5;
+export const mostPixelsBetweenClicks = 5;
 const noPress = {
   at: Number.NEGATIVE_INFINITY,
   x: 0,
@@ -133,6 +137,11 @@ const noPress = {
 };
 const controlAt = (target: EventTarget | null): Element | null =>
   target instanceof Element ? (target.closest("button") ?? target) : null;
+function isToggle(target: EventTarget): boolean {
+  const named = target instanceof Element ? target.closest("label")?.control : undefined;
+  const control = named ?? target;
+  return control instanceof HTMLInputElement && ["checkbox", "radio"].includes(control.type);
+}
 const nameOf = (control: Element): string => control.ariaLabel ?? control.textContent;
 const isSameControl = (one: Element | null, other: Element | null): boolean =>
   one === other || (one !== null && other !== null && nameOf(one) === nameOf(other));
@@ -205,6 +214,9 @@ export function buildWall({
   );
 
   function targetOf(event: Event): EventTarget | null {
+    if (event.type === pointerLeaves) {
+      return root;
+    }
     if (held?.isConnected && event instanceof PointerEvent) {
       return held;
     }
@@ -217,7 +229,7 @@ export function buildWall({
   function notePress(event: PointerEvent, isInside: boolean): void {
     const { timeStamp: at, clientX: x, clientY: y } = event;
     const isRepeated =
-      at - lastPress.at < mostMillisecondsBetweenClicks &&
+      at - lastPress.at < longestDoubleTapMilliseconds &&
       Math.hypot(x - lastPress.x, y - lastPress.y) < mostPixelsBetweenClicks;
     const pressedInTool = isInside ? controlAt(targetOf(event)) : null;
     firstPressedInTool = isRepeated ? firstPressedInTool : pressedInTool;
@@ -246,7 +258,7 @@ export function buildWall({
     }
     return (
       lastPress.isMisplaced ||
-      (isClick && isInside && (!lastPress.isInTool || endsOnAnotherKey(event)))
+      (isInside && (!lastPress.isInTool || (isClick && endsOnAnotherKey(event))))
     );
   }
 
@@ -274,6 +286,9 @@ export function buildWall({
 
   function passOn(event: Event): void {
     const target = targetOf(event) ?? root;
+    if (event.type === "click" && isToggle(target)) {
+      return;
+    }
     const isKept = target.dispatchEvent(copyOf(event));
     const isEscape = event instanceof KeyboardEvent && event.key === "Escape";
     const isDoneByCopy = event.type === "click";

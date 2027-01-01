@@ -13,6 +13,15 @@
     },
     "tools/image-generation": {
       "entry": ["commands/*/*.ts", "node/**/*.ts", "browser/*/*.ts"]
+    },
+    "tools/screen-feedback": {
+      "entry": [
+        "commands/*.ts",
+        "node/process.ts",
+        "browser/{driven,served,hosted,launcher,world-in-page}.ts",
+        "browser/picture/page-picture.ts",
+        "node/fixtures/**/*.ts"
+      ]
     }
   }
 }

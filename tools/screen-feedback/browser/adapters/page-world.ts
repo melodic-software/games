@@ -1,31 +1,99 @@
-import type { Point } from "../../core/shapes.ts";
-import type { ObjectOnCanvas } from "../adapter.ts";
+import { newIdAlsoOnPlainHttp } from "../../core/annotation.ts";
+import type { Box } from "../../core/shapes.ts";
+import type { DrawnObjects, Feedback } from "../adapter.ts";
+import { fromBase64 } from "../base64.ts";
 import type { AdapterHere } from "./hear-adapter.ts";
 
-export type AskedOfWorld =
-  { readonly pause: boolean } | { readonly hitTest: Point } | { readonly getByName: string };
+type Called = "objects" | "screenshot" | "onChange" | "connect";
+export interface CallsOfWorld extends DrawnObjects, Omit<AdapterHere, Called> {
+  screenshot(): Promise<string | undefined>;
+  connect(): void;
+}
+type Call = keyof CallsOfWorld;
+export interface AskedOfWorld {
+  readonly id: string;
+  readonly call: Call;
+  readonly given: readonly unknown[];
+}
+export type ToldByWorld =
+  | { readonly id: string; readonly value?: unknown }
+  | { readonly id: string; readonly refused: string }
+  | { readonly isChanged: true }
+  | { readonly feedback: keyof Feedback; readonly box?: Box | undefined };
 export const answerOf = (name: string): string => `${name}-answer`;
 
 export function pageWorld(name: string): AdapterHere {
-  function ask(asked: AskedOfWorld): string | undefined {
-    let said: string | undefined;
-    const hear = (event: Event): void => {
-      said = (event as CustomEvent<string>).detail;
-    };
-    addEventListener(answerOf(name), hear);
+  const waiting = new Map<string, PromiseWithResolvers<unknown>>();
+  let hear = (): void => undefined;
+  let feedback: Feedback | undefined;
+  let answered: { readonly id: string; readonly value?: unknown } | undefined;
+
+  addEventListener(answerOf(name), (event) => {
+    const told: ToldByWorld = JSON.parse((event as CustomEvent<string>).detail);
+    if ("isChanged" in told) {
+      hear();
+      return;
+    }
+    if ("feedback" in told) {
+      feedback?.[told.feedback](told.box);
+      return;
+    }
+    const asked = waiting.get(told.id);
+    waiting.delete(told.id);
+    if ("refused" in told) {
+      asked?.reject(new Error(told.refused));
+    } else if (asked) {
+      asked.resolve(told.value);
+    } else {
+      answered = told;
+    }
+  });
+  function tell(asked: AskedOfWorld): void {
     dispatchEvent(new CustomEvent(name, { detail: JSON.stringify(asked) }));
-    removeEventListener(answerOf(name), hear);
-    return said;
   }
-  function askThing(asked: AskedOfWorld): ObjectOnCanvas | undefined {
-    const said = ask(asked);
-    return said === undefined ? undefined : JSON.parse(said);
-  }
+  const askNow =
+    <Name extends Call>(call: Name) =>
+    (...given: Parameters<CallsOfWorld[Name]>): ReturnType<CallsOfWorld[Name]> => {
+      const id = newIdAlsoOnPlainHttp();
+      tell({ id, call, given });
+      const value = answered?.id === id ? answered.value : undefined;
+      answered = undefined;
+      return value as ReturnType<CallsOfWorld[Name]>;
+    };
+  const askLater =
+    <Name extends Call>(call: Name) =>
+    (
+      ...given: Parameters<CallsOfWorld[Name]>
+    ): Promise<Awaited<ReturnType<CallsOfWorld[Name]>>> => {
+      const id = newIdAlsoOnPlainHttp();
+      const asked = Promise.withResolvers<unknown>();
+      waiting.set(id, asked);
+      tell({ id, call, given });
+      return asked.promise as Promise<Awaited<ReturnType<CallsOfWorld[Name]>>>;
+    };
+  const screenshot = askLater("screenshot");
+  const lists = askNow("lists");
+  const connect = askNow("connect");
   return {
-    pause: (isHeld) => void ask({ pause: isHeld }),
-    objects: {
-      hitTest: ({ x, y }) => askThing({ hitTest: { x, y } }),
-      getByName: (wanted) => askThing({ getByName: wanted }),
+    pause: askNow("pause"),
+    objects: { hitTest: askNow("hitTest"), getByName: askNow("getByName") },
+    offers: askNow("offers"),
+    readState: askNow("readState"),
+    restoreState: askLater("restoreState"),
+    values: askNow("values"),
+    setValue: askNow("setValue"),
+    lists: () => lists() ?? [],
+    act: askLater("act"),
+    async screenshot() {
+      const content = await screenshot();
+      return content === undefined ? undefined : new Blob([fromBase64(content)]);
+    },
+    onChange(next) {
+      hear = next;
+    },
+    connect(next) {
+      feedback = next;
+      connect();
     },
   };
 }

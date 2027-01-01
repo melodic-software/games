@@ -133,6 +133,16 @@ test("a tooltip names a picture and its key, and says under it what it does", ()
   });
 });
 
+test("a tooltip names a key that is not written on the control", () => {
+  const seen = { name: "Pen", words: "Pen", key: "", unwrittenKey: "D", description: "Draws" };
+  assert.deepEqual(linesOf(seen), { name: "Pen", key: "D", description: "Draws" });
+  assert.deepEqual(linesOf({ ...seen, unwrittenKey: "" }), {
+    name: "",
+    key: "",
+    description: "Draws",
+  });
+});
+
 test("A tooltip said again what stood on the control.", () => {
   const seen = { name: "Menu", words: "\n Menu ", key: "Esc", description: "" };
   assert.equal(linesOf(seen), undefined);
@@ -331,6 +341,7 @@ test("a finger that moves on shows nothing, and one that trembles does", inBrows
           bubbles: true,
           composed: true,
           pointerId,
+          pointerType: "touch",
           clientX,
           clientY: 220,
         }),
@@ -403,6 +414,20 @@ test("The tooltip went when the finger left a field that was in use.", inBrowser
   await lift();
   assert.equal(await isOpen(page), true);
   assert.ok(await page.locator("#field").evaluate((field) => field.matches(":focus")));
+});
+
+test("what comes under a mouse that rests opens no tooltip", inBrowser, async (t) => {
+  const page = await openWithMouse(t);
+  await moveTo(page, nowhere);
+  await page.locator("#save").evaluate((control, { x, y }) => {
+    control.style.left = `${x - 20}px`;
+    control.style.top = `${y - 20}px`;
+  }, nowhere);
+  await page.screenshot();
+  await page.clock.runFor(longAfter);
+  assert.equal(await isOpen(page), false);
+  await restOn(page, { x: nowhere.x + 1, y: nowhere.y });
+  assert.deepEqual(await seenIn(page), [howItSaves]);
 });
 
 test("a mouse can go onto the tooltip and read on", inBrowser, async (t) => {
@@ -491,6 +516,30 @@ test("The tooltip covered what a press had opened.", inBrowser, async (t) => {
   await moveTo(page, nowhere);
   await restOn(page, save);
   assert.equal(await isOpen(page), true);
+});
+
+test("The panel explained itself while its field was in use.", inBrowser, async (t) => {
+  const page = await openWithMouse(t);
+  await page.evaluate(() => {
+    const root = Reflect.get(globalThis, "root") as ShadowRoot;
+    const panel = document.createElement("section");
+    panel.id = "panel";
+    panel.role = "region";
+    panel.tabIndex = 0;
+    panel.ariaLabel = "Panel";
+    panel.ariaDescription = "Arrow keys move it";
+    const field = document.createElement("textarea");
+    field.id = "words";
+    panel.append(field);
+    root.append(panel);
+  });
+  await page.keyboard.press("Shift");
+  await page.locator("#words").focus();
+  await page.clock.runFor(longAfter);
+  assert.equal(await isOpen(page), false);
+  await page.keyboard.press("Shift+Tab");
+  await page.clock.runFor(longAfter);
+  assert.deepEqual(await seenIn(page), ["Panel", "Arrow keys move it"]);
 });
 
 test("The tooltip covered the field that a press had opened.", inBrowser, async (t) => {

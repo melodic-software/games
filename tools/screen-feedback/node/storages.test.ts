@@ -12,6 +12,7 @@ import { openDB } from "idb";
 import { indexedDbStorage } from "../browser/storage/indexed-db.ts";
 import { withFallback } from "../browser/storage/with-fallback.ts";
 import type { Storage } from "../core/contracts.ts";
+import { contentOf } from "../core/edit.ts";
 import { newAttachment, withAttachment } from "../core/files.ts";
 import { at, comment, id, sent } from "../core/fixtures/conversation.ts";
 import { openWithOneTab, windowIn } from "../core/fixtures/window.ts";
@@ -138,6 +139,79 @@ test("from whichever step on the storage fails, everything can still be sent", a
   }
 });
 
+function failingAt(database: Storage, fails: (name: keyof Storage) => boolean): Storage {
+  return new Proxy(database, {
+    get(target, name: keyof Storage) {
+      const part = target[name];
+      return typeof part === "function" && fails(name)
+        ? () => Promise.reject(new DOMException("Full", "QuotaExceededError"))
+        : part;
+    },
+  });
+}
+
+test("a file that does not fit leaves the words in the store, and nothing is sent twice", async () => {
+  const open = inBrowser();
+  using database = await open();
+  const told: string[] = [];
+  const storage = withFallback(
+    failingAt(database, (name) => name === "keepFile"),
+    (what) => told.push(what),
+  );
+  const { person } = await openWithOneTab(storage);
+  await person.keepFile({ id: id(11), name: "a.txt", content: piecesOf("One") });
+  await person.keep(withFile(1));
+  await person.send([id(1)]);
+  assert.equal(Buffer.from((await person.readFile(id(11))) ?? []).toString(), "One");
+  using again = await open();
+  const { events, unsent } = await again.load();
+  assert.deepEqual([events.length, unsent, told], [1, [], ["file"]]);
+});
+
+test("a comment stays in a store that fails until it has arrived, and not longer", async () => {
+  const open = inBrowser();
+  using database = await open();
+  let isFull = false;
+  const storage = withFallback(
+    failingAt(database, (name) => isFull && name !== "drop"),
+    () => undefined,
+  );
+  const { person, agent } = await openWithOneTab(storage);
+  await person.keep(comment(1, "Too small"));
+  isFull = true;
+  await person.send([id(1)]);
+  using again = await open();
+  const unsentThere = async (): Promise<string[]> =>
+    (await again.load()).unsent.map((item) => item.id);
+  assert.deepEqual(await unsentThere(), [id(1)], "it has not arrived yet");
+  const [batch = assert.fail("Nothing was sent.")] = agent.waiting();
+  await agent.acknowledge(batch.id);
+  assert.deepEqual(await unsentThere(), []);
+});
+
+test("over plain HTTP, where a browser has no locks, two windows lose and repeat nothing", async () => {
+  const usual = Object.getOwnPropertyDescriptor(navigator, "locks");
+  Object.defineProperty(navigator, "locks", { configurable: true, value: undefined });
+  const open = inBrowser();
+  using mine = await open();
+  using other = await open();
+  if (usual) {
+    Object.defineProperty(navigator, "locks", usual);
+  } else {
+    Reflect.deleteProperty(navigator, "locks");
+  }
+  const { person } = await openWithOneTab(mine);
+  await person.keep(comment(1, "Too"));
+  const { openTab, agent } = await openWithOneTab(other);
+  await person.keep(comment(1, "Too small"));
+  const there = openTab();
+  const older = { item: comment(1, "To"), basedOn: contentOf(comment(1, "Too")) };
+  await assert.rejects(there.keep(older), { reason: "changed-elsewhere" });
+  await person.send([id(1)]);
+  await there.send([id(1)]);
+  assert.equal((await agent.read()).events.length, 1);
+});
+
 test("a window learns that another one has cleared the history", async () => {
   const open = inBrowser();
   using mine = await open();
@@ -170,6 +244,25 @@ test("a write that cannot be finished stores nothing", async () => {
   assert.deepEqual((await storage.load()).events, []);
   await storage.append([event]);
   assert.deepEqual((await storage.load()).events, [event]);
+});
+
+test("a store that ends a write by itself says why, and goes on afterwards", async () => {
+  const path = newPath();
+  folderStorage(path)[Symbol.dispose]();
+  const database = new DatabaseSync(path);
+  const fails = (action: string): string => `
+    CREATE TRIGGER ${action.split(" ")[0]}_fails BEFORE ${action}
+    BEGIN SELECT RAISE(ROLLBACK, 'The disk is full'); END;`;
+  database.exec(fails("INSERT ON events WHEN new.event LIKE '%Wider%'"));
+  database.exec(fails("DELETE ON events"));
+  database.close();
+  using storage = folderStorage(path);
+  const event = sent(10, comment(1, "Smaller"));
+  await storage.append([event]);
+  await assert.rejects(storage.append([sent(11, comment(2, "Wider"))]), /The disk is full/);
+  await assert.rejects(storage.clearLog(), /The disk is full/);
+  await storage.append([event]);
+  assert.deepEqual((await storage.load()).events, [event, event]);
 });
 
 test("two programs never write to one store", () => {

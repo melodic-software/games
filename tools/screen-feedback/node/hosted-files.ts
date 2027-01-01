@@ -11,7 +11,9 @@ const versionOf = ({ code }: Bundle): string =>
 export async function hostedFiles(name: string): Promise<ReadonlyMap<string, string>> {
   const camera = await bundleWithLicenses("picture/page-picture.ts", { isModule: true });
   const picture = `${name}-picture-${versionOf(camera)}.js`;
-  const whole = await bundleWithLicenses("hosted.ts", { isModule: true, picture });
+  const reader = await bundleWithLicenses("files-of-author.ts", { isModule: true });
+  const files = `${name}-files-${versionOf(reader)}.js`;
+  const whole = await bundleWithLicenses("hosted.ts", { isModule: true, picture, files });
   const tool = `${name}-${versionOf(whole)}.js`;
   const nameOfLicenses = `${name}.licenses.md`;
   const notice = `/*! The licenses of what is in this file: ${nameOfLicenses} */\n`;
@@ -20,11 +22,18 @@ export async function hostedFiles(name: string): Promise<ReadonlyMap<string, str
     [`${name}.js`, notice + (await bundle("launcher.ts", { tool }))],
     [tool, notice + whole.code],
     [picture, notice + camera.code],
+    [files, notice + reader.code],
     [
       nameOfLicenses,
-      [whole.licenses, "# Pictures of the page", camera.licenses, "# Fonts", ...letters].join(
-        "\n\n",
-      ),
+      [
+        whole.licenses,
+        "# Pictures of the page",
+        camera.licenses,
+        "# Files beside the page",
+        reader.licenses,
+        "# Fonts",
+        ...letters,
+      ].join("\n\n"),
     ],
   ]);
 }

@@ -122,3 +122,10 @@
     --part-wide: calc(8 * var(--u));
   }
 }
+@media (forced-colors: active) {
+  .pin[aria-pressed="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}

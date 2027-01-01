@@ -25,6 +25,7 @@ export interface ChosenPictures {
   /** Waits for those that are still being read. */
   all(): Promise<readonly Blob[]>;
   put(pictures: readonly Blob[]): void;
+  take(files: readonly File[]): void;
   drop(pictures: readonly Blob[]): void;
   dispose(): void;
 }
@@ -194,6 +195,7 @@ export function choosePictures(given: Given): ChosenPictures {
       return pictures();
     },
     put,
+    take,
     drop: (gone) => put(pictures().filter((one) => !gone.includes(one))),
     dispose: hearFiles({ box, field, pasteOn, take }),
   };

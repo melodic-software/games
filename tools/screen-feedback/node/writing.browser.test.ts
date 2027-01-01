@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
 
-import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
+import { whyNoChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 import type { Page } from "playwright-core";
 
 import { newIdAlsoOnPlainHttp, newReply } from "../core/annotation.ts";
@@ -12,14 +12,11 @@ import { withText } from "../core/text.ts";
 import { type Loop, openLoop, openWholeLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { heardBy } from "./fixtures/places.ts";
-import { pressInSettings } from "./fixtures/stage.ts";
+import { pressInSettings, stageWith } from "./fixtures/stage.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 import { readLog, writeLog } from "./log-file.ts";
 
-const inBrowser = {
-  skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
-  timeout: 30_000,
-};
+const inBrowser = { skip: whyNoChromium(), timeout: 30_000 };
 const field = "Comment";
 
 async function markIn(page: Page, person: Person, selector: string): Promise<void> {
@@ -57,6 +54,27 @@ test("a page that takes the focus does not get the next words", inBrowser, async
     document.activeElement?.matches("[data-screen-feedback]"),
   );
   assert.equal(isInTool, false, "the person may leave");
+});
+
+test("of two dialogs the tool stands in the one that opened last", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { page, person } = await stageWith(
+    cleanUp,
+    '<dialog id="upper">Upper</dialog><dialog id="lower">Lower</dialog>',
+  );
+  const holder = (): Promise<string | undefined> =>
+    page.evaluate(() => document.querySelector('[data-screen-feedback="tool"]')?.parentElement?.id);
+  await page.evaluate(() => {
+    for (const id of ["lower", "upper"]) {
+      document.querySelector<HTMLDialogElement>(`#${id}`)?.showModal();
+    }
+  });
+  assert.equal(await valueAtLast(holder, "upper"), "upper");
+  await person.press("Whole page");
+  await person.write("One");
+  await page.evaluate(() => document.querySelector<HTMLDialogElement>("#upper")?.close());
+  assert.equal(await valueAtLast(holder, "lower"), "lower");
+  assert.equal(await person.words(field), "One");
 });
 
 test("a popover of the page does not lie over the tool", inBrowser, async () => {
@@ -526,10 +544,15 @@ test("with the keyboard alone, the focus never leaves the tool", inBrowser, asyn
   await enter("Whole page", field);
   await person.write("Slow");
   await page.keyboard.press("Escape");
-  await enter("Send all", "Feedback");
+  await enter("Send all", "Whole page");
   await enter("Show marks", "Show marks");
   await person.isOff("Show marks");
   await enter("Show marks", "Show marks");
+  await enter("1", "Reply");
+  await page.keyboard.press("Escape");
+  const row = (): Promise<string | undefined> =>
+    person.look((root) => root.activeElement?.getAttribute("class") ?? undefined);
+  assert.equal(await valueAtLast(row, "thread"), "thread", "back where it came from");
   await enter("1", "Reply");
   await person.write("Twice");
   await person.seesNoKey("Withdraw");
@@ -540,7 +563,7 @@ test("with the keyboard alone, the focus never leaves the tool", inBrowser, asyn
   await person.sees("Reading");
   assert.equal(await person.focused(), 'Withdraw "Twice"');
   await enter('Withdraw "Twice', "Reply");
-  await enter('Withdraw "Too small', "Feedback");
+  await enter('Withdraw "Too small', "Show marks");
   await person.seesNoKey("Send now");
 
   await enter("Settings", "Settings");
@@ -553,7 +576,7 @@ test("with the keyboard alone, the focus never leaves the tool", inBrowser, asyn
   await page.keyboard.press("Escape");
   assert.equal(await person.focused(), "Clear history");
   await enter("Clear history", "Keep");
-  await enter("Delete", "Feedback");
+  await enter("Delete", "Point");
   await person.seesNoLonger("Withdrawn");
 });
 

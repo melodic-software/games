@@ -1,18 +1,14 @@
-import { stripVTControlCharacters } from "node:util";
-
 import type { Refused } from "../../core/refused.ts";
-import { withoutSecrets } from "../../core/url.ts";
-import { exitCodes, type Request, type Response, refusal } from "../requests.ts";
+import type { Request } from "../requests.ts";
+import { exitCodes, type Failed, type Response, reasonOf, refusal } from "../responses.ts";
 import { hints } from "./hints.ts";
 
-export type Failed = Error & { readonly exitCode?: number };
-
 export function whyNotOpen(
-  { message, exitCode }: Failed,
-  { url, attach }: Extract<Request, { word: "open" }>,
+  error: Failed,
+  { attach }: Extract<Request, { word: "open" }>,
 ): Response {
-  const [reason = ""] = stripVTControlCharacters(message).split("\n");
-  const said = `The page is not open: ${reason.replaceAll(url, withoutSecrets(url))}`;
+  const { exitCode } = error;
+  const said = `The page is not open: ${reasonOf(error)}`;
   const canAttach = exitCode === exitCodes.missingHere && !attach;
   return refusal(canAttach ? `${said} ${hints.inOpenBrowser}` : said, undefined, exitCode);
 }
@@ -33,6 +29,8 @@ export function explain(
       return refusal(`The person took comment ${keyOf(about)} back. Nothing was stored.`, [
         "listen",
       ]);
+    case "request-withdrawn":
+      return refusal(`Request ${keyOf(about)} is withdrawn. Nothing was stored.`, ["listen"]);
     case "no-words":
       return refusal(`Say why for comment ${keyOf(about)}. Nothing was stored.`);
     case "comment-unknown":
@@ -45,7 +43,13 @@ export function explain(
         `The person has words that are not sent yet for ${[about, ...others].map(keyOf).join(", ")}. Ask them to send or delete these. Nothing was deleted.`,
         ["listen"],
       );
+    case "not-set":
+      return refusal(about, ["settings"]);
     case "nothing-said":
+      return refusal(
+        `The person has said nothing about ${keyOf(about)} yet, so there is nothing to answer. Nothing was stored.`,
+        ["listen"],
+      );
     case "too-long":
     case "changed-elsewhere":
     case "file-unreadable":

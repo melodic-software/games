@@ -22,7 +22,10 @@
   "values.close": "Close the values",
   "values.whose": "Whose values",
   "values.find": "Find a value",
+  "values.findHelp": "Type a part of its name or of its group",
   "values.onlyChanged": "Changed",
+  "values.onlyChangedHelp": "Show only what is changed",
+  "values.foldHelp": "Show these values, or hide them",
   "values.countChanged": "{$count} changed",
   "values.advice": "Drag a slider, or click its number and type. Point at a value to read what it does.",
   "values.itWas": "It was {$setting}.",
@@ -84,6 +87,7 @@
   "sets.putAnother": "Put another set in {$set}",
   "sets.hold": "Hold to see {$set}",
   "sets.copyTo": "Copy to {$set}",
+  "sets.copyHelp": "Make the other set the same as this one",
   "sets.sideBySide": "Side by side",
   "sets.same": "Both are the same. Move a slider to change {$set}.",
 

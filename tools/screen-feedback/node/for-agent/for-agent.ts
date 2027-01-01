@@ -1,11 +1,21 @@
 import { aboutOf } from "../../core/about.ts";
+import { hasBody, type Item, isResponse } from "../../core/annotation.ts";
 import { claimOf } from "../../core/callout.ts";
+import { kindOf } from "../../core/comment-kind.ts";
 import { isOrigin } from "../../core/compose.ts";
 import type { AgentSession } from "../../core/contracts.ts";
 import { detailsOf } from "../../core/details.ts";
 import { attachmentsOf, type NoScreenshot, snapshotsOf } from "../../core/files.ts";
-import type { Comment, Reply } from "../../core/generated/feedback-log.ts";
-import { emptyState, merge, type Thread } from "../../core/log.ts";
+import type { Comment, Reply, Response } from "../../core/generated/feedback-log.ts";
+import {
+  emptyState,
+  isAboutRequest,
+  merge,
+  type RequestThread,
+  statusOf,
+  type Thread,
+  threadIdOf,
+} from "../../core/log.ts";
 import { namesOf } from "../../core/names.ts";
 import {
   isUnfinished,
@@ -13,8 +23,11 @@ import {
   knownComments,
   type WaitingBatch,
 } from "../../core/query.ts";
+import { type RequestNow, requestsNow, requestsOldestFirst } from "../../core/request-now.ts";
+import type { AnswerToRequest } from "../../core/response.ts";
 import { rewordingsOf } from "../../core/rewording.ts";
 import { textOf } from "../../core/text.ts";
+import { valueChangesOf } from "../../core/value-changes.ts";
 import { tellDetails } from "./tell-details.ts";
 
 type Read = Pick<
@@ -47,7 +60,11 @@ export function forAgent(
   const state = merge(emptyState, events);
   const known = knownComments({ state, unsent: [], numberedComments });
   const names = namesOf(numberedComments);
-  const ids = new Map([...names].map(([id, { key }]) => [key, id]));
+  const requests = new Map(
+    requestsOldestFirst(state).map(({ request }) => [request.id, request["sf:request"].id]),
+  );
+  const keys = new Map([...[...names].map(([id, { key }]) => [id, key] as const), ...requests]);
+  const ids = new Map([...keys].map(([id, key]) => [key, id]));
   const claims = new Map(
     events.flatMap((event) =>
       event.type === "callouts-replaced"
@@ -56,7 +73,7 @@ export function forAgent(
     ),
   );
   const idOf = (key: string): string | undefined => ids.get(key);
-  const keyOf = (comment: string): string => names.get(comment)?.key ?? comment;
+  const keyOf = (comment: string): string => keys.get(comment) ?? comment;
 
   function tellName(comment: string) {
     const { key, number, page } = names.get(comment) ?? {};
@@ -85,6 +102,8 @@ export function forAgent(
         ...(why && { noScreenshot: whyNoScreenshot[why] }),
         at: sourceDate,
         viewport: snapshot.viewport,
+        ...(snapshot.title !== undefined && { title: snapshot.title }),
+        ...(snapshot.scroll && { scroll: snapshot.scroll }),
         ...(snapshot.frame && { frame: snapshot.frame }),
       }),
     );
@@ -94,15 +113,25 @@ export function forAgent(
     const rewordings = rewordingsOf(item).map(({ from, to }) => ({ from, to }));
     return rewordings.length > 0 && { rewordings };
   }
+  function tellValues(item: Comment | Reply) {
+    const values = valueChangesOf(item);
+    return values.length > 0 && { values };
+  }
   function tellPlace({ target }: Comment) {
     const states = target.map(({ id }) => places[id]);
     const worst = (["unsure", "gone"] as const).find((one) => states.includes(one));
     return worst && { place: aboutPlace[worst] };
   }
+  function tellKind(comment: Comment) {
+    const kind = kindOf(comment);
+    return kind !== undefined && { kind };
+  }
   const tellComment = (comment: Comment) => ({
     ...tellName(comment.id),
+    ...tellKind(comment),
     text: textOf(comment),
     ...tellRewordings(comment),
+    ...tellValues(comment),
     about: aboutOf(comment, claims),
     ...tellPlace(comment),
     ...tellFiles(comment),
@@ -113,8 +142,10 @@ export function forAgent(
   const tellShortly = ({ status, comment }: KnownComment) => ({
     ...tellName(comment.id),
     status,
+    ...tellKind(comment),
     text: textOf(comment),
     ...tellRewordings(comment),
+    ...tellValues(comment),
     about: aboutOf(comment, claims),
     ...tellPlace(comment),
   });
@@ -138,6 +169,54 @@ export function forAgent(
     at: item.created,
     ...(item["sf:status"] && { status: item["sf:status"] }),
   });
+  const isToRequest = (item: Item): item is Reply | Response => requests.has(threadIdOf(item));
+  const tellAnswer = (answer: AnswerToRequest) =>
+    "comments" in answer && answer.comments
+      ? { ...answer, comments: answer.comments.map(keyOf) }
+      : answer;
+  function tellResponse({ target, "sf:status": status, "sf:response": response }: Response) {
+    const request = keyOf(target[0]);
+    return status === "withdrawn"
+      ? { request, withdrawn: true }
+      : { request, isFinished: response.isFinished, answers: response.answers.map(tellAnswer) };
+  }
+  function tellQuestion(item: Reply) {
+    const { target, "sf:step": step, "sf:status": status } = item;
+    return {
+      request: keyOf(target[0]),
+      ...(step !== undefined && { step }),
+      question: textOf(item),
+      ...tellFiles(item),
+      ...(status === "withdrawn" && { withdrawn: true }),
+    };
+  }
+  const tellToRequest = (item: Reply | Response) =>
+    isResponse(item) ? tellResponse(item) : tellQuestion(item);
+  const tellRequest = ({ request, answers, ...now }: RequestNow) => ({
+    id: request["sf:request"].id,
+    page: now.page,
+    title: request["sf:request"].title,
+    ...(now.isReplaced && { isReplaced: true }),
+    ...(now.isWithdrawn && { isWithdrawn: true }),
+    isFinished: now.isFinished,
+    answers: answers.map(tellAnswer),
+  });
+  const tellInRequest = ({ by, item }: RequestThread["messages"][number]) =>
+    by === "agent"
+      ? { by, text: textOf(item), at: item.created, status: item["sf:status"] }
+      : { by, ...tellToRequest(item), at: item.created };
+  function openQuestionIn(thread: RequestThread) {
+    const status = statusOf(thread);
+    const question = thread.messages
+      .flatMap((one) => (one.by === "user" && !isResponse(one.item) ? [one.item] : []))
+      .findLast((item) => item["sf:status"] !== "withdrawn");
+    return question && isUnfinished({ status }) ? [{ ...tellQuestion(question), status }] : [];
+  }
+  function tellBatch({ id, items }: WaitingBatch) {
+    const responses = items.filter(isToRequest).map(tellToRequest);
+    const comments = items.filter(hasBody).filter((item) => !isToRequest(item));
+    return { id, comments: comments.map(tellItem), ...(responses.length > 0 && { responses }) };
+  }
 
   return {
     comments: () => [...known.values()].map(tellShortly),
@@ -151,10 +230,26 @@ export function forAgent(
         }
       );
     },
-    batches: (batches: readonly WaitingBatch[]) =>
-      batches.map(({ id, items }) => ({ id, comments: items.map(tellItem) })),
-    unfinished: () => [...known.values()].filter(isUnfinished).map(tellShortly),
-    commentsOf: (batch: string) => [...(state.batches.get(batch)?.comments ?? [])].map(keyOf),
+    batches: (batches: readonly WaitingBatch[]) => batches.map(tellBatch),
+    requests: () => requestsNow(state).map(tellRequest),
+    request(key: string) {
+      const now = requestsNow(state).findLast(({ request }) => request["sf:request"].id === key);
+      const thread = state.threads.get(now?.request.id ?? "");
+      return (
+        now &&
+        thread &&
+        isAboutRequest(thread) && {
+          ...tellRequest(now),
+          messages: thread.messages.map(tellInRequest),
+        }
+      );
+    },
+    unfinished: () => [
+      ...[...known.values()].filter(isUnfinished).map(tellShortly),
+      ...requestsOldestFirst(state).flatMap(openQuestionIn),
+    ],
+    commentsOf: (batch: string) =>
+      [...(state.batches.get(batch)?.threads ?? [])].filter((id) => !requests.has(id)).map(keyOf),
     idOf,
     keyOf,
   };

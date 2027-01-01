@@ -63,8 +63,6 @@ export function faultsIn(root: ShadowRoot): string[] {
     Math.min(one.right, other.right) - Math.max(one.left, other.left) <= most ||
     Math.min(one.bottom, other.bottom) - Math.max(one.top, other.top) <= most;
 
-  const isInFoot = (element: Element): boolean => element.closest(".settings-foot") !== null;
-
   function faultsOf(element: HTMLElement, panel: Element): string[] {
     const style = getComputedStyle(element);
     const ground = groundOf(element);
@@ -75,7 +73,6 @@ export function faultsIn(root: ShadowRoot): string[] {
     const covering = [...panel.querySelectorAll("button")].find(
       (key) =>
         isSeen(key) &&
-        isInFoot(key) === isInFoot(element) &&
         !key.contains(element) &&
         !isApart(wordsInView, partInView(key, key.getBoundingClientRect()), 3),
     );

@@ -3,7 +3,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 
-import { findNewestChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
+import { whyNoChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 import type { BrowserContext, CDPSession, Frame, Page } from "playwright-core";
 
 import { nameOfTool } from "../core/wire.ts";
@@ -14,10 +14,7 @@ import { groupsOfParts, sizeOfPart } from "./fixtures/private-parts.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 import { whyNoScreenshot } from "./for-agent/for-agent.ts";
 
-const inBrowser = {
-  skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
-  timeout: 30_000,
-};
+const inBrowser = { skip: whyNoChromium(), timeout: 30_000 };
 
 const showMessage = (page: Page): Promise<void> =>
   page.evaluate(() => {
@@ -90,11 +87,6 @@ test(
     await person.seesNoKey("Visible page");
   },
 );
-
-const foldPanel = (person: Person): Promise<void> =>
-  person.look((root) =>
-    root.querySelector<HTMLElement>(".desk .icon-down")?.closest("button")?.click(),
-  );
 
 async function pressByKeys(
   person: Person,
@@ -354,7 +346,6 @@ test(
     await person.press("Point");
     await person.mark(60, 60);
     await person.write("Look");
-    await foldPanel(person);
     await person.press("Take a screenshot");
     await pressByKeys(person, page, { name: "Area", by: "ArrowDown" });
     await person.mayMark();
@@ -451,7 +442,6 @@ test("the keys stay under the pointer while a picture arrives", inBrowser, async
   const person = await personAt(page);
   await person.press("Point");
   await person.mark(60, 60);
-  await foldPanel(person);
   await person.press("Take a screenshot");
   await person.press("Visible page");
   const placeOfKeys = (): Promise<string> =>
@@ -474,7 +464,6 @@ test("a picture stays with the comment it was taken for", inBrowser, async () =>
   const person = await personAt(page);
   await person.press("Point");
   await person.mark(60, 60);
-  await foldPanel(person);
   await person.write("One");
   await person.press("Take a screenshot");
   await person.press("Visible page");

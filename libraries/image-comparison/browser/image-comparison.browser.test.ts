@@ -97,6 +97,16 @@ test("a click chooses a picture, unless a spot is asked for", inBrowser, async (
   assert.equal(await chosen.textContent(), "C");
 });
 
+test("with the colors of the system, the chosen picture keeps its frame", inBrowser, async (t) => {
+  const page = await openTable(t);
+  await page.locator(".pane").nth(1).click();
+  await page.emulateMedia({ forcedColors: "active" });
+  const frame = await page
+    .locator(".pane.chosen")
+    .evaluate((pane) => getComputedStyle(pane, "::after").outlineStyle);
+  assert.equal(frame, "solid");
+});
+
 test("the keyboard finds the same spot in every picture", inBrowser, async (t) => {
   const page = await openTable(t);
   const ring = page.locator(".pane").first().locator(".pane-cross");

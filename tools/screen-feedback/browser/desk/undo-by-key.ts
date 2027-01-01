@@ -1,21 +1,33 @@
 import type { Desk } from "../slice.ts";
 
-const isKeyToUndo = ({ ctrlKey, metaKey, altKey, shiftKey, key }: KeyboardEvent): boolean =>
-  (ctrlKey || metaKey) && !altKey && !shiftKey && key.toLowerCase() === "z";
+type Act = "undo" | "redo";
+
+function actOf({ ctrlKey, metaKey, altKey, shiftKey, key }: KeyboardEvent): Act | undefined {
+  if (!(ctrlKey || metaKey) || altKey) {
+    return undefined;
+  }
+  const letter = key.toLowerCase();
+  if (letter === "y" && !shiftKey) {
+    return "redo";
+  }
+  return letter === "z" ? (shiftKey ? "redo" : "undo") : undefined;
+}
 
 export function undoByKey(root: ShadowRoot, drafts: Desk["drafts"]) {
-  function undoes(event: KeyboardEvent): boolean {
-    const isUndo = isKeyToUndo(event) && drafts.canUndo();
-    if (isUndo) {
-      event.preventDefault();
-      void drafts.undo();
+  const isPossible = { undo: drafts.canUndo, redo: drafts.canRedo };
+  function takes(event: KeyboardEvent): boolean {
+    const act = actOf(event);
+    if (!act || !isPossible[act]()) {
+      return false;
     }
-    return isUndo;
+    event.preventDefault();
+    void drafts[act]();
+    return true;
   }
   root.addEventListener("keydown", (event) => {
     if (!(event.target instanceof HTMLTextAreaElement)) {
-      undoes(event as KeyboardEvent);
+      takes(event as KeyboardEvent);
     }
   });
-  return undoes;
+  return takes;
 }
