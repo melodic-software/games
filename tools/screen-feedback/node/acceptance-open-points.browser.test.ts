@@ -112,12 +112,12 @@ for (const [name, options] of Object.entries(looks)) {
       await press("Page actions");
       await press("Delete: Dawn");
       await page.waitForTimeout(400);
-      await rect("refused", ".settings > .told");
+      await rect("refused", ".settings [role=status]:not(:empty)");
     });
     await step("a list fails", async () => {
       await press("Play: Storm");
       await page.waitForTimeout(400);
-      await rect("failed", ".settings > .told");
+      await rect("failed", ".settings [role=status]:not(:empty)");
     });
     await step("off: the pointer rests on it", async () => {
       await backToList(run);

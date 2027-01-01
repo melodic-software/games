@@ -1,33 +1,36 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { drivenAt, expanded, looks } from "./fixtures/acceptance.ts";
+import { drivenAt, expanded, looks, showLevels } from "./fixtures/acceptance.ts";
 
 const wide390 = { viewport: { width: 390, height: 844 } };
 const allLooks = { ...looks, "390-mouse": wide390 } as const;
-const long =
-  "The levels stay, because somebody else is playing them now. Try it again when the round is over, or ask the person who made them.";
 const reader = (source: string): ((root: ShadowRoot) => string) =>
   ({ toString: () => source }) as unknown as (root: ShadowRoot) => string;
+const answersIn = `[...root.querySelectorAll(".settings [role=status]")].filter((one) => one.textContent.trim() && one.checkVisibility())`;
 const covered = reader(`(root) => {
-  const told = root.querySelector(".page-lists + .told") ?? [...root.querySelectorAll(".settings > .told")].at(-1);
-  if (!told || !told.textContent) return "no answer";
-  const a = told.getBoundingClientRect();
-  const under = [...root.querySelectorAll(".page-lists h3, .page-lists li > span, .page-lists button, .settings h3, .settings li > span, .settings li button")].filter((one) => {
-    const r = one.getBoundingClientRect();
-    const [w, h] = [Math.min(a.right, r.right) - Math.max(a.left, r.left), Math.min(a.bottom, r.bottom) - Math.max(a.top, r.top)];
-    return w > 0 && h > 0 && w * h > 0.3 * r.width * r.height;
-  }).map((one) => one.ariaLabel ?? one.textContent);
-  return (told.classList.contains("at-top") ? "at the top" : "at the bottom") + ", " + Math.round(a.height) + " px high at " + Math.round(a.top) + ", over: " + ([...new Set(under)].join(" | ") || "nothing");
+  const all = ${answersIn}.map((told) => {
+    const a = told.getBoundingClientRect(), entry = told.closest("li");
+    const under = [...root.querySelectorAll(".page-lists h3, .page-lists li > span, .page-lists button")].filter((one) => {
+      const r = one.getBoundingClientRect();
+      const [w, h] = [Math.min(a.right, r.right) - Math.max(a.left, r.left), Math.min(a.bottom, r.bottom) - Math.max(a.top, r.top)];
+      return w > 0 && h > 0 && w * h > 0.3 * r.width * r.height;
+    }).map((one) => one.ariaLabel ?? one.textContent);
+    const keys = entry?.querySelector("button")?.getBoundingClientRect();
+    const where = !entry ? "outside the entries" : "in " + entry.querySelector("span").textContent + (keys && a.bottom <= keys.top + 1 ? " above" : " below") + " its buttons";
+    const isSeen = root.elementsFromPoint(a.x + a.width / 2, a.y + a.height / 2).includes(told);
+    return where + ", " + Math.round(a.height) + " px high at " + Math.round(a.top) + (isSeen ? "" : ", NOT IN SIGHT") + ", over: " + ([...new Set(under)].join(" | ") || "nothing");
+  });
+  return all.join(" ; ") || "no answer";
 }`);
 const keyUnder = `(root) => {
-  const told = root.querySelector(".page-lists + .told");
-  if (!told || !told.textContent) return null;
-  const a = told.getBoundingClientRect();
-  for (const key of root.querySelectorAll(".page-lists button")) {
-    const r = key.getBoundingClientRect(); const [top, bottom] = [Math.max(a.top, r.top), Math.min(a.bottom, r.bottom)];
-    const [x, y] = [r.x + r.width / 2, (top + bottom) / 2];
-    if (bottom - top > 4 && x > a.left && x < a.right && key.ariaLabel.startsWith("Load")) return { x, y, name: key.ariaLabel + ", " + Math.round(bottom - top) + " of " + Math.round(r.height) + " px under the answer" };
+  for (const told of ${answersIn}) {
+    const a = told.getBoundingClientRect();
+    for (const key of root.querySelectorAll(".page-lists button")) {
+      const r = key.getBoundingClientRect(); const [top, bottom] = [Math.max(a.top, r.top), Math.min(a.bottom, r.bottom)];
+      const [x, y] = [r.x + r.width / 2, (top + bottom) / 2];
+      if (bottom - top > 4 && x > a.left && x < a.right && key.ariaLabel.startsWith("Load")) return { x, y, name: key.ariaLabel + ", " + Math.round(bottom - top) + " of " + Math.round(r.height) + " px under the answer" };
+    }
   }
   return null;
 }`;
@@ -46,31 +49,7 @@ for (const [name, options] of Object.entries(allLooks)) {
       note(`${when}: ${await person.look(covered)}`);
     for (const count of [2, 12]) {
       await step(`a list of ${count}`, async () => {
-        await page.evaluate(
-          ({ count: many, long: words }) => {
-            const { lists } = Reflect.get(globalThis, "screenFeedback");
-            lists.read = () => [
-              {
-                id: "levels",
-                title: "Levels",
-                entries: Array.from({ length: many }, (_, at) => ({
-                  id: `l${at}`,
-                  title: `Level ${at + 1}`,
-                  actions: [
-                    { id: "load", title: "Load" },
-                    { id: "delete", title: "Delete", disabledReason: words },
-                  ],
-                })),
-              },
-            ];
-          },
-          { count, long },
-        );
-        if (!(await run.has("Delete: Level 1"))) {
-          await press("Page actions");
-        }
-        await page.evaluate("show()");
-        await page.waitForTimeout(600);
+        await showLevels(run, count);
         note(`ENTRIES wanted ${count}: last one there ${await run.has(`Delete: Level ${count}`)}`);
       });
       for (const level of count === 2 ? [1, 2] : [1, 3, 5, 12]) {

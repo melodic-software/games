@@ -609,6 +609,50 @@ export const backToList = async ({ page, has }: Driven): Promise<void> => {
   assert.ok(await has("Files"));
 };
 
+export const longRefusal =
+  "The levels stay, because somebody else is playing them now. Try it again when the round is over, or ask the person who made them.";
+export async function showLevels(
+  { page, press, has }: Pick<Run, "page" | "press" | "has">,
+  count: number,
+  isChanging = false,
+): Promise<void> {
+  await page.evaluate(
+    ({ many, words, changes }) => {
+      const { lists } = Reflect.get(globalThis, "screenFeedback");
+      const acted: string[] = [];
+      Reflect.set(globalThis, "acted", acted);
+      const readAir = (): string => document.querySelector("#air")?.textContent ?? "";
+      lists.read = () => [
+        {
+          id: "levels",
+          title: "Levels",
+          entries: Array.from({ length: many }, (_, at) => ({
+            id: `l${at + 1}`,
+            title: `Level ${at + 1}`,
+            ...(changes && { description: readAir() }),
+            actions: [
+              { id: "load", title: "Load" },
+              { id: "delete", title: "Delete", disabledReason: words },
+            ],
+          })),
+        },
+      ];
+      const first = lists.firstAct ?? lists.act;
+      lists.firstAct = first;
+      lists.act = (list: string, entry: string, action: string) => {
+        acted.push(`${action} ${entry}`);
+        return first(list, entry, action);
+      };
+    },
+    { many: count, words: longRefusal, changes: isChanging },
+  );
+  if (!(await has("Delete: Level 1"))) {
+    await press("Page actions");
+  }
+  await page.evaluate("show()");
+  await page.waitForTimeout(600);
+}
+
 /** Drops a picture of 900 x 600 px into the field that has the focus. */
 export async function dropNoise(root: ShadowRoot): Promise<void> {
   const canvas = document.createElement("canvas");
