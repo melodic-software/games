@@ -115,3 +115,5 @@ for (const kind of kinds) {
     });
   });
 }
+
+await import("./fixtures/look-in-webkit.ts");
