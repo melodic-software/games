@@ -151,8 +151,12 @@ jobs:
           version: ${{ steps.govulncheck_scan.outputs.version }}
 
   check-browsers:
-    name: Check Browsers
+    name: Check Browsers (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: [detect-changes]
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     if: ${{ !cancelled() && !contains(needs.detect-changes.outputs.results, '"code":"false"') }}
     runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
     timeout-minutes: 10
@@ -176,10 +180,11 @@ jobs:
         working-directory: tools/screen-feedback
         env:
           NEEDS_ALL_BROWSERS: "true"
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         shell: bash
         run: |
           grep --recursive --files-with-matches --include='*.test.ts' --exclude-dir=node_modules 'fixtures/ordinary-browsers\.ts' . |
-            xargs --no-run-if-empty node --test \
+            sort | xargs --no-run-if-empty node --test --test-shard="$SHARD" \
               --test-reporter=spec --test-reporter-destination=stdout \
               --test-reporter=tap --test-reporter-destination="$RUNNER_TEMP/browsers.tap"
           if ! grep --quiet --line-regexp '# skipped 0' "$RUNNER_TEMP/browsers.tap"; then
