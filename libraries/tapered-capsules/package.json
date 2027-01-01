@@ -1,0 +1,24 @@
+{
+  "name": "@melodic-software/tapered-capsules",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": "./browser/index.ts",
+  "scripts": {
+    "test": "node --test --test-concurrency=1"
+  },
+  "peerDependencies": {
+    "three": "0.188.0"
+  },
+  "peerDependenciesMeta": {
+    "three": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@melodic-software/browser-fixtures": "*",
+    "@types/three": "0.188.0",
+    "three": "0.188.0"
+  }
+}

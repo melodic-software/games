@@ -1,5 +1,5 @@
 {
-  "$schema": "../repository-checks/schemas/module.schema.json",
+  "$schema": "../repository-linter/schemas/module.schema.json",
   "summary": "Check that pressing in a blind rhythm scores far below skilled play",
   "useWhen": [
     "A game or another simulation should reward looking and timing, not a fixed rhythm",

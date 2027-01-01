@@ -1,5 +1,5 @@
 {
-  "$schema": "../../tools/repository-checks/schemas/module.schema.json",
+  "$schema": "../../tools/repository-linter/schemas/module.schema.json",
   "summary": "Serve pages and keep what they send, for this computer only",
   "useWhen": [
     "A command opens a page of its own, and the page sends something back",

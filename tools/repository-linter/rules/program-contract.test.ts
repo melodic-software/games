@@ -1,0 +1,16 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import test from "node:test";
+
+import { house } from "../repository.ts";
+import manifest from "../schemas/module.schema.json" with { type: "json" };
+
+const program = JSON.parse(
+  readFileSync(join(house, "libraries/command-runtime/schemas/program.schema.json"), "utf8"),
+) as { readonly properties: Record<string, unknown> };
+
+test("a program is described the same way to the toolbox and to the linter", () => {
+  const { summary, start } = manifest.properties;
+  assert.deepEqual(program.properties, { summary, start });
+});
