@@ -118,6 +118,45 @@ for (const kind of kinds) {
       );
     });
 
+    test("what is sent without a connection goes out once it is back", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const page = await (await newProfile(kind, cleanUp)).newPage();
+      const { url, ask, isAwayDuring } = await serveWithTool(cleanUp);
+      await page.goto(`${url}page`);
+      const person = await personAt(page);
+      await pointAt(page, person, "#save");
+      await person.write("Too small");
+      await valueAtLast(() => asksBeforeItCloses(page), false);
+      await isAwayDuring(async () => {
+        await person.sees("Disconnected\nConnecting again");
+        await person.press("Send now");
+        await person.sees("Not sent yet. Leave this page open.");
+        await person.press("Send now");
+      });
+      const { batches } = await ask({ word: "listen" });
+      const [{ comments }, ...others] = batches as [{ comments: { text: string }[] }];
+      assert.deepEqual([comments.map(({ text }) => text), others], [["Too small"], []]);
+      await person.seesNoLonger("Send now");
+      await person.seesNoLonger("Not sent");
+    });
+
+    test("a mark is drawn also while the program does not answer", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const page = await (await newProfile(kind, cleanUp)).newPage();
+      const { url, signal } = await serveWithTool(cleanUp);
+      await page.goto(`${url}page`);
+      const person = await personAt(page);
+      await person.seesKey("Point");
+      signal("SIGSTOP");
+      cleanUp.defer(() => signal("SIGCONT"));
+      await pointAt(page, person, "#save");
+      const isDrawn = (): Promise<boolean> =>
+        person.look((root) =>
+          [...root.querySelectorAll(".marks .ink")].some((ink) => ink.checkVisibility()),
+        );
+      assert.equal(await valueAtLast(isDrawn, true), true);
+    });
+
     test("words are stored also when many pages of the dev server are open", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const profile = await newProfile(kind, cleanUp);
