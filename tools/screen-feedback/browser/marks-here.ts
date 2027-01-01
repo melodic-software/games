@@ -1,4 +1,5 @@
 import { newIdAlsoOnPlainHttp } from "../core/annotation.ts";
+import { passes } from "../core/comment-list.ts";
 import { originOf } from "../core/compose.ts";
 import type { FramesAround } from "../core/frames.ts";
 import type { Callout, Comment, Target } from "../core/generated/feedback-log.ts";
@@ -75,24 +76,25 @@ export function marksIn(
     writing,
     settings,
     hiddenComments,
+    filter,
     seen,
-  }: Pick<View, "comments" | "writing" | "settings" | "hiddenComments" | "seen">,
+  }: Pick<View, "comments" | "writing" | "settings" | "hiddenComments" | "filter" | "seen">,
 ): Mark[] {
-  const { marks: wanted } = settings.now;
   const written = writing?.item.motivation === "commenting" ? writing.item : undefined;
   const thread = writing && threadIdOf(writing.item);
   const known = [...comments.values()]
-    .filter(({ hasLeft, comment }) => comment.id !== written?.id && (!hasLeft || wanted === "all"))
+    .filter(({ comment }) => comment.id !== written?.id)
     .flatMap((one) => {
       const { comment, status, number } = one;
       const isFollowed = comment.id === thread;
+      const isListed = settings.now.marks && passes(filter, one, seen);
       return marksOf(comment, {
         status,
         number,
         isFollowed,
         hasNews: hasNewReply(one, seen),
         isBeingWritten: false,
-        isHidden: hiddenComments.includes(comment.id) || (wanted === "none" && !isFollowed),
+        isHidden: hiddenComments.includes(comment.id) || !(isListed || isFollowed),
       });
     });
   const number = written && comments.get(written.id)?.number;

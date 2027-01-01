@@ -29,7 +29,7 @@ import { emptyState, merge } from "./log.ts";
 import { type KnownComment, knownComments } from "./query.ts";
 import { withRewording } from "./rewording.ts";
 
-const everything: Wanted = { filter: "all", search: "", sorting: "number" };
+const everything: Wanted = { filter: "all", seen: {}, search: "", sorting: "number" };
 const nameOf = ({ id: wanted }: Comment): string => `Thing ${Number(wanted.slice(-12))}`;
 
 const known = (
@@ -122,11 +122,13 @@ const placesOf = (all: readonly Kind[], wanted: readonly Kind[]): number[] =>
 
 test("filter, sorting and groups lose no comment and show none twice", async () => {
   const kindsIn: Readonly<Record<FilterName, readonly Kind[]>> = {
+    question: ["question"],
+    new: ["question", "done", "declined"],
     open: openKinds,
     done: finishedKinds,
     all: kinds,
   };
-  const filter = fc.constantFrom<FilterName[]>("open", "done", "all");
+  const filter = fc.constantFrom<FilterName[]>("question", "new", "open", "done", "all");
   await fc.assert(
     fc.property(conversations, filter, sorting, ({ all, comments }, wanted, order) => {
       const shown = listed(comments, { filter: wanted, sorting: order });
@@ -136,11 +138,17 @@ test("filter, sorting and groups lose no comment and show none twice", async () 
   );
 });
 
+test("a seen reply is no longer new, and the opened comment stays in its list", () => {
+  const all = conversationsOf(["question", "done", "sent"]);
+  const seen = { [id(2)]: all[1]?.thread?.messages.at(-1)?.item.created ?? "" };
+  assert.deepEqual(listed(all, { filter: "new", seen }), [1]);
+  assert.deepEqual(listed(all, { filter: "new", seen, opened: id(2) }), [1, 2]);
+});
+
 test("a search for nothing that is there leaves none", async () => {
   await fc.assert(
     fc.property(conversations, sorting, ({ comments }, order) => {
-      const wanted = { filter: "all", search: "nowhere", sorting: order } as const;
-      assert.deepEqual(shownIn(groupsOf(comments, nameOf, wanted)), []);
+      assert.deepEqual(listed(comments, { search: "nowhere", sorting: order }), []);
     }),
     always,
   );

@@ -81,9 +81,7 @@ export function openPanel(
     fold.classList.toggle("has-news", hasNews);
   }
   function countReplies({ comments, seen }: View): void {
-    newReplies = [...comments.values()].filter(
-      (one) => !one.hasLeft && hasNewReply(one, seen),
-    ).length;
+    newReplies = [...comments.values()].filter((one) => hasNewReply(one, seen)).length;
     nameKeys(dock.isFolded());
   }
   const dock = openDock({

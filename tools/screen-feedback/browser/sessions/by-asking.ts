@@ -62,6 +62,7 @@ export function sessionByAsking(
       useTool: (tool) => void useTool(tool),
       tellAction: (action) => say({ type: "acted", action }),
       hide: (comments) => say({ type: "hide", comments }),
+      filter: (filter) => say({ type: "filter", filter }),
       tellSeen: (comment, time) => act({ type: "seen", comment, time }),
       passMark: (made) => say({ type: "mark", made }),
       passMoved: (moved) => act({ type: "moved", moved }),

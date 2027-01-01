@@ -1,4 +1,5 @@
 import type { Item } from "./annotation.ts";
+import { type FilterName, filterAtStart } from "./comment-list.ts";
 import type { FrameMark, FrameStyle, MovedMark, Places, Push, SessionState } from "./contracts.ts";
 import { contentOf, type Edit, marksOf } from "./edit.ts";
 import { type Happened, nothingRecent, withEvent } from "./recent.ts";
@@ -10,6 +11,7 @@ export function newTab() {
   const lastKept = new Map<string, Edit<Item>>();
   let tool: string | undefined;
   let hiddenComments: readonly string[] = [];
+  let filter = filterAtStart;
   let places: Places = {};
   let recent = nothingRecent;
   let isOutdated = false;
@@ -45,7 +47,7 @@ export function newTab() {
       signal: AbortSignal,
       shared: Omit<
         SessionState,
-        "writing" | "unsaved" | "tool" | "hiddenComments" | "isOutdated" | "recent"
+        "writing" | "unsaved" | "tool" | "hiddenComments" | "filter" | "isOutdated" | "recent"
       >,
     ): void {
       documents.add(hear);
@@ -54,6 +56,7 @@ export function newTab() {
         isOutdated,
         unsaved,
         hiddenComments,
+        filter,
         ...(writing && { writing }),
         ...(tool !== undefined && { tool }),
       };
@@ -87,6 +90,10 @@ export function newTab() {
     hide(next: readonly string[]): void {
       hiddenComments = next;
       tell({ type: "hidden", hiddenComments });
+    },
+    filter(next: FilterName): void {
+      filter = next;
+      tell({ type: "filter", filter });
     },
     passMark: (made: FrameMark): void => tell({ type: "mark", made }),
     passMoved: (moved: MovedMark): void => tell({ type: "moved", moved }),

@@ -202,6 +202,16 @@ suite("the places of the panel", () => {
       await page.mouse.up();
       const high = await windowNow(person);
       assert.deepEqual([high.isFolded, high.x, high.width], [false, 0, 390]);
+      const heights = await person.look((root) => {
+        const least = (keys: string): number =>
+          Math.min(
+            ...[...root.querySelectorAll<HTMLElement>(keys)]
+              .filter((key) => key.checkVisibility())
+              .map((key) => key.offsetHeight),
+          );
+        return { row: least(".tools button"), head: least("header button") };
+      });
+      assert.deepEqual(heights, { row: 44, head: 40 }, "the keys of a sheet are for fingers");
       assert.ok(near(high.y + high.height, 844) && high.height > 420, JSON.stringify(high));
       await pull(page, await gripOf(person), { x: grip.x, y: 780 });
       await page.mouse.up();
