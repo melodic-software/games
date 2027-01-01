@@ -60,7 +60,7 @@ const askedOf = (page: Page): Promise<string[]> =>
   page.evaluate(() => Reflect.get(globalThis, "world").asked);
 const shownBy = (person: Person): Promise<string[]> =>
   person.look((root) =>
-    [...root.querySelectorAll(".page-lists li > span")].map(({ textContent }) => textContent),
+    [...root.querySelectorAll(".page-lists li span")].map(({ textContent }) => textContent),
   );
 const keyAt = (person: Person, at: number): Promise<{ x: number; y: number }> =>
   person.look((root, index) => {
@@ -84,7 +84,7 @@ const answersOf = (person: Person) =>
     return all
       .filter(({ textContent }) => textContent !== "")
       .map((answer) => {
-        const own = answer.parentElement;
+        const own = answer.closest("li");
         const words = wordsOf(answer);
         return {
           isAbove: answer.classList.contains("above"),
@@ -93,6 +93,25 @@ const answersOf = (person: Person) =>
         };
       });
   });
+
+const rowsOf = (person: Person) =>
+  person.look((root) =>
+    [...root.querySelectorAll(".page-lists li")].map((entry) => {
+      const boxOf = (one: string): DOMRect => {
+        const range = document.createRange();
+        range.selectNodeContents(entry.querySelector(one) ?? document.body);
+        return range.getBoundingClientRect();
+      };
+      const [title, text, key] = [boxOf("span"), boxOf(".entry-text"), boxOf("button")];
+      const ends = entry.querySelector(".keys")?.getBoundingClientRect().right ?? 0;
+      const isLastLine = Math.abs(key.bottom - text.bottom) < 6;
+      return {
+        isBeside: title.right < key.left && (Math.abs(key.bottom - title.bottom) < 6 || isLastLine),
+        isAtEnd: Math.abs(ends - entry.getBoundingClientRect().right) < 1,
+        isApart: key.top >= text.bottom || text.right < key.left,
+      };
+    }),
+  );
 
 type Hold = (seat: Seat, whileDown: () => Promise<void>) => Promise<void>;
 const byMouse: Hold = async ({ page, person }, whileDown) => {
@@ -333,6 +352,73 @@ for (const kind of kinds) {
           });
         });
       }
+    });
+
+    test("the keys stand in the row of the title if they fit, else below the text", async (t) => {
+      await using cleanUp = new AsyncDisposableStack();
+      const seat = await openPage(cleanUp);
+      const { page, person } = seat;
+      const long = "Every word of this takes its own room, ".repeat(3);
+      const entries: readonly (Entry & { readonly isBeside: boolean })[] = [
+        { id: "short", title: "Dawn", isBeside: true },
+        { id: "described", title: "Noon", description: long, isBeside: true },
+        { id: "long", title: long, isBeside: false },
+        { id: "both", title: long, description: long, isBeside: false },
+      ];
+      for (const [where, size] of sizes) {
+        await t.test(where, async () => {
+          await page.setViewportSize(size);
+          await onList(seat, entries, async () => {
+            assert.deepEqual(
+              await rowsOf(person),
+              entries.map(({ isBeside }) => ({ isBeside, isAtEnd: true, isApart: true })),
+            );
+          });
+        });
+      }
+    });
+
+    test("the keys keep their place while one is held and when it is answered", async (t) => {
+      await using cleanUp = new AsyncDisposableStack();
+      const seat = await openPage(cleanUp);
+      const { page, person } = seat;
+      const longer = (one: Entry): Entry => ({
+        ...one,
+        title: `${one.title} ${"and on ".repeat(20)}`,
+      });
+      const entries = levels("One", "Two", "Three");
+      await t.test("held", () =>
+        onList(seat, entries, async () => {
+          const before = await keyAt(person, 1);
+          await page.mouse.move(before.x, before.y);
+          await page.mouse.down();
+          await change(page, entries.map(longer));
+          await page.waitForTimeout(100);
+          assert.deepEqual(await keyAt(person, 1), before);
+          await page.mouse.up();
+          await valueAtLast(
+            async () => (await rowsOf(person)).map(({ isBeside }) => isBeside),
+            [false, false, false],
+          );
+          assert.deepEqual(await askedOf(page), [pressed]);
+        }),
+      );
+      const many = Array.from({ length: 30 }, (_, at) => ({
+        id: `refused-${at + 1}`,
+        title: `Level ${at + 1}.`,
+      }));
+      await t.test("answered", () =>
+        onList(seat, many, async () => {
+          for (const at of [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
+            await person.press(`Load: Level ${at}.`);
+            await valueAtLast(async () => (await answersOf(person)).length, at);
+          }
+          const answers = await answersOf(person);
+          assert.ok(answers.some(({ isAbove }) => isAbove));
+          assert.ok(answers.some(({ isAbove }) => !isAbove));
+          assert.ok((await rowsOf(person)).every(({ isBeside, isApart }) => isBeside && isApart));
+        }),
+      );
     });
 
     test("an answer below its keys stands nearer to them than to the next entry", async (t) => {
