@@ -42,7 +42,7 @@ export function openEditor(
     () => {
       const isByKey = oneMore.matches(":focus-visible");
       drafts.waitFor("mark");
-      desk.session.useTool(tool ?? desk.firstTool);
+      desk.session.useTool(tool ?? desk.firstTool());
       if (isByKey) {
         oneMore.blur();
       } else {
@@ -253,6 +253,7 @@ export function openEditor(
       const { enter } = view.settings.now;
       node.dataset.enter = enter;
       say(sendNow.querySelector("kbd") ?? sendNow, word(`editor.sendWith.${enter}`));
+      oneMore.hidden = desk.firstTool() === undefined;
       undo.disabled = !drafts.canUndo();
       drop.disabled = !drafts.hasUnsent();
       drop.hidden = drop.disabled && draft.item.motivation === "replying";

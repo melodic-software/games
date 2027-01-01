@@ -2,6 +2,7 @@ import { followDrag, make, say, unitOf } from "@melodic-software/design-system";
 
 import type { WindowPlacement } from "../../core/generated/feedback-settings.ts";
 import { sharesAfterPull, type Way } from "../../core/zones.ts";
+import { isAway } from "../controls.ts";
 import { quietKey } from "../keys.ts";
 import { word } from "../strings.ts";
 
@@ -69,7 +70,7 @@ function openZone(
     keep,
     setShare,
     share: (): number => share,
-    isOpen: (): boolean => content !== undefined && !node.hidden && !isFolded,
+    isOpen: (): boolean => content !== undefined && !(node.hidden || isAway(node) || isFolded),
     count: (count: number): void => say(heading, word("zones.count", { title, count })),
     setFolded,
     fill(next: string | undefined): void {

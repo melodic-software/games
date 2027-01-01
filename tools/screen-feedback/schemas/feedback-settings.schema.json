@@ -24,60 +24,27 @@
       "description": "Page: like the page. Opposite: the other one, so the tool stands out.",
       "default": "page",
       "oneOf": [
-        {
-          "const": "page",
-          "title": "Page"
-        },
-        {
-          "const": "light",
-          "title": "Light"
-        },
-        {
-          "const": "dark",
-          "title": "Dark"
-        },
-        {
-          "const": "opposite",
-          "title": "Opposite"
-        }
+        { "const": "page", "title": "Page" },
+        { "const": "light", "title": "Light" },
+        { "const": "dark", "title": "Dark" },
+        { "const": "opposite", "title": "Opposite" }
       ]
     },
     "enter": {
       "title": "Enter",
       "description": "What Enter does with a comment. Ctrl+Enter always sends it.",
       "default": "add",
-      "oneOf": [
-        {
-          "const": "add",
-          "title": "Adds"
-        },
-        {
-          "const": "send",
-          "title": "Sends"
-        }
-      ]
+      "oneOf": [{ "const": "add", "title": "Adds" }, { "const": "send", "title": "Sends" }]
     },
     "shortcut": {
       "title": "Shortcut",
       "description": "Starts and ends pointing. For a page that needs these keys itself.",
       "default": "Alt+Shift+F",
       "oneOf": [
-        {
-          "const": "Alt+Shift+F",
-          "title": "Alt+Shift+F"
-        },
-        {
-          "const": "Alt+Shift+C",
-          "title": "Alt+Shift+C"
-        },
-        {
-          "const": "Alt+Shift+P",
-          "title": "Alt+Shift+P"
-        },
-        {
-          "const": "Alt+Shift+K",
-          "title": "Alt+Shift+K"
-        }
+        { "const": "Alt+Shift+F", "title": "Alt+Shift+F" },
+        { "const": "Alt+Shift+C", "title": "Alt+Shift+C" },
+        { "const": "Alt+Shift+P", "title": "Alt+Shift+P" },
+        { "const": "Alt+Shift+K", "title": "Alt+Shift+K" }
       ]
     },
     "screenshots": {
@@ -85,14 +52,8 @@
       "description": "Automatic: with each comment. On request: only the ones you take.",
       "default": "auto",
       "oneOf": [
-        {
-          "const": "auto",
-          "title": "Automatic"
-        },
-        {
-          "const": "on-request",
-          "title": "On request"
-        }
+        { "const": "auto", "title": "Automatic" },
+        { "const": "on-request", "title": "On request" }
       ]
     },
     "marks": {
@@ -105,16 +66,7 @@
       "title": "New version",
       "description": "Loading empties forms. Never while you write here.",
       "default": "ask",
-      "oneOf": [
-        {
-          "const": "ask",
-          "title": "Asks"
-        },
-        {
-          "const": "auto",
-          "title": "Loads"
-        }
-      ]
+      "oneOf": [{ "const": "ask", "title": "Asks" }, { "const": "auto", "title": "Loads" }]
     },
     "pause": {
       "title": "Pause motion",
@@ -171,18 +123,9 @@
       "description": "Of the main button. Opposite: across on the color wheel, marks too.",
       "default": "page",
       "oneOf": [
-        {
-          "const": "page",
-          "title": "Page"
-        },
-        {
-          "const": "opposite",
-          "title": "Opposite"
-        },
-        {
-          "const": "own",
-          "title": "Own"
-        }
+        { "const": "page", "title": "Page" },
+        { "const": "opposite", "title": "Opposite" },
+        { "const": "own", "title": "Own" }
       ]
     },
     "pageColor": {
@@ -223,40 +166,43 @@
       "x-group": "Look",
       "description": "Page: as round as the buttons of the page.",
       "default": "own",
-      "oneOf": [
-        {
-          "const": "own",
-          "title": "Own"
-        },
-        {
-          "const": "page",
-          "title": "Page"
-        }
-      ]
+      "oneOf": [{ "const": "own", "title": "Own" }, { "const": "page", "title": "Page" }]
     },
     "font": {
       "title": "Font",
       "x-group": "Look",
       "description": "Page: the font of the page.",
       "default": "own",
-      "oneOf": [
-        {
-          "const": "own",
-          "title": "Own"
-        },
-        {
-          "const": "page",
-          "title": "Page"
-        }
-      ]
+      "oneOf": [{ "const": "own", "title": "Own" }, { "const": "page", "title": "Page" }]
+    },
+    "controls": {
+      "title": "Controls",
+      "description": "Which tools and parts are there. The state of the agent, the settings, writing and sending are always there.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "point": { "title": "Point", "$ref": "#/$defs/toolState" },
+        "rectangle": { "title": "Rectangle", "$ref": "#/$defs/toolState" },
+        "ellipse": { "title": "Ellipse", "$ref": "#/$defs/toolState" },
+        "arrow": { "title": "Arrow", "$ref": "#/$defs/toolState" },
+        "pen": { "title": "Pen", "$ref": "#/$defs/toolState" },
+        "wholePage": { "title": "Whole page", "$ref": "#/$defs/toolState" },
+        "marks": { "title": "Marks", "$ref": "#/$defs/toolState" },
+        "screenshot": { "title": "Screenshot", "$ref": "#/$defs/toolState" },
+        "sendAll": { "title": "Send all", "$ref": "#/$defs/toolState" },
+        "place": { "title": "Place", "$ref": "#/$defs/toolState" },
+        "search": { "title": "Search", "$ref": "#/$defs/partState" },
+        "comments": { "title": "List of comments", "$ref": "#/$defs/partState" },
+        "files": { "title": "Files", "$ref": "#/$defs/partState" },
+        "details": { "title": "Details", "$ref": "#/$defs/partState" },
+        "callouts": { "title": "Callouts", "$ref": "#/$defs/partState" }
+      }
     },
     "windows": {
       "title": "Windows",
       "description": "Where each window of the tool stands. Sizes are in text sizes, so a window grows with its text.",
       "type": "object",
-      "propertyNames": {
-        "pattern": "^[a-z][a-z-]*$"
-      },
+      "propertyNames": { "pattern": "^[a-z][a-z-]*$" },
       "additionalProperties": {
         "title": "WindowPlacement",
         "type": "object",
@@ -266,88 +212,31 @@
             "title": "Place",
             "description": "Docked in a corner or at a side, beside the mark, in the panel, or loose.",
             "oneOf": [
-              {
-                "const": "bottom-right",
-                "title": "Bottom right"
-              },
-              {
-                "const": "bottom-left",
-                "title": "Bottom left"
-              },
-              {
-                "const": "top-right",
-                "title": "Top right"
-              },
-              {
-                "const": "top-left",
-                "title": "Top left"
-              },
-              {
-                "const": "left",
-                "title": "Left side"
-              },
-              {
-                "const": "right",
-                "title": "Right side"
-              },
-              {
-                "const": "bottom",
-                "title": "Bottom side"
-              },
-              {
-                "const": "panel",
-                "title": "In the panel"
-              },
-              {
-                "const": "mark",
-                "title": "At the mark"
-              },
-              {
-                "const": "loose",
-                "title": "Loose"
-              }
+              { "const": "bottom-right", "title": "Bottom right" },
+              { "const": "bottom-left", "title": "Bottom left" },
+              { "const": "top-right", "title": "Top right" },
+              { "const": "top-left", "title": "Top left" },
+              { "const": "left", "title": "Left side" },
+              { "const": "right", "title": "Right side" },
+              { "const": "bottom", "title": "Bottom side" },
+              { "const": "panel", "title": "In the panel" },
+              { "const": "mark", "title": "At the mark" },
+              { "const": "loose", "title": "Loose" }
             ]
           },
           "lastPlace": {
             "title": "Last place",
             "description": "Where a loose window docks again.",
             "oneOf": [
-              {
-                "const": "bottom-right",
-                "title": "Bottom right"
-              },
-              {
-                "const": "bottom-left",
-                "title": "Bottom left"
-              },
-              {
-                "const": "top-right",
-                "title": "Top right"
-              },
-              {
-                "const": "top-left",
-                "title": "Top left"
-              },
-              {
-                "const": "left",
-                "title": "Left side"
-              },
-              {
-                "const": "right",
-                "title": "Right side"
-              },
-              {
-                "const": "bottom",
-                "title": "Bottom side"
-              },
-              {
-                "const": "panel",
-                "title": "In the panel"
-              },
-              {
-                "const": "mark",
-                "title": "At the mark"
-              }
+              { "const": "bottom-right", "title": "Bottom right" },
+              { "const": "bottom-left", "title": "Bottom left" },
+              { "const": "top-right", "title": "Top right" },
+              { "const": "top-left", "title": "Top left" },
+              { "const": "left", "title": "Left side" },
+              { "const": "right", "title": "Right side" },
+              { "const": "bottom", "title": "Bottom side" },
+              { "const": "panel", "title": "In the panel" },
+              { "const": "mark", "title": "At the mark" }
             ]
           },
           "x": {
@@ -417,19 +306,24 @@
           "isFolded": {
             "title": "Folded",
             "description": "Only its title shows.",
-            "oneOf": [
-              {
-                "const": true,
-                "title": "Yes"
-              },
-              {
-                "const": false,
-                "title": "No"
-              }
-            ]
+            "oneOf": [{ "const": true, "title": "Yes" }, { "const": false, "title": "No" }]
           }
         }
       }
+    }
+  },
+  "$defs": {
+    "toolState": {
+      "description": "Off: it stays where it is, but cannot be used. Hidden: it is away.",
+      "oneOf": [
+        { "const": "shown", "title": "Shown" },
+        { "const": "off", "title": "Off" },
+        { "const": "hidden", "title": "Hidden" }
+      ]
+    },
+    "partState": {
+      "description": "Hidden: it is away.",
+      "oneOf": [{ "const": "shown", "title": "Shown" }, { "const": "hidden", "title": "Hidden" }]
     }
   }
 }

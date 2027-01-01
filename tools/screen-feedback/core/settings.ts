@@ -1,7 +1,9 @@
 import schema from "../schemas/feedback-settings.schema.json" with { type: "json" };
+import type { ControlValues } from "./controls.ts";
 import type { FeedbackSettings, WindowPlacement } from "./generated/feedback-settings.ts";
 
-export type Values = Readonly<Required<Omit<FeedbackSettings, "$schema" | "windows">>>;
+type OwnValues = Required<Omit<FeedbackSettings, "$schema" | "controls" | "windows">>;
+export type Values = Readonly<OwnValues & ControlValues>;
 export type SettingName = keyof Values;
 
 export const layers = ["repository", "user"] as const;
@@ -39,8 +41,15 @@ interface Amount extends About, Range {
   readonly multipleOf: number;
 }
 export type Rule = Choice | Amount;
-const { $schema: _forEditors, windows, ...settable } = schema.properties;
-const rules: Readonly<Record<SettingName, Rule>> = settable;
+const { $schema: _forEditors, controls, windows, ...settable } = schema.properties;
+const rulesOfControls = Object.fromEntries(
+  Object.entries(controls.properties).map(([control, { title, $ref }]): [string, Rule] => {
+    const states = $ref === "#/$defs/partState" ? schema.$defs.partState : schema.$defs.toolState;
+    const about = { title, "x-group": controls.title, default: "shown", ...states };
+    return [`controls.${control}`, about];
+  }),
+) as Readonly<Record<keyof ControlValues, Rule>>;
+const rules: Readonly<Record<SettingName, Rule>> = { ...settable, ...rulesOfControls };
 const placementRules: Readonly<Record<string, Allowed>> = windows.additionalProperties.properties;
 export const allRules = Object.entries(rules) as [SettingName, Rule][];
 
@@ -97,16 +106,21 @@ export function mistakeIn(name: string, value: unknown): string | undefined {
     ? undefined
     : `"${name}" cannot be ${JSON.stringify(value)}. It can be: ${allowedBy(rule)}.`;
 }
-const windowsOf = (given: Given | undefined): Given =>
-  hasFields(given?.windows) ? given.windows : {};
-function namedValues({ $schema: _forEditors, windows, ...others }: Given): [string, unknown][] {
-  return [
-    ...Object.entries(others),
-    ...Object.entries(windowsOf({ windows })).map(([window, placement]): [string, unknown] => [
-      `windows.${window}`,
-      placement,
-    ]),
-  ];
+type Group = "controls" | "windows";
+const fieldsOf = (given: Given | undefined, group: Group): Given => {
+  const fields = given?.[group];
+  return hasFields(fields) ? fields : {};
+};
+function namedIn(given: Given, group: Group): [string, unknown][] {
+  const fields = given[group];
+  if (fields !== undefined && !hasFields(fields)) {
+    return [[group, fields]];
+  }
+  return Object.entries(fields ?? {}).map(([name, value]) => [`${group}.${name}`, value]);
+}
+function namedValues(given: Given): [string, unknown][] {
+  const { $schema: _forEditors, controls: _controls, windows: _windows, ...others } = given;
+  return [...Object.entries(others), ...namedIn(given, "controls"), ...namedIn(given, "windows")];
 }
 export const mistakesIn = (given: GivenBy): string[] =>
   layers.flatMap((layer) =>
@@ -117,18 +131,18 @@ export const mistakesIn = (given: GivenBy): string[] =>
   );
 
 export function withValue(given: Given, name: string, value: unknown): Given {
-  const window = windowIn(name);
-  if (window === undefined) {
+  const [, group, key = ""] = /^(controls|windows)\.(.+)$/.exec(name) ?? [];
+  if (group !== "controls" && group !== "windows") {
     const { [name]: _before, ...others } = given;
     return value === undefined ? others : { ...others, [name]: value };
   }
-  const { [window]: before, ...others } = windowsOf(given);
-  const next = { ...(hasFields(before) && before), ...(hasFields(value) && value) };
-  return { ...given, windows: value === undefined ? others : { ...others, [window]: next } };
+  const { [key]: before, ...others } = fieldsOf(given, group);
+  const next = hasFields(value) ? { ...(hasFields(before) && before), ...value } : value;
+  return { ...given, [group]: value === undefined ? others : { ...others, [key]: next } };
 }
 
 function placementsIn(given: GivenBy): Settings["windows"] {
-  const ofLayers = layers.map((layer) => windowsOf(given[layer]));
+  const ofLayers = layers.map((layer) => fieldsOf(given[layer], "windows"));
   const names = new Set(ofLayers.flatMap(Object.keys));
   const placementOf = (window: string): WindowPlacement =>
     Object.fromEntries(
@@ -142,12 +156,14 @@ function placementsIn(given: GivenBy): Settings["windows"] {
   return Object.fromEntries([...names].map((name) => [name, placementOf(name)]));
 }
 
+const valuesIn = (given: Given = {}): ReadonlyMap<string, unknown> => new Map(namedValues(given));
 export function resolve(given: GivenBy): Settings {
+  const values = { repository: valuesIn(given.repository), user: valuesIn(given.user) };
   const lastOf = (name: SettingName, asked: readonly Layer[]): Layer | undefined =>
-    asked.findLast((layer) => fits(rules[name], given[layer]?.[name]));
+    asked.findLast((layer) => fits(rules[name], values[layer].get(name)));
   const all = allRules.map(([name, rule]) => {
     const saidBy = (layer: Layer | undefined): unknown =>
-      layer ? given[layer]?.[name] : rule.default;
+      layer ? values[layer].get(name) : rule.default;
     const from = lastOf(name, layers);
     const without = lastOf(name, ["repository"]);
     return { name, now: saidBy(from), from: from ?? "default", without: saidBy(without) };

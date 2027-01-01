@@ -8,6 +8,7 @@ import { answerTo as answerOf } from "#core/own-targets.ts";
 import { type Box, pathOf, sidesOf } from "#core/shapes.ts";
 import { pageAt } from "#core/url.ts";
 
+import { isHidden } from "../../controls.ts";
 import { quietKey } from "../../keys.ts";
 import type { Answering, AroundCallouts, CalloutSlice, CalloutsOnPage, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
@@ -61,10 +62,12 @@ const troubles: Readonly<Record<Exclude<PlaceState, "shown">, () => string>> = {
 };
 
 const calloutsOf = (
-  { state }: Pick<View, "state">,
+  { state, settings }: Pick<View, "settings" | "state">,
   frames: FramesAround | undefined,
-): readonly Callout[] =>
-  state.calloutsByPage.get(pageAt(frames?.at(-1)?.source ?? urlHere()))?.callouts ?? [];
+): readonly Callout[] => {
+  const page = pageAt(frames?.at(-1)?.source ?? urlHere());
+  return isHidden(settings.now, "callouts") ? [] : (state.calloutsByPage.get(page)?.callouts ?? []);
+};
 const isSeen = (element: Element): boolean => element.checkVisibility({ visibilityProperty: true });
 const sizeNow = () => ({ width: innerWidth, height: innerHeight });
 const boxesOf = (at: CalloutPlace): Box[] => {
@@ -661,6 +664,7 @@ function openCallouts(around: AroundCallouts) {
 }
 
 export const callouts: CalloutSlice = {
+  settings: ["controls.callouts"],
   openCallouts,
   marksOf: (view, frames) =>
     calloutsOf(view, frames).map(({ target: [target] }) => ({

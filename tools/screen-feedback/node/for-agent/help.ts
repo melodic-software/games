@@ -8,7 +8,7 @@ function linesOfSettings(slices: readonly Slice[]): string {
   const inUse = settingsInUse(slices);
   return allRules
     .filter(([name]) => inUse.includes(name))
-    .map(([name, rule]) => `      ${name.padEnd(12)} ${rule.default}  (${allowedBy(rule)})`)
+    .map(([name, rule]) => `      ${name.padEnd(20)} ${rule.default}  (${allowedBy(rule)})`)
     .join("\n");
 }
 

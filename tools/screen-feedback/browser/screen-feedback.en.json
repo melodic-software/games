@@ -208,6 +208,7 @@
   "status.declined": "Declined",
   "status.question": "Question",
   "status.withdrawn": "Withdrawn",
+  "controls.off": "Off. The settings turn it on.",
   "settings.open": "Settings",
   "settings.help": "Saved for you, on every page.",
   "settings.foldHelp": "Show or hide these settings",

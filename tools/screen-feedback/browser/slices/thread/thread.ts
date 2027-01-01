@@ -41,7 +41,7 @@ interface Section {
   readonly rows: readonly Row[];
 }
 
-export const thread: PanelSlice<"filter" | "pass" | "tellSeen"> = ({
+const threadList: PanelSlice<"filter" | "pass" | "tellSeen"> = ({
   screen,
   openThread,
   listed,
@@ -128,6 +128,10 @@ export const thread: PanelSlice<"filter" | "pass" | "tellSeen"> = ({
     },
   ];
 };
+
+export const thread: PanelSlice<"filter" | "pass" | "tellSeen"> = Object.assign(threadList, {
+  settings: ["controls.search"] as const,
+});
 
 const sectionsOf = (
   known: readonly KnownComment[],

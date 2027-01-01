@@ -153,7 +153,7 @@ export function openDesk({
     choosing = { chosen, before: view?.tool, isOn: view?.tool !== undefined };
     drafts.waitFor("area");
     if (view?.tool === undefined) {
-      session.useTool(firstTool);
+      session.useTool(firstTool());
     }
     return promise;
   }

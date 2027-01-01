@@ -118,9 +118,74 @@ type Font = Own2 | Page3;
 type Own2 = "own";
 type Page3 = "page";
 /**
+ * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ */
+type Point = Shown1 | Off6 | Hidden1;
+type Shown1 = "shown";
+type Off6 = "off";
+type Hidden1 = "hidden";
+/**
+ * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ */
+type Rectangle = Shown1 | Off6 | Hidden1;
+/**
+ * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ */
+type Ellipse = Shown1 | Off6 | Hidden1;
+/**
+ * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ */
+type Arrow = Shown1 | Off6 | Hidden1;
+/**
+ * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ */
+type Pen = Shown1 | Off6 | Hidden1;
+/**
+ * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ */
+type WholePage = Shown1 | Off6 | Hidden1;
+/**
+ * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ */
+type Marks1 = Shown1 | Off6 | Hidden1;
+/**
+ * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ */
+type Screenshot = Shown1 | Off6 | Hidden1;
+/**
+ * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ */
+type SendAll = Shown1 | Off6 | Hidden1;
+/**
+ * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ */
+type Place = Shown1 | Off6 | Hidden1;
+/**
+ * Hidden: it is away.
+ */
+type Search = Shown2 | Hidden2;
+type Shown2 = "shown";
+type Hidden2 = "hidden";
+/**
+ * Hidden: it is away.
+ */
+type ListOfComments = Shown2 | Hidden2;
+/**
+ * Hidden: it is away.
+ */
+type Files = Shown2 | Hidden2;
+/**
+ * Hidden: it is away.
+ */
+type Details = Shown2 | Hidden2;
+/**
+ * Hidden: it is away.
+ */
+type Callouts = Shown2 | Hidden2;
+/**
  * Docked in a corner or at a side, beside the mark, in the panel, or loose.
  */
-type Place =
+type Place1 =
   | BottomRight
   | BottomLeft
   | TopRight
@@ -230,7 +295,28 @@ export interface FeedbackSettings {
   shadow?: Shadow;
   corners?: Corners;
   font?: Font;
+  controls?: Controls;
   windows?: Windows;
+}
+/**
+ * Which tools and parts are there. The state of the agent, the settings, writing and sending are always there.
+ */
+interface Controls {
+  point?: Point;
+  rectangle?: Rectangle;
+  ellipse?: Ellipse;
+  arrow?: Arrow;
+  pen?: Pen;
+  wholePage?: WholePage;
+  marks?: Marks1;
+  screenshot?: Screenshot;
+  sendAll?: SendAll;
+  place?: Place;
+  search?: Search;
+  comments?: ListOfComments;
+  files?: Files;
+  details?: Details;
+  callouts?: Callouts;
 }
 /**
  * Where each window of the tool stands. Sizes are in text sizes, so a window grows with its text.
@@ -239,7 +325,7 @@ interface Windows {
   [k: string]: WindowPlacement;
 }
 export interface WindowPlacement {
-  place?: Place;
+  place?: Place1;
   lastPlace?: LastPlace;
   x?: Left;
   y?: Top;

@@ -1,6 +1,7 @@
 import { icon, openMenu } from "@melodic-software/design-system";
 
 import type { Place } from "../../core/docking.ts";
+import { asControl } from "../controls.ts";
 import { quietKey } from "../keys.ts";
 import { word } from "../strings.ts";
 import type { Dock } from "./dock.ts";
@@ -24,20 +25,19 @@ interface Placed extends Pick<Dock, "at" | "goTo"> {
 }
 export function placeKey({ at, goTo, offers }: Placed) {
   let shown: Place | undefined;
-  const key = quietKey(
-    { words: "", icon: "move", name: word("dock.place"), class: "place-key" },
-    () => {
-      openMenu(
-        key,
-        word("dock.place"),
-        offers().map((place) => ({
-          words: word(`dock.${place}`),
-          ...(place === at() && { note: word("dock.isHere") }),
-          choose: () => goTo(place),
-        })),
-      );
-    },
-  );
+  const face = { words: "", icon: "move", name: word("dock.place"), class: "place-key" } as const;
+  const press = (): void => {
+    openMenu(
+      key,
+      word("dock.place"),
+      offers().map((place) => ({
+        words: word(`dock.${place}`),
+        ...(place === at() && { note: word("dock.isHere") }),
+        choose: () => goTo(place),
+      })),
+    );
+  };
+  const key = asControl("place", quietKey(face, press));
   key.ariaHasPopup = "menu";
   return {
     key,

@@ -94,7 +94,7 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   focusPanel(): void;
   letFocusGo(): void;
   openWindow(name?: string): void;
-  readonly firstTool: Tool["name"];
+  firstTool(): Tool["name"] | undefined;
   explain(error: unknown): string;
   readonly hasReplies: boolean;
   readonly settingsInUse: readonly SettingName[];
@@ -157,6 +157,7 @@ export interface AroundCallouts extends Pick<Desk, "screen"> {
   readonly moved: () => void;
 }
 export interface CalloutSlice {
+  readonly settings?: readonly SettingName[];
   marksOf(view: View, frames: FramesAround | undefined): readonly MarkOnPage[];
   openCallouts(around: AroundCallouts): ShownCallouts;
 }

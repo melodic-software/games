@@ -9,6 +9,7 @@ import {
 } from "#core/comment-list.ts";
 import type { KnownComment } from "#core/query.ts";
 
+import { asControl, isUsable } from "../../controls.ts";
 import { quietKey } from "../../keys.ts";
 import type { View } from "../../slice.ts";
 import { word } from "../../strings.ts";
@@ -44,14 +45,17 @@ export function openFind({ changed, filter, markAllSeen }: Around) {
     { words: word("find.seeAll"), help: word("find.seeAllHelp") },
     markAllSeen,
   );
-  const search = make("input", {
-    type: "search",
-    class: "search",
-    placeholder: word("find.search"),
-    "aria-label": word("find.searchName"),
-    title: word("find.searchHelp"),
-    oninput: changed,
-  });
+  const search = asControl(
+    "search",
+    make("input", {
+      type: "search",
+      class: "search",
+      placeholder: word("find.search"),
+      "aria-label": word("find.searchName"),
+      title: word("find.searchHelp"),
+      oninput: changed,
+    }),
+  );
   const sort = quietKey({ words: "", icon: sortPicture, name: word("find.sort") }, () => {
     openMenu(
       sort,
@@ -70,11 +74,11 @@ export function openFind({ changed, filter, markAllSeen }: Around) {
   return {
     filters: make("div", { class: "filters" }, which.node, seeAll),
     keys: make("div", { class: "find" }, search, sort),
-    wanted: ({ filter, seen }: View, opened: string | undefined): Wanted => ({
+    wanted: ({ filter, seen, settings }: View, opened: string | undefined): Wanted => ({
       filter,
       seen,
       opened,
-      search: search.value,
+      search: isUsable(settings.now, "search") ? search.value : "",
       sorting,
     }),
     show({ filter, seen }: View, known: readonly KnownComment[]): void {

@@ -1,4 +1,5 @@
 import { letterOf, type NewCallout } from "#core/callout.ts";
+import { stateOfControl } from "#core/controls.ts";
 import type { Selectors } from "#core/selectors.ts";
 import { withoutSecrets } from "#core/url.ts";
 import type { Described } from "#core/wire.ts";
@@ -33,6 +34,8 @@ const notes = {
     "The page is not open now, so nobody has looked for the places. The person sees the callouts when it is opened.",
   cannotLook:
     "The page is open in a browser that this tool did not start, so nobody has looked for the places. The person sees the callouts now.",
+  hidden:
+    'The callouts are hidden by the setting "controls.callouts", so the person sees none of them.',
   notFound:
     "Nothing on the page fits, or several things do. Name one thing with selector, quote or both, and give the whole list again.",
 } as const;
@@ -113,12 +116,18 @@ async function show(
   }));
   const notFound = canLookIn ? told.filter((_, index) => found[index] === null) : [];
   const { tell } = await session.now();
+  const isHidden = stateOfControl(session.settings.now().now, "callouts") === "hidden";
+  const said = [
+    ...(notFound.length > 0 ? [notes.notFound] : []),
+    ...(canLookIn ? [] : [isOpen ? notes.cannotLook : notes.notLookedFor]),
+    ...(isHidden ? [notes.hidden] : []),
+  ];
   return done(
     {
       page: withoutSecrets(url),
       callouts: told,
-      ...(notFound.length > 0 && { notFound, note: notes.notFound }),
-      ...(!canLookIn && { note: isOpen ? notes.cannotLook : notes.notLookedFor }),
+      ...(notFound.length > 0 && { notFound }),
+      ...(said.length > 0 && { note: said.join(" ") }),
       ...session.toolNow(),
     },
     ...nextOf(tell),

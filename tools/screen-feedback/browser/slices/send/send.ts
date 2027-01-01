@@ -7,6 +7,7 @@ import { Refused } from "#core/refused.ts";
 import { hasLostItsComment, whyNotSent } from "#core/sendable.ts";
 import { textOf, withText } from "#core/text.ts";
 
+import { asControl } from "../../controls.ts";
 import { cap } from "../../keys.ts";
 import type { PanelSlice, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
@@ -16,7 +17,7 @@ type Item = Comment | Reply;
 
 const styles = new URL("./send.css", import.meta.url).href;
 
-export const send: PanelSlice = ({ screen, drafts, explain, focusPanel }) => {
+const sendAllKey: PanelSlice = ({ screen, drafts, explain, focusPanel }) => {
   screen.wear(styles);
   let waiting: readonly { readonly item: Item; readonly reason: ReturnType<typeof whyNotSent> }[] =
     [];
@@ -24,13 +25,16 @@ export const send: PanelSlice = ({ screen, drafts, explain, focusPanel }) => {
   let lost: Item | undefined;
   const count = countBadge();
   const told = make("p", { class: "told", role: "status" });
-  const key = cap(
-    { words: word("send.all"), help: word("send.allHelp") },
-    () => void sendAll(),
-    "small",
-    "go",
+  const key = asControl(
+    "sendAll",
+    cap(
+      { words: word("send.all"), help: word("send.allHelp") },
+      () => void sendAll(),
+      "small",
+      "go",
+    ),
   );
-  const roomForCount = make("span", { class: "room-for-count" }, count.node);
+  const roomForCount = asControl("sendAll", make("span", { class: "room-for-count" }, count.node));
   const row = make("div", { class: "send" }, told, roomForCount, key);
   const about = make("p", { class: "told", id: "lost-about" });
   const failed = make("p", { class: "told", role: "status" });
@@ -128,3 +132,7 @@ export const send: PanelSlice = ({ screen, drafts, explain, focusPanel }) => {
     },
   ];
 };
+
+export const send: PanelSlice = Object.assign(sendAllKey, {
+  settings: ["controls.sendAll"] as const,
+});

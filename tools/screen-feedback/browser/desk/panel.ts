@@ -3,6 +3,7 @@ import { make, unitOf } from "@melodic-software/design-system";
 import { corners, type Place, sides } from "../../core/docking.ts";
 import { hasNewReply } from "../../core/new-reply.ts";
 import { type Way, wayOfZones } from "../../core/zones.ts";
+import { openControls } from "../controls.ts";
 import { openDock } from "../dock/dock.ts";
 import { placeKey } from "../dock/place-key.ts";
 import { quietKey } from "../keys.ts";
@@ -102,6 +103,7 @@ export function openPanel(
   let way: Way | undefined;
   const home: Home = { root, zoneOf: zones.zoneOf, at: dock.at, box: () => boxOf(node) };
   const lists = openLists(openAtFirst, { home, keepPlacement });
+  const controls = openControls(root);
   foldable.prepend(lists.node, zones.node);
   function arrange(): void {
     const room = { width: node.offsetWidth, height: node.offsetHeight };
@@ -158,6 +160,7 @@ export function openPanel(
       for (const part of parts) {
         part.show(view);
       }
+      controls.show(view.settings.now);
       count();
       countReplies(view);
       lists.show(view);

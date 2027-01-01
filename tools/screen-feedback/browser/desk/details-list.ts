@@ -11,6 +11,7 @@ import {
 } from "../../core/details.ts";
 import type { Action } from "../../core/recent.ts";
 import schema from "../../schemas/feedback-settings.schema.json" with { type: "json" };
+import { asControl } from "../controls.ts";
 import { quietKey } from "../keys.ts";
 import { nameOfPage, nameOfThing } from "../name-of-mark.ts";
 import type { Drafts } from "../slice.ts";
@@ -26,12 +27,13 @@ export function detailsList(drafts: Drafts, send: () => Promise<void>) {
   const changes = new Map<DetailName, HTMLElement>();
   let isOpen = false;
   let shown = "";
-  const node = make("div", { class: "details" });
+  const node = asControl("details", make("div", { class: "details" }));
   const about = { words: word("details.title"), name: word("details.name") };
-  const key = quietKey({ ...about, icon: "down", class: "fold" }, () => {
+  const fold = quietKey({ ...about, icon: "down", class: "fold" }, () => {
     isOpen = !isOpen;
     show();
   });
+  const key = asControl("details", fold);
   function sendByKey(event: KeyboardEvent): void {
     if (isEnterToSend(event) && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();

@@ -19,6 +19,7 @@ import {
   type ToolInPage,
 } from "../core/wire.ts";
 import type { AdapterHere } from "./adapters/hear-adapter.ts";
+import { isUsable } from "./controls.ts";
 import { openDesk } from "./desk/desk.ts";
 import { bytesOf, openHost } from "./desk/host.ts";
 import { keepFocus } from "./desk/keep-focus.ts";
@@ -126,7 +127,9 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   const { adapter, marksFrames, details } = ways;
   const tools = toolsIn(ways.slices);
   const calloutSlice = calloutSliceIn(ways.slices);
-  const firstTool = tools[0].name;
+  const firstTool = (): string | undefined =>
+    tools.find(({ name, hasKeyElsewhere }) => !hasKeyElsewhere && isUsable(settingsNow(), name))
+      ?.name;
   const host = openHost(look, signal, removed);
   let own: OwnThings = noOwnThings;
   const nodeOfCallout: CalloutsOnPage["nodeOf"] = (id) => callouts?.nodeOf(id);
@@ -282,7 +285,9 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     const { tool: active, ...others } = sessionState;
     const comments = knownComments({ state, ...others });
     const shown = { ...others, state, comments, places, connection };
-    view = { ...shown, ...(active !== undefined && connection !== "lost" && { tool: active }) };
+    const isInHand =
+      active !== undefined && connection !== "lost" && isUsable(shown.settings.now, active);
+    view = { ...shown, ...(isInHand && { tool: active }) };
     const isWritingHere = desk?.drafts.now() !== undefined;
     const isPaused = view.settings.now.pause && isBusy(view, isWritingHere);
     adapter.pause(isPaused);
@@ -291,6 +296,9 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     pointing.show(view);
     marks.node.classList.toggle("marking", view.tool !== undefined);
     desk?.show(view);
+    if (desk && active !== undefined && !isUsable(view.settings.now, active)) {
+      session.useTool(firstTool());
+    }
     if (isFirst) {
       ways.shown?.();
       desk?.resume(view, left);
