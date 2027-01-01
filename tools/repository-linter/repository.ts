@@ -61,7 +61,7 @@ export type HeldFiles = CodeFiles & Pick<Repository, "selection" | "settings">;
 export const readText = (root: string, path: string): string =>
   readFileSync(join(root, path), "utf8");
 
-export class BrokenJson extends Error {
+export class InvalidJson extends Error {
   readonly path: string;
 
   constructor(path: string, cause: unknown) {
@@ -69,7 +69,7 @@ export class BrokenJson extends Error {
     this.path = path;
   }
 
-  refuseIn(report: Report): void {
+  reportTo(report: Report): void {
     report.refuse(this.path, `is not valid JSON: ${this.message}`, "Correct the file");
   }
 }
@@ -78,7 +78,7 @@ export function parseJson(path: string, text: string) {
   try {
     return JSON.parse(text);
   } catch (error) {
-    throw new BrokenJson(path, error);
+    throw new InvalidJson(path, error);
   }
 }
 export const readJson = (root: string, path: string) => parseJson(path, readText(root, path));

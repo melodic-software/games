@@ -180,7 +180,7 @@ test("the commit hook says that it left out what is not staged, and calls none o
   assert.match(output, /^ {2}Whether anything is unused, and what earlier commits hold\./m);
 });
 
-test("a file that is staged in another version than the one on disk is named", () => {
+test("a staged file with unstaged changes is named", () => {
   const { root, stage, look } = plantCommit();
   const paths = ["libraries/counting/core/sum.ts", "libraries/counting/core/rest.ts"];
   for (const path of paths) {
@@ -192,7 +192,7 @@ test("a file that is staged in another version than the one on disk is named", (
   const { output } = look();
   assert.match(
     output,
-    /What is staged\. The file on disk is another version\..*\n.*rest\.ts, .*sum\.ts$/m,
+    /The staged version\. The working tree has another one\..*\n.*rest\.ts, .*sum\.ts$/m,
   );
 });
 
@@ -212,13 +212,13 @@ for (const beside of ["alone", "with the settings"]) {
   });
 }
 
-test("a file that changed on disk only is named when every file is looked at", () => {
+test("unstaged changes are named when every file is looked at", () => {
   const { root, stage, look } = plantCommit();
   merge(root, settingsFile, { rules: { naming: { forbiddenWords: ["storm"] } } });
   stage(settingsFile);
   put(root, `${kites}/browser/second.ts`, "export const second = 2;\n");
   const { output } = look();
-  assert.match(output, /The file on disk is another version\..*\n.*kites\/browser\/second\.ts$/m);
+  assert.match(output, /The working tree has another one\..*\n.*kites\/browser\/second\.ts$/m);
 });
 
 test("changed settings are held against every file", () => {
@@ -231,22 +231,22 @@ test("changed settings are held against every file", () => {
   assert.equal(status, 1);
 });
 
-const settingsOnDisk = /^ {2}What the staged settings say\..*\n {4}repository-linter\.json$/m;
+const unstagedSettings = /^ {2}The staged settings\..*\n {4}repository-linter\.json$/m;
 
-test("settings that are not staged are named, because they decided every rule", () => {
+test("unstaged changes to the settings are named, because they decided every rule", () => {
   const { root, stage, look } = plantCommit();
   merge(root, settingsFile, { rules: { naming: { forbiddenWords: ["storm"] } } });
   put(root, fault, "export {};\n");
   stage(fault);
   const { status, output } = look();
-  assert.match(output, settingsOnDisk);
+  assert.match(output, unstagedSettings);
   assert.equal(status, 0);
 });
 
-test("settings that Git does not hold are named", () => {
+test("settings that are not in the index are named", () => {
   const { root, look } = plantCommit();
   askGit(root, "rm", "--cached", "--quiet", "--", settingsFile);
-  assert.match(look().output, settingsOnDisk);
+  assert.match(look().output, unstagedSettings);
 });
 
 test("a record whose picture is not staged is refused", () => {
@@ -266,12 +266,12 @@ test("an untouched module.json that lacks a field is named", () => {
   stage(`${kites}/browser/second.ts`);
   const { status, output } = look();
   assert.match(output, /waving\/module\.json.*\n? *.*"pieces"/);
-  assert.match(output, /^ {2}What Git holds\..*\n {4}libraries\/waving\/module\.json$/m);
+  assert.match(output, /^ {2}The version in the index\..*\n {4}libraries\/waving\/module\.json$/m);
   assert.doesNotMatch(output, /TypeError/);
   assert.equal(status, 1);
 });
 
-test("an untouched file that differs or is missing on disk is named", () => {
+test("an untouched file with unstaged changes is named", () => {
   const { root, stage, look } = plantCommit();
   put(root, "package-lock.json", { packages: {} });
   commit(root);
@@ -279,7 +279,7 @@ test("an untouched file that differs or is missing on disk is named", () => {
   rmSync(join(root, `${kites}/browser/first.ts`));
   put(root, `${kites}/browser/second.ts`, "export const second = 2;\n");
   stage(`${kites}/browser/second.ts`);
-  const named = /^ {2}What Git holds\..*\n {4}(.+)$/m.exec(look().output)?.[1];
+  const named = /^ {2}The version in the index\..*\n {4}(.+)$/m.exec(look().output)?.[1];
   assert.deepEqual(named?.split(", ").sort(), [`${kites}/browser/first.ts`, "package-lock.json"]);
 });
 
@@ -302,7 +302,7 @@ const readBy = {
 };
 for (const [staged, others] of Object.entries(readBy)) {
   for (const path of others) {
-    test(`an untouched ${path} that is broken is named in a commit of ${staged}`, () => {
+    test(`an untouched ${path} with a syntax error is named in a commit of ${staged}`, () => {
       const { root, stage, look } = plantCommit();
       put(root, path, "{");
       commit(root);

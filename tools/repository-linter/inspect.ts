@@ -1,6 +1,6 @@
 import type { Report } from "./report.ts";
 import {
-  BrokenJson,
+  InvalidJson,
   listFiles,
   type Opening,
   openRepository,
@@ -62,10 +62,10 @@ export async function inspect(
   try {
     return await applyRules(root, report, opening);
   } catch (error) {
-    if (!(error instanceof BrokenJson)) {
+    if (!(error instanceof InvalidJson)) {
       throw error;
     }
-    error.refuseIn(report);
+    error.reportTo(report);
     return undefined;
   }
 }

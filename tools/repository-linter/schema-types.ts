@@ -92,7 +92,7 @@ export function selectedTypes(
   return new Map([...wanted].filter(isSelected));
 }
 
-function nameBrokenSchema({ files, root }: Repository): void {
+function requireValidSchemas({ files, root }: Repository): void {
   for (const schema of files.filter(isSchema)) {
     readJson(root, schema);
   }
@@ -129,7 +129,7 @@ export async function contractTypes(
   try {
     return new Map(await Promise.all(types));
   } catch (error) {
-    nameBrokenSchema(repository);
+    requireValidSchemas(repository);
     throw error;
   }
 }

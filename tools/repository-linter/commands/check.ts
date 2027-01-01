@@ -141,7 +141,7 @@ function nameSettingsNotStaged(differOnDisk: readonly string[]): void {
   if (differOnDisk.includes(settingsFile) || !isInIndex(root, settingsFile)) {
     report.cannotCheck(
       settingsFile,
-      "What the staged settings say. The file on disk is another version, and it was used. Stage it, or put the staged version back",
+      "The staged settings. The working tree has another version, and it was used. Stage it, or restore the staged version",
     );
   }
 }
@@ -156,8 +156,8 @@ function selectStaged(): Selection {
     report.cannotCheck(
       path,
       selection.includes(path)
-        ? "What is staged. The file on disk is another version. Stage it again, or put the staged version back"
-        : "What Git holds. The file differs or is missing on disk, and the rules used what is on disk",
+        ? "The staged version. The working tree has another one. Stage it, or restore the staged version"
+        : "The version in the index. The file has unstaged changes, and the rules used the working tree",
     );
   }
   return selection;

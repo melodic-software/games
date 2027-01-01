@@ -5,10 +5,10 @@ import { Ajv2020, type ErrorObject } from "ajv/dist/2020.js";
 
 import type { Report } from "../report.ts";
 import {
-  BrokenJson,
   folderOfTheLinter,
   type HeldFiles,
   house,
+  InvalidJson,
   matches,
   readJson,
   readText,
@@ -39,10 +39,10 @@ function parses(root: string, report: Report, path: string): boolean {
     readJson(root, path);
     return true;
   } catch (error) {
-    if (!(error instanceof BrokenJson)) {
+    if (!(error instanceof InvalidJson)) {
       throw error;
     }
-    error.refuseIn(report);
+    error.reportTo(report);
     return false;
   }
 }
