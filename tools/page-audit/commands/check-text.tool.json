@@ -51,7 +51,7 @@
   },
   "settings": {
     "browser": {
-      "description": "local-chromium runs on this computer. windows-chrome, windows-edge and windows-firefox are those of Windows, started from WSL. linux-webkit has the engine of Safari, but is not Safari. A page without letters of its own takes those of the computer, so check it where people will read it.",
+      "description": "local-chromium runs on this computer. windows-chrome and windows-firefox are those of Windows, started from WSL. windows-edge opens only on a Windows machine of GitHub. linux-webkit has the engine of Safari, but is not Safari. A page without letters of its own takes those of the computer, so check it where people will read it.",
       "adapters": "@melodic-software/browser-launcher/browsers",
       "default": "local-chromium"
     }

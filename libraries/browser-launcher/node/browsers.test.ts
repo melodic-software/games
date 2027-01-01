@@ -18,7 +18,7 @@ interface Answer {
   readonly asked: string;
 }
 
-function askOn(programs: Readonly<Record<string, string>>): Answer {
+function askOn(programs: Readonly<Record<string, string>>, question = ask, runner = {}): Answer {
   using cleanUp = new DisposableStack();
   const folder = mkdtempSync(join(tmpdir(), "computer-"));
   cleanUp.defer(() => rmSync(folder, { recursive: true, force: true }));
@@ -27,10 +27,14 @@ function askOn(programs: Readonly<Record<string, string>>): Answer {
     const script = `#!/bin/sh\n${does.replace("ASKED", asked)}\n`;
     writeFileSync(join(folder, name), script, { mode: 0o755 });
   }
-  const { stdout, stderr } = spawnSync(process.execPath, ["--input-type=module", "--eval", ask], {
-    env: { ...process.env, PATH: [folder, "/usr/bin", "/bin"].join(delimiter) },
-    encoding: "utf8",
-  });
+  const { stdout, stderr } = spawnSync(
+    process.execPath,
+    ["--input-type=module", "--eval", question],
+    {
+      env: { ...process.env, ...runner, PATH: [folder, "/usr/bin", "/bin"].join(delimiter) },
+      encoding: "utf8",
+    },
+  );
   assert.ok(stdout, stderr);
   return { ...JSON.parse(stdout), asked: existsSync(asked) ? readFileSync(asked, "utf8") : "" };
 }
@@ -82,3 +86,30 @@ test("a real PowerShell understands the question", {
   });
   assert.equal(reason, notInstalled);
 });
+
+const openEdge = `const { browserNamed } = await import(${JSON.stringify(import.meta.resolve("./browsers.ts"))});
+await using cleanUp = new AsyncDisposableStack();
+const reason = await (await browserNamed("windows-edge")).open(cleanUp).then(
+  () => "It opened.",
+  ({ exitCode, message }) => exitCode + " " + message,
+);
+console.log(JSON.stringify({ name: "windows-edge", reason }));`;
+
+for (const [place, runner] of [
+  ["on this computer", undefined],
+  ["on a runner of our own", "self-hosted"],
+  ["on a Linux that says it is a machine of GitHub", "github-hosted"],
+] as const) {
+  test(`Edge signed a new profile in with the account of Windows, ${place}.`, {
+    skip: process.platform === "win32" && "This is not WSL",
+  }, () => {
+    const note = 'echo "$@" >> "ASKED"';
+    const { reason, asked } = askOn(
+      { "cmd.exe": note, "pwsh.exe": note, wslpath: note },
+      openEdge,
+      { RUNNER_ENVIRONMENT: runner },
+    );
+    assert.match(reason ?? "", /^3 Edge opens only on a Windows machine of GitHub/);
+    assert.equal(asked, "");
+  });
+}
