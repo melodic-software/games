@@ -18,7 +18,7 @@ async function openWithOneDraft(cleanUp: AsyncDisposableStack) {
   const person = await personAt(page);
   await comment(page, person, "#save");
   await person.press("Send all");
-  await person.seesNoLonger("Draft");
+  await person.seesAllSent();
   const list = join(loop.folder, "a list.txt");
   writeFileSync(list, "one, two");
   await person.press("Whole page");

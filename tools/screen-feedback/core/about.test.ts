@@ -60,7 +60,10 @@ const rectangle = {
 type Covered = NonNullable<Target["sf:covers"]>[number];
 test("a mark says which things and which callouts lie under it", () => {
   const claims = new Map([[id(7), "Too small."]]);
-  const bay = (value: string): Covered => ({ selector: [{ type: "CssSelector", value }] });
+  const refinedBy = { type: "SvgSelector", value: svgOf(rectangle) } as const;
+  const bay = (value: string): Covered => ({
+    selector: [{ type: "CssSelector", value, refinedBy }],
+  });
   const drawnOver = (...covers: [Covered, ...Covered[]]): string =>
     aboutOf(
       newComment({

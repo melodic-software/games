@@ -145,7 +145,7 @@ test("a mark on a video stops it, and belongs to its time", inBrowser, async () 
   await person.shows(["1"]);
   await person.press("Send all");
   await person.sees("Sent");
-  await person.seesNoLonger("Draft");
+  await person.seesAllSent();
   const { comments } = await ask({ word: "comments" });
   assert.equal(comments[0].about, `a point in #video at ${Number(time.toFixed(2))} s`);
 });

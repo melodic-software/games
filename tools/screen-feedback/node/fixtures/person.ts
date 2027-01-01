@@ -39,6 +39,7 @@ export interface Person {
   isOff(name: string): Promise<void>;
   sees(words: string): Promise<void>;
   seesNoLonger(words: string): Promise<void>;
+  seesAllSent(): Promise<void>;
   look<Result, Given = undefined>(
     find: (root: ShadowRoot, given: Given) => Result,
     given?: Given,
@@ -305,6 +306,12 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
     sees: (words) => settles(words, (tool, wanted) => tool.words().includes(wanted), words),
     seesNoLonger: (words) =>
       settles(`No ${words}`, (tool, unwanted) => !tool.words().includes(unwanted), words),
+    seesAllSent: () =>
+      settles(
+        "Nothing waits to be sent",
+        (tool, signs) => signs.every((one) => !tool.words().includes(one)),
+        ["Draft", "Sending"],
+      ),
     async press(name) {
       const { x, y } = await placeToPress(name);
       await page.mouse.click(x, y);

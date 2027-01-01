@@ -236,7 +236,7 @@ suite("callouts", { concurrency: 4 }, () => {
       const [left, right] = [card.x - 6, card.x + card.width + 6];
       await drag("Point", left, right, card.y + card.height - 2);
       await drag("Arrow", left, right, card.y + card.height - 2);
-      await person.seesNoLonger("Draft");
+      await person.seesAllSent();
       const { comments } = await ask({ word: "comments" });
       const [over, across] = comments.map((one: { about: string }) => one.about);
       assert.match(over, /^a rectangle in .* over your callout "Too large\nChange it"$/s);

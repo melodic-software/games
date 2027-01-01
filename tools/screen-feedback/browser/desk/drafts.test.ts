@@ -610,26 +610,32 @@ const isBeforeItsTime = async (context: TestContext, done: Promise<unknown>, lim
   return { isDoneAtOnce, isDone };
 };
 
-test("a comment that is sent leaves out its screenshot when that does not come soon", async (context) => {
-  context.mock.timers.enable({ apis: ["setTimeout"] });
-  const { stored, sent, session, kept } = storeOf();
-  const { pictures } = waitingPictures();
-  const drafts = draftsOver(session, kept, pictures);
-  drafts.mark(markAt(2));
-  drafts.write("Wider");
-  await settled();
-  const { item } = drafts.now() ?? {};
-  const sending = drafts.send();
-  assert.equal(drafts.isBeingSent(item?.id ?? ""), true);
-  const seen = await isBeforeItsTime(context, sending, 3000);
-  assert.deepEqual(seen, { isDoneAtOnce: false, isDone: true });
-  assert.equal(drafts.isBeingSent(item?.id ?? ""), false);
-  assert.deepEqual(
-    sent.map((one) => one && [textOf(one), snapshotsOf(one)[0]?.["sf:noScreenshot"]]),
-    [["Wider", "late-capturing"]],
-  );
-  assert.equal(stored.size, 1);
-});
+for (const what of ["taken", "stored"] as const) {
+  test(`a comment that is sent leaves out a screenshot that is not ${what} soon`, async (context) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const { stored, sent, session, kept } = storeOf();
+    const { pictures, arrivals } = waitingPictures();
+    const keepFile = (): Promise<void> => new Promise(() => undefined);
+    const drafts = draftsOver({ ...session, keepFile }, kept, pictures);
+    drafts.mark(markAt(2));
+    drafts.write("Wider");
+    if (what === "stored") {
+      arrivals[0]?.resolve(new Blob(["a"]));
+    }
+    await settled();
+    const { item } = drafts.now() ?? {};
+    const sending = drafts.send();
+    assert.equal(drafts.isBeingSent(item?.id ?? ""), true);
+    const seen = await isBeforeItsTime(context, sending, 4000);
+    assert.deepEqual(seen, { isDoneAtOnce: false, isDone: true });
+    assert.equal(drafts.isBeingSent(item?.id ?? ""), false);
+    assert.deepEqual(
+      sent.map((one) => one && [textOf(one), snapshotsOf(one)[0]?.["sf:noScreenshot"]]),
+      [["Wider", "late-capturing"]],
+    );
+    assert.equal(stored.size, 1);
+  });
+}
 
 for (const way of ["send", "sendAll"] as const) {
   test(`a file that the person adds is waited for, however long it takes, after "${way}"`, async (context) => {

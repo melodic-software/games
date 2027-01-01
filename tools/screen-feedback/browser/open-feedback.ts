@@ -23,6 +23,7 @@ import {
   type ToolInPage,
 } from "../core/wire.ts";
 import type { AdapterHere } from "./adapters/hear-adapter.ts";
+import { atMostEvery } from "./at-most-every.ts";
 import { isUsable } from "./controls.ts";
 import { openDesk } from "./desk/desk.ts";
 import { bytesOf, openHost } from "./desk/host.ts";
@@ -96,6 +97,7 @@ const look = {
   ],
   own: new URL("./desk/desk.css", import.meta.url),
 } as const;
+const timeBetweenShows = 200;
 const isOutermost = window === top;
 const begunIn = document;
 const isHere = (): boolean => document === begunIn;
@@ -489,7 +491,15 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
       addEventListener("resize", () => readZoom(), { signal });
     }
     hearOtherPage(() => show(), signal);
-    adapter.onChange(oncePerTurn(pageTold));
+    const showTold = atMostEvery(timeBetweenShows, () => show());
+    adapter.onChange(
+      oncePerTurn(() => {
+        if (!signal.aborted) {
+          marks.placeAgain();
+          showTold();
+        }
+      }),
+    );
     if (desk) {
       adapter.connect({
         open: desk.expand,
@@ -499,12 +509,6 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
           desk.startPanelAt(corner, clear);
         },
       });
-    }
-  }
-  function pageTold(): void {
-    if (!signal.aborted) {
-      show();
-      marks.placeAgain();
     }
   }
   function leave(): LeftBehind | undefined {

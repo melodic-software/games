@@ -65,7 +65,7 @@ const isReply = (item: Comment | Reply | undefined): item is Reply =>
 
 type Drawn = Mark["target"] & { readonly state: Snapshot };
 type Wish = () => readonly string[];
-const patienceWhenSent = 3000;
+const patienceWhenSent = 4000;
 interface Step {
   readonly item: Comment | Reply;
   readonly before: Comment | Reply | undefined;
@@ -258,6 +258,7 @@ export function openDrafts(given: Given): OwnDrafts {
     failed = new Set([...refused].map(({ id }) => id));
     savingWords = undefined;
     onItsWay = undefined;
+    stepOn();
     changed();
   }
   async function savesWords(): Promise<void> {
@@ -305,15 +306,20 @@ export function openDrafts(given: Given): OwnDrafts {
       await step.promise;
     }
   }
-  function hurryScreenshots(ids: readonly string[]): void {
+  function leaveOutLate(ids: readonly string[]): void {
     const items = ids.flatMap((id) => unsaved.get(id) ?? []);
-    for (const id of items.flatMap(screenshotsOf)) {
-      const file = unstored.get(id);
-      if (file) {
-        unstored.set(id, { ...file, content: inTime(file.content) });
+    const late = items.flatMap(screenshotsOf).filter((id) => unstored.has(id));
+    if (late.length > 0 && !isDisconnected()) {
+      for (const id of late) {
+        leaveOut(id, new Refused("no-picture", "late-capturing"));
       }
+      save();
     }
-    stepOn();
+  }
+  async function untilMaySend(ids: readonly string[]): Promise<void> {
+    const timer = setTimeout(() => leaveOutLate(ids), patienceWhenSent);
+    await untilSaved(ids);
+    clearTimeout(timer);
   }
   function keepBoth(mine: Comment | Reply | undefined): void {
     unsaved.delete(mine?.id ?? "");
@@ -601,9 +607,8 @@ export function openDrafts(given: Given): OwnDrafts {
   ): Promise<Result | undefined> {
     wishesToSend.add(wish);
     const copiesBefore = copies.size;
-    hurryScreenshots(ids);
     try {
-      await untilSaved(ids);
+      await untilMaySend(ids);
       const isWanted = wishesToSend.has(wish) && copies.size === copiesBefore;
       const saved = ids.filter((id) => !(unsaved.has(id) || deleted.has(id)));
       return isWanted && saved.length > 0 ? await act(saved) : undefined;
@@ -847,11 +852,9 @@ export function openDrafts(given: Given): OwnDrafts {
       const isOpen = draft !== undefined;
       const ids = all();
       wishesToSend.add(all);
-      hurryScreenshots(ids);
       changed();
       try {
-        await closing;
-        await (isOpen || untilSaved(ids));
+        await Promise.all([closing, isOpen || untilMaySend(ids)]);
         if (wishesToSend.has(all)) {
           const isOnlyHere = (id: string): boolean => unsaved.has(id) || draft?.item.id === id;
           await session.send(sendable().filter((id) => !isOnlyHere(id)));
@@ -894,16 +897,6 @@ export function openDrafts(given: Given): OwnDrafts {
   };
 }
 
-function inTime(content: UnstoredFile["content"]): Promise<Blob> {
-  const late = Promise.withResolvers<never>();
-  const timer = setTimeout(
-    () => late.reject(new Refused("no-picture", "late-capturing")),
-    patienceWhenSent,
-  );
-  const first = Promise.race([content, late.promise]).finally(() => clearTimeout(timer));
-  first.catch(() => undefined);
-  return first;
-}
 async function readable(content: UnstoredFile["content"]): Promise<Blob> {
   const file = await content;
   await file.slice(0, 1).arrayBuffer();

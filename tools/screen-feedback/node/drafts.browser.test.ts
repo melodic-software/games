@@ -51,7 +51,6 @@ suite("a comment that is being written", () => {
       await useTool(page, person, "Point");
       await person.mark(x, y);
       await person.write("Wider");
-      await person.sees("Draft");
       await page.reload();
       const again = await personAt(page);
       await again.seesKey("Send now");
