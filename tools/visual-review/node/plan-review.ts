@@ -28,19 +28,21 @@ const rankOf = ({ scheme }: Pair): number => (scheme ? schemes.indexOf(scheme) :
 /** One change for each picture, those with a caption first. Pictures that are the same are left out. */
 export function planReview({ before, after, captions, isSame, addressOf }: Given): Change[] {
   const [old, now] = [new Set(before), new Set(after)];
-  const all = [...old.union(now)].sort().map((name): Taken => {
-    const isInBoth = old.has(name) && now.has(name);
-    return {
-      name: withoutEnding(name),
-      picture: pictureOf(name),
-      isSame: isInBoth && isSame(name),
-      pair: {
-        scheme: schemeOf(name),
-        before: old.has(name) ? addressOf("before", name) : undefined,
-        after: now.has(name) ? addressOf("after", name) : undefined,
-      },
-    };
-  });
+  const all = [...old.union(now)]
+    .toSorted((one, other) => one.localeCompare(other))
+    .map((name): Taken => {
+      const isInBoth = old.has(name) && now.has(name);
+      return {
+        name: withoutEnding(name),
+        picture: pictureOf(name),
+        isSame: isInBoth && isSame(name),
+        pair: {
+          scheme: schemeOf(name),
+          before: old.has(name) ? addressOf("before", name) : undefined,
+          after: now.has(name) ? addressOf("after", name) : undefined,
+        },
+      };
+    });
   const told = captions.map(({ picture, title = picture, words = "", area }) => {
     const taken = all.filter((one) => [one.picture, one.name].includes(picture));
     if (taken.length === 0) {
