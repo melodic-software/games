@@ -19,7 +19,8 @@ jobs:
         uses: actions/checkout@v7
         with:
           persist-credentials: false
-          ref: 92bd5c1a7db4fc6034a6012a13923505500b3d65
+          fetch-depth: 0
+          ref: 9471cc1cbb7eaf7a4d38dd9a8d6e360d885e2ba4
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -35,8 +36,43 @@ jobs:
           REPAIR: ${{ matrix.repair }}
           NEEDS_ALL_BROWSERS: "true"
         run: |
+          mkdir -p "$RUNNER_TEMP/pictures"
           if [ "$REPAIR" = without ]; then
-            sed -i 's/waitingFor.get(id)?.add(arrived);/if (waitingFor.get(id)?.size === 0) waitingFor.get(id)?.add(arrived);/' browser/desk/files.ts
+            git show 83720447:tools/screen-feedback/browser/desk/desk.css > browser/desk/desk.css
+            git show 83720447:tools/screen-feedback/browser/desk/details-list.ts > browser/desk/details-list.ts
             git diff --stat
           fi
-          node --test node/picture-after-reload.browser.test.ts
+          node - <<'EOF'
+          const { readFileSync, writeFileSync } = require("node:fs");
+          const path = "node/ordinary-browsers.browser.test.ts";
+          const shot = (name) => `await page.screenshot({ path: process.env.RUNNER_TEMP + "/pictures/${name}-" + kind + "-" + size.width + ".png" });`;
+          const seen = (name) => `console.log("SEEN ${name}", kind, size.width, JSON.stringify(await shareSeen(person, [".writing-field", ".fold", ".details li"])), await person.look((root) => JSON.stringify([".editor-body", ".writing", ".with-details", ".details"].map((one) => Math.round(root.querySelector(".editor " + one)?.getBoundingClientRect().height ?? 0)))));`;
+          const text = readFileSync(path, "utf8").replace('        await person.sees("Last actions");\n        assert.deepEqual(await shareSeen', `        await person.sees("Last actions");
+            ${shot("two-lines")} ${seen("two-lines")}
+            await person.press("Technical details that go along");
+            ${shot("closed")}
+            await person.write("The button is easy to miss. Make it wider, keep the green, and leave room for a longer word in another language. The label may take two lines, but the row below has to stay where it is now.");
+            await person.press("Technical details that go along");
+            ${shot("four-lines")} ${seen("four-lines")}
+            await person.press("Technical details that go along");
+            await person.goToKey("Comment");
+            await dropPicture(person);
+            await person.sees("small.png");
+            await person.press("Technical details that go along");
+            ${shot("with-file")} ${seen("with-file")}
+            await person.press("Technical details that go along");
+            await person.write("The button is easy to miss. Make it wider, and keep the green.");
+            await person.press("Leave out small.png");
+            await person.press("Technical details that go along");
+            await person.sees("Last actions");
+            assert.deepEqual(await shareSeen`);
+          writeFileSync(path, text);
+          EOF
+          node --test --test-name-pattern="words above them are seen" node/ordinary-browsers.browser.test.ts
+      - name: Keep the pictures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: pictures-${{ matrix.repair }}
+          path: ${{ runner.temp }}/pictures
+          retention-days: 3
