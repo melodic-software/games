@@ -56,7 +56,7 @@ test("a wrong request says what is right, before anything starts", () => {
     [["listen", "--timeout", "soon"], /--timeout is a whole number/],
     [["listen", "--until", "3"], /--until/],
     [["find"], /key, such as c1, not "undefined"/],
-    [["find", "c1", "--picture", "."], /is there already/],
+    [["find", "c1", "--screenshot", "."], /is there already/],
     [["set"], /set textSize 120/],
     [["set", "font", "page", "--scope", "page"], /repository, user/],
     [["lisen"], /--help/],
