@@ -1,22 +1,20 @@
-const typeOfEnding: Readonly<Record<string, string>> = {
-  avif: "image/avif",
-  heic: "image/heic",
-  heif: "image/heif",
-  jxl: "image/jxl",
-  tif: "image/tiff",
-  tiff: "image/tiff",
-};
-export const pickedPictures = [
-  "image/*",
-  ...Object.keys(typeOfEnding).map((end) => `.${end}`),
-].join(",");
+const endingsWithoutType = [".avif", ".heic", ".heif", ".jxl", ".tif", ".tiff"] as const;
+export const pickedPictures = ["image/*", ...endingsWithoutType].join(",");
 
-/** Nothing, when the file is no picture. */
-export function asPicture(file: File): File | undefined {
-  const { name, type, size, lastModified } = file;
-  const known = type || (typeOfEnding[name.slice(name.lastIndexOf(".") + 1).toLowerCase()] ?? "");
-  if (size === 0 || !known.startsWith("image/")) {
-    return undefined;
-  }
-  return type ? file : new File([file], name, { type: known, lastModified });
+export function isPicture({ name, type, size }: File): boolean {
+  const ending = name.slice(name.lastIndexOf(".")).toLowerCase();
+  const isKnown = type === "" && endingsWithoutType.some((one) => one === ending);
+  return size > 0 && (isKnown || type.startsWith("image/"));
+}
+
+const bytesBeforeFrames = 65_536;
+const signsOfMovement: Readonly<Record<string, string>> = {
+  "image/avif": "ftypavis",
+  "image/gif": "NETSCAPE2.0",
+  "image/png": "acTL",
+  "image/webp": "ANIM",
+};
+export async function isMoving(file: File): Promise<boolean> {
+  const sign = signsOfMovement[file.type];
+  return sign !== undefined && (await file.slice(0, bytesBeforeFrames).text()).includes(sign);
 }

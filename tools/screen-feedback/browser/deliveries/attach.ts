@@ -1,4 +1,4 @@
-import { decodePicture, drawSmall } from "@melodic-software/message-composer";
+import { drawSmall } from "@melodic-software/message-composer";
 
 import type { Item } from "../../core/annotation.ts";
 import { picturesOf } from "../../core/files.ts";
@@ -27,7 +27,7 @@ export function attachFrom(readFile: (id: string) => Promise<Uint8Array | undefi
     if (!content || content.length <= pictureLimits.mostBytes) {
       return content && new Blob([new Uint8Array(content)], { type: format });
     }
-    const picture = await decodePicture(new Blob([new Uint8Array(content)], { type: format }));
+    const picture = await createImageBitmap(new Blob([new Uint8Array(content)]));
     const drawn = await drawSmall(picture, pictureLimits);
     picture.close();
     return drawn;
@@ -39,7 +39,7 @@ export function attachFrom(readFile: (id: string) => Promise<Uint8Array | undefi
       const picture = await readSmall(id, format).catch(() => undefined);
       if (picture) {
         const { type: mimeType } = picture;
-        const filename = `picture-${index + 1}.${/^image\/([\w-]+)/.exec(mimeType)?.[1]}`;
+        const filename = `picture-${index + 1}.${mimeType.replace("image/", "")}`;
         attachments.push({ filename, mimeType, bytesBase64: await toBase64(picture) });
       }
     }

@@ -4,6 +4,8 @@
   "pictures.open": "Open {$name}",
   "pictures.leaveOut": "Leave this picture out",
   "pictures.kinds": "Only pictures can go with it.",
+  "pictures.unreadable": "Not added: {$name}. This browser cannot open it, and it could give away where it was taken. Save it as JPEG and add that.",
+  "pictures.still": "Only the first frame of {$name} goes with it.",
   "pictures.most": "At most {$most} pictures fit here.",
   "pictures.alone": "Look at the picture.",
 

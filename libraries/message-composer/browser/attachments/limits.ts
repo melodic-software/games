@@ -6,8 +6,9 @@ export interface PictureSigns {
   readonly leaveOut?: string;
 }
 /**
- * For a receiver that takes only pictures. A picture that the browser can read is drawn anew within
- * the limits. Another one goes as it is, with all that the camera wrote into it, such as the place.
+ * For a receiver that takes only pictures. Each one is drawn anew, so that nothing goes along that
+ * cannot be seen, such as the place of a photo or the scripts of an SVG. What the browser cannot
+ * read is refused.
  */
 export interface PictureLimits {
   readonly most: number;

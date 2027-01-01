@@ -31,7 +31,6 @@ const latestTimeOfADate = 8.64e15;
 // https://fetch.spec.whatwg.org/#http-network-or-cache-fetch
 const mostBytesToOutlive = 60_000;
 const slowestBytesPerMillisecond = 66;
-const takenByAll: readonly string[] = ["image/png", "image/jpeg", "image/webp"];
 
 const sizeOf = (body: string): number => new TextEncoder().encode(body).length;
 
@@ -83,31 +82,14 @@ export function intake(given: Intake, { attach, parted }: Pictures): Delivery {
     const arrival = await post(textIn(one, missing(leftOut)));
     return arrival.status === "accepted" ? { ...arrival, hasLeftOut: leftOut > 0 } : arrival;
   }
-  async function attachedTo(item: Item): Promise<Attached> {
-    const { attachments, leftOut } = await attach(item);
-    return { attachments, leftOut: leftOut + lostPicturesIn(item) };
-  }
-  async function sendPictures(
-    { attachments, leftOut }: Attached,
-    entryWith: (notes: readonly string[]) => Entry,
-  ): Promise<Arrival> {
-    const arrival = await post({ ...entryWith(missing(leftOut)), attachments });
-    if (arrival.status === "accepted") {
-      return { ...arrival, hasLeftOut: leftOut > 0 };
-    }
-    const usual = attachments.filter(({ mimeType }) => takenByAll.includes(mimeType));
-    const others = attachments.length - usual.length;
-    return arrival.status === "refused" && usual.length > 0 && others > 0
-      ? sendPictures({ attachments: usual, leftOut: leftOut + others }, entryWith)
-      : arrival;
-  }
   async function sendWhole(one: Waiting): Promise<Arrival> {
-    const attached = await attachedTo(one.item);
-    const { attachments, leftOut } = attached;
+    const { item } = one;
+    const { attachments, leftOut: tooMany } = await attach(item);
+    const leftOut = tooMany + lostPicturesIn(item);
     if (attachments.length > 0) {
-      const arrival = await sendPictures(attached, (notes) => textIn(one, notes));
+      const arrival = await post({ ...textIn(one, missing(leftOut)), attachments });
       if (arrival.status !== "refused") {
-        return arrival;
+        return arrival.status === "accepted" ? { ...arrival, hasLeftOut: leftOut > 0 } : arrival;
       }
     }
     return sendText(one, attachments.length + leftOut);
@@ -117,19 +99,17 @@ export function intake(given: Intake, { attach, parted }: Pictures): Delivery {
     if (text.status !== "accepted") {
       return text;
     }
-    const attached = await attachedTo(one.item);
-    const pictures =
-      attached.attachments.length > 0
-        ? await sendPictures(attached, (notes) => ({
-            id: `${idOf(one)}-pictures`,
-            message: [`Pictures for ${nameOf(one.item)}`, ...notes].join("\n"),
-          }))
-        : { ...text, hasLeftOut: attached.leftOut > 0 };
-    if (pictures.status !== "accepted" && pictures.status !== "refused") {
-      return pictures;
+    const { item } = one;
+    const { attachments, leftOut: tooMany } = await attach(item);
+    const leftOut = tooMany + lostPicturesIn(item);
+    const said = [`Pictures for ${nameOf(item)}`, ...missing(leftOut)];
+    const entry = { id: `${idOf(one)}-pictures`, message: said.join("\n"), attachments };
+    const screenshots = attachments.length > 0 ? await post(entry) : text;
+    if (screenshots.status !== "accepted" && screenshots.status !== "refused") {
+      return screenshots;
     }
     parted.delete(one.id);
-    return pictures.status === "refused" ? { status: "accepted", hasLeftOut: true } : pictures;
+    return { status: "accepted", hasLeftOut: leftOut > 0 || screenshots.status === "refused" };
   }
 
   return {

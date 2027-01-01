@@ -53,15 +53,12 @@ async function decodeDrawing(picture: Blob): Promise<ImageBitmap> {
   }
 }
 
-/** The file as it is, when this browser cannot read it. */
-export async function pictureFrom(file: File, limits: PictureLimits): Promise<Blob> {
-  let picture: ImageBitmap | undefined;
+/** Fails like `decodePicture`. Nothing, when the picture does not fit into the limits. */
+export async function redrawPicture(file: File, limits: PictureLimits): Promise<Blob | undefined> {
+  const picture = await decodePicture(file);
   try {
-    picture = await decodePicture(file);
-    return (await drawSmall(picture, limits)) ?? file;
-  } catch {
-    return file;
+    return await drawSmall(picture, limits);
   } finally {
-    picture?.close();
+    picture.close();
   }
 }

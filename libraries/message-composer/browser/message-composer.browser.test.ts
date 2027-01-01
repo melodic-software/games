@@ -78,29 +78,23 @@ test("When sending failed, the words and pictures were gone.", inBrowser, async 
   assert.equal(await page.evaluate("sent.length"), 2, "what is too long is not sent");
 });
 
-const takePicture = (
-  page: Page,
-  name: string,
-  type: string,
-  base64: string,
-  more = 0,
-): Promise<void> =>
+const takePicture = (page: Page, name: string, type: string, base64: string): Promise<void> =>
   page.evaluate(
-    ([name, type, base64, more]) => {
+    ([name, type, base64]) => {
       const { takeFiles }: WritingBox = Reflect.get(globalThis, "box");
       const bytes = Uint8Array.from(atob(base64), (letter) => letter.charCodeAt(0));
-      takeFiles([new File([bytes, new Uint8Array(more)], name, { type })]);
+      takeFiles([new File([bytes], name, { type })]);
     },
-    [name, type, base64, more] as const,
+    [name, type, base64] as const,
   );
-const redIn = (ending: string): string =>
-  readFileSync(join(import.meta.dirname, "fixtures", `red.${ending}`), "base64");
+const redIn = (ending: string, before = "."): string =>
+  readFileSync(join(import.meta.dirname, "fixtures", `red${before}${ending}`), "base64");
 const drawing = `<svg xmlns="http://www.w3.org/2000/svg" width="8" height="6" onload="top.hasRun = true">
   <script>top.hasRun = true;</script>
   <image href="/loaded.png" width="8" height="6"/><rect width="8" height="6" fill="red"/></svg>`;
 
 test(
-  "a box for pictures takes every format, and draws what the browser can read",
+  "a box for pictures takes every format that the browser can read, and draws it anew",
   inBrowser,
   async (t) => {
     const page = await openBox(t);
@@ -136,33 +130,55 @@ test(
   },
 );
 
-test(
-  "a picture that the browser cannot read goes as it is, with its name",
-  inBrowser,
-  async (t) => {
-    const page = await openBox(t);
-    const tiff = redIn("tiff");
-    const heic = btoa("\0\0\0\x18ftypheic\0\0\0\0mif1heic");
-    await takePicture(page, "scan.tiff", "image/tiff", tiff);
-    await takePicture(page, "Photo.HEIC", "", heic);
-    await picturesOf(page).filter({ hasText: "scan.tiff" }).waitFor();
-    await picturesOf(page).filter({ hasText: "Photo.HEIC" }).waitFor();
-    const taken = await page.evaluate(async () => {
-      const { pictures }: WritingBox = Reflect.get(globalThis, "box");
-      const first = new Uint8Array((await pictures[0]?.arrayBuffer()) ?? []);
-      return {
-        types: pictures.map(({ type }) => type),
-        first: btoa(String.fromCharCode(...first)),
-      };
-    });
-    assert.deepEqual(taken, { types: ["image/tiff", "image/heic"], first: tiff });
+const textOfFirst = (page: Page): Promise<string> =>
+  page.evaluate(async () => {
+    const { pictures }: WritingBox = Reflect.get(globalThis, "box");
+    return new TextDecoder("latin1").decode(await pictures[0]?.arrayBuffer());
+  });
 
-    await page.evaluate("box.putPictures([])");
-    await takePicture(page, "large.heic", "image/heic", heic, 300_000);
-    await page.getByText("large.heic exceeds the limit of 292.9 KB.").waitFor();
-    assert.equal(await picturesOf(page).count(), 0);
-  },
-);
+const inventedPlace = [
+  "Exif\0\0MM\0*\0\0\0\b",
+  "\0\x01\x88\x25\0\x04\0\0\0\x01\0\0\0\x1a\0\0\0\0",
+  "\0\x02\0\x01\0\x02\0\0\0\x02N\0\0\0\0\x02\0\x05\0\0\0\x03\0\0\x008\0\0\0\0",
+  "\0\0\x000\0\0\0\x01\0\0\x003\0\0\0\x01\0\0\0\x1e\0\0\0\x01",
+].join("");
+function withPlace(photo: string): string {
+  const [all, place] = [Buffer.from(photo, "base64"), Buffer.from(inventedPlace, "latin1")];
+  const head = Buffer.from([0xff, 0xe1, 0, place.length + 2]);
+  return Buffer.concat([all.subarray(0, 2), head, place, all.subarray(2)]).toString("base64");
+}
+
+test("the place of a photo does not go with it", inBrowser, async (t) => {
+  const page = await openBox(t);
+  const photo = withPlace(redIn("jpeg"));
+  assert.match(atob(photo), /Exif/);
+  await takePicture(page, "photo.jpeg", "image/jpeg", photo);
+  await page.waitForFunction("box.pictures.length === 1");
+  assert.match(await textOfFirst(page), /^RIFF.{4}WEBP/s);
+  assert.doesNotMatch(await textOfFirst(page), /exif|xmp/i);
+});
+
+test("a picture that could give away its place unseen is refused", inBrowser, async (t) => {
+  const page = await openBox(t);
+  await takePicture(page, "scan.tiff", "image/tiff", redIn("tiff"));
+  await page.getByText("Not added: scan.tiff. This browser cannot open it").waitFor();
+  await takePicture(page, "Photo.HEIC", "", btoa("\0\0\0\x18ftypheic\0\0\0\0mif1heic"));
+  await page.getByText("Not added: Photo.HEIC. This browser cannot open it").waitFor();
+  assert.equal(await picturesOf(page).count(), 0);
+});
+
+test("the person hears that a moving picture stands still", inBrowser, async (t) => {
+  const page = await openBox(t);
+  for (const ending of ["gif", "webp"]) {
+    await takePicture(page, `dance.${ending}`, `image/${ending}`, redIn(`to-blue.${ending}`, "-"));
+    await page.getByText(`Only the first frame of dance.${ending} goes with it.`).waitFor();
+  }
+  assert.equal(await picturesOf(page).count(), 2);
+  await page.evaluate("box.putPictures([])");
+  await takePicture(page, "still.gif", "image/gif", redIn("gif"));
+  await picturesOf(page).waitFor();
+  assert.equal((await seenOf(page)).told, "");
+});
 
 test("a box for files without limits takes many and large ones", inBrowser, async (t) => {
   const page = await openBox(t);

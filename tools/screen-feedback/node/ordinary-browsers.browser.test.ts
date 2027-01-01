@@ -699,32 +699,35 @@ for (const kind of kinds) {
       assert.ok(count("#663399") > 0.98 * width * height);
     });
 
-    test("pictures of every format go along, as far as the service takes them", here, async () => {
-      await using cleanUp = new AsyncDisposableStack();
-      const { open, service } = await openHosted(kind, cleanUp);
-      const { page, person } = await open("/page");
-      await pointAt(page, person, "#save");
-      await person.write("Look");
-      await person.goToKey("Comment");
-      await person.look((root) => {
-        const drawing = `<svg xmlns="http://www.w3.org/2000/svg" width="8" height="6"><rect width="8" height="6"/></svg>`;
-        const dataTransfer = new DataTransfer();
-        dataTransfer.items.add(new File([drawing], "plan.svg", { type: "image/svg+xml" }));
-        dataTransfer.items.add(new File(["no browser reads this"], "photo.heic"));
-        const options = { dataTransfer, bubbles: true, composed: true, cancelable: true };
-        root.activeElement?.dispatchEvent(new DragEvent("drop", options));
-      });
-      await person.sees("photo.heic");
-      await person.seesNoLonger("Saving file");
-      await page.keyboard.press("Control+Enter");
-      await person.sees("Sent, but not all pictures: comment 1");
-      const [{ message, attachments = [] } = assert.fail("Nothing came.")] = service.entries;
-      assert.deepEqual(
-        attachments.map(({ mimeType }) => mimeType),
-        ["image/webp"],
-      );
-      assert.match(message, /Pictures that are missing here: 1/);
-    });
+    test(
+      "a picture goes along without what cannot be seen in it, or not at all",
+      here,
+      async () => {
+        await using cleanUp = new AsyncDisposableStack();
+        const { open, service } = await openHosted(kind, cleanUp);
+        const { page, person } = await open("/page");
+        await pointAt(page, person, "#save");
+        await person.write("Look");
+        await person.goToKey("Comment");
+        await person.look((root) => {
+          const drawing = `<svg xmlns="http://www.w3.org/2000/svg" width="8" height="6"><script>1</script><rect width="8" height="6"/></svg>`;
+          const dataTransfer = new DataTransfer();
+          dataTransfer.items.add(new File([drawing], "plan.svg", { type: "image/svg+xml" }));
+          dataTransfer.items.add(new File(["no browser opens this"], "photo.heic"));
+          const options = { dataTransfer, bubbles: true, composed: true, cancelable: true };
+          root.activeElement?.dispatchEvent(new DragEvent("drop", options));
+        });
+        await person.sees("Not added: photo.heic.");
+        await person.seesNoLonger("Saving file");
+        await page.keyboard.press("Control+Enter");
+        await person.sees("Sent. Thank you.");
+        const [{ attachments = [] } = assert.fail("Nothing came.")] = service.entries;
+        assert.deepEqual(
+          attachments.map(({ mimeType }) => mimeType),
+          ["image/webp"],
+        );
+      },
+    );
 
     test("only pictures can be added, and the tool says so", here, async () => {
       await using cleanUp = new AsyncDisposableStack();

@@ -3,8 +3,8 @@ import { icon, make } from "@melodic-software/design-system";
 import { word } from "../strings.ts";
 import { hearFiles, type PasteTarget } from "./arriving-files.ts";
 import type { FileLimits, PictureLimits, PictureSigns } from "./limits.ts";
-import { asPicture, pickedPictures } from "./picture-types.ts";
-import { decodePicture, pictureFrom } from "./resize-image.ts";
+import { isMoving, isPicture, pickedPictures } from "./picture-types.ts";
+import { decodePicture, redrawPicture } from "./resize-image.ts";
 import { writtenSize } from "./written-size.ts";
 
 interface Given {
@@ -38,7 +38,7 @@ interface Shown {
 
 const longestSmallSide = 240;
 
-function smallPicture(picture: Blob, ...whenUnreadable: readonly Node[]): HTMLElement {
+function smallPicture(picture: Blob): HTMLElement {
   const canvas = make("canvas");
   decodePicture(picture).then(
     (drawn) => {
@@ -48,16 +48,14 @@ function smallPicture(picture: Blob, ...whenUnreadable: readonly Node[]): HTMLEl
       canvas.getContext("2d")?.drawImage(drawn, 0, 0, canvas.width, canvas.height);
       drawn.close();
     },
-    () => canvas.replaceWith(...whenUnreadable),
+    () => canvas.remove(),
   );
   return canvas;
 }
 const nameOf = (file: Blob): string => (file instanceof File ? file.name : file.type);
-const writtenName = (file: Blob): HTMLElement =>
-  make("span", { class: "writing-name" }, nameOf(file));
 
 export function smallFile(file: Blob): readonly HTMLElement[] {
-  const name = writtenName(file);
+  const name = make("span", { class: "writing-name" }, nameOf(file));
   if (!file.type.startsWith("image/") || file.size === 0) {
     return [name];
   }
@@ -82,7 +80,7 @@ export function choosePictures(given: Given): ChosenPictures {
     const small = [
       ...(isComing ? [make("canvas")] : []),
       ...(areFiles ? smallFile(picture) : []),
-      ...(areFiles || isComing ? [] : [smallPicture(picture, writtenName(picture))]),
+      ...(areFiles || isComing ? [] : [smallPicture(picture)]),
     ];
     const drop = make(
       "button",
@@ -132,32 +130,45 @@ export function choosePictures(given: Given): ChosenPictures {
       (isByKey ? add : field).focus();
     }
   }
-  async function takeOne(file: File): Promise<string | undefined> {
-    const { most = Number.POSITIVE_INFINITY, mostBytes = Number.POSITIVE_INFINITY } = limits;
-    const given = areFiles ? file : asPicture(file);
-    if (!given) {
+  const tooLarge = ({ name }: File, most: number): string =>
+    word("files.tooLarge", { name, most: writtenSize(most) });
+  async function drawAnew(file: File, within: PictureLimits): Promise<Blob | string> {
+    if (!isPicture(file)) {
       return word("pictures.kinds");
     }
-    const taken = "longestSide" in limits ? await pictureFrom(given, limits) : given;
+    try {
+      return (await redrawPicture(file, within)) ?? tooLarge(file, within.mostBytes);
+    } catch {
+      return word("pictures.unreadable", { name: file.name });
+    }
+  }
+  async function takeOne(file: File): Promise<string | undefined> {
+    const { most = Number.POSITIVE_INFINITY, mostBytes = Number.POSITIVE_INFINITY } = limits;
+    const taken = "longestSide" in limits ? await drawAnew(file, limits) : file;
+    if (typeof taken === "string") {
+      return taken;
+    }
     if (taken.size > mostBytes) {
-      return word("files.tooLarge", { name: file.name, most: writtenSize(mostBytes) });
+      return tooLarge(file, mostBytes);
     }
     if (chosen.length >= most) {
       return word(`${noun}.most`, { most });
     }
     put([...pictures(), taken]);
-    return undefined;
+    return !areFiles && (await isMoving(file))
+      ? word("pictures.still", { name: file.name })
+      : undefined;
   }
   function take(files: readonly File[]): void {
     tell("");
-    const refusals = new Set<string>();
+    const told = new Set<string>();
     for (const file of files) {
       coming += 1;
       reading = reading
         .then(async () => {
-          const refusal = await takeOne(file);
-          if (refusal) {
-            tell([...refusals.add(refusal)].join(" "));
+          const said = await takeOne(file);
+          if (said) {
+            tell([...told.add(said)].join(" "));
           }
         })
         .finally(() => {
