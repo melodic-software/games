@@ -286,7 +286,7 @@ suite("windows of their own", { concurrency: 4 }, () => {
         const wanted: [string, number][] = [
           ["Comments (1)", line],
           ["Conversation", line],
-          ["Files", line],
+          ["Files (0)", line],
         ];
         assert.deepEqual(await valueAtLast(lines, wanted), wanted);
       },
@@ -330,6 +330,14 @@ suite("windows of their own", { concurrency: 4 }, () => {
       await person.sees("This button is wider now");
       assert.deepEqual(await valueAtLast(covered, []), [], "the panel and a callout");
       assert.equal(await isReadable(), true);
+      const isFieldSeen = (): Promise<boolean> =>
+        person.look((root) => {
+          const field = root.activeElement;
+          const { x, y, width, height } = field?.getBoundingClientRect() ?? new DOMRect();
+          const isThere = root.elementFromPoint(x + width / 2, y + height / 2) === field;
+          return field !== null && isThere;
+        });
+      assert.equal(await valueAtLast(isFieldSeen, true), true, "one sees where one writes");
       await ask({ word: "request", request: request("approve", atSave) });
       await person.sees(firstQuestion(request("approve")));
       await person.seesKey("Approve");

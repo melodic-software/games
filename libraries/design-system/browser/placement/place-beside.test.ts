@@ -115,6 +115,15 @@ test("where not all can stay clear, the first does", () => {
   assert.equal(height, 400);
 });
 
+test("a card keeps its size where the first thing cannot stay clear of it", () => {
+  const first = { left: 200, right: 1000, top: 100, bottom: 600 };
+  const second = { left: 0, right: 200, top: 300, bottom: 600 };
+  const around = { things: [second, first], room: window, gap: 0, clear: [first, second] } as const;
+  const card = { width: 400, height: 400 };
+  const { width, height } = besidePlace(card, { ...around, least: { width: 300, height: 200 } });
+  assert.deepEqual({ width, height }, card);
+});
+
 test("a card says so when it cannot help hiding a thing", () => {
   const filled = { left: 0, right: 1000, top: 0, bottom: 600 };
   const card = { width: 400, height: 600 };

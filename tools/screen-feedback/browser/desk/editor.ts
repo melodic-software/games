@@ -182,6 +182,7 @@ export function openEditor(
         ] as const)
       : ([panel, ...windows, ...callouts] as const);
     const unit = unitOf(node);
+    const { maxHeight } = node.style;
     placeBeside(node, {
       things,
       room: windowBox(),
@@ -190,6 +191,9 @@ export function openEditor(
       clear: [panel, ...windows, ...callouts],
       least: { width: leastUnits.width * unit, height: leastUnits.height * unit },
     });
+    if (node.style.maxHeight !== maxHeight && node.contains(windowsIn.activeElement)) {
+      windowsIn.activeElement?.scrollIntoView({ block: "nearest" });
+    }
   }
 
   function showComment({ comments, state }: View, item: Draft["item"]): void {

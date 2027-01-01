@@ -19,7 +19,7 @@ export interface Surroundings {
   readonly gap: number;
   /** What a hand takes other windows by. Each keeps a free end, even where that hides more. */
   readonly grips?: readonly Box[];
-  /** What the card covers only where there is no other way, the most important first. */
+  /** What the card gets smaller for. The first comes first: where it cannot stay clear, nothing changes. */
   readonly clear?: readonly Box[];
   /** The card gets smaller to leave them clear, but not smaller than this. */
   readonly least?: Card;
@@ -109,13 +109,15 @@ export function besidePlace(card: Card, around: Surroundings): Placed {
     return usual;
   }
   const leastRoom = { width: least.width + 2 * gap, height: least.height + 2 * gap };
-  const rooms = clear.reduce<readonly Box[]>(
-    (all, thing) => {
-      const without = largestRoomsWithout(all, thing, leastRoom);
-      return without.length > 0 ? without : all;
-    },
-    [room],
-  );
+  const [first, ...others] = clear;
+  const besideFirst = first ? largestRoomsWithout([room], first, leastRoom) : [];
+  if (besideFirst.length === 0) {
+    return usual;
+  }
+  const rooms = others.reduce((all, thing) => {
+    const without = largestRoomsWithout(all, thing, leastRoom);
+    return without.length > 0 ? without : all;
+  }, besideFirst);
   const costOf = ({ width, height, cost }: Found): number =>
     cost + card.width * card.height - width * height;
   return rooms
