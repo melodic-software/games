@@ -46,7 +46,7 @@ export const pageLists: PanelSlice = ({ page, screen }) => {
     make(
       "li",
       {},
-      make("b", {}, entry.title),
+      make("span", {}, entry.title),
       entry.about === undefined ? undefined : make("p", { class: "told" }, entry.about),
       make("div", { class: "keys" }, ...entry.actions.map((one) => drawAction(list, entry, one))),
     );

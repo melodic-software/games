@@ -97,6 +97,14 @@ async function changeValue({ page, person, read }: Seat): Promise<void> {
 }
 async function useList({ page, person }: Seat): Promise<void> {
   await person.press("Lists of the page");
+  await person.sees("First level");
+  const looks = await person.look((root) =>
+    [".page-lists h3", ".page-lists li > span"].map((one) => {
+      const title = root.querySelector(one);
+      return title && getComputedStyle(title).fontWeight;
+    }),
+  );
+  assert.notEqual(looks[0], looks[1], "a list and an entry look different");
   await person.press("Start: First level");
   assert.equal(await valueAtLast(async () => (await gameNow(page)).ballX, 200), 200);
   await person.press("Delete: First level");
