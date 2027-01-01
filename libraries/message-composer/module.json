@@ -1,5 +1,5 @@
 {
-  "$schema": "../../tools/repository-checks/schemas/module.schema.json",
+  "$schema": "../../tools/repository-linter/schemas/module.schema.json",
   "summary": "A field for words and pictures that loses nothing when sending fails",
   "useWhen": [
     "Players write to each other, or answer a question with words and pictures",

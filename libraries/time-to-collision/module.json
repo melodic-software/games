@@ -1,5 +1,5 @@
 {
-  "$schema": "../../tools/repository-checks/schemas/module.schema.json",
+  "$schema": "../../tools/repository-linter/schemas/module.schema.json",
   "summary": "Predict how soon moving bodies come closest, and from which bearing",
   "useWhen": [
     "A warning, a sound or an automatic reaction must come before a moving body arrives",

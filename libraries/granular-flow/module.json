@@ -1,5 +1,5 @@
 {
-  "$schema": "../../tools/repository-checks/schemas/module.schema.json",
+  "$schema": "../../tools/repository-linter/schemas/module.schema.json",
   "summary": "Sand, snow or gravel that slides down a height field until it rests",
   "useWhen": [
     "Loose material must avalanche, pile up and come to rest at its angle of repose",

@@ -1,5 +1,5 @@
 {
-  "$schema": "../../tools/repository-checks/schemas/module.schema.json",
+  "$schema": "../../tools/repository-linter/schemas/module.schema.json",
   "summary": "Simulate bursts of small things that fly, fall and fade, and draw them",
   "useWhen": [
     "Something bursts, crumbles or splashes, and its pieces should fly and fade",

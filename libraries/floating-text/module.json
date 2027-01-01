@@ -1,5 +1,5 @@
 {
-  "$schema": "../../tools/repository-checks/schemas/module.schema.json",
+  "$schema": "../../tools/repository-linter/schemas/module.schema.json",
   "summary": "Short texts that rise, fade and add up amounts that follow each other",
   "useWhen": [
     "A change of a value must show for a moment at the place where it happened",

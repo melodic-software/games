@@ -1,5 +1,5 @@
 {
-  "$schema": "../../tools/repository-checks/schemas/module.schema.json",
+  "$schema": "../../tools/repository-linter/schemas/module.schema.json",
   "summary": "Draw many capsules with two radii in one draw call, with three.js",
   "useWhen": [
     "A figure, a plant or a machine is built from rounded limbs that get thinner",

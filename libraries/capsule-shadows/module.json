@@ -1,5 +1,5 @@
 {
-  "$schema": "../../tools/repository-checks/schemas/module.schema.json",
+  "$schema": "../../tools/repository-linter/schemas/module.schema.json",
   "summary": "Soft shadows of capsules by formula, without a shadow map, for three.js",
   "useWhen": [
     "A moving figure made of capsules needs a soft shadow that never flickers or shows pixels",

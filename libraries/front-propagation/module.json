@@ -1,5 +1,5 @@
 {
-  "$schema": "../../tools/repository-checks/schemas/module.schema.json",
+  "$schema": "../../tools/repository-linter/schemas/module.schema.json",
   "summary": "When a spreading front, such as fire, frost or a crack, arrives at each cell",
   "useWhen": [
     "Something spreads from cell to cell at a speed that may differ from place to place",

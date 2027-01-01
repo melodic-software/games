@@ -1,5 +1,5 @@
 {
-  "$schema": "../../tools/repository-checks/schemas/module.schema.json",
+  "$schema": "../../tools/repository-linter/schemas/module.schema.json",
   "summary": "Distance, direction and movement on a sphere, and straight lines in a 3-sphere",
   "useWhen": [
     "Something moves over a globe, and latitude and longitude would fail at the poles",

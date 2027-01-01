@@ -1,5 +1,5 @@
 {
-  "$schema": "../../tools/repository-checks/schemas/module.schema.json",
+  "$schema": "../../tools/repository-linter/schemas/module.schema.json",
   "summary": "Shake, impulse and head bob as offsets to add to a finished camera",
   "useWhen": [
     "A camera must react to a blow, a rumble or footsteps, whatever moves the camera itself",

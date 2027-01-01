@@ -1,5 +1,5 @@
 {
-  "$schema": "../../tools/repository-checks/schemas/module.schema.json",
+  "$schema": "../../tools/repository-linter/schemas/module.schema.json",
   "summary": "Point to what is out of view, with edge markers and direction arcs",
   "useWhen": [
     "Something that matters may lie beside the view or behind the camera",

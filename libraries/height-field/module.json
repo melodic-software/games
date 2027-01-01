@@ -1,5 +1,5 @@
 {
-  "$schema": "../../tools/repository-checks/schemas/module.schema.json",
+  "$schema": "../../tools/repository-linter/schemas/module.schema.json",
   "summary": "Terrain as one height for each cell: height, gradient and ray hits at any point",
   "useWhen": [
     "You need the height or the slope of terrain between the cells of a grid",
