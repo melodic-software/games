@@ -1,6 +1,7 @@
 import { make } from "@melodic-software/design-system";
 
 import { corners, type Place, sides } from "../../core/docking.ts";
+import { hasNewReply } from "../../core/new-reply.ts";
 import { openDock } from "../dock/dock.ts";
 import { placeKey } from "../dock/place-key.ts";
 import { quietKey } from "../keys.ts";
@@ -20,6 +21,7 @@ export function openPanel(
   { root, keepPlacement }: { readonly root: ShadowRoot; readonly keepPlacement: KeepPlacement },
 ) {
   let isHeldOpen = false;
+  let newReplies = 0;
   const windows = parts.filter((part) => part.place === "window");
   const { keys, openWindow } = windowKeys(
     windows.filter(({ atFirst }) => atFirst === "closed"),
@@ -55,9 +57,19 @@ export function openPanel(
     tools,
   );
   function nameKeys(isFolded: boolean): void {
+    const hasNews = isFolded && newReplies > 0;
     fold.ariaExpanded = String(!isFolded);
     fold.ariaLabel = word(isFolded ? "panel.unfold" : "panel.fold");
-    fold.title = fold.ariaLabel;
+    fold.title = hasNews
+      ? `${fold.ariaLabel}\n${word("panel.newReplies", { count: newReplies })}`
+      : fold.ariaLabel;
+    fold.classList.toggle("has-news", hasNews);
+  }
+  function countReplies({ comments, seen }: View): void {
+    newReplies = [...comments.values()].filter(
+      (one) => !one.hasLeft && hasNewReply(one, seen),
+    ).length;
+    nameKeys(dock.isFolded());
   }
   const dock = openDock({
     node,
@@ -117,6 +129,7 @@ export function openPanel(
       for (const part of parts) {
         part.show(view);
       }
+      countReplies(view);
       lists.show(view);
       row.show();
     },

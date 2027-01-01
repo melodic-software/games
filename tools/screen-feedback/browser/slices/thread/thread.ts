@@ -5,6 +5,7 @@ import type { PlaceState } from "#core/contracts.ts";
 import { attachmentsOf, type NoScreenshot, snapshotsOf } from "#core/files.ts";
 import type { Comment, Reply } from "#core/generated/feedback-log.ts";
 import { newestOf, type Status, type Thread, threadIdOf } from "#core/log.ts";
+import { hasNewReply, isStep } from "#core/new-reply.ts";
 import type { KnownComment } from "#core/query.ts";
 import { textOf } from "#core/text.ts";
 
@@ -30,6 +31,7 @@ interface Row {
   readonly messages: number;
   readonly files: number;
   readonly isOpened: boolean;
+  readonly isNew: boolean;
 }
 interface Section {
   readonly page?: string;
@@ -50,8 +52,7 @@ export const thread: PanelSlice<"goTo"> = ({ openThread, listed, session, drafts
   function tellNews({ events, comments }: View): void {
     const newest = events.findLast((event) => event.type === "replied")?.reply;
     const about = newest && comments.get(newest.target[0]);
-    const isStep = newest?.["sf:status"] === "in-progress";
-    if (about && !isStep && heard !== undefined && newest.created > heard) {
+    if (about && !isStep(newest) && heard !== undefined && newest.created > heard) {
       const { number } = about;
       const words = textOf(newest) || word(`status.${newest["sf:status"]}`);
       news.textContent = word("thread.answered", { number, words });
@@ -131,7 +132,7 @@ const amount = (picture: IconName, count: number, title: string): HTMLElement =>
   make("span", { class: "amount", title }, icon(picture), String(count));
 const draw = (row: Row, acts: Acts): HTMLElement => {
   const { number, name, text, status, reply, trouble, lacks, messages, files, isOpened } = row;
-  const { targetToShow } = row;
+  const { targetToShow, isNew } = row;
   return make(
     "li",
     { class: "thread-row" },
@@ -144,7 +145,8 @@ const draw = (row: Row, acts: Acts): HTMLElement => {
         "aria-current": isOpened ? "true" : undefined,
         onclick: acts.open,
       },
-      make("b", { class: `number ${status}` }, String(number)),
+      make("b", { class: `number ${status}${isNew ? " has-news" : ""}` }, String(number)),
+      isNew ? make("span", { class: "unseen" }, word("thread.newReply")) : undefined,
       make(
         "span",
         { class: "thread-says" },
@@ -174,7 +176,7 @@ const draw = (row: Row, acts: Acts): HTMLElement => {
 
 const rowOf =
   (
-    { places }: View,
+    { places, seen }: View,
     { latest, now }: Pick<Drafts, "latest" | "now">,
   ): ((known: KnownComment) => Row) =>
   (known) => {
@@ -204,6 +206,7 @@ const rowOf =
       lacks: lacking(saidByPerson(known).map(latest), unsent),
       messages: items.length,
       files: items.flatMap(attachmentsOf).length,
+      isNew: hasNewReply(known, seen),
       isOpened: opened !== undefined && threadIdOf(opened) === comment.id,
     };
   };
