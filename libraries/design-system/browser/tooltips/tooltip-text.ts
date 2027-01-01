@@ -13,7 +13,6 @@ interface Given {
 
 const withExplanation = ":is([title], [aria-description]):not(iframe)";
 const valueHolders = "select, textarea";
-const controls = "a[href], button, input, select, summary, textarea, [role]";
 const becameOf = new WeakMap<Element, Given | "nothing">();
 
 const plain = (words: string): string => words.replaceAll(/\s+/g, " ").trim();
@@ -89,11 +88,7 @@ export function controlUnder(target: EventTarget | null | undefined): HTMLElemen
 }
 export function controlWithFocus(target: EventTarget | null): HTMLElement | undefined {
   const control = controlAt(target);
-  if (control === target) {
-    return control;
-  }
-  const isControl = target instanceof Element && target.matches(controls);
-  return isControl ? controlUnder(target) : undefined;
+  return control === target ? control : controlUnder(target);
 }
 
 function withdrawLastTitle(control: HTMLElement): void {
