@@ -63,18 +63,19 @@ async function becomesEmpty(folder: string): Promise<boolean> {
   return isEmpty();
 }
 
-const openInWsl = `import { syncBuiltinESMExports } from "node:module";
+const openOn = (release: string): string => `import { syncBuiltinESMExports } from "node:module";
 import os from "node:os";
-os.release = () => "6.18.0-microsoft-standard-WSL2";
+os.release = () => "${release}";
 syncBuiltinESMExports();
 const { startWindowForPerson } = await import(${JSON.stringify(import.meta.resolve("./window-for-person.ts"))});
 await using cleanUp = new AsyncDisposableStack();
-const { browser, name, whyNotWindows } = await startWindowForPerson(cleanUp);
+const { browser, name } = await startWindowForPerson(cleanUp).catch(({ message }) => {
+  console.log("No window. " + message);
+  process.exit();
+});
 const page = await browser.newPage();
-console.log(name + ", because " + whyNotWindows + await page.evaluate(() => navigator.userAgent + document.body.requestPointerLock));
-if (process.argv.includes("stay")) {
-  await new Promise(() => setInterval(() => undefined, 1000));
-}`;
+console.log(name + await page.evaluate(() => navigator.userAgent + document.body.requestPointerLock));
+await new Promise(() => setInterval(() => undefined, 1000));`;
 
 function installStandInsForWindows(folder: string): string {
   const starts = join(folder, "starts");
@@ -89,42 +90,48 @@ function installStandInsForWindows(folder: string): string {
   return starts;
 }
 
-test("When Chrome did not start, Edge came and signed the person in.", {
-  skip: whyNoWindow(),
-}, () => {
-  using cleanUp = new DisposableStack();
-  const workshop = mkdtempSync(join(tmpdir(), "windows-"));
-  cleanUp.defer(() => rmSync(workshop, { recursive: true, force: true, maxRetries: 10 }));
-  installChromiumWithoutScreen(join(workshop, "browsers"));
-  const windows = join(workshop, "windows");
-  const { PATH: path } = environmentWithoutScreen;
-  mkdirSync(windows);
-  const starts = installStandInsForWindows(windows);
-  const { stdout, stderr } = spawnSync(
-    process.execPath,
-    ["--input-type=module", "--eval", openInWsl],
-    {
-      env: {
-        ...environmentWithoutScreen,
-        DISPLAY: ":none",
-        PATH: [windows, path].join(delimiter),
-        PLAYWRIGHT_BROWSERS_PATH: join(workshop, "browsers"),
+for (const [computer, hasWindows, reason] of [
+  [
+    "whose Chrome does not start",
+    true,
+    /^No window\. Chrome on Windows closed .* It is being updated\.$/m,
+  ],
+  ["that reaches no Windows", false, /^No window\. .*cmd\.exe is not on PATH\. Make it available/m],
+] as const) {
+  test(`On a WSL ${computer}, Edge or a browser of Linux came and nobody said why.`, {
+    skip: whyNoWindow(),
+  }, () => {
+    using cleanUp = new DisposableStack();
+    const workshop = mkdtempSync(join(tmpdir(), "windows-"));
+    cleanUp.defer(() => rmSync(workshop, { recursive: true, force: true, maxRetries: 10 }));
+    installChromiumWithoutScreen(join(workshop, "browsers"));
+    const windows = join(workshop, "windows");
+    const { PATH: path } = environmentWithoutScreen;
+    mkdirSync(windows);
+    const starts = installStandInsForWindows(windows);
+    const { stdout, stderr } = spawnSync(
+      process.execPath,
+      ["--input-type=module", "--eval", openOn("6.18.0-microsoft-standard-WSL2")],
+      {
+        env: {
+          ...environmentWithoutScreen,
+          DISPLAY: ":none",
+          PATH: hasWindows ? [windows, path].join(delimiter) : path,
+          PLAYWRIGHT_BROWSERS_PATH: join(workshop, "browsers"),
+        },
+        encoding: "utf8",
+        timeout: PATIENCE_MS,
       },
-      encoding: "utf8",
-      timeout: PATIENCE_MS,
-    },
-  );
-  assert.match(
-    stdout,
-    /^Chromium on this computer, because Chrome on Windows closed .* It is being updated\./,
-    stderr,
-  );
-  const files = [...readFileSync(starts, "utf8").matchAll(/-File (\w+\.exe)/g)];
-  assert.deepEqual(
-    files.map(([, file]) => file),
-    ["chrome.exe"],
-  );
-});
+    );
+    assert.match(stdout, reason, stderr);
+    const started = existsSync(starts) ? readFileSync(starts, "utf8") : "";
+    const files = [...started.matchAll(/-File (\w+\.exe)/g)];
+    assert.deepEqual(
+      files.map(([, file]) => file),
+      hasWindows ? ["chrome.exe"] : [],
+    );
+  });
+}
 
 test("a window is visible, and nothing of it is left after kill -9", {
   skip: whyNoWindow(),
@@ -135,23 +142,26 @@ test("a window is visible, and nothing of it is left after kill -9", {
   installChromiumWithoutScreen(join(workshop, "browsers"));
   const scratch = join(workshop, "scratch");
   mkdirSync(scratch);
-  const owner = spawn(process.execPath, ["--input-type=module", "--eval", openInWsl, "stay"], {
-    env: {
-      ...environmentWithoutScreen,
-      DISPLAY: ":none",
-      PLAYWRIGHT_BROWSERS_PATH: join(workshop, "browsers"),
-      TMPDIR: scratch,
+  const owner = spawn(
+    process.execPath,
+    ["--input-type=module", "--eval", openOn("6.18.0-generic")],
+    {
+      env: {
+        ...environmentWithoutScreen,
+        DISPLAY: ":none",
+        PLAYWRIGHT_BROWSERS_PATH: join(workshop, "browsers"),
+        TMPDIR: scratch,
+      },
+      stdio: ["ignore", "pipe", "inherit"],
     },
-    stdio: ["ignore", "pipe", "inherit"],
-  });
+  );
   cleanUp.defer(async () => {
     owner.kill("SIGKILL");
     await becomesEmpty(scratch);
   });
   const { value } = await owner.stdout[Symbol.asyncIterator]().next();
   const browser = String(value);
-  assert.match(browser, /^Chromium on this computer, because .*cmd\.exe is not on PATH\./);
-  assert.doesNotMatch(browser, /--browser/);
+  assert.match(browser, /^Chromium on this computer/);
   assert.doesNotMatch(browser, /Headless/);
   assert.match(browser, /native code/);
   assert.ok(isRunningIn(scratch));

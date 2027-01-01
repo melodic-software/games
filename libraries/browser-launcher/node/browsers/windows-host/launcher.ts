@@ -32,7 +32,7 @@ function findProgram(file: string, whatItIs: string): string {
   const found = folders.map((folder) => join(folder, file)).find((path) => existsSync(path));
   if (!found) {
     throw missingHere(
-      `A browser on Windows needs ${whatItIs}: ${file} is not on PATH. Make it available, or use --browser local-chromium if software drawing is good enough.`,
+      `A browser on Windows needs ${whatItIs}: ${file} is not on PATH. Make it available to use one.`,
     );
   }
   return found;
