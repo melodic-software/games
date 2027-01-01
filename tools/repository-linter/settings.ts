@@ -158,5 +158,7 @@ export function moduleOf(settings: Settings, path: string): string | undefined {
   return name && `${parent}/${name}`;
 }
 
-export const isVendored = ({ vendorDirectories }: Settings, path: string): boolean =>
-  path.split("/").some((folder) => vendorDirectories.includes(folder));
+export const isVendored = (
+  { vendorDirectories }: Pick<Settings, "vendorDirectories">,
+  path: string,
+): boolean => path.split("/").some((folder) => vendorDirectories.includes(folder));

@@ -12,8 +12,13 @@ const reference = new RegExp(
 /** Programs that build a page often only warn about a missing picture, or say nothing at all. */
 export function checkReferences(repository: Repository, report: Report): void {
   const known = new Set(repository.files);
+  const { selection } = repository;
+  const isOneGone = selection.includesSome((path) => !known.has(path));
+  const files = repository.files.filter((path) => isOneGone || selection.includes(path));
   for (const { folder, module } of repository.pieces) {
-    const paths = textFilesIn(repository, folder).filter((one) => !isOfFormats(module, one));
+    const paths = textFilesIn({ ...repository, files }, folder).filter(
+      (one) => !isOfFormats(module, one),
+    );
     for (const path of paths) {
       for (const [, target = ""] of readText(repository.root, path).matchAll(reference)) {
         const places = [dirname(path), folder, `${folder}/public`].map((from) =>
