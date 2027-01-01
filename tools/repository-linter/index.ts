@@ -1,4 +1,7 @@
-export { lineOf } from "./repository.ts";
+export { Report } from "./report.ts";
+export { lineOf, listFiles } from "./repository.ts";
+export { checkPorts } from "./rules/ports.ts";
+export { Selection } from "./selection.ts";
 export {
   type KnownVariables,
   type StyleSource,

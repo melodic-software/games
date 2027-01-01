@@ -1,8 +1,14 @@
 import { lstatSync } from "node:fs";
-import { join } from "node:path/posix";
+import { dirname, join, matchesGlob } from "node:path/posix";
 
 import type { Report } from "../report.ts";
-import { type CodeFiles, folderOfTheLinter, matches, type Repository } from "../repository.ts";
+import {
+  folderOfTheLinter,
+  type HeldFiles,
+  matches,
+  type Repository,
+  selectedFiles,
+} from "../repository.ts";
 import { foldersNamedIn, parentFoldersOf, settingsFile } from "../settings.ts";
 
 const manifest = "module.json";
@@ -14,9 +20,9 @@ export function checkLayout(repository: Repository, report: Report): void {
   checkLinks(repository, report);
 }
 
-function checkLinks({ root, files }: CodeFiles, report: Report): void {
-  for (const path of files) {
-    if (!lstatSync(join(root, path)).isFile()) {
+function checkLinks(held: HeldFiles, report: Report): void {
+  for (const path of selectedFiles(held)) {
+    if (!lstatSync(join(held.root, path)).isFile()) {
       report.refuse(
         path,
         "is a link or another repository, and the rules cannot look behind it",
@@ -28,9 +34,26 @@ function checkLinks({ root, files }: CodeFiles, report: Report): void {
 
 const withoutPattern = (workspace: string): string =>
   workspace.replace(/\/(?:[^/]*[*?{[(].*)?$/, "");
+const isPattern = (folder: string): boolean => /[*?{[(]/.test(folder);
 
-function checkRoot({ files, settings, workspaces }: Repository, report: Report): void {
-  const named = [...foldersNamedIn(settings), ...workspaces.map(withoutPattern)];
+function foldersAbove(path: string): string[] {
+  const folder = dirname(path);
+  return folder === "." ? [] : [folder, ...foldersAbove(folder)];
+}
+
+function foldersOfWorkspaces({ files, workspaces }: Repository): string[] {
+  const named = workspaces.map(withoutPattern);
+  const patterns = named.filter(isPattern);
+  const folders = patterns.length > 0 ? [...new Set(files.flatMap(foldersAbove))] : [];
+  return [
+    ...named.filter((folder) => !isPattern(folder)),
+    ...folders.filter((folder) => patterns.some((pattern) => matchesGlob(folder, pattern))),
+  ];
+}
+
+function checkRoot(repository: Repository, report: Report): void {
+  const { files, settings } = repository;
+  const named = [...foldersNamedIn(settings), ...foldersOfWorkspaces(repository)];
   const sorted = (folders: string[]): string[] =>
     [...new Set(folders)].toSorted((one, other) => one.localeCompare(other));
   const known = sorted(named.map((folder) => folder.split("/")[0] ?? ""));

@@ -38,6 +38,14 @@ refuses(
     });
   },
 );
+refuses(
+  "an address of this computer with a port that other code claims",
+  /fold\.ts:1 claims port 4730.*fly\.ts:2/,
+  (root) => {
+    put(root, fold, claim);
+    put(root, fly, '\nexport const relay = "ws://127.0.0.1:4730/room";');
+  },
+);
 accepts("different ports, and one port twice in its own file", (root) => {
   put(root, fold, `${claim} export const relayPort = 4730;`);
   put(root, fly, "export const usualPort = 4731;");
@@ -68,6 +76,9 @@ test("code claims a port where it gives the port a name", () => {
     "const open = (port = 4735) => port;",
     "const open = ({ port = 4735 }) => port;",
     "class Door { port = 4735; }",
+    'const page = "http://localhost:4735/";',
+    "const page = `http://[::1]:4735/`;",
+    'proxy({ "/relay": "ws://127.0.0.1:4735" });',
   ]) {
     assert.deepEqual(named(code), [4735], code);
   }
@@ -77,6 +88,10 @@ test("code claims a port where it gives the port a name", () => {
     "const port = { height: tall };",
     "let port: number;",
     "const [, port] = list;",
+    'const page = "http://example.com:4735/";',
+    'const page = "http://my-localhost:4735/";',
+    'const page = "http://localhost:80/"; const time = "127.0.0.1:47351234";',
+    'const page = "http://localhost:" + place;',
   ]) {
     assert.deepEqual(named(code), [], code);
   }

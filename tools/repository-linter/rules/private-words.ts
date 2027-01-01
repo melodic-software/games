@@ -4,7 +4,7 @@ import { join } from "node:path/posix";
 import { howToTakeOutOfHistory, notPushed, placeInHistory } from "../outgoing-commits.ts";
 import { howToName, readPrivateWords } from "../private-words.ts";
 import type { Report } from "../report.ts";
-import type { Repository } from "../repository.ts";
+import { type Repository, selectedFiles } from "../repository.ts";
 import { askGit } from "../run.ts";
 import { olderFiles, readOldFile } from "./history.ts";
 
@@ -41,7 +41,8 @@ const withoutZeros = (bytes: string): string =>
   Buffer.from(bytes, "latin1").toString("utf8").replaceAll("\0", "");
 
 function* placesIn(repository: Repository): Generator<Place> {
-  const { root, files, outgoing } = repository;
+  const { root, outgoing } = repository;
+  const files = selectedFiles(repository);
   const fix = "Take it out, or call it something else";
   yield { where: "The name of a file or a folder", text: files.join("\n"), fix };
   for (const path of files) {
