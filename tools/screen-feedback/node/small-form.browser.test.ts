@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { suite, test } from "node:test";
 
+import { mostMillisecondsBetweenClicks } from "../browser/desk/wall.ts";
 import { asked, atRow, commentOnRow, request } from "./fixtures/asked.ts";
 import { inBrowser, type Stage } from "./fixtures/callouts.ts";
 
@@ -68,6 +69,7 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
     assert.deepEqual(await unseen(stage, ["Sent. Thank you.", "Withdraw my answers"]), []);
     await person.seesNoKey("Send all");
 
+    await page.waitForTimeout(mostMillisecondsBetweenClicks);
     await person.pressSlowly("Details");
     assert.deepEqual(await unseen(stage, ["The new start screen", "Ask a question"]), []);
     await person.seesNoKey("Skip");
@@ -97,6 +99,8 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
       const { person, page, ask } = stage;
       await page.emulateMedia({ reducedMotion: "no-preference" });
       await person.press("Cards");
+      await person.press("Next");
+      await person.press("Keep 12 px");
       await ask({ word: "request", request: request("guide") });
       await person.sees("Join a table");
       await person.pressSlowly("Could not");
