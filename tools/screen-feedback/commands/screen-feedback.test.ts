@@ -51,6 +51,7 @@ test("a wrong request says what is right, before anything starts", () => {
     [["reply", "-"], /\[\{"comment":"c1"/, '[{"comment":"c1","status":"done"},{"comment":"c2"}'],
     [["reply", "-"], /with c2/, '[{"comment":"c1","status":"done"},{"comment":"c2"}]'],
     [["reply", "-"], /no "words"/, '[{"comment":"c1","status":"done","words":"It is wider"}]'],
+    [["reply", "-"], /text for c1/, '[{"comment":"c1","status":"done","text":["It is wider"]}]'],
     [["reply", "-"], /looks like/, "[null]"],
     [["ack"], /in the answer of listen/],
     [["open"], /http:\/\/localhost/],
@@ -122,12 +123,16 @@ test("what another program is just setting is not lost", async () => {
   assert.deepEqual(JSON.parse(readFileSync(path, "utf8")), { font: "page", textSize: 90 });
 });
 
-test("started through npm, the folder of the caller counts", () => {
+test("started by npm, the folder of the caller counts, and below another program its own", () => {
   const caller = mkdtempSync(join(folder, "caller-"));
-  const storeOf = (from?: string): string =>
-    JSON.parse(run(["comments"], "", from ? { INIT_CWD: from } : {}).stdout).store;
-  assert.notEqual(storeOf(caller), storeOf());
-  assert.equal(storeOf(folder), storeOf());
+  const storeOf = (from: string, startedFor = folder): string => {
+    const npm = { INIT_CWD: from, npm_package_json: join(startedFor, "package.json") };
+    return JSON.parse(run(["comments"], "", npm).stdout).store;
+  };
+  const own = JSON.parse(run(["comments"]).stdout).store;
+  assert.notEqual(storeOf(caller), own);
+  assert.equal(storeOf(folder), own);
+  assert.equal(storeOf(caller, caller), own);
 });
 
 test("without a browser the agent learns that something is missing here", () => {

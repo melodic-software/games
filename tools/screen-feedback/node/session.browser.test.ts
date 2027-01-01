@@ -259,15 +259,19 @@ test("the session ends some time after its last page was closed", inBrowser, asy
   const { endpoint } = await browser.bind("person");
   const store = storeIn(folder);
   const started = Promise.withResolvers<void>();
-  const running = runProcess(store, { started: started.resolve, idle: 2000 });
+  const idle = 2000;
+  const running = runProcess(store, { started: started.resolve, idle });
   await started.promise;
-  await callProcess(store, { word: "open", url: `${site}/page`, attach: endpoint });
+  const opened = await callProcess(store, { word: "open", url: `${site}/page`, attach: endpoint });
   cleanUp.defer(async () => void (await callProcess(store, { word: "close" })));
+  assert.equal(typeof opened === "object" && opened.exitCode, 0);
   const [page] = browser.contexts().flatMap((context) => context.pages());
-  await page?.close();
-  const isOver = await Promise.race([
-    running.then(() => true),
-    setTimeout(10_000, false, { ref: false }),
+  assert.ok(page);
+  const closed = Date.now();
+  await page.close();
+  const ended = await Promise.race([
+    running.then(() => Date.now()),
+    setTimeout(10_000, 0, { ref: false }),
   ]);
-  assert.equal(isOver, true);
+  assert.ok(ended - closed >= idle, `It ended ${ended - closed} ms after its page.`);
 });
