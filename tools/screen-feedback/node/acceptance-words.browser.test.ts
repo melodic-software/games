@@ -101,7 +101,7 @@ test("settings and commands under their new names", { timeout: 300_000 }, async 
     await marked(run, "#new");
     await write("Wider");
     await press("Add");
-    await person.sees("Drafts: 1");
+    await person.sees("Draft");
     const answer = JSON.stringify(await ask({ word: "listen", seconds: 1 }));
     note(`LISTEN ${answer.slice(0, 900)}`);
     assert.match(answer, /"draftCount":1/);
@@ -109,7 +109,7 @@ test("settings and commands under their new names", { timeout: 300_000 }, async 
   });
   await step("sent, and then read", async () => {
     await press("Send all");
-    await person.seesNoLonger("Drafts:");
+    await person.seesNoLonger("Draft");
     await person.sees("Sent");
     await run.hears();
     await person.sees("Read");

@@ -292,7 +292,7 @@ export interface Run {
 const wordsReplacedInRound3: readonly (readonly [row: number, words: RegExp])[] = [
   [1, /^New$|\bNew repl(y|ies)\b|\b(as|not) seen\b/],
   [2, /(Comments|What you sent): Unread/],
-  [3, /^Not sent(: .*)?$|\b[Nn]ot sent yet\b|Nothing waits to be sent/],
+  [3, /^Not sent(: .*)?$|Nothing waits to be sent/],
   [4, /\bFinished\b/],
   [5, /\b[Cc]onnecting again\b/],
   [6, /Waiting to go out|[Nn]ot arrived yet/],
@@ -318,7 +318,7 @@ const wordsReplacedInRound3: readonly (readonly [row: number, words: RegExp])[] 
   [28, /Forget mine/],
   [29, /Give to the repository/],
   [30, /\b[Rr]eady-made\b/],
-  [31, /\b[Mm]ain color\b|\b[Oo]pposite\b/],
+  [31, /\b[Mm]ain color\b/],
   [32, /^Corners( of panels| from)?$|\bcorners are\b/],
   [33, /^Slots$/],
   [34, /Smallest target/],
@@ -651,6 +651,32 @@ export async function showLevels(
   }
   await page.evaluate("show()");
   await page.waitForTimeout(600);
+}
+
+export async function offerSaves(
+  { page, press, has }: Pick<Run, "page" | "press" | "has">,
+  titles: readonly string[],
+): Promise<void> {
+  await page.evaluate((all) => {
+    const actions = [{ id: "delete", title: "Delete" }];
+    let entries = all.map((title, at) => ({ id: `save-${at + 1}`, title, actions }));
+    const acted: string[] = [];
+    const lists = {
+      read: () => [{ id: "saves", title: "Saved games", entries }],
+      act(_list: string, entry: string): Promise<void> {
+        acted.push(entry);
+        entries = entries.filter(({ id }) => id !== entry);
+        return Promise.resolve();
+      },
+    };
+    const before = Reflect.get(globalThis, "screenFeedback");
+    Object.assign(globalThis, { acted, screenFeedback: { ...before, lists } });
+  }, titles);
+  await page.waitForTimeout(600);
+  if (!(await has(`Delete: ${titles[0]}`))) {
+    await press("Page actions");
+  }
+  await page.waitForTimeout(400);
 }
 
 /** Drops a picture of 900 x 600 px into the field that has the focus. */

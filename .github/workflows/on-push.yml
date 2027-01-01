@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [commit-to-be-named]
+        target: [ab0738ec7c0ba299dc0b0b22071541ed9b531616]
         part:
           - words
           - phone
@@ -42,6 +42,8 @@ jobs:
           - list-answers
           - list-entries
           - choices
+          - trouble
+          - second-press
         include:
           - part: choices
             target: 7a15b9eebe247449b8431e368a350ac74c6baad3

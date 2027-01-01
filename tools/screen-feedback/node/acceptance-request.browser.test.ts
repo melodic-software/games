@@ -22,6 +22,13 @@ const looks: Readonly<Record<string, BrowserContextOptions>> = {
   "zoom-200": { viewport: { width: 640, height: 400 }, deviceScaleFactor: 2 },
   forced: { forcedColors: "active", colorScheme: "dark" },
 };
+const receiptIn = (root: ShadowRoot): string =>
+  JSON.stringify(
+    [...root.querySelectorAll("*")]
+      .filter((one) => one.children.length === 0 && one.checkVisibility())
+      .map((one) => one.textContent?.trim())
+      .filter((words) => /^(Sent|Read|Unread)\b/.test(words ?? "")),
+  );
 for (const [name, options] of Object.entries(looks)) {
   test(`requests at ${name}`, { timeout: 600_000, skip }, async () => {
     await using cleanUp = new AsyncDisposableStack();
@@ -59,7 +66,13 @@ for (const [name, options] of Object.entries(looks)) {
     await step("approve sent", async () => {
       await press("Send");
       await person.sees("Sent. Thank you.");
+      await page.waitForTimeout(1000);
+      note(`RECEIPT before the agent reads: ${await person.look(receiptIn)}`);
+    });
+    await step("read by the agent", async () => {
       await heard();
+      await page.waitForTimeout(1000);
+      note(`RECEIPT after the agent has read: ${await person.look(receiptIn)}`);
     });
     await step("withdrawn", () => press("Withdraw my answers"));
     await step("choose", async () => {

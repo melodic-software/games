@@ -112,7 +112,7 @@ test("everything with the keyboard alone", { timeout: 600_000 }, async () => {
     await keyboard.press("Escape");
     await tabTo("Send all");
     await keyboard.press("Enter");
-    await person.seesNoLonger("Drafts:");
+    await person.seesNoLonger("Draft");
     note(`After Send all the focus is at: ${await where()}`);
   });
   await step("a reply opened by key", async () => {

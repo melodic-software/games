@@ -111,7 +111,7 @@ for (const kind of kinds) {
       });
       await step("sent", async () => {
         await press("Send all");
-        await person.seesNoLonger("Drafts:");
+        await person.seesNoLonger("Draft");
         await heard();
       });
       await step("agent has replied", async () => {

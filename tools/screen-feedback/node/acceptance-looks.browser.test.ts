@@ -137,7 +137,7 @@ for (const [name, options] of Object.entries(looks)) {
     });
     await step("sent", async () => {
       await press("Send all");
-      await person.seesNoLonger("Drafts:");
+      await person.seesNoLonger("Draft");
     });
     await step("agent has read", async () => {
       await run.hears();
@@ -196,7 +196,7 @@ for (const [name, options] of Object.entries(looks)) {
     await step("sort menu", async () => {
       await press("Comments");
       await press("Sort");
-      await person.sees("Status");
+      await person.sees("Group by status");
     });
     await step("search finds nothing", async () => {
       await page.keyboard.press("Escape");

@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { type Driven, drivenAt, expanded, looks, showLevels } from "./fixtures/acceptance.ts";
+import {
+  type Driven,
+  drivenAt,
+  expanded,
+  looks,
+  offerSaves,
+  showLevels,
+} from "./fixtures/acceptance.ts";
 
 const wide390 = { viewport: { width: 390, height: 844 } };
 const allLooks = {
@@ -32,7 +39,7 @@ const colorsIn = (root: ShadowRoot): string => {
   const entry = root.querySelector(".page-lists li");
   const parts = {
     title: entry?.querySelector("span"),
-    answer: entry?.querySelector("[role=status]"),
+    answer: entry?.querySelector(".answer"),
     load: entry?.querySelector("button"),
     refused: entry?.querySelector("[aria-disabled=true]"),
   };
@@ -45,6 +52,15 @@ const colorsIn = (root: ShadowRoot): string => {
       return `${name}: ${color} on ${backgroundColor}, border ${border}, weight ${fontWeight}, opacity ${opacity}`;
     })
     .join(" ; ");
+};
+
+const focusIn = ({ activeElement: one }: ShadowRoot): string => {
+  if (!one) {
+    return "nothing in the tool";
+  }
+  const { outline, outlineOffset } = getComputedStyle(one);
+  const { top, bottom } = one.getBoundingClientRect();
+  return `${one.localName} "${one.ariaLabel ?? one.textContent?.slice(0, 50)}", outline ${outline}, offset ${outlineOffset}, from ${Math.round(top)} to ${Math.round(bottom)}, ring ${one.matches(":focus-visible")}`;
 };
 
 interface Told {
@@ -137,6 +153,45 @@ for (const [name, options] of Object.entries(allLooks)) {
         );
       });
     }
+    assert.deepEqual(run.failed(), []);
+  });
+
+  test(`an entry is deleted at ${name}`, { timeout: 300_000 }, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const run = await drivenAt(cleanUp, `list-deleted-${name}`, "/acceptance/house", options);
+    const { page, person, step, press, note } = run;
+    await expanded(run);
+    await step("saved games", async () => {
+      await offerSaves(run, [
+        "Autumn",
+        "Winter",
+        "A long winter in the glass house by the river",
+        "Spring",
+      ]);
+    });
+    for (const [at, title] of [
+      "Winter",
+      "Spring",
+      "Autumn",
+      "A long winter in the glass house by the river",
+    ].entries()) {
+      await step(`${at + 1}: ${title} is deleted by key`, async () => {
+        await person.goToKey(`Delete: ${title}`);
+        await page.keyboard.press("Enter");
+        await page.waitForTimeout(500);
+        note(`DELETED ${title} by key, the focus is at: ${await person.look(focusIn)}`);
+      });
+    }
+    await step("one Tab later", async () => {
+      await page.keyboard.press("Tab");
+      note(`AFTER ALL, one Tab later: ${await person.focused()}`);
+    });
+    await step("deleted by the pointer", async () => {
+      await offerSaves(run, ["Autumn", "Winter", "Spring"]);
+      await press("Delete: Winter");
+      await page.waitForTimeout(500);
+      note(`DELETED Winter by the pointer, the focus is at: ${await person.look(focusIn)}`);
+    });
     assert.deepEqual(run.failed(), []);
   });
 

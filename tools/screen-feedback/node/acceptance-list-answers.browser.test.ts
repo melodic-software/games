@@ -7,7 +7,7 @@ const wide390 = { viewport: { width: 390, height: 844 } };
 const allLooks = { ...looks, "390-mouse": wide390 } as const;
 const reader = (source: string): ((root: ShadowRoot) => string) =>
   ({ toString: () => source }) as unknown as (root: ShadowRoot) => string;
-const answersIn = `[...root.querySelectorAll(".settings [role=status]")].filter((one) => one.textContent.trim() && one.checkVisibility())`;
+const answersIn = `[...root.querySelectorAll(".page-lists .answer, .settings > .told")].filter((one) => one.textContent.trim() && one.checkVisibility())`;
 const covered = reader(`(root) => {
   const all = ${answersIn}.map((told) => {
     const a = told.getBoundingClientRect(), entry = told.closest("li");
