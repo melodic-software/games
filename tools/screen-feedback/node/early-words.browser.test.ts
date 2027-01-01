@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { stageAt } from "./fixtures/callouts.ts";
 import { inBrowser } from "./fixtures/stage.ts";
 
-const slowdown = 12;
+const slowdown = 1;
 async function isSent(waits: boolean): Promise<boolean> {
   await using cleanUp = new AsyncDisposableStack();
   const { page, person, ask } = await stageAt(cleanUp, "/next");
@@ -16,8 +16,23 @@ async function isSent(waits: boolean): Promise<boolean> {
   await page.mouse.move(box.x - 6, box.y - 6);
   await page.mouse.down();
   await page.mouse.move(box.x + 200, box.y + box.height, { steps: 5 });
-  await page.mouse.up();
+  const end = { x: box.x + 200, y: box.y + box.height };
+  const key = (type: "keyDown" | "keyUp", given: object) =>
+    driver.send("Input.dispatchKeyEvent", { type, ...given });
+  const words = () =>
+    [..."Why?"].flatMap((text) => [
+      key("keyDown", { text, key: text }),
+      key("keyUp", { key: text }),
+    ]);
+  const enter = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, modifiers: 2 };
+  const release = driver.send("Input.dispatchMouseEvent", {
+    type: "mouseReleased",
+    button: "left",
+    clickCount: 1,
+    ...end,
+  });
   if (waits) {
+    await release;
     await person.look(
       (root) =>
         new Promise<void>((resolve) => {
@@ -27,8 +42,7 @@ async function isSent(waits: boolean): Promise<boolean> {
         }),
     );
   }
-  await page.keyboard.type("Why?");
-  await page.keyboard.press("Control+Enter");
+  await Promise.all([release, ...words(), key("keyDown", enter), key("keyUp", enter)]);
   await driver.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   for (let looks = 0; looks < 20; looks++) {
     const { comments, unsentCount } = await ask({ word: "comments" });
