@@ -97,6 +97,15 @@ export function keepKeysIn(root: ShadowRoot, hearsInTurn: boolean): () => void {
   };
 }
 
+const isHostOfHiddenFocus = (target: EventTarget | undefined): boolean =>
+  target instanceof HTMLElement &&
+  target === document.activeElement &&
+  target !== document.body &&
+  target.shadowRoot === null &&
+  target.tabIndex < 0 &&
+  !target.hasAttribute("tabindex") &&
+  !target.isContentEditable;
+
 function heardBy(actions: readonly KeyAction[]) {
   let held: { readonly key: string; readonly letGo: () => void } | undefined;
   const release = (): void => {
@@ -108,7 +117,7 @@ function heardBy(actions: readonly KeyAction[]) {
     takes(event: KeyboardEvent): boolean {
       const [target] = event.composedPath();
       const action = actionFor(event, holderOf(target), actions);
-      if (!action || event.altKey) {
+      if (!action || event.altKey || isHostOfHiddenFocus(target)) {
         return false;
       }
       event.preventDefault();
