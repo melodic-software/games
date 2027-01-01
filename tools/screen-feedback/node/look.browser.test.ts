@@ -6,6 +6,7 @@ import { test } from "node:test";
 import type { Page } from "playwright-core";
 
 import { asked, type Name } from "./fixtures/asked.ts";
+import { startGame } from "./fixtures/canvas-game.ts";
 import type { Person } from "./fixtures/person.ts";
 import { stageWith, useTool } from "./fixtures/stage.ts";
 
@@ -170,5 +171,55 @@ for (const kind of kinds) {
         assert.deepEqual(notShown, []);
       });
     }
+  }
+}
+
+for (const kind of kinds) {
+  for (const width of [1280, 390]) {
+    const prefix = `${kind}-${width}-page`;
+    test(`what a page hands over, ${prefix}`, { timeout: 120_000 }, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person, ask } = await stageWith(cleanUp, html, width);
+      if (kind === "forced") {
+        await page.emulateMedia({ forcedColors: "active" });
+      }
+      const { step, notShown } = around(page, prefix);
+      await startGame(page);
+      await step("1-comment", async () => {
+        await person.press("Point");
+        await person.mark(Math.min(400, width - 60), 300);
+        await person.write("Too low");
+        await page.keyboard.press("Control+Enter");
+        await unfold(person);
+        await person.press("1");
+        await person.sees("Restore state");
+      });
+      await step("2-restored", () => person.press("Restore state"));
+      await step("3-values", async () => {
+        await page.keyboard.press("Escape");
+        await unfold(person);
+        await person.press("Values of the page");
+      });
+      await step("4-suggested", async () => {
+        await person.look((root) =>
+          root.querySelector<HTMLElement>(".row-number [tabindex='0']")?.focus(),
+        );
+        await page.keyboard.press("ArrowRight");
+        await person.press("Suggest these values");
+        await person.sees("Speed: 3");
+      });
+      await step("5-lists", async () => {
+        await page.keyboard.press("Enter");
+        await unfold(person);
+        await person.press("Lists of the page");
+      });
+      await step("6-controls-off", async () => {
+        await ask({ word: "set", scope: "user", name: "controls.arrow", value: "off" });
+        await ask({ word: "set", scope: "user", name: "controls.search", value: "hidden" });
+        await page.keyboard.press("Escape");
+        await unfold(person);
+      });
+      assert.deepEqual(notShown, []);
+    });
   }
 }
