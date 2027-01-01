@@ -1,17 +1,21 @@
 import { quietKey } from "../../keys.ts";
-import type { PanelSlice } from "../../slice.ts";
+import type { PanelPart, PanelSlice } from "../../slice.ts";
 import { word } from "../../strings.ts";
 
 export const undo: PanelSlice = ({ drafts, openWindow }) => {
-  const key = quietKey({ words: word("marks.undo"), icon: "undo", help: word("undo.help") }, () => {
-    openWindow();
-    void drafts.undo();
-  });
-  return {
-    node: key,
-    place: "body",
-    show() {
-      key.disabled = !drafts.canUndo();
-    },
+  const keyTo = (act: "undo" | "redo", isPossible: () => boolean): PanelPart => {
+    const face = { words: word(`marks.${act}`), icon: act, help: word(`${act}.help`) };
+    const key = quietKey(face, () => {
+      openWindow();
+      void drafts[act]();
+    });
+    return {
+      node: key,
+      place: "body",
+      show() {
+        key.disabled = !isPossible();
+      },
+    };
   };
+  return [keyTo("undo", drafts.canUndo), keyTo("redo", drafts.canRedo)];
 };
