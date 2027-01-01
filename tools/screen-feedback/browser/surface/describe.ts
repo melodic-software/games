@@ -62,7 +62,7 @@ export const commentOnPage = (source = urlHere()): Comment =>
 const here = () => ({ type: "SpecificResource", source: urlHere() }) as const;
 
 export function describeActedOn(element: Element, point?: Point): Located {
-  const text = readPage(alsoTyped);
+  const text = readPage({ leavesOut: alsoTyped });
   const isSurface = point !== undefined && isOnlySurface(element, text);
   const drawing = isSurface ? ({ kind: "point", points: [point] } as const) : undefined;
   const part = text.partOf(element);

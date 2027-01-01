@@ -76,10 +76,11 @@ test("a thing that is quoted only in part has no words to replace", inBrowser, a
   await person.press("Point");
   await person.mark(60, 60);
   await person.sees("One word.");
+  await person.seesKey("Hide this mark");
   const offered = await person.look((root) =>
     [...root.querySelectorAll<HTMLElement>(".editor .extras button")]
       .filter((one) => one.checkVisibility())
       .map((one) => one.textContent),
   );
-  assert.deepEqual(offered, ["Details"]);
+  assert.deepEqual(offered, ["Details", "Hide this mark"]);
 });

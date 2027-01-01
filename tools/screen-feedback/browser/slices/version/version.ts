@@ -28,8 +28,8 @@ const offerVersion: PanelSlice = ({ screen, drafts }) => {
   return {
     node,
     place: "front",
-    show({ isOutdated, isDisconnected, settings, tool }) {
-      node.hidden = !isOutdated || isDisconnected;
+    show({ isOutdated, connection, settings, tool }) {
+      node.hidden = !isOutdated || connection !== "connected";
       say(notice, node.hidden ? "" : word("version.ready"));
       const isBusy = drafts.now() !== undefined || tool !== undefined;
       if (!node.hidden && settings.now.reload === "auto" && !isBusy && !isLoading) {

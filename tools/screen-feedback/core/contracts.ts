@@ -4,7 +4,7 @@ import type { ThemeChange } from "./change-themes.ts";
 import type { FilterName, SortingName } from "./comment-list.ts";
 import type { Gesture, Mark } from "./compose.ts";
 import type { Edit } from "./edit.ts";
-import type { FrameHere } from "./frames.ts";
+import type { FrameHere, Placed } from "./frames.ts";
 import type { Callout, FeedbackRequest, LogEvent, Request } from "./generated/feedback-log.ts";
 import type { PageStyle } from "./page-colors.ts";
 import type { WaitingBatch } from "./query.ts";
@@ -38,7 +38,7 @@ export interface FileToKeep {
 
 export interface Presence {
   readonly isListening: boolean;
-  readonly lastHeard: string;
+  readonly lastHeard?: string;
   readonly step?: { readonly text: string; readonly at: string };
 }
 export interface SessionState extends Stored {
@@ -59,11 +59,6 @@ export interface Where {
   readonly box: Box;
   readonly arrow?: Box;
   readonly number?: Box;
-}
-export interface Placed {
-  readonly x: number;
-  readonly y: number;
-  readonly scale: number;
 }
 export interface FrameMark extends Where {
   readonly mark: Mark;

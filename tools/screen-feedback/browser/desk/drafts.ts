@@ -28,7 +28,7 @@ import type { Comment, Reply, Snapshot, Target } from "../../core/generated/feed
 import { Refused } from "../../core/refused.ts";
 import { textOf, withText } from "../../core/text.ts";
 import type { DocumentSession, LeftBehind, UnstoredFile } from "../../core/wire.ts";
-import type { Draft, Drafts } from "../slice.ts";
+import type { Connection, Draft, Drafts } from "../slice.ts";
 import { word } from "../strings.ts";
 import type { Pictures } from "./pictures.ts";
 
@@ -37,7 +37,7 @@ interface Given {
   readonly pictures: Pictures;
   readonly kept: (id: string) => Comment | Reply | undefined;
   readonly sent: (item: Comment | Reply) => Comment | Reply | undefined;
-  readonly isDisconnected: () => boolean;
+  readonly connection: () => Connection;
   readonly explain: (error: unknown) => string;
   readonly changed: () => void;
 }
@@ -63,6 +63,7 @@ const isReply = (item: Comment | Reply | undefined): item is Reply =>
   item?.motivation === "replying";
 
 type Drawn = Mark["target"] & { readonly state: Snapshot };
+type Wish = () => readonly string[];
 interface Step {
   readonly item: Comment | Reply;
   readonly before: Comment | Reply | undefined;
@@ -71,7 +72,8 @@ interface Step {
 }
 
 export function openDrafts(given: Given): OwnDrafts {
-  const { session, pictures, kept, sent, isDisconnected, explain, changed } = given;
+  const { session, pictures, kept, sent, connection, explain, changed } = given;
+  const isDisconnected = (): boolean => connection() !== "connected";
   const unsaved = new Map<string, Comment | Reply>();
   const unstored = new Map<string, UnstoredFile>();
   const filesWhenSaved = new WeakMap<Comment | Reply, number>();
@@ -95,7 +97,8 @@ export function openDrafts(given: Given): OwnDrafts {
   const begunByMark = new Set<string>();
   const deleted = new Set<string>();
   const deletions = new Map<string, Promise<void>>();
-  const wishesToSend = new Set<() => readonly string[]>();
+  const wishesToSend = new Set<Wish>();
+  const wishOf = new Map<string, Wish>();
   let steps: readonly Step[] = [];
   let undone: readonly Step[] = [];
   const filesOfUndone = new Map<string, UnstoredFile>();
@@ -104,6 +107,10 @@ export function openDrafts(given: Given): OwnDrafts {
 
   const isWanted = (item: Comment | Reply): boolean =>
     !deleted.has(item.id) && (isWorthKeeping(item) || (added.has(item.id) && isWorthSending(item)));
+  function isToSend({ id }: Comment | Reply): boolean {
+    const wish = wishOf.get(id);
+    return wish !== undefined && wishesToSend.has(wish);
+  }
   const isChanged = (item: Comment | Reply): boolean => contentOf(item) !== storedAs.get(item.id);
   const asStoredNow = <One extends Comment | Reply>(item: One): One =>
     withMissing(item, unstored, "unfinished");
@@ -319,9 +326,16 @@ export function openDrafts(given: Given): OwnDrafts {
         }
       }
     }
+    takeBackWish(item);
     set({ ...next, item });
     if (isWanted(item) || kept(item.id)) {
       keep(item);
+    }
+  }
+  function takeBackWish({ id }: Comment | Reply): void {
+    const wish = wishOf.get(id);
+    if (wish && isDisconnected()) {
+      wishesToSend.delete(wish);
     }
   }
   function beginSnapshot(...about: Parameters<Pictures["begin"]>): Snapshot {
@@ -537,30 +551,65 @@ export function openDrafts(given: Given): OwnDrafts {
       ...(isAttaching() ? [word("write.keepsFile")] : []),
     ];
   }
-  async function isSavedToSend(ids: () => readonly string[]): Promise<boolean> {
-    wishesToSend.add(ids);
+  async function onceSaved<Result>(
+    ids: readonly string[],
+    act: (saved: readonly string[]) => Promise<Result>,
+    wish = (): readonly string[] => ids,
+  ): Promise<Result | undefined> {
+    wishesToSend.add(wish);
     const copiesBefore = copies.size;
-    await saving;
-    const isStillHere = wishesToSend.delete(ids);
-    return isStillHere && copies.size === copiesBefore;
+    try {
+      await saving;
+      const isWanted = wishesToSend.has(wish) && copies.size === copiesBefore;
+      const saved = ids.filter((id) => !(unsaved.has(id) || deleted.has(id)));
+      return isWanted && saved.length > 0 ? await act(saved) : undefined;
+    } finally {
+      wishesToSend.delete(wish);
+    }
   }
   async function sendForOther(ids: readonly string[]): Promise<void> {
-    if (await isSavedToSend(() => ids)) {
-      await session.send(ids.filter((id) => !unsaved.has(id))).catch(() => undefined);
+    await onceSaved(ids, sendSaved).catch(() => undefined);
+  }
+  async function sendSaved(ids: readonly string[]): Promise<void> {
+    await session.send(ids);
+    const open = draft?.item.id;
+    if (open !== undefined && ids.includes(open) && !unsaved.has(open) && !kept(open)) {
+      set(undefined);
     }
+  }
+  async function sendDraft(): Promise<string | undefined> {
+    const last = draft;
+    if (!last || contentOf(last.item) === contentOf(sent(last.item))) {
+      await close();
+      return undefined;
+    }
+    const { item } = last;
+    if (isToSend(item)) {
+      return undefined;
+    }
+    if (isChanged(item)) {
+      keep(item);
+    }
+    const wish = (): readonly string[] => [item.id];
+    wishOf.set(item.id, wish);
+    const done = onceSaved([item.id], () => deliver(last), wish);
+    if (isDisconnected()) {
+      changed();
+    } else {
+      lastClosed = last;
+      set(undefined);
+    }
+    return done;
   }
   async function deliver(last: Draft): Promise<string | undefined> {
     const { item } = last;
     try {
-      await session.send([item.id]);
+      await sendSaved([item.id]);
     } catch (error) {
       if (!draft) {
         set({ ...last, item: unsaved.get(item.id) ?? kept(item.id) ?? item });
       }
       return explain(error);
-    }
-    if (draft?.item.id === item.id && !unsaved.has(item.id) && !kept(item.id)) {
-      set(undefined);
     }
     bringBack();
     return undefined;
@@ -599,8 +648,11 @@ export function openDrafts(given: Given): OwnDrafts {
   return {
     now: () => draft,
     trouble() {
-      if (isDisconnected() && (unsaved.size > 0 || isAttaching())) {
-        return word("write.disconnected");
+      const now = connection();
+      const isWaiting = draft !== undefined && isToSend(draft.item);
+      if (now !== "connected" && (isWaiting || unsaved.size > 0 || isAttaching())) {
+        const what = word(isWaiting ? "write.notSentYet" : "write.notSavedYet");
+        return `${what} ${word(`write.${now}`)}`;
       }
       return draft && failed.has(draft.item.id) ? word("write.notKept") : aboutDraft().join(" ");
     },
@@ -741,24 +793,7 @@ export function openDrafts(given: Given): OwnDrafts {
       await (item && drop(item));
       bringBack();
     },
-    async send() {
-      const last = draft;
-      if (!last || contentOf(last.item) === contentOf(sent(last.item))) {
-        await close();
-        return undefined;
-      }
-      const { item } = last;
-      if (isChanged(item)) {
-        keep(item);
-      }
-      if (isDisconnected()) {
-        return undefined;
-      }
-      lastClosed = last;
-      set(undefined);
-      const isSaved = await isSavedToSend(() => [item.id]);
-      return isSaved && !unsaved.has(item.id) ? deliver(last) : undefined;
-    },
+    send: sendDraft,
     async sendAll(sendable) {
       const all = (): readonly string[] => [...sendable(), ...unsaved.keys()];
       const closing = close();

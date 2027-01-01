@@ -1,11 +1,13 @@
 import type { AskedOfPage, Found } from "../../core/asked.ts";
 import type { Push } from "../../core/contracts.ts";
+import type { Edit } from "../../core/edit.ts";
 import { shownAfter } from "../../core/session-state.ts";
 import type { DocumentSession } from "../../core/wire.ts";
 import { watchSilence } from "./watch-silence.ts";
 
 type OfFiles = "keepFile" | "readFile" | "takePicture";
 type Hear = (push: Push) => void;
+type ToldHere = Extract<Push, { type: "editor" | "tool" }>;
 
 interface Asking {
   readonly calls: Omit<DocumentSession, "open" | OfFiles>;
@@ -20,7 +22,7 @@ export function sessionByAsking(
 ): Asking {
   const listeners = new Set<Hear>();
   let heard = (): void => undefined;
-  let toolAsked: Extract<Push, { type: "tool" }> | undefined;
+  const toldHere = new Map<Push["type"], ToldHere>();
   const act = async (asked: AskedOfPage): Promise<void> => void (await ask(asked));
   const say = (asked: AskedOfPage): void => void act(asked).catch(() => undefined);
 
@@ -29,14 +31,23 @@ export function sessionByAsking(
       hear(push);
     }
   }
-  async function useTool(tool: string | undefined): Promise<void> {
-    const chosen = { type: "tool", ...(tool !== undefined && { tool }) } as const;
-    toolAsked = chosen;
-    tellAll(chosen);
-    await act(chosen).catch(() => undefined);
-    if (toolAsked === chosen) {
-      toolAsked = undefined;
+  async function untilAnswered(push: ToldHere, asked: AskedOfPage): Promise<void> {
+    toldHere.set(push.type, push);
+    await act(asked).catch(() => undefined);
+    if (toldHere.get(push.type) === push) {
+      toldHere.delete(push.type);
     }
+  }
+  function useTool(tool: string | undefined): void {
+    const chosen = { type: "tool", ...(tool !== undefined && { tool }) } as const;
+    void untilAnswered(chosen, chosen);
+    tellAll(chosen);
+  }
+  function setWriting(writing: Edit | undefined): void {
+    const given = writing && { writing };
+    const push = { type: "editor", ...given } as const;
+    void untilAnswered(push, { type: "writing", ...given });
+    queueMicrotask(() => tellAll(push));
   }
   return {
     heard: () => heard(),
@@ -49,17 +60,18 @@ export function sessionByAsking(
       signal.addEventListener("abort", () => listeners.delete(hear), { once: true });
     },
     tell(push) {
-      if (toolAsked && push.type === "session-state") {
-        tellAll({ ...push, sessionState: shownAfter(push.sessionState, toolAsked) });
-      } else if (!toolAsked || push.type !== "tool") {
+      if (push.type === "session-state") {
+        const sessionState = [...toldHere.values()].reduce(shownAfter, push.sessionState);
+        tellAll({ ...push, sessionState });
+      } else if (!toldHere.has(push.type)) {
         tellAll(push);
       }
     },
     calls: {
       used: () => say({ type: "used" }),
-      setWriting: (writing) => say({ type: "writing", ...(writing && { writing }) }),
+      setWriting,
       setUnsaved: (unsaved) => say({ type: "unsaved", unsaved }),
-      useTool: (tool) => void useTool(tool),
+      useTool,
       tellAction: (action) => say({ type: "acted", action }),
       hide: (comments) => say({ type: "hide", comments }),
       filter: (filter) => say({ type: "filter", filter }),

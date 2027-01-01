@@ -14,6 +14,7 @@ import { memoryStorage } from "../../core/memory-storage.ts";
 import { type Point, svgOf } from "../../core/shapes.ts";
 import { textOf } from "../../core/text.ts";
 import type { DocumentSession } from "../../core/wire.ts";
+import type { Connection } from "../slice.ts";
 import { openDrafts } from "./drafts.ts";
 import { noPictures } from "./fixtures/pictures.ts";
 
@@ -26,11 +27,14 @@ function draftsOver(
       one === sent.id ? sent : undefined,
     forget = (_id: string): unknown => undefined,
     pictures = noPictures,
+    send = async (_ids: readonly string[]): Promise<void> => undefined,
+    connection = (): Connection => "connected",
   } = {},
 ) {
   const dropped: string[] = [];
   const session: Partial<DocumentSession> = {
     keep,
+    send,
     async drop({ item }) {
       dropped.push(item.id);
       forget(item.id);
@@ -43,7 +47,7 @@ function draftsOver(
     pictures,
     kept,
     sent: isSent,
-    isDisconnected: () => false,
+    connection,
     explain: String,
     changed: () => undefined,
   });
@@ -92,6 +96,33 @@ test("words that cannot be kept hold up no others, and come back to their field"
   assert.ok(kept.includes("Blue"));
   assert.equal(drafts.now()?.item.id, id(2));
   assert.notEqual(drafts.trouble(), "");
+});
+
+test("what is written after Send now, without a connection, is not sent unasked", async () => {
+  const back = Promise.withResolvers<void>();
+  const sends: (readonly string[])[] = [];
+  let connection: Connection = "connecting";
+  const { drafts } = draftsOver(() => back.promise, {
+    send: async (ids) => void sends.push(ids),
+    connection: () => connection,
+  });
+  drafts.begin({ item: comment(2, "Slow") });
+  void drafts.send();
+  assert.match(drafts.trouble(), /^Not sent yet/);
+  drafts.write("Slow, and");
+  assert.match(drafts.trouble(), /^Not saved yet/);
+  drafts.write("Slow, and blue");
+  void drafts.send();
+  void drafts.send();
+  assert.match(drafts.trouble(), /^Not sent yet/);
+  drafts.write("Slow, and blue, and");
+  connection = "connected";
+  back.resolve();
+  await drafts.areKept();
+  await new Promise(setImmediate);
+  assert.deepEqual(sends, []);
+  await drafts.send();
+  assert.deepEqual(sends, [[id(2)]]);
 });
 
 const thing = target(31);

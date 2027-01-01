@@ -2,7 +2,7 @@ import { make, say } from "@melodic-software/design-system";
 
 import { type AgentNow, agentNow, minuteMilliseconds, type Step } from "#core/agent-now.ts";
 
-import type { PanelSlice, View } from "../../slice.ts";
+import type { Connection, PanelSlice, View } from "../../slice.ts";
 import { iconOfAgent } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
 import { isHere } from "../../surface/describe.ts";
@@ -11,7 +11,8 @@ const styles = new URL("../../presence-line.css", import.meta.url).href;
 const minutesInHour = 60;
 const hoursInDay = 24;
 
-type Shown = AgentNow | { readonly is: "disconnected" };
+type Shown =
+  AgentNow | { readonly is: "disconnected"; readonly connection: Exclude<Connection, "connected"> };
 const isAnnounced = ({ is }: Shown): boolean =>
   is === "read" || is === "working" || is === "disconnected";
 
@@ -66,7 +67,7 @@ export const presence: PanelSlice<"used"> = ({ screen, session, areWordsAtRisk, 
   function aboutOf(shown: Shown): string {
     switch (shown.is) {
       case "disconnected":
-        return word("presence.openAgain");
+        return word(`presence.${shown.connection}`);
       case "working":
         return nameOf(shown.step);
       case "not-responding":
@@ -80,7 +81,8 @@ export const presence: PanelSlice<"used"> = ({ screen, session, areWordsAtRisk, 
     const minutesSince = (time: string): number =>
       Math.max(0, Math.floor((now - Date.parse(time)) / minuteMilliseconds));
     const minutes = "since" in shown ? minutesSince(shown.since) : 0;
-    const idle = "lastActive" in shown ? minutesSince(shown.lastActive) : undefined;
+    const idle =
+      "lastActive" in shown && shown.lastActive ? minutesSince(shown.lastActive) : undefined;
     say(age, minutes === 0 ? "" : ` · ${ageOf(minutes)}`);
     say(more, idle === undefined ? about : lastActive(idle));
   }
@@ -97,7 +99,9 @@ export const presence: PanelSlice<"used"> = ({ screen, session, areWordsAtRisk, 
     if (!view) {
       return;
     }
-    const shown: Shown = view.isDisconnected ? { is: "disconnected" } : agentNow(view, Date.now());
+    const { connection } = view;
+    const shown: Shown =
+      connection === "connected" ? agentNow(view, Date.now()) : { is: "disconnected", connection };
     const state = word(`presence.${shown.is}`);
     const words = word(`presence.${subjectOf(shown)}`, { state });
     const about = aboutOf(shown);

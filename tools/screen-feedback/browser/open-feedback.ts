@@ -4,7 +4,7 @@ import type { FileLimits, PictureLimits } from "@melodic-software/message-compos
 import { hasBody, isResponse } from "../core/annotation.ts";
 import type { MovedMark, Places, Push } from "../core/contracts.ts";
 import { type DetailName, type Details, detailNames, detailsFor } from "../core/details.ts";
-import type { FramesAround } from "../core/frames.ts";
+import { type FramesAround, outermost } from "../core/frames.ts";
 import type { Comment } from "../core/generated/feedback-log.ts";
 import type { PageStyle } from "../core/page-colors.ts";
 import { knownComments } from "../core/query.ts";
@@ -16,6 +16,7 @@ import {
   type Described,
   type DocumentSession,
   type LeftBehind,
+  type MadeHere,
   nameOfTool,
   type ToolInPage,
 } from "../core/wire.ts";
@@ -34,7 +35,7 @@ import { noOwnThings, type OwnThings, openOwnThings } from "./own-things.ts";
 import type { PictureWanted } from "./picture/page-picture.ts";
 import { ignoreSecondTap, type Opening } from "./second-tap.ts";
 import { settingsInUse } from "./settings-in-use.ts";
-import type { CalloutsOnPage, Pointed, Slice, View } from "./slice.ts";
+import type { CalloutsOnPage, Connection, Pointed, Slice, View } from "./slice.ts";
 import { watchActions } from "./surface/actions.ts";
 import { browserNow } from "./surface/browser-now.ts";
 import { describeDrawing, describeFrame, elementAt } from "./surface/describe.ts";
@@ -53,7 +54,7 @@ import { calloutSliceIn, panelSlicesIn, toolsIn } from "./tools-in.ts";
 
 export interface Around {
   readonly isLate: boolean;
-  readonly connected: (isConnected: boolean) => void;
+  readonly connected: (now: Connection) => void;
   readonly framed: (scope: FramesAround) => void;
 }
 export interface SessionOfPage extends DocumentSession {
@@ -135,7 +136,6 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   let asked: Mark | undefined;
   const nodeOfCallout: CalloutsOnPage["nodeOf"] = (id) => callouts?.nodeOf(id);
   const finder = openFinder((source, selectors) => own.find(source, selectors), adapter.objects);
-  const passing = { host: host.host, finder, session };
   const pictures = openPictures({
     ...ways,
     takePicture: (withMarks) => session.takePicture({ root: host.root, withMarks }),
@@ -169,6 +169,16 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   if (desk) {
     own = openOwnThings({ root: host.root, callouts, unfold: desk.unfold });
   }
+  const passing = {
+    host: host.host,
+    finder,
+    session: {
+      ...session,
+      passMark: desk
+        ? (made: MadeHere) => queueMicrotask(() => desk.mark({ ...made, from: outermost }))
+        : session.passMark,
+    },
+  };
   const pointing = openPointer({
     ...passing,
     own,
@@ -182,7 +192,9 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     host: host.host,
     finder,
     tell(told) {
-      callouts?.heard(told);
+      if (isOutermost) {
+        queueMicrotask(() => hear({ type: "places", places: told }));
+      }
       session.passPlaces(told);
     },
     changed: ({ id, drawing }) => {
@@ -205,7 +217,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   let places: Places = {};
   let frames: FramesAround | undefined;
   let zoom: number | undefined;
-  let isDisconnected = false;
+  let connection: Connection = "connected";
   let left = before;
   let hasShown = false;
   let areLettersThere = !isOutermost;
@@ -261,7 +273,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
           gesture: { isJoining: false },
           ...where,
           path: lookAt({ target }, finder, host.host)?.path ?? "",
-          from: { x: 0, y: 0, scale: 1 },
+          from: outermost,
         }),
       goTo: (target) => session.pass({ type: "go-to", target }),
       moved: () =>
@@ -285,8 +297,8 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     const comments = knownComments({ state, ...others });
     const unsent = others.unsent.filter(hasBody);
     const unsentResponses = others.unsent.filter(isResponse);
-    const shown = { ...others, unsent, unsentResponses, state, comments, places, isDisconnected };
-    view = { ...shown, ...(active !== undefined && !isDisconnected && { tool: active }) };
+    const shown = { ...others, unsent, unsentResponses, state, comments, places, connection };
+    view = { ...shown, ...(active !== undefined && connection !== "lost" && { tool: active }) };
     const isWritingHere = desk?.drafts.now() !== undefined;
     const isPaused = view.settings.now.pause && isBusy(view, isWritingHere);
     adapter.pause(isPaused);
@@ -345,9 +357,9 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     const frame = marked && frameTo(marked, frames);
     frame?.scrollIntoView({ block: "nearest", behavior: "instant" });
   }
-  function connected(isConnected: boolean): void {
-    if (isConnected === isDisconnected) {
-      isDisconnected = !isConnected;
+  function connected(now: Connection): void {
+    if (now !== connection) {
+      connection = now;
       show();
     }
   }
@@ -478,5 +490,5 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   }
 }
 
-const isBusy = ({ tool: active, writing, isDisconnected }: View, isWritingHere: boolean): boolean =>
-  !isDisconnected && (active !== undefined || writing !== undefined || isWritingHere);
+const isBusy = ({ tool: active, writing, connection }: View, isWritingHere: boolean): boolean =>
+  connection === "connected" && (active !== undefined || writing !== undefined || isWritingHere);

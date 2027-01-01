@@ -19,8 +19,10 @@ import {
   sent,
   withdrawn,
 } from "./fixtures/conversation.ts";
+import { openWithOneTab, windowIn } from "./fixtures/window.ts";
 import type { LogEvent } from "./generated/feedback-log.ts";
 import { emptyState, merge } from "./log.ts";
+import { memoryStorage } from "./memory-storage.ts";
 
 const nobody: Presence = { isListening: false, lastHeard: at(0) };
 const now = (minute: number, events: readonly LogEvent[], presence: Presence = nobody): AgentNow =>
@@ -39,6 +41,14 @@ const finished = [
 test("before anything was sent, only the connection counts", () => {
   assert.deepEqual(now(3, []), { is: "offline", lastActive: at(0) });
   assert.deepEqual(now(3, [], listening(0)), { is: "available" });
+});
+
+test("where no agent was yet, no time of one is told", async () => {
+  const { openTab } = await openWithOneTab(memoryStorage());
+  const { presence } = windowIn(openTab())();
+  assert.deepEqual(now(3, [], presence), { is: "offline" });
+  assert.deepEqual(now(11, [first], presence), { is: "unread", since: at(10) });
+  assert.deepEqual(now(59, finished, presence), { is: "offline", lastActive: at(14) });
 });
 
 test("what nobody has read says since when, and when an agent was last active", () => {
