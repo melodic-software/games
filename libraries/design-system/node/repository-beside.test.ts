@@ -6,14 +6,14 @@ import test, { after } from "node:test";
 
 import { onScreen } from "@melodic-software/browser-fixtures";
 
-const part = dirname(import.meta.dirname);
+const module = dirname(import.meta.dirname);
 const besideThis = mkdtempSync(join(tmpdir(), "repository-beside-"));
 after(() => rmSync(besideThis, { recursive: true, force: true }));
 const packages = join(besideThis, "node_modules/@melodic-software");
-cpSync(join(part, "node/fixtures/repository-beside"), besideThis, { recursive: true });
+cpSync(join(module, "node/fixtures/repository-beside"), besideThis, { recursive: true });
 writeFileSync(join(besideThis, "package.json"), JSON.stringify({ workspaces: ["pages/*"] }));
 mkdirSync(packages, { recursive: true });
-symlinkSync(part, join(packages, "design-system"), "junction");
+symlinkSync(module, join(packages, "design-system"), "junction");
 const harbor = await onScreen(join(besideThis, "pages/harbor"));
 
 test(

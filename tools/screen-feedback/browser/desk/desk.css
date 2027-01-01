@@ -223,11 +223,9 @@
 }
 .quiet,
 .cap.small,
-.lever button {
+.lever.small,
+.lever:not(.small) button {
   min-height: max(var(--target), calc(1.875 * var(--u) * var(--tall)));
-}
-.lever.small button {
-  min-height: max(var(--target), calc(1.5 * var(--u) * var(--tall)));
 }
 .row {
   --around: calc(0.5625 * var(--u));
@@ -391,6 +389,12 @@
 .marks-keys {
   display: flex;
 }
+.extras,
+.marks-keys,
+.tools,
+.own-window > header > .quiet:first-child {
+  margin-left: calc(-1 * var(--space-near));
+}
 .behind-key:focus-visible,
 .said :focus-visible {
   outline-offset: calc(-0.1875 * var(--u));
@@ -417,7 +421,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--space-near);
-  margin-left: calc(-1 * var(--space-near));
 }
 [data-control][aria-disabled="true"] {
   cursor: default;
@@ -504,7 +507,22 @@
 }
 .own-window {
   --first-width: 23;
+}
+.own-window.docked:is([data-position^="top-"], [data-position^="bottom-"]) {
+  --wide: min(
+    max(var(--least-width), var(--width, var(--first-width))) *
+    var(--u),
+    max(var(--least-beside-panel, 20) * var(--u), 100% - var(--panel-beside) - 3 * var(--inset))
+  );
+}
+:is(.desk, .own-window)[data-in-front] {
   z-index: 2;
+}
+.editor.own-window > header {
+  flex-wrap: wrap;
+}
+.editor.own-window > header > .name {
+  flex-basis: calc(9 * var(--u));
 }
 :is([data-aside]:not([data-position="panel"]), [data-see-through]),
 :is([data-aside]:not([data-position="panel"]), [data-see-through]) * {
@@ -530,6 +548,11 @@
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.editor.own-window h2 {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 .editor[data-enter="send"] footer .cap:not(.go) kbd {
   display: none;
@@ -576,7 +599,7 @@
 .said li:has(> .keys) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
+  align-items: center;
 }
 .said .keys {
   flex-wrap: nowrap;
@@ -633,6 +656,9 @@
 .answers {
   color: var(--on-paint-soft);
   font-size: var(--small);
+}
+.lists {
+  align-items: stretch;
 }
 .lists > .lever {
   flex: 1;

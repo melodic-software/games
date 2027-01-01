@@ -1,0 +1,14 @@
+{
+  "name": "@melodic-software/front-propagation",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": "./core/index.ts",
+  "scripts": {
+    "test": "node --test --test-concurrency=4"
+  },
+  "dependencies": {
+    "tinyqueue": "3.0.0"
+  }
+}

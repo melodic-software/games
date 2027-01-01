@@ -75,7 +75,7 @@ test("a picture shows the marks that the person sees, and no handle", inBrowser,
   await person.press("Visible page");
   await person.sees("The whole page");
   await person.press("Send all");
-  await person.seesNoLonger("Draft");
+  await person.seesAllSent();
 
   const [, two, whole] = await Promise.all(
     ["c1", "c2", "c3"].map(async (comment) => (await ask({ word: "comments", comment })).comment),

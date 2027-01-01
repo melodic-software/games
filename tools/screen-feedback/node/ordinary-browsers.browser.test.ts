@@ -575,7 +575,7 @@ for (const kind of kinds) {
         }
         pace.milliseconds = 500;
         await person.press("Send all");
-        await person.sees("Sending");
+        await valueAtLast(async () => taken.length > 0, true);
         await page.close();
         const cutOffInFirefox = 1;
         const arrived = await lastValue(async () => taken.length, all.length);

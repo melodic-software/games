@@ -85,7 +85,6 @@
 }
 .picture-keys .cap {
   min-height: calc(2.125 * var(--u));
-  margin-bottom: var(--lift);
   font-size: calc(1.0625 * var(--u));
 }
 .preparing {

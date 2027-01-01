@@ -311,10 +311,23 @@
                   "source": "https://example.org/parcels",
                   "selector": [
                     {
-                      "type": "FragmentSelector",
-                      "conformsTo": "https://melodicsoftware.com/ns/screen-feedback#object",
-                      "value": "crate-1",
-                      "label": "Crate"
+                      "type": "CssSelector",
+                      "value": "#yard-model",
+                      "refinedBy": {
+                        "type": "SvgSelector",
+                        "value": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 400 300\"><path d=\"M120 90h0\"/></svg>"
+                      }
+                    }
+                  ],
+                  "sf:covers": [
+                    {
+                      "selector": [
+                        {
+                          "type": "FragmentSelector",
+                          "conformsTo": "https://melodicsoftware.com/ns/screen-feedback#object",
+                          "value": "crate-1"
+                        }
+                      ]
                     }
                   ],
                   "id": "urn:uuid:00000000-0000-4000-8000-000000000033",
@@ -354,13 +367,6 @@
                   "selector": [{ "type": "CssSelector", "value": "h1" }],
                   "purpose": "linking",
                   "sf:target": "urn:uuid:00000000-0000-4000-8000-000000000032"
-                },
-                {
-                  "type": "SpecificResource",
-                  "source": "https://example.org/parcels",
-                  "selector": [{ "type": "CssSelector", "value": "#yard" }],
-                  "purpose": "editing",
-                  "sf:target": "urn:uuid:00000000-0000-4000-8000-000000000033"
                 },
                 {
                   "type": "Image",

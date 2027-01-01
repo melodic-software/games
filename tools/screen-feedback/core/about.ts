@@ -1,8 +1,8 @@
 import { isAround } from "./around.ts";
 import { originOf } from "./compose.ts";
 import type { Comment, Target } from "./generated/feedback-log.ts";
-import { coveredCallouts, coveredParts, ownKindOf } from "./own-targets.ts";
-import { readSelectors, type Selectors, thingsOf } from "./selectors.ts";
+import { ownKindOf } from "./own-targets.ts";
+import { coveredBy, readSelectors, type Selectors, thingsOf } from "./selectors.ts";
 import { pageAt } from "./url.ts";
 
 type Place = Pick<Target, "source" | "selector" | "scope" | "sf:covers">;
@@ -20,7 +20,9 @@ const articles = { point: "a", rectangle: "a", ellipse: "an", drawing: "a" } as 
 type ClaimsById = ReadonlyMap<string, string>;
 
 function claimedBy(target: Target, isDrawn: boolean, claims: ClaimsById): string {
-  const said = coveredCallouts(target).map((id) => `${ownKinds.callout} "${claims.get(id) ?? id}"`);
+  const said = coveredBy(target).callouts.map(
+    (id) => `${ownKinds.callout} "${claims.get(id) ?? id}"`,
+  );
   return said.length > 0 ? ` ${isDrawn ? "over" : "and"} ${said.join(" and ")}` : "";
 }
 
@@ -38,9 +40,10 @@ function markedOn(target: Place): string {
     const container = things.length > 1 ? `, in ${path}` : "";
     return `${drawn} around ${things.map((one) => thingOf(one)).join(" and ")}${container}${time}`;
   }
-  const parts = coveredParts(target);
-  const part = parts.length > 0 ? ` on ${parts.join(" and ")}` : "";
-  return `${drawn && `${drawn} in `}${thingOf(selector, parts.length === 0)}${part}${time}`;
+  const { parts, objects } = coveredBy(target);
+  const inside = [...parts, ...objects];
+  const on = inside.length > 0 ? ` on ${inside.join(" and ")}` : "";
+  return `${drawn && `${drawn} in `}${thingOf(selector, inside.length === 0)}${on}${time}`;
 }
 
 function aboutTarget(comment: Comment, target: Target, claims: ClaimsById): string {

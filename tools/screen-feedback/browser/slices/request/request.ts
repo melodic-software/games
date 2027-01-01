@@ -111,7 +111,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     { class: "request-rest", id: "request-rest", hidden: true },
     more,
     talk.list,
-    make("div", { class: "request-keys" }, back, skip, askBack),
+    make("div", { class: "extras request-keys" }, back, skip, askBack),
   );
   const details = quietKey(
     {

@@ -1,5 +1,5 @@
 {
-  "$schema": "../repository-checks/schemas/module.schema.json",
+  "$schema": "../repository-linter/schemas/module.schema.json",
   "summary": "Inspect failed GitHub Actions logs and check-run annotations",
   "useWhen": [
     "You need untruncated failed workflow job logs extracted safely from Actions ZIP archives",

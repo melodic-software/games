@@ -1,5 +1,5 @@
 {
-  "$schema": "../../tools/repository-checks/schemas/module.schema.json",
+  "$schema": "../../tools/repository-linter/schemas/module.schema.json",
   "summary": "Keys, sliders and one look for everything a person opens",
   "useWhen": [
     "A page or a tool needs buttons, sliders, a menu, a list of its keys or a place to write",

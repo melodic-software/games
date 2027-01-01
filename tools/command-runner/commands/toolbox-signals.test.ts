@@ -21,12 +21,12 @@ const door = (root: string, ...words: string[]): string[] => [
 ];
 
 function addProgram(root: string, name: string, code: string) {
-  const home = join(root, "tools", name);
-  mkdirSync(join(home, "commands"), { recursive: true });
+  const module = join(root, "tools", name);
+  mkdirSync(join(module, "commands"), { recursive: true });
   const card = { summary: `Cook ${name}`, prevents: ["Burnt fruit."], start: startCook };
-  writeFileSync(join(home, "module.json"), JSON.stringify(card));
-  writeFileSync(join(home, "commands/cook.mjs"), code);
-  return home;
+  writeFileSync(join(module, "module.json"), JSON.stringify(card));
+  writeFileSync(join(module, "commands/cook.mjs"), code);
+  return module;
 }
 
 const isRunning = (id: number): boolean => {

@@ -2,13 +2,13 @@ import type { OwnIcon } from "@melodic-software/design-system";
 
 import { corners, type Position } from "../../core/docking.ts";
 import type { WindowPlacement } from "../../core/generated/feedback-settings.ts";
-import type { Box } from "../../core/shapes.ts";
 import { openDock } from "../dock/dock.ts";
 import { positionKey } from "../dock/position-key.ts";
 import { quietKey } from "../keys.ts";
 import type { Pane } from "../panes/panes.ts";
 import type { View } from "../slice.ts";
 import { word } from "../strings.ts";
+import { boxOf } from "../surface/box-of.ts";
 
 const out: OwnIcon = {
   name: "own-window",
@@ -18,9 +18,9 @@ const back: OwnIcon = { name: "in-panel", lines: "M11 9H7V5M7 9l6.5-6.5M6.5 3.5h
 
 export interface Home {
   readonly root: ShadowRoot;
+  readonly node: HTMLElement;
   paneOf(name: string): Pane;
   at(): Position;
-  box(): Box;
 }
 export type KeepPlacement = (window: string, change: WindowPlacement) => void;
 interface Given {
@@ -63,6 +63,14 @@ export function ownWindow({
     focus(pullOut);
   });
   let homeWasAt = home.at();
+  const edgeOf = (at: Position): string | undefined =>
+    ["left", "right"].find((edge) => at.endsWith(edge));
+  function leaveRoomForPanel(): void {
+    const edge = edgeOf(home.at());
+    const isBeside = edge !== undefined && edge !== edgeOf(dock.at());
+    node.style.setProperty("--panel-beside", `${isBeside ? home.node.offsetWidth : 0}px`);
+  }
+  const panelSize = new ResizeObserver(leaveRoomForPanel);
 
   function seat(isInside: boolean): void {
     const parent = isInside ? pane.node : root;
@@ -86,7 +94,7 @@ export function ownWindow({
     handle,
     offers,
     start: "panel",
-    panel: home.box,
+    panel: () => boxOf(home.node),
     ...(standAtMark && { standAtMark }),
     keep: (change) => keepPlacement(name, change),
     dressed({ position: at }) {
@@ -102,6 +110,7 @@ export function ownWindow({
     enter(): void {
       (isInPanel() ? pane.node : root).append(node);
       root.append(dock.signs);
+      panelSize.observe(home.node);
     },
     show({ settings }: View): void {
       dock.show(settings.windows[name]);
@@ -109,7 +118,11 @@ export function ownWindow({
         homeWasAt = home.at();
         dock.dress();
       }
+      leaveRoomForPanel();
     },
-    stop: dock.stop,
+    stop(): void {
+      panelSize.disconnect();
+      dock.stop();
+    },
   };
 }

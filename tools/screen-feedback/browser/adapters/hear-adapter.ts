@@ -1,4 +1,4 @@
-import type { Setting, Values } from "@melodic-software/tuning-panel";
+import type { Setting, Values } from "@melodic-software/tuning-values/value.ts";
 
 import type { PageState } from "../../core/details.ts";
 import type { DrawnObjects, Feedback, ListOfPage } from "../adapter.ts";

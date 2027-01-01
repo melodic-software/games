@@ -10,6 +10,7 @@ import type { PlaceState } from "#core/contracts.ts";
 import { type NoScreenshot, snapshotsOf } from "#core/files.ts";
 import type { Comment, LogEvent, Snapshot, Target } from "#core/generated/feedback-log.ts";
 import { emptyState, isAboutRequest, merge } from "#core/log.ts";
+import { WrongRequest } from "#core/mistake.ts";
 import { calloutsIn, ownKindOf } from "#core/own-targets.ts";
 import { Refused } from "#core/refused.ts";
 import { readSelectors, type Selectors, thingsOf } from "#core/selectors.ts";
@@ -19,14 +20,7 @@ import { callerFolder } from "../../caller-folder.ts";
 import { whyNoScreenshot } from "../../for-agent/for-agent.ts";
 import { nextOf } from "../../for-agent/hints.ts";
 import { keyOf } from "../../from-caller.ts";
-import {
-  done,
-  type Failed,
-  type Response,
-  reasonOf,
-  refusal,
-  WrongRequest,
-} from "../../responses.ts";
+import { done, type Failed, type Response, reasonOf, refusal } from "../../responses.ts";
 import type { SessionForCommand, SliceCommand } from "../../slice-command.ts";
 import type { SignIn } from "../../window.ts";
 import { openHeadlessPage } from "./headless-page.ts";
