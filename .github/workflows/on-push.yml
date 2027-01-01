@@ -13,14 +13,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [probe, without, with, pictures-without, pictures-with]
+        part: [probe, without, pictures-without, pictures-with]
     steps:
       - name: Check out Repair
         uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: c21bd568a06d47805b78851ed4192c48822eae2d
+          ref: a0538faf36363234eb1d7e0b7fd86f0d2cb6b717
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -37,10 +37,14 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/pictures"
           case "$PART" in
+            probe) git checkout -q c21bd568a06d47805b78851ed4192c48822eae2d; FROM=ea893b5b9ea71910e266cf3ebc066b32bceb688a ;;
+            *without) git checkout -q 1bec68dbdfb1e96ac0c2d9ad5bc7eb0a0afe63c0; FROM=fa19e3a4d8da960da0847cf40e297a68d6887156 ;;
+          esac
+          case "$PART" in
             *without|probe)
               git rm -rq --cached browser ../../libraries/design-system/browser
               rm -rf browser ../../libraries/design-system/browser
-              git checkout -q ea893b5b9ea71910e266cf3ebc066b32bceb688a -- browser ../../libraries/design-system/browser
+              git checkout -q "$FROM" -- browser ../../libraries/design-system/browser
               git status --short ;;
           esac
           case "$PART" in
@@ -73,7 +77,10 @@ jobs:
                   const isKey = (one) => one.includes("Collapse " + title) || one.includes("Expand " + title);
                   return { ...masked, shot, said: said.filter((one) => !isKey(one)), keySaid: said.filter(isKey) };
                 };
+                const head = await person.look((root, at) => { const b = root.querySelector(at + " .grip").getBoundingClientRect(); return { x: b.x + 14, y: b.y + b.height / 2 }; }, selector);
+                await page.mouse.click(head.x, head.y);
                 const before = await look();
+                await page.mouse.click(head.x, head.y);
                 const again = await look();
                 console.log("CONTROL", panel, name, before.around === again.around, JSON.stringify(before.said) === JSON.stringify(again.said));
                 await page.mouse.click(key.x, key.y);
@@ -96,7 +103,8 @@ jobs:
             pictures*)
               cat > node/pictures.browser.test.ts <<'EOF'
           import { test } from "node:test";
-          import { stageAt } from "./fixtures/callouts.ts";
+          import { request } from "./fixtures/asked.ts";
+          import { about, stageAt } from "./fixtures/callouts.ts";
           import { personAt } from "./fixtures/person.ts";
           import { pointAt } from "./fixtures/work-on-page.ts";
           const out = process.env.RUNNER_TEMP + "/pictures/";
@@ -134,6 +142,14 @@ jobs:
                 await page.screenshot({ path: out + look + "-files-enlarged.png", clip });
                 await person.press("Comments"); await person.press("1"); await person.sees("How wide?");
               });
+              await step("titles", async () => {
+                await page.keyboard.press("Escape"); await place("files", "panel"); await place("conversation", "panel");
+                for (const at of ["left", "right", "bottom"]) { await place("panel", at); await shoot(page, "titles-" + at); }
+              });
+              if (size.width !== 390) await step("float", async () => {
+                await place("panel", "bottom"); await person.press("Position"); await person.press("Floating"); await shoot(page, "float-after-bottom"); console.log("BOXES", look, "float", await person.look(boxes));
+              });
+              await person.press("1"); await person.sees("How wide?");
               for (const at of ["right", "left", "bottom"]) await step("side", async () => {
                 await place("panel", at); await place("files", at === "left" ? "bottom-left" : "bottom-right"); await place("conversation", at === "left" ? "top-left" : "top-right");
                 await shoot(page, "side-" + at); console.log("BOXES", look, "side", at, await person.look(boxes));
@@ -143,6 +159,15 @@ jobs:
                 await shoot(page, "one-corner"); console.log("BOXES", look, "one corner", await person.look(boxes));
               });
               if (size.width === 390) return;
+              await step("large", async () => {
+                if (size.width === 1280) await ask({ word: "set", scope: "user", name: "textSize", value: 160 });
+                await place("panel", "bottom-right"); await place("files", "bottom-left"); await place("conversation", "mark");
+                const say = async (name) => { await shoot(page, name); console.log("BOXES", look, name, await person.look(boxes), await person.look((root) => [...root.querySelectorAll(".callout")].map((one) => { const b = one.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round).join(","); }).join(" ; "))); };
+                await say("large-conversation");
+                await ask({ word: "callouts", callouts: [about("#save", "This button is wider now")] }); await page.waitForTimeout(500); await say("large-callout");
+                await ask({ word: "request", request: request("approve", { "steps[0].target.selector": "#save" }) }); await person.sees("Is it good to merge?"); await say("large-request");
+              });
+              if (size.width === 1280) return;
               await step("menu", async () => {
                 await place("panel", "bottom-right"); await place("files", "bottom-left"); await place("conversation", "top-right");
                 await person.look((root) => root.querySelector(".files-window .position-key").click());
@@ -160,8 +185,7 @@ jobs:
           }
           EOF
               node --test node/pictures.browser.test.ts ;;
-            without) node --test node/own-windows.browser.test.ts node/files-window.browser.test.ts ;;
-            with) node --test --test-concurrency=2 node/own-windows.browser.test.ts core/docking.test.ts node/conversation.browser.test.ts node/docking.browser.test.ts node/files-window.browser.test.ts node/panes.browser.test.ts node/tooltips.browser.test.ts node/small-form.browser.test.ts node/files.browser.test.ts node/forced-colors.browser.test.ts node/room-in-panel.browser.test.ts node/no-overlap.browser.test.ts ;;
+            without) node --test node/own-windows.browser.test.ts node/docking.browser.test.ts ;;
           esac
       - name: Keep the pictures
         if: ${{ !cancelled() }}
