@@ -128,6 +128,8 @@ export function openPictures({
           ...(version !== undefined && { version }),
           url: urlHere(),
           viewport: { width: innerWidth, height: innerHeight, pixelRatio: devicePixelRatio },
+          title: document.title,
+          scroll: { x: Math.round(scrollX), y: Math.round(scrollY) },
           ...(mark?.frame && { frame: { url: mark.mark.target.source, ...mark.frame } }),
           ...details(joined),
         },

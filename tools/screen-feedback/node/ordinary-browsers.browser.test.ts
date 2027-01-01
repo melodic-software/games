@@ -5,7 +5,7 @@ import type { BrowserContext, Page } from "playwright-core";
 
 import { longestDoubleTapMilliseconds } from "../browser/second-tap.ts";
 import { patienceMilliseconds } from "../core/deliver.ts";
-import { goodTag, serveHosted } from "./fixtures/hosted-site.ts";
+import { goodTag, serveHosted, toolStands } from "./fixtures/hosted-site.ts";
 import { type Kind, kinds, newProfile, whyNot } from "./fixtures/ordinary-browsers.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { seePicture } from "./fixtures/picture.ts";
@@ -24,11 +24,6 @@ import {
 } from "./fixtures/work-on-page.ts";
 import { testThemes } from "./themes-in-each-browser.ts";
 
-const toolStands = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => {
-    const [host, ...others] = document.querySelectorAll<HTMLElement>("[data-screen-feedback]");
-    return host?.dataset.screenFeedback === "tool" && others.length === 0;
-  });
 const phone = { width: 390, height: 844 };
 const mostTriesOfABrowser = 20;
 const lostAtEachTry = Array.from({ length: mostTriesOfABrowser }, () => "lost-answer" as const);
@@ -152,7 +147,7 @@ for (const kind of kinds) {
       assert.equal(viewport, "1280x800");
       assert.match(
         first?.message ?? "",
-        /^Too small\n\nComment [0-9a-f]{12}\nAbout: #save, "\[Save\]"\nVersion: 3f2a91c$/,
+        /^Too small\n\nComment [0-9a-f]{12}\nAbout: #save, "\[Save\]"\nVersion: 3f2a91c\nBrowser: .+, light[^\n]*$/,
       );
       assert.deepEqual([first?.attachments, loaded.length], [undefined, 2], "no picture was taken");
     });
@@ -393,6 +388,26 @@ for (const kind of kinds) {
       await there.sees("Sent");
       await there.seesNoLonger("You are not signed in");
       assert.equal(service.entries.length, 1);
+    });
+
+    test("the service gets the kind, and the browser in which it was seen", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const tag = goodTag.replace(
+        "data-version",
+        'data-comment-kinds="fix=Fix, idea=Idea" data-version',
+      );
+      const { open, service } = await openHosted(kind, cleanUp, tag);
+      const { page, person } = await open("/page");
+      await pointAt(page, person, "#save");
+      await person.press("Idea");
+      await person.goToKey("Comment");
+      await person.write("A bell");
+      await page.keyboard.press("Control+Enter");
+      await person.sees("Sent");
+      const { message = "" } = service.entries[0] ?? {};
+      assert.match(message, /^A bell\n/);
+      assert.match(message, /\nKind: idea\n/);
+      assert.match(message, /\nBrowser: .+, light/);
     });
 
     test("a page loads a small launcher, and the tool when somebody wants it", here, async () => {

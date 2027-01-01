@@ -61,7 +61,7 @@ export function detailsList(drafts: Drafts, send: () => Promise<void>) {
     }
   }
   function draw(name: DetailName, lines: readonly Line[], isOut: boolean): HTMLElement {
-    const { title } = schema.properties[name];
+    const title = titleOf(name);
     const change = isOut
       ? quietKey(
           { words: word("details.putBack"), name: word("details.putBackName", { title }) },
@@ -110,6 +110,8 @@ export function detailsList(drafts: Drafts, send: () => Promise<void>) {
   return { key, node, show };
 }
 
+const titleOf = (name: DetailName): string =>
+  name === "pageState" ? word("details.pageState") : schema.properties[name].title;
 const timeOf = (at: string): string => new Date(at).toLocaleTimeString();
 
 function linesOf(details: Details, name: DetailName): Line[] {
@@ -131,19 +133,23 @@ function linesOf(details: Details, name: DetailName): Line[] {
         .toReversed();
     case "browser":
       return browserInWords(details.browser);
+    case "pageState":
+      return details.pageState ? [{ words: details.pageState.about }] : [];
   }
 }
 function browserInWords(browser: Details["browser"]): Line[] {
   if (!browser) {
     return [];
   }
-  const { name, platform, language, colorScheme, zoom } = browser;
+  const { name, platform, language, colorScheme, zoom, reducedMotion, graphics } = browser;
   const words = [
     name,
     platform,
     language,
     word(`details.${colorScheme}`),
     ...(zoom === undefined ? [] : [word("details.zoom", { percent: zoom })]),
+    ...(reducedMotion ? [word("details.reducedMotion")] : []),
+    ...(graphics === undefined ? [] : [graphics]),
   ];
   return [{ words: words.join(" · ") }];
 }

@@ -36,6 +36,19 @@ test("a value that cannot be is passed over and named, and what lies below it ho
   assert.match(mistakes[1] ?? "", /"theme" cannot be "blue".*Neutral, Dark green, .*, Neon\.$/);
 });
 
+test("the kinds of comments of the person win over those of the repository, as a whole", () => {
+  const repository = { commentKinds: { fix: "Fix", idea: "Idea" } };
+  const user = { commentKinds: { good: "Good", bad: "Bad" } };
+  assert.deepEqual(resolve(said({ repository, user })).commentKinds, user.commentKinds);
+  const faulty = { commentKinds: { Fix: "Fix", idea: "" } };
+  assert.deepEqual(
+    resolve(said({ repository, user: faulty })).commentKinds,
+    repository.commentKinds,
+  );
+  assert.equal(mistakesIn(said({ user: faulty })).length, 1);
+  assert.equal("commentKinds" in resolve(said({})), false);
+});
+
 test("a number can be its smallest and its largest value, and none beyond them", () => {
   const isAllowed = (value: number): boolean => mistakeIn("textSize", value) === undefined;
   assert.deepEqual([75, 80, 160, 165].map(isAllowed), [false, true, true, false]);
