@@ -1,0 +1,16 @@
+{
+  "name": "@melodic-software/camera-modifiers",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": "./core/index.ts",
+    "./camera-impulse.ts": "./core/camera-impulse.ts",
+    "./camera-shake.ts": "./core/camera-shake.ts",
+    "./head-bob.ts": "./core/head-bob.ts"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=4"
+  }
+}

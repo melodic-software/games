@@ -1,0 +1,13 @@
+{
+  "$schema": "../../tools/repository-linter/schemas/module.schema.json",
+  "summary": "Draw many capsules with two radii in one draw call, with three.js",
+  "useWhen": [
+    "A figure, a plant or a machine is built from rounded limbs that get thinner",
+    "Many rounded rods move each frame, and one mesh for each would cost too many draw calls"
+  ],
+  "pieces": {
+    "typescript": {
+      "test": ["node", "--test"]
+    }
+  }
+}

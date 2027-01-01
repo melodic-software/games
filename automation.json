@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "checks": {
     "languages": ["go", "typescript", "javascript", "powershell", "markdown", "yaml"],
-    "prePrCommand": "bash tools/repository-checks/commands/pre-pr-check.sh",
+    "prePrCommand": "bash tools/repository-linter/commands/pre-pr-check.sh",
     "affectedTestCommand": "npm run --silent --script-shell=bash shared-files && npm run tests && npm run check -- --files-only && npm run check:servers",
     "staticAnalysis": {
       "mode": "enforcing"

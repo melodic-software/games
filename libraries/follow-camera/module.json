@@ -1,0 +1,12 @@
+{
+  "$schema": "../../tools/repository-linter/schemas/module.schema.json",
+  "summary": "Follow one subject and keep it in sight over uneven ground",
+  "useWhen": [
+    "A camera must stay behind something that moves, without a hill or a wall in between"
+  ],
+  "pieces": {
+    "typescript": {
+      "test": ["node", "--test"]
+    }
+  }
+}
