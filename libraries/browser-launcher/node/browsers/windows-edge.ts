@@ -19,7 +19,16 @@ export async function open(cleanUp: AsyncDisposableStack): Promise<Browser> {
   if (reason !== undefined) {
     throw missingHere(reason);
   }
-  const browser = await chromium.launch({ channel: "msedge", headless: true });
-  cleanUp.defer(() => browser.close());
-  return browser;
+  const launching = chromium.launch({
+    channel: "msedge",
+    headless: true,
+    handleSIGINT: false,
+    handleSIGTERM: false,
+    handleSIGHUP: false,
+  });
+  cleanUp.defer(async () => {
+    const browser = await launching.catch(() => undefined);
+    await browser?.close();
+  });
+  return launching;
 }
