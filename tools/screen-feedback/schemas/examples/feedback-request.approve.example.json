@@ -1,0 +1,37 @@
+{
+  "format": "feedback-request",
+  "version": 1,
+  "id": "start-screen-2",
+  "title": "The new start screen",
+  "purpose": "Your sign-off before it is merged.",
+  "values": {
+    "look": {
+      "kind": "choice",
+      "label": "Look",
+      "start": "now",
+      "options": ["before", "now"],
+      "css": "data-control-look"
+    }
+  },
+  "steps": [
+    {
+      "id": "look",
+      "target": { "selector": "#start" },
+      "text": "New: the title is larger, and the button has the color of the page.",
+      "before": { "look": "before" },
+      "questions": [
+        {
+          "id": "sign-off",
+          "question": "Is it good to merge?",
+          "description": "All checks pass.",
+          "kind": "single-select",
+          "options": [
+            { "id": "approve", "label": "Approve" },
+            { "id": "request-changes", "label": "Request changes", "needs": "text" }
+          ],
+          "suggestion": { "answer": "approve", "why": "Both points of the last round are done." }
+        }
+      ]
+    }
+  ]
+}

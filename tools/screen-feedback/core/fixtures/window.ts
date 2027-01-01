@@ -1,13 +1,45 @@
-import type { PersonSession, Push, SessionState, Storage } from "../contracts.ts";
-import { openSession } from "../session.ts";
+import type { Item } from "../annotation.ts";
+import type { PersonSession, SessionState, Storage } from "../contracts.ts";
+import { contentOf } from "../edit.ts";
+import { emptyState, merge, newestSent } from "../log.ts";
+import { openSettings } from "../open-settings.ts";
+import { openSession, type Reader } from "../session.ts";
+import { shownAfter } from "../session-state.ts";
+import { memorySettings } from "./memory-settings.ts";
 
-export async function openWithOneTab(storage: Storage) {
-  const { openTab, agent } = await openSession(storage);
-  return { openTab, agent, person: openTab() };
+export async function openWithOneTab(storage: Storage, reader?: Reader) {
+  const settings = openSettings(memorySettings());
+  const session = await openSession(storage, settings, reader);
+  const openTab = (closed = new AbortController().signal): PersonSession => session.openTab(closed);
+  return { openTab, agent: session.agent, settings, person: whoSeesAll(openTab()) };
+}
+
+function whoSeesAll(tab: PersonSession) {
+  function shown(): SessionState {
+    const end = new AbortController();
+    const now = windowIn(tab, end.signal);
+    end.abort();
+    return now();
+  }
+  const stored = (item: Item): Item | undefined => {
+    const { drafts, events } = shown();
+    return drafts.find(({ id }) => id === item.id) ?? newestSent(merge(emptyState, events), item);
+  };
+  return {
+    ...tab,
+    keep(item: Item): Promise<void> {
+      const basedOn = contentOf(stored(item));
+      return tab.keep({ item, ...(basedOn !== undefined && { basedOn }) });
+    },
+    async drop(id: string): Promise<void> {
+      const item = shown().drafts.find((one) => one.id === id);
+      await (item && tab.drop({ item }));
+    },
+  };
 }
 
 export function windowIn(
-  tab: PersonSession,
+  tab: Pick<PersonSession, "open">,
   signal = new AbortController().signal,
 ): () => SessionState {
   let shown: SessionState | undefined;
@@ -20,28 +52,4 @@ export function windowIn(
     }
     return shown;
   };
-}
-function shownAfter(
-  shown: SessionState,
-  push: Exclude<Push, { type: "session-state" }>,
-): SessionState {
-  const without = (dropped: string) => shown.unsent.filter(({ id }) => id !== dropped);
-  switch (push.type) {
-    case "fact":
-      return { ...shown, facts: [...shown.facts, push.fact] };
-    case "kept":
-      return { ...shown, unsent: [...without(push.item.id), push.item] };
-    case "dropped":
-      return { ...shown, unsent: without(push.id) };
-    case "numbered":
-      return { ...shown, numberedComments: [...shown.numberedComments, push.comment] };
-    case "presence":
-      return { ...shown, presence: push.presence };
-    case "editor":
-      return { ...shown, isEditorOpen: push.isOpen };
-    case "actions":
-      return { ...shown, actions: push.actions };
-    case "mark":
-      return shown;
-  }
 }
