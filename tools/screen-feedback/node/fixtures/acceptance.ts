@@ -531,7 +531,7 @@ export const looks: Readonly<Record<string, BrowserContextOptions>> = {
   "zoom-200": { viewport: { width: 640, height: 400 }, deviceScaleFactor: 2 },
   forced: { forcedColors: "active", colorScheme: "dark" },
 };
-export async function unfolded({ has, press }: Driven): Promise<void> {
+export async function unfolded({ has, press }: Pick<Run, "has" | "press">): Promise<void> {
   if (await has("Unfold")) {
     await press("Unfold");
   }

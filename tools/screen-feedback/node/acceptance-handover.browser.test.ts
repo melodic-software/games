@@ -20,7 +20,7 @@ const scroll = ({ person }: Driven, part: number): Promise<unknown> =>
   person.look({ toString: () => scrollAll(part) } as unknown as (root: ShadowRoot) => unknown);
 const air = ({ page }: Driven): Promise<string> => page.locator("#air").innerText();
 async function sent(run: Driven): Promise<void> {
-  await run.page.keyboard.press("Control+Enter");
+  await run.press("Send now");
   await run.person.seesNoLonger("Send now");
   await run.hears();
 }

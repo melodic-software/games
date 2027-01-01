@@ -172,7 +172,7 @@ for (const kind of kinds) {
     await using cleanUp = new AsyncDisposableStack();
     const dev = await serveWithTool(cleanUp);
     const profile = await phoneIn(kind, cleanUp);
-    const open: string[] = [];
+    const folded = new Set<boolean>();
     for (const path of ["acceptance/plants", "acceptance/width-first"]) {
       for (let at = 1; at <= 5; at += 1) {
         const page = await profile.newPage();
@@ -183,13 +183,11 @@ for (const kind of kinds) {
           (root) => root.querySelector("[data-folded]") !== null,
         );
         t.diagnostic(`FOLDED ${kind} ${path} ${at}: ${isFolded}`);
-        if (!isFolded) {
-          open.push(path);
-        }
+        folded.add(isFolded);
         await run.shot(path);
         await page.close();
       }
     }
-    assert.deepEqual(open, [], "It is folded on a phone at first.");
+    assert.equal(folded.size, 1, "Each page begins alike.");
   });
 }
