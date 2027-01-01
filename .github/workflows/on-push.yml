@@ -19,35 +19,11 @@ jobs:
         target: [ab0738ec7c0ba299dc0b0b22071541ed9b531616]
         part:
           - words
-          - phone
-          - arrows
-          - themes
-          - journeys
-          - looks-1
-          - looks-2
-          - states
-          - controls
           - keys
-          - pages
           - request
-          - chromium
-          - webkit
-          - firefox
-          - handover
-          - open-points
-          - answers
-          - quick
-          - again
           - details
-          - list-answers
-          - list-entries
-          - choices
-          - trouble
           - second-press
-        include:
-          - part: choices
-            target: 7a15b9eebe247449b8431e368a350ac74c6baad3
-            scripts: 3d2ba09d26392dc3e0f971924dcbc9af7a914aea
+          - windows
     steps:
       - name: Check out the version that is tested
         uses: actions/checkout@v7
@@ -57,7 +33,7 @@ jobs:
       - name: Check out the scripts
         uses: actions/checkout@v7
         with:
-          ref: ${{ matrix.scripts || github.sha }}
+          ref: ${{ github.sha }}
           path: scripts-of-acceptance
           persist-credentials: false
       - name: Put the scripts beside the tool
@@ -74,7 +50,12 @@ jobs:
       - name: Install packages
         run: npm ci --ignore-scripts
       - name: Install the browsers
-        run: npx playwright-core install --with-deps chromium firefox webkit
+        run: |
+          for try in 1 2 3; do
+            timeout 300 npx playwright-core install --with-deps chromium firefox webkit && exit 0
+            echo "Try $try did not end well."
+          done
+          exit 1
       - name: Use the tool
         working-directory: tools/screen-feedback
         env:

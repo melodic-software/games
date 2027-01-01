@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 
 import type { Page } from "playwright-core";
@@ -54,6 +56,11 @@ async function doubleOn(run: Run, what: string, place: Place): Promise<void> {
   );
 }
 
+const examples = join(import.meta.dirname, "..", "schemas", "examples");
+const namesIn = (root: ShadowRoot): readonly string[] =>
+  [...root.querySelectorAll("button")]
+    .filter((one) => one.checkVisibility())
+    .map((one) => one.ariaLabel ?? one.textContent);
 const wordsOfList = (root: ShadowRoot): string =>
   root.querySelector(".page-lists")?.textContent ?? "";
 async function drawAgain(page: Page, alike: boolean, every: number): Promise<void> {
@@ -166,6 +173,56 @@ for (const kind of kinds) {
           .catch((error: Error) => error.message.slice(0, 200))}`,
       );
     });
+    assert.deepEqual(run.failed(), []);
+  });
+
+  test(`${kind}: double clicks in a request`, { timeout: 500_000 }, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { site, run, page } = await openAt(cleanUp, kind, "acceptance/plants", "request");
+    const { person, step, press, note } = run;
+    const ask = async (name: string): Promise<void> => {
+      const path = join(examples, `feedback-request.${name}.example.json`);
+      const request = JSON.parse(readFileSync(path, "utf8"));
+      await site.ask({ word: "request", request } as never);
+    };
+    const twice = async (what: string, name: string): Promise<void> => {
+      const before = await person.look(namesIn);
+      const at = before.findIndex((one) => one.startsWith(name));
+      note(`BEFORE ${what}: ${before.join(" | ")}`);
+      assert.ok(at >= 0, `There is no "${name}".`);
+      const place = await person.look(middleOf, { selector: "button", at });
+      assert.ok(place);
+      await page.mouse.move(place.x, place.y);
+      await clickWithHold(page, 50);
+      await page.waitForTimeout(70);
+      await clickWithHold(page, 50);
+      await page.waitForTimeout(900);
+      note(`AFTER ${what}: ${(await person.look(namesIn)).join(" | ")}`);
+    };
+    await step("two questions answered", async () => {
+      await ask("choose");
+      await person.sees("Which layout");
+      await press("Board");
+      await press("Next");
+      await press("Keep");
+      await press("Next");
+    });
+    await step("change twice at the check", () => twice("Change at the check", "Change: "));
+    await step("sent", async () => {
+      await press("Next");
+      if (await run.has("Next")) {
+        await press("Next");
+      }
+      await press("Send 2 answers");
+      await person.sees("Sent. Thank you.");
+      await expanded(run);
+    });
+    await step("the conversation of the request", async () => {
+      const before = await person.look(namesIn);
+      note(`LIST ${before.join(" | ")}`);
+      await press(before.find((one) => one.startsWith("Open ")) ?? "1");
+    });
+    await step("change twice in the conversation", () => twice("Change in it", "Change"));
     assert.deepEqual(run.failed(), []);
   });
 
