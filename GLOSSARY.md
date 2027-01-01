@@ -46,7 +46,7 @@ A set of options or briefs evaluated together: design questions answered beside 
 
 ### Rule
 
-One thing that the repository linter holds a repository to, such as its layout or the size of its files. `repository-linter.json` sets its options or turns it off.
+One thing that the repository linter holds a repository to, such as its layout or the size of its files. `repository-linter.json` sets its options or turns it off, unless it is a rule that always runs.
 
 ### Snapshot
 

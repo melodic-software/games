@@ -76,8 +76,8 @@
           "description": "A picture, sound or other asset that code names is there."
         },
         "assets": {
-          "const": "off",
-          "description": "Each asset has a record of who made it, from what, and its license."
+          "not": {},
+          "description": "Each asset has a record of who made it, from what, and its license. This rule always runs, because what is published cannot be taken back."
         },
         "browser-automation": {
           "const": "off",
@@ -115,8 +115,8 @@
           "description": "What people read lies in a file of words, not in the code."
         },
         "history": {
-          "const": "off",
-          "description": "No commit that waits to be pushed holds what may not be published."
+          "not": {},
+          "description": "No commit that waits to be pushed holds what may not be published. This rule always runs, because what is published cannot be taken back."
         },
         "layout": {
           "not": {},
@@ -184,12 +184,12 @@
           "description": "No two programs claim the same port."
         },
         "private-words": {
-          "const": "off",
-          "description": "Nothing holds a word from the private list of this computer."
+          "not": {},
+          "description": "Nothing holds a word from the private list of this computer. This rule always runs, because what is published cannot be taken back."
         },
         "publishing": {
-          "const": "off",
-          "description": "No file holds a secret, a path of one computer, or what may not be passed on."
+          "not": {},
+          "description": "No file holds a secret, a path of one computer, or what may not be passed on. This rule always runs, because what is published cannot be taken back."
         },
         "schemas": {
           "not": {},

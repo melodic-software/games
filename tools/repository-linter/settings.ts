@@ -64,11 +64,10 @@ const explanations: Readonly<Record<string, (error: ErrorObject) => string>> = {
       `"${keyOf(error)}" is ${JSON.stringify(error.data)}, and this rule has no options`,
       'Write "off", or take it out, and the rule runs',
     ),
-  not: (error) =>
-    wrong(
-      `"${keyOf(error)}" is named, but this rule always runs, because the others trust it`,
-      "Take it out",
-    ),
+  not: (error) => {
+    const meaning: string = error.parentSchema?.["description"];
+    return wrong(`"${keyOf(error)}" cannot be set. ${meaning.replace(/\.$/, "")}`, "Take it out");
+  },
   required: (error) => {
     const name: string = error.params["missingProperty"];
     const meaning: string = error.parentSchema?.["properties"][name].description;

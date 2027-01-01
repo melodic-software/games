@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cpSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { basename, join } from "node:path";
 import test from "node:test";
 
@@ -127,13 +127,11 @@ refuses(
 );
 test("a rule that is off is named among what was not checked", async () => {
   const { gaps } = await reportAfter((root) =>
-    merge(root, settingsFile, { rules: { publishing: "off", "dead-code": "off" } }),
+    merge(root, settingsFile, { rules: { ports: "off", "dead-code": "off" } }),
   );
   assert.deepEqual(
     [...gaps.keys()].filter((why) => why.startsWith("The rule")),
-    ["publishing", "dead-code"].map(
-      (name) => `The rule ${name}. repository-linter.json turns it off`,
-    ),
+    ["ports", "dead-code"].map((name) => `The rule ${name}. repository-linter.json turns it off`),
   );
 });
 
@@ -165,11 +163,13 @@ refuses(
     asksForSail(root);
   },
 );
-accepts("a folder and a package that only the workspaces of npm name", (root) => {
-  put(root, "package.json", { workspaces: ["./boats/*"] });
-  put(root, "boats/sail/package.json", { name: "@melodic-software/sail" });
-  asksForSail(root);
-});
+for (const workspace of ["./boats/*", "boats/sail/"]) {
+  accepts(`a folder and a package that only the workspace ${workspace} names`, (root) => {
+    put(root, "package.json", { workspaces: [workspace] });
+    put(root, "boats/sail/package.json", { name: "@melodic-software/sail" });
+    asksForSail(root);
+  });
+}
 
 const wrongSettings: Record<string, [change: object, message: RegExp]> = {
   "a key that is no setting": [
@@ -213,10 +213,20 @@ const wrongSettings: Record<string, [change: object, message: RegExp]> = {
     /^repository-linter\.json: "root\/allowedFiles" is missing\. Fix: Add it\. Patterns of the files/,
   ],
 };
-for (const name of ["layout", "schemas"]) {
+const reasons = {
+  layout: "the others trust it",
+  schemas: "the others trust it",
+  assets: "what is published cannot be taken back",
+  history: "what is published cannot be taken back",
+  "private-words": "what is published cannot be taken back",
+  publishing: "what is published cannot be taken back",
+};
+for (const [name, reason] of Object.entries(reasons)) {
   wrongSettings[`${name} turned off`] = [
     { rules: { [name]: "off" } },
-    new RegExp(`^repository-linter\\.json: "rules/${name}" .* always runs, .*Fix: Take it out\\.$`),
+    new RegExp(
+      `^repository-linter\\.json: "rules/${name}" cannot be set\\. .* always runs, because ${reason}\\. Fix: Take it out\\.$`,
+    ),
   ];
 }
 function copyWith(change: object): string {
@@ -242,6 +252,24 @@ test("the real command stops at wrong settings, before it looks at a file", () =
   assert.equal(output, "");
   assert.match(errors, /^repository-linter\.json: "rules\/layuot" is not a setting/);
 });
+
+test("the real command runs the knip of another folder only when it is asked to", () => {
+  const root = copyWith({});
+  put(root, "node_modules/knip/bin/knip.js", 'require("node:fs").writeFileSync("ran", "");\n');
+  const command = join(house, "tools/repository-linter/commands/check.ts");
+  const look = (...more: string[]): string =>
+    run("node", [command, "--files-only", "--root", root, ...more], { cwd: house }).output;
+  assert.match(look(), /NOT CHECKED\n[\s\S]*unused[\s\S]*add: --dead-code/);
+  assert.equal(existsSync(join(root, "ran")), false);
+  assert.doesNotMatch(look("--dead-code"), /add: --dead-code/);
+  assert.equal(existsSync(join(root, "ran")), true);
+});
+
+refuses(
+  "a file beside a nested folder of modules",
+  /^b\/stray\.ts lies in no folder that this repository knows\. Known: a, b\/c\. /m,
+  (root) => put(root, "b/stray.ts", ""),
+);
 
 test("the schema knows every rule, every rule is run, and no other name is known", () => {
   const known = new Set(Object.keys(schema.properties.rules.properties));

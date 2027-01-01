@@ -24,6 +24,8 @@ const help = `Looks at every file, checks types and runs every test.
   npm run check -- --tool-shard 1/2                runs one shard of shared tool/library tests: a
                                                    share of each large one, and some small ones whole
   npm run check -- --root <folder>                 checks another folder by its own repository-linter.json
+  npm run check -- --root <folder> --dead-code     also runs the knip that is installed in that folder,
+                                                   so only use it on a folder you trust
   npm run check -- --files-only --before-commit    for the commit hook
   npm run check -- --files-only --before-push      for the hook: Git tells it which branches will be pushed
 `;
@@ -36,6 +38,7 @@ const { values } = readCommandLine(
     "skip-self-tests": { type: "boolean", default: false },
     only: { type: "string", default: "" },
     "tool-shard": { type: "string", default: "" },
+    "dead-code": { type: "boolean", default: false },
   },
   help,
 );
@@ -130,7 +133,15 @@ function requireSettings(): Settings {
 const settings = requireSettings();
 const told = values["before-push"] ? await text(process.stdin) : "";
 const outgoing = told ? readPush(told) : whatIsCheckedOut(root);
-const deadCode = checkDeadCode({ root }, report, { enabled: runs(settings, "dead-code") });
+const isKnipTrusted = root === house || values["dead-code"];
+const isDeadCodeWanted = runs(settings, "dead-code");
+if (isDeadCodeWanted && !isKnipTrusted) {
+  report.cannotCheck(
+    "Every file",
+    "Whether a file, an export or a dependency is unused. That runs the knip of this folder. If you trust the folder, add: --dead-code",
+  );
+}
+const deadCode = checkDeadCode({ root }, report, { enabled: isDeadCodeWanted && isKnipTrusted });
 const repository = await inspect(root, report, outgoing, settings);
 if (repository) {
   namePlainGaps();

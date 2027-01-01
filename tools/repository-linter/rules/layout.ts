@@ -26,11 +26,14 @@ function checkLinks({ root, files }: CodeFiles, report: Report): void {
   }
 }
 
+const withoutPattern = (workspace: string): string =>
+  workspace.replace(/\/(?:[^/]*[*?{[(].*)?$/, "");
+
 function checkRoot({ files, settings, workspaces }: Repository, report: Report): void {
-  const named = [...foldersNamedIn(settings), ...workspaces].map(
-    (folder) => folder.split("/")[0] ?? "",
-  );
-  const known = [...new Set(named)].toSorted((one, other) => one.localeCompare(other));
+  const named = [...foldersNamedIn(settings), ...workspaces.map(withoutPattern)];
+  const sorted = (folders: string[]): string[] =>
+    [...new Set(folders)].toSorted((one, other) => one.localeCompare(other));
+  const known = sorted(named.map((folder) => folder.split("/")[0] ?? ""));
   const top = new Set(
     files.filter((path) => path.includes("/")).map((path) => path.split("/")[0] ?? ""),
   );
@@ -40,6 +43,16 @@ function checkRoot({ files, settings, workspaces }: Repository, report: Report):
         `${folder}/`,
         `is not a folder this repository knows. Known: ${known.join(", ")}`,
         `Move it into a library or a tool. A game, an experiment or the code of one project lives in its own repository. A new top folder needs a line in "allowedDirectories" of ${settingsFile}`,
+      );
+    }
+  }
+  for (const path of files) {
+    const isInKnownTop = known.includes(path.split("/")[0] ?? "") && path.includes("/");
+    if (isInKnownTop && !named.some((folder) => path.startsWith(`${folder}/`))) {
+      report.refuse(
+        path,
+        `lies in no folder that this repository knows. Known: ${sorted(named).join(", ")}`,
+        "Move it into one of them",
       );
     }
   }
