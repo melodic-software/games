@@ -72,7 +72,7 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
     const stage = await asked(cleanUp, "approve", atRow);
     const { person } = stage;
     await person.press("Details");
-    await person.press("Place: Bottom right");
+    await person.press("Place");
     await person.press("Top right");
     await person.press("Approve");
     const open = await boxes(stage);

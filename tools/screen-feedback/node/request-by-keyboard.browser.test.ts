@@ -50,13 +50,12 @@ suite("a request with the keyboard alone", { concurrency: 3 }, () => {
     await person.sees("Sent. Thank you.");
     assert.equal(await person.focused(), "Sent. Thank you.");
     const order = await person.look((root) => {
-      const sent = root.querySelector(".request")?.getBoundingClientRect();
-      const field = root
-        .querySelector("[placeholder='Say what you want']")
-        ?.getBoundingClientRect();
-      return sent && field && sent.bottom <= field.top;
+      const [sent, lists] = [".request-head", ".lists"].map((one) =>
+        root.querySelector(one)?.getBoundingClientRect(),
+      );
+      return sent && lists && sent.bottom <= lists.top;
     });
-    assert.equal(order, true, "the thanks stands above the field for a comment");
+    assert.equal(order, true, "the thanks stands above the lists");
     assert.equal((await responsesTo(stage)).length, 1);
   });
 
