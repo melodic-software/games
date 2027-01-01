@@ -41,9 +41,12 @@ type Seen = Partial<Snapshot["sf:snapshot"]>;
 type Marked = Pick<Target, "source" | "selector" | "scope" | "sf:covers">;
 
 function whatIsMissing(url: string, { viewport, browser }: Seen, signIn: SignIn | undefined) {
+  const isMotionKnown = browser?.reducedMotion !== undefined;
   return [
     "State of the application: what the person had opened, chosen or typed since the page was loaded. The breadcrumbs of the comment say how they came there.",
-    "Scroll position, and whether the person wants less motion: not recorded.",
+    "Scroll position: not recorded.",
+    ...(isMotionKnown ? [] : ["Whether the person wants less motion: not recorded."]),
+    "Forced colors, such as a contrast theme of the system: not recorded. If the person uses them, the page looked different there.",
     ...(browser
       ? [
           `Browser: the person had ${browser.name} on ${browser.platform}, this is Chromium here, so letters can look different.`,
@@ -142,6 +145,9 @@ async function find(
           ...(seen.browser && {
             colorScheme: seen.browser.colorScheme,
             language: seen.browser.language,
+            ...(seen.browser.reducedMotion !== undefined && {
+              reducedMotion: seen.browser.reducedMotion,
+            }),
           }),
           ...(signIn && { signIn: signIn.stored ? ["cookies", "storage"] : ["cookies"] }),
         },
