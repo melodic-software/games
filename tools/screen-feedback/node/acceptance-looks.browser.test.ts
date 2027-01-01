@@ -166,16 +166,14 @@ for (const [name, options] of Object.entries(looks)) {
     await step("reply written", () =>
       write("Only this one, please. The others are fine as they are."),
     );
-    await step("reply sent", async () => {
-      await page.keyboard.press("Control+Enter");
-    });
+    await step("reply sent", () => press("Send now"));
     await step("change of sent words", async () => {
       await press("1");
       await press("Change");
     });
     await step("changed words sent", async () => {
       await write(" And rounder.");
-      await page.keyboard.press("Control+Enter");
+      await press("Send now");
     });
     await step("next comment", async () => {
       await press("2");
@@ -232,11 +230,11 @@ for (const [name, options] of Object.entries(looks)) {
           await step(`conversation at ${place}`, () => press("2"));
         }
       }
-      await step("comments in an own window", async () => {
+      await step("files in an own window", async () => {
         await press("Place");
         await press("Bottom right");
         await closed();
-        await press("Comments in a window of its own");
+        await press("Files in a window of its own");
       });
       await step("conversation beside the own window", () => press("2"));
       await step("own window back", () => press("In the panel"));

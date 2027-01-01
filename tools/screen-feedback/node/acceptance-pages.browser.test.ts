@@ -52,7 +52,15 @@ test("a page that changes its address by itself", { timeout: 400_000 }, async ()
     const heard = await run.hears();
     note(`The agent heard: ${JSON.stringify(heard).slice(0, 1800)}`);
   });
-  await step("show the place on the other view", () => press("Show the place of comment 1"));
+  await step("show the place on the other view", async () => {
+    await person.look((root) =>
+      [...root.querySelectorAll<HTMLElement>('[aria-label="Show the place of comment 1"]')]
+        .at(-1)
+        ?.click(),
+    );
+    await page.waitForTimeout(800);
+    note(`After showing the place the page is at ${await page.evaluate(() => location.pathname)}`);
+  });
   await step("all comments", async () => {
     await press("All");
     note(

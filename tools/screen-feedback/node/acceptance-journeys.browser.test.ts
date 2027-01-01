@@ -333,11 +333,23 @@ test("two tabs of a dev server", { timeout: 400_000 }, async () => {
 });
 
 type Away = { isAwayDuring(act: () => Promise<void>): Promise<void> };
-const marked = async ({ press, person, hit, on }: Run, selector: string): Promise<void> => {
+const marked = async ({ page, press, person, hit, on }: Run, selector: string): Promise<void> => {
   await press("Point");
   await person.mayMark();
   await hit(await on(selector));
   await person.sees("Add");
+  for (const end = Date.now() + 5000; Date.now() < end; await page.waitForTimeout(20)) {
+    const isReady = await person.look((root) => {
+      const field = root.activeElement;
+      return (
+        field instanceof HTMLTextAreaElement && !field.closest(".unseen") && field.value === ""
+      );
+    });
+    if (isReady) {
+      return;
+    }
+  }
+  throw new Error("The empty field has no focus.");
 };
 const asksToStay = ({ page }: Run): Promise<boolean> =>
   page.evaluate(() => !dispatchEvent(new Event("beforeunload", { cancelable: true })));
@@ -404,11 +416,11 @@ test("the connection is lost and comes back", { timeout: 600_000 }, async () => 
     await run.rows("after sending while away");
   });
   await step("the program hangs", async () => {
-    await marked(run, "#title");
-    await write("Hang");
     site.signal("SIGSTOP");
     cleanUp.defer(() => site.signal("SIGCONT"));
-    await write("ing words");
+    await marked(run, "#title");
+    await write("Hanging words", 60);
+    await run.shot("marked while the program hangs");
     await press("Send now");
     await page.waitForTimeout(6500);
   });

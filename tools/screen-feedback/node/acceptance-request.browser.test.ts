@@ -85,7 +85,7 @@ for (const [name, options] of Object.entries(looks)) {
     });
     await step("check before sending", () => press("Next"));
     await step("choose sent", async () => {
-      await press("Send");
+      await press("Send 2 answers");
       await heard();
     });
     await step("guide", async () => {
