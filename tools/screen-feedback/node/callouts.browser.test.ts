@@ -820,6 +820,7 @@ suite("callouts", { concurrency: 4 }, () => {
       width: 360,
       height: 740,
     });
+    await person.press("Unfold");
     await showCallouts(about("#save", "A long sentence that says what is wrong here. ".repeat(40)));
     await person.press("Callout A");
     const isWhole = async () => {
