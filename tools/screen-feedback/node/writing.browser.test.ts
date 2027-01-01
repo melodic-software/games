@@ -166,7 +166,25 @@ test("a click into a frame leaves the tool", inBrowser, async () => {
   await person.write("One");
   const note = page.frameLocator("iframe").locator("#note");
   await note.click();
+  const where = async (): Promise<string> => {
+    const all = await Promise.all(
+      page
+        .frames()
+        .map((frame) =>
+          frame.evaluate(
+            () =>
+              `${document.hasFocus()} ${document.activeElement?.localName}#${document.activeElement?.id} ${JSON.stringify(Reflect.get(globalThis, "heard"))}`,
+          ),
+        ),
+    );
+    return all.join(" || ");
+  };
   await page.keyboard.type("Mine");
+  if ((await note.inputValue()) !== "Mine") {
+    process.stderr.write(`SEEN after the keys ${await where()}\n`);
+    await page.waitForTimeout(500);
+    process.stderr.write(`SEEN later ${await note.inputValue()} ${await where()}\n`);
+  }
   assert.deepEqual(
     [await note.inputValue(), await person.words("Comment")],
     ["Mine", "One"],
