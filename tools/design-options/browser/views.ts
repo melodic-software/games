@@ -1,15 +1,15 @@
 import { make, type PartsScreen } from "@melodic-software/design-system";
 
-import { optionIn, type Place } from "../core/answer.ts";
+import { isSamePlace, optionIn, type Place } from "../core/answer.ts";
 import type { openPlaces, Step } from "../core/navigation.ts";
-import { openSpots } from "./answer/annotations.ts";
 import type { openAnswering } from "./answer/answer-actions.ts";
 import { openPanel } from "./answer/panel.ts";
 import type { AnswerSaving } from "./answer/save-answer.ts";
 import type { openSession } from "./answer/session.ts";
+import { openSpots, type PlaceOfSpot, type SeenAt } from "./answer/spots.ts";
 import { openPlaying } from "./live-preview/playing.ts";
 import { hangingOf } from "./media/image-layout.ts";
-import { type Clicked, openWall } from "./media/image-viewer.ts";
+import { openWall } from "./media/image-viewer.ts";
 import { openStrip, type View } from "./navigation/header.ts";
 import { openOverview } from "./navigation/overview.ts";
 import type { openWhereabouts } from "./navigation/whereabouts.ts";
@@ -19,6 +19,7 @@ import { openResult } from "./summary/result.ts";
 
 interface Moves {
   readonly go: (place: Place) => void;
+  readonly goToSpot: (spot: PlaceOfSpot) => void;
   readonly goToQuestion: (question: string) => void;
   readonly goOn: () => void;
   readonly goBack: () => void;
@@ -51,8 +52,9 @@ export function openViews(given: Given) {
   const wall = openWall({
     screen: given.screen,
     play: moves.play,
-    clicked: mark,
-    moved: () => spots.lay(),
+    clicked: ({ show: { file, name }, point, seconds }) =>
+      spots.begin(name, { ...at.place, file, point, seconds }),
+    moved: () => spots.moved(),
   });
   const panel = openPanel({
     choose: answering.choose,
@@ -61,14 +63,7 @@ export function openViews(given: Given) {
     showMoment,
     next: goOn,
   });
-  const spots = openSpots({
-    wall,
-    panel: panel.node,
-    write: answering.writeAtSpot,
-    mean: answering.meanAtSpot,
-    remove: answering.removeSpot,
-    turned: answering.leaveSpot,
-  });
+  const spots = openSpots({ plan, session, seenAt, goTo: moves.goToSpot });
   const overview = openOverview({ plan, go, goToQuestion, begin: goOn });
   const beside = openBeside({ go, showMoment, next: goOn });
   const result = openResult({
@@ -100,7 +95,7 @@ export function openViews(given: Given) {
     saving: saver.node,
   });
   const stage = make("main", { class: "stage" }, ...wall.cells, panel.node);
-  stage.addEventListener("scroll", () => spots.lay(), { passive: true });
+  stage.addEventListener("scroll", spots.moved, { passive: true });
   const page = make(
     "div",
     { class: "round takes-hands" },
@@ -111,15 +106,15 @@ export function openViews(given: Given) {
     stage,
     playing.node,
     result.node,
-    ...spots.nodes,
   );
 
-  function mark({ show: seen, point, seconds }: Clicked): void {
-    if (spots.isOpen) {
-      spots.turn(undefined);
-    } else {
-      spots.turn(answering.mark({ file: seen.file, shows: seen.name, point, seconds }));
-    }
+  function seenAt(spot: PlaceOfSpot): SeenAt | undefined {
+    const isHere = isSamePlace(spot, at.place) && stage.checkVisibility();
+    const seen = isHere ? wall.placeOf(spot.file, spot.point) : undefined;
+    const { left, right, top, bottom } = stage.getBoundingClientRect();
+    const isInStage =
+      seen && seen.x >= left && seen.x <= right && seen.y >= top && seen.y <= bottom;
+    return isInStage ? seen : undefined;
   }
   const stepNow = (): Step =>
     places.stepFrom(view === "start" || view === "beside" ? view : "answering", at.place);
@@ -143,9 +138,9 @@ export function openViews(given: Given) {
     showPreparing();
     playing.node.inert = view !== "playing";
     strip.show({ question, option: option.id, answer, view });
-    spots.show(view === "answering" ? (own?.spots ?? []) : []);
     panel.show({ question, option, own, moment, nextWords: wordsForNext() });
     wall.markNext(!(option.isToday || own?.verdict));
+    spots.moved();
   }
   const pages: Readonly<Partial<Record<View, { show: () => void; node: HTMLElement }>>> = {
     start: { node: overview.node, show: () => overview.show(session.now) },
@@ -165,7 +160,6 @@ export function openViews(given: Given) {
     wall.show(question, option, at.moment);
   }
   function show(next: View): void {
-    spots.turn(undefined);
     view = next;
     page.dataset["view"] = view;
     if (view === "answering") {

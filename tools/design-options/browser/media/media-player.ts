@@ -17,7 +17,7 @@ interface Given {
 const middle = 0.5;
 const secondsPerMinute = 60;
 
-export function timeOf(seconds: number): string {
+function timeOf(seconds: number): string {
   const whole = Math.max(0, Math.floor(seconds));
   return `${Math.floor(whole / secondsPerMinute)}:${String(whole % secondsPerMinute).padStart(2, "0")}`;
 }

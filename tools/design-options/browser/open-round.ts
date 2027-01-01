@@ -2,11 +2,12 @@ import { keyHelp, make, type PartsScreen } from "@melodic-software/design-system
 
 import { isSamePlace, type Place } from "../core/answer.ts";
 import { openPlaces } from "../core/navigation.ts";
-import { hasMoments } from "../core/plan.ts";
+import { hasMoments, showsAt } from "../core/plan.ts";
 import { openAnswering } from "./answer/answer-actions.ts";
 import type { AnswerSaving } from "./answer/save-answer.ts";
 import { openSession } from "./answer/session.ts";
 import { settleDrafts } from "./answer/settle-drafts.ts";
+import type { PlaceOfSpot } from "./answer/spots.ts";
 import { keyTable, otherKeys } from "./keyboard-shortcuts.ts";
 import { openWhereabouts } from "./navigation/whereabouts.ts";
 import { openFinishing } from "./summary/finishing.ts";
@@ -35,6 +36,7 @@ export async function openRound({ screen, saver, trouble }: Given): Promise<void
     at,
     moves: {
       go,
+      goToSpot,
       goToQuestion,
       goOn,
       goBack,
@@ -70,6 +72,23 @@ export async function openRound({ screen, saver, trouble }: Given): Promise<void
       views.draw();
     }
   }
+  function goToSpot({ file, seconds = 0, ...place }: PlaceOfSpot): void {
+    const { option } = places.at(place);
+    const show = option.shows.find((one) => one.file === file);
+    const isHere = views.now === "answering" && !finishing.isShown && isSamePlace(place, at.place);
+    if (!(isHere && show && showsAt(option, at.moment).includes(show))) {
+      if (views.now === "playing") {
+        playing.stop();
+      }
+      finishing.leave();
+      at.enter(place);
+      if (show?.moment !== undefined) {
+        at.showMoment(show.moment);
+      }
+      views.show("answering");
+    }
+    wall.goTo(file, seconds);
+  }
   function goToQuestion(question: string): void {
     if (views.now !== "playing") {
       at.enter(places.firstOf(question));
@@ -100,9 +119,7 @@ export async function openRound({ screen, saver, trouble }: Given): Promise<void
     }
   }
   function goBack(): void {
-    if (spots.isOpen) {
-      spots.turn(undefined);
-    } else if (views.now === "playing") {
+    if (views.now === "playing") {
       stopPlaying();
     } else {
       go(at.place);
@@ -167,8 +184,7 @@ export async function openRound({ screen, saver, trouble }: Given): Promise<void
         isFinished: finishing.isShown,
         canUndo: session.canUndo,
         canPlay: option.canBePlayed,
-        canGoBack:
-          !finishing.isShown && (spots.isOpen || (view !== "answering" && view !== "start")),
+        canGoBack: !finishing.isShown && view !== "answering" && view !== "start",
         hasMoments: question.moments.length > 0 && (view === "beside" || hasMoments(option)),
         hasToday: wall.hasToday,
         hasPictures: wall.hasPictures,
@@ -194,5 +210,6 @@ export async function openRound({ screen, saver, trouble }: Given): Promise<void
       views.show(views.now);
     },
   });
+  void spots.open();
   await playing.prepare();
 }

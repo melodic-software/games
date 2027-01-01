@@ -42,7 +42,7 @@ function foldedWords(spoken: string) {
 }
 
 function nearLook({ show, spot }: Kept, unit: number): HTMLElement {
-  const near = closeLook("span", "kept-near");
+  const near = closeLook("kept-near");
   const wide = (spot ? nearInUnits : wholeInUnits) * unit;
   near.show({ show, spot: show && spot ? shareOf(spot.point, show.piece) : middleSpot, wide });
   near.node.classList.toggle("whole", !spot);

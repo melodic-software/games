@@ -8,8 +8,9 @@ import {
   pagesFrom,
   serveLocally,
 } from "@melodic-software/local-web-server";
+import { inPageScript } from "@melodic-software/screen-feedback/in-page-script.ts";
 
-import { inGameAddress, type Opening, type Plan } from "../core/plan.ts";
+import { inGameAddress, type Opening, type Plan, spotsAddress } from "../core/plan.ts";
 import type { Answers } from "./answer-files.ts";
 import type { ShowFile } from "./plan-round.ts";
 import type { RunningGame } from "./start-game.ts";
@@ -42,6 +43,11 @@ export function serveRound({
     plan.game && game ? { ...plan, game: { ...plan.game, address: game.address } } : plan;
   const origins = game ? originsOf(game) : [];
 
+  let script: Promise<string> | undefined;
+  async function scriptOfSpots(): Promise<Response> {
+    script ??= inPageScript();
+    return new Response(await script, { headers: { "content-type": "text/javascript" } });
+  }
   async function fileOf(show: ShowFile | undefined, asked: URLSearchParams) {
     if (!show?.size) {
       return show?.file;
@@ -69,6 +75,7 @@ export function serveRound({
         allows: { "frame-src": origins, "connect-src": origins },
       }),
       "GET /shows/": async ({ rest, query }) => fileAt(await fileOf(shows[Number(rest)], query)),
+      [`GET ${spotsAddress}`]: scriptOfSpots,
       "GET /game": () => game?.state(),
       "POST /opening": async (): Promise<Opening> => ({ ...(await answers.open()), plan: itsPlan }),
       "POST /answer": async ({ sent }) => {

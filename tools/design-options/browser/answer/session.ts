@@ -1,10 +1,4 @@
-import {
-  type DesignAnswer,
-  optionIn,
-  optionsOf,
-  type Place,
-  type Spot,
-} from "../../core/answer.ts";
+import { type DesignAnswer, optionIn, optionsOf, type Place } from "../../core/answer.ts";
 
 export type Edit = (answer: DesignAnswer) => void;
 interface Step {
@@ -61,30 +55,11 @@ function withWordsOf(before: DesignAnswer, now: DesignAnswer): DesignAnswer {
       option.words = later?.words ?? option.words;
       option.keep = later?.keep ?? option.keep;
       option.wasPlayed ||= later?.wasPlayed ?? false;
-      for (const spot of option.spots) {
-        spot.words = later?.spots.find((one) => isSameSpot(one, spot))?.words ?? spot.words;
-      }
+      option.spots = later?.spots ?? option.spots;
     }
   }
-  keepNewerSpots(back, now);
   return back;
 }
 
-const isSameSpot = (one: Spot, other: Spot): boolean =>
-  one.id === other.id && one.file === other.file && String(one.point) === String(other.point);
-
 export const lastSpotIn = (answer: DesignAnswer): number =>
   Math.max(0, ...optionsOf(answer).flatMap(({ spots }) => spots.map(({ id }) => id)));
-
-function keepNewerSpots(back: DesignAnswer, now: DesignAnswer): void {
-  let last = lastSpotIn(back);
-  for (const question of back.questions) {
-    for (const option of question.options) {
-      const later = optionIn(now, { question: question.id, option: option.id })?.spots ?? [];
-      for (const spot of later.filter((one) => !option.spots.some((own) => isSameSpot(own, one)))) {
-        last += 1;
-        option.spots.push({ ...spot, id: last });
-      }
-    }
-  }
-}
