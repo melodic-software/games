@@ -266,6 +266,7 @@ test("an untouched module.json that lacks a field is named", () => {
   stage(`${kites}/browser/second.ts`);
   const { status, output } = look();
   assert.match(output, /waving\/module\.json.*\n? *.*"pieces"/);
+  assert.match(output, /^ {2}What Git holds\..*\n {4}libraries\/waving\/module\.json$/m);
   assert.doesNotMatch(output, /TypeError/);
   assert.equal(status, 1);
 });
