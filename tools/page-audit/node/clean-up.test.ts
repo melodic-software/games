@@ -13,11 +13,11 @@ import {
   chromium,
   chromiumForAll,
   newRepository,
+  patiently,
   scratch,
   stepsFrom,
   toolbox,
   tryPage,
-  waitUntil,
   withChromium,
 } from "./fixtures/try-page.ts";
 
@@ -61,7 +61,7 @@ for (const [signal, exitCode] of [
   test(
     `a capture that gets ${signal} twice still takes its browser with it`,
     withChromium,
-    async () => {
+    async (t) => {
       const words = ["--root", newRepository(), "capture", "--url", `${address}/playground.html`];
       const child = spawn(
         process.execPath,
@@ -69,7 +69,7 @@ for (const [signal, exitCode] of [
         { stdio: "ignore" },
       );
       const ended = once(child, "close");
-      await waitUntil(() => findLeftovers().length > 1);
+      await t.waitFor(() => assert.ok(findLeftovers().length > 1), patiently);
       child.kill(signal);
       await pause(10);
       child.kill(signal);

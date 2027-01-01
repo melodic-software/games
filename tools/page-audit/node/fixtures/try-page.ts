@@ -4,7 +4,6 @@ import { findPackageJSON } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { after } from "node:test";
-import { setTimeout as pause } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { BrowserAdapter } from "@melodic-software/browser-launcher/browser-adapter.ts";
@@ -122,9 +121,4 @@ export const toolbox = fileURLToPath(
   import.meta.resolve("@melodic-software/command-runner/toolbox.ts"),
 );
 
-export async function waitUntil(isReached: () => boolean): Promise<void> {
-  for (let tries = 0; tries < 200 && !isReached(); tries++) {
-    await pause(100);
-  }
-  assert.ok(isReached());
-}
+export const patiently = { interval: 100, timeout: 20_000 };
