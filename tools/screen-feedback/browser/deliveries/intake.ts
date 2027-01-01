@@ -17,7 +17,7 @@ interface Service {
 export type Intake = Service &
   ({ readonly kind: "new-issue" } | { readonly kind: "issue"; readonly issueNumber: number });
 
-const refusedHere: readonly number[] = [400, 422];
+const refusedHere: readonly number[] = [400, 413, 422];
 const unauthorizedHere: readonly number[] = [401, 403];
 const latestTimeOfADate = 8.64e15;
 // https://fetch.spec.whatwg.org/#http-network-or-cache-fetch
@@ -51,7 +51,7 @@ export function intake(given: Intake, { attach, parted }: Pictures): Delivery {
     try {
       const response = await fetch(endpoint, {
         method: "POST",
-        credentials: "omit",
+        credentials: "include",
         headers: { "content-type": "application/json" },
         body,
         keepalive,
@@ -81,10 +81,10 @@ export function intake(given: Intake, { attach, parted }: Pictures): Delivery {
     if (attachments.length > 0) {
       const arrival = await post({ ...textIn(batch, missing(leftOut)), attachments }, signal);
       if (arrival.status !== "refused") {
-        return arrival.status === "accepted" ? { ...arrival, hasLeftOut: false } : arrival;
+        return arrival.status === "accepted" ? { ...arrival, hasLeftOut: leftOut > 0 } : arrival;
       }
     }
-    return sendText(batch, attachments.length, signal);
+    return sendText(batch, attachments.length + leftOut, signal);
   }
   async function sendParted(batch: WaitingBatch, signal: AbortSignal): Promise<Arrival> {
     const text = await post(textIn(batch, picturesFollow), signal);
@@ -94,14 +94,14 @@ export function intake(given: Intake, { attach, parted }: Pictures): Delivery {
     const [item] = batch.items;
     const { attachments, leftOut: tooMany } = await attach(item);
     const leftOut = tooMany + lostPicturesIn(item);
-    const said = [`Pictures for ${nameOf(item)}`, ...missing(leftOut)];
+    const said = [`Pictures for ${nameOf(item)}`, ...missing(0)];
     const entry = { id: `${idOf(batch)}-pictures`, message: said.join("\n"), attachments };
     const screenshots = attachments.length > 0 ? await post(entry, signal) : text;
     if (screenshots.status !== "accepted" && screenshots.status !== "refused") {
       return screenshots;
     }
     parted.delete(batch.id);
-    return { status: "accepted", hasLeftOut: screenshots.status === "refused" };
+    return { status: "accepted", hasLeftOut: leftOut > 0 || screenshots.status === "refused" };
   }
 
   return {

@@ -127,9 +127,7 @@ interface Parts {
 const isFromOutside = (told: unknown): boolean => typeof told === "object" && told !== null;
 function done(answer: Response["answer"], ...next: readonly string[]): Response {
   const { note, ...told } = answer;
-  const notes = [note, Object.values(told).flat().some(isFromOutside) && hints.texts].filter(
-    Boolean,
-  );
+  const notes = [note, Object.values(told).flat().some(isFromOutside) && ""].filter(Boolean);
   return {
     exitCode: exitCodes.done,
     answer: { ...told, ...(notes.length > 0 && { note: notes.join(" ") }) },

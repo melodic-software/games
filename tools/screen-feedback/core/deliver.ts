@@ -148,7 +148,7 @@ export function openDeliveries({ agent, delivery, onTheWay, alone, changed }: Gi
       }
       for (const batch of agent.waiting()) {
         const isGoing = sentHere.has(batch.id) || sentElsewhere(batch);
-        if (!(isGoing || refused.has(batch.id)) && delivery.outlivesPage(batch)) {
+        if (!isGoing && delivery.outlivesPage(batch)) {
           void send(batch, true);
         }
       }
