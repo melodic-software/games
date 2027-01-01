@@ -98,6 +98,7 @@ export function openWithDelivery(given: Destination, around: Around): void {
     adapter,
     slices,
     hasReplies: false,
+    hasRepository: false,
     marksFrames: true,
     details: [],
     ...(version !== undefined && { version }),

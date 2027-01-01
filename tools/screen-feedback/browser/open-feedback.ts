@@ -8,6 +8,7 @@ import type { FramesAround } from "../core/frames.ts";
 import type { Comment } from "../core/generated/feedback-log.ts";
 import type { PageStyle } from "../core/page-colors.ts";
 import { knownComments } from "../core/query.ts";
+import type { LookValues } from "../core/ready-made.ts";
 import { nothingRecent } from "../core/recent.ts";
 import type { Selectors } from "../core/selectors.ts";
 import { type Values, valuesAtStart } from "../core/settings.ts";
@@ -24,7 +25,7 @@ import { bytesOf, openHost } from "./desk/host.ts";
 import { keepFocus } from "./desk/keep-focus.ts";
 import { openKeys } from "./desk/keys.ts";
 import { openPictures } from "./desk/pictures.ts";
-import { openTheme } from "./desk/theme.ts";
+import { openTheme, pageAtStart } from "./desk/theme.ts";
 import { buildWall, isStanding, openDoor } from "./desk/wall.ts";
 import { type Known, knownAfter, knownFrom } from "./known.ts";
 import { latestOnly } from "./latest-only.ts";
@@ -65,6 +66,7 @@ export interface Ways {
   readonly adapter: AdapterHere;
   readonly slices: readonly Slice[];
   readonly hasReplies: boolean;
+  readonly hasRepository: boolean;
   readonly marksFrames: boolean;
   readonly details: readonly DetailName[];
   readonly version?: string;
@@ -149,6 +151,11 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
         settingsInUse: settingsInUse(ways.slices, details),
         slices: panelSlicesIn(ways.slices, { ofTool: toolKey, ofGroup: toolGroupKey }),
         toolsToMarkWith: tools,
+        pageSeen: () => theme?.pageSeen() ?? pageAtStart,
+        tryOn(look) {
+          triedOn = look;
+          dress();
+        },
         session,
         pictures,
         finder,
@@ -204,6 +211,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   let areLettersThere = !isOutermost;
   let theme: ReturnType<typeof openTheme> | undefined;
   let style: PageStyle | undefined;
+  let triedOn: LookValues | undefined;
 
   host.root.append(marks.handles.node);
   const keys = openKeys({
@@ -283,7 +291,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     const isPaused = view.settings.now.pause && isBusy(view, isWritingHere);
     adapter.pause(isPaused);
     holdMotion(isPaused, isFirst);
-    theme?.set(view.settings.now);
+    dress();
     pointing.show(view);
     marks.node.classList.toggle("marking", view.tool !== undefined);
     desk?.show(view);
@@ -298,6 +306,9 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     hasShown = true;
   }
   const marksOfCallouts = () => (view && calloutSlice?.marksOf(view, frames)) ?? [];
+  function dress(): void {
+    theme?.set(triedOn ? { ...valuesAtStart, ...triedOn } : settingsNow());
+  }
   function drawMarks(hasNewCallouts = false): void {
     if (view && (isOutermost || frames !== undefined)) {
       const followed = marksOfCallouts().filter(({ target }) => isIn(target, frames));
@@ -410,7 +421,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     theme = openTheme({
       ...host,
       sheet: host.theme,
-      levers: valuesAtStart,
+      look: valuesAtStart,
       read(next) {
         desk?.startPanelAt(next.isFromRight ? "bottom-left" : "bottom-right");
         if (!isOutermost && JSON.stringify(next) !== JSON.stringify(style)) {
@@ -418,6 +429,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
           passStyle();
         }
       },
+      pageChanged: () => show(),
       signal,
     });
     if (isOutermost) {

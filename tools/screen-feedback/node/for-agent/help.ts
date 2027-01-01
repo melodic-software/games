@@ -1,16 +1,34 @@
+import { join } from "node:path";
+
 import { settingsInUse } from "../../browser/settings-in-use.ts";
 import type { Slice } from "../../browser/slice.ts";
 import { patienceMinutes } from "../../core/agent-now.ts";
-import { allowedBy, allowedPlaces, allRules } from "../../core/settings.ts";
+import { isLook, lookNames } from "../../core/look-rules.ts";
+import { allowedBy, allRules } from "../../core/settings.ts";
+import { allowedPlaces } from "../../core/window-placements.ts";
+import { folderInRepository, folderOfUser } from "../settings-files.ts";
 import { commandsWith } from "../slices.ts";
 
 function linesOfSettings(slices: readonly Slice[]): string {
   const inUse = settingsInUse(slices);
   return allRules
-    .filter(([name]) => inUse.includes(name))
-    .map(([name, rule]) => `      ${name.padEnd(12)} ${rule.default}  (${allowedBy(rule)})`)
+    .filter(([name]) => inUse.includes(name) && !isLook(name))
+    .map(([name, rule]) => `      ${name.padEnd(14)} ${rule.default}  (${allowedBy(rule)})`)
     .join("\n");
 }
+
+const exampleOfTheme =
+  '{"format":"feedback-theme","version":1,"name":"Evening","values":{"palette":"complementary"}}';
+const widest = 90;
+const linesOfLook = lookNames
+  .reduce<readonly string[]>((lines, name) => {
+    const [last = "", ...before] = lines;
+    const longer = last === "" ? name : `${last}, ${name}`;
+    return longer.length > widest ? [name, `${last},`, ...before] : [longer, ...before];
+  }, [])
+  .toReversed()
+  .map((line) => `      ${line}`)
+  .join("\n");
 
 export const helpWith = (
   slices: readonly Slice[],
@@ -59,7 +77,12 @@ export const helpWith = (
       over the repository. Without a value it is reset. The settings and their defaults:
 ${linesOfSettings(slices)}
       Where a window stands: set windows.panel.place left  (${allowedPlaces})
-${[...commandsWith(slices).values()].map(({ help }) => help).join("\n")}
+      The look begins with the theme, and these lie on top. "settings <name>" says what each can be:
+${linesOfLook}
+      Another theme takes them back; what was changed is kept as a theme, and "note" says its name.
+      Own themes are files: ${join(folderOfUser(), "themes")}/*.json for this user,
+      ${folderInRepository}/themes/*.json for everybody in the repository:
+      ${exampleOfTheme}${[...commandsWith(slices).values()].map(({ help }) => help).join("\n")}
   screen-feedback export --output <new folder>
       Writes the history, all that was sent and all replies, with the files. What is not sent yet is
       not in it.

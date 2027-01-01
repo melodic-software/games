@@ -1,5 +1,6 @@
 import type { Item, NewAgentReply, Some } from "./annotation.ts";
 import type { NewCallout } from "./callout.ts";
+import type { ThemeChange } from "./change-themes.ts";
 import type { FilterName, SortingName } from "./comment-list.ts";
 import type { Gesture, Mark } from "./compose.ts";
 import type { Edit } from "./edit.ts";
@@ -126,7 +127,8 @@ export interface ViewCalls {
   filter(filter: FilterName): void;
   sort(sorting: SortingName): void;
   tellSeen(comment: string, time: string): Promise<void>;
-  set(name: string, value: unknown): Promise<void>;
+  set(name: string, value: unknown): Promise<string | undefined>;
+  changeThemes(change: ThemeChange): Promise<string | undefined>;
 }
 export interface RecordCalls {
   withdraw(id: string): Promise<void>;

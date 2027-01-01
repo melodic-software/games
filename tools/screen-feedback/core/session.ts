@@ -8,6 +8,7 @@ import {
   timeNow,
 } from "./annotation.ts";
 import { newCallout } from "./callout.ts";
+import { changeThemes } from "./change-themes.ts";
 import type {
   AgentSession,
   Heard,
@@ -321,6 +322,7 @@ export async function openSession(
         passPlaces: tab.passPlaces,
         pass: tab.pass,
         set: async (name, value) => settings.set("user", name, value),
+        changeThemes: async (change) => changeThemes(settings, change),
         open: (hear, signal) =>
           tab.open(hear, signal, {
             events: events,

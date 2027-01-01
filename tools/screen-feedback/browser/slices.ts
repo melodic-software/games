@@ -15,6 +15,7 @@ import { request } from "./slices/request/request.ts";
 import { send } from "./slices/send/send.ts";
 import { settings } from "./slices/settings/settings.ts";
 import { ellipse, rectangle } from "./slices/shapes/shapes.ts";
+import { themes, themesKey } from "./slices/themes/themes.ts";
 import { thread } from "./slices/thread/thread.ts";
 import { undo } from "./slices/undo/undo.ts";
 import { version } from "./slices/version/version.ts";
@@ -32,7 +33,8 @@ export const slicesWith = (
   pen,
   wholePage,
   marks,
-  settings([layout, copy, aboutToolKey, undo, ...inMenu]),
+  themes,
+  settings([themesKey, layout, copy, aboutToolKey, undo, ...inMenu]),
   aboutTool,
   comments([thread, send]),
   files,

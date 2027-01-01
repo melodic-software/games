@@ -1,4 +1,4 @@
-import { type Given, mistakeIn, readWritten, withValue } from "../core/settings.ts";
+import { type Given, mistakeIn, readWritten, withChanges } from "../core/settings.ts";
 import type { Intake } from "./deliveries/intake.ts";
 
 export interface Tag {
@@ -38,6 +38,9 @@ export function readTag(written: Readonly<Record<string, string | undefined>>): 
     },
     ...(version !== undefined && { version }),
     ...(notice !== undefined && { notice }),
-    settings: given.reduce<Given>((all, { name, value }) => withValue(all, name, value), {}),
+    settings: given.reduce<Given>(
+      (all, { name, value }) => withChanges(all, { [name]: value }),
+      {},
+    ),
   };
 }

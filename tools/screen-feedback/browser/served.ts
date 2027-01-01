@@ -20,6 +20,7 @@ openFeedback({
   adapter,
   slices: slicesWithAgent,
   hasReplies: true,
+  hasRepository: true,
   marksFrames: true,
   details: ["actions", "browser"],
   files: { most: limits.files, mostBytes: limits.fileBytes },

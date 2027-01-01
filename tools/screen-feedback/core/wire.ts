@@ -1,4 +1,5 @@
 import type { Item } from "./annotation.ts";
+import type { ThemeChange } from "./change-themes.ts";
 import type { FilterName, SortingName } from "./comment-list.ts";
 import type { FrameMark, MovedMark, Passed, PersonSession, Places, Push } from "./contracts.ts";
 import type { Edit } from "./edit.ts";
@@ -33,6 +34,7 @@ export type Asked =
   | { readonly type: "pass"; readonly push: Passed }
   | { readonly type: "places"; readonly places: Places }
   | { readonly type: "set"; readonly name: string; readonly value?: unknown }
+  | { readonly type: "themes"; readonly change: ThemeChange }
   | { readonly type: "keep"; readonly edit: Edit<Item> }
   | { readonly type: "drop"; readonly edit: Edit<Item> }
   | {
@@ -60,6 +62,7 @@ export type FromDocument = Asked & { readonly request: string };
 export interface Done {
   readonly isDone: true;
   readonly content?: string;
+  readonly theme?: string;
 }
 export type Outcome =
   | Done

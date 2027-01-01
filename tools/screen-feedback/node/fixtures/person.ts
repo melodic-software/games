@@ -16,6 +16,7 @@ export interface Person {
   pressSlowly(name: string): Promise<void>;
   click(selector: string): Promise<void>;
   goToKey(name: string): Promise<void>;
+  pressByKeyboard(name: string): Promise<void>;
   focused(): Promise<string>;
   seesKey(name: string): Promise<void>;
   seesNoKey(name: string): Promise<void>;
@@ -36,7 +37,10 @@ export interface Person {
   isOff(name: string): Promise<void>;
   sees(words: string): Promise<void>;
   seesNoLonger(words: string): Promise<void>;
-  look<Result>(find: (root: ShadowRoot) => Result): Promise<Result>;
+  look<Result, Given = undefined>(
+    find: (root: ShadowRoot, given: Given) => Result,
+    given?: Given,
+  ): Promise<Result>;
 }
 const patienceMilliseconds = 10_000;
 
@@ -72,9 +76,9 @@ function toolIn(root: ShadowRoot): Tool {
     one.getAttribute("placeholder"),
   ];
   const find = (name: string): Key | undefined => {
-    const keys = [...root.querySelectorAll<Key>("button, textarea, label")].filter(
-      (one) => one.checkVisibility() && !one.disabled,
-    );
+    const keys = [
+      ...root.querySelectorAll<Key>("button, textarea, input, label, [role=slider]"),
+    ].filter((one) => one.checkVisibility() && !one.disabled);
     return (
       keys.find((one) => namesOf(one).includes(name)) ??
       keys.find((one) => namesOf(one).some((says) => says?.startsWith(name)))
@@ -254,8 +258,11 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
     );
 
   const person: Person = {
-    look: async <Result>(find: (root: ShadowRoot) => Result) =>
-      (await call(`function () { return (${find.toString()})(this); }`)) as Result,
+    look: async <Result, Given>(find: (root: ShadowRoot, given: Given) => Result, given?: Given) =>
+      (await call(
+        `function (given) { return (${find.toString()})(this, given); }`,
+        given,
+      )) as Result,
     sees: (words) => settles(words, (tool, wanted) => tool.words().includes(wanted), words),
     seesNoLonger: (words) =>
       settles(`No ${words}`, (tool, unwanted) => !tool.words().includes(unwanted), words),
@@ -284,6 +291,10 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
     async goToKey(name) {
       await person.seesKey(name);
       await ask((tool, wanted) => tool.key(wanted).focus(), name);
+    },
+    async pressByKeyboard(name) {
+      await person.goToKey(name);
+      await page.keyboard.press("Enter");
     },
     focused: () =>
       ask(({ root, read }) => {

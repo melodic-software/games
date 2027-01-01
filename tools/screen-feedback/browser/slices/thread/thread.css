@@ -75,6 +75,7 @@
   overflow-wrap: anywhere;
 }
 .thread {
+  min-height: var(--target);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--space-near);

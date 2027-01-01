@@ -12,6 +12,7 @@ import { presenceJourney } from "../browser/slices/presence/presence.journey.ts"
 import { sendJourney } from "../browser/slices/send/send.journey.ts";
 import { settingsJourney } from "../browser/slices/settings/settings.journey.ts";
 import { shapesJourney } from "../browser/slices/shapes/shapes.journey.ts";
+import { themesJourney } from "../browser/slices/themes/themes.journey.ts";
 import { threadJourney } from "../browser/slices/thread/thread.journey.ts";
 import { versionJourney } from "../browser/slices/version/version.journey.ts";
 import { writeJourney } from "../browser/slices/whole-page/whole-page.journey.ts";
@@ -30,6 +31,7 @@ const journeys = [
   threadJourney,
   presenceJourney,
   settingsJourney,
+  themesJourney,
   changeSentJourney,
   marksJourney,
   versionJourney,

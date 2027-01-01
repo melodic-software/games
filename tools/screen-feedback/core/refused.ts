@@ -10,7 +10,8 @@ export type Reason =
   | "batch-unknown"
   | "batch-not-acknowledged"
   | "not-sent-yet"
-  | "changed-elsewhere";
+  | "changed-elsewhere"
+  | "not-set";
 
 export class Refused extends Error {
   readonly reason: Reason;

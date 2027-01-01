@@ -15,6 +15,7 @@ import { handOverPicture } from "./fixtures/sample-adapter.ts";
 import type { SmallService } from "./fixtures/small-service.ts";
 import { lastValue, valueAtLast } from "./fixtures/value-at-last.ts";
 import { cursorOn, dropPlan, pointAt, pointOn } from "./fixtures/work-on-page.ts";
+import { testThemes } from "./themes-in-each-browser.ts";
 
 const toolStands = (page: Page): Promise<unknown> =>
   page.waitForFunction(() => {
@@ -615,6 +616,8 @@ for (const kind of kinds) {
         ["Look"],
       );
     });
+
+    testThemes(here, (cleanUp) => openHosted(kind, cleanUp));
 
     test("the page hears nothing, and words that are dictated may come late", here, async () => {
       await using cleanUp = new AsyncDisposableStack();

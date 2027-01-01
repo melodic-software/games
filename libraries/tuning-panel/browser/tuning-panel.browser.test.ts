@@ -79,6 +79,18 @@ test(
   },
 );
 
+test("The mark of a focused number had another color than all others.", inBrowser, async (t) => {
+  const page = await openPanel(t, { count: 1 });
+  const number = page.getByLabel("Value 1 in numbers");
+  await number.focus();
+  const mark = await number.evaluate((field) => {
+    const window = field.closest<HTMLElement>(".number-window");
+    window?.style.setProperty("--focus", "rgb(1, 2, 3)");
+    return window && getComputedStyle(window).boxShadow;
+  });
+  assert.match(mark ?? "", /^rgb\(1, 2, 3\)/);
+});
+
 test("One digit on a slider was shown, and not taken.", inBrowser, async (t) => {
   const page = await openPanel(t, { count: 2 });
   const [first, second] = ["Value 1", "Value 2"].map((name) =>

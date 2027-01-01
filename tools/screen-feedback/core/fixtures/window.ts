@@ -2,20 +2,10 @@ import type { Item } from "../annotation.ts";
 import type { PersonSession, SessionState, Storage } from "../contracts.ts";
 import { contentOf } from "../edit.ts";
 import { emptyState, merge, newestSent } from "../log.ts";
-import { openSettings, type SettingsPlace } from "../open-settings.ts";
+import { openSettings } from "../open-settings.ts";
 import { openSession, type Reader } from "../session.ts";
 import { shownAfter } from "../session-state.ts";
-import { type Given, withValue } from "../settings.ts";
-
-function memorySettings(): SettingsPlace {
-  const given: Record<string, Given> = {};
-  return {
-    read: () => ({ given: { ...given }, mistakes: [] }),
-    keep(layer, name, value) {
-      given[layer] = withValue(given[layer] ?? {}, name, value);
-    },
-  };
-}
+import { memorySettings } from "./memory-settings.ts";
 
 export async function openWithOneTab(storage: Storage, reader?: Reader) {
   const settings = openSettings(memorySettings());

@@ -43,7 +43,15 @@ const besideMark = 24;
 interface Given
   extends Pick<
     Desk,
-    "screen" | "toolsToMarkWith" | "hasReplies" | "settingsInUse" | "pictureGaps" | "pointAt"
+    | "screen"
+    | "toolsToMarkWith"
+    | "pointAt"
+    | "pageSeen"
+    | "tryOn"
+    | "hasReplies"
+    | "hasRepository"
+    | "settingsInUse"
+    | "pictureGaps"
   > {
   readonly files: Desk["fileLimits"];
   readonly root: ShadowRoot;
@@ -66,7 +74,10 @@ export function openDesk({
   nodeOfCallout,
   pointAt,
   toolsToMarkWith,
+  pageSeen,
+  tryOn,
   hasReplies: isAnswered,
+  hasRepository,
   settingsInUse,
   files: fileLimits,
   pictureGaps,
@@ -147,7 +158,10 @@ export function openDesk({
     offerTools: (names) => panel.offerTools(names),
     explain,
     toolsToMarkWith,
+    pageSeen,
+    tryOn,
     hasReplies: isAnswered,
+    hasRepository,
     settingsInUse,
     fileLimits,
     ...(pictureGaps !== undefined && { pictureGaps }),

@@ -81,7 +81,7 @@
   white-space: nowrap;
 }
 .number-window:focus-within {
-  box-shadow: 0 0 0 calc(0.1875 * var(--u)) var(--other);
+  box-shadow: 0 0 0 calc(0.1875 * var(--u)) var(--focus);
 }
 .number-window:has([aria-invalid="true"]) {
   box-shadow: 0 0 0 calc(0.1875 * var(--u)) var(--alarm-edge);
@@ -164,6 +164,13 @@
   border-radius: calc(0.125 * var(--u));
   background: var(--now);
   box-shadow: inset 0 0 0 1px var(--shade-light);
+}
+@media (forced-colors: active) {
+  .swatch-paint,
+  .swatch-other {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+  }
 }
 .swatch-other {
   flex: 0 0 calc(1.75 * var(--u));

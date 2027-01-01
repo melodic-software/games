@@ -15,7 +15,9 @@ const unexplained = (person: Person): Promise<string[]> =>
       .filter((one) => {
         const words = plain(one.textContent);
         const namesIt = plain(one.ariaLabel) !== "" && plain(one.ariaLabel) !== words;
-        const helpLine = one.closest(".settings-list") && root.querySelector(".settings-help");
+        const helpLine =
+          one.closest(".settings-list") &&
+          one.closest(".settings")?.querySelector(".settings-foot .value-help");
         if (helpLine) {
           helpLine.textContent = "";
           one.focus();
@@ -132,6 +134,14 @@ test("every control of every window says what it does", inBrowser, async () => {
       async () => {
         await person.press("Close");
         await person.press("Settings");
+      },
+    ],
+    [
+      "the themes with the values",
+      async () => {
+        await person.press("Themes");
+        await person.pressByKeyboard("Edit look");
+        await person.pressByKeyboard("Save as");
       },
     ],
     [

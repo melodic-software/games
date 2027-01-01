@@ -237,6 +237,22 @@ export class ValueBook {
     this.#record({ subject, words: word("history.putBack", { count: ids.length }), to });
   }
 
+  /** Takes over the same values as they are elsewhere now. Their history begins anew. */
+  follow(list: Values, name = startName): void {
+    const { subject } = list;
+    const pages = this.#pagesOf(subject);
+    const isOther = (change: Change): boolean => change.subject !== subject;
+    const left = this.#changes.filter(isOther);
+    this.#place = this.#changes.slice(0, this.#place).filter(isOther).length;
+    this.#changes.splice(0, Number.POSITIVE_INFINITY, ...left);
+    this.#open = undefined;
+    pages.list = list;
+    pages.kept.set(name, startOf(list));
+    pages.sets[pages.active] = { name, settings: settingsIn(list) };
+    this.#touched.delete(subject);
+    this.#tell(subject);
+  }
+
   /** The values as they are now were kept: from here on, back means back to these. */
   startHere(subject: string): void {
     this.settle();
