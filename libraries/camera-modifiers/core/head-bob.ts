@@ -21,7 +21,7 @@ export function headBobMeters(
   motionScale: number,
 ): number {
   const { amplitudeMeters, stepLengthMeters, fullAmplitudeSpeed } = settings;
-  const effort = Math.min(1, groundSpeed / fullAmplitudeSpeed);
+  const effort = groundSpeed === 0 ? 0 : Math.min(1, groundSpeed / fullAmplitudeSpeed);
   const lift = Math.abs(Math.sin((Math.PI * walkedMeters) / stepLengthMeters));
   return lift * amplitudeMeters * effort * motionScale;
 }
