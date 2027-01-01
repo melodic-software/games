@@ -20,9 +20,11 @@ export function seatsOf({ head, front, rest, foot }: Pieces) {
     footer: seat("footer"),
   };
   Object.assign(seats.front, { role: "group", ariaLabel: word("request.window") });
+  seats.header.append(head);
+  seats.front.append(...front);
   seats.first.append(rest);
+  seats.footer.append(foot);
   const all = Object.values(seats);
-  let isSmall: boolean | undefined;
   return {
     all,
     parts(show: PanelPart["show"]): readonly PanelPart[] {
@@ -36,22 +38,9 @@ export function seatsOf({ head, front, rest, foot }: Pieces) {
     },
     holds: (one: Element | null): boolean => all.some((seat) => seat.contains(one)),
     root: (): ShadowRoot => seats.first.getRootNode() as ShadowRoot,
-    stand(next: boolean): void {
-      if (next === isSmall) {
-        return;
-      }
-      isSmall = next;
-      if (next) {
-        seats.header.append(head);
-        seats.front.append(...front);
-        seats.footer.append(foot);
-      } else {
-        seats.first.append(head, ...front, foot);
-      }
-    },
     show(isShown: boolean): void {
       for (const seat of all) {
-        seat.hidden = !isShown || seat.childElementCount === 0;
+        seat.hidden = !isShown;
       }
     },
   };

@@ -58,7 +58,7 @@
 .desk[data-small="closed"] > .foldable:not(:has(.zone > .editor:not([hidden]))),
 .desk[data-small="closed"] > .foldable > :not(.zones),
 .desk[data-small] .presence-says,
-.desk[data-small] > footer > .send {
+.desk[data-small] > footer > .send:has(.cap:disabled) {
   display: none;
 }
 .desk[data-small] .presence {

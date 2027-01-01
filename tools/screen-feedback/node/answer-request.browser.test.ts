@@ -30,7 +30,7 @@ suite("answers to a request", { concurrency: 4 }, () => {
           answers: [{ question: "sign-off", answer: "approve" }],
         },
       ]);
-      await person.sees("The agent has read it.");
+      await person.sees("What you sent: Read. The agent has it.");
     },
   );
 

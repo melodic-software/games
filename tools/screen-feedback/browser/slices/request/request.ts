@@ -51,12 +51,7 @@ interface Asked {
   known: ReadonlySet<string>;
 }
 
-function formIn(phase: Phase, isOpen: boolean): SmallForm | undefined {
-  if (phase === "sent") {
-    return undefined;
-  }
-  return isOpen ? "open" : "closed";
-}
+const formOf = ({ isOpen }: Pick<Asked, "isOpen">): SmallForm => (isOpen ? "open" : "closed");
 const threadOf = ({ state }: View, id: string): RequestThread | undefined => {
   const thread = state.threads.get(id);
   return thread && isAboutRequest(thread) ? thread : undefined;
@@ -383,9 +378,8 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
       foot.replaceChildren(details);
     }
     offerTools(phase === "sent" ? undefined : now.request.tools);
-    seats.stand(phase !== "sent");
     seats.show(true);
-    standSmall(formIn(phase, now.isOpen));
+    standSmall(formOf(now));
     const isNumbered = phase === "step" && !isShort();
     const numbers = { step: stepNow() + 1, all: lastStep() + 1 };
     say(name, now.request.title);
@@ -394,7 +388,10 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     core.classList.toggle("is-list", phase === "check");
     details.title = word(phase === "sent" ? "request.detailsSentHelp" : "request.detailsHelp");
     back.disabled = !(phase === "check" || (phase === "step" && stepNow() > 0));
+    back.hidden = phase === "sent";
+    skip.hidden = phase === "sent";
     skip.disabled = phase !== "step";
+    foot.toggleAttribute("data-sent", phase === "sent");
   }
   function draw(): void {
     if (!asked) {
@@ -492,7 +489,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     sendKey.classList.toggle("go", canGoOn);
     rest.hidden = !isOpen;
     details.ariaExpanded = String(isOpen);
-    standSmall(formIn(phase, isOpen));
+    standSmall(formOf(asked));
     about.hidden = about.textContent === "";
     say(told, messageNow(goesOut));
   }

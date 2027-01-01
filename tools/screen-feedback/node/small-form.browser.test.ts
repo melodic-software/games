@@ -53,9 +53,30 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
     assert.ok(hint.height > 0 && hint.bottom < panel.top, "the hint stands above the panel");
     const [lever, approve, changes] = keys.map(({ top, bottom }) => (top + bottom) / 2);
     assert.ok(approve === changes && Math.abs(Number(lever) - Number(approve)) < 4, "one row");
-    await person.press("Send");
+  });
+
+  test("it stays small after sending, until the person opens it", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const stage = await asked(cleanUp, "approve", atRow);
+    const { person, page } = stage;
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await person.pressSlowly("Approve");
+    await person.pressSlowly("Send");
     await person.sees("Sent. Thank you.");
-    await person.seesKey("Fold");
+    const sent = await boxes(stage);
+    assert.ok(sent.panel.height < 140, `${sent.panel.height} pixels high`);
+    assert.deepEqual(await unseen(stage, ["Sent. Thank you.", "Withdraw my answers"]), []);
+    await person.seesNoKey("Send all");
+
+    await person.pressSlowly("Details");
+    assert.deepEqual(await unseen(stage, ["The new start screen", "Ask a question"]), []);
+    await person.seesNoKey("Skip");
+    await person.seesNoKey("Back");
+    await person.pressSlowly("Details");
+
+    await commentOnRow(stage, "Too dark");
+    await person.press("Send all");
+    await person.seesNoKey("Send all");
   });
 
   test("details open at 200 % and hide neither question nor options", inBrowser, async () => {
