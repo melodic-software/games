@@ -42,11 +42,10 @@ test("knip is asked without its stale cache, and nothing unused is accepted", as
   });
 });
 
-test("a build that came after a refused check is seen by the next one", async (t) => {
+test("a build that git ignores is seen by the check after the one that refused its absence", async (t) => {
   const root = mkdtempSync(join(tmpdir(), "dead-code-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   put(root, "package.json", { name: "lamp", type: "module", imports: { "#dist/*": "./dist/*" } });
-  // Git ignores the build, as here: a new file that it does not ignore makes knip drop its cache.
   put(root, ".gitignore", "node_modules\ndist/\n");
   put(root, "index.js", 'import "#dist/lamp.js";\n');
   put(root, "node_modules/.keep", "");
