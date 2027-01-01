@@ -10,7 +10,7 @@ const { whyNotHere } = await import(${JSON.stringify(import.meta.resolve("./brow
 console.log(JSON.stringify({ name: await browserForThisComputer(), reason: whyNotHere() }));`;
 
 const commandPrompt = 'echo "$PWD"';
-const notInstalled = "Chrome is not installed on Windows. Install it, or use another --browser.";
+const notInstalled = "Chrome is not installed on Windows. Install it, or choose another browser.";
 
 interface Answer {
   readonly name: string;
