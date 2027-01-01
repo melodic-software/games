@@ -59,7 +59,7 @@ const threadOf = ({ state }: View, id: string): RequestThread | undefined => {
 
 export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
   const { screen, session, drafts, explain, pointAt, unfold, focusPanel, toolsToMarkWith } = desk;
-  const { offerCommentKinds, offerTools, standSmall } = desk;
+  const { offerCommentKinds, offerTools, standSmall, hasReplies } = desk;
   screen.wear(new URL("./request.css", import.meta.url).href);
   let view: View | undefined;
   let asked: Asked | undefined;
@@ -91,7 +91,10 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     () => void pass(({ step, answers }) => skipped(step, answers)),
   );
   const askBack = quietKey(
-    { words: word("request.askBack"), help: word("request.askBackHelp") },
+    {
+      words: word("request.askBack"),
+      help: word(hasReplies ? "request.askBackHelp" : "request.askMakersHelp"),
+    },
     () => {
       if (asked) {
         const step = asked.request.steps[stepNow()]?.id;
@@ -139,7 +142,9 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     () => void withdraw(),
   );
   const foot = make("div", { class: "request-foot" }, details, nextKey);
+  const window = word(hasReplies ? "request.window" : "request.windowOfMakers");
   const seats = seatsOf({
+    name: window,
     head: make("div", { class: "request-head" }, make("div", {}, title, about), place),
     front: [news, talk.newest, core, told],
     rest,
@@ -377,7 +382,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
       buildStep(now);
     } else if (phase === "check") {
       say(title, word("request.check"));
-      say(about, word("request.checkMore"));
+      say(about, word(hasReplies ? "request.checkMore" : "request.forMakers"));
       more.replaceChildren();
       core.replaceChildren(list, sendKey);
       foot.replaceChildren(details);
@@ -493,7 +498,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
       showLines(lines(asked));
     } else if (phase === "sent") {
       more.replaceChildren(lineList(lines(asked)));
-      say(about, word(isRead(asked) ? "request.read" : "request.onItsWay"));
+      say(about, aboutSent(asked));
     }
     const canGoOn = missingNow() === undefined;
     nextKey.classList.toggle("go", canGoOn);
@@ -503,6 +508,12 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     standSmall(formOf(asked));
     about.hidden = about.textContent === "";
     say(told, messageNow(goesOut));
+  }
+  function aboutSent(now: Asked): string {
+    if (!hasReplies) {
+      return word("request.forMakers");
+    }
+    return word(isRead(now) ? "request.read" : "request.onItsWay");
   }
   const isRead = ({ now }: Asked): boolean => {
     const messages = (view && threadOf(view, now.request.id)?.messages) ?? [];
@@ -563,7 +574,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     isEarlierTold = now.isFinished;
     offerCommentKinds(asked.request.commentKinds);
     if (!now.isFinished) {
-      say(news, `${word("request.window")}: ${asked.request.title}`);
+      say(news, `${window}: ${asked.request.title}`);
       unfold();
     }
   }

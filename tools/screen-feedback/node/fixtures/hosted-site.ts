@@ -21,6 +21,7 @@ export interface HostedSite {
 export async function serveHosted(
   cleanUp: AsyncDisposableStack,
   tag = goodTag,
+  beside: Readonly<Record<string, string>> = {},
 ): Promise<HostedSite> {
   const service = smallService();
   const loaded: string[] = [];
@@ -50,9 +51,17 @@ export async function serveHosted(
       response.writeHead(200, { "content-type": "text/javascript" }).end(script);
       return;
     }
+    const { [pathname]: file } = beside;
+    if (file !== undefined) {
+      response.writeHead(200, { "content-type": "application/json" }).end(file);
+      return;
+    }
     const page = pages[request.url ?? ""];
     response
-      .writeHead(page ? 200 : 404, { "content-type": "text/html" })
+      .writeHead(page ? 200 : 404, {
+        "content-type": "text/html",
+        "content-security-policy": "script-src 'self' 'unsafe-inline'",
+      })
       .end(page?.replace("<title>", `${tag}<title>`));
   });
   await new Promise<void>((resolve) => void server.listen(0, "127.0.0.1", resolve));
