@@ -225,11 +225,14 @@ test(
       }, width);
     assert.deepEqual(await rowsAt("380px"), [2, 2, 2]);
     const { keysAtRight, weights } = await person.look((root) => {
-      const keys = [...root.querySelectorAll(".theme-sample .cap")];
+      const edgesOf = (one: Element | null | undefined): DOMRect =>
+        one?.getBoundingClientRect() ?? new DOMRect();
+      const lines = [...root.querySelectorAll(".theme-sample-line:has(.cap)")];
       return {
-        keysAtRight: keys.every((key) => {
-          const line = key.parentElement?.getBoundingClientRect() ?? new DOMRect();
-          return key.getBoundingClientRect().x > line.x + line.width / 4;
+        keysAtRight: lines.every((line) => {
+          const [first, last] = [line.firstElementChild, line.lastElementChild].map(edgesOf);
+          const { left, right } = edgesOf(line);
+          return (first?.left ?? 0) > left + 1 && Math.abs((last?.right ?? 0) - right) < 1;
         }),
         weights: new Set(
           [...root.querySelectorAll(".theme-name")].map((one) => getComputedStyle(one).fontWeight),
