@@ -53,7 +53,7 @@ export async function inspect(
   report: Report,
   { outgoing, selection = Selection.everything, settings = readSettings(root) }: Opening = {},
 ): Promise<Repository | undefined> {
-  const files = listFiles(root, { isIndexOnly: !selection.isEverything });
+  const files = listFiles(root, selection);
   checkFormats({ root, files, selection, settings }, report);
   if (report.problems.length > 0) {
     return undefined;

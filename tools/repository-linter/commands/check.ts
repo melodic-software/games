@@ -139,13 +139,16 @@ const howToLookAtAll = "Without --before-commit, this command looks at that too"
 
 function selectStaged(): Selection {
   const { paths, differOnDisk } = readStaged(root);
-  for (const path of differOnDisk) {
+  const selection = paths.includes(settingsFile)
+    ? Selection.everythingInIndex
+    : new Selection(paths);
+  for (const path of differOnDisk.filter((one) => selection.includes(one))) {
     report.cannotCheck(
       path,
       "What is staged. The file on disk is another version. Stage it again, or put the staged version back",
     );
   }
-  return paths.includes(settingsFile) ? Selection.everything : new Selection(paths);
+  return selection;
 }
 
 function nameWhatWaits(repository: Repository): void {

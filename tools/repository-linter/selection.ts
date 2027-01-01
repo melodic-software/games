@@ -4,14 +4,13 @@ const suffixOfRecord = ".license";
 
 export class Selection {
   static readonly everything = new Selection();
+  static readonly everythingInIndex = new Selection(undefined, { isIndexOnly: true });
+  readonly isIndexOnly: boolean;
   readonly #paths: ReadonlySet<string> | undefined;
 
-  constructor(paths?: readonly string[]) {
+  constructor(paths?: readonly string[], { isIndexOnly = paths !== undefined } = {}) {
     this.#paths = paths && new Set(paths);
-  }
-
-  get isEverything(): boolean {
-    return this.#paths === undefined;
+    this.isIndexOnly = isIndexOnly;
   }
 
   includes(path: string): boolean {
@@ -40,12 +39,8 @@ interface Staged {
 const startOfPath = 3;
 
 export function readStaged(root: string): Staged {
-  const staged = askGit(root, "status", "-z", "--untracked-files=no", "--no-renames")
-    .split("\0")
-    .filter((line) => /^\S/.test(line));
-  const pathOf = (line: string): string => line.slice(startOfPath);
-  return {
-    paths: staged.map(pathOf),
-    differOnDisk: staged.filter((line) => /^.\S/.test(line)).map(pathOf),
-  };
+  const lines = askGit(root, "status", "-z", "--untracked-files=no", "--no-renames").split("\0");
+  const pathsOf = (state: RegExp): string[] =>
+    lines.filter((line) => state.test(line)).map((line) => line.slice(startOfPath));
+  return { paths: pathsOf(/^\S/), differOnDisk: pathsOf(/^.\S/) };
 }

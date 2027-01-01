@@ -195,14 +195,29 @@ test("a file that is staged in another version than the one on disk is named", (
   );
 });
 
-test("a picture that is not staged does not count as there", () => {
+for (const beside of ["alone", "with the settings"]) {
+  test(`a picture that is not staged does not count as there, for code staged ${beside}`, () => {
+    const { root, stage, look } = plantCommit();
+    put(root, `${kites}/browser/dark.ts`, 'export const dark = "./art/dark.svg";\n');
+    put(root, `${kites}/browser/art/dark.svg`, "<svg />\n");
+    stage(`${kites}/browser/dark.ts`);
+    if (beside === "with the settings") {
+      merge(root, settingsFile, { rules: { naming: { forbiddenWords: ["storm"] } } });
+      stage(settingsFile);
+    }
+    const { status, output } = look();
+    assert.match(output, /dark\.ts\n {2}uses \.\/art\/dark\.svg, which is not here/);
+    assert.equal(status, 1);
+  });
+}
+
+test("a file that changed on disk only is named when every file is looked at", () => {
   const { root, stage, look } = plantCommit();
-  put(root, `${kites}/browser/dark.ts`, 'export const dark = "./art/dark.svg";\n');
-  put(root, `${kites}/browser/art/dark.svg`, "<svg />\n");
-  stage(`${kites}/browser/dark.ts`);
-  const { status, output } = look();
-  assert.match(output, /dark\.ts\n {2}uses \.\/art\/dark\.svg, which is not here/);
-  assert.equal(status, 1);
+  merge(root, settingsFile, { rules: { naming: { forbiddenWords: ["storm"] } } });
+  stage(settingsFile);
+  put(root, `${kites}/browser/second.ts`, "export const second = 2;\n");
+  const { output } = look();
+  assert.match(output, /The file on disk is another version\..*\n.*kites\/browser\/second\.ts$/m);
 });
 
 test("changed settings are held against every file", () => {

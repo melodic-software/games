@@ -226,7 +226,7 @@ export function openRepository(
     settings = readSettings(root),
   }: Opening = {},
 ): Repository {
-  const files = listFiles(root, { isIndexOnly: !selection.isEverything });
+  const files = listFiles(root, selection);
   const pieces = readPieces({ root, files, settings });
   const packages = pieces
     .filter(({ folder }) => files.includes(`${folder}/package.json`))
