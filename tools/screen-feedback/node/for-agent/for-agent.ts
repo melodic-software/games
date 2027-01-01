@@ -1,12 +1,12 @@
-import { aboutOf } from "./about.ts";
-import { hasBody, type Item, isResponse } from "./annotation.ts";
-import { claimOf } from "./callout.ts";
-import { kindOf } from "./comment-kind.ts";
-import { isOrigin } from "./compose.ts";
-import type { AgentSession } from "./contracts.ts";
-import { detailsOf } from "./details.ts";
-import { attachmentsOf, type NoScreenshot, snapshotsOf } from "./files.ts";
-import type { Comment, Reply, Response } from "./generated/feedback-log.ts";
+import { aboutOf } from "../../core/about.ts";
+import { hasBody, type Item, isResponse } from "../../core/annotation.ts";
+import { claimOf } from "../../core/callout.ts";
+import { kindOf } from "../../core/comment-kind.ts";
+import { isOrigin } from "../../core/compose.ts";
+import type { AgentSession } from "../../core/contracts.ts";
+import { detailsOf } from "../../core/details.ts";
+import { attachmentsOf, type NoScreenshot, snapshotsOf } from "../../core/files.ts";
+import type { Comment, Reply, Response } from "../../core/generated/feedback-log.ts";
 import {
   emptyState,
   isAboutRequest,
@@ -15,14 +15,19 @@ import {
   statusOf,
   type Thread,
   threadIdOf,
-} from "./log.ts";
-import { namesOf } from "./names.ts";
-import { isUnfinished, type KnownComment, knownComments, type WaitingBatch } from "./query.ts";
-import { type RequestNow, requestsNow, requestsOldestFirst } from "./request-now.ts";
-import type { AnswerToRequest } from "./response.ts";
-import { rewordingsOf } from "./rewording.ts";
+} from "../../core/log.ts";
+import { namesOf } from "../../core/names.ts";
+import {
+  isUnfinished,
+  type KnownComment,
+  knownComments,
+  type WaitingBatch,
+} from "../../core/query.ts";
+import { type RequestNow, requestsNow, requestsOldestFirst } from "../../core/request-now.ts";
+import type { AnswerToRequest } from "../../core/response.ts";
+import { rewordingsOf } from "../../core/rewording.ts";
+import { textOf } from "../../core/text.ts";
 import { tellDetails } from "./tell-details.ts";
-import { textOf } from "./text.ts";
 
 type Read = Pick<
   Awaited<ReturnType<AgentSession["read"]>>,

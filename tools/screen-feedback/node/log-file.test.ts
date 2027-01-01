@@ -5,13 +5,13 @@ import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 
 import { openWithOneTab } from "../core/fixtures/window.ts";
-import { forAgent } from "../core/for-agent.ts";
 import type { LogEvent } from "../core/generated/feedback-log.ts";
 import { memoryStorage } from "../core/memory-storage.ts";
 import example from "../schemas/examples/feedback-log.example.json" with { type: "json" };
 import logOfRequest from "../schemas/examples/feedback-log.request.example.json" with {
   type: "json",
 };
+import { forAgent } from "./for-agent/for-agent.ts";
 import { NotUsable, readLog, writeLog } from "./log-file.ts";
 
 function folderFor(t: TestContext): string {

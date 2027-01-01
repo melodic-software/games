@@ -15,12 +15,12 @@ import {
   sent,
   target,
   withdrawn,
-} from "./fixtures/conversation.ts";
+} from "../../core/fixtures/conversation.ts";
+import type { LogEvent } from "../../core/generated/feedback-log.ts";
+import { emptyState, merge } from "../../core/log.ts";
+import { waitingBatches } from "../../core/query.ts";
+import type { AnswerToRequest } from "../../core/response.ts";
 import { forAgent } from "./for-agent.ts";
-import type { LogEvent } from "./generated/feedback-log.ts";
-import { emptyState, merge } from "./log.ts";
-import { waitingBatches } from "./query.ts";
-import type { AnswerToRequest } from "./response.ts";
 
 const tell = (...events: LogEvent[]) =>
   forAgent({ events, numberedComments: numbered(21, 22, 23, 24), places: {} }, () => undefined);
