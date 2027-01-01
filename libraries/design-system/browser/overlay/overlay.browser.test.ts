@@ -86,7 +86,7 @@ test(
     });
     assert.deepEqual([seen.before, seen.after], ["hidden", "visible"], "nothing is seen undressed");
     assert.deepEqual(seen.own, ["blue", "7px"]);
-    assert.deepEqual(seen.words, ["rgb(246, 250, 245)", "block", true]);
+    assert.deepEqual(seen.words, ["rgb(29, 29, 32)", "block", true]);
     assert.deepEqual(seen.keys, [true, true], "the class of a page stands beside the look");
     assert.deepEqual(seen.letters, [
       '"Screen Words" loaded',
@@ -321,11 +321,13 @@ for (const [colorScheme, file] of [
         });
       }, file);
       assert.deepEqual(refused, []);
-      const ofBars = await page.evaluate(
-        () =>
-          getComputedStyle(document.querySelector("[data-screen]") ?? document.body).colorScheme,
-      );
-      assert.equal(ofBars, colorScheme);
+      const ofBars = await page.evaluate(() => {
+        const { make }: typeof import("../index.ts") = Reflect.get(globalThis, "parts");
+        const probe = make("i", { style: "color: light-dark(rgb(1, 1, 1), rgb(2, 2, 2))" });
+        document.querySelector("[data-screen]")?.shadowRoot?.append(probe);
+        return getComputedStyle(probe).color;
+      });
+      assert.equal(ofBars, colorScheme === "light" ? "rgb(1, 1, 1)" : "rgb(2, 2, 2)");
     },
   );
 }

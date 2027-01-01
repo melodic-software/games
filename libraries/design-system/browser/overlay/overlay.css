@@ -2,6 +2,7 @@
 /* biome-ignore-start lint/complexity/noImportantStyles: false-positive: nothing else wins over the page that holds a shadow root */
 :host {
   all: initial !important;
+  color-scheme: light dark !important;
   position: fixed !important;
   inset: var(--screen-inset) !important;
   height: var(--screen-height) !important;
