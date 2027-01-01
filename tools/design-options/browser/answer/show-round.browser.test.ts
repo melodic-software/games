@@ -55,7 +55,7 @@ for (const [width, height, colorScheme] of [
         `${parts.map((part, at) => `PIC ${width}-${colorScheme}-${name} ${at} ${part}`).join("\n")}\n`,
       );
     }
-    await person.seesKey("Expand");
+    await page.waitForSelector("[data-screen-feedback]", { state: "attached" });
     await show("0-start");
     await page.keyboard.press("2");
     await show("1-option");
@@ -74,8 +74,12 @@ for (const [width, height, colorScheme] of [
     await person.press("Add");
     await person.seesNoKey("Add");
     await show("4-two-marks");
-    await person.press("Expand");
-    await show("5-list");
+    const { x, y } = await person.pinAt("1");
+    await page.mouse.click(x, y);
+    await person.seesKey("Add");
+    await show("5-open-again");
+    await page.keyboard.press("Escape");
+    await person.seesNoKey("Add");
     await press(page, "3");
     await show("6-other-option");
     await press(page, "r");
