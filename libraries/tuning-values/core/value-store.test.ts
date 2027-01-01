@@ -168,6 +168,8 @@ test("a color that is automatic shows the one it follows, and stays automatic", 
   );
   assert.deepEqual([fitting(value, "auto"), fitting(sail, "auto")], ["auto", undefined]);
   assert.equal(readSetting(value, "auto"), "#0aa0aa");
+  const notAColor: Value = { ...value, auto: "url(https://elsewhere.example)" };
+  assert.deepEqual([colorOf(notAColor, "auto"), fitting(notAColor, "auto")], ["auto", undefined]);
 });
 
 test("after values are kept, back means back to them", () => {

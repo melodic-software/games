@@ -64,6 +64,9 @@ export function lookOn(page: PageSeen, look: Look): Lines {
   const { textSize, buttonHeight, targetSize, buttonDepth, border, shadow, opacity } = look;
   return {
     ...Object.fromEntries(Object.entries(colors).map(([name, color]) => [`--${name}`, color])),
+    "--go-line": colors["go-line"] ?? "",
+    "--on-count": colors["on-count"] ?? "",
+    "--on-ink": colors["on-ink"] ?? "",
     ...spacesFor(look),
     ...lettersFor(look, page.style),
     ...cornersFor(look, page.style),
