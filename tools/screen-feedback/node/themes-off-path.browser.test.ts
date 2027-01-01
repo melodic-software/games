@@ -47,18 +47,41 @@ test(
   async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person, keeps } = await openThemes(cleanUp);
-    await page.setViewportSize({ width: 1280, height: 720 });
+    for (const size of [
+      { width: 390, height: 844 },
+      { width: 1280, height: 720 },
+    ]) {
+      await page.setViewportSize(size);
+      await person.pressByKeyboard("Edit look");
+      const seen = await person.look((root) =>
+        [...root.querySelectorAll(".settings:not([hidden]) > .settings-list .row-name")]
+          .slice(0, 5)
+          .filter((one) => {
+            const { x, y, height } = one.getBoundingClientRect();
+            return one.contains(root.elementFromPoint(x + 3, y + height / 2));
+          })
+          .map(({ textContent }) => textContent),
+      );
+      const wanted = ["Colors from", "Light or dark", "Page color", "Main color", "Panel"];
+      assert.deepEqual(seen, wanted, String(size.width));
+      await person.pressByKeyboard("Edit look");
+    }
+    await person.goToKey("More for High contrast");
+    const scrolledDown = (): Promise<number | undefined> =>
+      person.look((root) => root.querySelector(".foldable")?.scrollTop);
+    assert.notEqual(await scrolledDown(), 0);
+    await person.press("Settings");
+    assert.equal(await scrolledDown(), 0);
+    const startsOfActs = await person.look((root) => {
+      const keys = [...root.querySelectorAll(".settings-acts button")];
+      return keys
+        .filter((key) => key.checkVisibility())
+        .map((key) => key.getBoundingClientRect().x);
+    });
+    assert.ok(startsOfActs.length > 2);
+    assert.equal(new Set(startsOfActs).size, 1, startsOfActs.join());
+    await person.press("Themes");
     await person.pressByKeyboard("Edit look");
-    const seen = await person.look((root) =>
-      [...root.querySelectorAll(".settings-list .row-name")]
-        .slice(0, 3)
-        .filter((one) => {
-          const { x, y, height } = one.getBoundingClientRect();
-          return one.contains(root.elementFromPoint(x + 3, y + height / 2));
-        })
-        .map(({ textContent }) => textContent),
-    );
-    assert.deepEqual(seen, ["Colors from", "Light or dark", "Page color"]);
     await person.goToKey("Text size");
     const box = () =>
       person.look((root) => {

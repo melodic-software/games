@@ -77,3 +77,24 @@ test("a person gives the look to the repository", inBrowser, async () => {
   const given = JSON.parse(readFileSync(join(folder, ".screen-feedback", "settings.json"), "utf8"));
   assert.deepEqual(given, { theme: "Light" });
 });
+
+test("the main color stays while the page scrolls", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { page, person } = await openThemes(cleanUp);
+  const mainColor = (): Promise<string> =>
+    person.look((root) =>
+      getComputedStyle(root.querySelector(".panel") ?? root.host).getPropertyValue("--go"),
+    );
+  const before = await mainColor();
+  await page.evaluate(() => {
+    const green = "background: #2c7a4b; color: #fff; border: 0; padding: 12px 24px";
+    document.body.innerHTML = `<button style="${green}">Lend</button><div style="height: 5000px"></div>`;
+  });
+  const isGreen = async (): Promise<boolean> => (await mainColor()) !== before;
+  assert.equal(await valueAtLast(isGreen, true), true);
+  const green = await mainColor();
+  await page.evaluate(() => scrollTo(0, 3000));
+  await page.evaluate(() => void document.body.append("The page changes here."));
+  await setTimeout(600);
+  assert.equal(await mainColor(), green);
+});

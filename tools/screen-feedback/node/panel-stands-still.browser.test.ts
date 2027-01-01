@@ -115,3 +115,12 @@ for (const kind of kinds) {
     });
   });
 }
+
+await import("./adapter.browser.test.ts");
+await import("./conversation.browser.test.ts");
+await import("./every-setting.browser.test.ts");
+await import("./in-page.browser.test.ts");
+await import("./no-overlap.browser.test.ts");
+await import("./panel-keys.browser.test.ts");
+await import("./theme.browser.test.ts");
+await import("./tooltips.browser.test.ts");

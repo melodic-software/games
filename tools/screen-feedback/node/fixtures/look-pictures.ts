@@ -304,6 +304,8 @@ for (const scheme of ["light", "dark"]) {
       await shoot(page, `${scheme}-${width}-1-panel-ours`);
       await person.press("Settings");
       await shoot(page, `${scheme}-${width}-2-menu-ours`);
+      await person.look((root) => root.querySelector(".foldable")?.scrollTo({ top: 99_999 }));
+      await shoot(page, `${scheme}-${width}-2-menu-end-ours`);
       await person.press("Themes");
       await shoot(page, `${scheme}-${width}-3-themes-ours`);
       await person.pressByKeyboard("Edit look");
