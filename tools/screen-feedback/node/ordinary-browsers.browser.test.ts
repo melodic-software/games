@@ -745,16 +745,16 @@ for (const kind of ["chromium", "webkit"] as const) {
     const { page, person } = await openOnPhone(cleanUp, kind);
     await person.press("Point");
     await person.mayMark();
-    await page.touchscreen.tap(195, 640);
+    await page.touchscreen.tap(195, 500);
     await person.sees("Add");
     const isSheetUnderFinger = await person.look(
-      (root) => root.elementFromPoint(195, 640)?.closest(".docked") != null,
+      (root) => root.elementFromPoint(195, 500)?.closest(".docked header") != null,
     );
     assert.ok(isSheetUnderFinger);
     await page.waitForTimeout(longestDoubleTapMilliseconds);
     await page.keyboard.type("Mend and dig");
     const words = await person.look((root) =>
-      [...root.querySelectorAll("textarea")].map(({ value }) => value),
+      [...root.querySelectorAll("textarea")].flatMap(({ value }) => value || []),
     );
     assert.deepEqual(words, ["Mend and dig"]);
   });
