@@ -6,7 +6,6 @@ import * as fc from "fast-check";
 import type { Some } from "./annotation.ts";
 import {
   type CommentGroup,
-  countsOf,
   type FilterName,
   groupsOf,
   neighborsOf,
@@ -137,16 +136,11 @@ test("filter, sorting and groups lose no comment and show none twice", async () 
   );
 });
 
-test("counts are over all comments, and a search for nothing that is there leaves none", async () => {
+test("a search for nothing that is there leaves none", async () => {
   await fc.assert(
-    fc.property(conversations, sorting, ({ all, comments }, order) => {
+    fc.property(conversations, sorting, ({ comments }, order) => {
       const wanted = { filter: "all", search: "nowhere", sorting: order } as const;
       assert.deepEqual(shownIn(groupsOf(comments, nameOf, wanted)), []);
-      assert.deepEqual(countsOf(comments), {
-        open: placesOf(all, openKinds).length,
-        done: placesOf(all, finishedKinds).length,
-        all: all.length,
-      });
     }),
     always,
   );

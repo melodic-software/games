@@ -1,4 +1,5 @@
 import type { CalloutSlice, PanelSlice, Slice, Tool } from "./slice.ts";
+import type { Grouped } from "./tool-key.ts";
 
 const isPanelSlice = (one: Slice): one is PanelSlice => typeof one === "function";
 const showsCallouts = (one: Slice): one is CalloutSlice => "openCallouts" in one;
@@ -20,13 +21,25 @@ export function toolsIn(slices: readonly Slice[]): readonly [Tool, ...Tool[]] {
   return [first, ...others];
 }
 
+interface Keys {
+  readonly ofTool: (tool: Tool) => PanelSlice;
+  readonly ofGroup: (group: Grouped) => PanelSlice;
+}
 export const panelSlicesIn = (
   slices: readonly Slice[],
-  keyOf: (tool: Tool) => PanelSlice,
+  { ofTool, ofGroup }: Keys,
 ): readonly PanelSlice[] =>
   slices.flatMap((one) => {
     if (isPanelSlice(one)) {
       return one;
     }
-    return !isTool(one) || one.hasKeyElsewhere ? [] : keyOf(one);
+    if (!isTool(one) || one.hasKeyElsewhere) {
+      return [];
+    }
+    const { group } = one;
+    if (!group) {
+      return ofTool(one);
+    }
+    const tools = slices.filter(isTool).filter((tool) => tool.group === group);
+    return tools[0] === one ? ofGroup({ ...group, tools }) : [];
   });

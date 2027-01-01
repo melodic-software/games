@@ -52,8 +52,7 @@ suite("a tool goes off after one mark", () => {
       await person.isOff("Point");
       await person.write("Wider");
       assert.equal(await person.words("Comment"), "Wider");
-      await page.keyboard.press("Escape");
-      await person.press("Delete unsent");
+      await person.press("Delete");
       assert.deepEqual(await valueAtLast(() => panelBox(person), before), before);
     });
   }

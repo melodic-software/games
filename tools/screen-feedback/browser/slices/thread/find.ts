@@ -1,6 +1,6 @@
 import { lever, make, type OwnIcon, openMenu } from "@melodic-software/design-system";
 
-import type { Counts, FilterName, SortingName, Wanted } from "#core/comment-list.ts";
+import type { FilterName, SortingName, Wanted } from "#core/comment-list.ts";
 
 import { quietKey } from "../../keys.ts";
 import { word } from "../../strings.ts";
@@ -52,11 +52,8 @@ export function openFind({ hasReplies }: { readonly hasReplies: boolean }, chang
   return {
     node: make("div", { class: "find" }, hasReplies ? which.node : undefined, search, sort),
     wanted: () => wanted,
-    show(counts: Counts): void {
+    show(): void {
       sort.title = `${word("find.sort")}: ${word(`find.${wanted.sorting}`)}\n${word(`find.${wanted.sorting}Help`)}`;
-      for (const filter of filters) {
-        which.note(filter, counts[filter] === 0 ? "" : String(counts[filter]));
-      }
     },
   };
 }

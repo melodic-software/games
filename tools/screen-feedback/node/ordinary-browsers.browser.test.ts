@@ -727,14 +727,14 @@ for (const kind of kinds) {
       await pointAt(page, person, "#save");
       await person.write("Too small");
       await ask({ word: "close" });
-      await person.sees("Feedback tool: Disconnected");
-      await person.seesNoLonger("Feedback tool: Disconnected");
+      await person.sees("Disconnected");
+      await person.seesNoLonger("Disconnected");
       await page.keyboard.press("Control+Enter");
       const { batches } = await ask({ word: "listen" });
       const [{ id: batch }] = batches as [{ id: string }];
       await ask({ word: "ack", batch });
       await ask({ word: "reply", replies: [{ comment: "c1", status: "done", text: "Bigger" }] });
-      await person.press("Done1");
+      await person.press("Done");
       await person.sees("Bigger");
       const comments = (await ask({ word: "comments" })).comments as readonly unknown[];
       assert.equal(comments.length, 1);
@@ -746,12 +746,12 @@ for (const kind of kinds) {
       const { url, signal } = await serveWithTool(cleanUp);
       await page.goto(`${url}page`);
       const person = await personAt(page);
-      await person.sees("Agent: Offline");
+      await person.sees("Offline");
       const begun = Date.now();
       signal("SIGKILL");
-      await person.sees("Feedback tool: Disconnected");
+      await person.sees("Disconnected");
       assert.ok(Date.now() - begun < 5000, `It took ${Date.now() - begun} ms.`);
-      await person.sees("Agent: Offline");
+      await person.sees("Offline");
     });
 
     test("what is sent to a program that hangs stays here, and arrives once", here, async () => {
@@ -767,11 +767,11 @@ for (const kind of kinds) {
       cleanUp.defer(() => signal("SIGCONT"));
       await person.write(" small");
       await page.keyboard.press("Control+Enter");
-      await person.sees("Feedback tool: Disconnected");
+      await person.sees("Disconnected");
       assert.equal(await person.words("Comment"), "Too small");
       assert.equal(await asksBeforeItCloses(page), true);
       signal("SIGCONT");
-      await person.seesNoLonger("Feedback tool: Disconnected");
+      await person.seesNoLonger("Disconnected");
       const { batches } = await ask({ word: "listen" });
       const [{ comments }, ...others] = batches as [{ comments: { text: string }[] }];
       assert.deepEqual([comments.map(({ text }) => text), others], [["Too small"], []]);
@@ -804,7 +804,7 @@ for (const kind of kinds) {
       const { url } = await serveWithTool(cleanUp);
       await page.goto(`${url}page`);
       const person = await personAt(page);
-      await person.sees("Agent: Offline");
+      await person.sees("Offline");
       await page.evaluate(() => {
         const frame = document.createElement("iframe");
         frame.src = `${location.href}?inside`;
@@ -831,7 +831,7 @@ for (const kind of kinds) {
       await other.addInitScript((values) => void Object.assign(sessionStorage, values), copied);
       await other.goto(page.url());
       const second = await personAt(other);
-      await second.sees("Agent: Offline");
+      await second.sees("Offline");
       await pointAt(other, second, "h1");
       await second.write("Other");
       await second.seesKey("Send all");

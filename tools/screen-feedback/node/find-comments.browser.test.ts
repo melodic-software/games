@@ -34,15 +34,15 @@ async function stageWithAnswers(cleanUp: AsyncDisposableStack) {
 }
 
 suite("finding a comment in the list", () => {
-  test("Open is chosen first, and each choice says how many there are", inBrowser, async () => {
+  test("Open is chosen first, and arrows go to the other choices", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person } = await stageWithAnswers(cleanUp);
     assert.deepEqual(await listAtLast(person, ["2", "3"]), ["2", "3"]);
-    await person.press("Done1");
+    await person.press("Done");
     assert.deepEqual(await listAtLast(person, ["1"]), ["1"]);
     await page.keyboard.press("ArrowRight");
     assert.deepEqual(await listAtLast(person, ["1", "2", "3"]), ["1", "2", "3"]);
-    assert.equal(await person.focused(), "All3");
+    assert.equal(await person.focused(), "All");
   });
 
   test(
@@ -69,7 +69,7 @@ suite("finding a comment in the list", () => {
     async () => {
       await using cleanUp = new AsyncDisposableStack();
       const { page, person } = await stageWithAnswers(cleanUp);
-      await person.press("All3");
+      await person.press("All");
       await person.press("Sort");
       await page.waitForTimeout(400);
       await person.press("Order of the agent");
@@ -99,7 +99,7 @@ suite("finding a comment in the list", () => {
           ({ textContent }) => textContent,
         ),
       );
-    await person.press("Answer comment 2");
+    await person.press("2");
     assert.deepEqual(await valueAtLast(opened, ["2"]), ["2"]);
     await page.keyboard.press("Escape");
     assert.deepEqual(await valueAtLast(opened, []), []);

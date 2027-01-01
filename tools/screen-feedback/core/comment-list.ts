@@ -25,12 +25,6 @@ const filters = {
   all: () => true,
 } satisfies Readonly<Record<string, (one: KnownComment) => boolean>>;
 export type FilterName = keyof typeof filters;
-export type Counts = Readonly<Record<FilterName, number>>;
-
-export const countsOf = (all: readonly KnownComment[]): Counts =>
-  Object.fromEntries(
-    Object.entries(filters).map(([name, fits]) => [name, all.filter(fits).length]),
-  ) as Counts;
 
 const withoutCase = (text: string): string => text.toLowerCase().toUpperCase();
 

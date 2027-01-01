@@ -27,7 +27,7 @@ export const settingsJourney: Journey = {
     const second = await popup;
     await second.waitForSelector("[data-screen-feedback]");
     const other = await personAt(second);
-    await other.sees("Agent: Offline");
+    await other.sees("Offline");
     await page.bringToFront();
     const normal = await person.textSize();
     await person.press("Whole page");

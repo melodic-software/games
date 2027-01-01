@@ -58,8 +58,8 @@ export function pictureKey(
   return {
     key,
     show(): void {
-      const { id, target } = drafts.now()?.item ?? {};
-      const now = JSON.stringify([id, target?.length]);
+      const { item, target } = drafts.now() ?? {};
+      const now = JSON.stringify([item?.id, item?.target.length, target]);
       if (now !== about) {
         about = now;
         closeMenu();

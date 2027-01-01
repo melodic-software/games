@@ -21,9 +21,12 @@ test("the keys stand in the order of the list, without those that stand elsewher
   const [spot, line] = [toolNamed("spot"), toolNamed("line")];
   const slices = [none, spot, { ...toolNamed("inside"), hasKeyElsewhere: true }, line] as const;
   const asked: string[] = [];
-  const panelSlices = panelSlicesIn(slices, ({ name }) => {
-    asked.push(name);
-    return keyOfTool;
+  const panelSlices = panelSlicesIn(slices, {
+    ofTool({ name }) {
+      asked.push(name);
+      return keyOfTool;
+    },
+    ofGroup: () => assert.fail("there is no group"),
   });
   assert.deepEqual(panelSlices, [none, keyOfTool, keyOfTool]);
   assert.deepEqual(asked, ["spot", "line"]);
@@ -31,6 +34,27 @@ test("the keys stand in the order of the list, without those that stand elsewher
     toolsIn(slices).map(({ name }) => name),
     ["spot", "inside", "line"],
   );
+});
+
+test("the tools of a group have one key, where the first of them stands", () => {
+  const group = { title: "Shapes", others: "Other shapes" };
+  const [spot, line] = [toolNamed("spot"), toolNamed("line")];
+  const [box, round] = [
+    { ...toolNamed("box"), group },
+    { ...toolNamed("round"), group },
+  ];
+  const [keyOfTool, keyOfGroup]: PanelSlice[] = [() => [], () => []];
+  assert.ok(keyOfTool && keyOfGroup);
+  const grouped: string[][] = [];
+  const panelSlices = panelSlicesIn([spot, box, line, round], {
+    ofTool: () => keyOfTool,
+    ofGroup({ tools }) {
+      grouped.push(tools.map(({ name }) => name));
+      return keyOfGroup;
+    },
+  });
+  assert.deepEqual(panelSlices, [keyOfTool, keyOfGroup, keyOfTool]);
+  assert.deepEqual(grouped, [["box", "round"]]);
 });
 
 test("a list without a tool, or with two of one name, is a mistake", () => {

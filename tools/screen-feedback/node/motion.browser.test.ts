@@ -47,7 +47,7 @@ async function whatMoves(page: Page): Promise<boolean[]> {
 
 test("what moves stands still while somebody points, and then goes on", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
-  const { open } = await openLoop(cleanUp);
+  const { open, ask } = await openLoop(cleanUp);
   const page = await open("/next");
   const person = await personAt(page);
   await page.evaluate(
@@ -80,10 +80,10 @@ test("what moves stands still while somebody points, and then goes on", inBrowse
   await framesLater(page);
   assert.deepEqual(await whatMoves(page), none);
 
-  await person.press("Pause motion");
+  await ask({ word: "set", scope: "user", name: "pause", value: false });
   const withLater = all.map(() => true);
   assert.deepEqual(await valueAtLast(() => whatMoves(page), withLater), withLater);
-  await person.press("Pause motion");
+  await ask({ word: "set", scope: "user", name: "pause", value: true });
   assert.deepEqual(await valueAtLast(() => whatMoves(page), none), none);
   await page.keyboard.press("Escape");
   await person.isOff("Point");

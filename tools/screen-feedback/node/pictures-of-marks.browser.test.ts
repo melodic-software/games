@@ -51,15 +51,17 @@ test("a picture shows the marks that the person sees, and no handle", inBrowser,
   await person.write("One");
   await person.press("Add");
   await person.seesNoLonger("Send now");
+  await person.press("1");
+  await person.press("Hide mark");
+  await page.keyboard.press("Escape");
   await useTool(page, person, "Ellipse");
   await byMouse(page, drag(ellipse), nowhere);
   await person.sees("An ellipse on");
   await person.write("Two");
-  const all = { rectangle: true, ellipse: true, handles: true };
+  const onlyOwn = { rectangle: false, ellipse: true, handles: true };
   const seen = async () => shownIn(await seePicture(browser, await page.screenshot()));
-  assert.deepEqual(await valueAtLast(seen, all), all);
+  assert.deepEqual(await valueAtLast(seen, onlyOwn), onlyOwn);
 
-  await person.press("Hide mark 1");
   await person.look((root) =>
     root.querySelector<HTMLElement>(".editor .icon-camera")?.closest("button")?.click(),
   );
@@ -67,7 +69,7 @@ test("a picture shows the marks that the person sees, and no handle", inBrowser,
   await person.sees("page.png");
   await person.press("Add");
   await person.seesNoLonger("Send now");
-  await person.press("Hide marks");
+  await person.press("Show marks");
   await person.press("Take a screenshot");
   await person.press("Visible page");
   await person.sees("The whole page");

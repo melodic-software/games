@@ -1,0 +1,30 @@
+import { threadIdOf } from "../../core/log.ts";
+import { quietKey } from "../keys.ts";
+import type { Desk, Draft, View } from "../slice.ts";
+import { hidden, seen } from "../state-icons.ts";
+import { word } from "../strings.ts";
+
+export function hideMark({ session }: Desk<"hide">) {
+  let others: readonly string[] = [];
+  let about = "";
+  const hide = quietKey(
+    { words: word("mark.hide"), icon: hidden, help: word("mark.hideHelp") },
+    () => session.hide([...others, about]),
+  );
+  const show = quietKey({ words: word("mark.show"), icon: seen, help: word("mark.hideHelp") }, () =>
+    session.hide(others),
+  );
+  return {
+    keys: [hide, show],
+    show({ hiddenComments, places, comments, settings }: View, item: Draft["item"]): void {
+      about = threadIdOf(item);
+      others = hiddenComments.filter((id) => id !== about);
+      const isHidden = others.length < hiddenComments.length;
+      const targets = comments.get(about)?.comment.target ?? [];
+      const canHide =
+        settings.now.marks !== "none" && targets.some(({ id }) => places[id] === "shown");
+      hide.hidden = !canHide || isHidden;
+      show.hidden = !canHide || !isHidden;
+    },
+  };
+}

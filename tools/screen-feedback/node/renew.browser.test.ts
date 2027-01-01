@@ -50,7 +50,7 @@ test(
 
     const texts = join(tool, "browser", "screen-feedback.en.json");
     const old = readFileSync(texts, "utf8");
-    const changed = await save(page, texts, old.replace("Agent: Offline", "Nobody is here"));
+    const changed = await save(page, texts, old.replace('": "Offline"', '": "Nobody is here"'));
     await changed.sees("Nobody is here");
     await changed.write(" written");
     assert.equal(await changed.words(field), "Half written");
@@ -58,7 +58,7 @@ test(
     assert.equal((await run(["comments"])).answer.limit, undefined);
 
     const mended = await save(page, texts, old);
-    await mended.sees("Agent: Offline");
+    await mended.sees("Offline");
     assert.equal(await mended.words(field), "Half written");
     await page.keyboard.press("Enter");
     await mended.sees("Not sent");
@@ -77,11 +77,11 @@ test(
     assert.deepEqual([said.answer.unsentCount, said.answer.update], [3, undefined]);
     appendFileSync(join(tool, "core", "text.ts"), "\n");
     assert.match((await run(["comments"])).answer.update, /close the session and open the page/);
-    writeFileSync(texts, old.replace("Comments: Unread", "Nobody is here"));
+    writeFileSync(texts, old.replace('": "Unread"', '": "Nobody is here"'));
     await mended.press("Send all");
     await mended.sees("Sent");
     await run(["open", `${site}/next`]);
-    await (await personAt(page)).sees("Comments: Unread");
+    await (await personAt(page)).sees("Unread");
   },
 );
 
@@ -193,7 +193,7 @@ test(
     );
     const page = await open("/page");
     assert.match((await run(["comments"])).answer.problem, /sees no tool.*Error: no$/);
-    await (await save(page, file, good)).sees("Agent: Offline");
+    await (await save(page, file, good)).sees("Offline");
     assert.equal((await run(["comments"])).answer.problem, undefined);
   },
 );
@@ -206,7 +206,7 @@ test(
     const { open, run, ask, kill } = await openWholeLoop(cleanUp, tool);
     const page = await open("/page");
     const before = await personAt(page);
-    await before.sees("Agent: Offline");
+    await before.sees("Offline");
     await kill();
     await before.press("Whole page");
     await before.write("Only on the page");

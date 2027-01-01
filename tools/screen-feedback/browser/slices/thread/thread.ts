@@ -1,6 +1,6 @@
 import { type IconName, icon, make, say } from "@melodic-software/design-system";
 
-import { countsOf, groupsOf, type Wanted } from "#core/comment-list.ts";
+import { groupsOf, type Wanted } from "#core/comment-list.ts";
 import type { PlaceState } from "#core/contracts.ts";
 import { attachmentsOf, type NoScreenshot, snapshotsOf } from "#core/files.ts";
 import type { Comment, Reply } from "#core/generated/feedback-log.ts";
@@ -8,11 +8,11 @@ import { newestOf, type Status, type Thread, threadIdOf } from "#core/log.ts";
 import type { KnownComment } from "#core/query.ts";
 import { textOf } from "#core/text.ts";
 
-import { cap, quietKey } from "../../keys.ts";
+import { quietKey } from "../../keys.ts";
 import { nameOfMark, nameOfPage } from "../../name-of-mark.ts";
 import { saidIn } from "../../said-in.ts";
 import type { Drafts, PanelSlice, View } from "../../slice.ts";
-import { hidden, iconOfComment, seen } from "../../state-icons.ts";
+import { iconOfComment } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
 import { isHere } from "../../surface/describe.ts";
 import { openFind } from "./find.ts";
@@ -25,7 +25,6 @@ interface Row {
   readonly status: Status | "unsent" | "waiting";
   readonly reply?: string;
   readonly targetToShow?: string;
-  readonly mark?: "shown" | "hidden";
   readonly trouble?: "gone" | "unsure";
   readonly lacks: readonly string[];
   readonly messages: number;
@@ -38,14 +37,7 @@ interface Section {
   readonly rows: readonly Row[];
 }
 
-export const thread: PanelSlice<"goTo" | "hide"> = ({
-  openThread,
-  listed,
-  session,
-  drafts,
-  hasReplies,
-}) => {
-  let hiddenComments: readonly string[] = [];
+export const thread: PanelSlice<"goTo"> = ({ openThread, listed, session, drafts, hasReplies }) => {
   const list = make("ul", { class: "threads", "aria-label": word("thread.list") });
   const news = make("p", { class: "unseen", role: "status" });
   const none = make("p", { class: "none", hidden: true });
@@ -55,10 +47,6 @@ export const thread: PanelSlice<"goTo" | "hide"> = ({
   let shown = "";
   let heard: string | undefined;
 
-  function toggleMark({ id }: Row): void {
-    const others = hiddenComments.filter((one) => one !== id);
-    session.hide(others.length < hiddenComments.length ? others : [...others, id]);
-  }
   function tellNews({ events, comments }: View): void {
     const newest = events.findLast((event) => event.type === "replied")?.reply;
     const about = newest && comments.get(newest.target[0]);
@@ -75,11 +63,9 @@ export const thread: PanelSlice<"goTo" | "hide"> = ({
     draw(hasReplies ? row : { ...row, status: statusWithoutAnswers(row.status) }, {
       open: () => openThread(row.id),
       goTo: session.goTo,
-      toggleMark: () => toggleMark(row),
     });
   function show(view: View): void {
     last = view;
-    ({ hiddenComments } = view);
     const known = [...view.comments.values()].filter(({ hasLeft }) => !hasLeft);
     const wanted = find.wanted();
     const sections = sectionsOf(known, wanted, rowOf(view, drafts));
@@ -87,7 +73,7 @@ export const thread: PanelSlice<"goTo" | "hide"> = ({
     node.hidden = known.length === 0;
     none.hidden = sections.length > 0;
     say(none, word(wanted.search.trim() === "" ? `find.${wanted.filter}None` : "find.none"));
-    find.show(countsOf(known));
+    find.show();
     const next = JSON.stringify(sections);
     if (next !== shown) {
       shown = next;
@@ -140,26 +126,12 @@ const aboutTrouble = { gone: () => word("place.gone"), unsure: () => word("place
 interface Acts {
   readonly open: () => void;
   readonly goTo: (target: string) => void;
-  readonly toggleMark: () => void;
-}
-function keysBeside({ number, mark, targetToShow }: Row, { goTo, toggleMark }: Acts) {
-  const isHidden = mark === "hidden";
-  const name = word(isHidden ? "mark.show" : "mark.hide", { number });
-  return make(
-    "span",
-    { class: "keys" },
-    targetToShow === undefined
-      ? undefined
-      : quietKey({ words: "", icon: "spot", name: word("thread.showPlace") }, () =>
-          goTo(targetToShow),
-        ),
-    mark && quietKey({ words: "", icon: isHidden ? hidden : seen, name }, toggleMark),
-  );
 }
 const amount = (picture: IconName, count: number, title: string): HTMLElement =>
   make("span", { class: "amount", title }, icon(picture), String(count));
 const draw = (row: Row, acts: Acts): HTMLElement => {
   const { number, name, text, status, reply, trouble, lacks, messages, files, isOpened } = row;
+  const { targetToShow } = row;
   return make(
     "li",
     { class: "thread-row" },
@@ -192,24 +164,17 @@ const draw = (row: Row, acts: Acts): HTMLElement => {
         ),
       ),
     ),
-    keysBeside(row, acts),
-    status === "question"
-      ? cap(
-          {
-            words: word("thread.answer"),
-            name: word("thread.answerTo", { number }),
-            class: "to-answer",
-          },
-          acts.open,
-          "small",
-        )
-      : undefined,
+    targetToShow === undefined
+      ? undefined
+      : quietKey({ words: "", icon: "spot", name: word("thread.showPlace") }, () =>
+          acts.goTo(targetToShow),
+        ),
   );
 };
 
 const rowOf =
   (
-    { places, hiddenComments, settings }: View,
+    { places }: View,
     { latest, now }: Pick<Drafts, "latest" | "now">,
   ): ((known: KnownComment) => Row) =>
   (known) => {
@@ -220,9 +185,7 @@ const rowOf =
     const targetThatIs = (state: PlaceState): string | undefined =>
       comment.target.find(({ id }) => places[id] === state)?.id;
     const unsure = targetThatIs("unsure");
-    const toShow = unsure ?? targetThatIs("hidden");
-    const isHidden = hiddenComments.includes(comment.id);
-    const canHide = settings.now.marks !== "none" && targetThatIs("shown") !== undefined;
+    const toShow = unsure ?? targetThatIs("hidden") ?? targetThatIs("shown");
     const isGone = toShow === undefined && targetThatIs("gone") !== undefined;
     return {
       id: comment.id,
@@ -236,7 +199,6 @@ const rowOf =
       status,
       ...(reply && { reply }),
       ...(toShow !== undefined && { targetToShow: toShow }),
-      ...(canHide && { mark: isHidden ? "hidden" : "shown" }),
       ...(unsure !== undefined && { trouble: "unsure" }),
       ...(isGone && { trouble: "gone" }),
       lacks: lacking(saidByPerson(known).map(latest), unsent),

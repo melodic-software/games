@@ -12,6 +12,7 @@ import { withText } from "../core/text.ts";
 import { type Loop, openLoop, openWholeLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { heardBy } from "./fixtures/places.ts";
+import { pressInSettings } from "./fixtures/stage.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 import { readLog, writeLog } from "./log-file.ts";
 
@@ -113,7 +114,7 @@ test("a page that writes itself anew keeps the tool and the words", inBrowser, a
   for (const isClosed of [true, false]) {
     await rewrite(page, isClosed);
     await page.waitForSelector("[data-screen-feedback]");
-    await (await personAt(page)).sees("Agent: Offline");
+    await (await personAt(page)).sees("Offline");
     await page.keyboard.type(isClosed ? " two" : " three");
   }
   assert.equal(await (await personAt(page)).words(field), "One and two three");
@@ -312,7 +313,7 @@ test("what is written while nobody can keep it is not lost", inBrowser, async ()
   await person.write(" and after");
   await page.keyboard.press("Enter");
   await person.sees("Not saved yet");
-  await person.sees("Feedback tool: Disconnected");
+  await person.sees("Disconnected");
   assert.equal(await person.words("Comment"), "Before and after");
   assert.equal(await isHeld(), false);
   await page.click("h1");
@@ -412,7 +413,7 @@ test(
     const { popup, other } = await secondWindow(page);
     async function clear(): Promise<void> {
       await page.bringToFront();
-      await person.press("Clear history");
+      await pressInSettings(person, "Clear history");
       await person.press("Delete");
       await person.seesNoKey("Clear history");
       await popup.bringToFront();
@@ -505,7 +506,7 @@ test("a comment that is withdrawn takes no reply", inBrowser, async () => {
 
   await person.press("Delete");
   await person.seesNoLonger("Twice");
-  await person.press("Done1");
+  await person.press("Done");
   await person.sees("Withdrawn");
   await person.press("1");
   await person.seesNoKey("Send now");
@@ -526,8 +527,10 @@ test("with the keyboard alone, the focus never leaves the tool", inBrowser, asyn
   await person.write("Slow");
   await page.keyboard.press("Escape");
   await enter("Send all", "Feedback");
-  await enter("Hide marks", "Show marks");
-  await enter("Show marks", "Hide marks");
+  await enter("Show marks", "Show marks");
+  await person.shows([]);
+  await enter("Show marks", "Show marks");
+  await person.shows(["1"]);
   await enter("1", "Reply");
   await person.write("Twice");
   await person.seesNoKey("Withdraw");
@@ -541,6 +544,7 @@ test("with the keyboard alone, the focus never leaves the tool", inBrowser, asyn
   await enter('Withdraw "Too small', "Feedback");
   await person.seesNoKey("Send now");
 
+  await enter("Settings", "Settings");
   await enter("Clear history", "Keep");
   const about = await person.look((root) => {
     const id = root.activeElement?.closest("[aria-describedby]")?.getAttribute("aria-describedby");

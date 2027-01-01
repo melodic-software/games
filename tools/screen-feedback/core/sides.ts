@@ -1,4 +1,4 @@
-import { type Box, cornersOf, type Point, type Size } from "./shapes.ts";
+import { type Box, cornersOf, type Drawing, type Point, type Size } from "./shapes.ts";
 
 export const grips = ["top-left", "top-right", "bottom-right", "bottom-left"] as const;
 export type Grip = (typeof grips)[number] | "whole";
@@ -7,6 +7,11 @@ export type Stroke = readonly [Point, ...Point[]];
 const clickPixels = 4;
 export const isClick = ([first, ...others]: Stroke): boolean =>
   others.every(({ x, y }) => Math.hypot(x - first.x, y - first.y) < clickPixels);
+
+export const drawingAcross = (
+  kind: "rectangle" | "ellipse",
+  [first, ...others]: Stroke,
+): Drawing => ({ kind, points: cornersOf(first, others.at(-1) ?? first) });
 
 const between = (least: number, value: number, most: number): number =>
   Math.min(Math.max(value, least), most);

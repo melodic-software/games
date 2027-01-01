@@ -60,7 +60,7 @@ for (const kind of kinds) {
       await page.goto(`${url}page`);
       const person = await personAt(page);
       await person.press("Point");
-      assert.match(await person.look((root) => root.textContent ?? ""), /Agent: Offline/);
+      assert.match(await person.look((root) => root.textContent ?? ""), /Offline/);
     });
 
     test("a screenshot is called missing only when it cannot come any more", here, async () => {

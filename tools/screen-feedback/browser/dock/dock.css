@@ -3,7 +3,7 @@
   --least-width: 20;
   --least-height: 10;
   --wide: min(
-    max(var(--least-width), var(--width, var(--first-width, 26.5))) *
+    max(var(--least-width), var(--width, var(--first-width, 28))) *
     var(--u),
     100% -
     2 *

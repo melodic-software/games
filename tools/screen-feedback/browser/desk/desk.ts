@@ -124,7 +124,7 @@ export function openDesk({
     drafts.write(`${textOf(drafts.now()?.item ?? item)} ${words}`.trim());
   });
   let written: Draft | undefined;
-  let timesBegun = 0;
+  let opened = "";
   keepPageWhenFilesDrop(root);
 
   function placeOf(comment: Comment): Pick<Draft, "target" | "where"> {
@@ -204,9 +204,11 @@ export function openDesk({
     panel.holdOpen(isWritingInPanel() && !isJoining(now));
     panel.node.toggleAttribute("data-aside", drafts.waitsFor() === "area");
     editor.show(now);
-    if (timesBegun !== drafts.timesBegun()) {
-      timesBegun = drafts.timesBegun();
-      uncover(written?.where?.box);
+    const next = JSON.stringify([written?.item.id, drafts.timesBegun()]);
+    if (opened !== next) {
+      opened = next;
+      const { arrow, box } = written?.where ?? {};
+      uncover(arrow ?? box);
     }
   }
   function uncover(mark: Box | undefined): void {

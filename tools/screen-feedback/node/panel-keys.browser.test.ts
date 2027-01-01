@@ -102,9 +102,11 @@ suite("keys of the panel", { concurrency: 3 }, () => {
       stops.push(await person.focused());
     }
     await keyboard.press("ArrowRight");
-    assert.equal(await person.focused(), "Ellipse");
+    assert.equal(await person.focused(), "Rectangle");
+    await keyboard.press("ArrowRight");
+    assert.equal(await person.focused(), "Other shapes");
     await keyboard.press("End");
-    assert.notEqual(await person.focused(), "Ellipse");
+    assert.equal(await person.focused(), "Show marks");
     await keyboard.press("ArrowRight");
     assert.equal(await person.focused(), "Point");
     await keyboard.press("Tab");
@@ -143,9 +145,10 @@ suite("keys of the panel", { concurrency: 3 }, () => {
     assert.deepEqual(await placesOfKeys(person), atStart, "while writing");
     await person.write("Wider");
     await person.press("Clear marks");
-    await person.seesNoLonger("Send now");
+    await person.sees("The whole page");
     assert.deepEqual(await placesOfKeys(person), atStart, "after all marks are gone");
     await person.press("Undo");
+    await person.sees("An ellipse on");
     await person.press("Add");
     await person.seesNoLonger("Send now");
     assert.deepEqual(await placesOfKeys(person), atStart, "with a comment");
@@ -186,7 +189,7 @@ suite("keys of the panel", { concurrency: 3 }, () => {
     },
   );
 
-  test("a question shows how to answer it", inBrowser, async () => {
+  test("a question is answered in its conversation", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person, ask } = await stageWith(cleanUp, cards);
     const { x, y } = await middle(page, "#north");
@@ -195,18 +198,16 @@ suite("keys of the panel", { concurrency: 3 }, () => {
     await person.write("Greener");
     await page.keyboard.press("Control+Enter");
     const [{ id }] = (await ask({ word: "listen" })).batches;
-    await person.seesNoKey("Answer");
     await ask({ word: "ack", batch: id });
     await ask({
       word: "reply",
       replies: [{ comment: "c1", status: "question", text: "How green?" }],
     });
-    await person.press("Answer comment 1");
+    await person.press("1");
     await person.write("Like the logo");
     await page.keyboard.press("Control+Enter");
     const [{ comments }] = (await ask({ word: "listen" })).batches;
     assert.equal(comments[0].reply, "Like the logo");
-    await person.seesNoKey("Answer");
   });
 });
 function north({ x, y }: { readonly x: number; readonly y: number }) {
