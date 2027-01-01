@@ -34,6 +34,7 @@ import { buildWall, isStanding, openDoor } from "./desk/wall.ts";
 import { type Known, knownAfter, knownFrom } from "./known.ts";
 import { latestOnly } from "./latest-only.ts";
 import { frameOfEditor, frameTo, isIn, markAsked, marksIn } from "./marks-here.ts";
+import { oncePerTurn } from "./once-per-turn.ts";
 import { noOwnThings, type OwnThings, openOwnThings } from "./own-things.ts";
 import type { PictureWanted } from "./picture/page-picture.ts";
 import { pictureOfPage } from "./picture/picture-of-page.ts";
@@ -488,7 +489,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
       addEventListener("resize", () => readZoom(), { signal });
     }
     hearOtherPage(() => show(), signal);
-    adapter.onChange(() => show());
+    adapter.onChange(oncePerTurn(pageTold));
     if (desk) {
       adapter.connect({
         open: desk.expand,
@@ -498,6 +499,12 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
           desk.startPanelAt(corner, clear);
         },
       });
+    }
+  }
+  function pageTold(): void {
+    if (!signal.aborted) {
+      show();
+      marks.placeAgain();
     }
   }
   function leave(): LeftBehind | undefined {

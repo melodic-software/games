@@ -3,7 +3,12 @@ import { suite, test } from "node:test";
 
 import { openLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
-import { handOverBall, moveBall, removeBall } from "./fixtures/sample-adapter.ts";
+import {
+  handOverBall,
+  handOverLatePicture,
+  moveBall,
+  removeBall,
+} from "./fixtures/sample-adapter.ts";
 import { inBrowser } from "./fixtures/stage.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
@@ -15,7 +20,35 @@ const leftOfMark = (person: Person): Promise<number> =>
     return Math.round(path?.getBoundingClientRect().x ?? Number.NaN);
   });
 
+const rows = (person: Person): Promise<string[]> =>
+  person.look((root) =>
+    [...root.querySelectorAll(".thread :is(.words, .status)")].map((one) => one.textContent.trim()),
+  );
+
 suite("what a page hands over", () => {
+  test(
+    "a comment whose screenshot does not come is called being sent at once, and goes without it",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { open, ask } = await openLoop(cleanUp);
+      const page = await open("/game");
+      await handOverLatePicture(page);
+      const person = await personAt(page);
+      await person.press("Point");
+      await person.mark(400, 300);
+      await person.write("Faster");
+      await page.keyboard.press("Control+Enter");
+      await person.sees("Sending");
+      await person.seesNoLonger("Draft");
+      await person.seesNoLonger("Sending");
+      const [, status] = await rows(person);
+      assert.equal(status, "Sent · No screenshot: the page did not answer in time.");
+      const { text } = (await ask({ word: "comments", comment: "c1" })).comment;
+      assert.equal(text, "Faster");
+    },
+  );
+
   test(
     "a mark on a thing that a game draws names it, follows it and misses it",
     inBrowser,
@@ -33,6 +66,7 @@ suite("what a page hands over", () => {
       const read = async () => (await ask({ word: "comments", comment: "c1" })).comment;
       assert.equal((await read()).about, "a point in #game on Ball");
 
+      assert.deepEqual(await rows(person), ["Ball Faster", "Sent"]);
       const before = await leftOfMark(person);
       await moveBall(page, 100);
       assert.equal(await valueAtLast(() => leftOfMark(person), before + 100), before + 100);
