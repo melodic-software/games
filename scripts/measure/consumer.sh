@@ -43,4 +43,3 @@ echo "RESULT mentions in the release: $(grep -rli feedback with | wc -l)"
 git add -A
 echo "RESULT files that git would take: $(git diff --cached --name-only | grep -v '^with' | tr '\n' ' ')"
 echo "APP=$app" >>"${GITHUB_ENV:?}"
-git status --short | grep -v '^A'
