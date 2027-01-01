@@ -40,19 +40,20 @@ jobs:
           path: ${{ runner.temp }}/pictures
           retention-days: 3
   time-files:
-    name: Time Files ${{ matrix.round }}
+    name: Time ${{ matrix.commit }} ${{ matrix.round }}
     if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
     runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
+        commit: [02b1db49d42c47750832c2a3be575667029e9de4, b4757e70934001685dda9e63fa06bc1aa8d3a886]
         round: [1, 2, 3]
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
         with:
-          ref: e29dabba576651d1a5ef0bf84be312c3fe99048b
+          ref: ${{ matrix.commit }}
           persist-credentials: false
       - name: Set up Node
         uses: actions/setup-node@v7
@@ -63,16 +64,18 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Install the browser
         run: npx playwright-core install --no-shell chromium
-      - name: Time shard 6 of 8
+      - name: Time shard 7 of 8
         working-directory: tools/screen-feedback
         run: |
-          start=$(date +%s)
-          timeout 300 node --test --test-shard=6/8 > together.txt 2>&1 || true
-          echo "TIME together $(( $(date +%s) - start )) s"
-          grep -E "^(✔|✖|▶|ℹ)|^  (✔|✖|▶)" together.txt | grep -E "\([0-9]{5,}" || true
-          tail -12 together.txt
-          git ls-files '*.test.ts' | LC_ALL=C sort | awk '(NR-1)%8==5' | grep browser | while read -r file; do
-            start=$(date +%s%N)
-            timeout 200 node --test "$file" > /dev/null 2>&1 < /dev/null && ended=0 || ended=$?
-            echo "TIME $(( ($(date +%s%N) - start) / 1000000 )) ms, exit $ended, $file"
+          echo "TIME cores $(nproc)"
+          for file in node/found-again.browser.test.ts node/journeys-page.browser.test.ts; do
+            start=$(date +%s)
+            timeout 200 node --test "$file" > alone.txt 2>&1 < /dev/null && ended=0 || ended=$?
+            echo "TIME alone $(( $(date +%s) - start )) s, exit $ended, $file"
+            grep -E "(✔|✖) (a mark is sure only|what was sent can be changed)" alone.txt | sort -u | sed 's/^/ALONE /'
           done
+          start=$(date +%s)
+          timeout 300 node --test --test-shard=7/8 > together.txt 2>&1 || true
+          echo "TIME together $(( $(date +%s) - start )) s"
+          grep -E "✖|(✔|✖) (a mark is sure only|what was sent can be changed)" together.txt | sort -u | sed 's/^/TOGETHER /'
+          grep -E "✔.*\([0-9]{5,}" together.txt | sort -u | sed 's/^/LONG /' || true
