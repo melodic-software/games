@@ -100,26 +100,70 @@ for (const [name, setup] of Object.entries(setups)) {
   });
 }
 
-test("what has no ground starts on the line of the words above it", inBrowser, async () => {
+for (const width of [1280, 390]) {
+  test(
+    `at ${width} px what has no ground starts on the line of the words above`,
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { person } = await stageWith(cleanUp, cards, width);
+      await person.press("Settings");
+      const startsOf = (selector: string, first: string): Promise<number[]> =>
+        person.look(
+          (root, [all, inside]) =>
+            [...root.querySelectorAll(all)]
+              .filter((one) => one.checkVisibility())
+              .map((one) => (one.querySelector(inside) ?? one).getBoundingClientRect().x),
+          [selector, first] as const,
+        );
+      const [line = 0] = await startsOf(".settings-list", ".row-name");
+      const starts = await startsOf(
+        ".settings-body > .quiet, .settings-acts > *, .tools",
+        ".icon, span",
+      );
+      assert.ok(starts.length > 3);
+      assert.deepEqual(
+        starts.filter((start) => Math.abs(start - line) > 0.5),
+        [],
+      );
+    },
+  );
+}
+
+test("the first tool on a phone is as large to touch as the others", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
-  const { person } = await stageWith(cleanUp, cards);
-  await person.press("Settings");
-  const startsOf = (selector: string, first: string): Promise<number[]> =>
-    person.look(
-      (root, [all, inside]) =>
-        [...root.querySelectorAll(all)]
-          .filter((one) => one.checkVisibility())
-          .map((one) => (one.querySelector(inside) ?? one).getBoundingClientRect().x),
-      [selector, first] as const,
-    );
-  const [line = 0] = await startsOf(".settings-list", ".row-name");
-  const starts = await startsOf(
-    ".settings-body > .quiet, .settings-acts > *, .tools",
-    ".icon, span",
-  );
-  assert.ok(starts.length > 3);
-  assert.deepEqual(
-    starts.filter((start) => Math.abs(start - line) > 0.5),
-    [],
-  );
+  const { person } = await stageWith(cleanUp, cards, 390);
+  const [width, height] = await person.look((root) => {
+    const box = root.querySelector(".tools button")?.getBoundingClientRect();
+    return [box?.width ?? 0, box?.height ?? 0] as const;
+  });
+  assert.ok(width >= 43.9 && height >= 43.9, `${width} x ${height}`);
+});
+
+test("the count of steps stands on the baseline of a title of one line", inBrowser, async () => {
+  const apart: number[] = [];
+  for (const one of requests) {
+    await using cleanUp = new AsyncDisposableStack();
+    const { person } = await asked(cleanUp, one);
+    const baselines = await person.look((root) => {
+      const isSeen = (selector: string): boolean =>
+        root.querySelector(selector)?.checkVisibility() === true;
+      if (isSeen(".request-about") || !isSeen(".request-place")) {
+        return [];
+      }
+      return [".request-title", ".request-place"].map((selector) => {
+        const probe = document.createElement("i");
+        probe.style.display = "inline-block";
+        root.querySelector(selector)?.append(probe);
+        const { bottom } = probe.getBoundingClientRect();
+        probe.remove();
+        return bottom;
+      });
+    });
+    if (baselines.length > 0) {
+      apart.push(spread(baselines));
+    }
+  }
+  assert.ok(apart.length > 0);
+  assert.ok(Math.max(...apart) <= 0.5, apart.join());
 });

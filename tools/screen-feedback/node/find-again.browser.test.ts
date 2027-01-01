@@ -29,7 +29,7 @@ suite("find", { concurrency: 2 }, () => {
       const person = await personAt(page);
       await comment(page, person, "#line");
       await person.press("Send all");
-      await person.seesNoKey("Send all");
+      await person.seesAllSent();
       const stateNow = async () => ({
         comment: await ask({ word: "comments", comment: "c1" }),
         page: await page.evaluate(() => [location.href, scrollY, innerWidth]),
@@ -92,7 +92,7 @@ suite("find", { concurrency: 2 }, () => {
     await person.write("Here");
     await page.keyboard.press("Enter");
     await person.press("Send all");
-    await person.seesNoKey("Send all");
+    await person.seesAllSent();
     const [{ state, from, things }] = (await ask({ word: "find", comment: "c1" })).places;
     assert.equal(state, "shown");
     assert.match(from[0].now[0].value, /h1$/);

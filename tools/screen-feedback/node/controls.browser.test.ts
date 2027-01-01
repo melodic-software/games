@@ -34,7 +34,7 @@ const keysInHand = (person: Person): Promise<readonly string[]> =>
       .filter((name) => name !== "marks"),
   );
 
-suite("controls", inBrowser, () => {
+suite("controls", { skip: inBrowser.skip }, () => {
   const cleanUp = new AsyncDisposableStack();
   let loop: Loop;
   let page: Page;

@@ -23,6 +23,7 @@ import {
   type ToolInPage,
 } from "../core/wire.ts";
 import type { AdapterHere } from "./adapters/hear-adapter.ts";
+import { atMostEvery } from "./at-most-every.ts";
 import { isUsable } from "./controls.ts";
 import { openDesk } from "./desk/desk.ts";
 import { bytesOf, openHost } from "./desk/host.ts";
@@ -34,6 +35,7 @@ import { buildWall, isStanding, openDoor } from "./desk/wall.ts";
 import { type Known, knownAfter, knownFrom } from "./known.ts";
 import { latestOnly } from "./latest-only.ts";
 import { frameOfEditor, frameTo, isIn, markAsked, marksIn } from "./marks-here.ts";
+import { oncePerTurn } from "./once-per-turn.ts";
 import { noOwnThings, type OwnThings, openOwnThings } from "./own-things.ts";
 import type { PictureWanted } from "./picture/page-picture.ts";
 import { pictureOfPage } from "./picture/picture-of-page.ts";
@@ -95,6 +97,7 @@ const look = {
   ],
   own: new URL("./desk/desk.css", import.meta.url),
 } as const;
+const timeBetweenShows = 200;
 const isOutermost = window === top;
 const begunIn = document;
 const isHere = (): boolean => document === begunIn;
@@ -488,7 +491,15 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
       addEventListener("resize", () => readZoom(), { signal });
     }
     hearOtherPage(() => show(), signal);
-    adapter.onChange(() => show());
+    const showTold = atMostEvery(timeBetweenShows, () => show());
+    adapter.onChange(
+      oncePerTurn(() => {
+        if (!signal.aborted) {
+          marks.placeAgain();
+          showTold();
+        }
+      }),
+    );
     if (desk) {
       adapter.connect({
         open: desk.expand,

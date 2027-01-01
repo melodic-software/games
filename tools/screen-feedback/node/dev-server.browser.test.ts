@@ -138,7 +138,7 @@ for (const kind of kinds) {
       const [{ comments }, ...others] = batches as [{ comments: { text: string }[] }];
       assert.deepEqual([comments.map(({ text }) => text), others], [["Too small"], []]);
       await person.seesNoLonger("Send now");
-      await person.seesNoLonger("Draft");
+      await person.seesAllSent();
     });
 
     test("a mark is drawn also while the program does not answer", here, async () => {

@@ -13,20 +13,29 @@
   list-style: none;
 }
 .page-lists li {
-  display: grid;
-  padding-left: var(--space);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-near);
+  padding: var(--room-before, 0px) 0 0 var(--space);
 }
-.page-lists li > .keys {
-  order: 1;
+.page-lists li:has(.above) {
+  align-items: last baseline;
 }
-.page-lists li > .answer {
+.page-lists .entry-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.page-lists .entry-text > .told {
+  contain: inline-size;
+}
+.page-lists .answer {
   display: block;
-  order: 2;
   margin: 0;
 }
-.page-lists li > .answer:not(:empty, .above) {
-  padding-bottom: var(--space-near);
+.page-lists li > .answer {
+  flex: 0 0 100%;
 }
-.page-lists li > .above {
-  order: 0;
+.page-lists li > .answer:not(:empty) {
+  padding-bottom: var(--space-near);
 }

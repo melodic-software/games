@@ -131,7 +131,7 @@ const sendAllKey: PanelSlice = ({ screen, drafts, explain, focusPanel, openThrea
       show() {
         const isToSend = ({ reason }: (typeof waiting)[number]): boolean =>
           reason === undefined || reason === "too-long";
-        const all = waiting.filter(isToSend);
+        const all = waiting.filter((one) => isToSend(one) && !drafts.isBeingSent(one.item.id));
         const { length } = all;
         toSend = [...new Set(all.map(({ item }) => threadIdOf(item)))];
         count.show(length);

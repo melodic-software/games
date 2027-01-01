@@ -1,3 +1,4 @@
+import { pageOf } from "../../core/about.ts";
 import { newIdAlsoOnPlainHttp, newReply } from "../../core/annotation.ts";
 import type { CommentKinds } from "../../core/comment-kinds.ts";
 import { neighborsOf } from "../../core/comment-list.ts";
@@ -15,7 +16,7 @@ import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
 import { openFileView } from "../file-view/file-view.ts";
 import { whyNotSaved, wordsForPerson } from "../refused-words.ts";
 import type { CalloutsOnPage, Desk, Draft, PanelSlice, PictureKind, View } from "../slice.ts";
-import { commentOnPage } from "../surface/describe.ts";
+import { commentOnPage, isHere } from "../surface/describe.ts";
 import { lookAt, whereIs } from "../surface/look-at.ts";
 import type { Finder } from "../surface/resolve.ts";
 import { warnOfLoss } from "../warn-of-loss.ts";
@@ -366,6 +367,11 @@ export function openDesk({
       }
       const isReply = item.motivation === "replying";
       const comment = isReply ? now.comments.get(threadIdOf(item))?.comment : item;
+      const isLeftElsewhere = comment && !(isHere(pageOf(comment)) || isLoadedAgain());
+      if (!left?.writing && isLeftElsewhere) {
+        session.setWriting(undefined);
+        return;
+      }
       drafts.begin({ item, ...(comment && placeOf(comment)) });
     },
     mark(made: FrameMark): void {
@@ -415,6 +421,10 @@ function isAboutNothing(item: Draft["item"], { state, comments }: View): boolean
   const isRequest = thread !== undefined && isAboutRequest(thread);
   return !isRequest && (comments.get(about)?.status ?? "withdrawn") === "withdrawn";
 }
+const isLoadedAgain = (): boolean =>
+  performance
+    .getEntriesByType("navigation")
+    .some((one) => one instanceof PerformanceNavigationTiming && one.type === "reload");
 function inWindow({ x, y, width, height }: Box, beside: number): Box {
   const [left, top] = [Math.max(0, x - beside), Math.max(0, y - beside)];
   const right = Math.min(innerWidth, x + width + beside);
