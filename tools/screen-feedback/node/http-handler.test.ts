@@ -13,7 +13,6 @@ import type { Push } from "../core/contracts.ts";
 import { comment, id } from "../core/fixtures/conversation.ts";
 import type { Asked, Outcome, ToDocument } from "../core/wire.ts";
 import { serveWithTool } from "./fixtures/served-site.ts";
-import { hints } from "./for-agent/hints.ts";
 
 const limit = { timeout: 20_000 };
 
@@ -159,7 +158,7 @@ test(
     for (const page of [undefined, `${url}page`]) {
       const answer = await ask({ word: "callouts", callouts, ...(page && { page }) });
       assert.deepEqual([answer.page, answer.notFound], [`${url}page`, undefined]);
-      assert.equal(answer.note, hints.cannotLook);
+      assert.match(String(answer.note), /did not start, so nobody has looked/);
       const { event } = await tab.nextPush("event");
       assert.equal(event.type, "callouts-replaced");
     }

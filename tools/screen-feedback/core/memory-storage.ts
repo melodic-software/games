@@ -1,8 +1,6 @@
 import type { Storage } from "./contracts.ts";
 import { wholeOf } from "./files.ts";
 import type { Comment, LogEvent, Reply } from "./generated/feedback-log.ts";
-import type { SettingsPlace } from "./open-settings.ts";
-import { type Given, withValue } from "./settings.ts";
 import type { NumberedComment, Stored } from "./stored.ts";
 
 export function memoryStorage(): Storage {
@@ -45,16 +43,6 @@ export function memoryStorage(): Storage {
       for (const id of [...files.keys()].filter((one) => !named.has(one))) {
         files.delete(id);
       }
-    },
-  };
-}
-
-export function memorySettings(): SettingsPlace {
-  const given: Record<string, Given> = {};
-  return {
-    read: () => ({ given: { ...given }, mistakes: [] }),
-    keep(layer, name, value) {
-      given[layer] = withValue(given[layer] ?? {}, name, value);
     },
   };
 }

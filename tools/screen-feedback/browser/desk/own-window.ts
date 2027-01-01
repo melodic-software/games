@@ -44,6 +44,7 @@ export function ownWindow({
 }: Given) {
   const { root } = home;
   const zone = home.zoneOf(name);
+  node.classList.add("headed");
   handle.before(zone.fold);
   const offers = (): readonly Place[] => [
     "panel",

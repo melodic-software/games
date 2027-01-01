@@ -8,7 +8,8 @@ import { placeKey } from "../dock/place-key.ts";
 import { quietKey } from "../keys.ts";
 import type { Contribution, View } from "../slice.ts";
 import { word } from "../strings.ts";
-import { openZones } from "../zones/zones.ts";
+import { boxOf } from "../surface/box-of.ts";
+import { openZones, type ZoneOffer } from "../zones/zones.ts";
 import { openLists } from "./lists.ts";
 import type { Home, KeepPlacement } from "./own-window.ts";
 import { toolRow } from "./tool-row.ts";
@@ -17,16 +18,16 @@ import { windowKeys } from "./window-keys.ts";
 const name = "panel";
 const places: readonly Place[] = [...corners, ...sides, "loose"];
 const offers = (): readonly Place[] => places;
-const conversation = {
-  name: "conversation",
-  title: word("zones.conversation"),
-  share: 52,
-  unfoldsWithContent: true,
-};
+
+interface Around {
+  readonly root: ShadowRoot;
+  readonly keepPlacement: KeepPlacement;
+  readonly conversation: ZoneOffer;
+}
 
 export function openPanel(
   parts: readonly Contribution[],
-  { root, keepPlacement }: { readonly root: ShadowRoot; readonly keepPlacement: KeepPlacement },
+  { root, keepPlacement, conversation }: Around,
 ) {
   let isHeldOpen = false;
   let newReplies = 0;
@@ -91,24 +92,16 @@ export function openPanel(
       }
     },
   });
-  const [first, ...others] = windows
-    .filter(({ atFirst }) => atFirst === "open")
-    .map(({ name, title, share = 16 }) => ({ name, title, share }));
+  const openAtFirst = windows.filter(({ atFirst }) => atFirst === "open");
+  const [first, ...others] = openAtFirst.map(({ name, title, share = 16 }) => ({
+    name,
+    title,
+    share,
+  }));
   const zones = openZones([...(first ? [first] : []), conversation, ...others], keepPlacement);
   let way: Way | undefined;
-  const home: Home = {
-    root,
-    zoneOf: zones.zoneOf,
-    at: dock.at,
-    box() {
-      const { x, y, width, height } = node.getBoundingClientRect();
-      return { x, y, width, height };
-    },
-  };
-  const lists = openLists(
-    windows.filter(({ atFirst }) => atFirst === "open"),
-    { home, keepPlacement },
-  );
+  const home: Home = { root, zoneOf: zones.zoneOf, at: dock.at, box: () => boxOf(node) };
+  const lists = openLists(openAtFirst, { home, keepPlacement });
   foldable.prepend(lists.node, zones.node);
   function arrange(): void {
     const room = { width: node.offsetWidth, height: node.offsetHeight };
@@ -122,6 +115,13 @@ export function openPanel(
       }
       zones.arrange(next);
       lists.arrange(next);
+    }
+  }
+  function count(): void {
+    for (const window of openAtFirst) {
+      if (window.count) {
+        zones.zoneOf(window.name).count(window.count());
+      }
     }
   }
   const newSize = new ResizeObserver(arrange);
@@ -145,7 +145,7 @@ export function openPanel(
     openWindow,
     unfold: (): void => dock.unfoldForNow(true),
     startAt: dock.startAt,
-    countComments: (count: number): void => zones.zoneOf("comments").count(count),
+    count,
     stop(): void {
       newSize.disconnect();
       lists.stop();
@@ -158,6 +158,7 @@ export function openPanel(
       for (const part of parts) {
         part.show(view);
       }
+      count();
       countReplies(view);
       lists.show(view);
       zones.show(view.settings.windows);

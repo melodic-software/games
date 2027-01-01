@@ -1,6 +1,8 @@
 import { drivenWays } from "../../browser/driven-ways.ts";
 import { openFeedback } from "../../browser/open-feedback.ts";
-import { slicesWithAgent } from "../../browser/slices.ts";
+import { leftOut } from "./left-out.ts";
 
-const without = Number(new URLSearchParams(location.search).get("without"));
-openFeedback({ ...drivenWays, slices: slicesWithAgent.filter((_, at) => at !== without) });
+const one = leftOut[Number(new URLSearchParams(location.search).get("without"))];
+if (one) {
+  openFeedback({ ...drivenWays, slices: one.slices });
+}

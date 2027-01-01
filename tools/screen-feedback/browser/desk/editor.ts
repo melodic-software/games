@@ -4,7 +4,7 @@ import { type Attachment, attachmentsOf } from "../../core/files.ts";
 import { type Thread, threadIdOf } from "../../core/log.ts";
 import { calloutsIn } from "../../core/own-targets.ts";
 import type { KnownComment } from "../../core/query.ts";
-import type { Box } from "../../core/shapes.ts";
+import { sidesOf } from "../../core/shapes.ts";
 import { textOf } from "../../core/text.ts";
 import { keyToFile } from "../file-view/key-to-file.ts";
 import { cap, quietKey } from "../keys.ts";
@@ -278,12 +278,6 @@ export function openEditor(
   return { node, handle, windowKeys, show, place, focus: () => field.box.focus(), stop };
 }
 
-const sidesOf = ({ x, y, width, height }: Box) => ({
-  left: x,
-  top: y,
-  right: x + width,
-  bottom: y + height,
-});
 type Message = Thread["messages"][number];
 const drawMessage =
   (filesOf: (message: Message) => HTMLElement | undefined) =>

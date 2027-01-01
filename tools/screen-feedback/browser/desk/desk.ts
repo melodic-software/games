@@ -16,7 +16,7 @@ import { wordsForPerson } from "../refused-words.ts";
 import type { CalloutsOnPage, Desk, Draft, PanelSlice, PictureKind, View } from "../slice.ts";
 import { lookAt, whereIs } from "../surface/look-at.ts";
 import type { Finder } from "../surface/resolve.ts";
-import { openConversation } from "./conversation.ts";
+import { conversation, openConversation } from "./conversation.ts";
 import { openDrafts } from "./drafts.ts";
 import { keepPageWhenFilesDrop, openFiles } from "./files.ts";
 import type { KeptFocus } from "./keep-focus.ts";
@@ -29,7 +29,7 @@ import { undoByKey } from "./undo-by-key.ts";
 const besideMark = 24;
 
 interface Given
-  extends Pick<Desk, "screen" | "firstTool" | "hasReplies" | "settingsOfNoUse" | "pictureGaps"> {
+  extends Pick<Desk, "screen" | "firstTool" | "hasReplies" | "settingsInUse" | "pictureGaps"> {
   readonly files: Desk["fileLimits"];
   readonly root: ShadowRoot;
   readonly pictures: Pictures;
@@ -50,7 +50,7 @@ export function openDesk({
   nodeOfCallout,
   firstTool,
   hasReplies: isAnswered,
-  settingsOfNoUse,
+  settingsInUse,
   files: fileLimits,
   pictureGaps,
   keptFocus,
@@ -96,7 +96,7 @@ export function openDesk({
     openThread,
     listed(comments): void {
       listed = comments;
-      panel.countComments(comments.length);
+      panel.count();
     },
     focusPanel: () => panel.focus(),
     letFocusGo: () => keptFocus().letGo(),
@@ -104,7 +104,7 @@ export function openDesk({
     explain,
     firstTool,
     hasReplies: isAnswered,
-    settingsOfNoUse,
+    settingsInUse,
     fileLimits,
     ...(pictureGaps !== undefined && { pictureGaps }),
   };
@@ -112,7 +112,7 @@ export function openDesk({
     void session.set(`windows.${window}`, change).catch(() => undefined);
   const panel = openPanel(
     slices.flatMap((slice) => slice(desk)),
-    { root, keepPlacement },
+    { root, keepPlacement, conversation },
   );
   const editor = openConversation(desk, {
     home: panel.home,
@@ -190,7 +190,7 @@ export function openDesk({
   function openThread(id: string): void {
     const known = view?.comments.get(id);
     if (known?.status === "withdrawn") {
-      void session.goTo(known.comment.target[0].id);
+      session.pass({ type: "go-to", target: known.comment.target[0].id });
     } else if (known) {
       drafts.begin({ item: known.unsent.at(-1) ?? newReply(id), ...placeOf(known.comment) });
     }

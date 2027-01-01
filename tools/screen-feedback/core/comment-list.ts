@@ -8,7 +8,7 @@ import type { Seen } from "./stored.ts";
 import { textOf } from "./text.ts";
 
 const groupNames = ["now", "next", "waiting", "question", "not-sent", "finished"] as const;
-export type GroupName = (typeof groupNames)[number];
+type GroupName = (typeof groupNames)[number];
 
 const groupOf: Readonly<Record<KnownComment["status"], GroupName>> = {
   "in-progress": "now",

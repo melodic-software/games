@@ -25,16 +25,10 @@ export async function act(person: AllButHost, asked: AskedOfPerson): Promise<voi
       return person.filter(asked.filter);
     case "seen":
       return person.tellSeen(asked.comment, asked.time);
-    case "frame-moved":
-      return person.passFrameMoved();
-    case "style":
-      return person.passStyle(asked.shown);
+    case "pass":
+      return person.pass(asked.push);
     case "places":
       return person.passPlaces(asked.places);
-    case "go-to":
-      return person.goTo(asked.target);
-    case "open-comment":
-      return person.openComment(asked.comment);
     case "set":
       return person.set(asked.name, asked.value);
     case "keep":

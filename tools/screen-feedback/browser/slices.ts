@@ -31,9 +31,12 @@ export const slicesWith = (
   marks,
   settings([aboutToolKey, undo, ...inMenu]),
   aboutTool,
-  version,
   comments([thread, send]),
   files,
 ];
 
-export const slicesWithAgent: readonly Slice[] = [...slicesWith(presence, history), callouts];
+export const slicesWithAgent: readonly Slice[] = [
+  ...slicesWith(presence, history),
+  version,
+  callouts,
+];

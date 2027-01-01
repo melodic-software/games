@@ -1,0 +1,30 @@
+.settings {
+  display: grid;
+  gap: var(--space-near);
+  min-width: 0;
+}
+.settings-fold {
+  margin-left: calc(-1 * var(--space-near));
+}
+.desk .settings-foot {
+  flex-wrap: wrap;
+  position: sticky;
+  bottom: calc(-1 * var(--space));
+  z-index: 1;
+  justify-content: space-between;
+  margin: 0 calc(-1 * var(--space)) calc(-1 * var(--space));
+  padding: var(--space-near) var(--space);
+  background: var(--paint);
+  box-shadow: 0 -1px 0 var(--slot);
+}
+.settings-foot > .quiet {
+  margin-left: auto;
+}
+.settings-help {
+  flex: 1 1 15em;
+  height: 2.6em;
+  align-content: center;
+  color: var(--on-paint-soft);
+  font-size: var(--small);
+  line-height: 1.3;
+}

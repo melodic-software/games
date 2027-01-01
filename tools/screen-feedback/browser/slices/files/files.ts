@@ -10,7 +10,16 @@ import { word } from "../../strings.ts";
 
 const kinds = Object.keys(kindsOfFiles) as KindOfFiles[];
 
-export const files: PanelSlice<"goTo"> = ({ files: contents, openThread, session, viewFiles }) => {
+const styles = new URL("./files.css", import.meta.url).href;
+
+export const files: PanelSlice<"pass"> = ({
+  screen,
+  files: contents,
+  openThread,
+  session,
+  viewFiles,
+}) => {
+  screen.wear(styles);
   let kind: KindOfFiles = "all";
   let last: View | undefined;
   let drawn = "";
@@ -72,7 +81,7 @@ export const files: PanelSlice<"goTo"> = ({ files: contents, openThread, session
       ),
       hasMark(comment)
         ? quietKey({ words: "", icon: "spot", name: word("thread.showPlace") }, () =>
-            session.goTo(target.id),
+            session.pass({ type: "go-to", target: target.id }),
           )
         : undefined,
     );

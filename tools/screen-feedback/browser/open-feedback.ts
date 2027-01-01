@@ -2,14 +2,14 @@ import { loadLetters, partStyles } from "@melodic-software/design-system";
 import type { FileLimits, PictureLimits } from "@melodic-software/message-composer";
 
 import type { MovedMark, Places, Push } from "../core/contracts.ts";
-import { type Details, detailsFor } from "../core/details.ts";
+import { type DetailName, type Details, detailNames, detailsFor } from "../core/details.ts";
 import type { FramesAround } from "../core/frames.ts";
 import type { Comment } from "../core/generated/feedback-log.ts";
 import type { PageStyle } from "../core/page-colors.ts";
 import { knownComments } from "../core/query.ts";
 import { nothingRecent } from "../core/recent.ts";
 import type { Selectors } from "../core/selectors.ts";
-import { type SettingName, type Values, valuesAtStart } from "../core/settings.ts";
+import { type Values, valuesAtStart } from "../core/settings.ts";
 import {
   type Described,
   type DocumentSession,
@@ -27,10 +27,11 @@ import { openTheme } from "./desk/theme.ts";
 import { buildWall, isStanding, openDoor } from "./desk/wall.ts";
 import { type Known, knownAfter, knownFrom } from "./known.ts";
 import { latestOnly } from "./latest-only.ts";
-import { calloutsOf, frameOfEditor, frameTo, marksIn, placesOfCallouts } from "./marks-here.ts";
+import { frameOfEditor, frameTo, isIn, marksIn } from "./marks-here.ts";
 import { noOwnThings, type OwnThings, openOwnThings } from "./own-things.ts";
 import type { PictureWanted } from "./picture/page-picture.ts";
 import { ignoreSecondTap, type Opening } from "./second-tap.ts";
+import { settingsInUse } from "./settings-in-use.ts";
 import type { CalloutsOnPage, Slice, View } from "./slice.ts";
 import { watchActions } from "./surface/actions.ts";
 import { browserNow } from "./surface/browser-now.ts";
@@ -64,7 +65,7 @@ export interface Ways {
   readonly slices: readonly Slice[];
   readonly hasReplies: boolean;
   readonly marksFrames: boolean;
-  readonly settingsOfNoUse: readonly SettingName[];
+  readonly details: readonly DetailName[];
   readonly version?: string;
   readonly files: FileLimits | PictureLimits;
   readonly pictureGaps?: string;
@@ -121,8 +122,9 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   const hiding = openHiding(signal);
   const door = openDoor();
   const session = ways.session({ isLate: door.isLate, connected, framed });
-  const { adapter, marksFrames, settingsOfNoUse } = ways;
+  const { adapter, marksFrames, details } = ways;
   const tools = toolsIn(ways.slices);
+  const calloutSlice = calloutSliceIn(ways.slices);
   const firstTool = tools[0].name;
   const host = openHost(look, signal, removed);
   let own: OwnThings = noOwnThings;
@@ -141,6 +143,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     ? openDesk({
         ...ways,
         ...host,
+        settingsInUse: settingsInUse(ways.slices, details),
         slices: panelSlicesIn(ways.slices, { ofTool: toolKey, ofGroup: toolGroupKey }),
         firstTool,
         session,
@@ -175,14 +178,14 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
       passMark(passing, own.withCovered(mark, drawing.points), { isChange: true });
     },
     moved: isOutermost ? movedHere : latestOnly(passMoved),
-    frameMoved: session.passFrameMoved,
+    frameMoved: () => session.pass({ type: "frame-moved" }),
     pageChanged: () => callouts?.changed(),
     numbered: (numbers) => callouts?.numbered(numbers),
-    opened: session.openComment,
+    opened: (comment) => session.pass({ type: "open-comment", comment }),
   });
   const holdMotion = openMotion(host.host, signal);
   const typedNow = watchTyped(signal, session.tellTyped);
-  if (!settingsOfNoUse.includes("actions")) {
+  if (details.includes("actions")) {
     watchActions({ tell: session.tellAction, typedNow, frames: () => frames, signal });
   }
   let known: Known | undefined;
@@ -227,12 +230,14 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   const settingsNow = (): Values => view?.settings.now ?? valuesAtStart;
   function detailsNow(joined: Comment | undefined): Details {
     const recent = known?.sessionState.recent ?? nothingRecent;
-    const noUse = Object.fromEntries(settingsOfNoUse.map((name) => [name, false]));
+    const unheard = detailNames.filter((name) => !details.includes(name));
+    const noUse = Object.fromEntries(unheard.map((name) => [name, false]));
     const settings = { ...settingsNow(), ...noUse };
     return detailsFor(joined, { settings, recent, browser: browserNow(zoom) });
   }
   function openCalloutsBeside({ panel, editor, mark, placeEditor }: ReturnType<typeof openDesk>) {
-    return calloutSliceIn(ways.slices)?.openCallouts({
+    return calloutSlice?.openCallouts({
+      screen: host.screen,
       host: host.host,
       panel,
       editor,
@@ -244,7 +249,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
           path: lookAt({ target }, finder, host.host)?.path ?? "",
           from: { x: 0, y: 0, scale: 1 },
         }),
-      goTo: session.goTo,
+      goTo: (target) => session.pass({ type: "go-to", target }),
       moved: () =>
         queueMicrotask(() => {
           marks.placeAgain();
@@ -284,11 +289,12 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     drawMarks(hasNewCallouts);
     hasShown = true;
   }
+  const marksOfCallouts = () => (view && calloutSlice?.marksOf(view, frames)) ?? [];
   function drawMarks(hasNewCallouts = false): void {
     if (view && (isOutermost || frames !== undefined)) {
-      const pointed = placesOfCallouts(view, frames);
-      callouts?.show(calloutsOf(view, frames), hasNewCallouts);
-      marks.show([...marksIn(frames, view), ...pointed], frameOfEditor(frames, view));
+      const followed = marksOfCallouts().filter(({ target }) => isIn(target, frames));
+      callouts?.show(view, hasNewCallouts);
+      marks.show([...marksIn(frames, view), ...followed], frameOfEditor(frames, view));
     }
   }
   function movedHere(all: readonly MovedMark[]): void {
@@ -303,8 +309,8 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   function goTo(target: string): void {
     void marks.goTo(target);
     const targets = [...(view?.comments.values() ?? [])].flatMap(({ comment }) => comment.target);
-    const pointed = view ? calloutsOf(view, frames).map((one) => one.target[0]) : [];
-    const marked = [...targets, ...pointed].find(({ id }) => id === target);
+    const followed = marksOfCallouts().map((one) => one.target);
+    const marked = [...targets, ...followed].find(({ id }) => id === target);
     const frame = marked && frameTo(marked, frames);
     frame?.scrollIntoView({ block: "nearest", behavior: "instant" });
   }
@@ -322,7 +328,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   function passStyle(): void {
     const [frame, ...others] = frames ?? [];
     if (style && frame && others.length === 0) {
-      session.passStyle({ frame, style });
+      session.pass({ type: "style", shown: { frame, style } });
     }
   }
 

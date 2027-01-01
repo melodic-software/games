@@ -8,6 +8,7 @@ import { word } from "../../strings.ts";
 import { isHere } from "../../surface/describe.ts";
 import { warnOfLoss } from "../../warn-of-loss.ts";
 
+const styles = new URL("../../presence-line.css", import.meta.url).href;
 const minutesInHour = 60;
 const hoursInDay = 24;
 
@@ -35,7 +36,8 @@ function ageOf(minutes: number): string {
 const lastActive = (minutes: number): string =>
   minutes === 0 ? word("presence.activeNow") : word("presence.lastActive", { age: ageOf(minutes) });
 
-export const presence: PanelSlice<"used"> = ({ session, drafts }) => {
+export const presence: PanelSlice<"used"> = ({ screen, session, drafts }) => {
+  screen.wear(styles);
   const warn = warnOfLoss();
   const picture = make("span", { class: "presence-icon" });
   const head = make("span", {});

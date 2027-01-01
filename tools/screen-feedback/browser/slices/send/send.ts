@@ -14,7 +14,10 @@ import { urlHere } from "../../surface/describe.ts";
 
 type Item = Comment | Reply;
 
-export const send: PanelSlice = ({ drafts, explain, focusPanel }) => {
+const styles = new URL("./send.css", import.meta.url).href;
+
+export const send: PanelSlice = ({ screen, drafts, explain, focusPanel }) => {
+  screen.wear(styles);
   let waiting: readonly { readonly item: Item; readonly reason: ReturnType<typeof whyNotSent> }[] =
     [];
   let pages: View["numberedComments"] = [];

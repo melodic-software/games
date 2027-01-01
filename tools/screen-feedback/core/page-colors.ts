@@ -34,7 +34,7 @@ export type Scheme = "light" | "dark";
 const white = "#ffffff";
 const black = "#000000";
 const forText = 4.6;
-export const forShapes = 3.1;
+const forShapes = 3.1;
 const steps = 14;
 
 export const oklchOf = (color: string): Oklch => ({ h: 0, ...(oklch(color) as Oklch) });
@@ -47,7 +47,7 @@ export const isColored = (color: string, least = 0.04): boolean => (oklch(color)
 const worst = (color: string, grounds: readonly string[]): number =>
   Math.min(...grounds.map((ground) => contrast(color, ground)));
 
-export function readable(color: string, grounds: readonly string[], least = forText): string {
+function readable(color: string, grounds: readonly string[], least = forText): string {
   if (worst(color, grounds) >= least) {
     return color;
   }

@@ -11,6 +11,7 @@ import type {
   Where,
 } from "../core/contracts.ts";
 import type { Attachment } from "../core/files.ts";
+import type { FramesAround } from "../core/frames.ts";
 import type { Callout, Comment, Reply } from "../core/generated/feedback-log.ts";
 import type { State } from "../core/log.ts";
 import type { KnownComment } from "../core/query.ts";
@@ -19,6 +20,7 @@ import type { Box } from "../core/shapes.ts";
 import type { Stroke } from "../core/sides.ts";
 import type { DocumentSession, UnstoredFile } from "../core/wire.ts";
 import type { Files } from "./desk/files.ts";
+import type { Mark as MarkOnPage } from "./surface/draw-marks.ts";
 
 export interface ToolGroup {
   readonly title: string;
@@ -94,7 +96,7 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   readonly firstTool: Tool["name"];
   explain(error: unknown): string;
   readonly hasReplies: boolean;
-  readonly settingsOfNoUse: readonly SettingName[];
+  readonly settingsInUse: readonly SettingName[];
   readonly fileLimits: FileLimits | PictureLimits;
   readonly pictureGaps?: string;
 }
@@ -115,12 +117,15 @@ export interface PanelWindow extends Shown {
   readonly share?: number;
   readonly atHead?: readonly HTMLElement[];
   readonly head?: { readonly handle: HTMLElement; readonly keys: HTMLElement };
+  count?(): number;
   opened?(): void;
 }
 export type Contribution = PanelPart | PanelWindow;
-export type PanelSlice<Call extends keyof PanelCalls = keyof PanelCalls> = (
-  desk: Desk<Call>,
-) => Contribution | readonly Contribution[];
+export interface PanelSlice<Call extends keyof PanelCalls = keyof PanelCalls> {
+  (desk: Desk<Call>): Contribution | readonly Contribution[];
+  readonly settings?: readonly SettingName[];
+  readonly inside?: readonly PanelSlice[];
+}
 
 export interface Answering {
   readonly target: Mark["target"];
@@ -135,14 +140,14 @@ export interface CalloutsOnPage {
 }
 interface ShownCallouts extends CalloutsOnPage {
   readonly node: HTMLElement;
-  show(all: readonly Callout[], isNews: boolean): void;
+  show(view: View, isNews: boolean): void;
   heard(places: Places): void;
   moved(all: readonly MovedMark[]): void;
   numbered(numbers: readonly Box[]): void;
   changed(): void;
   stop(): void;
 }
-export interface AroundCallouts {
+export interface AroundCallouts extends Pick<Desk, "screen"> {
   readonly host: HTMLElement;
   readonly panel: HTMLElement;
   readonly editor: HTMLElement;
@@ -151,6 +156,7 @@ export interface AroundCallouts {
   readonly moved: () => void;
 }
 export interface CalloutSlice {
+  marksOf(view: View, frames: FramesAround | undefined): readonly MarkOnPage[];
   openCallouts(around: AroundCallouts): ShownCallouts;
 }
 export type Slice = PanelSlice | Tool | CalloutSlice;

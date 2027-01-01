@@ -10,7 +10,7 @@ export interface Part {
   readonly tools: Map<number, string>;
   around(): Part | undefined;
 }
-export interface FrameId {
+interface FrameId {
   readonly id: string;
   readonly parentId?: string;
 }

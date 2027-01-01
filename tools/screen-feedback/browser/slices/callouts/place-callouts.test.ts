@@ -3,6 +3,8 @@ import test from "node:test";
 
 import * as fc from "fast-check";
 
+import type { Box, Point } from "#core/shapes.ts";
+
 import {
   badgeSize,
   type CalloutPlace,
@@ -11,7 +13,6 @@ import {
   moveCallouts,
   placeCallouts,
 } from "./place-callouts.ts";
-import type { Box, Point } from "./shapes.ts";
 
 const window = { width: 1280, height: 800 };
 const card = { width: 220, height: 110 };

@@ -3,16 +3,15 @@ import { rmSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { json } from "node:stream/consumers";
 
+import { settingsInUse } from "../browser/settings-in-use.ts";
+import type { Slice } from "../browser/slice.ts";
+import { slicesWithAgent } from "../browser/slices.ts";
 import { minuteMilliseconds } from "../core/agent-now.ts";
 import type { NewAgentReply, Some } from "../core/annotation.ts";
-import { letterOf, type NewCallout } from "../core/callout.ts";
-import type { AgentSession } from "../core/contracts.ts";
-import { type OpenSettings, openSettings } from "../core/open-settings.ts";
+import { openSettings } from "../core/open-settings.ts";
 import { Refused } from "../core/refused.ts";
-import type { Selectors } from "../core/selectors.ts";
 import { openSession } from "../core/session.ts";
 import { withoutSecrets } from "../core/url.ts";
-import type { Described } from "../core/wire.ts";
 import { answerSettings } from "./answer-settings.ts";
 import { type Store, storeIn, workingCopyOf } from "./find-store.ts";
 import { folderStorage, StoreInUse } from "./folder-storage.ts";
@@ -22,14 +21,15 @@ import { hints, nextOf } from "./for-agent/hints.ts";
 import { NotUsable, readLog, writeLog } from "./log-file.ts";
 import { ordinaryTabs } from "./ordinary-tabs.ts";
 import { programHasChanged } from "./program.ts";
-import { selectorsIn, type WrittenCallout } from "./read-callouts.ts";
-import { exitCodes, type Request, type Response, refusal, type Said } from "./requests.ts";
+import type { Request, Said } from "./requests.ts";
+import { done, type Response, refusal } from "./responses.ts";
 import { type Build, buildAtEachSave } from "./scripts.ts";
 import { settingsFiles } from "./settings-files.ts";
+import type { SessionForCommand } from "./slice-command.ts";
+import { commandsWith } from "./slices.ts";
 import { windowOfPerson } from "./window.ts";
 
 const secondMilliseconds = 1000;
-const patienceMilliseconds = 2000;
 
 export type Started = "ready" | "taken";
 
@@ -39,7 +39,8 @@ export async function runProcess(
     started,
     idle = minuteMilliseconds,
     build = buildAtEachSave,
-  }: { started?: () => void; idle?: number; build?: Build } = {},
+    slices = slicesWithAgent,
+  }: { started?: () => void; idle?: number; build?: Build; slices?: readonly Slice[] } = {},
 ): Promise<void> {
   const ended = new AbortController();
   await using cleanUp = new AsyncDisposableStack();
@@ -71,7 +72,7 @@ export async function runProcess(
   await window.ready;
 
   const { pathOf } = storage;
-  const handle = handlerOf({ agent, settings, window, ordinary, ended, pathOf });
+  const handle = handlerOf({ agent, settings, window, ordinary, slices, ended, pathOf });
   const server = createServer((request, response) => void serve(handle, request, response));
   server.on("upgrade", ordinary.join);
   rmSync(socket, { force: true });
@@ -114,31 +115,19 @@ async function serve(
   outgoing.end(JSON.stringify(response));
 }
 
-interface Parts {
-  readonly agent: AgentSession;
-  readonly settings: OpenSettings;
-  readonly window: ReturnType<typeof windowOfPerson>;
-  readonly ordinary: Pick<ReturnType<typeof ordinaryTabs>, "url" | "isAt">;
+interface Parts extends Pick<SessionForCommand, "agent" | "settings" | "window" | "ordinary"> {
+  readonly slices: readonly Slice[];
   readonly ended: AbortController;
   readonly pathOf: (file: string) => string | undefined;
 }
-interface PageFor {
-  readonly url: string;
-  readonly isOpen: boolean;
-  readonly canLookIn: boolean;
-}
-const done = (answer: Response["answer"], ...next: readonly string[]): Response => ({
-  exitCode: exitCodes.done,
-  answer,
-  ...(next.length > 0 && { next }),
-});
 const whyEnded = {
   noPage: "No page was open any more.",
   closed: "The session was closed.",
   stopped: "The session was stopped from outside.",
 } as const;
 
-function handlerOf({ agent, settings, window, ordinary, ended, pathOf }: Parts): Handle {
+function handlerOf(parts: Parts): Handle {
+  const { agent, settings, window, ordinary, slices, ended, pathOf } = parts;
   const urlNow = (): string | undefined => window.url() ?? ordinary.url();
   const now = async () => {
     const read = await agent.read();
@@ -172,6 +161,8 @@ function handlerOf({ agent, settings, window, ordinary, ended, pathOf }: Parts):
     ...(window.isLate() && { limit: hints.pageWasFirst }),
     ...(programHasChanged() && { update: hints.toolHasChanged }),
   });
+
+  const session: SessionForCommand = { ...parts, urlNow, now, toolNow };
 
   async function listen(seconds: number | undefined, gone: AbortSignal): Promise<Response> {
     const limit = seconds === undefined ? [] : [AbortSignal.timeout(seconds * secondMilliseconds)];
@@ -233,87 +224,6 @@ function handlerOf({ agent, settings, window, ordinary, ended, pathOf }: Parts):
     );
   }
 
-  function pageFor(wanted = urlNow()): PageFor | undefined {
-    if (wanted === undefined) {
-      return undefined;
-    }
-    const canLookIn = wanted === window.url() || window.isAt(wanted);
-    const url = canLookIn ? (window.url() ?? wanted) : wanted;
-    return { url, canLookIn, isOpen: canLookIn || ordinary.isAt(wanted) };
-  }
-  async function framesOf(
-    written: readonly WrittenCallout[],
-    canLookIn: boolean,
-  ): Promise<{ frames: NewCallout["within"][] } | { unknownFrame: string }> {
-    const frames: NewCallout["within"][] = [];
-    for (const { frame } of written) {
-      const within = frame !== undefined && canLookIn ? await window.frameAt(frame) : undefined;
-      if (frame !== undefined && !within) {
-        return { unknownFrame: frame };
-      }
-      frames.push(within);
-    }
-    return { frames };
-  }
-  async function thingsOf(written: readonly WrittenCallout[]): Promise<Described> {
-    const found: (Selectors | null)[] = written.map(() => null);
-    const inFrames = Map.groupBy(written.entries(), ([, { frame }]) => frame);
-    await Promise.all(
-      [...inFrames].map(async ([frame, all]) => {
-        const selectors = all.map(([, one]) => selectorsIn(one));
-        const lookup = { frame, patience: patienceMilliseconds };
-        const described = await window.thingsAt(selectors, lookup);
-        all.forEach(([index], place) => {
-          found[index] = described[place] ?? null;
-        });
-      }),
-    );
-    return found;
-  }
-  async function calloutsOn(
-    written: readonly WrittenCallout[],
-    wanted?: string,
-  ): Promise<Response> {
-    const page = pageFor(wanted);
-    if (page === undefined) {
-      return refusal("No page is open. Open it first, or name it with --page.", ["comments"]);
-    }
-    const { url, canLookIn, isOpen } = page;
-    const framed = await framesOf(written, canLookIn);
-    if ("unknownFrame" in framed) {
-      return refusal(
-        `The page that is shown has no frame "${framed.unknownFrame}". A callout in a frame needs its page open in the window of this tool. Nothing was stored.`,
-        ["open", withoutSecrets(url)],
-      );
-    }
-    const found = canLookIn ? await thingsOf(written) : [];
-    const given = written.map((one, index): NewCallout => {
-      const { selector: _path, quote: _quote, frame: _frame, ...said } = one;
-      const within = framed.frames[index];
-      const selectors = canLookIn ? found[index] : selectorsIn(one);
-      return { ...said, ...(selectors && { selectors }), ...(within && { within }) };
-    });
-    await agent.showCallouts(withoutSecrets(url), given);
-    const told = written.map(({ selector, quote, recommendation }, index) => ({
-      callout: letterOf(index),
-      kind: recommendation ? "recommendation" : "note",
-      ...(selector !== undefined && { selector }),
-      ...(quote !== undefined && { quote }),
-    }));
-    const notFound = canLookIn ? told.filter((_, index) => found[index] === null) : [];
-    const { tell } = await now();
-    return done(
-      {
-        page: withoutSecrets(url),
-        callouts: told,
-        ...(notFound.length > 0 && { notFound, note: hints.notFound }),
-        ...(!canLookIn && { note: isOpen ? hints.cannotLook : hints.notLookedFor }),
-        ...toolNow(),
-      },
-      ...nextOf(tell),
-    );
-  }
-
   async function comments(key: string | undefined): Promise<Response> {
     const { unsentCount, isEditorOpen, tell } = await now();
     if (key === undefined) {
@@ -331,17 +241,6 @@ function handlerOf({ agent, settings, window, ordinary, ended, pathOf }: Parts):
     return comment
       ? done({ comment, note: hints.texts })
       : refusal(`No comment ${key} was sent.`, ["comments"]);
-  }
-
-  async function reload(): Promise<Response> {
-    if (urlNow() === undefined) {
-      return refusal("No page is open, so the next one that you open is the newest.");
-    }
-    agent.tellNewVersion();
-    const { isEditorOpen, tell } = await now();
-    const isAtOnce = settings.now().now.reload === "auto";
-    const note = isAtOnce ? hints.reloadsByItself : hints.reloadIsAsked;
-    return done({ note, isEditorOpen, ...toolNow() }, ...nextOf(tell));
   }
 
   async function exportTo(folder: string): Promise<Response> {
@@ -374,15 +273,11 @@ function handlerOf({ agent, settings, window, ordinary, ended, pathOf }: Parts):
         return progress(request.text);
       case "reply":
         return reply(request.replies);
-      case "callouts":
-        return calloutsOn(request.callouts, request.page);
       case "comments":
         return comments(request.comment);
       case "settings":
       case "set":
-        return answerSettings(settings, request);
-      case "reload":
-        return reload();
+        return answerSettings(settings, request, settingsInUse(slices));
       case "export":
         return exportTo(request.output);
       case "import":
@@ -394,6 +289,11 @@ function handlerOf({ agent, settings, window, ordinary, ended, pathOf }: Parts):
         ended.abort(whyEnded.closed);
         return done({ closed: true, unsentCount });
       }
+      default:
+        return (
+          commandsWith(slices).get(request.word)?.run(request, session) ??
+          refusal(`There is no "${request.word}".`)
+        );
     }
   }
 

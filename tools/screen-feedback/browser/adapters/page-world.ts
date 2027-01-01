@@ -1,5 +1,5 @@
 import type { Point } from "../../core/shapes.ts";
-import type { ObjectOnCanvas } from "../adapter.ts";
+import type { DrawnObjects } from "../adapter.ts";
 import type { AdapterHere } from "./hear-adapter.ts";
 
 export type AskedOfWorld =
@@ -17,7 +17,7 @@ export function pageWorld(name: string): AdapterHere {
     removeEventListener(answerOf(name), hear);
     return said;
   }
-  function askThing(asked: AskedOfWorld): ObjectOnCanvas | undefined {
+  function askThing(asked: AskedOfWorld): ReturnType<DrawnObjects["hitTest"]> {
     const said = ask(asked);
     return said === undefined ? undefined : JSON.parse(said);
   }

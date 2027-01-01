@@ -14,7 +14,7 @@ const steps: Readonly<Partial<Record<string, number>>> = {
   ArrowDown: step,
 };
 
-interface ZoneOffer {
+export interface ZoneOffer {
   readonly name: string;
   readonly title: string;
   readonly share: number;

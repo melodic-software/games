@@ -19,8 +19,8 @@ export interface Mark extends Marked {
   readonly hasNews: boolean;
   readonly isBeingWritten: boolean;
   readonly isHidden: boolean;
+  readonly isOnlyFollowed?: boolean;
 }
-export const calloutMark = "of-callout";
 interface Given {
   readonly host: HTMLElement;
   readonly finder: Finder;
@@ -94,9 +94,10 @@ export function markLayer({
     const carried = now && handles.nowOf(mark.target.id);
     const pinned = carried ? pinOf(rectAround(carried.points)) : now?.pin;
     const isDrawn =
-      (now?.state === "shown" && !mark.isHidden) ||
-      (now !== undefined && wanted === mark.target.id);
-    drawing.draw(isDrawn ? pathShown(now, carried) : "");
+      !mark.isOnlyFollowed &&
+      ((now?.state === "shown" && !mark.isHidden) ||
+        (now !== undefined && wanted === mark.target.id));
+    drawing.draw(now && isDrawn ? pathShown(now, carried) : "");
     drawing.node.classList.toggle("words", now?.isWords ?? false);
     pin?.toggleAttribute("hidden", !isDrawn);
     return pin && pinned && isDrawn
@@ -138,13 +139,13 @@ export function markLayer({
     numbers: ReadonlyMap<Drawn, Box>,
   ): void {
     const now = looks.flatMap(([one, look]) => {
-      const { target, isFollowed, status } = one.mark;
+      const { target, isFollowed, isOnlyFollowed } = one.mark;
       const number = numbers.get(one);
       return isFollowed && look?.path
         ? [
             {
               target: target.id,
-              ...whereIs(status === calloutMark ? seenOf(look) : look),
+              ...whereIs(isOnlyFollowed ? seenOf(look) : look),
               ...(number && { number }),
             },
           ]

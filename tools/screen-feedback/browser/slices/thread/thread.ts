@@ -18,6 +18,8 @@ import { word } from "../../strings.ts";
 import { isHere } from "../../surface/describe.ts";
 import { openFind } from "./find.ts";
 
+const styles = new URL("./thread.css", import.meta.url).href;
+
 interface Row {
   readonly id: string;
   readonly number: number;
@@ -39,13 +41,15 @@ interface Section {
   readonly rows: readonly Row[];
 }
 
-export const thread: PanelSlice<"filter" | "goTo" | "tellSeen"> = ({
+export const thread: PanelSlice<"filter" | "pass" | "tellSeen"> = ({
+  screen,
   openThread,
   listed,
   session,
   drafts,
   hasReplies,
 }) => {
+  screen.wear(styles);
   const list = make("ul", { class: "threads", "aria-label": word("thread.list") });
   const news = make("p", { class: "unseen", role: "status" });
   const none = make("p", { class: "none", hidden: true });
@@ -87,7 +91,7 @@ export const thread: PanelSlice<"filter" | "goTo" | "tellSeen"> = ({
   const drawRow = (row: Row): HTMLElement =>
     draw(hasReplies ? row : { ...row, status: statusWithoutAnswers(row.status) }, {
       open: () => openThread(row.id),
-      goTo: session.goTo,
+      goTo: (target) => session.pass({ type: "go-to", target }),
     });
   function show(view: View): void {
     last = view;
@@ -180,7 +184,7 @@ const draw = (row: Row, acts: Acts): HTMLElement => {
         { class: "thread-says" },
         make("span", { class: "words" }, make("strong", {}, name), ` ${text}`),
         reply
-          ? make("span", { class: "answer" }, make("span", { class: "excerpt" }, reply))
+          ? make("span", { class: "answer agent" }, make("span", { class: "excerpt" }, reply))
           : undefined,
         make(
           "span",

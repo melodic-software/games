@@ -11,9 +11,9 @@ export const corners = [
   "top-left",
 ] as const satisfies readonly Corner[];
 export const sides = ["left", "right", "bottom"] as const satisfies readonly Side[];
-export const isSide = (place: Place): place is Side => sides.some((side) => side === place);
+const isSide = (place: Place): place is Side => sides.some((side) => side === place);
 
-export const gap = 12;
+const gap = 12;
 const nearEdge = 28;
 const nearEndOfEdge = 130;
 const nearPlace = 56;
