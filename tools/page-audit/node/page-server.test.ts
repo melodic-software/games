@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { chmodSync, globSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:net";
 import { dirname, join } from "node:path";
-import { describe, test } from "node:test";
+import { describe, type TestContext, test } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
@@ -46,7 +46,14 @@ test("a server starts in the folder that it was given", withNetwork, async () =>
     cleanUp,
   );
   assert.equal(await server.waitUntilReady(), false);
-  assert.ok(server.describeProblem()?.endsWith(`It said: ${folder}`));
+  assert.ok((await server.describeProblem())?.endsWith(`It said: ${folder}`));
+});
+
+test("a server that cannot start for want of free files is told", withNetwork, () => {
+  const starter = fileURLToPath(import.meta.resolve("./fixtures/start-without-free-files.ts"));
+  const limited = `ulimit -n 80; exec "${process.execPath}" "${starter}"`;
+  const { stdout, stderr } = spawnSync("sh", ["-c", limited], { encoding: "utf8" });
+  assert.match(stdout, /before it began: spawn sh EMFILE/, stderr);
 });
 
 test("no other program gets the port of a server by chance", withNetwork, async () => {
@@ -80,8 +87,18 @@ async function describeAfter(
   if (await server.waitUntilReady()) {
     await act(server);
   }
-  return server.describeProblem();
+  return await server.describeProblem();
 }
+
+const describeOnceEnded = (test: TestContext, server: PageServer): Promise<string> =>
+  test.waitFor(
+    async () => {
+      const problem = await server.describeProblem();
+      assert.ok(problem);
+      return problem;
+    },
+    { interval: 20, timeout: 10_000 },
+  );
 
 const visit = (server: PageServer) => fetch(server.url).then((response) => response.text());
 
@@ -163,12 +180,39 @@ describe("servers that each wait for something else", { concurrency: 2 }, () => 
       assert.match(problem ?? "", /did not answer at \S+{port}\/ within 3 .*Still drawing/s);
     });
 
-    test("a server that ends halfway is told, with its own words", async (t) => {
+    test("a server that ends halfway is told, with its own words", async (test) => {
       const problem = await describeAfter(serveWith("ends halfway"), async (server) => {
         await visit(server);
-        await t.waitFor(() => assert.ok(server.describeProblem()), patiently);
+        await describeOnceEnded(test, server);
       });
       assert.match(problem ?? "", /ended with exit code 7 during the capture.*The map is gone/s);
+    });
+
+    const speakLate = "(sleep 0.3; printf ' and the lamp is out' >&2) &";
+
+    test("last words that arrive after the end are told, if it ended before it answered", async () => {
+      const problem = await describeAfter(`printf 'The map is gone' >&2; ${speakLate} exit 1`);
+      assert.match(problem ?? "", /before it answered.*: The map is gone and the lamp is out$/s);
+    });
+
+    test("last words that arrive after the end are told, if it ended during the capture", async (test) => {
+      const serve = `${serveWith("ends halfway")}; code=$?; ${speakLate} exit $code`;
+      await describeAfter(serve, async (server) => {
+        await visit(server);
+        const problem = await describeOnceEnded(test, server);
+        assert.match(problem, /during the capture.*: The map is gone and the lamp is out$/s);
+      });
+    });
+
+    test("a process that left the group and keeps the output open does not hold up what is told", async (test) => {
+      const keepOutputOpen = "setsid sh -c 'echo $$; exec sleep 60' &";
+      const start = performance.now();
+      const problem = await describeAfter(`${keepOutputOpen} exit 1`);
+      const duration = performance.now() - start;
+      const left = Number(/It said: (\d+)$/.exec(problem ?? "")?.[1]);
+      assert.ok(left > 0, problem);
+      test.after(() => process.kill(left));
+      assert.ok(duration < 10_000, `told after ${duration} ms`);
     });
 
     test("a server whose shell reports a signal is told with the name of the signal", async () => {

@@ -368,7 +368,6 @@ export function createGitHubWaitPort(
         isDone: (pr) => settlePr(pr) !== undefined,
       });
       const outcome = pullRequest && settlePr(pullRequest);
-      // Why: waits for the same pull request share one subscription, so it goes only when nobody needs it.
       if (FINAL_OUTCOMES.has(outcome)) {
         await releaseSubscriptions(runner, {
           resourceUrl: buildGitHubResourceUrl(repository, "pr", prNumber),

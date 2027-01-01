@@ -29,6 +29,14 @@ test("In a narrow window the card lay over the bar at the bottom, so a press on 
   assert.equal(top, key.bottom + 8);
 });
 
+test("a free place beside a thing comes before a nearer one below it", () => {
+  const card = { width: 100, height: 50 };
+  const wide = { left: 300, right: 700, top: 275, bottom: 325 };
+  const { left, hidden } = besidePlace(card, { things: [wide], room: window, gap: 16 });
+  assert.equal(hidden, 0);
+  assert.ok(isApart([left, left + card.width], [wide.left, wide.right]));
+});
+
 test("a card says so when it cannot help hiding a thing", () => {
   const filled = { left: 0, right: 1000, top: 0, bottom: 600 };
   const card = { width: 400, height: 600 };

@@ -27,6 +27,7 @@ test("the page script handles pointer lock, exit and Escape without native calls
     queueMicrotask,
     addEventListener: keys.addEventListener.bind(keys),
   });
+  assert.equal(document.pointerLockElement, null);
   await element.requestPointerLock();
   assert.equal(document.pointerLockElement, element);
   document.exitPointerLock();
