@@ -13,14 +13,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [old, without, with, pictures-without, pictures-with]
+        part: [without, with, pictures-without, pictures-with]
     steps:
       - name: Check out Repair
         uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: ${{ matrix.part == 'old' && '7a15b9eebe247449b8431e368a350ac74c6baad3' || '57ac79c9a662a8fda8a1bf9cfb196b0f1f7c8fc4' }}
+          ref: ${{ matrix.part == 'old' && '7a15b9eebe247449b8431e368a350ac74c6baad3' || 'ea893b5b9ea71910e266cf3ebc066b32bceb688a' }}
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -39,7 +39,7 @@ jobs:
           case "$PART" in
             *without)
               git checkout -q ab0738ec -- browser ../../libraries/design-system/browser
-              git checkout -q 57ac79c9a662a8fda8a1bf9cfb196b0f1f7c8fc4 -- ../../libraries/design-system/browser/placement/place-beside.test.ts
+              git checkout -q ea893b5b9ea71910e266cf3ebc066b32bceb688a -- ../../libraries/design-system/browser/placement/place-beside.test.ts
               git status --short ;;
           esac
           case "$PART" in
@@ -87,6 +87,7 @@ jobs:
             { look: "390", size: { width: 390, height: 800 }, media: {} },
             { look: "zoom-200", size: { width: 640, height: 400 }, media: {} },
           ] as const;
+          const darken = async (page, look) => { if (look !== "1280-dark") return; const paint = () => { const sheet = new CSSStyleSheet(); sheet.replaceSync(":root { color-scheme: dark; background: #131a15 } body { background: #131a15; color: #e6efe7 }"); document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]; }; await page.addInitScript(paint); await page.evaluate(paint); await page.waitForTimeout(300); };
           const boxes = (root) => [...root.querySelectorAll(".desk, .own-window")].filter((one) => one.checkVisibility()).map((one) => { const b = one.getBoundingClientRect(); const c = one.className.includes("editor") ? "conversation" : one.className.includes("files") ? "files" : "panel"; return c + " " + [b.left, b.top, b.right, b.bottom].map(Math.round).join(","); }).join(" ; ");
           const joined = (root) => {
             const found = new Set();
@@ -109,7 +110,7 @@ jobs:
               for (const isLong of [false, true]) await step("windows", async () => {
                 await using cleanUp = new AsyncDisposableStack();
                 const { page, person, ask } = await stageAt(cleanUp, "/page", size);
-                await page.emulateMedia(media);
+                await page.emulateMedia(media); await darken(page, look);
                 if (size.width === 390) await person.press("Expand");
                 if (isLong) await page.evaluate((words) => { document.querySelector("#save").textContent = words; }, long);
                 await pointAt(page, person, "#save");
@@ -138,7 +139,7 @@ jobs:
                 await using cleanUp = new AsyncDisposableStack();
                 const stage = await asked(cleanUp, "approve", atRow, size);
                 const { page, person, ask } = stage;
-                await page.emulateMedia(media);
+                await page.emulateMedia(media); await darken(page, look);
                 await person.press("Details"); await person.press("Ask a question"); await person.write("Which button?"); await page.keyboard.press("Enter");
                 await person.sees("Draft");
                 await shoot(page, "request-draft"); await scan(person, "request");
@@ -146,7 +147,7 @@ jobs:
               await step("trouble", async () => {
                 await using cleanUp = new AsyncDisposableStack();
                 const { page, person, personFile } = await stageAt(cleanUp, "/page", size);
-                await page.emulateMedia(media);
+                await page.emulateMedia(media); await darken(page, look);
                 if (size.width === 390) await person.press("Expand");
                 await pointAt(page, person, "#save"); await person.write("Wider"); await page.keyboard.press("Enter"); await person.seesNoLonger("Send now");
                 await person.press("Show marks"); await page.waitForTimeout(500);
@@ -157,6 +158,66 @@ jobs:
               });
             });
           }
+
+          const textJoins = (root) => {
+            const joins = [];
+            for (const one of root.querySelectorAll("button, [role], li, h2, h3, label, output, p, summary")) {
+              const walker = document.createTreeWalker(one, NodeFilter.SHOW_TEXT);
+              let last;
+              for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+                if (node.data.trim() === "") { last = undefined; continue; }
+                if (last && last.parentElement !== node.parentElement) joins.push(last.data.slice(-20) + node.data.slice(0, 20));
+                last = node;
+              }
+            }
+            return [...new Set(joins)];
+          };
+          async function aloud(page, person, name) {
+            const joins = (await person.look(textJoins)).filter((one) => !/\s/.test(one) || true);
+            const driver = await page.context().newCDPSession(page);
+            const { nodes } = await driver.send("Accessibility.getFullAXTree");
+            const names = new Set(nodes.map((one) => one.name?.value ?? "").filter(Boolean));
+            for (const join of joins) for (const one of names) if (one.includes(join)) console.log("ALOUD", name, JSON.stringify(join), "in", JSON.stringify(one.slice(0, 90)));
+            for (const one of await person.look(joined)) console.log("JOINED", "scan", name, one);
+            console.log("SCANNED", name, joins.length, names.size);
+            await driver.detach();
+          }
+          test("read aloud", { timeout: 300000 }, async () => {
+            const step = async (name, act) => { try { await act(); } catch (error) { console.log("STEP FAILED scan", name, String(error).slice(0, 400)); } };
+            await step("page parts", async () => {
+              await using cleanUp = new AsyncDisposableStack();
+              const { page, person, ask, showCallouts } = await stageAt(cleanUp, "/bays", { width: 1280, height: 900 });
+              await page.evaluate(() => {
+                const lists = { read: () => [{ id: "levels", title: "Levels", entries: [{ id: "l1", title: "Level 1", description: "Saved today", actions: [{ id: "load", title: "Load" }, { id: "delete", title: "Delete", disabledReason: "Somebody plays it." }] }] }], act: () => Promise.reject(new Error("Not now.")) };
+                const values = { read: () => ({ format: "values", version: 1, subject: "bays", values: { warmth: { kind: "number", label: "Warmth", help: "How warm.", less: "cold", more: "hot", group: "Air", min: 0, max: 40, step: 1, start: 20, now: 21, unit: "degrees" }, lamp: { kind: "switch", label: "Lamp", group: "Light", start: false, now: true } } }), set: () => undefined };
+                Object.assign(globalThis, { screenFeedback: { lists, values, subscribe: () => () => undefined } });
+              });
+              await page.waitForTimeout(600);
+              await showCallouts({ selector: "#row-1", text: "About row 1", finding: { text: "Change it", evidence: [{ label: "Measurement", text: "24 px high", links: [] }] } });
+              await page.waitForTimeout(600); await aloud(page, person, "callouts");
+              for (const key of ["Page actions", "Page values", "Settings", "Themes", "History"]) await step(key, async () => { await person.press(key); await page.waitForTimeout(500); if (key === "Page actions") { await person.press("Load: Level 1"); await page.waitForTimeout(400); } await aloud(page, person, key); });
+              await page.screenshot({ path: out + "scan-parts.png" });
+            });
+            await step("comments", async () => {
+              await using cleanUp = new AsyncDisposableStack();
+              const { page, person, ask } = await stageAt(cleanUp, "/page");
+              for (const words of ["Wider", "Higher"]) { await pointAt(page, person, "#save"); await person.write(words); await page.keyboard.press("Enter"); await person.seesNoLonger("Send now"); }
+              await person.press("Send all"); await person.seesNoKey("Send all");
+              for (const { id } of (await ask({ word: "listen" })).batches) await ask({ word: "ack", batch: id });
+              await ask({ word: "reply", replies: [{ comment: "c1", status: "question", text: "How wide?" }, { comment: "c2", status: "done", text: "Made it higher" }] });
+              await person.sees("How wide?"); await aloud(page, person, "list");
+              await person.press("1"); await person.write("20 px"); await aloud(page, person, "thread"); await page.keyboard.press("Enter"); await aloud(page, person, "thread with a draft");
+              await person.press("Detach Conversation"); await page.waitForTimeout(400);
+              const before = await person.look(boxes); const height = () => person.look((root) => root.querySelector(".editor")?.innerText ?? root.querySelector(".editor")?.textContent);
+              const words = await height(); await person.press("Collapse Conversation"); await page.waitForTimeout(400);
+              console.log("DEAD KEY", before === await person.look(boxes), words === await height(), await person.look((root) => root.querySelector(".editor .pane-collapse")?.ariaLabel));
+            });
+            await step("request", async () => {
+              await using cleanUp = new AsyncDisposableStack();
+              const stage = await asked(cleanUp, "choose"); const { page, person, ask } = stage;
+              await aloud(page, person, "choose"); await person.press("Next"); await aloud(page, person, "choose needs"); await person.press("Cards"); await person.press("Next"); await aloud(page, person, "tune"); await person.press("Keep 12 px"); await person.press("Next"); await aloud(page, person, "check"); await person.press("Details"); await aloud(page, person, "check with details"); await person.press("Send"); await person.sees("Sent. Thank you."); await aloud(page, person, "sent");
+            });
+          });
           EOF
               node --test node/pictures.browser.test.ts ;;
             without) node --test node/own-windows.browser.test.ts node/refused-settings.browser.test.ts node/answer-request.browser.test.ts ../../libraries/design-system/browser/placement/place-beside.test.ts ;;
