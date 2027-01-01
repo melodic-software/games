@@ -68,6 +68,28 @@ test("coming closer to one picture comes closer to all, at the same spot", inBro
   assert.deepEqual(await sizes(page), before);
 });
 
+for (const colorScheme of ["light", "dark"] as const) {
+  test(
+    `the letter of the chosen picture is the inverse of the others, ${colorScheme}`,
+    inBrowser,
+    async (t) => {
+      const page = await openTable(t);
+      await page.emulateMedia({ colorScheme });
+      const colorsOf = (place: string): Promise<string[]> =>
+        page
+          .locator(place)
+          .first()
+          .evaluate((one) => {
+            const { color, backgroundColor } = getComputedStyle(one);
+            return [color, backgroundColor];
+          });
+      const chosen = await colorsOf(".pane.chosen figcaption b");
+      const other = await colorsOf(".pane:not(.chosen) figcaption");
+      assert.deepEqual(chosen, other.toReversed());
+    },
+  );
+}
+
 test("every way to look changes what is seen, and the picture comes back", inBrowser, async (t) => {
   const page = await openTable(t);
   const seen = async (): Promise<string> =>

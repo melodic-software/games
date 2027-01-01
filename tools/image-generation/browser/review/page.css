@@ -252,8 +252,8 @@
   flex: none;
   width: calc(2.5 * var(--u));
   border-radius: var(--round);
-  background: var(--cap-lit);
-  color: var(--on-cap);
+  background: var(--on-glass);
+  color: var(--glass);
   font-size: calc(1.5 * var(--u));
   font-weight: 780;
   line-height: calc(2.5 * var(--u));

@@ -42,7 +42,7 @@ async function openSettings(page: Page, person: Person): Promise<void> {
   }, cards);
   await comment(page, person, "#north");
   await person.press("Send all");
-  await person.seesNoLonger("Draft");
+  await person.seesAllSent();
   await person.press("Settings");
 }
 

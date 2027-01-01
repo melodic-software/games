@@ -3,7 +3,7 @@ import { globSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 
-import { oklch, wcagContrast } from "culori";
+import { rgb, wcagContrast } from "culori";
 
 import { lookText } from "../../node/css-bundle.ts";
 import dark from "./colors.json" with { type: "json" };
@@ -64,21 +64,24 @@ test("The edge of a control was too pale to see.", () => {
   assert.deepEqual(tooPale(shapes, visible), []);
 });
 
-test("panels, controls and words are gray, so they fit to every page", () => {
-  const mostOfGray = 0.02;
-  const grays =
-    /^(?:on-)?(?:paint|glass|table|cap|sheet|go|slot|groove)(?!.*(?:alarm|hover|shine))/;
+test("only a sign or a mark has a color, so everything else fits to every page", () => {
+  const mostBetweenChannels = 4.5 / 255;
+  const spreadOf = (color: string): number => {
+    const { r = 0, g = 0, b = 0 } = rgb(color) ?? {};
+    return Math.max(r, g, b) - Math.min(r, g, b);
+  };
+  const signs = /alarm|best|usable|changed|other|on-mark|lamp-on|^ink(?!-pale)|needle/;
   const colored = Object.entries(sets).flatMap(([scheme, set]) =>
     Object.entries(set)
-      .filter(([name, color]) => grays.test(name) && (oklch(color)?.c ?? 0) > mostOfGray)
+      .filter(([name, color]) => !signs.test(name) && spreadOf(color) > mostBetweenChannels)
       .map(([name, color]) => `${scheme}: ${name} ${color}`),
   );
   assert.deepEqual(colored, []);
 });
 
-const part = dirname(import.meta.dirname);
-const files = globSync("**/*.{css,ts}", { cwd: part, exclude: ["examples/**", "**/*.test.ts"] });
-const read = (path: string): string => readFileSync(join(part, path), "utf8");
+const module = dirname(import.meta.dirname);
+const files = globSync("**/*.{css,ts}", { cwd: module, exclude: ["examples/**", "**/*.test.ts"] });
+const read = (path: string): string => readFileSync(join(module, path), "utf8");
 
 test("A color was written outside the look, and a new look missed it.", () => {
   const color = /#[0-9a-f]{3,8}\b|\brgba?\(|\bhsla?\(|: (?:white|black)\b/i;

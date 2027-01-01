@@ -1,7 +1,6 @@
 param([string]$File, [string]$Title, [string]$Program, [switch]$Visible)
 
 $profilePrefix = 'Agents'
-$edgeMarks = 'HKCU:\Software\Microsoft\Edge\PrefsEnclave'
 
 function Get-ProfileName {
     param([string]$RunFolder)
@@ -22,35 +21,11 @@ function Get-BrowserWord {
     'about:blank'
 }
 
-function Get-EdgeMark {
-    if (Test-Path -LiteralPath $edgeMarks) {
-        (Get-Item -LiteralPath $edgeMarks).GetValueNames()
-    }
-}
-
-function Save-EdgeMark {
-    Invoke-RunState "$script:shellStatePath.edge" {
-        param($state)
-        if ($state.Runs.Count -eq 0) { $state.Marks = @(Get-EdgeMark) }
-    }
-}
-
-function Restore-EdgeMark {
-    Invoke-RunState "$script:shellStatePath.edge" -Leaving -Change {
-        param($state)
-        if ($state.Runs.Count -eq 0) {
-            Get-EdgeMark | Where-Object { $_ -notin $state.Marks } |
-                ForEach-Object { Remove-ItemProperty -LiteralPath $edgeMarks -Name $_ }
-        }
-    }
-}
-
 if ($MyInvocation.InvocationName -eq '.') { return }
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 if (-not $File -or -not $Title) { throw 'File and Title are required.' }
 $profileName = Get-ProfileName $PSScriptRoot
-$isEdge = $File -eq 'msedge.exe'
 
 . (Join-Path $PSScriptRoot 'find-program.ps1')
 if (-not $Program) { $Program = Find-Program $File $Title }
@@ -59,7 +34,6 @@ if (-not $Program) { $Program = Find-Program $File $Title }
 . (Join-Path $PSScriptRoot 'end-of-run.ps1')
 Save-ShellFile
 try {
-    if ($isEdge) { Save-EdgeMark }
     $env:TEMP = $env:TMP = (New-Item -ItemType Directory -Force (Join-Path $PSScriptRoot 'temporary')).FullName
 
     $words = Get-BrowserWord $PSScriptRoot -Visible:$Visible
@@ -67,11 +41,8 @@ try {
     Wait-End $browser
 } finally {
     try {
-        if ($isEdge) { Restore-EdgeMark }
-        foreach ($maker in 'Google\Chrome', 'Microsoft\Edge') {
-            $macKey = "HKCU:\Software\$maker\PreferenceMACs\$profileName"
-            Remove-Item -LiteralPath $macKey -Recurse -ErrorAction SilentlyContinue
-        }
+        $macKey = "HKCU:\Software\Google\Chrome\PreferenceMACs\$profileName"
+        Remove-Item -LiteralPath $macKey -Recurse -ErrorAction SilentlyContinue
     } finally {
         Restore-ShellFile
     }

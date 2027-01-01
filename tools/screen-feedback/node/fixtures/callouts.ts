@@ -2,8 +2,8 @@ import { whyNoChromium } from "@melodic-software/browser-launcher/newest-chromiu
 import type { Page } from "playwright-core";
 
 import type { NewEvidence } from "../../core/callout.ts";
+import type { WrittenCallout } from "../../core/read-callouts.ts";
 import type { Box } from "../../core/shapes.ts";
-import type { WrittenCallout } from "../slices/callouts/read-callouts.ts";
 import type { Loop } from "./loop.ts";
 import { type Person, personAt } from "./person.ts";
 import { openLoopFor } from "./stage.ts";

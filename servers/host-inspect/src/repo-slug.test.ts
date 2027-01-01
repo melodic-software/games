@@ -28,21 +28,31 @@ function syntheticUserinfoUrl(scheme: string, hostAndPath: string): string {
   return [scheme, "://", [SAMPLE_USER, SAMPLE_MARKER].join(":"), "@", hostAndPath].join("");
 }
 
-async function runPosixAwk(script: string, input: string): Promise<string> {
+const PWSH_START_TIMEOUT_MS = 60_000;
+
+async function runPosixAwk(script: string, inputs: readonly string[]): Promise<string[]> {
   const { stdout } = await execFileAsync(
     "sh",
-    ["-c", 'printf "%s" "$INPUT" | LC_ALL=C awk -F "\t" "$AWK_SCRIPT"'],
-    { env: { ...process.env, INPUT: input, AWK_SCRIPT: script }, timeout: 5000 },
+    [
+      "-c",
+      'for input do printf "%s" "$input" | LC_ALL=C awk -F "\t" "$AWK_SCRIPT" || exit; printf "\\0"; done',
+      "_",
+      ...inputs,
+    ],
+    { env: { ...process.env, AWK_SCRIPT: script }, timeout: 5000 },
   );
-  return stdout;
+  return stdout.split("\0").slice(0, -1);
 }
 
-async function runPwshIfAvailable(command: string): Promise<string | undefined> {
+async function runPwshIfAvailable(
+  command: string,
+  env: Readonly<Record<string, string>> = {},
+): Promise<string | undefined> {
   try {
     const { stdout } = await execFileAsync(
       "pwsh",
       ["-NoProfile", "-NonInteractive", "-Command", command],
-      { timeout: 10000 },
+      { env: { ...process.env, ...env }, timeout: PWSH_START_TIMEOUT_MS },
     );
     return stdout.trim();
   } catch (error) {
@@ -160,22 +170,36 @@ describe("repo-slug parsing and sanitization", () => {
       ['"https://example.test/acme/widget  "  ', "acme/widget"],
     ];
 
-    const cfgAwk = buildPosixOriginUrlAwk("list");
-    const iniAwk = buildPosixOriginUrlAwk("ini");
-    for (const [rawUrl, expected] of vectors) {
+    const mirrorUrl = "https://example.test/acme/mirror.git";
+    const cfgExamples = [
+      ...vectors.map(([rawUrl]) => [
+        `local\tremote.origin.url=${rawUrl}`,
+        `local\tremote.origin.url=${mirrorUrl}`,
+      ]),
+      [
+        "local\tremote.origin.url=https://example.test/acme/local-primary.git",
+        "worktree\tremote.origin.url=https://example.test/acme/wt-primary.git",
+        "worktree\tremote.origin.url=https://example.test/acme/wt-mirror.git",
+      ],
+    ];
+    const cfgWires = await runPosixAwk(
+      buildPosixOriginUrlAwk("list"),
+      cfgExamples.map((lines) => `${lines.join("\n")}\n`),
+    );
+    const iniWires = await runPosixAwk(
+      buildPosixOriginUrlAwk("ini"),
+      vectors.map(([rawUrl]) => `[remote "origin"]\n\turl = ${rawUrl}\n\turl = ${mirrorUrl}\n`),
+    );
+    assert.equal(cfgWires.length, cfgExamples.length);
+    assert.equal(iniWires.length, vectors.length);
+    for (const [index, [rawUrl, expected]] of vectors.entries()) {
       assert.equal(
         deriveRepoSlugFromRemoteUrl(rawUrl) ?? "",
         expected,
         `TS mismatch for ${rawUrl}`,
       );
-      const cfgWire = await runPosixAwk(
-        cfgAwk,
-        `local\tremote.origin.url=${rawUrl}\nlocal\tremote.origin.url=https://example.test/acme/mirror.git\n`,
-      );
-      const iniWire = await runPosixAwk(
-        iniAwk,
-        `[remote "origin"]\n\turl = ${rawUrl}\n\turl = https://example.test/acme/mirror.git\n`,
-      );
+      const cfgWire = cfgWires[index] ?? "";
+      const iniWire = iniWires[index] ?? "";
       assert.equal(cfgWire.includes(SAMPLE_MARKER), false, `POSIX cfg leaked marker for ${rawUrl}`);
       assert.equal(iniWire.includes(SAMPLE_MARKER), false, `POSIX ini leaked marker for ${rawUrl}`);
       assert.equal(cfgWire.includes("\\"), false, `POSIX cfg leaked backslash for ${rawUrl}`);
@@ -183,36 +207,24 @@ describe("repo-slug parsing and sanitization", () => {
       assert.equal(parseRepoSlugOrUrl(cfgWire) ?? "", expected, `POSIX cfg mismatch for ${rawUrl}`);
       assert.equal(parseRepoSlugOrUrl(iniWire) ?? "", expected, `POSIX ini mismatch for ${rawUrl}`);
     }
+    assert.equal(parseRepoSlugOrUrl(cfgWires.at(-1)), "acme/wt-primary");
 
-    const wtOverrideWire = await runPosixAwk(
-      cfgAwk,
-      [
-        "local\tremote.origin.url=https://example.test/acme/local-primary.git",
-        "worktree\tremote.origin.url=https://example.test/acme/wt-primary.git",
-        "worktree\tremote.origin.url=https://example.test/acme/wt-mirror.git",
-        "",
-      ].join("\n"),
-    );
-    assert.equal(parseRepoSlugOrUrl(wtOverrideWire), "acme/wt-primary");
-
-    const psCases = vectors.map(([u]) => `'${u.replaceAll("'", "''")}'`).join(",");
     const psOut = await runPwshIfAvailable(
-      `${buildWindowsOriginUrlPsHelper("list")}\n@(${psCases}) | ForEach-Object { $line1 = "local\`tremote.origin.url=" + $_; Get-OriginUrlFromCfgLines @($line1, "local\`tremote.origin.url=https://example.test/acme/mirror.git") } | ConvertTo-Json -Compress`,
+      `${buildWindowsOriginUrlPsHelper("list")}\n$env:CFG_EXAMPLES | ConvertFrom-Json | ForEach-Object { ConvertTo-Json -Compress -InputObject (Get-OriginUrlFromCfgLines $_) }`,
+      { CFG_EXAMPLES: JSON.stringify(cfgExamples) },
     );
     if (psOut !== undefined) {
-      assert.equal(psOut.includes(SAMPLE_MARKER), false);
-      const wireUrls = JSON.parse(psOut) as string[];
-      for (const wire of wireUrls) {
-        assert.equal(wire.includes("\\"), false, `PS leaked backslash: ${wire}`);
+      const psWires = psOut.split(/\r?\n/).map((line): unknown => JSON.parse(line));
+      for (const [index, [rawUrl, expected]] of vectors.entries()) {
+        const wire = psWires[index];
+        assert.ok(typeof wire === "string", `PS returned no single URL for ${rawUrl}`);
+        assert.equal(wire.includes(SAMPLE_MARKER), false, `PS leaked marker for ${rawUrl}`);
+        assert.equal(wire.includes("\\"), false, `PS leaked backslash for ${rawUrl}`);
+        assert.equal(parseRepoSlugOrUrl(wire) ?? "", expected, `PS mismatch for ${rawUrl}`);
       }
-      assert.deepEqual(
-        wireUrls.map((u) => parseRepoSlugOrUrl(u) ?? ""),
-        vectors.map(([, expected]) => expected),
-      );
-      const psWtWire = await runPwshIfAvailable(
-        `${buildWindowsOriginUrlPsHelper("list")}\nGet-OriginUrlFromCfgLines @("local\`tremote.origin.url=https://example.test/acme/local-primary.git", "worktree\`tremote.origin.url=https://example.test/acme/wt-primary.git", "worktree\`tremote.origin.url=https://example.test/acme/wt-mirror.git")`,
-      );
-      assert.equal(parseRepoSlugOrUrl(psWtWire), "acme/wt-primary");
+      assert.equal(psOut.includes(SAMPLE_MARKER), false);
+      assert.equal(psWires.length, cfgExamples.length);
+      assert.equal(parseRepoSlugOrUrl(String(psWires.at(-1))), "acme/wt-primary");
     }
   });
 
@@ -222,17 +234,19 @@ describe("repo-slug parsing and sanitization", () => {
       deriveRepoSlugFromRemoteUrl(`https://example.test/acme${"/".repeat(100_000)}widget`),
       undefined,
     );
-    for (const run of ["/", " "]) {
-      const url = `https://example.test/acme${run.repeat(40_000)}widget`;
-      const listed = `local\tremote.origin.url=${url}\n`;
-      const written = `[remote "origin"]\n\turl = ${url}\n`;
-      assert.equal(
-        parseRepoSlugOrUrl(await runPosixAwk(buildPosixOriginUrlAwk("list"), listed)),
-        undefined,
-      );
-      assert.equal(
-        parseRepoSlugOrUrl(await runPosixAwk(buildPosixOriginUrlAwk("ini"), written)),
-        undefined,
+    const urls = ["/", " "].map((run) => `https://example.test/acme${run.repeat(40_000)}widget`);
+    const listed = await runPosixAwk(
+      buildPosixOriginUrlAwk("list"),
+      urls.map((url) => `local\tremote.origin.url=${url}\n`),
+    );
+    const written = await runPosixAwk(
+      buildPosixOriginUrlAwk("ini"),
+      urls.map((url) => `[remote "origin"]\n\turl = ${url}\n`),
+    );
+    for (const wires of [listed, written]) {
+      assert.deepEqual(
+        wires.map((wire) => parseRepoSlugOrUrl(wire)),
+        [undefined, undefined],
       );
     }
     assert.ok(performance.now() - startedAt < 1_000);

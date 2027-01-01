@@ -22,7 +22,8 @@ export interface Asked {
 
 /**
  * Gives a Response, a file from fileAt(), or anything else, which is sent as JSON. Undefined says that
- * nothing is there. At an address for sockets it gives an open connection to the program that answers
+ * nothing is there. What comes back runs no scripts: a page that runs some gives a Response with a
+ * "content-security-policy" of its own. At an address for sockets it gives an open connection to the program that answers
  * them, such as connect("/run/tool.sock").
  */
 export type Answer = (asked: Asked) => unknown;

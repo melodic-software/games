@@ -1,5 +1,5 @@
 {
-  "$schema": "../repository-checks/schemas/module.schema.json",
+  "$schema": "../repository-linter/schemas/module.schema.json",
   "summary": "Find a command by what you want to do, and run it",
   "useWhen": [
     "You are about to write a script",

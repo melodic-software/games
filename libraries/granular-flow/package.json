@@ -1,0 +1,14 @@
+{
+  "name": "@melodic-software/granular-flow",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "exports": "./core/index.ts",
+  "scripts": {
+    "test": "node --test --test-concurrency=4"
+  },
+  "dependencies": {
+    "@melodic-software/height-field": "*"
+  }
+}
