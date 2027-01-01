@@ -52,7 +52,7 @@ test("a picture shows the marks that the person sees, and no handle", inBrowser,
   await person.press("Add");
   await person.seesNoLonger("Send now");
   await person.press("1");
-  await person.press("Hide mark");
+  await person.press("Hide this mark");
   await page.keyboard.press("Escape");
   await useTool(page, person, "Ellipse");
   await byMouse(page, drag(ellipse), nowhere);
