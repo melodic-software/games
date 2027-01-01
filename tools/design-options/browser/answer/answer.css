@@ -201,3 +201,10 @@
     grid-template-columns: repeat(3, 1fr);
   }
 }
+@media (forced-colors: active) {
+  .cap.verdict[aria-pressed="true"],
+  .cap.verdict[aria-pressed="true"]:not([disabled]):hover {
+    background: Highlight;
+    color: HighlightText;
+  }
+}
