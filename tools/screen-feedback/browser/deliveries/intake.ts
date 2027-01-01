@@ -18,10 +18,10 @@ export type Intake = Service &
   ({ readonly kind: "new-issue" } | { readonly kind: "issue"; readonly issueNumber: number });
 
 const refusedHere: readonly number[] = [400, 413, 422];
-const unauthorizedHere: readonly number[] = [401, 403];
+const unauthorizedHere: readonly number[] = [403];
 const latestTimeOfADate = 8.64e15;
 // https://fetch.spec.whatwg.org/#http-network-or-cache-fetch
-const mostBytesToOutlive = 60_000;
+const mostBytesToOutlive = 70_000;
 
 const sizeOf = (body: string): number => new TextEncoder().encode(body).length;
 
@@ -56,7 +56,7 @@ export function intake(given: Intake, { attach, parted }: Pictures): Delivery {
         body,
         keepalive,
         redirect: "manual",
-        signal,
+        ...(signal.aborted && { signal }),
       });
       return await arrivalOf(response);
     } catch {
@@ -77,7 +77,7 @@ export function intake(given: Intake, { attach, parted }: Pictures): Delivery {
   async function sendWhole(batch: WaitingBatch, signal: AbortSignal): Promise<Arrival> {
     const [item] = batch.items;
     const { attachments, leftOut: tooMany } = await attach(item);
-    const leftOut = tooMany + lostPicturesIn(item);
+    const leftOut = tooMany;
     if (attachments.length > 0) {
       const arrival = await post({ ...textIn(batch, missing(leftOut)), attachments }, signal);
       if (arrival.status !== "refused") {

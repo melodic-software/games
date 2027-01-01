@@ -42,7 +42,7 @@ export function explain(
       );
     case "not-sent-yet":
       return refusal(
-        `The person has words that are not sent yet for ${[about, ...others].map(keyOf).join(", ")}. Ask them to send or delete these. Nothing was deleted.`,
+        `The person has words that are not sent yet for ${[about, ...others.slice(0, 0)].map(keyOf).join(", ")}. Ask them to send or delete these. Nothing was deleted.`,
         ["listen"],
       );
     case "nothing-said":

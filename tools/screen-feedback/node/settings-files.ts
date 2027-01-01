@@ -77,7 +77,7 @@ const mostWaits = 200;
 function begin(written: string): void {
   for (let waits = 0; ; waits += 1) {
     try {
-      writeFileSync(written, "", { flag: "wx" });
+      writeFileSync(written, "", { flag: "w" });
       return;
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
