@@ -56,21 +56,46 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: frame-busy-1
+          - name: version
             folder: tools/screen-feedback
-            file: node/frame-click.browser.test.ts
-            pattern: "."
-            copies: 2
-          - name: frame-busy-2
+            file: node/session.browser.test.ts
+            pattern: "a new version is not loaded before all words are kept"
+            copies: 6
+          - name: webkit-1
             folder: tools/screen-feedback
-            file: node/frame-click.browser.test.ts
+            file: node/dev-server.browser.test.ts
+            pattern: "in webkit"
+            copies: 4
+          - name: webkit-2
+            folder: tools/screen-feedback
+            file: node/dev-server.browser.test.ts
+            pattern: "in webkit"
+            copies: 4
+          - name: webkit-goto
+            folder: tools/screen-feedback
+            file: node/webkit-goto.browser.test.ts
             pattern: "."
             copies: 5
-          - name: shard-3
+          - name: overlap-1
             folder: tools/screen-feedback
-            file: --test-shard=3/6
-            pattern: "."
+            file: node/no-overlap.browser.test.ts
+            pattern: "no text of the tool lies on another control"
+            copies: 4
+          - name: overlap-2
+            folder: tools/screen-feedback
+            file: node/no-overlap.browser.test.ts
+            pattern: "no text of the tool lies on another control"
+            copies: 4
+          - name: older-settings
+            folder: tools/screen-feedback
+            file: browser/sessions/by-asking.test.ts
+            pattern: "folded itself again"
             copies: 2
+          - name: signal
+            folder: tools/command-runner
+            file: commands/toolbox-signals.test.ts
+            pattern: "hears a SIG(QUIT|TERM) to the whole group"
+            copies: 8
     steps:
       - name: Check out repository
         uses: actions/checkout@v7

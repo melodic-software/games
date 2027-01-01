@@ -103,17 +103,7 @@ test("a new version is not loaded before all words are kept", inBrowser, async (
   const loaded = page.waitForEvent("load");
   signal("SIGCONT");
   await loaded;
-  const begun = performance.now();
-  const seen: string[] = [];
-  while (performance.now() - begun < 4000) {
-    const now = await person.words("Comment").catch((error: Error) => error.message.split("\n")[0]);
-    if (seen.at(-1)?.split(" ms: ")[1] !== now) {
-      seen.push(`${Math.round(performance.now() - begun)} ms: ${now}`);
-    }
-    await setTimeout(5);
-  }
-  process.stderr.write(`SEEN ${seen.join(" | ")}\n`);
-  assert.equal(seen[0]?.split(" ms: ")[1], "Too small");
+  assert.equal(await person.words("Comment"), "Too small");
 });
 
 test("a session that was killed at any step goes on with the next open", inBrowser, async () => {

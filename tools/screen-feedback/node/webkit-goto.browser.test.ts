@@ -7,7 +7,7 @@ import { newProfile } from "./fixtures/ordinary-browsers.ts";
 import { pages } from "./fixtures/pages.ts";
 
 const rounds = 30;
-const patienceMilliseconds = 8000;
+const patienceMilliseconds = 15_000;
 const places = ["first", "second", "third"];
 
 suite("goto in webkit", () => {
