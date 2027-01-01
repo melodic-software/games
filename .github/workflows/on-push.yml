@@ -20,7 +20,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: a0538faf36363234eb1d7e0b7fd86f0d2cb6b717
+          ref: 077a3dea3059db6efffc244da20e68402ede3a06
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -38,7 +38,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/pictures"
           case "$PART" in
             probe) git checkout -q c21bd568a06d47805b78851ed4192c48822eae2d; FROM=ea893b5b9ea71910e266cf3ebc066b32bceb688a ;;
-            *without) git checkout -q 1bec68dbdfb1e96ac0c2d9ad5bc7eb0a0afe63c0; FROM=fa19e3a4d8da960da0847cf40e297a68d6887156 ;;
+            *without) FROM=ce9e90ef257429e77ccfc972e2f9472573a97071 ;;
           esac
           case "$PART" in
             *without|probe)
@@ -80,14 +80,16 @@ jobs:
                 const head = await person.look((root, at) => { const b = root.querySelector(at + " .grip").getBoundingClientRect(); return { x: b.x + 14, y: b.y + b.height / 2 }; }, selector);
                 await page.mouse.click(head.x, head.y);
                 const before = await look();
-                await page.mouse.click(head.x, head.y);
+                const unfocused = await look();
+                await person.look((root, at) => root.querySelector(at + " .pane-collapse").focus(), selector);
                 const again = await look();
                 console.log("CONTROL", panel, name, before.around === again.around, JSON.stringify(before.said) === JSON.stringify(again.said));
                 await page.mouse.click(key.x, key.y);
                 const after = await look();
                 const apart = (one, other) => page.evaluate(async (shots) => { const [a, b] = await Promise.all(shots.map(async (data) => { const image = await createImageBitmap(await (await fetch("data:image/png;base64," + data)).blob()); const paint = new OffscreenCanvas(image.width, image.height).getContext("2d"); paint.drawImage(image, 0, 0); return paint.getImageData(0, 0, image.width, image.height); })); const box = [1e9, 1e9, -1, -1]; let count = 0; for (let at = 0; at < a.data.length; at += 4) if (a.data[at] !== b.data[at] || a.data[at + 1] !== b.data[at + 1] || a.data[at + 2] !== b.data[at + 2]) { const x = (at / 4) % a.width, y = Math.floor(at / 4 / a.width); count += 1; box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y); } return count + " pixels in " + box.join(); }, [one.shot, other.shot]);
-              console.log("DIFF", panel, name, "control:", await apart(before, again), "| press:", await apart(again, after), "| key at", Math.round(key.x), Math.round(key.y), "| said only before:", again.said.filter((one) => !after.said.includes(one)).join(" ").slice(0, 400), "| said only after:", after.said.filter((one) => !again.said.includes(one)).join(" ").slice(0, 400));
+              console.log("DIFF", panel, name, "control:", await apart(before, again), "| focus only:", await apart(unfocused, again), "| press:", await apart(again, after), "| key at", Math.round(key.x), Math.round(key.y), "| said only before:", again.said.filter((one) => !after.said.includes(one)).join(" ").slice(0, 400), "| said only after:", after.said.filter((one) => !again.said.includes(one)).join(" ").slice(0, 400));
               const stored = JSON.parse(readFileSync(personFile, "utf8")).windows[name];
+                { const { writeFileSync } = await import("node:fs"); for (const [when, one] of [["before", again], ["after", after]]) writeFileSync(process.env.RUNNER_TEMP + "/pictures/arrow-" + panel + "-" + name + "-" + when + ".png", Buffer.from(one.shot, "base64")); }
                 console.log("ARROW", panel, name, "seen around the key is the same:", before.around === after.around, "| said around the key is the same:", JSON.stringify(before.said) === JSON.stringify(after.said), "| picture of the key changes:", before.key !== after.key, "| the key says", before.keySaid.join().slice(0, 200), "->", after.keySaid.join().slice(0, 200), "| stored", JSON.stringify(stored));
                 await person.click(selector + " [aria-label='In the panel']"); await page.waitForTimeout(500);
                 console.log("BACK IN THE PANEL", panel, name, await person.look((root, at) => root.querySelector(at)?.closest(".pane")?.hasAttribute("data-collapsed"), selector), await person.look((root, at) => Math.round(root.querySelector(at).getBoundingClientRect().height), selector));
@@ -185,7 +187,7 @@ jobs:
           }
           EOF
               node --test node/pictures.browser.test.ts ;;
-            without) node --test node/own-windows.browser.test.ts node/docking.browser.test.ts ;;
+            without) node --test node/own-windows.browser.test.ts node/docking.browser.test.ts node/files-window.browser.test.ts ;;
           esac
       - name: Keep the pictures
         if: ${{ !cancelled() }}
