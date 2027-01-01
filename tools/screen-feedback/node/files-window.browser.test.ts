@@ -7,6 +7,7 @@ import { openLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { inBrowser } from "./fixtures/stage.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
+import { pointAt } from "./fixtures/work-on-page.ts";
 
 const seen = (person: Person) =>
   person.look((root) => {
@@ -17,6 +18,48 @@ const seen = (person: Person) =>
       seesList: root.querySelector(".thread-list")?.checkVisibility(),
     };
   });
+
+test("number and key of a file stand inside its frame", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open } = await openLoop(cleanUp);
+  const page = await open("/page");
+  const person = await personAt(page);
+  await pointAt(page, person, "#save");
+  await person.press("Take a screenshot");
+  await person.press("This mark");
+  await person.write("Wider");
+  await person.seesNoLonger("Saving file");
+  await page.keyboard.press("Enter");
+  await person.seesNoLonger("Send now");
+  await person.press("Files");
+  await person.seesKey("Open comment 1");
+  const coveredEdge = (): Promise<string[] | undefined> =>
+    person.look((root) => {
+      const frame = root.querySelector(".file > .opens-file:has(canvas)");
+      const box = frame?.getBoundingClientRect();
+      if (!(frame && box)) {
+        return undefined;
+      }
+      const inset = 2;
+      const along = Array.from({ length: 50 }, (_, at) => at / 49);
+      const edge = along.flatMap((share) => {
+        const x = box.left + inset + share * (box.width - 2 * inset);
+        const y = box.top + inset + share * (box.height - 2 * inset);
+        return [
+          [x, box.top + inset],
+          [x, box.bottom - inset],
+          [box.left + inset, y],
+          [box.right - inset, y],
+        ] as const;
+      });
+      const covers = edge.flatMap(([x, y]) => {
+        const key = root.elementFromPoint(x, y)?.closest<HTMLElement>("button");
+        return key && key !== frame ? [key.title] : [];
+      });
+      return [...new Set(covers)];
+    });
+  assert.deepEqual(await valueAtLast(coveredEdge, []), []);
+});
 
 test("all files stand beside the comments, and can leave the panel", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
