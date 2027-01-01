@@ -139,10 +139,10 @@ function assertNoRefusals(
 }
 
 function toActiveRunLimit(activeRuns: Reading<number | undefined>, limit: number): ActiveRunLimit {
-  if (!activeRuns.known) {
+  const active = activeRuns.known ? activeRuns.value : undefined;
+  if (active === undefined) {
     return { active: null, limit, startsLeft: null };
   }
-  const active = activeRuns.value ?? 0;
   return { active, limit, startsLeft: Math.max(0, limit - active) };
 }
 

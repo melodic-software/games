@@ -112,7 +112,7 @@ const CLOSES_ISSUE_INPUT = {
     .positive()
     .optional()
     .describe(
-      "Number of the open issue of the same repository that this run completes. Merging the pull request closes it.",
+      "Number of the open issue of the same repository that this run completes. Merging the pull request closes it. GitHub does that only on the default branch, so leave out branch.",
     ),
 };
 

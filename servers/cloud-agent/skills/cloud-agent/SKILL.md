@@ -19,7 +19,7 @@ work and sensitive confirmations local.
    artifact. For research or review, choose `start_readonly_cloud_run`. For a
    change, specify file boundaries and acceptance criteria before calling
    `start_draft_pr_cloud_run`. If the run completes an open issue of the same
-   repository, pass its number as `closesIssue`, so that the merge closes it.
+   repository, pass its number as `closesIssue` and no `branch`, so that the merge closes it.
 3. For a tracked child issue or a different workflow, use `delegate_cloud_issue`
    or `dispatch_cloud_workflow` only when enabled. Use `--allow-dispatch` on
    the CLI and `--prefetch-url` for HTTPS documentation.

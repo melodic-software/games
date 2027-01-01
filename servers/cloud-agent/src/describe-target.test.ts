@@ -111,6 +111,13 @@ describe("room under the limits on active runs", () => {
       allRepositories: { active: null, limit: 6, startsLeft: null },
     });
   });
+
+  it("gives null for a repository without the workflow, which has no starts to give", async () => {
+    const { service } = openService({ port: { listRecentRuns: async () => undefined } });
+    const { activeRunLimits, readonlyRun } = await service.describeTarget(TARGET);
+    assert.equal(readonlyRun.allowed, false);
+    assert.deepEqual(activeRunLimits.readonlyRun, { active: null, limit: 3, startsLeft: null });
+  });
 });
 
 describe("rate limits of the login", () => {
