@@ -4,9 +4,9 @@ import { originOf } from "../core/compose.ts";
 import type { FramesAround } from "../core/frames.ts";
 import type { Comment, Target } from "../core/generated/feedback-log.ts";
 import { threadIdOf } from "../core/log.ts";
-import { hasNewReply } from "../core/new-reply.ts";
 import { ownKindOf } from "../core/own-targets.ts";
 import { readSelectors, selectorsIn } from "../core/selectors.ts";
+import { hasUnreadReply } from "../core/unread-reply.ts";
 import { pageAt } from "../core/url.ts";
 import type { Pointed, View } from "./slice.ts";
 import { isHere, urlHere } from "./surface/describe.ts";
@@ -46,7 +46,7 @@ export function markAsked(
     },
     status: askedMark,
     isFollowed: false,
-    hasNews: false,
+    hasUnread: false,
     isBeingWritten: false,
     isHidden: false,
     ...(label !== undefined && { label }),
@@ -61,8 +61,8 @@ export function marksIn(
     settings,
     hiddenComments,
     filter,
-    seen,
-  }: Pick<View, "comments" | "writing" | "settings" | "hiddenComments" | "filter" | "seen">,
+    lastRead,
+  }: Pick<View, "comments" | "writing" | "settings" | "hiddenComments" | "filter" | "lastRead">,
 ): Mark[] {
   const written = writing?.item.motivation === "commenting" ? writing.item : undefined;
   const thread = writing && threadIdOf(writing.item);
@@ -71,21 +71,21 @@ export function marksIn(
     .flatMap((one) => {
       const { comment, status, number } = one;
       const isFollowed = comment.id === thread;
-      const isListed = settings.now.marks && passes(filter, one, seen);
+      const isListed = settings.now.marks && passes(filter, one, lastRead);
       return marksOf(comment, {
         status,
         number,
         isFollowed,
-        hasNews: hasNewReply(one, seen),
+        hasUnread: hasUnreadReply(one, lastRead),
         isBeingWritten: false,
         isHidden: hiddenComments.includes(comment.id) || !(isListed || isFollowed),
       });
     });
   const number = written && comments.get(written.id)?.number;
   const own = {
-    status: "unsent",
+    status: "draft",
     isFollowed: true,
-    hasNews: false,
+    hasUnread: false,
     isBeingWritten: true,
     isHidden: written !== undefined && hiddenComments.includes(written.id),
     ...(number && { number }),

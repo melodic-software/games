@@ -5,10 +5,10 @@
   "screenshots": "on-request",
   "colorScheme": "dark",
   "textSize": 80,
-  "mainColor": "opposite",
+  "accentColor": "complementary",
   "pageColor": 60,
   "border": 2.5,
   "shadow": 0,
-  "cornersFrom": "page",
+  "radiusFrom": "page",
   "font": "page"
 }

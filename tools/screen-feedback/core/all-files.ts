@@ -19,7 +19,7 @@ export const allFilesOf = (
 ): FileOfComment[] =>
   [...comments]
     .flatMap((known) =>
-      [...(known.thread?.messages.map(({ item }) => item) ?? []), ...known.unsent].flatMap((item) =>
+      [...(known.thread?.messages.map(({ item }) => item) ?? []), ...known.drafts].flatMap((item) =>
         attachmentsOf(item).map((attachment) => ({ attachment, known, at: item.created })),
       ),
     )

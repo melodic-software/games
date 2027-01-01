@@ -23,12 +23,12 @@ export const history: PanelSlice<"clear" | "drop"> = ({
     { words: word("history.clear"), icon: bin, help: word("history.clearHelp") },
     () => {
       setAsking(true);
-      keep.focus();
+      cancel.focus();
       question.scrollIntoView({ block: "nearest" });
     },
   );
-  const keep = cap(
-    { words: word("history.keep"), help: word("history.keepHelp") },
+  const cancel = cap(
+    { words: word("history.cancel"), help: word("history.cancelHelp") },
     answered,
     "small",
   );
@@ -40,7 +40,7 @@ export const history: PanelSlice<"clear" | "drop"> = ({
     id: "history-about",
     name: word("history.clear"),
     keys: [
-      keep,
+      cancel,
       cap(
         { words: word("history.delete"), help: word("history.deleteHelp") },
         () => void clear(),
@@ -86,8 +86,8 @@ export const history: PanelSlice<"clear" | "drop"> = ({
   return {
     node,
     place: "body",
-    show({ state, comments, unsent, unsentResponses }) {
-      inTheWay = [...unsent, ...unsentResponses].filter((item) =>
+    show({ state, comments, drafts: written, draftResponses }) {
+      inTheWay = [...written, ...draftResponses].filter((item) =>
         state.threads.has(threadIdOf(item)),
       );
       const threads = [...new Set(inTheWay.map(threadIdOf))];
@@ -102,9 +102,9 @@ export const history: PanelSlice<"clear" | "drop"> = ({
       });
       const parts = [
         word("history.sure"),
-        ...(waitingBatches(state).length > 0 ? [word("history.unread")] : []),
-        ...(numbers ? [word("history.unsent", { numbers })] : []),
-        ...titles.map((title) => word("history.unsentAnswers", { title })),
+        ...(waitingBatches(state).length > 0 ? [word("history.notRead")] : []),
+        ...(numbers ? [word("history.drafts", { numbers })] : []),
+        ...titles.map((title) => word("history.draftAnswers", { title })),
       ];
       say(about, parts.join(" "));
     },

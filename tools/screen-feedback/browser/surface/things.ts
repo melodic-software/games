@@ -52,9 +52,9 @@ export function thingAt({ x, y }: Point, host: Element): Element | undefined {
   const all = frame ? [frame, ...hit] : hit;
   const seen = all.find((one) => !isEmptyLayer(one, { x, y }));
   const first = seen && all[0] && !seen.contains(all[0]) ? seen : all[0];
-  const film = all.find((one) => one instanceof HTMLVideoElement);
-  if (!first || (film && all.slice(0, all.indexOf(film)).every(showsNothing))) {
-    return film ?? first;
+  const video = all.find((one) => one instanceof HTMLVideoElement);
+  if (!first || (video && all.slice(0, all.indexOf(video)).every(showsNothing))) {
+    return video ?? first;
   }
   const picture = first.closest("svg, img");
   const isPhoto = picture instanceof HTMLImageElement;

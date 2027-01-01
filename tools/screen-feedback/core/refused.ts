@@ -9,7 +9,7 @@ export type Reason =
   | "request-withdrawn"
   | "batch-unknown"
   | "batch-not-acknowledged"
-  | "not-sent-yet"
+  | "has-draft"
   | "changed-elsewhere"
   | "not-set";
 

@@ -27,11 +27,11 @@ export function storageSuite(place: string, newPlace: () => Opens): void {
     }
     await person.send([id(1), id(2)]);
     await person.keep(comment(3, "Other words"));
-    await person.tellSeen(id(1), at(5));
+    await person.markRead(id(1), at(5));
     const before = {
       events: (await agent.read()).events,
-      unsent: [comment(3, "Other words"), comment(4, "Words 4")],
-      seen: { [id(1)]: at(5) },
+      drafts: [comment(3, "Other words"), comment(4, "Words 4")],
+      lastRead: { [id(1)]: at(5) },
     };
     first[Symbol.dispose]();
 

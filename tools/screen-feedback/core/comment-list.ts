@@ -1,48 +1,40 @@
 import { attachmentsOf } from "./files.ts";
 import type { AgentReply, Comment, Reply } from "./generated/feedback-log.ts";
 import { newestOf } from "./log.ts";
-import { hasNewReply } from "./new-reply.ts";
 import type { KnownComment } from "./query.ts";
-import { rewordingsOf } from "./rewording.ts";
-import type { Seen } from "./stored.ts";
+import type { LastRead } from "./stored.ts";
+import { suggestedEditsOf } from "./suggested-edit.ts";
 import { textOf } from "./text.ts";
+import { hasUnreadReply } from "./unread-reply.ts";
 
-const groupNames = ["now", "next", "waiting", "question", "not-sent", "finished"] as const;
+const groupNames = ["in-progress", "read", "sent", "question", "draft", "resolved"] as const;
 type GroupName = (typeof groupNames)[number];
 
-const groupOf: Readonly<Record<KnownComment["status"], GroupName>> = {
-  "in-progress": "now",
-  read: "next",
-  sent: "waiting",
-  question: "question",
-  unsent: "not-sent",
-  done: "finished",
-  declined: "finished",
-  withdrawn: "finished",
-};
+const groupOf = (status: KnownComment["status"]): GroupName =>
+  status === "done" || status === "declined" || status === "withdrawn" ? "resolved" : status;
 
 const filters = {
   question: ({ status }) => status === "question",
-  new: hasNewReply,
-  open: ({ status }) => groupOf[status] !== "finished",
-  done: ({ status }) => groupOf[status] === "finished",
+  unread: hasUnreadReply,
+  open: ({ status }) => groupOf(status) !== "resolved",
+  resolved: ({ status }) => groupOf(status) === "resolved",
   all: () => true,
-} satisfies Readonly<Record<string, (one: KnownComment, seen: Seen) => boolean>>;
+} satisfies Readonly<Record<string, (one: KnownComment, lastRead: LastRead) => boolean>>;
 export type FilterName = keyof typeof filters;
 export const filterAtStart: FilterName = "open";
-export const passes = (filter: FilterName, one: KnownComment, seen: Seen): boolean =>
-  filters[filter](one, seen);
+export const passes = (filter: FilterName, one: KnownComment, lastRead: LastRead): boolean =>
+  filters[filter](one, lastRead);
 
 const withoutCase = (text: string): string => text.toLowerCase().toUpperCase();
 
-const itemsOf = ({ thread, unsent }: KnownComment): (AgentReply | Comment | Reply)[] => [
+const itemsOf = ({ thread, drafts }: KnownComment): (AgentReply | Comment | Reply)[] => [
   ...(thread?.messages.map(({ item }) => item) ?? []),
-  ...unsent,
+  ...drafts,
 ];
 const textsIn = (item: AgentReply | Comment | Reply): string[] => [
   textOf(item),
   ...(item.motivation === "commenting"
-    ? rewordingsOf(item).flatMap(({ from, to }) => [from, to])
+    ? suggestedEditsOf(item).flatMap(({ from, to }) => [from, to])
     : []),
   ...attachmentsOf(item).flatMap(({ label }) => label ?? []),
 ];
@@ -59,11 +51,11 @@ function finderOf(search: string, nameOf: NameOf): (one: KnownComment) => boolea
 const wasSent = ({ thread }: KnownComment): boolean => thread !== undefined;
 const lastSentOf = ({ thread }: KnownComment): string =>
   newestOf(thread?.messages.flatMap(({ by, order }) => (by === "user" ? [order] : [])) ?? []);
-const latestOf = ({ thread, unsent }: KnownComment): string =>
+const latestOf = ({ thread, drafts }: KnownComment): string =>
   newestOf([
     ...(thread?.messages.map(({ by, item, order }) => (by === "user" ? order : item.created)) ??
       []),
-    ...unsent.map(({ created, modified }) => modified ?? created),
+    ...drafts.map(({ created, modified }) => modified ?? created),
   ]);
 
 const inOrderSent = (comments: readonly KnownComment[]): KnownComment[] => [
@@ -78,8 +70,8 @@ export interface CommentGroup {
   readonly comments: readonly KnownComment[];
 }
 
-function groupsForAgent(comments: readonly KnownComment[]): CommentGroup[] {
-  const byGroup = Map.groupBy(comments, ({ status }) => groupOf[status]);
+function groupsByStatus(comments: readonly KnownComment[]): CommentGroup[] {
+  const byGroup = Map.groupBy(comments, ({ status }) => groupOf(status));
   return groupNames.flatMap((name) => {
     const inGroup = byGroup.get(name);
     return inGroup ? [{ name, comments: inOrderSent(inGroup) }] : [];
@@ -93,14 +85,14 @@ const sortedBy = {
   newest: (comments) => [
     { comments: comments.toSorted((one, other) => latestOf(other).localeCompare(latestOf(one))) },
   ],
-  agent: groupsForAgent,
+  status: groupsByStatus,
 } satisfies Readonly<Record<string, (comments: readonly KnownComment[]) => CommentGroup[]>>;
 export type SortingName = keyof typeof sortedBy;
 export const sortingAtStart: SortingName = "number";
 
 export interface Wanted {
   readonly filter: FilterName;
-  readonly seen: Seen;
+  readonly lastRead: LastRead;
   readonly opened?: string | undefined;
   readonly search: string;
   readonly sorting: SortingName;
@@ -108,11 +100,11 @@ export interface Wanted {
 export const groupsOf = (
   all: readonly KnownComment[],
   nameOf: NameOf,
-  { filter, seen, opened, search, sorting }: Wanted,
+  { filter, lastRead, opened, search, sorting }: Wanted,
 ): CommentGroup[] =>
   sortedBy[sorting](
     all
-      .filter((one) => one.comment.id === opened || passes(filter, one, seen))
+      .filter((one) => one.comment.id === opened || passes(filter, one, lastRead))
       .filter(finderOf(search, nameOf)),
   );
 

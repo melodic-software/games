@@ -76,7 +76,7 @@ test("a tooltip comes for a mouse from the page, and goes with it", inBrowser, a
   await person.sees("Theme");
   assert.equal(await valueAtLast(tooltip, ""), "", "a press closes it");
   await page.keyboard.press("Escape");
-  await person.press("Place");
+  await person.press("Position");
   const row = await person.look((root) => {
     const { x = 0, y = 0 } = root.querySelector(".menu-row")?.getBoundingClientRect() ?? {};
     return { x: x + 20, y: y + 10 };
@@ -118,8 +118,8 @@ test("every control of every window says what it does", inBrowser, async () => {
     {
       selector: "h1",
       text: "This is too small",
-      recommendation: {
-        verdict: "Make it larger",
+      finding: {
+        text: "Make it larger",
         evidence: [{ label: "Measurement", text: "24 px high", links: [] }],
       },
     },
@@ -152,14 +152,14 @@ test("every control of every window says what it does", inBrowser, async () => {
         await person.sees("How wide?");
       },
     ],
-    ["the other shapes", () => person.press("Other shapes")],
-    ["the places", () => openMenu("Place")],
+    ["the other shapes", () => person.press("More shapes")],
+    ["the positions", () => openMenu("Position")],
     ["the orders", () => openMenu("Sort")],
     [
       "the filter New",
       async () => {
         await page.keyboard.press("Escape");
-        await person.press("New 1");
+        await person.press("Unread 1");
       },
     ],
     ["the conversation", () => person.press("1")],
@@ -168,7 +168,7 @@ test("every control of every window says what it does", inBrowser, async () => {
       "the conversation in a window",
       async () => {
         await page.keyboard.press("Escape");
-        await person.press("Conversation in a window of its own");
+        await person.press("Detach Conversation");
       },
     ],
     [
@@ -182,13 +182,13 @@ test("every control of every window says what it does", inBrowser, async () => {
       "the themes with the values",
       async () => {
         await person.press("Themes");
-        await person.pressByKeyboard("Edit look");
+        await person.pressByKeyboard("Customize theme");
         await person.pressByKeyboard("Save as");
       },
     ],
     [
       "everything at a side",
-      () => ask({ word: "set", scope: "user", name: "windows.panel", value: { place: "left" } }),
+      () => ask({ word: "set", scope: "user", name: "windows.panel", value: { position: "left" } }),
     ],
   ];
   for (const [name, show] of windows) {

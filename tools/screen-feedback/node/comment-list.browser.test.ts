@@ -17,7 +17,7 @@ suite("the list of comments", () => {
     await person.press("Send all");
     const [{ id }] = (await ask({ word: "listen" })).batches;
     await ask({ word: "ack", batch: id });
-    await person.seesNoLonger("Unread");
+    await person.seesNoLonger("Sent");
     const reply = async (to: string, text: string): Promise<void> => {
       await ask({ word: "reply", replies: [{ comment: to, status: "question", text }] });
       await person.sees(text);
@@ -47,7 +47,7 @@ suite("the list of comments", () => {
     await person.press("Send all");
     const [{ id }] = (await ask({ word: "listen" })).batches;
     await ask({ word: "ack", batch: id });
-    await person.seesNoLonger("Unread");
+    await person.seesNoLonger("Sent");
     const shown = (): Promise<string | undefined> =>
       person.look((root) =>
         root.querySelector(".thread .excerpt")?.textContent?.replaceAll(/\p{Bidi_Control}/gu, ""),
@@ -66,7 +66,7 @@ suite("the list of comments", () => {
     const [reply] = (await ask({ word: "listen" })).batches;
     await ask({ word: "ack", batch: reply.id });
     await answer("done", "It says kg now");
-    await person.press("Done");
+    await person.press("Resolved");
     assert.equal(await valueAtLast(shown, "It says kg now"), "It says kg now");
   });
 

@@ -87,8 +87,8 @@ async function openCallout(person: Person): Promise<void> {
 }
 type Look = readonly [string, Step, Step?];
 const looksOfPanel: readonly Look[] = [
-  ["small", (person) => person.press("Fold")],
-  ["large", (person) => person.press("Unfold")],
+  ["small", (person) => person.press("Collapse")],
+  ["large", (person) => person.press("Expand")],
   ["settings", (person) => person.press("Settings"), (person) => person.press("Settings")],
 ];
 const themes: Look = [
@@ -105,7 +105,7 @@ async function closeEditor(person: Person): Promise<void> {
   await person.press("Close");
   await person.seesNoLonger("Add");
 }
-const looksOfEditor: readonly Look[] = (["Fold", "Unfold"] as const).map((step) => [
+const looksOfEditor: readonly Look[] = (["Collapse", "Expand"] as const).map((step) => [
   `editor, ${step}`,
   async (person) => {
     await person.press(step);
@@ -127,8 +127,8 @@ async function assertNothingOverlaps(
   const callouts = ["h1", "#save", "#nowhere"].map((selector) => ({
     selector,
     text: "This is too small for a finger, and people miss it.",
-    recommendation: {
-      verdict: "Make it larger",
+    finding: {
+      text: "Make it larger",
       evidence: [{ label: "Measurement", text: "24 px high", links: [] }],
     },
   }));
@@ -144,8 +144,8 @@ async function assertNothingOverlaps(
         });
       },
     ],
-    unread: [
-      "Unread",
+    sent: [
+      "Sent",
       async () => {
         await person.press("Whole page");
         await person.write("It is too slow");

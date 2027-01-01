@@ -29,12 +29,12 @@ export const filesIn = (events: readonly LogEvent[]): Set<string> =>
     ),
   );
 
-interface Unsent {
+interface Drafts {
   readonly items: readonly Item[];
   readonly state: State;
   readonly at: string;
 }
-export function withUnsent(events: readonly LogEvent[], { items, state, at }: Unsent) {
+export function withDrafts(events: readonly LogEvent[], { items, state, at }: Drafts) {
   const whyNot = new Map<string, Reason>();
   const [first, ...others] = items.filter((item) => {
     const reason = whyNotSent(item, state, items);

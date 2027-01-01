@@ -199,10 +199,10 @@
   background: var(--on-paint);
   color: var(--paint);
 }
-.request .fold .icon-down {
+.request .collapse .icon-down {
   rotate: 180deg;
 }
-.request .fold[aria-expanded="true"] .icon-down {
+.request .collapse[aria-expanded="true"] .icon-down {
   rotate: 0deg;
 }
 .request-rest {
@@ -307,7 +307,7 @@
   box-shadow: var(--afloat);
   font-weight: 600;
 }
-[data-small]:has(> .foldable + footer) :is(.request-in-front, footer) .told {
+[data-small]:has(> .collapsible + footer) :is(.request-in-front, footer) .told {
   inset: auto 0 calc(100% + 6px);
 }
 [data-small] > footer:has(.request-foot:not([data-sent])) > .send > .cap {
@@ -316,10 +316,10 @@
 .request-in-title {
   flex: 1;
 }
-[data-small]:has(> footer + .foldable) .request .fold .icon-down {
+[data-small]:has(> footer + .collapsible) .request .collapse .icon-down {
   rotate: 0deg;
 }
-[data-small]:has(> footer + .foldable) .request .fold[aria-expanded="true"] .icon-down {
+[data-small]:has(> footer + .collapsible) .request .collapse[aria-expanded="true"] .icon-down {
   rotate: 180deg;
 }
 @media (forced-colors: active) {

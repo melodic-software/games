@@ -199,7 +199,7 @@
               { "$ref": "#/$defs/commentText" },
               { "$ref": "#/$defs/choice" },
               { "$ref": "#/$defs/valueChanges" },
-              { "$ref": "#/$defs/rewording" },
+              { "$ref": "#/$defs/suggestedEdit" },
               { "$ref": "#/$defs/attachment" },
               { "$ref": "#/$defs/goal" },
               { "$ref": "#/$defs/origin" }
@@ -415,7 +415,7 @@
     },
     "callout": {
       "type": "object",
-      "description": "What the agent says about one target: a note, or a recommendation, which has a verdict.",
+      "description": "What the agent says about one target: a note, or a finding with its evidence.",
       "additionalProperties": false,
       "required": ["@context", "id", "type", "motivation", "creator", "created", "target", "body"],
       "properties": {
@@ -436,7 +436,7 @@
           "maxItems": 1,
           "items": { "$ref": "#/$defs/target" }
         },
-        "body": { "oneOf": [{ "$ref": "#/$defs/note" }, { "$ref": "#/$defs/recommendation" }] }
+        "body": { "oneOf": [{ "$ref": "#/$defs/note" }, { "$ref": "#/$defs/finding" }] }
       }
     },
     "note": {
@@ -458,19 +458,19 @@
         "label": { "type": "string" }
       }
     },
-    "recommendation": {
+    "finding": {
       "type": "array",
-      "description": "Has one verdict, and the evidence for it.",
+      "description": "Has one judgment, and the evidence for it.",
       "minItems": 1,
       "items": {
         "oneOf": [
           { "$ref": "#/$defs/explanation" },
-          { "$ref": "#/$defs/verdict" },
+          { "$ref": "#/$defs/findingText" },
           { "$ref": "#/$defs/evidence" },
           { "$ref": "#/$defs/link" }
         ]
       },
-      "contains": { "$ref": "#/$defs/verdict" },
+      "contains": { "$ref": "#/$defs/findingText" },
       "maxContains": 1
     },
     "commentText": {
@@ -507,7 +507,7 @@
         "value": { "type": "string", "description": "May have several lines." }
       }
     },
-    "verdict": {
+    "findingText": {
       "type": "object",
       "description": "The judgment of the agent: something is wrong, right as it is, better otherwise, or should change.",
       "additionalProperties": false,
@@ -520,7 +520,7 @@
     },
     "evidence": {
       "type": "object",
-      "description": "Stays folded under its label, such as Measurement.",
+      "description": "Stays collapsed under its label, such as Measurement.",
       "additionalProperties": false,
       "required": ["type", "purpose", "id", "label", "value"],
       "properties": {
@@ -575,7 +575,7 @@
         }
       }
     },
-    "rewording": {
+    "suggestedEdit": {
       "type": "object",
       "description": "Other words for the ones that the target named by sf:target quotes.",
       "additionalProperties": false,
@@ -745,7 +745,7 @@
         "type": { "const": "FragmentSelector" },
         "conformsTo": {
           "type": "string",
-          "description": "What the value is: http://www.w3.org/TR/media-frags/ for a time in a film, https://melodicsoftware.com/ns/screen-feedback#role for a role with a name, https://melodicsoftware.com/ns/screen-feedback#object for an object of the application."
+          "description": "What the value is: http://www.w3.org/TR/media-frags/ for a time in a video, https://melodicsoftware.com/ns/screen-feedback#role for a role with a name, https://melodicsoftware.com/ns/screen-feedback#object for an object of the application."
         },
         "value": { "type": "string" },
         "refinedBy": { "$ref": "#/$defs/svgSelector" },
@@ -842,20 +842,20 @@
             "height": { "type": "number" }
           }
         },
-        "actions": {
+        "breadcrumbs": {
           "type": "array",
-          "items": { "$ref": "#/$defs/action" },
+          "items": { "$ref": "#/$defs/breadcrumb" },
           "description": "The last ones in this tab, the oldest first. A reload and another page are one more open. A later mark of the same comment has only what is new. Empty: there were none. Left out: they were not recorded, or the person left them out."
         },
         "pageErrors": {
           "type": "array",
           "items": { "$ref": "#/$defs/pageError" },
-          "description": "What the page reported, as for actions."
+          "description": "What the page reported, as for breadcrumbs."
         },
         "failedRequests": {
           "type": "array",
           "items": { "$ref": "#/$defs/failedRequest" },
-          "description": "What the page asked for and did not get, as for actions."
+          "description": "What the page asked for and did not get, as for breadcrumbs."
         },
         "browser": { "$ref": "#/$defs/browser" },
         "pageState": { "$ref": "#/$defs/pageState" }
@@ -865,16 +865,16 @@
       "type": "object",
       "description": "The state of the application, as the page itself handed it over.",
       "additionalProperties": false,
-      "required": ["about", "now"],
+      "required": ["description", "now"],
       "properties": {
-        "about": { "type": "string", "description": "One sentence in plain words." },
+        "description": { "type": "string", "description": "One sentence in plain words." },
         "now": {
           "type": "string",
           "description": "JSON text: what the page needs to stand there again."
         }
       }
     },
-    "action": {
+    "breadcrumb": {
       "oneOf": [
         { "$ref": "#/$defs/opened" },
         { "$ref": "#/$defs/used" },
@@ -978,7 +978,7 @@
         "zoom": { "type": "integer", "description": "In percent." },
         "reducedMotion": {
           "type": "boolean",
-          "description": "Whether the person asked the system for less motion."
+          "description": "Whether the person asked the system for reduced motion."
         },
         "graphics": {
           "type": "string",

@@ -60,7 +60,7 @@ export const toolGroupKey: KeyOf<Grouped> =
       if (isOff) {
         return { note: word("controls.off") };
       }
-      return letter !== undefined && desk.settings().letters ? { note: letter } : {};
+      return letter !== undefined && desk.settings().singleKeyShortcuts ? { note: letter } : {};
     }
     function showChosen(): void {
       for (const { tool, part } of keys) {

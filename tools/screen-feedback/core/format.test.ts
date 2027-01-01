@@ -46,7 +46,7 @@ function copyWith(log: object, path: string, change: Change): unknown {
 }
 
 const first = "events.1.batch.first.items.0";
-const action = `${first}.target.0.state.sf:snapshot.actions`;
+const breadcrumb = `${first}.target.0.state.sf:snapshot.breadcrumbs`;
 const response = "events.4.batch.first.items.1.sf:response";
 const mistakes: [string, unknown][] = [
   [
@@ -127,7 +127,7 @@ const mistakes: [string, unknown][] = [
   ],
   [
     "typed text",
-    exampleWith(`${action}.4`, (typing) => {
+    exampleWith(`${breadcrumb}.4`, (typing) => {
       assert.equal(typing.action, "type");
       typing.option = "secret";
     }),
@@ -139,7 +139,7 @@ const mistakes: [string, unknown][] = [
     }),
   ],
   [
-    "evidence without a verdict",
+    "evidence without a finding",
     exampleWith("events.0.callouts.0", (callout) => {
       assert.ok(Array.isArray(callout.body));
       callout.body = callout.body.filter(({ purpose }) => purpose !== "assessing");

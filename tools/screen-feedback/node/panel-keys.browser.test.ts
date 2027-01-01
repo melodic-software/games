@@ -14,7 +14,7 @@ const placesOfKeys = (person: Person): Promise<(readonly [string | null, number]
       .map((key) => {
         const changing = [
           [".tool-group > .tool", "the last shape"],
-          [".open-not-sent", "the number"],
+          [".open-drafts", "the number"],
         ] as const;
         const [, name] = changing.find(([selector]) => key.matches(selector)) ?? [];
         return [
@@ -104,7 +104,7 @@ suite("keys of the panel", { concurrency: 3 }, () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person } = await stageWith(cleanUp, cards);
     const { keyboard } = page;
-    await person.goToKey("Fold");
+    await person.goToKey("Collapse");
     const stops: string[] = [];
     for (let name = ""; !name.startsWith("Point"); name = stops.at(-1) ?? "Point") {
       await keyboard.press("Tab");
@@ -113,7 +113,7 @@ suite("keys of the panel", { concurrency: 3 }, () => {
     await keyboard.press("ArrowRight");
     assert.equal(await person.focused(), "Rectangle");
     await keyboard.press("ArrowRight");
-    assert.equal(await person.focused(), "Other shapes");
+    assert.equal(await person.focused(), "More shapes");
     await keyboard.press("End");
     assert.equal(await person.focused(), "Whole page");
     await keyboard.press("ArrowRight");
@@ -127,17 +127,17 @@ suite("keys of the panel", { concurrency: 3 }, () => {
   test("a press that ends on another key presses none", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person } = await stageWith(cleanUp, cards);
-    const [settings, fold] = await person.look((root) =>
-      ["Settings", "Fold"].map((name) => {
+    const [settings, collapse] = await person.look((root) =>
+      ["Settings", "Collapse"].map((name) => {
         const key = root.querySelector(`button[aria-label="${name}"]`);
         const { x, y } = key?.getBoundingClientRect() ?? new DOMRect();
         return { x: x + 8, y: y + 8 };
       }),
     );
-    assert.ok(settings && fold);
+    assert.ok(settings && collapse);
     await page.mouse.move(settings.x, settings.y);
     await page.mouse.down();
-    await page.mouse.move(fold.x, fold.y);
+    await page.mouse.move(collapse.x, collapse.y);
     await page.mouse.up();
     await person.press("Settings");
     await person.sees("Shortcut");

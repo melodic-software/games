@@ -60,46 +60,46 @@ test("what is set lies on the theme, and the theme on the defaults", () => {
     said({ repository: { theme: "Dark green", shadow: 200 }, user: { textSize: 120 } }),
   );
   assert.deepEqual(
-    [now.colorScheme, now.border, now.shadow, now.textSize, now.corners],
+    [now.colorScheme, now.border, now.shadow, now.textSize, now.radius],
     ["dark", 0, 200, 120, 5],
   );
   assert.deepEqual(
-    [from.theme, from.colorScheme, from.shadow, from.textSize, from.corners],
+    [from.theme, from.colorScheme, from.shadow, from.textSize, from.radius],
     ["repository", "theme", "repository", "user", "default"],
   );
 });
 
 test("another theme of the person begins anew, and leaves what is no look alone", () => {
-  const repository = { theme: "Light", corners: 12, enter: "send" };
+  const repository = { theme: "Light", radius: 12, enter: "send" };
   const other = resolve(said({ repository, user: { theme: "Dark green" } }));
   assert.deepEqual(
-    [other.now.corners, other.from.corners, other.now.shadow, other.now.enter],
+    [other.now.radius, other.from.radius, other.now.shadow, other.now.enter],
     [5, "default", 150, "send"],
   );
   const same = resolve(said({ repository, user: { theme: "Light" } }));
-  assert.deepEqual([same.now.corners, same.from.theme], [12, "user"]);
+  assert.deepEqual([same.now.radius, same.from.theme], [12, "user"]);
   const unknown = resolve(said({ repository, user: { theme: "Gone", border: 3 } }));
-  assert.deepEqual([unknown.now.theme, unknown.now.corners, unknown.now.border], ["Light", 12, 3]);
+  assert.deepEqual([unknown.now.theme, unknown.now.radius, unknown.now.border], ["Light", 12, 3]);
 });
 
 test("without one setting of the person, all others still count", () => {
   const { without } = resolve(
     said({
-      repository: { textSize: 120, theme: "Light", corners: 12 },
+      repository: { textSize: 120, theme: "Light", radius: 12 },
       user: { textSize: 80, theme: "Dark green", border: 3 },
     }),
   );
   assert.deepEqual(
-    [without.textSize, without.theme, without.border, without.corners, without.colorScheme],
+    [without.textSize, without.theme, without.border, without.radius, without.colorScheme],
     [100, "Light", 0, 5, "dark"],
   );
 });
 
 test("a later theme covers an earlier one with the same name, also the default one", () => {
   const themes = [
-    own("user", "Light", { corners: 3 }),
+    own("user", "Light", { radius: 3 }),
     own("user", "Neutral", { border: 4 }),
-    own("repository", "Light", { corners: 9 }),
+    own("repository", "Light", { radius: 9 }),
     own("repository", "Ours", {}),
   ];
   const { now, themes: shelf } = resolve(said({}, themes));
@@ -108,19 +108,19 @@ test("a later theme covers an earlier one with the same name, also the default o
     shelf.filter(({ from }) => from !== "tool").map(({ name, from }) => `${name} of ${from}`),
     ["Neutral of user", "Light of user", "Ours of repository"],
   );
-  assert.equal(resolve(said({ user: { theme: "Light" } }, themes)).now.corners, 3);
+  assert.equal(resolve(said({ user: { theme: "Light" } }, themes)).now.radius, 3);
 });
 
 test("where a window stands is merged field by field, and a field that cannot be is passed over", () => {
   const given = said({
     repository: {
-      windows: { panel: { place: "left", sideWidth: 30 }, files: { place: "top-left" } },
+      windows: { panel: { position: "left", sideWidth: 30 }, files: { position: "top-left" } },
     },
-    user: { windows: { panel: { place: "loose", x: 20.5, y: -1 }, comments: "left" } },
+    user: { windows: { panel: { position: "floating", x: 20.5, y: -1 }, comments: "left" } },
   });
   assert.deepEqual(resolve(given).windows, {
-    panel: { place: "loose", x: 20.5, sideWidth: 30 },
-    files: { place: "top-left" },
+    panel: { position: "floating", x: 20.5, sideWidth: 30 },
+    files: { position: "top-left" },
     comments: {},
   });
   assert.deepEqual(resolve(given).windowsOfUser, ["panel", "comments"]);
@@ -134,16 +134,19 @@ test("where a window stands is merged field by field, and a field that cannot be
 test("setting a part of a window keeps the rest of it, and all other windows", () => {
   const both = withChanges(
     { font: "page" },
-    { "windows.panel": { place: "left", isFolded: true }, "windows.files": { place: "top-left" } },
+    {
+      "windows.panel": { position: "left", isCollapsed: true },
+      "windows.files": { position: "top-left" },
+    },
   );
-  const next = withChanges(both, { "windows.panel": { place: "right" } });
+  const next = withChanges(both, { "windows.panel": { position: "right" } });
   assert.deepEqual(next, {
     font: "page",
-    windows: { panel: { place: "right", isFolded: true }, files: { place: "top-left" } },
+    windows: { panel: { position: "right", isCollapsed: true }, files: { position: "top-left" } },
   });
   assert.deepEqual(withChanges(next, { "windows.panel": undefined }), {
     font: "page",
-    windows: { files: { place: "top-left" } },
+    windows: { files: { position: "top-left" } },
   });
 });
 
@@ -174,17 +177,17 @@ test("a control is shown until the repository or the person says otherwise, and 
 });
 
 test("what is written in a command is read as the value that the rule wants", () => {
-  assert.deepEqual(readWritten("windows.panel.isFolded", "true").value, { isFolded: true });
+  assert.deepEqual(readWritten("windows.panel.isCollapsed", "true").value, { isCollapsed: true });
   assert.deepEqual(readWritten("windows.panel.x", "20.5").value, { x: 20.5 });
-  const { name, value } = readWritten("windows.panel.zones", "files, comments");
-  assert.deepEqual([value, mistakeIn(name, value)], [{ zones: ["files", "comments"] }, undefined]);
+  const { name, value } = readWritten("windows.panel.panes", "files, comments");
+  assert.deepEqual([value, mistakeIn(name, value)], [{ panes: ["files", "comments"] }, undefined]);
   for (const wrong of ["files,files", "", "files,1"]) {
-    const written = readWritten("windows.panel.zones", wrong);
+    const written = readWritten("windows.panel.panes", wrong);
     assert.match(mistakeIn(name, written.value) ?? "", /different names, with commas/);
   }
-  assert.deepEqual(readWritten("windows.panel.place", "7"), {
+  assert.deepEqual(readWritten("windows.panel.position", "7"), {
     name: "windows.panel",
-    value: { place: "7" },
+    value: { position: "7" },
   });
   assert.deepEqual(readWritten("textSize", "120"), { name: "textSize", value: 120 });
 });

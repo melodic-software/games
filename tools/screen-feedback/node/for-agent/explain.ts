@@ -35,12 +35,12 @@ export function explain(
       return refusal(`Say why for comment ${keyOf(about)}. Nothing was stored.`);
     case "comment-unknown":
       return refusal(
-        `Comment ${keyOf(about)} is not in the log: it was not sent yet, or the history was cleared. Nothing was stored.`,
+        `Comment ${keyOf(about)} is not in the log: it is still a draft, or the history was cleared. Nothing was stored.`,
         ["listen"],
       );
-    case "not-sent-yet":
+    case "has-draft":
       return refusal(
-        `The person has words that are not sent yet for ${[about, ...others].map(keyOf).join(", ")}. Ask them to send or delete these. Nothing was deleted.`,
+        `The person has drafts for ${[about, ...others].map(keyOf).join(", ")}. Ask them to send or delete these. Nothing was deleted.`,
         ["listen"],
       );
     case "not-set":

@@ -6,7 +6,7 @@ import { patienceMinutes } from "../../core/agent-now.ts";
 import { exampleOfKinds } from "../../core/comment-kinds.ts";
 import { isLook, lookNames } from "../../core/look-rules.ts";
 import { allowedBy, allRules } from "../../core/settings.ts";
-import { allowedPlaces } from "../../core/window-placements.ts";
+import { allowedPositions } from "../../core/window-placements.ts";
 import { folderInRepository, folderOfUser } from "../settings-files.ts";
 import { commandsWith } from "../slices.ts";
 import { waysIntoPage } from "./ways-into-a-page.ts";
@@ -63,9 +63,9 @@ It ends one minute after its last page was closed.
       Waits until the person sends something, prints all that waits, and ends. It changes no comment,
       so it may be stopped and started again. With --timeout it ends after that time in any case.
       One listens at a time: a new one ends the one before.
-      "unsentCount" in the answers of open, listen and comments is how many comments and replies the
-      person has begun and not sent, and "unsentSince" is when the first was begun. Only the person
-      can send them, and you do not get their words: ask whether they meant to.
+      "draftCount" in the answers of open, listen and comments is how many drafts of comments and
+      replies the person has, and "draftsSince" is when the first was begun. Only the person can
+      send them, and you do not get their words: ask whether they meant to.
   screen-feedback ack <batch>
       Says that you have read a batch. Until then it comes again.
   screen-feedback reply <comment> <in-progress|done|declined|question> [text]
@@ -87,7 +87,7 @@ It ends one minute after its last page was closed.
       the last actions, page errors and failed requests, "browser" is the browser, and "pageState" the
       state that the page itself handed over. "values" are values of the page that the person wants
       changed. "leftOut" names what is off, what the person removed, and page errors and failed
-      requests when the page brings the tool along: only "open" hears those. "rewordings" are words
+      requests when the page brings the tool along: only "open" hears those. "suggestedEdits" are words
       to put in place of others.
   screen-feedback settings [<name>]
       What can be set: the value now, who set it, what else is allowed, and mistakes in the files.
@@ -97,8 +97,8 @@ It ends one minute after its last page was closed.
       over the repository. Without a value it is reset. The settings and their defaults:
 ${linesOfSettings(slices)}
       What a comment can be: set commentKinds "${exampleOfKinds}"
-      Where a window stands: set windows.panel.place left  (${allowedPlaces})
-      The look begins with the theme, and these lie on top. "settings <name>" says what each can be:
+      Where a window stands: set windows.panel.position left  (${allowedPositions})
+      These come from the theme, and what you set lies on top. "settings <name>" says what each can be:
 ${linesOfLook}
       Another theme takes them back; what was changed is kept as a theme, and "note" says its name.
       Own themes are files: ${join(folderOfUser(), "themes")}/*.json for this user,
@@ -106,14 +106,14 @@ ${linesOfLook}
       ${exampleOfTheme}
 ${[...commandsWith(slices).values()].map(({ help }) => help).join("\n")}
   screen-feedback export --output <new folder>
-      Writes the history, all that was sent and all replies, with the files. What is not sent yet is
-      not in it.
+      Writes the history, all that was sent and all replies, with the files. Drafts are not in
+      it.
   screen-feedback import <folder>
-      Adds an exported history to this one. What is known already is not added again. A copy that a
-      person saved in the panel is such a folder in a zip file: unpack it first.
+      Adds an exported history to this one. What is known already is not added again. What a person
+      exports in the panel is such a folder in a zip file: unpack it first.
   screen-feedback clear
-      Deletes the history. Export it first if anybody may need it. Refused while the person has words
-      for it that are not sent, or you have not read all.
+      Deletes the history. Export it first if anybody may need it. Refused while the person has drafts
+      for it, or you have not read all.
   screen-feedback close
       Ends the session and its window. What was said stays.
 

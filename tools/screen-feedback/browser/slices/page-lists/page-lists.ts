@@ -80,21 +80,21 @@ export const pageLists: PanelSlice = ({ page, screen }) => {
   }
   async function act(list: string, entry: Entry, action: ActionInList): Promise<void> {
     const name = nameOf(list, entry.id, action.id);
-    const refusal = action.refusedBecause ?? (await refusalOf(list, entry, action));
+    const refusal = action.disabledReason ?? (await refusalOf(list, entry, action));
     const key = keys.get(name);
     const top = key ? topOf(key) : 0;
     show();
     answer(nameOf(list, entry.id), name, refusal, top);
   }
   function drawAction(list: string, entry: Entry, action: ActionInList): HTMLElement {
-    const { title, refusedBecause } = action;
+    const { title, disabledReason } = action;
     const key = quietKey(
       { words: title, name: `${title}: ${entry.title}` },
       () => void act(list, entry, action),
     );
-    if (refusedBecause !== undefined) {
+    if (disabledReason !== undefined) {
       key.ariaDisabled = "true";
-      key.title = refusedBecause;
+      key.title = disabledReason;
     }
     keys.set(nameOf(list, entry.id, action.id), key);
     return key;
@@ -110,7 +110,7 @@ export const pageLists: PanelSlice = ({ page, screen }) => {
       "li",
       {},
       make("span", {}, entry.title),
-      entry.about === undefined ? undefined : make("p", { class: "told" }, entry.about),
+      entry.description === undefined ? undefined : make("p", { class: "told" }, entry.description),
       make("div", { class: "keys" }, ...entry.actions.map((one) => drawAction(list, entry, one))),
       drawAnswer(nameOf(list, entry.id)),
     );

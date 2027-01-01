@@ -148,6 +148,6 @@ test("of several answers all are stored or none", inBrowser, async () => {
   assert.match(await refused(unexplained), /Say why for comment c1/);
   assert.equal((await run(["reply", "-"], said(1))).exitCode, 0);
   await page.keyboard.press("Escape");
-  await person.press("Done");
+  await person.press("Resolved");
   await person.sees("Larger");
 });

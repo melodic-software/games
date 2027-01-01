@@ -76,7 +76,7 @@ test(
     await person.sees("image.png");
     await person.seesNoLonger("Saving file");
     await page.keyboard.press("Control+Enter");
-    await person.seesNoLonger("Not sent");
+    await person.seesNoLonger("Draft");
     const { messages: said } = (await ask({ word: "comments", comment: "c1" })).comment;
     const [pasted] = said.at(-1).files;
     const { width, height } = await seePicture(browser, pasted.path);
@@ -94,7 +94,7 @@ test(
     await (await chooser).setFiles(list);
     await person.sees("a list.txt");
     await person.press("Send all");
-    await person.seesNoLonger("Not sent");
+    await person.seesNoLonger("Draft");
     const [note] = (await ask({ word: "comments", comment: "c2" })).comment.files;
     assert.ok(readFileSync(note.path).equals(notInUtf8));
     assert.match(note.path, /a list\.txt$/);
@@ -219,9 +219,9 @@ test("a folder cannot come along, and the person is told", inBrowser, async () =
   await person.mark(60, 60);
   await person.write("All of these");
   await drop(page, person, field, join(folder, "drafts"));
-  await person.sees("Not kept: drafts. Add it again if you need it.");
+  await person.sees("Not saved: drafts. Add it again if you need it.");
   await person.press("Send now");
-  await person.sees("Sent · Not kept: drafts");
+  await person.sees("Sent · Not saved: drafts");
   const { text, files, missingFiles } = (await ask({ word: "comments", comment: "c1" })).comment;
   assert.deepEqual([text, files, missingFiles], ["All of these", undefined, ["drafts"]]);
 
@@ -230,13 +230,13 @@ test("a folder cannot come along, and the person is told", inBrowser, async () =
   await person.press("Reply");
   await person.write("And these");
   await drop(page, person, field, join(folder, "photos"));
-  await person.sees("Not kept: photos. Add it again if you need it.");
+  await person.sees("Not saved: photos. Add it again if you need it.");
   await page.keyboard.press("Control+Enter");
-  await person.sees("Sent · Not kept: drafts, photos");
+  await person.sees("Sent · Not saved: drafts, photos");
   await person.seesNoLonger("Add it again");
   await person.press("1");
   await person.sees("And these");
-  await person.sees("Not kept: photos");
+  await person.sees("Not saved: photos");
 });
 
 test("another window does not give a file up while it is still coming", inBrowser, async () => {
@@ -258,9 +258,9 @@ test("another window does not give a file up while it is still coming", inBrowse
   await drop(page, person, field, large);
   await person.sees("Saving file");
   await page.close();
-  await other.sees("Not kept yet: large.bin");
+  await other.sees("Not saved yet: large.bin");
   await other.press("Send all");
-  await other.sees("Sent · Not kept: large.bin");
+  await other.sees("Sent · Not saved: large.bin");
   const { missingFiles } = (await ask({ word: "comments", comment: "c1" })).comment;
   assert.deepEqual(missingFiles, ["large.bin"]);
 });
@@ -294,10 +294,10 @@ test(
     await person.sees("Saving file");
     await page.reload();
     const again = await personAt(page);
-    await again.sees("Not kept: large.bin. Add it again if you need it.");
+    await again.sees("Not saved: large.bin. Add it again if you need it.");
     assert.equal(await again.words("Comment"), "See the file");
     await again.press("Send now");
-    await again.sees("Sent · Not kept: large.bin");
+    await again.sees("Sent · Not saved: large.bin");
     const { missingFiles } = (await ask({ word: "comments", comment: "c1" })).comment;
     assert.deepEqual(missingFiles, ["large.bin"]);
   },

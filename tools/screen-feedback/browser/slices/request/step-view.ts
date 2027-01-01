@@ -69,7 +69,7 @@ function headOf(
   const [only, ...others] = questions;
   const question = others.length === 0 ? only?.question : undefined;
   const head = title ?? question ?? text ?? onRequest;
-  const about = title === undefined ? only && others.length === 0 && only.about : text;
+  const about = title === undefined ? only && others.length === 0 && only.description : text;
   return { title: head, about: about || "" };
 }
 
@@ -102,7 +102,7 @@ export function stepView({ screen, request, step, isFirst, acts }: Given): StepV
         : []),
       ...paragraphs(
         isElsewhere(step.text),
-        ...questions.map((question) => isElsewhere(question.about)),
+        ...questions.map((question) => isElsewhere(question.description)),
       ),
       ...views.flatMap(({ view }) => view.more),
     ],

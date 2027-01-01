@@ -33,7 +33,7 @@ import {
 import { openWithOneTab, windowIn } from "../core/fixtures/window.ts";
 import type { Comment } from "../core/generated/feedback-log.ts";
 import { memoryStorage } from "../core/memory-storage.ts";
-import { withRewording } from "../core/rewording.ts";
+import { withSuggestedEdit } from "../core/suggested-edit.ts";
 import { withValueChanges } from "../core/value-changes.ts";
 import { type Fault, faults, type SmallService, smallService } from "./fixtures/small-service.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
@@ -156,7 +156,7 @@ async function openWindow(storage: Storage, name = "delivery") {
 const sendAll = (
   person: Pick<PersonSession, "send">,
   shown: ReturnType<typeof windowIn>,
-): Promise<void> => person.send(shown().unsent.map((item) => item.id));
+): Promise<void> => person.send(shown().drafts.map((item) => item.id));
 const marked = (number: number, words: string) =>
   comment(number, words, {
     target: [
@@ -529,7 +529,7 @@ test("the service gets what the page and the browser say about themselves", asyn
       viewport: { width: 1280, height: 800, pixelRatio: 1 },
       title: "Parcels of Ann",
       scroll: { x: 0, y: 300 },
-      pageState: { about: "Step 2 of 3", now: '{"step":2}' },
+      pageState: { description: "Step 2 of 3", now: '{"step":2}' },
       browser: {
         name: "Browser 1",
         platform: "Linux",
@@ -579,15 +579,15 @@ test("the service gets the new words that a person suggests, also when they say 
   const { person, shown, deliver } = await openWindow(memoryStorage());
   const quote = { type: "TextQuoteSelector", exact: "Three parcels" } as const;
   const about: Comment["target"][0] = { ...target(31), selector: [quote] };
-  const reworded = (number: number, to: string): Comment =>
-    withRewording(comment(number, "", { target: [about] }), { target: id(31), to });
-  await person.keep(reworded(1, "Four parcels"));
-  await person.keep(reworded(2, ""));
+  const withNewWords = (number: number, to: string): Comment =>
+    withSuggestedEdit(comment(number, "", { target: [about] }), { target: id(31), to });
+  await person.keep(withNewWords(1, "Four parcels"));
+  await person.keep(withNewWords(2, ""));
   await sendAll(person, shown);
   await deliver();
   assert.deepEqual(firstLines(), [
-    'Reword "Three parcels" to "Four parcels"',
-    'Remove "Three parcels"',
+    'Suggested edit: "Three parcels" to "Four parcels"',
+    'Suggested edit: remove "Three parcels"',
   ]);
 });
 

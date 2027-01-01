@@ -80,7 +80,7 @@ export const startGame = (page: Page): Promise<void> =>
         },
         state: {
           read: () => ({
-            about: `Ball at ${game.ballX}, speed ${game.speed}`,
+            description: `Ball at ${game.ballX}, speed ${game.speed}`,
             now: { ballX: game.ballX, speed: game.speed },
           }),
           restore(now) {
@@ -119,10 +119,10 @@ export const startGame = (page: Page): Promise<void> =>
                 {
                   id: "first",
                   title: "First level",
-                  about: "Slow",
+                  description: "Slow",
                   actions: [
                     { id: "start", title: "Start" },
-                    { id: "delete", title: "Delete", refusedBecause: "The first level stays." },
+                    { id: "delete", title: "Delete", disabledReason: "The first level stays." },
                   ],
                 },
               ],
@@ -139,7 +139,7 @@ export const startGame = (page: Page): Promise<void> =>
           listeners.add(changed);
           return () => listeners.delete(changed);
         },
-        connected(feedback) {
+        onReady(feedback) {
           game.feedback = feedback;
           feedback.keepClear(game.clear);
         },

@@ -10,7 +10,7 @@ export interface Step {
 }
 export type AgentNow =
   | { readonly is: "available" }
-  | { readonly is: "unread"; readonly since: string; readonly lastActive?: string }
+  | { readonly is: "sent"; readonly since: string; readonly lastActive?: string }
   | { readonly is: "read"; readonly since: string }
   | { readonly is: "working"; readonly since: string; readonly step: Step }
   | { readonly is: "not-responding"; readonly since: string; readonly step?: Step }
@@ -79,7 +79,7 @@ export function agentNow(known: Known, now: number): AgentNow {
   }
   const [waiting] = waitingBatches(state);
   if (waiting && !isListening) {
-    return { is: "unread", since: state.batches.get(waiting.id)?.created ?? "", ...active };
+    return { is: "sent", since: state.batches.get(waiting.id)?.created ?? "", ...active };
   }
   if (busy && isFresh) {
     return { is: "read", since: busy.at };

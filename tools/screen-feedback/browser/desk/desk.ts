@@ -27,9 +27,9 @@ import { openLateWords } from "./late-words.ts";
 import type { KeepPlacement } from "./own-window.ts";
 import { openPanel } from "./panel.ts";
 import type { Pictures } from "./pictures.ts";
+import { openReturnFocus } from "./return-focus.ts";
 import { undoByKey } from "./undo-by-key.ts";
 import { unstoredResponses } from "./unstored-responses.ts";
-import { openWayBack } from "./way-back.ts";
 
 const besideMark = 24;
 
@@ -87,8 +87,8 @@ export function openDesk({
         isOn: boolean;
       }
     | undefined;
-  const kept = (id: string): View["unsent"][number] | undefined =>
-    view?.unsent.find((item) => item.id === id);
+  const kept = (id: string): View["drafts"][number] | undefined =>
+    view?.drafts.find((item) => item.id === id);
 
   function explain(error: unknown): string {
     return wordsForPerson(error, {
@@ -150,7 +150,7 @@ export function openDesk({
     openWindow: (name) => panel.openWindow(name),
     panelForm: () => panel.form(),
     resizePanel: (across, down) => panel.resizeBy(across, down),
-    unfold: () => panel.unfold(),
+    expand: () => panel.expand(),
     standSmall: (form) => panel.standSmall(form),
     pointAt,
     offerCommentKinds(kinds) {
@@ -183,13 +183,13 @@ export function openDesk({
     kindsNow: () => commentKinds ?? view?.settings.commentKinds,
     neighborsOf: (opened) => neighborsOf([{ comments: listed }], opened),
   });
-  const wayBack = openWayBack(root);
+  const returnFocus = openReturnFocus(root);
   const late = openLateWords((last, words) => {
     const isGone = view && contentOf(newestSent(view.state, last.item)) === contentOf(last.item);
     const item = isGone ? newReply(threadIdOf(last.item)) : last.item;
     drafts.begin({ ...last, item });
     drafts.write(`${textOf(drafts.now()?.item ?? item)} ${words}`.trim());
-  }, wayBack);
+  }, returnFocus);
   let written: Draft | undefined;
   let opened = "";
   takeFilesOn(root, (given) => {
@@ -260,14 +260,14 @@ export function openDesk({
     if (known?.status === "withdrawn") {
       session.pass({ type: "go-to", target: known.comment.target[0].id });
     } else if (known) {
-      drafts.begin({ item: known.unsent.at(-1) ?? newReply(id), ...placeOf(known.comment) });
+      drafts.begin({ item: known.drafts.at(-1) ?? newReply(id), ...placeOf(known.comment) });
     }
   }
   function followWriting(): { readonly isOver: boolean } {
     const last = written;
     written = drafts.now();
     if (!last && written) {
-      wayBack.note(threadIdOf(written.item));
+      returnFocus.note(threadIdOf(written.item));
     }
     if (last && !written && drafts.isWanted(last.item) && root.activeElement) {
       late.waitFor(last);
@@ -284,8 +284,8 @@ export function openDesk({
     panel.holdOpen(isWritingInPanel());
     panel.node.toggleAttribute("data-aside", drafts.waitsFor() === "area");
     editor.show(now);
-    if (isOver && wayBack.isLost()) {
-      wayBack.go();
+    if (isOver && returnFocus.isLost()) {
+      returnFocus.go();
     }
     followOpened();
   }
@@ -296,7 +296,7 @@ export function openDesk({
     }
     opened = next;
     if (isWritingInPanel()) {
-      panel.unfold();
+      panel.expand();
     }
     const { arrow, box } = written?.where ?? {};
     uncover(arrow ?? box);
@@ -389,10 +389,10 @@ export function openDesk({
     focus: panel.focus,
     panel: panel.node,
     startPanelAt: panel.startAt,
-    foldForNow: panel.foldForNow,
+    collapseForNow: panel.collapseForNow,
     editor: editor.node,
     placeEditor: editor.place,
-    unfold: panel.unfold,
+    expand: panel.expand,
     letsGo: late.letsGo,
     undoesByKey: undoByKey(root, drafts),
     leftBehind: (): LeftBehind => ({ ...drafts.leftBehind(), responses: responses.all() }),

@@ -4,10 +4,6 @@ What the nouns mean that libraries, tools and servers share.
 
 ## Terms
 
-### Answer
-
-In screen feedback, what the agent says about one comment: in progress, done, a question, or declined.
-
 ### Available
 
 In screen feedback, the agent is ready for comments.
@@ -18,7 +14,7 @@ The comments and replies that a person sends to the agent in one step.
 
 ### Callout
 
-What the agent says about one target on a page. A **recommendation** has a verdict, any judgment of the target, and is shown with its evidence and the number of its sources. A **note** only explains or asks; its links are for further reading. A mark covers a callout when more than half of the callout lies in the mark, or more than half of the mark on the callout. A comment that answers a callout is about the target of the callout, and names the callout.
+What the agent says about one target on a page. A **finding** is any judgment of the target, and is shown with its evidence and the number of its sources. A **note** only explains or asks; its links are for further reading. A mark covers a callout when more than half of the callout lies in the mark, or more than half of the mark on the callout. A comment that answers a callout is about the target of the callout, and names the callout.
 
 ### Capability
 
@@ -26,11 +22,15 @@ A library or a tool: one folder describing what it is for and when to use it. Di
 
 ### Comment
 
-What a person says about one or more targets, or about a whole page. A **reply** continues the conversation about it.
+What a person says about one or more targets, or about a whole page. A [reply](#reply) continues the conversation about it.
 
 ### Disconnected
 
 In screen feedback, the tool itself has stopped. Until it runs again, the agent hears nothing.
+
+### Draft
+
+In screen feedback, a comment, a reply or an answer that the person has not sent.
 
 ### Harness
 
@@ -54,15 +54,27 @@ A runtime startup check that verifies required external binaries and capabilitie
 
 ### Presence
 
-In screen feedback, what a person sees of the agent, of what was sent to it, and of the tool: [available](#available), [working](#working), [not responding](#not-responding), [offline](#offline), [disconnected](#disconnected), [unread](#unread) or [read](#read).
+In screen feedback, what a person sees of the agent, of what was sent to it, and of the tool: [available](#available), [working](#working), [not responding](#not-responding), [offline](#offline), [disconnected](#disconnected), [sent](#sent) or [read](#read).
 
 ### Read
 
 In screen feedback, the agent has read what was sent.
 
+### Reply
+
+In screen feedback, what the agent or the person adds to a comment. Each reply of the agent has a status: in progress, done, declined, or a question. What a person says to a question of a request is an answer.
+
+### Resolved
+
+In screen feedback, a comment that the agent has done or declined, or that the person withdrew.
+
 ### Round
 
 A set of options or briefs evaluated together: design questions answered beside a running game, or generated images ranked and picked from one brief.
+
+### Sent
+
+In screen feedback, the agent has not yet read what was sent.
 
 ### Snapshot
 
@@ -78,7 +90,7 @@ What a comment or a callout is about: a thing, a point, an area, a drawing or wo
 
 ### Unread
 
-In screen feedback, the agent has not read what was sent.
+In screen feedback, a reply of the agent that the person has not read.
 
 ### Working
 

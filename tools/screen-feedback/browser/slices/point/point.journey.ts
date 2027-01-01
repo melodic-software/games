@@ -10,7 +10,7 @@ export const pointJourney: Journey = {
     const usePoint = (): Promise<void> => page.keyboard.press("Alt+Shift+KeyF");
     const other = await place.other(page);
     const thing = await place.thing(page);
-    await run(["set", "windows.conversation.place", "mark"]);
+    await run(["set", "windows.conversation.position", "mark"]);
     await usePoint();
     await person.mark(other.x, other.y);
     await usePoint();
@@ -47,7 +47,7 @@ export const pointJourney: Journey = {
     await person.mark(other.x, other.y);
     await person.press("Add");
     await person.seesNoLonger("Add");
-    assert.equal((await run(["comments"])).answer.unsentCount, 1, "it was asked for");
+    assert.equal((await run(["comments"])).answer.draftCount, 1, "it was asked for");
     await person.isOff("Point");
     assert.equal(await isHeld(), false);
 

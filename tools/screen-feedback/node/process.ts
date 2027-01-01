@@ -132,14 +132,14 @@ function handlerOf(parts: Parts): Handle {
   const urlNow = (): string | undefined => window.url() ?? ordinary.url();
   const now = async () => {
     const read = await agent.read();
-    const { unsentCount, unsentSince } = read;
-    const notSent = { unsentCount, ...(unsentSince !== undefined && { unsentSince }) };
-    return { ...read, notSent, tell: forAgent(read, pathOf) };
+    const { draftCount, draftsSince } = read;
+    const drafts = { draftCount, ...(draftsSince !== undefined && { draftsSince }) };
+    return { ...read, drafts, tell: forAgent(read, pathOf) };
   };
 
   async function open(url: string, attach?: string): Promise<Response> {
     agent.opens();
-    const { unsentCount, notSent, isEditorOpen, tell } = await now();
+    const { draftCount, drafts, isEditorOpen, tell } = await now();
     const shown = window.url();
     if (attach !== undefined && !window.canAttach(attach)) {
       return refusal(
@@ -147,7 +147,7 @@ function handlerOf(parts: Parts): Handle {
         ["close"],
       );
     }
-    if (shown !== undefined && !window.isAt(url) && (unsentCount > 0 || isEditorOpen)) {
+    if (shown !== undefined && !window.isAt(url) && (draftCount > 0 || isEditorOpen)) {
       return refusal(
         `The person is writing on ${withoutSecrets(shown)}. The page stays until they have sent it. Listen for it, then open the next page.`,
         ["listen"],
@@ -157,7 +157,7 @@ function handlerOf(parts: Parts): Handle {
     const note = wasOpen && { note: hints.openAlready };
     const page = withoutSecrets(url);
     const unfinished = tell.unfinished();
-    return done({ page, browser, ...notSent, unfinished, ...note, ...toolNow() }, ...nextOf(tell));
+    return done({ page, browser, ...drafts, unfinished, ...note, ...toolNow() }, ...nextOf(tell));
   }
   const toolNow = () => ({
     ...(window.problemOfTool() && { problem: window.problemOfTool() }),
@@ -177,14 +177,14 @@ function handlerOf(parts: Parts): Handle {
       const note = `${ended.signal.reason} ${hints.ended}`;
       return done({ ended: true, note });
     }
-    const { notSent, tell } = await now();
+    const { drafts, tell } = await now();
     if (heard.type === "stopped") {
       const unfinished = tell.unfinished();
-      return done({ waiting: true, ...notSent, unfinished, ...toolNow() }, ...nextOf(tell));
+      return done({ waiting: true, ...drafts, unfinished, ...toolNow() }, ...nextOf(tell));
     }
     const batches = tell.batches(heard.batches);
     const unfinished = tell.unfinished();
-    return done({ batches, ...notSent, unfinished, ...toolNow() }, "ack", heard.batches[0].id);
+    return done({ batches, ...drafts, unfinished, ...toolNow() }, "ack", heard.batches[0].id);
   }
 
   async function acknowledge(batch: string): Promise<Response> {
@@ -225,13 +225,13 @@ function handlerOf(parts: Parts): Handle {
   }
 
   async function comments(key: string | undefined): Promise<Response> {
-    const { notSent, isEditorOpen, tell } = await now();
+    const { drafts, isEditorOpen, tell } = await now();
     if (key === undefined) {
       const page = urlNow();
       const requests = tell.requests();
       return done({
         page: page === undefined ? null : withoutSecrets(page),
-        ...notSent,
+        ...drafts,
         isEditorOpen,
         comments: tell.comments(),
         ...(requests.length > 0 && { requests }),
@@ -266,8 +266,8 @@ function handlerOf(parts: Parts): Handle {
   }
   async function clear(): Promise<Response> {
     await agent.clear();
-    const { unsentCount } = await now();
-    return done({ cleared: true, unsentCount, note: hints.cleared }, "listen");
+    const { draftCount } = await now();
+    return done({ cleared: true, draftCount, note: hints.cleared }, "listen");
   }
 
   async function act(request: Request, gone: AbortSignal): Promise<Response> {
@@ -294,9 +294,9 @@ function handlerOf(parts: Parts): Handle {
       case "clear":
         return clear();
       case "close": {
-        const { unsentCount } = await agent.read();
+        const { draftCount } = await agent.read();
         ended.abort(whyEnded.closed);
-        return done({ closed: true, unsentCount });
+        return done({ closed: true, draftCount });
       }
       default:
         return (

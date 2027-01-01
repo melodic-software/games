@@ -83,40 +83,40 @@ async function startProgramHere(
   });
 }
 
-async function keepIn({ log: events }: Store, unsent: readonly Reply[]): Promise<void> {
+async function keepIn({ log: events }: Store, drafts: readonly Reply[]): Promise<void> {
   using storage = folderStorage(events);
-  for (const item of unsent) {
+  for (const item of drafts) {
     await storage.keep(item);
   }
 }
 
 export async function openLoop(
   cleanUp: AsyncDisposableStack,
-  unsent: readonly Reply[] = [],
+  drafts: readonly Reply[] = [],
   build = buildOnce,
 ): Promise<Loop> {
-  return openLoopWith(cleanUp, { tool: ownFolder, build, unsent });
+  return openLoopWith(cleanUp, { tool: ownFolder, build, drafts });
 }
 export async function openLoopOfNewPerson(cleanUp: AsyncDisposableStack): Promise<Loop> {
-  return openLoopWith(cleanUp, { tool: ownFolder, build: buildOnce, unsent: [], isNew: true });
+  return openLoopWith(cleanUp, { tool: ownFolder, build: buildOnce, drafts: [], isNew: true });
 }
 export async function openWholeLoop(
   cleanUp: AsyncDisposableStack,
   tool = ownFolder,
 ): Promise<Loop> {
-  return openLoopWith(cleanUp, { tool, unsent: [] });
+  return openLoopWith(cleanUp, { tool, drafts: [] });
 }
 
-export const largePanel = { windows: { panel: { isFolded: false } } };
+export const largePanel = { windows: { panel: { isCollapsed: false } } };
 interface LoopWanted {
   readonly tool: string;
   readonly build?: Build;
-  readonly unsent: readonly Reply[];
+  readonly drafts: readonly Reply[];
   readonly isNew?: true;
 }
 async function openLoopWith(
   cleanUp: AsyncDisposableStack,
-  { tool, build, unsent, isNew }: LoopWanted,
+  { tool, build, drafts, isNew }: LoopWanted,
 ): Promise<Loop> {
   const isWhole = build === undefined;
   const command = join(tool, "commands", "screen-feedback.ts");
@@ -137,7 +137,7 @@ async function openLoopWith(
     cleanUp.defer(async () => void (await run(["close"])));
   } else {
     makeStore(store, folder);
-    await keepIn(store, unsent);
+    await keepIn(store, drafts);
     await startProgramHere(store, build, cleanUp);
   }
 

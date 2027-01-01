@@ -16,7 +16,7 @@ export function sessionOverDriver(
 ): SessionOfPage {
   const call = Reflect.get(globalThis, ask) as (text: string) => void;
   const leaving = new Map<string, Blob>();
-  const requests = openRequests(() => connected("lost"));
+  const requests = openRequests(() => connected("disconnected"));
   requests.sendBy(call);
   const { ask: request } = requests;
   const { calls, listen, tell, heard } = sessionByAsking(request, quietMilliseconds);
@@ -55,9 +55,9 @@ export function sessionOverDriver(
       addEventListener("focus", use, { capture: true, signal });
       request({ type: "open", isLate }).catch(() => undefined);
     },
-    tellAction(action) {
+    tellBreadcrumb(breadcrumb) {
       const request = newIdAlsoOnPlainHttp();
-      call(JSON.stringify({ type: "acted", action, request } satisfies FromDocument));
+      call(JSON.stringify({ type: "breadcrumb", breadcrumb, request } satisfies FromDocument));
     },
     tellTyped(words) {
       const request = newIdAlsoOnPlainHttp();

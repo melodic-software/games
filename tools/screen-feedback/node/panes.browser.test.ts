@@ -26,7 +26,7 @@ async function shows(person: Person, ...wanted: Part[]): Promise<void> {
 }
 const edgesNow = (person: Person) =>
   person.look((root) =>
-    [...root.querySelectorAll<HTMLElement>(".zone-edge")]
+    [...root.querySelectorAll<HTMLElement>(".pane-edge")]
       .filter((edge) => edge.checkVisibility())
       .map((edge) => {
         const { x, y, width, height } = edge.getBoundingClientRect();
@@ -45,7 +45,7 @@ async function edge(person: Person, at = 0) {
 const near = (one: number, other: number): boolean => Math.abs(one - other) < 2;
 const keptIn = ({ personFile }: Loop) => JSON.parse(readFileSync(personFile, "utf8")).windows;
 
-async function openAt(cleanUp: AsyncDisposableStack, place: "left" | "bottom") {
+async function openAt(cleanUp: AsyncDisposableStack, position: "left" | "bottom") {
   const loop = await openLoop(cleanUp);
   const page = await loop.open("/page");
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -61,22 +61,22 @@ async function openAt(cleanUp: AsyncDisposableStack, place: "left" | "bottom") {
   await person.seesNoLonger("Saving file");
   await page.keyboard.press("Enter");
   await person.seesNoLonger("Send now");
-  await loop.ask({ word: "set", scope: "user", name: "windows.panel", value: { place } });
+  await loop.ask({ word: "set", scope: "user", name: "windows.panel", value: { position } });
   return { loop, page, person };
 }
 
-suite("the zones of a whole side", () => {
+suite("the panes of a whole side", () => {
   test("list, conversation and files stand together where there is room", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person } = await openAt(cleanUp, "left");
     await shows(person, "comments", "files");
     await person.press("1");
     await shows(person, "comments", "conversation", "files");
-    await person.press("Fold Conversation");
+    await person.press("Collapse Conversation");
     await shows(person, "comments", "files");
     await person.press("1");
     await shows(person, "comments", "conversation", "files");
-    await person.press("Conversation in a window of its own");
+    await person.press("Detach Conversation");
     await shows(person, "comments", "conversation", "files");
     assert.equal((await edgesNow(person)).length, 1, "the files have an edge with the list");
     await person.press("In the panel");
@@ -104,32 +104,32 @@ suite("the zones of a whole side", () => {
     const pulled = await edge(person);
     assert.ok(near(pulled.middle.y, start.middle.y - 100), JSON.stringify([start, pulled]));
     await person.look((root) =>
-      root.querySelector<HTMLElement>(".zone-edge:not([hidden])")?.focus(),
+      root.querySelector<HTMLElement>(".pane-edge:not([hidden])")?.focus(),
     );
     await page.keyboard.press("ArrowDown");
     const moved = await edge(person);
     assert.ok(near(moved.middle.y, pulled.middle.y + 24), JSON.stringify([pulled, moved]));
     assert.ok(moved.value > pulled.value);
-    await person.press("Fold Files");
+    await person.press("Collapse Files");
     await shows(person, "comments");
-    const isFolded = (): boolean => keptIn(loop).files.isFolded === true;
-    assert.equal(await valueAtLast(async () => isFolded(), true), true);
+    const isCollapsed = (): boolean => keptIn(loop).files.isCollapsed === true;
+    assert.equal(await valueAtLast(async () => isCollapsed(), true), true);
 
     await page.reload();
     const again = await personAt(page);
     await shows(again, "comments");
-    await again.press("Unfold Files");
+    await again.press("Expand Files");
     await shows(again, "comments", "files");
     assert.ok(near((await edge(again)).middle.y, moved.middle.y), "the edge is where it was");
   });
 
-  test("a zone moves up by mouse and by key, and stays there", inBrowser, async () => {
+  test("a pane moves up by mouse and by key, and stays there", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { loop, page, person } = await openAt(cleanUp, "left");
     const heads = (one: Person): Promise<string[]> =>
       one.look((root) =>
-        [...root.querySelectorAll<HTMLElement>(".zone")].map(
-          (zone) => zone.querySelector(".zone-fold")?.ariaLabel?.split(" ").at(-1) ?? "",
+        [...root.querySelectorAll<HTMLElement>(".pane")].map(
+          (pane) => pane.querySelector(".pane-collapse")?.ariaLabel?.split(" ").at(-1) ?? "",
         ),
       );
     const standAs = async (one: Person, ...wanted: string[]): Promise<void> =>
@@ -144,7 +144,7 @@ suite("the zones of a whole side", () => {
     await person.goToKey("Move Files up");
     await page.keyboard.press("Enter");
     await standAs(person, "Files", "Comments", "Conversation");
-    assert.equal(await person.focused(), "Fold Files", "its own key is gone at the top");
+    assert.equal(await person.focused(), "Collapse Files", "its own key is gone at the top");
     assert.match(await person.words("Comment"), /Wider/);
     await person.goToKey("Move Conversation up");
     await page.keyboard.press("Enter");
@@ -152,17 +152,17 @@ suite("the zones of a whole side", () => {
     assert.equal(await person.focused(), "Move Conversation up");
     const before = await edge(person, 1);
     await person.look((root) =>
-      [...root.querySelectorAll<HTMLElement>(".zone-edge")].at(1)?.focus(),
+      [...root.querySelectorAll<HTMLElement>(".pane-edge")].at(1)?.focus(),
     );
     await page.keyboard.press("ArrowUp");
     assert.ok(near((await edge(person, 1)).middle.y, before.middle.y - 24));
     const kept = ["files", "conversation", "comments"];
-    assert.deepEqual(await valueAtLast(async () => keptIn(loop).panel.zones, kept), kept);
+    assert.deepEqual(await valueAtLast(async () => keptIn(loop).panel.panes, kept), kept);
     await page.reload();
     await standAs(await personAt(page), "Files", "Conversation", "Comments");
   });
 
-  test("at the bottom the zones stand beside each other", inBrowser, async () => {
+  test("at the bottom the panes stand beside each other", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person } = await openAt(cleanUp, "bottom");
     await person.press("1");
@@ -170,7 +170,7 @@ suite("the zones of a whole side", () => {
     const before = await edge(person, 1);
     assert.equal(before.lies, "vertical");
     await person.look((root) =>
-      [...root.querySelectorAll<HTMLElement>(".zone-edge")].at(1)?.focus(),
+      [...root.querySelectorAll<HTMLElement>(".pane-edge")].at(1)?.focus(),
     );
     await page.keyboard.press("ArrowLeft");
     assert.ok(near((await edge(person, 1)).middle.x, before.middle.x - 24));

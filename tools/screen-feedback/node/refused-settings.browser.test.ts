@@ -25,11 +25,11 @@ test("a key that cannot be kept says why, until a change is kept again", inBrows
   await person.seesNoLonger("Send now");
   const good = readFileSync(personFile, "utf8");
   const why = `Not changed. ${personFile} is not an object in JSON. Correct it first.`;
-  for (const name of ["Fold", "Show marks"]) {
+  for (const name of ["Collapse", "Show marks"]) {
     writeFileSync(personFile, "{");
     await person.press(name);
     assert.equal(await valueAtLast(() => troubleIn(person), why), why);
-    await person.seesKey("Fold");
+    await person.seesKey("Collapse");
     writeFileSync(personFile, good);
     await person.press("Show marks");
     assert.equal(await valueAtLast(() => troubleIn(person), ""), "");

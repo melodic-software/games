@@ -51,9 +51,9 @@ function lettersFor({ font }: Look, { font: ofPage }: PageStyle): Lines {
 }
 
 const roundest = 14;
-function cornersFor({ cornersFrom, corners, panelCorners }: Look, { corner }: PageStyle): Lines {
-  if (cornersFrom === "own" || corner === undefined) {
-    return { "--round": `${corners}px`, "--round-panel": `${panelCorners}px` };
+function cornersFor({ radiusFrom, radius, panelRadius }: Look, { corner }: PageStyle): Lines {
+  if (radiusFrom === "own" || corner === undefined) {
+    return { "--round": `${radius}px`, "--round-panel": `${panelRadius}px` };
   }
   const round = Math.min(roundest, corner);
   return { "--round": `min(${round}px, 0.7em)`, "--round-panel": `min(${1.4 * round}px, 1.2em)` };
@@ -61,16 +61,16 @@ function cornersFor({ cornersFrom, corners, panelCorners }: Look, { corner }: Pa
 
 export function lookOn(page: PageSeen, look: Look): Lines {
   const { colors, colorScheme } = colorsOn(page, look);
-  const { textSize, keyHeight, targetSize, keyDepth, border, shadow, opacity } = look;
+  const { textSize, buttonHeight, targetSize, buttonDepth, border, shadow, opacity } = look;
   return {
     ...Object.fromEntries(Object.entries(colors).map(([name, color]) => [`--${name}`, color])),
     ...spacesFor(look),
     ...lettersFor(look, page.style),
     ...cornersFor(look, page.style),
     "--larger": String(textSize / percent),
-    "--tall": String(keyHeight / percent),
+    "--tall": String(buttonHeight / percent),
     "--target": `${targetSize}px`,
-    "--lift": `calc(${(0.1875 * keyDepth) / percent} * var(--u))`,
+    "--lift": `calc(${(0.1875 * buttonDepth) / percent} * var(--u))`,
     "--afloat": `inset 0 1px 0 var(--paint-shine), 0 0 0 ${border}px var(--paint-edge), ${shadowFor(shadow, colorScheme)}`,
     "--solid": `${opacity}%`,
     "color-scheme": `${colorScheme} !important`,

@@ -28,7 +28,7 @@ const commentsWith =
         help: word("comments.help"),
         letter: "C",
         atFirst: "open",
-        share: 32,
+        size: 32,
         atHead,
         count: () => count,
         show,

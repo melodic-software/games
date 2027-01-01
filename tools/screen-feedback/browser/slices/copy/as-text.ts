@@ -10,8 +10,8 @@ import { word } from "../../strings.ts";
 const isReply = (item: { readonly motivation: string }): item is AgentReply | Reply =>
   item.motivation === "replying";
 
-function linesOf({ number, comment, status, thread, unsent }: KnownComment): string[] {
-  const said = [...(thread?.messages ?? []), ...unsent.map((item) => ({ by: "user", item }))];
+function linesOf({ number, comment, status, thread, drafts }: KnownComment): string[] {
+  const said = [...(thread?.messages ?? []), ...drafts.map((item) => ({ by: "user", item }))];
   const replies = new Map(
     said.filter(({ item }) => isReply(item)).map((one) => [one.item.id, one]),
   );

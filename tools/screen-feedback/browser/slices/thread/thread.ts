@@ -5,9 +5,9 @@ import type { PlaceState } from "#core/contracts.ts";
 import { attachmentsOf, type NoScreenshot, snapshotsOf } from "#core/files.ts";
 import type { Comment, Reply } from "#core/generated/feedback-log.ts";
 import { newestOf, type Status, threadIdOf } from "#core/log.ts";
-import { hasNewReply, isStep, timeOfLastReply } from "#core/new-reply.ts";
 import type { KnownComment } from "#core/query.ts";
 import { textOf } from "#core/text.ts";
+import { hasUnreadReply, isStep, timeOfLastReply } from "#core/unread-reply.ts";
 
 import { quietKey } from "../../keys.ts";
 import { nameOfMark, nameOfPage } from "../../name-of-mark.ts";
@@ -26,7 +26,7 @@ interface Row {
   readonly number: number;
   readonly name: string;
   readonly text: string;
-  readonly status: Status | "unsent" | "waiting";
+  readonly status: Status | "draft" | "sending";
   readonly reply?: NewestReply;
   readonly targetToShow?: string;
   readonly trouble?: "gone" | "unsure";
@@ -34,7 +34,7 @@ interface Row {
   readonly messages: number;
   readonly files: number;
   readonly isOpened: boolean;
-  readonly isNew: boolean;
+  readonly isUnread: boolean;
 }
 interface NewestReply {
   readonly by: "agent" | "user";
@@ -46,7 +46,7 @@ interface Section {
   readonly rows: readonly Row[];
 }
 
-const threadList: PanelSlice<"filter" | "sort" | "pass" | "tellSeen"> = ({
+const threadList: PanelSlice<"filter" | "sort" | "pass" | "markRead"> = ({
   screen,
   openThread,
   listed,
@@ -64,11 +64,11 @@ const threadList: PanelSlice<"filter" | "sort" | "pass" | "tellSeen"> = ({
     changed: () => last && show(last),
     filter: session.filter,
     sort: session.sort,
-    markAllSeen() {
-      const { comments, seen } = last ?? {};
+    markAllRead() {
+      const { comments, lastRead } = last ?? {};
       for (const one of comments?.values() ?? []) {
-        if (seen && passes("new", one, seen)) {
-          void session.tellSeen(one.comment.id, timeOfLastReply(one)).catch(() => undefined);
+        if (lastRead && passes("unread", one, lastRead)) {
+          void session.markRead(one.comment.id, timeOfLastReply(one)).catch(() => undefined);
         }
       }
     },
@@ -136,7 +136,7 @@ const headOf = (key: string, words: string | HTMLElement) => ({
   content: typeof words === "string" ? words : words.textContent,
   draw: () => make("li", { class: "page" }, words),
 });
-export const thread: PanelSlice<"filter" | "sort" | "pass" | "tellSeen"> = Object.assign(
+export const thread: PanelSlice<"filter" | "sort" | "pass" | "markRead"> = Object.assign(
   threadList,
   { settings: ["controls.search"] as const },
 );
@@ -154,7 +154,7 @@ const sectionsOf = (
         .map(
           ({ name, comments }, at): Section => ({
             ...(page !== undefined && at === 0 && { page }),
-            ...(name && { group: word(`find.group.${name}`) }),
+            ...(name && { group: word(name === "resolved" ? "find.resolved" : `status.${name}`) }),
             rows: comments.map(rowOfComment),
           }),
         ),
@@ -162,7 +162,7 @@ const sectionsOf = (
 
 function statusWithoutAnswers(status: Row["status"]): Row["status"] {
   if (status === "sent") {
-    return "waiting";
+    return "sending";
   }
   return status === "read" ? "sent" : status;
 }
@@ -180,7 +180,7 @@ const drawReply = ({ by, words }: NewestReply): HTMLElement =>
     : make("span", { class: "excerpt" }, word("thread.ownReply", { words }));
 const draw = (row: Row, acts: Acts): HTMLElement => {
   const { id, number, name, text, status, reply, trouble, lacks, messages, files } = row;
-  const { targetToShow, isNew, isOpened } = row;
+  const { targetToShow, isUnread, isOpened } = row;
   return make(
     "li",
     { class: "thread-row" },
@@ -194,8 +194,8 @@ const draw = (row: Row, acts: Acts): HTMLElement => {
         "aria-current": isOpened ? "true" : undefined,
         onclick: acts.open,
       },
-      make("b", { class: `number ${status}${isNew ? " has-news" : ""}` }, String(number)),
-      isNew ? make("span", { class: "unseen" }, word("thread.newReply")) : undefined,
+      make("b", { class: `number ${status}${isUnread ? " has-unread" : ""}` }, String(number)),
+      isUnread ? make("span", { class: "unseen" }, word("thread.unread")) : undefined,
       make(
         "span",
         { class: "thread-says" },
@@ -223,13 +223,13 @@ const draw = (row: Row, acts: Acts): HTMLElement => {
 
 const rowOf =
   (
-    { places, seen }: View,
+    { places, lastRead }: View,
     { latest, now }: Pick<Drafts, "latest" | "now">,
   ): ((known: KnownComment) => Row) =>
   (known) => {
-    const { number, comment, page, status, thread: sent, unsent } = known;
+    const { number, comment, page, status, thread: sent, drafts } = known;
     const opened = now()?.item;
-    const items = [...(sent?.messages.map(({ item }) => item) ?? []), ...unsent];
+    const items = [...(sent?.messages.map(({ item }) => item) ?? []), ...drafts];
     const reply = newestReply(known);
     const targetThatIs = (state: PlaceState): string | undefined =>
       comment.target.find(({ id }) => places[id] === state)?.id;
@@ -246,23 +246,23 @@ const rowOf =
       ...(toShow !== undefined && isHere(page) && { targetToShow: toShow }),
       ...(unsure !== undefined && { trouble: "unsure" }),
       ...(isGone && { trouble: "gone" }),
-      lacks: lacking(saidByPerson(known).map(latest), unsent),
+      lacks: lacking(saidByPerson(known).map(latest), drafts),
       messages: items.length,
       files: items.flatMap(attachmentsOf).length,
-      isNew: hasNewReply(known, seen),
+      isUnread: hasUnreadReply(known, lastRead),
       isOpened: opened !== undefined && threadIdOf(opened) === comment.id,
     };
   };
 
-const saidByPerson = ({ comment, thread: sent, unsent }: KnownComment): (Comment | Reply)[] => [
+const saidByPerson = ({ comment, thread: sent, drafts }: KnownComment): (Comment | Reply)[] => [
   comment,
   ...(sent?.messages.flatMap((one) =>
     one.by === "user" && one.item.motivation === "replying" ? [one.item] : [],
   ) ?? []),
-  ...unsent.filter(({ motivation }) => motivation === "replying"),
+  ...drafts.filter(({ motivation }) => motivation === "replying"),
 ];
-function lacking(items: readonly (Comment | Reply)[], unsent: KnownComment["unsent"]): string[] {
-  const mayStillCome = ({ id }: Comment | Reply): boolean => unsent.some((one) => one.id === id);
+function lacking(items: readonly (Comment | Reply)[], drafts: KnownComment["drafts"]): string[] {
+  const mayStillCome = ({ id }: Comment | Reply): boolean => drafts.some((one) => one.id === id);
   const missingIn = (some: readonly (Comment | Reply)[]): string =>
     [...new Set(some.flatMap((one) => one["sf:missingFiles"] ?? []))].join(", ");
   const missing = missingIn(items.filter((item) => !mayStillCome(item)));
@@ -286,7 +286,7 @@ const shownOf = (item: Comment | Reply): string =>
   attachmentsOf(item)
     .map(({ label }) => label)
     .join(", ");
-function newestReply({ thread: sent, unsent }: KnownComment): NewestReply | undefined {
+function newestReply({ thread: sent, drafts }: KnownComment): NewestReply | undefined {
   const messages = sent?.messages ?? [];
   const ownReply = (item: Comment | Reply): NewestReply[] =>
     item.motivation === "replying" && item["sf:status"] !== "withdrawn"
@@ -296,9 +296,9 @@ function newestReply({ thread: sent, unsent }: KnownComment): NewestReply | unde
     ...messages.flatMap((one) =>
       one.by === "agent"
         ? [{ by: one.by, words: textOf(one.item) }]
-        : ownReply(unsent.find(({ id }) => id === one.item.id) ?? one.item),
+        : ownReply(drafts.find(({ id }) => id === one.item.id) ?? one.item),
     ),
-    ...unsent.filter(({ id }) => messages.every(({ item }) => item.id !== id)).flatMap(ownReply),
+    ...drafts.filter(({ id }) => messages.every(({ item }) => item.id !== id)).flatMap(ownReply),
   ].at(-1);
   return newest?.words ? newest : undefined;
 }

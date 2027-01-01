@@ -21,46 +21,46 @@
     var(--u)
   );
 }
-.docked[data-place^="top-"] {
+.docked[data-position^="top-"] {
   top: var(--inset);
 }
-.docked[data-place^="bottom-"] {
+.docked[data-position^="bottom-"] {
   bottom: var(--inset);
 }
-.docked[data-place$="-left"] {
+.docked[data-position$="-left"] {
   left: var(--inset);
 }
-.docked[data-place$="-right"] {
+.docked[data-position$="-right"] {
   right: var(--inset);
 }
-.docked[data-place="loose"] {
+.docked[data-position="floating"] {
   top: max(0px, min(var(--y, 0px), 100% - var(--own-height, 0px)));
   left: max(0px, min(var(--x, 0px), 100% - var(--wide)));
 }
-.docked:is([data-place="left"], [data-place="right"]) {
+.docked:is([data-position="left"], [data-position="right"]) {
   --wide: min(max(var(--least-width), var(--side-width, 28)) * var(--u), 70%);
   inset-block: 0;
   height: auto;
   max-height: none;
   border-radius: 0;
 }
-.docked[data-place="left"] {
+.docked[data-position="left"] {
   left: 0;
 }
-.docked[data-place="right"] {
+.docked[data-position="right"] {
   right: 0;
 }
-.docked[data-place="bottom"] {
+.docked[data-position="bottom"] {
   inset: auto 0 0;
   width: auto;
   height: calc(max(var(--least-height), var(--bottom-height, 23)) * var(--u));
   max-height: max(85%, min(100%, 26 * var(--u)));
   border-radius: 0;
 }
-.docked[data-folded] {
+.docked[data-collapsed] {
   height: auto;
 }
-.docked[data-folded]:is([data-place="left"], [data-place="right"]) {
+.docked[data-collapsed]:is([data-position="left"], [data-position="right"]) {
   bottom: auto;
 }
 .docking-signs {
@@ -87,7 +87,7 @@
   font-weight: 700;
   white-space: nowrap;
 }
-.landing:is([data-place="left"], [data-place="right"], [data-place="bottom"]) {
+.landing:is([data-position="left"], [data-position="right"], [data-position="bottom"]) {
   min-height: 0;
 }
 .docking-signs:not([data-on]) > *,
@@ -180,17 +180,17 @@
     background: color-mix(in srgb, var(--focus) 35%, transparent);
   }
 }
-.docked[data-folded] > .resize-handle,
-.docked:is([data-place$="left"], [data-place="bottom"]) > .resize-handle[data-across="-1"],
-.docked:is([data-place$="right"], [data-place="bottom"]) > .resize-handle[data-across="1"],
-.docked:is([data-place^="top-"], [data-place="left"], [data-place="right"])
+.docked[data-collapsed] > .resize-handle,
+.docked:is([data-position$="left"], [data-position="bottom"]) > .resize-handle[data-across="-1"],
+.docked:is([data-position$="right"], [data-position="bottom"]) > .resize-handle[data-across="1"],
+.docked:is([data-position^="top-"], [data-position="left"], [data-position="right"])
   > .resize-handle[data-down="-1"],
-.docked:is([data-place^="bottom"], [data-place="left"], [data-place="right"])
+.docked:is([data-position^="bottom"], [data-position="left"], [data-position="right"])
   > .resize-handle[data-down="1"] {
   display: none;
 }
 @media (width < 480px) {
-  .docked[data-place] {
+  .docked[data-position] {
     --writing-key: max(40px, calc(1.875 * var(--u) * var(--tall)));
     --sheet: calc(
       max(var(--least-height), var(--sheet-height, var(--first-height, 26))) *
@@ -201,12 +201,12 @@
     height: var(--sheet);
     max-height: 85%;
   }
-  .docked[data-folded] {
+  .docked[data-collapsed] {
     --sheet: auto;
   }
   .docked > .resize-handle,
   .docked .out,
-  .place-key {
+  .position-key {
     display: none;
   }
   .docked header .quiet,

@@ -6,7 +6,7 @@ export const arrowJourney: Journey = {
   name: "an arrow leads from one thing to another",
   async go({ page, person, place, run }) {
     const [other, thing] = [await place.other(page), await place.thing(page)];
-    await run(["set", "windows.conversation.place", "mark"]);
+    await run(["set", "windows.conversation.position", "mark"]);
     await person.press("Arrow");
     await person.mayMark();
     await page.mouse.move(other.x, other.y);

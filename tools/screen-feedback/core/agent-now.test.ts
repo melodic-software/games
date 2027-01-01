@@ -47,17 +47,17 @@ test("where no agent was yet, no time of one is told", async () => {
   const { openTab } = await openWithOneTab(memoryStorage());
   const { presence } = windowIn(openTab())();
   assert.deepEqual(now(3, [], presence), { is: "offline" });
-  assert.deepEqual(now(11, [first], presence), { is: "unread", since: at(10) });
+  assert.deepEqual(now(11, [first], presence), { is: "sent", since: at(10) });
   assert.deepEqual(now(59, finished, presence), { is: "offline", lastActive: at(14) });
 });
 
 test("what nobody has read says since when, and when an agent was last active", () => {
   assert.deepEqual(now(11, [first], { isListening: false, lastHeard: at(9) }), {
-    is: "unread",
+    is: "sent",
     since: at(10),
     lastActive: at(9),
   });
-  assert.equal(now(41, [...finished, sent(40, reply(3, 1))]).is, "unread");
+  assert.equal(now(41, [...finished, sent(40, reply(3, 1))]).is, "sent");
 });
 
 test("an agent works on what it said last, and only what it said counts as work", () => {
@@ -116,9 +116,9 @@ test("who asks for feedback is responding, and then waits for the person", () =>
   assert.equal(now(10, [asked], listening(9)).is, "available");
 });
 
-test("a response is unread until the agent has it, and then asks for nothing", () => {
+test("a response is sent until the agent has read it, and then asks for nothing", () => {
   assert.deepEqual(now(11, [asked, responded], { isListening: false, lastHeard: at(9) }), {
-    is: "unread",
+    is: "sent",
     since: at(10),
     lastActive: at(9),
   });
@@ -176,7 +176,7 @@ test("the head never contradicts the rows, the connection or the clock", async (
       const isAtWork = said !== undefined || rows.includes("in-progress");
       const isWaiting = !isListening && rows.includes("sent");
       assert.equal(is === "working", isAtWork && isFresh);
-      assert.equal(is === "unread", is !== "working" && isWaiting);
+      assert.equal(is === "sent", is !== "working" && isWaiting);
       assert.equal(is === "read", !isAtWork && isFresh && !isWaiting && rows.includes("read"));
       assert.ok(!isListening || ["working", "read", "available"].includes(is), is);
       assert.ok(isListening || is !== "available");

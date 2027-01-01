@@ -1,6 +1,6 @@
 import { timeNow } from "../../core/annotation.ts";
 import type { FramesAround } from "../../core/frames.ts";
-import { type Action, type Located, recordedAction } from "../../core/recent.ts";
+import { type Breadcrumb, type Located, recordedBreadcrumb } from "../../core/recent.ts";
 import { distance, type Point } from "../../core/shapes.ts";
 import { describeActedOn } from "./describe.ts";
 import { isPrivate } from "./private.ts";
@@ -15,8 +15,8 @@ const keysToldInField = /^(?:Enter|Escape|Tab)$/;
 const leastPixelsOfDrag = 10;
 const mostLettersOfOption = 80;
 
-type WithoutTime<One> = One extends Action ? Omit<One, "at"> : never;
-type Done = WithoutTime<Action>;
+type WithoutTime<One> = One extends Breadcrumb ? Omit<One, "at"> : never;
+type Done = WithoutTime<Breadcrumb>;
 
 const elementOf = (event: Event): Element | undefined => {
   const [first] = event.composedPath();
@@ -60,12 +60,12 @@ function optionOf(element: Element): string | undefined {
 }
 
 interface Given {
-  readonly tell: (action: Action) => void;
+  readonly tell: (breadcrumb: Breadcrumb) => void;
   readonly typedNow: () => readonly string[];
   readonly frames: () => FramesAround | undefined;
   readonly signal: AbortSignal;
 }
-export function watchActions({ tell, typedNow, frames, signal }: Given): void {
+export function watchBreadcrumbs({ tell, typedNow, frames, signal }: Given): void {
   let last = "";
   let start: { readonly element: Element; readonly point: Point } | undefined;
   let wasDragged = false;
@@ -78,7 +78,7 @@ export function watchActions({ tell, typedNow, frames, signal }: Given): void {
   function done(what: Done, isEachTold = true): void {
     const same = JSON.stringify(what);
     if (isEachTold || same !== last) {
-      tell(recordedAction({ at: timeNow(), ...what } as Action, typedNow()));
+      tell(recordedBreadcrumb({ at: timeNow(), ...what } as Breadcrumb, typedNow()));
     }
     last = same;
     typedIn = undefined;

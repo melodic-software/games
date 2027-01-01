@@ -1,7 +1,7 @@
 const rate = 8000;
 const seconds = 6;
 
-export function silentFilm(): string {
+export function silentVideo(): string {
   const sound = Buffer.alloc(rate * seconds, 128);
   const head = Buffer.alloc(44);
   head.write("RIFF", 0);

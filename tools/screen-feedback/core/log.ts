@@ -122,7 +122,7 @@ export const threadIdOf = (item: Item): string =>
   item.motivation === "commenting" ? item.id : item.target[0];
 const versionOf = (item: Item): string => item.modified ?? item.created;
 
-const isUnread = (message: AnyMessage): message is Said<Item> =>
+const isUnacknowledged = (message: AnyMessage): message is Said<Item> =>
   message.by === "user" && message.readAt === undefined;
 
 const needsNoAnswer = (item: Item): boolean =>
@@ -135,7 +135,7 @@ export function statusOf(thread: AnyThread): Status {
   if (isAboutRequest(thread) ? thread.isWithdrawn : thread.comment["sf:status"] === "withdrawn") {
     return "withdrawn";
   }
-  if (messages.some(isUnread)) {
+  if (messages.some(isUnacknowledged)) {
     return "sent";
   }
   const newest = newestIn(messages);
@@ -146,7 +146,8 @@ function saidIn(thread: AnyThread | undefined): Said<Item>[] {
   const messages: readonly AnyMessage[] = thread?.messages ?? [];
   return messages.filter((one) => one.by === "user");
 }
-export const unreadIn = (thread: AnyThread): Said<Item>[] => saidIn(thread).filter(isUnread);
+export const unacknowledgedIn = (thread: AnyThread): Said<Item>[] =>
+  saidIn(thread).filter(isUnacknowledged);
 export function newestSent(
   { threads }: Pick<State, "threads">,
   item: Comment | Reply,
@@ -175,9 +176,9 @@ export function batchToReplyTo({ threads }: State, comment: string): string {
   if (statusOf(thread) === "withdrawn") {
     throw new Refused(isAboutRequest(thread) ? "request-withdrawn" : "comment-withdrawn", comment);
   }
-  const [unread] = unreadIn(thread);
-  if (unread) {
-    throw new Refused("batch-not-acknowledged", unread.batch);
+  const [unacknowledged] = unacknowledgedIn(thread);
+  if (unacknowledged) {
+    throw new Refused("batch-not-acknowledged", unacknowledged.batch);
   }
   return newest.batch;
 }
@@ -247,7 +248,8 @@ function sentBatch({ batches }: Draft, id: string): SentBatch {
 }
 
 function addReceipt(draft: Draft, { batch, at }: Acknowledged): boolean {
-  const isNew = (message: AnyMessage): boolean => isUnread(message) && message.batch === batch;
+  const isNew = (message: AnyMessage): boolean =>
+    isUnacknowledged(message) && message.batch === batch;
   const changed = [...sentBatch(draft, batch).threads].flatMap((id) => {
     const thread = draft.threads.get(id);
     return thread?.messages.some(isNew) ? [[id, thread] as const] : [];

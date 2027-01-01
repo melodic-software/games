@@ -102,9 +102,9 @@ test("a reply cannot begin a conversation, but may come before its comment in a 
 });
 
 test("an answer cannot hide what the agent has not read", () => {
-  const unread = { reason: "batch-not-acknowledged" };
-  assert.throws(() => batchToReplyTo(after(wider), id(1)), unread);
-  assert.throws(() => batchToReplyTo(after(...read, narrower), id(1)), unread);
+  const unacknowledged = { reason: "batch-not-acknowledged" };
+  assert.throws(() => batchToReplyTo(after(wider), id(1)), unacknowledged);
+  assert.throws(() => batchToReplyTo(after(...read, narrower), id(1)), unacknowledged);
   assert.equal(batchToReplyTo(after(...read, narrower, acknowledged(30)), id(1)), id(30));
   const back = after(...read, sent(30, comment(1, "Wider", withdrawn)), acknowledged(30));
   assert.throws(() => batchToReplyTo(back, id(1)), { reason: "comment-withdrawn" });

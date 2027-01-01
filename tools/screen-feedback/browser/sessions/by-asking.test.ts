@@ -31,7 +31,7 @@ test("a page knows what is written in it before the program answers", async () =
   assert.equal(heard.at(-1), "");
 });
 
-test("a window that was folded and unfolded at once folded itself again for a moment", async () => {
+test("a window that was collapsed and expanded at once collapsed itself again for a moment", async () => {
   const answers = [Promise.withResolvers<void>(), Promise.withResolvers<void>()] as const;
   const waiting = [...answers];
   const { calls, listen, tell } = sessionByAsking(async () => {
@@ -41,25 +41,25 @@ test("a window that was folded and unfolded at once folded itself again for a mo
   const heard: (boolean | undefined)[] = [];
   listen((push) => {
     if (push.type === "settings") {
-      heard.push(push.settings.windows["panel"]?.isFolded);
+      heard.push(push.settings.windows["panel"]?.isCollapsed);
     }
   }, new AbortController().signal);
-  const tellFolded = (isFolded: boolean): void => {
-    const given = { user: { windows: { panel: { isFolded } } } };
+  const tellCollapsed = (isCollapsed: boolean): void => {
+    const given = { user: { windows: { panel: { isCollapsed } } } };
     tell({ type: "settings", settings: resolve({ given, themes: [] }) });
   };
 
-  void calls.set("windows.panel", { isFolded: true });
-  void calls.set("windows.panel", { isFolded: false });
-  tellFolded(true);
+  void calls.set("windows.panel", { isCollapsed: true });
+  void calls.set("windows.panel", { isCollapsed: false });
+  tellCollapsed(true);
   answers[0].resolve();
   await setImmediate();
   assert.deepEqual(heard, [], "the older state is not shown while the newer one is on its way");
-  tellFolded(false);
+  tellCollapsed(false);
   answers[1].resolve();
   await setImmediate();
   assert.deepEqual(heard, [false]);
-  tellFolded(true);
+  tellCollapsed(true);
   assert.deepEqual(heard, [false, true], "what another window changes is shown at once");
 });
 
@@ -87,31 +87,35 @@ test("what a person changes shows before the program answers", async () => {
   listen((push) => {
     heard.push(
       push.type === "settings"
-        ? [push.settings.now.marks, push.settings.now.letters, push.settings.windows["panel"]]
+        ? [
+            push.settings.now.marks,
+            push.settings.now.singleKeyShortcuts,
+            push.settings.windows["panel"],
+          ]
         : push,
     );
   }, new AbortController().signal);
-  const given = { user: { windows: { panel: { place: "left" } } } };
+  const given = { user: { windows: { panel: { position: "left" } } } };
   tell({ type: "settings", settings: resolve({ given, themes: [] }) });
   void calls.set("marks", false);
   await setImmediate();
-  void calls.set("windows.panel", { isFolded: true });
+  void calls.set("windows.panel", { isCollapsed: true });
   await setImmediate();
   void calls.set("marks", true);
   await setImmediate();
-  const panel = { place: "left", isFolded: true };
+  const panel = { position: "left", isCollapsed: true };
   assert.deepEqual(heard.splice(0), [
-    [true, true, { place: "left" }],
-    [false, true, { place: "left" }],
+    [true, true, { position: "left" }],
+    [false, true, { position: "left" }],
     [false, true, panel],
     [true, true, panel],
   ]);
   calls.hide(["1"]);
-  calls.filter("done");
+  calls.filter("resolved");
   calls.sort("newest");
   assert.deepEqual(heard, [
     { type: "hidden", hiddenComments: ["1"] },
-    { type: "filter", filter: "done" },
+    { type: "filter", filter: "resolved" },
     { type: "sorting", sorting: "newest" },
   ]);
 });
@@ -120,9 +124,9 @@ test("the answer to an older choice does not take back a newer one", () => {
   const { calls, listen, tell } = sessionByAsking(() => new Promise(() => undefined));
   const heard: unknown[] = [];
   listen((push) => heard.push(push), new AbortController().signal);
-  calls.filter("new");
+  calls.filter("unread");
   calls.filter("open");
-  tell({ type: "filter", filter: "new" });
+  tell({ type: "filter", filter: "unread" });
   assert.deepEqual(heard.at(-1), { type: "filter", filter: "open" });
 });
 
@@ -142,13 +146,13 @@ test("a change that is refused does not stay on the screen", async () => {
 
 test("choices that nobody answered are asked again in the next session", async () => {
   const gone = sessionByAsking(() => new Promise(() => undefined));
-  gone.calls.filter("done");
+  gone.calls.filter("resolved");
   gone.calls.hide(["1"]);
   gone.calls.useTool("Point");
   void gone.calls.set("marks", false);
   const choices = gone.calls.unanswered();
   assert.deepEqual(choices, [
-    { type: "filter", filter: "done" },
+    { type: "filter", filter: "resolved" },
     { type: "hide", comments: ["1"] },
     { type: "set", name: "marks", value: false },
   ]);

@@ -47,10 +47,10 @@ export function delivery(notice: string) {
     const comments = batches.flatMap((id) => [...(view?.state.batches.get(id)?.threads ?? [])]);
     return comments.flatMap((id) => view?.comments.get(id)?.number ?? []).join(", ");
   }
-  const unsentNow = (): string[] => (view?.unsent ?? []).filter(isWorthSending).map(({ id }) => id);
+  const draftsNow = (): string[] => (view?.drafts ?? []).filter(isWorthSending).map(({ id }) => id);
   const leftToSend = (): number => {
     const written = view?.writing?.item.id;
-    return unsentNow().filter((id) => id !== written).length;
+    return draftsNow().filter((id) => id !== written).length;
   };
   function shownNow(): DeliveryNow {
     if (now.isSending) {
@@ -63,7 +63,7 @@ export function delivery(notice: string) {
       return "refused";
     }
     if (leftToSend() > 0) {
-      return "unsent";
+      return "drafts";
     }
     if (now.incomplete.length > 0) {
       return "leftOut";
@@ -89,8 +89,8 @@ export function delivery(notice: string) {
     switch (shown) {
       case "sending":
         return [word("delivery.sending"), aboutKeeping()];
-      case "unsent":
-        return [word("delivery.unsent", { count: String(leftToSend()) }), aboutKeeping()];
+      case "drafts":
+        return [word("delivery.drafts", { count: String(leftToSend()) }), aboutKeeping()];
       case "arrived":
         return [word("delivery.arrived"), aboutKeeping()];
       case "refused":
@@ -108,7 +108,7 @@ export function delivery(notice: string) {
     }
   }
   const isAnythingHere = (): boolean =>
-    view !== undefined && (view.unsent.length > 0 || waitingBatches(view.state).length > 0);
+    view !== undefined && (view.drafts.length > 0 || waitingBatches(view.state).length > 0);
   function aboutKeeping(): string {
     if (!isKept) {
       return word("delivery.notKept");
@@ -159,7 +159,7 @@ export function delivery(notice: string) {
         again = key;
         const show = (next: View): void => {
           view = next;
-          hasArrived &&= unsentNow().length === 0;
+          hasArrived &&= draftsNow().length === 0;
           draw();
         };
         return [

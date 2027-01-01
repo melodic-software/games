@@ -35,12 +35,12 @@ export const themesJourney: Journey = {
       assert.deepEqual(await valueAtLast(async () => filesIn(personFile), wanted), wanted);
     };
     await person.press("Themes");
-    await person.sees("Neutral: ready-made · Contrast: AA");
+    await person.sees("Neutral: built-in · Contrast: AA");
     await person.pressByKeyboard("Use the theme Light");
-    await person.sees("Light: ready-made");
+    await person.sees("Light: built-in");
     await keeps({ "settings.json": { theme: "Light" } });
 
-    await person.pressByKeyboard("Edit look");
+    await person.pressByKeyboard("Customize theme");
     await person.goToKey("Shadow");
     await page.keyboard.press("ArrowRight");
     await person.sees("changed by you: 1");
@@ -77,8 +77,8 @@ export const themesJourney: Journey = {
       pickFile(page, () => person.pressByKeyboard("Import"), name, text);
     await importFile("later.json", JSON.stringify({ ...head, version: 2, name: "Neon" }));
     await person.sees('later.json: "version" cannot be 2. This tool reads 1.');
-    await importFile("broken.json", textOfTheme({ name: "Neon", values: { corners: 99 } }));
-    await person.sees('broken.json: "corners" cannot be 99. It can be: 0 to 20 in steps of 1.');
+    await importFile("broken.json", textOfTheme({ name: "Neon", values: { radius: 99 } }));
+    await person.sees('broken.json: "radius" cannot be 99. It can be: 0 to 20 in steps of 1.');
     await keeps(saved);
     const faint = { surface: "#ffffff", onSurface: "#eeeeee" } as const;
     await importFile("neon.json", textOfTheme({ name: "Neon", values: faint }));

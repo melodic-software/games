@@ -37,7 +37,7 @@
   color: var(--on-paint-soft);
   font-size: var(--small);
 }
-.callout-said .verdict {
+.callout-said .finding {
   font-weight: 640;
 }
 .callout-said .see-also,

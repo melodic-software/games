@@ -23,7 +23,7 @@ test("Escape goes back one step at a time, and closes the window last", inBrowse
   await page.keyboard.press("Escape");
   await person.seesNoKey("Name of the theme");
   assert.match(await person.focused(), /^Save as/);
-  await person.pressByKeyboard("Edit look");
+  await person.pressByKeyboard("Customize theme");
   await person.goToKey("Find a value");
   await person.write("depth");
   await page.keyboard.press("Escape");
@@ -35,9 +35,9 @@ test("Escape goes back one step at a time, and closes the window last", inBrowse
   await page.keyboard.press("Escape");
   await person.sees("Opacity");
   await person.goToKey("Shadow");
-  await person.sees("Neutral: ready-made");
+  await person.sees("Neutral: built-in");
   await page.keyboard.press("Escape");
-  await person.seesNoLonger("Neutral: ready-made");
+  await person.seesNoLonger("Neutral: built-in");
   assert.match(await person.focused(), /^Themes/);
 });
 
@@ -52,7 +52,7 @@ test(
       { width: 1280, height: 720 },
     ]) {
       await page.setViewportSize(size);
-      await person.pressByKeyboard("Edit look");
+      await person.pressByKeyboard("Customize theme");
       const seen = await person.look((root) =>
         [...root.querySelectorAll(".settings:not([hidden]) .settings-list .row-name")]
           .slice(0, 5)
@@ -62,9 +62,9 @@ test(
           })
           .map(({ textContent }) => textContent),
       );
-      const wanted = ["Colors from", "Light or dark", "Page color", "Main color", "Panel"];
+      const wanted = ["Colors from", "Light or dark", "Page color", "Accent color", "Panel"];
       assert.deepEqual(seen, wanted, String(size.width));
-      await person.pressByKeyboard("Edit look");
+      await person.pressByKeyboard("Customize theme");
     }
     await person.goToKey("More for High contrast");
     const scrolledDown = (): Promise<number | undefined> =>
@@ -84,7 +84,7 @@ test(
     assert.equal(new Set(startsOfActs).size, 1, startsOfActs.join());
     await person.press("Themes");
     assert.equal(await scrolledDown(), 0, "a window starts at its top again");
-    await person.pressByKeyboard("Edit look");
+    await person.pressByKeyboard("Customize theme");
     await person.goToKey("Text size");
     const box = () =>
       person.look((root) => {
@@ -106,14 +106,14 @@ test(
 test("another tab changes the theme under an open editor", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { page, person, keeps, openAnother } = await openThemes(cleanUp);
-  await person.pressByKeyboard("Edit look");
+  await person.pressByKeyboard("Customize theme");
   await person.goToKey("Find a value");
   await person.write("shadow");
   await person.goToKey("Shadow");
   const other = await openAnother();
   await other.person.pressByKeyboard("Use the theme Dark green");
   await page.bringToFront();
-  await person.sees("Dark green: ready-made");
+  await person.sees("Dark green: built-in");
   assert.equal(await person.words("Find a value"), "shadow");
   assert.equal(await person.focused(), "Shadow");
   await page.keyboard.press("ArrowRight");
@@ -125,17 +125,17 @@ test("a theme is deleted while another tab wears, edits and renames it", inBrows
   await using cleanUp = new AsyncDisposableStack();
   const { person, page, themeFile, keeps, openAnother } = await openThemes(cleanUp);
   await person.pressByKeyboard("Use the theme Light");
-  await person.sees("Light: ready-made");
+  await person.sees("Light: built-in");
   await person.pressByKeyboard("Save as");
   await page.keyboard.press("Enter");
   await person.sees("My light: yours");
   const other = await openAnother();
-  await other.person.pressByKeyboard("Edit look");
+  await other.person.pressByKeyboard("Customize theme");
   await other.person.pressByKeyboard("More for My light");
   await other.person.pressByKeyboard("Rename");
   rmSync(themeFile("my-light.json"));
-  await other.person.sees("Neutral: ready-made");
-  await person.sees("Neutral: ready-made");
+  await other.person.sees("Neutral: built-in");
+  await person.sees("Neutral: built-in");
   await other.person.goToKey("Name of the theme");
   await other.page.keyboard.press("Enter");
   await other.person.sees('There is no theme "My light"');
@@ -184,7 +184,7 @@ test(
   async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person } = await openThemes(cleanUp);
-    await person.pressByKeyboard("Edit look");
+    await person.pressByKeyboard("Customize theme");
     await person.pressByKeyboard("Compare");
     await person.sees("Both are the same");
     for (const size of [
@@ -194,7 +194,7 @@ test(
       await page.setViewportSize(size);
       assert.deepEqual(await unseenStops({ page, person }), [], String(size.width));
       const isTooWide = await person.look((root) =>
-        [...root.querySelectorAll(".desk, .foldable, .settings-body")].some(
+        [...root.querySelectorAll(".desk, .collapsible, .settings-body")].some(
           (one) =>
             getComputedStyle(one).overflowY === "auto" && one.scrollWidth > one.clientWidth + 1,
         ),
@@ -260,7 +260,7 @@ test(
       }),
     );
     assert.deepEqual(ofKey, ofName, "the key stands in the row of the name");
-    await person.pressByKeyboard("Edit look");
+    await person.pressByKeyboard("Customize theme");
     const { ground, samples, swatch } = await person.look((root) => {
       const grounds = (selector: string): string[] =>
         [...root.querySelectorAll(selector)].map((one) => getComputedStyle(one).backgroundColor);

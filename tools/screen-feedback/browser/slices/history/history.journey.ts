@@ -39,7 +39,7 @@ export const historyJourney: Journey = {
     await person.seesNoLonger("Too narrow");
     await person.sees("Too dark");
     const { answer: cleared } = await run(["comments"]);
-    assert.deepEqual([cleared.comments, cleared.unsentCount], [[], 1]);
+    assert.deepEqual([cleared.comments, cleared.draftCount], [[], 1]);
 
     await person.press("Show marks");
     await person.shows([]);

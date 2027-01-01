@@ -16,7 +16,7 @@ export interface Theme {
 }
 
 const files = [darkGreen, light, pageColors, complementaryColors, highContrast];
-export const readyMade: readonly Theme[] = [
+export const builtIn: readonly Theme[] = [
   { name: schema.properties.theme.default, values: {} },
   ...files.map(({ name, values }) => ({ name, values: values as LookValues })),
 ];

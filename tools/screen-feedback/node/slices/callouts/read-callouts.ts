@@ -2,8 +2,8 @@ import {
   letterOf,
   type NewCallout,
   type NewEvidence,
+  type NewFinding,
   type NewLink,
-  type NewRecommendation,
 } from "#core/callout.ts";
 import type { WrittenPlace } from "#core/selectors.ts";
 
@@ -11,12 +11,12 @@ import { WrongRequest } from "../../responses.ts";
 
 export interface WrittenCallout extends WrittenPlace, Omit<NewCallout, "selectors" | "within"> {}
 export const exampleOfCallout =
-  '{"selector":"#save","text":"Too small for a finger","verdict":"Make it 44 px high","evidence":[{"label":"Measurement","text":"24 px high"}]}';
+  '{"selector":"#save","text":"Too small for a finger","finding":"Make it 44 px high","evidence":[{"label":"Measurement","text":"24 px high"}]}';
 export const exampleOfNote = '{"selector":"#import","text":"This is where the import starts"}';
-export const aboutVerdict = [
-  "A verdict is every judgment: that something is wrong, is right as it is, would be better",
-  'otherwise, or should change. It stands in "verdict", and the person sees its evidence and the',
-  "number of its sources; several pages of one site are one. A callout without a verdict is a note:",
+export const aboutFinding = [
+  "A finding is every judgment: that something is wrong, is right as it is, would be better",
+  'otherwise, or should change. It stands in "finding", and the person sees its evidence and the',
+  "number of its sources; several pages of one site are one. A callout without a finding is a note:",
   'it only explains or asks, and the person sees that it is one. Its "links" stand under it as pages',
   "to read, not as evidence.",
 ];
@@ -78,30 +78,30 @@ function evidenceOf(given: unknown): NewEvidence {
   }
   return part;
 }
-function recommendationIn(fields: Fields, what: string): NewRecommendation | undefined {
-  const verdict = textIn(fields, "verdict", what);
+function findingIn(fields: Fields, what: string): NewFinding | undefined {
+  const text = textIn(fields, "finding", what);
   const evidence = listIn(fields, "evidence", what).map(evidenceOf);
-  if (verdict === "" && evidence.length > 0) {
+  if (text === "" && evidence.length > 0) {
     throw new WrongRequest(
-      `${what} has evidence, but no "verdict" that it is for. ${aboutVerdict.join(" ")}`,
+      `${what} has evidence, but no "finding" that it is for. ${aboutFinding.join(" ")}`,
     );
   }
-  return verdict === "" ? undefined : { verdict, evidence };
+  return text === "" ? undefined : { text, evidence };
 }
 function referencesIn(fields: Fields, what: string): NewLink[] {
   const links = listIn(fields, "links", what).map(linkOf);
-  if (links.length > 0 && textIn(fields, "verdict", what) !== "") {
+  if (links.length > 0 && textIn(fields, "finding", what) !== "") {
     throw new WrongRequest(
-      `${what} has a "verdict", so its links stand in a part of its evidence.`,
+      `${what} has a "finding", so its links stand in a part of its evidence.`,
     );
   }
   return links;
 }
 function calloutOf(given: unknown, index: number): WrittenCallout {
   const what = `Callout ${letterOf(index)}`;
-  const names = ["selector", "quote", "frame", "text", "links", "verdict", "evidence"];
+  const names = ["selector", "quote", "frame", "text", "links", "finding", "evidence"];
   const fields = fieldsOf(given, what, names);
-  const recommendation = recommendationIn(fields, what);
+  const finding = findingIn(fields, what);
   const references = referencesIn(fields, what);
   const [selector, quote, frame] = ["selector", "quote", "frame"].map((name) =>
     textIn(fields, name, what),
@@ -114,7 +114,7 @@ function calloutOf(given: unknown, index: number): WrittenCallout {
     ...(quote && { quote: quote.replaceAll(/\s+/g, " ") }),
     ...(frame && { frame }),
     text: neededIn(fields, "text", what),
-    ...(recommendation && { recommendation }),
+    ...(finding && { finding }),
     ...(references.length > 0 && { references }),
   };
 }

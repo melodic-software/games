@@ -3,10 +3,10 @@ import test from "node:test";
 
 import * as fc from "fast-check";
 
+import { builtIn } from "./built-in.ts";
 import { contrastFaults } from "./contrast-faults.ts";
 import { always, lookWithoutColorsByHand, page, someColorsByHand } from "./fixtures/looks.ts";
 import type { Look } from "./look-rules.ts";
-import { readyMade } from "./ready-made.ts";
 import { valuesAtStart } from "./settings.ts";
 
 const gray = { style: { ground: "#808080" }, colorScheme: "dark" } as const;
@@ -24,9 +24,9 @@ test("without colors by hand nothing is told, whatever the page and the other va
   );
 });
 
-test("every ready-made theme can be read on any page", async () => {
+test("every built-in theme can be read on any page", async () => {
   await fc.assert(
-    fc.property(page, fc.constantFrom(...readyMade), (seen, { values }) => {
+    fc.property(page, fc.constantFrom(...builtIn), (seen, { values }) => {
       assert.deepEqual(contrastFaults(seen, { ...valuesAtStart, ...values }), []);
     }),
     always,

@@ -9,14 +9,14 @@ const settingsOfKernel: readonly SettingName[] = [
   ...lookNames,
   "enter",
   "shortcut",
-  "letters",
+  "singleKeyShortcuts",
   "screenshots",
   "marks",
   "pause",
   "toolLock",
   "whileMarking",
   "controls.screenshot",
-  "controls.place",
+  "controls.position",
   "controls.details",
 ];
 const settingsOf = ({

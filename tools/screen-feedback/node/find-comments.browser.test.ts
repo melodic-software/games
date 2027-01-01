@@ -38,7 +38,7 @@ suite("finding a comment in the list", () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person } = await stageWithAnswers(cleanUp);
     assert.deepEqual(await listAtLast(person, ["2", "3"]), ["2", "3"]);
-    await person.press("Done");
+    await person.press("Resolved");
     assert.deepEqual(await listAtLast(person, ["1"]), ["1"]);
     await page.keyboard.press("ArrowRight");
     assert.deepEqual(await listAtLast(person, ["1", "2", "3"]), ["1", "2", "3"]);
@@ -56,7 +56,7 @@ suite("finding a comment in the list", () => {
       assert.deepEqual(await listAtLast(person, ["2"]), ["2"]);
       await page.keyboard.type("er");
       assert.deepEqual(await listAtLast(person, []), []);
-      await person.sees("No comment fits.");
+      await person.sees("No results");
       await page.keyboard.press("Control+a");
       await page.keyboard.press("Delete");
       assert.deepEqual(await listAtLast(person, ["2", "3"]), ["2", "3"]);
@@ -64,7 +64,7 @@ suite("finding a comment in the list", () => {
   );
 
   test(
-    "a press on Sort opens the orders, and the one of the agent has headings",
+    "a press on Sort opens the orders, and the one by status has headings",
     inBrowser,
     async () => {
       await using cleanUp = new AsyncDisposableStack();
@@ -72,13 +72,13 @@ suite("finding a comment in the list", () => {
       await person.press("All");
       await person.press("Sort");
       await page.waitForTimeout(400);
-      await person.press("Order of the agent");
-      assert.deepEqual(await listAtLast(person, ["Next", "3", "Question", "2", "Finished", "1"]), [
-        "Next",
+      await person.press("Group by status");
+      assert.deepEqual(await listAtLast(person, ["Read", "3", "Question", "2", "Resolved", "1"]), [
+        "Read",
         "3",
         "Question",
         "2",
-        "Finished",
+        "Resolved",
         "1",
       ]);
       await person.goToKey("Sort");
@@ -95,26 +95,26 @@ suite("finding a comment in the list", () => {
   );
 
   test(
-    "New has the replies that nobody saw, and one key marks all as seen",
+    "Unread has the replies that nobody has read, and one key marks all as read",
     inBrowser,
     async () => {
       await using cleanUp = new AsyncDisposableStack();
       const { page, person } = await stageWithAnswers(cleanUp);
       await person.press("Question 1");
       assert.deepEqual(await listAtLast(person, ["2"]), ["2"]);
-      await person.press("New 2");
+      await person.press("Unread 2");
       assert.deepEqual(await listAtLast(person, ["1", "2"]), ["1", "2"]);
       await person.press("1");
       await person.sees("The title is wider");
       await person.press("Close");
       assert.deepEqual(await listAtLast(person, ["2"]), ["2"]);
-      await person.press("Mark all as seen");
-      await person.sees("No new reply.");
-      await person.seesNoKey("Mark all as seen");
+      await person.press("Mark all as read");
+      await person.sees("No unread reply.");
+      await person.seesNoKey("Mark all as read");
       await page.reload();
       const again = await personAt(page);
       await again.seesKey("Question 1");
-      await again.seesNoKey("New 1");
+      await again.seesNoKey("Unread 1");
       await again.press("Files");
       await again.seesNoKey("Sort");
     },

@@ -1,9 +1,9 @@
 import { hasTouchKeys, listenWithin, make, openMenu, say } from "@melodic-software/design-system";
 
+import type { Theme } from "#core/built-in.ts";
 import type { ThemeChange } from "#core/change-themes.ts";
 import { type ContrastFault, contrastFaults } from "#core/contrast-faults.ts";
 import { lookNames, lookRules, rulesOfLook } from "#core/look-rules.ts";
-import type { Theme } from "#core/ready-made.ts";
 import { differing, type Settings, type ThemeOnShelf } from "#core/settings.ts";
 import type { PageSeen } from "#core/theme-colors.ts";
 import { fileNameOf, textOfTheme } from "#core/theme-file.ts";
@@ -84,7 +84,7 @@ const themesWindow: PanelSlice<"set" | "changeThemes"> = (desk) => {
     subject: aboutThemes.name,
     rules: lookRules,
     desk,
-    takeBack: { words: word("themes.forget"), icon: "undo", help: word("themes.forgetHelp") },
+    takeBack: { words: word("themes.reset"), icon: "undo", help: word("themes.resetHelp") },
     takenBack: [...lookNames, "theme"],
     startsOpen: true,
     sets: {
@@ -95,7 +95,7 @@ const themesWindow: PanelSlice<"set" | "changeThemes"> = (desk) => {
   });
   const isEditing = (): boolean => !rows.list.hidden;
   const edit = quietKey(
-    { words: word("themes.edit"), icon: "sliders", help: word("themes.editHelp") },
+    { words: word("themes.customize"), icon: "sliders", help: word("themes.customizeHelp") },
     () => {
       rows.edit(!isEditing());
       edit.ariaExpanded = String(isEditing());
@@ -109,9 +109,9 @@ const themesWindow: PanelSlice<"set" | "changeThemes"> = (desk) => {
 
   const saveAs = quietKey({ words: word("themes.saveAs"), help: word("themes.saveAsHelp") }, () => {
     const { theme = "" } = shown?.now ?? {};
-    const isReadyMade = themeNamed(theme)?.from === "tool";
+    const isBuiltIn = themeNamed(theme)?.from === "tool";
     const mine = word("themes.mine", { name: theme.toLocaleLowerCase() });
-    naming.ask(isReadyMade ? mine : theme, saveAs, (name) => finishNaming({ act: "save", name }));
+    naming.ask(isBuiltIn ? mine : theme, saveAs, (name) => finishNaming({ act: "save", name }));
   });
   const finishNaming = (one: ThemeChange): void =>
     void attempt(async () => {
@@ -139,11 +139,11 @@ const themesWindow: PanelSlice<"set" | "changeThemes"> = (desk) => {
     () => pick.click(),
   );
   const give = quietKey(
-    { words: word("themes.give"), help: word("themes.giveHelp") },
+    { words: word("themes.setAsDefault"), help: word("themes.setAsDefaultHelp") },
     () =>
       void attempt(async () => {
         await change({ act: "give" });
-        return word("themes.given");
+        return word("themes.isDefault");
       }),
   );
 

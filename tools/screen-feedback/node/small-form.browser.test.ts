@@ -86,7 +86,7 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
     const always = ["Which layout", "Table", "Cards", "Board", "Details", "Next"];
     assert.deepEqual(await unseen(stage, always), []);
     await stage.person.press("Details");
-    assert.deepEqual(await unseen(stage, [...always, "Settings", "Place"]), []);
+    assert.deepEqual(await unseen(stage, [...always, "Settings", "Position"]), []);
   });
 
   test(
@@ -124,7 +124,7 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
     const stage = await asked(cleanUp, "approve", atRow);
     const { person } = stage;
     await person.press("Details");
-    await person.press("Place");
+    await person.press("Position");
     await person.press("Top right");
     await person.press("Approve");
     const open = await boxes(stage);
@@ -142,21 +142,21 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
     assert.deepEqual(await unseen(stage, ["Is it good", "Approve", "Comment", "Send"]), []);
   });
 
-  test("it says that a comment is not sent, and leads to it", inBrowser, async () => {
+  test("it says that there is a draft, and leads to it", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const stage = await asked(cleanUp, "approve", atRow);
     const { person, page } = stage;
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    await person.seesNoKey("Not sent yet: 0");
+    await person.seesNoKey("Drafts: 0");
     await commentOnRow(stage, "Too dark");
     await person.pressSlowly("Add");
     await person.seesNoKey("Send now");
-    await person.seesKey("Not sent yet: 1");
+    await person.seesKey("Drafts: 1");
     const small = await boxes(stage);
     assert.ok(small.panel.height < 190, `${small.panel.height} pixels high`);
     await person.seesNoKey("Send all");
-    assert.deepEqual(await unseen(stage, ["Not sent yet: 1", "Send", "Approve"]), []);
-    await person.pressSlowly("Not sent yet: 1");
+    assert.deepEqual(await unseen(stage, ["Drafts: 1", "Send", "Approve"]), []);
+    await person.pressSlowly("Drafts: 1");
     await person.seesKey("Send now");
     assert.equal(await person.words("Comment"), "Too dark");
     assert.deepEqual(await unseen(stage, ["Approve"]), []);
@@ -177,7 +177,7 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
         await person.pressSlowly("Details");
         for (const [name, part] of [
           ["Settings", "Tool lock"],
-          ["Themes", "Edit look"],
+          ["Themes", "Customize theme"],
         ] as const) {
           await person.pressSlowly(name);
           await person.sees(part);
@@ -226,7 +226,7 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
     await person.sees(thanks);
     await person.pressSlowly("Close");
     await person.seesNoLonger(thanks);
-    await person.seesKey("Fold");
+    await person.seesKey("Collapse");
     const isSmall = (root: ShadowRoot) => root.querySelector(".desk")?.hasAttribute("data-small");
     assert.equal(await person.look(isSmall), false);
 
@@ -267,7 +267,7 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
       );
     const [details, filters] = await placesOf(".request-rest", ".filters");
     assert.ok(Math.abs(Number(details?.right) - Number(filters?.right)) < 1, "one right edge");
-    await person.press("Not sent yet: 1");
+    await person.press("Drafts: 1");
     await person.seesKey("Send now");
     const [title, name, keys] = await placesOf(".request-title", ".request-name", ".desk .keys");
     assert.equal(name?.left, title?.left);

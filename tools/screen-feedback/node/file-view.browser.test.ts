@@ -5,7 +5,7 @@ import { test } from "node:test";
 
 import { openLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
-import { silentFilm } from "./fixtures/silent-film.ts";
+import { silentVideo } from "./fixtures/silent-video.ts";
 import { inBrowser } from "./fixtures/stage.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
@@ -35,7 +35,7 @@ test("a file opens large, and the keys go from one to the next", inBrowser, asyn
   const picture = await page.screenshot();
   const contents = {
     "measures.csv": "a,b\n1,2",
-    "click.wav": Buffer.from(silentFilm().split(",")[1] ?? "", "base64"),
+    "click.wav": Buffer.from(silentVideo().split(",")[1] ?? "", "base64"),
     "page.png": picture,
     "plan.bin": Buffer.from([0, 1, 2]),
   };
@@ -64,7 +64,7 @@ test("a file opens large, and the keys go from one to the next", inBrowser, asyn
   await person.press("Open measures.csv");
   await isSeen(person, text);
   await page.keyboard.press("ArrowRight");
-  await isSeen(person, { isOpen: true, name: "click.wav", about: "48 kB · 2 of 4", kind: "film" });
+  await isSeen(person, { isOpen: true, name: "click.wav", about: "48 kB · 2 of 4", kind: "video" });
   const isPlaying = (): Promise<boolean> =>
     person.look((root) => root.querySelector("video")?.paused === false);
   await person.press("Play");

@@ -1,6 +1,7 @@
 import type { IconName, OwnIcon } from "@melodic-software/design-system";
 import type { FileLimits, PictureLimits } from "@melodic-software/message-composer";
 
+import type { LookValues } from "../core/built-in.ts";
 import type { CommentKinds } from "../core/comment-kinds.ts";
 import type { Mark } from "../core/compose.ts";
 import type {
@@ -18,7 +19,6 @@ import type { FramesAround } from "../core/frames.ts";
 import type { Callout, Comment, Reply, Response } from "../core/generated/feedback-log.ts";
 import type { State } from "../core/log.ts";
 import type { KnownComment } from "../core/query.ts";
-import type { LookValues } from "../core/ready-made.ts";
 import type { WrittenPlace } from "../core/selectors.ts";
 import type { SettingName, Values } from "../core/settings.ts";
 import type { Box } from "../core/shapes.ts";
@@ -49,10 +49,10 @@ export interface Tool {
   begin?(): Mark | undefined;
 }
 
-export type Connection = "connected" | "connecting" | "lost";
-export interface View extends Omit<SessionState, "unsent"> {
-  readonly unsent: readonly (Comment | Reply)[];
-  readonly unsentResponses: readonly Response[];
+export type Connection = "connected" | "reconnecting" | "disconnected";
+export interface View extends Omit<SessionState, "drafts"> {
+  readonly drafts: readonly (Comment | Reply)[];
+  readonly draftResponses: readonly Response[];
   readonly state: State;
   readonly comments: ReadonlyMap<string, KnownComment>;
   readonly places: Places;
@@ -70,13 +70,13 @@ export interface Drafts {
   timesBegun(): number;
   waitFor(what: "mark" | "area" | undefined): void;
   waitsFor(): "mark" | "area" | undefined;
-  hasUnsent(): boolean;
+  isDraft(): boolean;
   canUndo(): boolean;
   undo(): Promise<void>;
   canRedo(): boolean;
   redo(): Promise<void>;
   clearMarks(): void;
-  deleteUnsent(): void;
+  deleteDraft(): void;
   write(words: string): void;
   revise(item: Comment | Reply): void;
   attach(id: string, file: UnstoredFile & { readonly type: string }): void;
@@ -126,7 +126,7 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   openWindow(name?: string): void;
   panelForm(): Form;
   resizePanel(across: number, down: number): void;
-  unfold(): void;
+  expand(): void;
   standSmall(form: SmallForm | undefined): void;
   pointAt(place: Pointed | undefined): void;
   offerCommentKinds(kinds: CommentKinds | undefined): void;
@@ -159,7 +159,7 @@ export interface PanelWindow extends Shown {
   readonly help: string;
   readonly letter?: string;
   readonly atFirst: "open" | "closed";
-  readonly share?: number;
+  readonly size?: number;
   readonly atHead?: readonly HTMLElement[];
   readonly head?: { readonly handle: HTMLElement; readonly keys: HTMLElement };
   isOffered?(): boolean;

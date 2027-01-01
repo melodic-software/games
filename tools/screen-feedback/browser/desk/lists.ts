@@ -1,6 +1,6 @@
 import { lever, make } from "@melodic-software/design-system";
 
-import type { Way } from "../../core/zones.ts";
+import type { Way } from "../../core/panes.ts";
 import { asControl, isAway } from "../controls.ts";
 import type { PanelWindow, View } from "../slice.ts";
 import { word } from "../strings.ts";
@@ -16,15 +16,15 @@ export function openLists(windows: readonly PanelWindow[], { home, keepPlacement
     const { name, node, head, atHead = [] } = window;
     const own = head && ownWindow({ name, node, handle: head.handle, home, keepPlacement });
     head?.keys.append(...(own?.keys ?? []));
-    const zone = home.zoneOf(name);
-    const keysOfZone = head?.keys ?? make("header", {}, ...zone.keys, zone.heading);
+    const pane = home.paneOf(name);
+    const keysOfPane = head?.keys ?? make("header", {}, ...pane.keys, pane.heading);
     if (!head) {
-      zone.node.append(keysOfZone, node);
+      pane.node.append(keysOfPane, node);
     }
-    for (const part of [node, zone.node, ...(own ? [own.pullOut] : [])]) {
+    for (const part of [node, pane.node, ...(own ? [own.pullOut] : [])]) {
       asControl(name, part);
     }
-    return { window, own, keysOfZone, keys: [...atHead, ...(own ? [own.pullOut] : [])] };
+    return { window, own, keysOfPane, keys: [...atHead, ...(own ? [own.pullOut] : [])] };
   });
   let way: Way | undefined;
   let chosen = all[0]?.window.name ?? "";
@@ -66,8 +66,8 @@ export function openLists(windows: readonly PanelWindow[], { home, keepPlacement
     }
   }
   function seatKeys(): void {
-    for (const { keysOfZone, keys } of all) {
-      (way ? keysOfZone : node).append(...keys);
+    for (const { keysOfPane, keys } of all) {
+      (way ? keysOfPane : node).append(...keys);
     }
   }
   seatKeys();

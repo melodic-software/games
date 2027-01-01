@@ -10,7 +10,7 @@ import { folderOfFile, nameOfFiles, portableName } from "../core/copy-of-log.ts"
 export class StoreInUse extends Error {}
 export class UnknownVersion extends Error {}
 
-const knownVersion = 1;
+const knownVersion = 2;
 
 const onlyOwner = 0o600;
 const databaseIsLocked = 5;
@@ -24,9 +24,9 @@ function makeTables(database: DatabaseSync, path: string): void {
   if (isNew && version === 0) {
     database.exec(`
       CREATE TABLE events (event TEXT NOT NULL) STRICT;
-      CREATE TABLE unsent (id TEXT PRIMARY KEY, item TEXT NOT NULL) STRICT;
+      CREATE TABLE drafts (id TEXT PRIMARY KEY, item TEXT NOT NULL) STRICT;
       CREATE TABLE comments (comment TEXT NOT NULL UNIQUE, page TEXT NOT NULL) STRICT;
-      CREATE TABLE seen (comment TEXT PRIMARY KEY, time TEXT NOT NULL) STRICT;
+      CREATE TABLE last_read (comment TEXT PRIMARY KEY, time TEXT NOT NULL) STRICT;
       PRAGMA user_version = ${knownVersion};
     `);
   } else if (version !== knownVersion) {
@@ -86,26 +86,26 @@ export function folderStorage(path: string): FolderStorage {
       .map(({ text }) => String(text));
   const addEvent = database.prepare("INSERT INTO events VALUES (?)");
   const keepItem = database.prepare(
-    "INSERT INTO unsent VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET item = excluded.item",
+    "INSERT INTO drafts VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET item = excluded.item",
   );
-  const dropItem = database.prepare("DELETE FROM unsent WHERE id = ?");
+  const dropItem = database.prepare("DELETE FROM drafts WHERE id = ?");
   const number = database.prepare("INSERT INTO comments VALUES (?, ?)");
   const keepTime = database.prepare(
-    "INSERT INTO seen VALUES (?, ?) ON CONFLICT (comment) DO UPDATE SET time = excluded.time",
+    "INSERT INTO last_read VALUES (?, ?) ON CONFLICT (comment) DO UPDATE SET time = excluded.time",
   );
   return {
     load: async () => ({
       events: texts("SELECT event AS text FROM events ORDER BY rowid").map((one) =>
         JSON.parse(one),
       ),
-      unsent: texts("SELECT item AS text FROM unsent ORDER BY rowid").map((one) => JSON.parse(one)),
+      drafts: texts("SELECT item AS text FROM drafts ORDER BY rowid").map((one) => JSON.parse(one)),
       numberedComments: database
         .prepare("SELECT comment, page FROM comments ORDER BY rowid")
         .all()
         .map(({ comment, page }) => ({ comment: String(comment), page: String(page) })),
-      seen: Object.fromEntries(
+      lastRead: Object.fromEntries(
         database
-          .prepare("SELECT comment, time FROM seen")
+          .prepare("SELECT comment, time FROM last_read")
           .all()
           .map(({ comment, time }) => [String(comment), String(time)]),
       ),
@@ -118,7 +118,7 @@ export function folderStorage(path: string): FolderStorage {
       });
     },
     async clearLog() {
-      asOne(() => database.exec("DELETE FROM events; DELETE FROM seen"));
+      asOne(() => database.exec("DELETE FROM events; DELETE FROM last_read"));
     },
     async keep(item) {
       keepItem.run(item.id, JSON.stringify(item));
@@ -129,7 +129,7 @@ export function folderStorage(path: string): FolderStorage {
     async giveNumber({ comment, page }) {
       number.run(comment, page);
     },
-    async keepSeen(comment, time) {
+    async keepLastRead(comment, time) {
       keepTime.run(comment, time);
     },
     async keepFile({ id, name, content }) {

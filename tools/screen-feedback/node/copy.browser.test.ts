@@ -11,14 +11,14 @@ import { personAt } from "./fixtures/person.ts";
 import { comment, inBrowser } from "./fixtures/stage.ts";
 import { filesOfLog, readLog } from "./log-file.ts";
 
-async function openWithOneNotSent(cleanUp: AsyncDisposableStack) {
+async function openWithOneDraft(cleanUp: AsyncDisposableStack) {
   const loop = await openLoop(cleanUp);
   const page = await loop.open("/page");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const person = await personAt(page);
   await comment(page, person, "#save");
   await person.press("Send all");
-  await person.seesNoLonger("Not sent");
+  await person.seesNoLonger("Draft");
   const list = join(loop.folder, "a list.txt");
   writeFileSync(list, "one, two");
   await person.press("Whole page");
@@ -28,17 +28,17 @@ async function openWithOneNotSent(cleanUp: AsyncDisposableStack) {
   await person.write("Wider");
   await person.seesNoLonger("Saving file");
   await page.keyboard.press("Enter");
-  await person.sees("Not sent");
+  await person.sees("Draft");
   await person.press("Settings");
   return { loop, page, person };
 }
 
 suite("a copy of all comments", () => {
-  test("is one file that the tool reads in, with what is not sent", inBrowser, async () => {
+  test("is one file that the tool reads in, with the drafts", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
-    const { loop, page, person } = await openWithOneNotSent(cleanUp);
+    const { loop, page, person } = await openWithOneDraft(cleanUp);
     const download = page.waitForEvent("download");
-    await person.press("Save a copy");
+    await person.press("Export");
     const saved = await download;
     assert.match(saved.suggestedFilename(), /^feedback-\d{4}-\d\d-\d\d\.zip$/);
     const zip = join(loop.folder, "copy.zip");
@@ -54,8 +54,8 @@ suite("a copy of all comments", () => {
     assert.deepEqual(items.map(textOf), ["Here", "Wider"]);
     const list = filesOfLog(folder, events).find(({ name }) => name === "a list.txt");
     assert.equal(readFileSync(list?.path ?? "", "utf8"), "one, two");
-    const { unsentCount } = await loop.ask({ word: "comments" });
-    assert.equal(unsentCount, 1, "the comment itself still waits");
+    const { draftCount } = await loop.ask({ word: "comments" });
+    assert.equal(draftCount, 1, "the comment itself still waits");
     await loop.ask({ word: "import", from: folder });
     const { comments } = await loop.ask({ word: "comments" });
     assert.deepEqual(
@@ -66,7 +66,7 @@ suite("a copy of all comments", () => {
 
   test("is also there as text", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
-    const { page, person } = await openWithOneNotSent(cleanUp);
+    const { page, person } = await openWithOneDraft(cleanUp);
     await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
     await person.press("Copy as text");
     await person.sees("Copied");

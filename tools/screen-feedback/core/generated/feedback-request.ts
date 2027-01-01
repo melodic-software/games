@@ -171,7 +171,7 @@ interface Sets1 {
 interface SingleSelect {
   id: Id;
   question: string;
-  about?: string;
+  description?: string;
   kind: "single-select";
   /**
    * @minItems 2
@@ -206,7 +206,7 @@ interface SuggestedOption {
 interface MultiSelect {
   id: Id;
   question: string;
-  about?: string;
+  description?: string;
   kind: "multi-select";
   /**
    * @minItems 2
@@ -239,7 +239,7 @@ interface SuggestedOptions {
 interface Number {
   id: Id;
   question: string;
-  about?: string;
+  description?: string;
   kind: "number";
   min: number;
   max: number;
@@ -263,7 +263,7 @@ interface SuggestedNumber {
 interface Text {
   id: Id;
   question: string;
-  about?: string;
+  description?: string;
   kind: "text";
   suggestion?: SuggestedText;
 }
@@ -280,6 +280,6 @@ interface SuggestedText {
 interface Mark {
   id: Id;
   question: string;
-  about?: string;
+  description?: string;
   kind: "mark";
 }

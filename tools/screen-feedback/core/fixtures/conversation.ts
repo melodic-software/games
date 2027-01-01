@@ -96,8 +96,8 @@ export const savePath: Selectors = [{ type: "CssSelector", value: "#save" }];
 export const claim = (words: string, more: Partial<NewCallout> = {}): NewCallout => ({
   selectors: savePath,
   text: words,
-  recommendation: {
-    verdict: "Make it larger.",
+  finding: {
+    text: "Make it larger.",
     evidence: [{ label: "Measurement", text: "24 px", links: [] }],
   },
   ...more,

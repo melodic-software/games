@@ -42,7 +42,7 @@ async function openSettings(page: Page, person: Person): Promise<void> {
   }, cards);
   await comment(page, person, "#north");
   await person.press("Send all");
-  await person.seesNoLonger("Not sent");
+  await person.seesNoLonger("Draft");
   await person.press("Settings");
 }
 
@@ -54,7 +54,7 @@ suite("the room in the panel", () => {
       const { page, person } = await stageWith(cleanUp, cards, width);
       await openSettings(page, person);
       await person.press("Clear history");
-      assert.equal(await valueAtLast(person.focused, "Keep"), "Keep");
+      assert.equal(await valueAtLast(person.focused, "Cancel"), "Cancel");
       const covered = await person.look((root) =>
         [...root.querySelectorAll<HTMLElement>(".history .sure :is(.told:not(:empty), button)")]
           .filter((one) => {

@@ -19,12 +19,12 @@ export function selectorsIn({ selector, quote }: WrittenPlace): Selectors {
   return quote === undefined ? [path] : [path, words];
 }
 
-const filmTime = "http://www.w3.org/TR/media-frags/";
+const videoTime = "http://www.w3.org/TR/media-frags/";
 const roleName = `${namespace}role`;
 
 export const atTime = (seconds: number): FragmentSelector => ({
   type: "FragmentSelector",
-  conformsTo: filmTime,
+  conformsTo: videoTime,
   value: `t=${seconds.toFixed(2)}`,
 });
 export const withName = (value: string): FragmentSelector => ({

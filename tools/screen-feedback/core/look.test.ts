@@ -42,10 +42,10 @@ const unseenMarks = (lines: Lines, grounds: readonly string[]): string[] =>
   grounds
     .filter((ground) => !seenBy(lines, ["ink", "ink-edge"], ground))
     .map((ground) => `a mark on ${ground}`);
-const unseenMainKey = (lines: Lines): string[] =>
+const unseenPrimaryButton = (lines: Lines): string[] =>
   ["paint", "paint-lit"]
     .filter((name) => !seenBy(lines, ["go", "go-line"], colorIn(lines, name)))
-    .map((name) => `the main key on ${name}`);
+    .map((name) => `the primary button on ${name}`);
 
 test("on any page and with any look without colors by hand the tool and its marks can be seen", async () => {
   await fc.assert(
@@ -56,7 +56,7 @@ test("on any page and with any look without colors by hand the tool and its mark
         ...unseen(lines, texts),
         ...unseen(lines, shapes),
         ...unseenMarks(lines, seen.grounds),
-        ...(isFromPage ? [...unseen(lines, edges), ...unseenMainKey(lines)] : []),
+        ...(isFromPage ? [...unseen(lines, edges), ...unseenPrimaryButton(lines)] : []),
       ];
       assert.deepEqual(faults, []);
     }),
@@ -87,10 +87,10 @@ test("a color by hand stands exactly as it was given, on any page and in any pal
   );
 });
 
-test("with a panel and a main key by hand the main key can still be seen", async () => {
+test("with a panel and a primary button by hand the primary button can still be seen", async () => {
   await fc.assert(
     fc.property(page, lookWithoutColorsByHand, color, color, (seen, look, surface, primary) => {
-      assert.deepEqual(unseenMainKey(lookOn(seen, { ...look, surface, primary })), []);
+      assert.deepEqual(unseenPrimaryButton(lookOn(seen, { ...look, surface, primary })), []);
     }),
     always,
   );
@@ -108,7 +108,7 @@ const onRed = { style: red, colorScheme: "dark", grounds: [red.ground] } as cons
 const channelsOf = (hex: string): number[] =>
   (hex.match(/[0-9a-f]{2}/g) ?? []).map((one) => Number(`0x${one}`));
 
-test("without any wish the panel is gray, and only its main key has the color of the page", () => {
+test("without any wish the panel is gray, and only its primary button has the color of the page", () => {
   const lines = lookOn(onRed, valuesAtStart);
   const channels = channelsOf(colorIn(lines, "paint"));
   assert.ok(Math.max(...channels) - Math.min(...channels) < 8, lines["--paint"]);
@@ -171,13 +171,13 @@ test("each value of the form arrives in its line", () => {
     textSize: 120,
     font: "serif",
     spacing: 150,
-    keyHeight: 130,
+    buttonHeight: 130,
     targetSize: 44,
-    corners: 0,
-    panelCorners: 28,
+    radius: 0,
+    panelRadius: 28,
     border: 2.5,
     shadow: 0,
-    keyDepth: 0,
+    buttonDepth: 0,
     opacity: 60,
   });
   assert.deepEqual(
@@ -199,8 +199,8 @@ test("each value of the form arrives in its line", () => {
   assert.match(colorIn(lines, "afloat"), /, 0 0 0 2\.5px var\(--paint-edge\), .*\/ 0\)$/);
 });
 
-test("letters and corners of the page are worn when it has some, and else those of the tool", () => {
-  const wish = { font: "page", cornersFrom: "page" } as const;
+test("font and radius of the page are worn when it has some, and else those of the tool", () => {
+  const wish = { font: "page", radiusFrom: "page" } as const;
   const worn = (seen: Parameters<typeof lookOn>[0]) => {
     const lines = linesOn(seen, wish);
     return [lines["--words"], lines["--round"]];

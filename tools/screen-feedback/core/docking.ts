@@ -1,8 +1,8 @@
 import type { WindowPlacement } from "./generated/feedback-settings.ts";
 import type { Box, Point } from "./shapes.ts";
 
-export type Place = NonNullable<WindowPlacement["place"]>;
-type Corner = Extract<Place, `${string}-${string}`>;
+export type Position = NonNullable<WindowPlacement["position"]>;
+type Corner = Extract<Position, `${string}-${string}`>;
 type Side = "left" | "right" | "bottom";
 export const corners = [
   "bottom-right",
@@ -11,24 +11,25 @@ export const corners = [
   "top-left",
 ] as const satisfies readonly Corner[];
 export const sides = ["left", "right", "bottom"] as const satisfies readonly Side[];
-export const isSide = (place: Place): place is Side => sides.some((side) => side === place);
+export const isSide = (position: Position): position is Side =>
+  sides.some((side) => side === position);
 
 export const gap = 12;
 const nearEdge = 28;
 const nearEndOfEdge = 130;
-const nearPlace = 56;
+const nearPosition = 56;
 const beginsAfter = 4;
 const leavesSideAfter = 24;
 const leavesPanelAfter = 12;
-const comesLooseBy = 48;
+const floatsAwayBy = 48;
 
-const holdsUntil = (from: Place): number => {
+const holdsUntil = (from: Position): number => {
   if (from === "panel") {
     return leavesPanelAfter;
   }
   return isSide(from) ? leavesSideAfter : beginsAfter;
 };
-export const beginsDrag = (from: Place, by: Point): boolean =>
+export const beginsDrag = (from: Position, by: Point): boolean =>
   Math.hypot(by.x, by.y) > holdsUntil(from);
 
 function distancesFromEdges({ x, y }: Point, room: Box) {
@@ -47,12 +48,12 @@ export interface Drag {
   readonly hand: Point;
   readonly box: Box;
   readonly room: Box;
-  readonly places: readonly Place[];
+  readonly positions: readonly Position[];
   readonly panel?: Box | undefined;
 }
 const holds = ({ x, y, width, height }: Box, hand: Point): boolean =>
   hand.x >= x && hand.x <= x + width && hand.y >= y && hand.y <= y + height;
-export function landing({ hand, box, room, places, panel }: Drag): Place {
+export function landing({ hand, box, room, positions, panel }: Drag): Position {
   if (panel && holds(panel, hand)) {
     return "panel";
   }
@@ -71,30 +72,30 @@ export function landing({ hand, box, room, places, panel }: Drag): Place {
   };
   const isBesideCorner = (corner: Corner): boolean => {
     const [down, across] = edgesOf(corner);
-    return Math.hypot(ofBox[across] - gap, ofBox[down] - gap) < nearPlace;
+    return Math.hypot(ofBox[across] - gap, ofBox[down] - gap) < nearPosition;
   };
-  const meant: readonly Place[] = [
+  const meant: readonly Position[] = [
     ...corners.filter(meansCorner),
     ...sides.filter((side) => away[side] < nearEdge),
     ...corners.filter(isBesideCorner),
   ];
-  return meant.find((place) => places.includes(place)) ?? "loose";
+  return meant.find((position) => positions.includes(position)) ?? "floating";
 }
 
-export function comeLoose(from: Place, { x, y }: Point): WindowPlacement {
+export function floatFrom(from: Position, { x, y }: Point): WindowPlacement {
   const at = { x: Math.round(x), y: Math.round(y) };
-  return { place: "loose", ...at, ...(from !== "loose" && { lastPlace: from }) };
+  return { position: "floating", ...at, ...(from !== "floating" && { lastDockPosition: from }) };
 }
-export const dockAt = (place: Exclude<Place, "loose">): WindowPlacement => ({
-  place,
-  ...(isSide(place) && { isFolded: false }),
+export const dockAt = (position: Exclude<Position, "floating">): WindowPlacement => ({
+  position,
+  ...(isSide(position) && { isCollapsed: false }),
 });
 export function towardsMiddle(box: Box, room: Box): Point {
   const isAtRight = box.x + box.width / 2 > room.x + room.width / 2;
   const isAtBottom = box.y + box.height / 2 > room.y + room.height / 2;
   return {
-    x: box.x + (isAtRight ? -comesLooseBy : comesLooseBy),
-    y: box.y + (isAtBottom ? -comesLooseBy : comesLooseBy),
+    x: box.x + (isAtRight ? -floatsAwayBy : floatsAwayBy),
+    y: box.y + (isAtBottom ? -floatsAwayBy : floatsAwayBy),
   };
 }
 export const keptInside = (at: Point, { width, height }: Box, room: Box): Point => ({
@@ -102,7 +103,7 @@ export const keptInside = (at: Point, { width, height }: Box, room: Box): Point 
   y: Math.max(room.y, Math.min(at.y, room.y + room.height - height)),
 });
 
-export const isBound = (place: Place): boolean => isSide(place) || place === "panel";
+export const isBound = (position: Position): boolean => isSide(position) || position === "panel";
 
 export interface Edge {
   readonly across: -1 | 0 | 1;
@@ -114,7 +115,7 @@ export const pulled = (box: Box, { across, down }: Edge, by: Point): Box => ({
   width: box.width + across * by.x,
   height: box.height + down * by.y,
 });
-export type Form = Place | "sheet";
+export type Form = Position | "sheet";
 const heightNames: Partial<Record<Form, "bottomHeight" | "sheetHeight">> = {
   bottom: "bottomHeight",
   sheet: "sheetHeight",
@@ -130,6 +131,6 @@ export function sizeToKeep(
   return {
     ...(across !== 0 && { [isAtSide ? "sideWidth" : "width"]: inUnits(width) }),
     ...(down !== 0 && { [heightNames[form] ?? "height"]: inUnits(height) }),
-    ...(form === "loose" && { x: Math.round(x), y: Math.round(y) }),
+    ...(form === "floating" && { x: Math.round(x), y: Math.round(y) }),
   };
 }

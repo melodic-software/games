@@ -133,12 +133,12 @@ suite("numbers", { concurrency: 3 }, () => {
   test("a number that the panel covers takes no press", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person } = await stageWith(cleanUp, cards);
-    await person.press("Fold");
+    await person.press("Collapse");
     await useTool(page, person, "Ellipse");
     await addEllipse(page, person, { x: 1000, y: 580 }, "Too wide");
     const { x, y } = await person.pinAt("1");
-    await person.press("Unfold");
-    await person.sees("Not sent");
+    await person.press("Expand");
+    await person.sees("Draft");
     await page.mouse.click(x, y);
     await page.keyboard.press("Escape");
     await person.isOff("Ellipse");
@@ -224,7 +224,7 @@ suite("numbers", { concurrency: 3 }, () => {
       await useTool(page, person, "Ellipse");
       await drawEllipse(page, person, wide);
       await leave(page, person);
-      await person.seesNoLonger("Not sent");
+      await person.seesNoLonger("Draft");
       await person.shows([]);
       await pressInSettings(person, "Undo");
       await person.sees("Send now");

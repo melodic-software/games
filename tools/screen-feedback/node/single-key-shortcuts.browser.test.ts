@@ -23,7 +23,7 @@ async function openInPanel(cleanUp: AsyncDisposableStack) {
   return { loop, page, person };
 }
 
-suite("the letters of the tools and lists", () => {
+suite("the single-key shortcuts of the tools and lists", () => {
   test("each one does what its key does, while the person is in the tool", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person } = await openInPanel(cleanUp);
@@ -51,7 +51,7 @@ suite("the letters of the tools and lists", () => {
     assert.equal(await pressedTool(person), undefined, "it belongs to the page there");
   });
 
-  test("a list is shown, and the same letter folds the panel", inBrowser, async () => {
+  test("a list is shown, and the same letter collapses the panel", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { loop, page, person } = await openInPanel(cleanUp);
     await comment(page, person, "#save");
@@ -66,9 +66,14 @@ suite("the letters of the tools and lists", () => {
     await sees("files", false);
     await page.keyboard.press("c");
     await sees("comments", true);
-    await loop.ask({ word: "set", scope: "user", name: "windows.panel", value: { place: "left" } });
+    await loop.ask({
+      word: "set",
+      scope: "user",
+      name: "windows.panel",
+      value: { position: "left" },
+    });
     await sees("files", true);
-    await person.press("Fold Files");
+    await person.press("Collapse Files");
     await sees("files", false);
     await page.keyboard.press("f");
     await sees("files", true);
@@ -91,7 +96,7 @@ suite("the letters of the tools and lists", () => {
     assert.equal(new Set(all).size, all.length, `no letter stands for two parts: ${all.join()}`);
     await page.keyboard.press("ArrowRight");
     assert.equal(await valueAtLast(tip, "R"), "R");
-    await loop.ask({ word: "set", scope: "user", name: "letters", value: false });
+    await loop.ask({ word: "set", scope: "user", name: "singleKeyShortcuts", value: false });
     const lettered = (): Promise<number> =>
       person.look((root) => root.querySelectorAll("[aria-keyshortcuts]").length);
     assert.equal(await valueAtLast(lettered, 0), 0);

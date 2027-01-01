@@ -32,7 +32,7 @@ export const threadJourney: Journey = {
 
     await run(["ack", replied.batches[0].id]);
     await run(["reply", "c1", "done", "It is round now"]);
-    await person.press("Done");
+    await person.press("Resolved");
     await person.sees("It is round now");
     await person.press("1");
     await person.sees("Add");
@@ -40,6 +40,6 @@ export const threadJourney: Journey = {
     await person.seesNoLonger("Add");
     const { answer: last } = await run(["comments"]);
     assert.equal(last.comments[0].status, "done");
-    assert.equal(last.unsentCount, 0);
+    assert.equal(last.draftCount, 0);
   },
 };

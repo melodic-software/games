@@ -24,8 +24,8 @@ test("a callout says the same after it was stored, each part under its label", (
       { type: "TextQuoteSelector", exact: "Save" },
     ],
     text: "Too small.\nA finger needs more.",
-    recommendation: {
-      verdict: "Make it 44 px high.\nLeave its width.",
+    finding: {
+      text: "Make it 44 px high.\nLeave its width.",
       evidence: [
         evidence("Measurement", "24 px high.\n90 px wide."),
         evidence("Sources", "", "https://one.example", "https://two.example"),
@@ -33,17 +33,17 @@ test("a callout says the same after it was stored, each part under its label", (
     },
   };
   const callout = newCallout(given, page, at(1));
-  const { text, verdict, evidence: read } = readCallout(callout);
+  const { text, finding, evidence: read } = readCallout(callout);
   assert.equal(text, given.text);
-  assert.equal(verdict, given.recommendation?.verdict);
+  assert.equal(finding, given.finding?.text);
   assert.deepEqual(
     read.map(({ id: _own, ...part }) => part),
-    given.recommendation?.evidence,
+    given.finding?.evidence,
   );
   assert.deepEqual(callout.target[0].selector, given.selectors);
 });
 
-test("a note has no verdict and no evidence, and its links stay apart from both", () => {
+test("a note has no finding and no evidence, and its links stay apart from both", () => {
   const given = { selectors: savePath, text: "Is this still needed?" };
   const note = newCallout(given, page, at(1));
   assert.deepEqual(readCallout(note), { text: given.text, evidence: [], references: [] });

@@ -4,7 +4,7 @@ import { setImmediate } from "node:timers/promises";
 
 import type { Page } from "playwright-core";
 
-import type { Action, Happened } from "../core/recent.ts";
+import type { Breadcrumb, Happened } from "../core/recent.ts";
 import { openTypedWords, watchPage } from "./page-events.ts";
 
 test("opened URLs and failed requests are told without secret parts of paths", async () => {
@@ -53,9 +53,9 @@ test("words that were typed are in no URL that is told, also after their page is
   );
   const source = "http://localhost/search/ada%20berg";
   const on = { type: "SpecificResource", source, selector: [{ type: "CssSelector", value: "h1" }] };
-  const action = { at: "2026-12-31T12:00:00.000Z", action: "click", on } as Action;
-  assert.deepEqual(events.recorded(action), {
-    ...action,
+  const breadcrumb = { at: "2026-12-31T12:00:00.000Z", action: "click", on } as Breadcrumb;
+  assert.deepEqual(events.recorded(breadcrumb), {
+    ...breadcrumb,
     on: { ...on, source: "http://localhost/search/hidden" },
   });
 });

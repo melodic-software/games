@@ -59,7 +59,7 @@ type WhyNoScreenshot =
 /**
  * What the person did on the page. Typed text has no field.
  */
-type Action = Opened | Used | Dragged | Chose | Pressed;
+type Breadcrumb = Opened | Used | Dragged | Chose | Pressed;
 /**
  * Id of the comment or the request that began the thread.
  *
@@ -102,13 +102,13 @@ type Note = [Explanation | Reference, ...(Explanation | Reference)[]];
  */
 type LinkedPage = string;
 /**
- * Has one verdict, and the evidence for it.
+ * Has one judgment, and the evidence for it.
  *
  * @minItems 1
  */
-type Recommendation = [
-  Explanation | Verdict | Evidence | Link,
-  ...(Explanation | Verdict | Evidence | Link)[],
+type Finding = [
+  Explanation | FindingText | Evidence | Link,
+  ...(Explanation | FindingText | Evidence | Link)[],
 ];
 type Step = ({ [k: string]: unknown } | { [k: string]: unknown } | { [k: string]: unknown }) & {
   id: string;
@@ -241,7 +241,7 @@ export interface Comment {
    * @minItems 1
    */
   target: [Target, ...Target[]];
-  body: (CommentText | Choice | ValueChanges | Rewording | Attachment | Goal | Origin)[];
+  body: (CommentText | Choice | ValueChanges | SuggestedEdit | Attachment | Goal | Origin)[];
 }
 /**
  * One mark, or the whole document when it has no selector. That of a callout has none when nothing fitted what the agent named, or several things did.
@@ -292,7 +292,7 @@ interface SvgSelector {
 interface FragmentSelector {
   type: "FragmentSelector";
   /**
-   * What the value is: http://www.w3.org/TR/media-frags/ for a time in a film, https://melodicsoftware.com/ns/screen-feedback#role for a role with a name, https://melodicsoftware.com/ns/screen-feedback#object for an object of the application.
+   * What the value is: http://www.w3.org/TR/media-frags/ for a time in a video, https://melodicsoftware.com/ns/screen-feedback#role for a role with a name, https://melodicsoftware.com/ns/screen-feedback#object for an object of the application.
    */
   conformsTo: string;
   value: string;
@@ -353,13 +353,13 @@ interface Circumstances {
   /**
    * The last ones in this tab, the oldest first. A reload and another page are one more open. A later mark of the same comment has only what is new. Empty: there were none. Left out: they were not recorded, or the person left them out.
    */
-  actions?: Action[];
+  breadcrumbs?: Breadcrumb[];
   /**
-   * What the page reported, as for actions.
+   * What the page reported, as for breadcrumbs.
    */
   pageErrors?: PageError[];
   /**
-   * What the page asked for and did not get, as for actions.
+   * What the page asked for and did not get, as for breadcrumbs.
    */
   failedRequests?: FailedRequest[];
   browser?: Browser;
@@ -439,7 +439,7 @@ interface Browser {
    */
   zoom?: number;
   /**
-   * Whether the person asked the system for less motion.
+   * Whether the person asked the system for reduced motion.
    */
   reducedMotion?: boolean;
   /**
@@ -454,7 +454,7 @@ interface PageState {
   /**
    * One sentence in plain words.
    */
-  about: string;
+  description: string;
   /**
    * JSON text: what the page needs to stand there again.
    */
@@ -489,7 +489,7 @@ interface ValueChanges {
 /**
  * Other words for the ones that the target named by sf:target quotes.
  */
-interface Rewording {
+interface SuggestedEdit {
   type: "TextualBody";
   purpose: "editing";
   format: "text/plain";
@@ -698,7 +698,7 @@ export interface CalloutsReplaced {
   callouts: Callout[];
 }
 /**
- * What the agent says about one target: a note, or a recommendation, which has a verdict.
+ * What the agent says about one target: a note, or a finding with its evidence.
  */
 export interface Callout {
   "@context": Context;
@@ -712,7 +712,7 @@ export interface Callout {
    * @maxItems 1
    */
   target: [Target];
-  body: Note | Recommendation;
+  body: Note | Finding;
 }
 interface Explanation {
   type: "TextualBody";
@@ -734,7 +734,7 @@ interface Reference {
 /**
  * The judgment of the agent: something is wrong, right as it is, better otherwise, or should change.
  */
-interface Verdict {
+interface FindingText {
   type: "TextualBody";
   purpose: "assessing";
   /**
@@ -743,7 +743,7 @@ interface Verdict {
   value: string;
 }
 /**
- * Stays folded under its label, such as Measurement.
+ * Stays collapsed under its label, such as Measurement.
  */
 interface Evidence {
   type: "TextualBody";
@@ -906,7 +906,7 @@ interface Sets1 {
 interface SingleSelect {
   id: string;
   question: string;
-  about?: string;
+  description?: string;
   kind: "single-select";
   /**
    * @minItems 2
@@ -941,7 +941,7 @@ interface SuggestedOption {
 interface MultiSelect {
   id: string;
   question: string;
-  about?: string;
+  description?: string;
   kind: "multi-select";
   /**
    * @minItems 2
@@ -974,7 +974,7 @@ interface SuggestedOptions {
 interface Number {
   id: string;
   question: string;
-  about?: string;
+  description?: string;
   kind: "number";
   min: number;
   max: number;
@@ -998,7 +998,7 @@ interface SuggestedNumber {
 interface Text {
   id: string;
   question: string;
-  about?: string;
+  description?: string;
   kind: "text";
   suggestion?: SuggestedText;
 }
@@ -1015,7 +1015,7 @@ interface SuggestedText {
 interface Mark {
   id: string;
   question: string;
-  about?: string;
+  description?: string;
   kind: "mark";
 }
 /**

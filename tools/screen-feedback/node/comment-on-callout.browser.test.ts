@@ -54,7 +54,7 @@ suite("a comment on a callout", { concurrency: 3 }, () => {
     await showCallouts(about("#wide"));
     await person.press("Callout A");
     await person.sees("About #wide");
-    await pressTwice(stage, "Make callout A small");
+    await pressTwice(stage, "Collapse callout A");
     await person.seesNoLonger("About #wide");
     assert.equal(await pageSays(), "Delete all");
     assert.equal(await page.evaluate(() => document.activeElement?.id), "");
@@ -66,7 +66,7 @@ suite("a comment on a callout", { concurrency: 3 }, () => {
     await using cleanUp = new AsyncDisposableStack();
     const stage = await stageAt(cleanUp, "/next");
     const { page, person, showCallouts } = stage;
-    await person.press("Fold");
+    await person.press("Collapse");
     await showCallouts(about("#save"));
     await person.sees("About #save");
     await pressTwice(stage, "Comment on callout A");
@@ -83,7 +83,7 @@ suite("a comment on a callout", { concurrency: 3 }, () => {
   test("the count of what is away leaves the editor, wherever that goes", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person, showCallouts } = await stageAt(cleanUp, "/next");
-    await person.press("Fold");
+    await person.press("Collapse");
     await showCallouts(about("#save"), about("#nowhere"));
     await person.sees("Callouts without a place: 1");
     const boxes = () =>
@@ -158,7 +158,7 @@ suite("a comment on a callout", { concurrency: 3 }, () => {
     assert.equal(await titleNow(person), "Save");
     await person.write("Why?");
     await page.keyboard.press("Enter");
-    await person.sees("Not sent");
+    await person.sees("Draft");
     const save = await page.locator("#save").boundingBox();
     const pin = await person.pinAt("1");
     assert.ok(save);
@@ -178,11 +178,11 @@ suite("a comment on a callout", { concurrency: 3 }, () => {
   test("a click on the card with Point says the same as its key", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { person, showCallouts } = await stageAt(cleanUp, "/next");
-    await person.press("Fold");
+    await person.press("Collapse");
     await showCallouts(about("#save", "Too loud"));
     await person.sees("Too loud");
     const [, card] = await boxesShown(person);
-    await person.press("Unfold");
+    await person.press("Expand");
     await person.press("Point");
     await person.mayMark();
     await person.mark(card.x + 40, card.y + card.height - 4);
@@ -199,7 +199,7 @@ suite("a comment on a callout", { concurrency: 3 }, () => {
     await person.sees('About the callout "Too small"');
     await person.write("Why?");
     await page.keyboard.press("Enter");
-    await person.sees("Not sent");
+    await person.sees("Draft");
     await person.press("Send all");
     await person.sees("Sent");
     const [comment] = (await ask({ word: "comments" })).comments;
@@ -213,7 +213,7 @@ suite("a comment on a callout", { concurrency: 3 }, () => {
   test("without its thing the callout alone is what it is about", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person, showCallouts, ask } = await stageAt(cleanUp, "/next");
-    await person.press("Fold");
+    await person.press("Collapse");
     await showCallouts(about("#save", "Too loud"), about("#nowhere", "Not there"));
     await person.sees("Too loud");
     await person.press("Callouts without a place: 1");
@@ -233,7 +233,7 @@ suite("a comment on a callout", { concurrency: 3 }, () => {
     );
     await person.write("It is gone");
     await page.keyboard.press("Enter");
-    await person.press("Unfold");
+    await person.press("Expand");
     await person.press("Send all");
     await person.sees("Sent");
     const { comments } = await ask({ word: "comments" });
@@ -251,7 +251,7 @@ suite("a comment on a callout", { concurrency: 3 }, () => {
       await using cleanUp = new AsyncDisposableStack();
       const { page, person, showCallouts } = await stageAt(cleanUp, "/next", size);
       if (size.width > 480) {
-        await person.press("Fold");
+        await person.press("Collapse");
       }
       await page.locator("#save").evaluate((save) => {
         save.style.cssText = "position: absolute; right: 35%; top: 110px; padding: 10px";

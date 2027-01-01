@@ -28,7 +28,7 @@ async function stageAt(cleanUp: AsyncDisposableStack, path: string): Promise<Sta
   const page = await open(path);
   return { page, person: await personAt(page), ask, run, state };
 }
-async function actionsStored({ ask, state }: Stage): Promise<string> {
+async function breadcrumbsStored({ ask, state }: Stage): Promise<string> {
   await ask({ word: "close" });
   const all = join(state, "screen-feedback");
   const [folder = ""] = readdirSync(all);
@@ -48,7 +48,7 @@ async function actionsStored({ ask, state }: Stage): Promise<string> {
     events.flatMap((event) =>
       event.type === "sent"
         ? event.batch.first.items.flatMap((item) =>
-            snapshotsOf(item).flatMap((one) => one["sf:snapshot"].actions ?? []),
+            snapshotsOf(item).flatMap((one) => one["sf:snapshot"].breadcrumbs ?? []),
           )
         : [],
     ),
@@ -73,7 +73,7 @@ async function markThing(page: Page, person: Person, selector: string): Promise<
 async function sent({ page, person, ask }: Stage): Promise<Told> {
   await page.keyboard.press("Control+Enter");
   await person.seesNoLonger("Add");
-  await person.seesNoLonger("Not sent");
+  await person.seesNoLonger("Draft");
   const { comments } = await ask({ word: "comments" });
   return (await ask({ word: "comments", comment: comments.at(-1).comment })).comment;
 }
@@ -195,9 +195,9 @@ suite("technical details", { concurrency: 4 }, () => {
     const words = withoutTimes(await sent(stage)).join("\n");
     assert.match(words, /opened http:\/\/site\/lost\/hidden\/hidden\/hidden\n/);
     assert.match(words, /opened http:\/\/site\/lost\/hidden\n/);
-    const actions = await actionsStored(stage);
-    assert.match(actions, /"click".*\/lost\/hidden/);
-    assert.doesNotMatch(actions, /Marzipan|Kestrel|Granite\b(?!")/);
+    const breadcrumbs = await breadcrumbsStored(stage);
+    assert.match(breadcrumbs, /"click".*\/lost\/hidden/);
+    assert.doesNotMatch(breadcrumbs, /Marzipan|Kestrel|Granite\b(?!")/);
   });
 
   test("words that were typed are in no URL of another tab", inBrowser, async () => {
@@ -252,7 +252,7 @@ suite("technical details", { concurrency: 4 }, () => {
     assert.match(words, /chose "Bay B" in #bay/);
   });
 
-  test("labels, drags, keys and frames are told as one action each", inBrowser, async () => {
+  test("labels, drags, keys and frames are told as one breadcrumb each", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const stage = await stageAt(cleanUp, "/prototype");
     const { page, person } = stage;
@@ -337,7 +337,7 @@ suite("technical details", { concurrency: 4 }, () => {
       await markThing(page, person, "#save");
       await person.press("Leave out: Browser");
       const { details } = await sent(stage);
-      assert.deepEqual([details.breadcrumbs, details.leftOut], [[], ["actions", "browser"]]);
+      assert.deepEqual([details.breadcrumbs, details.leftOut], [[], ["breadcrumbs", "browser"]]);
     },
   );
 
@@ -396,7 +396,7 @@ suite("technical details", { concurrency: 4 }, () => {
       await person.press("Undo");
       await person.goToKey("Comment");
       const { details } = await sent(stage);
-      assert.deepEqual([details.breadcrumbs, details.leftOut], [[], ["actions"]]);
+      assert.deepEqual([details.breadcrumbs, details.leftOut], [[], ["breadcrumbs"]]);
       assert.ok(details.browser);
     },
   );

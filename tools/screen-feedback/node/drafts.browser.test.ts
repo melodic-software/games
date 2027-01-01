@@ -6,9 +6,9 @@ import { type Person, personAt } from "./fixtures/person.ts";
 import { inBrowser, middle, useTool } from "./fixtures/stage.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
-const sign = (count: number): string => `Not sent yet: ${count}`;
+const sign = (count: number): string => `Drafts: ${count}`;
 
-async function openWithOneNotSent(cleanUp: AsyncDisposableStack) {
+async function openWithOneDraft(cleanUp: AsyncDisposableStack) {
   const loop = await openLoop(cleanUp);
   const page = await loop.open("/page");
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -19,7 +19,7 @@ async function openWithOneNotSent(cleanUp: AsyncDisposableStack) {
   await person.write("Wider");
   await person.press("Add");
   await person.seesNoLonger("Send now");
-  await person.press("Fold");
+  await person.press("Collapse");
   await person.seesKey(sign(1));
   return { loop, page, person };
 }
@@ -29,16 +29,16 @@ async function opensIt(person: Person): Promise<void> {
   assert.equal(await person.words("Comment"), "Wider");
 }
 const toldBy = async (loop: Loop, words: "comments" | "listen") => {
-  const { unsentCount, unsentSince } = await loop.ask(
+  const { draftCount, draftsSince } = await loop.ask(
     words === "listen" ? { word: words, seconds: 0.05 } : { word: words },
   );
-  return { unsentCount, unsentSince };
+  return { draftCount, draftsSince };
 };
 
-suite("a small panel with a comment that is not sent", () => {
+suite("a small panel with a draft", () => {
   test("says so after a reload and in every tab, and leads to it", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
-    const { loop, page, person } = await openWithOneNotSent(cleanUp);
+    const { loop, page, person } = await openWithOneDraft(cleanUp);
     const [popup] = await Promise.all([
       page.waitForEvent("popup"),
       page.evaluate((url) => void window.open(url), `${loop.site}/page`),
@@ -54,12 +54,12 @@ suite("a small panel with a comment that is not sent", () => {
     for (const one of [again, other]) {
       await one.seesNoKey(sign(1));
     }
-    await person.seesKey("Unfold");
+    await person.seesKey("Expand");
   });
 
   test("says nothing more when it is deleted", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
-    const { person } = await openWithOneNotSent(cleanUp);
+    const { person } = await openWithOneDraft(cleanUp);
     await opensIt(person);
     await person.press("Delete");
     await person.seesNoKey(sign(1));
@@ -67,7 +67,7 @@ suite("a small panel with a comment that is not sent", () => {
 
   test("the key to send says why it is off", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
-    const { person, page } = await openWithOneNotSent(cleanUp);
+    const { person, page } = await openWithOneDraft(cleanUp);
     await opensIt(person);
     await person.press("Send now");
     await person.seesNoKey("Send all");
@@ -80,14 +80,14 @@ suite("a small panel with a comment that is not sent", () => {
     const isTold = (): Promise<boolean> =>
       person.look((root) => {
         const tip = root.querySelector(".tip:popover-open .tip-description");
-        return tip?.textContent === "Nothing waits to be sent.";
+        return tip?.textContent === "No drafts.";
       });
     assert.equal(await valueAtLast(isTold, true), true);
   });
 
   test("leads from one comment to the next", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
-    const { page, person } = await openWithOneNotSent(cleanUp);
+    const { page, person } = await openWithOneDraft(cleanUp);
     await person.press("Whole page");
     await person.write("Calmer");
     await person.press("Add");
@@ -105,14 +105,14 @@ suite("a small panel with a comment that is not sent", () => {
   test("tells the agent how many and since when, and no more", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const before = new Date().toISOString();
-    const { loop, person } = await openWithOneNotSent(cleanUp);
+    const { loop, person } = await openWithOneDraft(cleanUp);
     const told = await toldBy(loop, "comments");
-    assert.equal(told.unsentCount, 1);
-    assert.ok(told.unsentSince >= before && told.unsentSince <= new Date().toISOString());
+    assert.equal(told.draftCount, 1);
+    assert.ok(told.draftsSince >= before && told.draftsSince <= new Date().toISOString());
     assert.deepEqual(await toldBy(loop, "listen"), told);
     assert.doesNotMatch(JSON.stringify(await loop.ask({ word: "comments" })), /Wider/);
     await person.press("Send all");
     await person.seesNoKey(sign(1));
-    assert.deepEqual(await toldBy(loop, "comments"), { unsentCount: 0, unsentSince: undefined });
+    assert.deepEqual(await toldBy(loop, "comments"), { draftCount: 0, draftsSince: undefined });
   });
 });

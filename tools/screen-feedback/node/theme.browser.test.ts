@@ -205,11 +205,11 @@ test(
 );
 
 const mostOfPage: FeedbackSettings = {
-  mainColor: "opposite",
+  accentColor: "complementary",
   pageColor: 100,
   border: 5,
   shadow: 300,
-  cornersFrom: "page",
+  radiusFrom: "page",
   font: "page",
 };
 const ends = [false, true].flatMap((isInMenu) =>
@@ -245,7 +245,7 @@ test("at every end of the settings all can be read and reached", inBrowser, asyn
     await page.setViewportSize({ width, height: 760 });
     if (isInMenu !== isMenuOpen) {
       await person.press("Themes");
-      await person.pressByKeyboard("Edit look");
+      await person.pressByKeyboard("Customize theme");
       for (const group of ["Colors", "More colors", "Text", "Space", "Edges", "Depth"]) {
         await person.pressByKeyboard(group);
       }
@@ -270,7 +270,7 @@ test("a lever follows the hand, and the tool shows each step at once", inBrowser
   const person = await personAt(page);
   const { size } = await wornBy(person);
   await person.press("Themes");
-  await person.pressByKeyboard("Edit look");
+  await person.pressByKeyboard("Customize theme");
   const [start, end] = await person.look((root) => {
     const row = [...root.querySelectorAll(".row")].find(
       (one) => one.querySelector(".row-name")?.textContent === "Text size",
@@ -297,7 +297,7 @@ test("a lever follows the hand, and the tool shows each step at once", inBrowser
   }
   await page.mouse.up();
   assert.equal(JSON.parse(readFileSync(personFile, "utf8")).textSize, 160);
-  await person.pressByKeyboard("Forget mine");
+  await person.pressByKeyboard("Reset theme");
   assert.deepEqual(await wornAtLast(person, { size }), { size });
 });
 
@@ -312,7 +312,7 @@ test("the editor makes room when the panel grows under it", inBrowser, async () 
   await person.mark(60, 315);
   await run(["settings"]);
   await person.press("Themes");
-  await person.pressByKeyboard("Edit look");
+  await person.pressByKeyboard("Customize theme");
   await person.sees("Text size");
   assert.deepEqual(await valueAtLast(() => person.look(faultsIn), []), []);
 });

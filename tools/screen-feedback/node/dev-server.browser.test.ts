@@ -48,7 +48,7 @@ for (const kind of kinds) {
       const [{ id: batch }] = batches as [{ id: string }];
       await ask({ word: "ack", batch });
       await ask({ word: "reply", replies: [{ comment: "c1", status: "done", text: "Bigger" }] });
-      await person.press("Done");
+      await person.press("Resolved");
       await person.sees("Bigger");
       const comments = (await ask({ word: "comments" })).comments as readonly unknown[];
       assert.equal(comments.length, 1);
@@ -137,7 +137,7 @@ for (const kind of kinds) {
       const [{ comments }, ...others] = batches as [{ comments: { text: string }[] }];
       assert.deepEqual([comments.map(({ text }) => text), others], [["Too small"], []]);
       await person.seesNoLonger("Send now");
-      await person.seesNoLonger("Not sent");
+      await person.seesNoLonger("Draft");
     });
 
     test("a mark is drawn also while the program does not answer", here, async () => {
@@ -157,7 +157,7 @@ for (const kind of kinds) {
           [...root.querySelectorAll(".marks .ink")].some((ink) => ink.checkVisibility()),
         );
       assert.equal(await valueAtLast(isDrawn, true), true);
-      await person.sees("Connecting again");
+      await person.sees("Reconnecting");
       assert.equal(await isDrawn(), true);
       await person.press("Point");
       assert.equal(await valueAtLast(() => cursorOn(page), "crosshair"), "crosshair");
@@ -315,10 +315,10 @@ for (const kind of kinds) {
       const person = await personAt(page);
       await pointAt(page, person, "#save");
       await page.keyboard.insertText("Far too many words");
-      await person.sees("Not kept");
+      await person.sees("Not saved");
       await page.keyboard.press("Control+A");
       await person.write("Too small");
-      await person.seesNoLonger("Not kept");
+      await person.seesNoLonger("Not saved");
       await page.keyboard.press("Control+Enter");
       const { batches } = await ask({ word: "listen" });
       assert.equal((batches as readonly unknown[]).length, 1);

@@ -61,7 +61,7 @@ suite("handles", { concurrency: 3 }, () => {
     const [corner] = await cornersOf(person);
     await byMouse(page, [corner, { x: card.x - 8, y: card.y - 8 }], nowhere);
     await person.press("Send all");
-    await person.seesNoLonger("Not sent");
+    await person.seesNoLonger("Draft");
     const { comments } = await ask({ word: "comments" });
     assert.match(comments[0].about, /^an ellipse .* over your callout "Too large\nChange it"$/s);
   });

@@ -10,7 +10,7 @@ import { dropPicture, pointAt } from "./fixtures/work-on-page.ts";
 
 const details = "Technical details that go along";
 const contents = ["one line", "two lines", "three lines", "four lines", "a file"] as const;
-const alwaysInSight = [".extras .fold", ".details li"];
+const alwaysInSight = [".extras .collapse", ".details li"];
 const inSightWithField = [...alwaysInSight, ".writing-field"];
 const rooms = [
   {
@@ -56,7 +56,7 @@ const isBarInsideAnother = (person: Person): Promise<boolean> =>
   });
 const handOverState = (page: Page): Promise<void> =>
   page.evaluate(() => {
-    const state = { read: () => ({ about: "Warmth 21", now: 21 }), restore: () => undefined };
+    const state = { read: () => ({ description: "Warmth 21", now: 21 }), restore: () => undefined };
     Object.assign(globalThis, { screenFeedback: { state } });
   });
 async function writeMore(

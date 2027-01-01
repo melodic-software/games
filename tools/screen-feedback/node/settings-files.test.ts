@@ -17,9 +17,9 @@ import { dirname, join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { setTimeout } from "node:timers/promises";
 
+import type { Theme } from "../core/built-in.ts";
 import { memorySettings } from "../core/fixtures/memory-settings.ts";
 import { openSettings } from "../core/open-settings.ts";
-import type { Theme } from "../core/ready-made.ts";
 import { readTheme, textOfTheme } from "../core/theme-file.ts";
 import { settingsPlaceSuite } from "./conformance/settings-place.ts";
 import { settingsFiles } from "./settings-files.ts";
@@ -200,9 +200,9 @@ test("a new theme gets a file named after it, and never takes the file of anothe
 test("the name in the file counts, and the theme is written back into that file", (t) => {
   const { settings, write, read, ofUser } = openThemes(t);
   write("a.json", { name: "Neon", values: {} });
-  settings.keepTheme("user", { name: "Neon", values: { corners: 9 } });
+  settings.keepTheme("user", { name: "Neon", values: { radius: 9 } });
   assert.deepEqual(readdirSync(ofUser), ["a.json"]);
-  assert.deepEqual(read("a.json"), { name: "Neon", values: { corners: 9 } });
+  assert.deepEqual(read("a.json"), { name: "Neon", values: { radius: 9 } });
 });
 
 test("the themes of the repository lie beside its settings, and are for everybody", (t) => {
@@ -216,26 +216,26 @@ test("the themes of the repository lie beside its settings, and are for everybod
 
 test("two files with one name are told, and the first counts", (t) => {
   const { settings, write } = openThemes(t);
-  write("b.json", { name: "Neon", values: { corners: 2 } });
-  write("a.json", { name: "Neon", values: { corners: 1 } });
+  write("b.json", { name: "Neon", values: { radius: 2 } });
+  write("a.json", { name: "Neon", values: { radius: 1 } });
   settings.readAgain();
   assert.deepEqual(settings.mistakes(), [
     'themes/a.json and themes/b.json have the same name, "Neon". The first one counts.',
   ]);
   settings.set("user", "theme", "Neon");
-  assert.equal(settings.now().now.corners, 1);
+  assert.equal(settings.now().now.radius, 1);
 });
 
 test("a theme in the middle of an edit keeps what it said, and is not written over", (t) => {
   const { settings, write, ofUser } = openThemes(t);
-  write("neon.json", { name: "Neon", values: { corners: 9 } });
+  write("neon.json", { name: "Neon", values: { radius: 9 } });
   settings.set("user", "theme", "Neon");
-  const half = textOfTheme({ name: "Neon", values: { corners: 99 } });
+  const half = textOfTheme({ name: "Neon", values: { radius: 99 } });
   write("neon.json", half);
   settings.readAgain();
-  assert.equal(settings.now().now.corners, 9);
+  assert.equal(settings.now().now.radius, 9);
   assert.deepEqual(settings.mistakes(), [
-    'themes/neon.json: "corners" cannot be 99. It can be: 0 to 20 in steps of 1.',
+    'themes/neon.json: "radius" cannot be 99. It can be: 0 to 20 in steps of 1.',
   ]);
   for (const change of [
     () => settings.keepTheme("user", { name: "Neon", values: {} }),

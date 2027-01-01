@@ -74,7 +74,7 @@ suite("controls", inBrowser, () => {
     loop = await openLoop(cleanUp);
     page = await loop.open("/next");
     person = await personAt(page);
-    await person.seesKey("Fold");
+    await person.seesKey("Collapse");
   });
   after(() => cleanUp.disposeAsync());
 
@@ -121,7 +121,7 @@ suite("controls", inBrowser, () => {
     await set("pen", "hidden");
     await set("files", "hidden");
     await isSeen("pen", false);
-    await person.press("Fold");
+    await person.press("Collapse");
     await person.goToKey("Arrow");
     const inHand = (): Promise<string> => keysInHand(person).then(String);
     for (const letter of ["D", "F"]) {
@@ -130,7 +130,7 @@ suite("controls", inBrowser, () => {
     await page.keyboard.press("A");
     assert.equal(await valueAtLast(inHand, "arrow"), "arrow");
     await person.press("Arrow");
-    await person.press("Unfold");
+    await person.press("Expand");
     await set("pen");
     await set("files");
   });

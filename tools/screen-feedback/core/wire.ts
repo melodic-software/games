@@ -5,7 +5,7 @@ import type { FrameMark, MovedMark, Passed, PersonSession, Places, Push } from "
 import type { Edit } from "./edit.ts";
 import type { FrameHere, FramesAround } from "./frames.ts";
 import type { Response } from "./generated/feedback-log.ts";
-import type { Action } from "./recent.ts";
+import type { Breadcrumb } from "./recent.ts";
 import type { Reason } from "./refused.ts";
 import type { Selectors } from "./selectors.ts";
 import type { Size } from "./shapes.ts";
@@ -23,12 +23,12 @@ export type Asked =
   | { readonly type: "writing"; readonly writing?: Edit }
   | { readonly type: "unsaved"; readonly unsaved: readonly Edit[] }
   | { readonly type: "tool"; readonly tool?: string }
-  | { readonly type: "acted"; readonly action: Action }
+  | { readonly type: "breadcrumb"; readonly breadcrumb: Breadcrumb }
   | { readonly type: "typed"; readonly words: readonly string[] }
   | { readonly type: "hide"; readonly comments: readonly string[] }
   | { readonly type: "filter"; readonly filter: FilterName }
   | { readonly type: "sorting"; readonly sorting: SortingName }
-  | { readonly type: "seen"; readonly comment: string; readonly time: string }
+  | { readonly type: "read"; readonly comment: string; readonly time: string }
   | { readonly type: "mark"; readonly made: MadeHere }
   | { readonly type: "moved"; readonly moved: MovedHere }
   | { readonly type: "pass"; readonly push: Passed }
@@ -86,7 +86,7 @@ export interface DocumentSession
     PersonSession,
     "isRecorded" | "tellHappened" | "passMark" | "passMoved" | "loaded" | "keepFile" | "readFile"
   > {
-  tellAction(action: Action): void;
+  tellBreadcrumb(breadcrumb: Breadcrumb): void;
   tellTyped?(words: readonly string[]): void;
   passMark(made: MadeHere): void;
   used(): void;
