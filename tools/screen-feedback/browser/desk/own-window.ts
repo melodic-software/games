@@ -52,7 +52,8 @@ export function ownWindow({
     "loose",
   ];
   const place = placeKey({ at: () => dock.at(), goTo: (next) => dock.goTo(next), offers });
-  const pullOut = quietKey({ words: "", icon: out, name: word("dock.own"), class: "out" }, () => {
+  const leave = word("dock.own", { title: zone.title });
+  const pullOut = quietKey({ words: "", icon: out, name: leave, class: "out" }, () => {
     dock.goTo(offers()[1] ?? "loose");
     focus(putBack);
   });
