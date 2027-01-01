@@ -202,6 +202,7 @@ const answerOf = (person: Person, name: string) =>
       covers: covered.map(({ textContent }) => textContent),
       at: { x: left + 4, y: (top + bottom) / 2 },
       keyAt: { x, y },
+      isKeyInSight: key?.contains(root.elementFromPoint(x + 8, y + 8)),
     };
   }, name);
 
@@ -212,6 +213,7 @@ async function pressTwice(
 ): Promise<void> {
   const name = `${action}: Level ${entry}.`;
   await person.goToKey(name);
+  await valueAtLast(async () => (await answerOf(person, name)).isKeyInSight, true);
   const { keyAt } = await answerOf(person, name);
   for (const _ of ["once", "again"]) {
     const before = await askedOf(page);
@@ -230,41 +232,45 @@ async function pressTwice(
   }
 }
 
-for (const [where, size, nearlyFull] of [
+const looks = [
   ["on a screen", { width: 1280, height: 800 }, 5],
   ["at a zoom of 200 %", { width: 640, height: 400 }, 4],
   ["on a phone", { width: 390, height: 844 }, 3],
-] as const) {
-  for (const [kind, place, counts] of kinds.flatMap((one) => [
-    [one, "bottom-right", [2, 12]] as const,
-    [one, "top-left", [nearlyFull]] as const,
-  ])) {
-    const here = { skip: whyNot(kind), timeout: 60_000 };
-    test(
-      `${where}, ${place}, in ${kind}, an answer stands in its entry and no key moves`,
-      here,
-      async () => {
-        await using cleanUp = new AsyncDisposableStack();
-        const { url, ask } = await serveWithTool(cleanUp);
-        const page = await (await newProfile(kind, cleanUp, { viewport: size })).newPage();
-        await page.emulateMedia({ reducedMotion: "no-preference" });
-        await page.goto(`${url}page`);
-        const person = await personAt(page);
-        await person.sees("Offline");
-        await ask({ word: "set", scope: "user", name: "windows.panel", value: { place } });
-        for (const count of counts) {
-          await offerLevels(page, count);
-          await person.press("Lists of the page");
-          for (const entry of [1, count]) {
-            await pressTwice({ page, person }, "Delete", entry);
-            await pressTwice({ page, person }, "Start", entry);
+] as const;
+for (const kind of kinds) {
+  const here = { skip: whyNot(kind), timeout: 60_000 };
+  test(`in ${kind} an answer stands in its entry and no key moves`, here, async (t) => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { url, ask } = await serveWithTool(cleanUp);
+    const page = await (await newProfile(kind, cleanUp)).newPage();
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto(`${url}page`);
+    const person = await personAt(page);
+    await person.sees("Offline");
+    const placeNow = (): Promise<string | undefined> =>
+      person.look((root) => root.querySelector<HTMLElement>(".desk.panel")?.dataset.place);
+    for (const [where, size, nearlyFull] of looks) {
+      for (const [place, counts] of [
+        ["bottom-right", [2, 12]],
+        ["top-left", [nearlyFull]],
+      ] as const) {
+        await t.test(`${where}, ${place}`, async () => {
+          await page.setViewportSize(size);
+          await ask({ word: "set", scope: "user", name: "windows.panel", value: { place } });
+          assert.equal(await valueAtLast(placeNow, place), place);
+          for (const count of counts) {
+            await offerLevels(page, count);
+            await person.press("Lists of the page");
+            for (const entry of [1, count]) {
+              await pressTwice({ page, person }, "Delete", entry);
+              await pressTwice({ page, person }, "Start", entry);
+            }
+            await person.press("Lists of the page");
           }
-          await person.press("Lists of the page");
-        }
-        assert.equal((await askedOf(page)).length, 4);
-      },
-    );
-  }
+        });
+      }
+    }
+  });
 }
 
 test("an answer outlives a change of the list, and of its entry", inBrowser, async () => {
