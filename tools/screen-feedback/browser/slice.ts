@@ -98,6 +98,7 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   readonly drafts: Drafts;
   readonly responses: ResponsesHere;
   areWordsAtRisk(): boolean;
+  warnOfLoss(isAtRisk: boolean): void;
   readonly files: Files;
   viewFiles(files: readonly Attachment[], first: number): void;
   addPicture(kind: PictureKind, withMarks: boolean): Promise<void>;

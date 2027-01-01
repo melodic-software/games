@@ -9,7 +9,6 @@ import type { Desk, PanelSlice, View } from "../../slice.ts";
 import { type DeliveryNow, iconOfDelivery } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
 import { timeOf } from "../../time.ts";
-import { warnOfLoss } from "../../warn-of-loss.ts";
 
 interface Given {
   readonly notice: string;
@@ -28,10 +27,9 @@ export function delivery({ notice, destination }: Given) {
   );
   const place = make("p", { class: "destination" }, word("delivery.destination", { destination }));
   let now: Deliveries = { isSending: false, refused: [], incomplete: [] };
-  const warn = warnOfLoss();
   let isKept = true;
   let hasArrived = false;
-  let areWordsAtRisk: Desk["areWordsAtRisk"] | undefined;
+  let risk: Pick<Desk, "areWordsAtRisk" | "warnOfLoss"> | undefined;
   let view: View | undefined;
   let again: HTMLElement | undefined;
 
@@ -104,10 +102,10 @@ export function delivery({ notice, destination }: Given) {
     view?.settings.now.screenshots === "auto" ? word("delivery.picture") : "";
   function isAtRisk(): boolean {
     const isUnsent = view && (view.unsent.length > 0 || waitingBatches(view.state).length > 0);
-    return areWordsAtRisk?.() === true || (!isKept && isUnsent === true);
+    return risk?.areWordsAtRisk() === true || (!isKept && isUnsent === true);
   }
   function draw(): void {
-    warn(isAtRisk());
+    risk?.warnOfLoss(isAtRisk());
     const shown = shownNow();
     if (node.dataset.is !== shown) {
       node.dataset.is = shown;
@@ -135,7 +133,7 @@ export function delivery({ notice, destination }: Given) {
     slice:
       (tryAgain: () => void): PanelSlice =>
       (desk) => {
-        ({ areWordsAtRisk } = desk);
+        risk = desk;
         const key = cap(
           { words: word("delivery.again"), help: word("delivery.againHelp") },
           tryAgain,

@@ -24,6 +24,7 @@ import type {
 } from "../slice.ts";
 import { lookAt, whereIs } from "../surface/look-at.ts";
 import type { Finder } from "../surface/resolve.ts";
+import { warnOfLoss } from "../warn-of-loss.ts";
 import { openConversation } from "./conversation.ts";
 import { openDrafts } from "./drafts.ts";
 import { keepPageWhenFilesDrop, openFiles } from "./files.ts";
@@ -109,6 +110,7 @@ export function openDesk({
     left: leftBefore?.responses ?? [],
     changed: () => view && draw(view),
   });
+  const warn = warnOfLoss();
   const areWordsAtRisk = (): boolean => drafts.areAtRisk() || responses.areAny();
   let listed: Parameters<Desk["listed"]>[0] = [];
   const settings = (): Values => view?.settings.now ?? valuesAtStart;
@@ -119,6 +121,7 @@ export function openDesk({
     drafts,
     responses,
     areWordsAtRisk,
+    warnOfLoss: warn,
     files,
     viewFiles: (all, first) => fileView.open(all, first),
     addPicture,
@@ -342,6 +345,7 @@ export function openDesk({
     undoesByKey: undoByKey(root, drafts),
     leftBehind: (): LeftBehind => ({ ...drafts.leftBehind(), responses: responses.all() }),
     stop(): void {
+      warn(false);
       editor.stop();
       panel.stop();
       fileView.stop();
