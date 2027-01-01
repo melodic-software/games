@@ -20,7 +20,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: e1a1c9e362857cd01bc91603b95fbbbe0660db58
+          ref: c21bd568a06d47805b78851ed4192c48822eae2d
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -71,14 +71,16 @@ jobs:
                   const { nodes } = await driver.send("Accessibility.getFullAXTree");
                   const said = nodes.map(({ role, name, value, properties }) => JSON.stringify([role?.value, name?.value, value?.value, properties?.filter(({ name }) => name !== "focused")]));
                   const isKey = (one) => one.includes("Collapse " + title) || one.includes("Expand " + title);
-                  return { ...masked, said: said.filter((one) => !isKey(one)), keySaid: said.filter(isKey) };
+                  return { ...masked, shot, said: said.filter((one) => !isKey(one)), keySaid: said.filter(isKey) };
                 };
                 const before = await look();
                 const again = await look();
                 console.log("CONTROL", panel, name, before.around === again.around, JSON.stringify(before.said) === JSON.stringify(again.said));
                 await page.mouse.click(key.x, key.y);
                 const after = await look();
-                const stored = JSON.parse(readFileSync(personFile, "utf8")).windows[name];
+                const apart = (one, other) => page.evaluate(async (shots) => { const [a, b] = await Promise.all(shots.map(async (data) => { const image = await createImageBitmap(await (await fetch("data:image/png;base64," + data)).blob()); const paint = new OffscreenCanvas(image.width, image.height).getContext("2d"); paint.drawImage(image, 0, 0); return paint.getImageData(0, 0, image.width, image.height); })); const box = [1e9, 1e9, -1, -1]; let count = 0; for (let at = 0; at < a.data.length; at += 4) if (a.data[at] !== b.data[at] || a.data[at + 1] !== b.data[at + 1] || a.data[at + 2] !== b.data[at + 2]) { const x = (at / 4) % a.width, y = Math.floor(at / 4 / a.width); count += 1; box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y); } return count + " pixels in " + box.join(); }, [one.shot, other.shot]);
+              console.log("DIFF", panel, name, "control:", await apart(before, again), "| press:", await apart(again, after), "| key at", Math.round(key.x), Math.round(key.y), "| said only before:", again.said.filter((one) => !after.said.includes(one)).join(" ").slice(0, 400), "| said only after:", after.said.filter((one) => !again.said.includes(one)).join(" ").slice(0, 400));
+              const stored = JSON.parse(readFileSync(personFile, "utf8")).windows[name];
                 console.log("ARROW", panel, name, "seen around the key is the same:", before.around === after.around, "| said around the key is the same:", JSON.stringify(before.said) === JSON.stringify(after.said), "| picture of the key changes:", before.key !== after.key, "| the key says", before.keySaid.join().slice(0, 200), "->", after.keySaid.join().slice(0, 200), "| stored", JSON.stringify(stored));
                 await person.click(selector + " [aria-label='In the panel']"); await page.waitForTimeout(500);
                 console.log("BACK IN THE PANEL", panel, name, await person.look((root, at) => root.querySelector(at)?.closest(".pane")?.hasAttribute("data-collapsed"), selector), await person.look((root, at) => Math.round(root.querySelector(at).getBoundingClientRect().height), selector));
@@ -121,14 +123,20 @@ jobs:
               await ask({ word: "reply", replies: [{ comment: "c1", status: "question", text: "How wide?" }] });
               await person.sees("How wide?"); await person.press("1");
               const place = async (name, position) => { await ask({ word: "set", scope: "user", name: "windows." + name, value: { position, ...(name === "panel" && { isCollapsed: false }) } }); await page.waitForTimeout(150); };
+              await step("files", async () => {
+                const { writeFileSync } = await import("node:fs"); const csv = out + "measures.csv"; writeFileSync(csv, "a,b");
+                await page.keyboard.press("Escape"); await pointAt(page, person, "#save"); await person.write("With files");
+                const chooser = page.waitForEvent("filechooser"); await person.press("Add files"); await (await chooser).setFiles(csv); await person.sees("measures.csv");
+                await person.press("Take a screenshot"); await person.press("This mark"); await page.waitForTimeout(800); await person.seesNoLonger("Saving file");
+                await page.keyboard.press("Enter"); await person.seesNoLonger("Send now"); await person.press("Files"); await person.seesKey("Open comment 2"); await page.mouse.move(size.width / 2, 2);
+                await shoot(page, "files-in-panel");
+                const clip = await person.look((root) => { const b = root.querySelector(".all-files").getBoundingClientRect(); return { x: b.x - 6, y: b.y - 6, width: b.width + 12, height: b.height + 12 }; });
+                await page.screenshot({ path: out + look + "-files-enlarged.png", clip });
+                await person.press("Comments"); await person.press("1"); await person.sees("How wide?");
+              });
               for (const at of ["right", "left", "bottom"]) await step("side", async () => {
                 await place("panel", at); await place("files", at === "left" ? "bottom-left" : "bottom-right"); await place("conversation", at === "left" ? "top-left" : "top-right");
                 await shoot(page, "side-" + at); console.log("BOXES", look, "side", at, await person.look(boxes));
-                if (look === "zoom-200" && at !== "bottom") {
-                  await person.look((root) => root.querySelector(".editor").style.setProperty("--least-beside-panel", "16"));
-                  await shoot(page, "side-" + at + "-16"); console.log("BOXES", look, "side 16", at, await person.look(boxes));
-                  await person.look((root) => root.querySelector(".editor").style.removeProperty("--least-beside-panel"));
-                }
               });
               await step("all in one corner", async () => {
                 for (const name of ["files", "conversation", "panel"]) await place(name, "top-right");
@@ -152,8 +160,8 @@ jobs:
           }
           EOF
               node --test node/pictures.browser.test.ts ;;
-            without) node --test node/own-windows.browser.test.ts ;;
-            with) node --test --test-concurrency=2 node/own-windows.browser.test.ts core/docking.test.ts node/conversation.browser.test.ts node/docking.browser.test.ts node/files-window.browser.test.ts node/panes.browser.test.ts node/tooltips.browser.test.ts node/small-form.browser.test.ts ;;
+            without) node --test node/own-windows.browser.test.ts node/files-window.browser.test.ts ;;
+            with) node --test --test-concurrency=2 node/own-windows.browser.test.ts core/docking.test.ts node/conversation.browser.test.ts node/docking.browser.test.ts node/files-window.browser.test.ts node/panes.browser.test.ts node/tooltips.browser.test.ts node/small-form.browser.test.ts node/files.browser.test.ts node/forced-colors.browser.test.ts node/room-in-panel.browser.test.ts node/no-overlap.browser.test.ts ;;
           esac
       - name: Keep the pictures
         if: ${{ !cancelled() }}
