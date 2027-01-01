@@ -166,6 +166,7 @@
   "picture.none.failed": "No screenshot: the browser could not take it.",
   "picture.none.unfinished": "No screenshot: the page closed or reloaded too soon.",
   "send.all": "Send all",
+  "send.allNone": "Nothing waits to be sent.",
   "send.allHelp": "Sends every comment that waits. One alone goes with \"Send now\".",
   "lost.about": "The comment that \"{$words}\" belongs to is gone, so it cannot be sent.",
   "lost.keep": "New comment",

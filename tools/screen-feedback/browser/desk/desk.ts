@@ -15,11 +15,12 @@ import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
 import { openFileView } from "../file-view/file-view.ts";
 import { wordsForPerson } from "../refused-words.ts";
 import type { CalloutsOnPage, Desk, Draft, PanelSlice, PictureKind, View } from "../slice.ts";
+import { commentOnPage } from "../surface/describe.ts";
 import { lookAt, whereIs } from "../surface/look-at.ts";
 import type { Finder } from "../surface/resolve.ts";
 import { openConversation } from "./conversation.ts";
 import { openDrafts } from "./drafts.ts";
-import { keepPageWhenFilesDrop, openFiles } from "./files.ts";
+import { openFiles, takeFilesOn } from "./files.ts";
 import type { KeptFocus } from "./keep-focus.ts";
 import { openLateWords } from "./late-words.ts";
 import type { KeepPlacement } from "./own-window.ts";
@@ -132,7 +133,12 @@ export function openDesk({
   });
   let written: Draft | undefined;
   let opened = "";
-  keepPageWhenFilesDrop(root);
+  takeFilesOn(root, (given) => {
+    if (!drafts.now()) {
+      drafts.begin({ item: commentOnPage() });
+    }
+    editor.takeFiles(given);
+  });
 
   function placeOf(comment: Comment): Pick<Draft, "target" | "where"> {
     const [target] = comment.target;

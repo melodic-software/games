@@ -39,11 +39,17 @@ export function openFiles({ readFile }: Pick<DocumentSession, "readFile">) {
 }
 export type Files = ReturnType<typeof openFiles>;
 
-export function keepPageWhenFilesDrop(root: ShadowRoot): void {
-  for (const type of ["dragover", "drop"]) {
+export function takeFilesOn(root: ShadowRoot, take: (files: readonly File[]) => void): void {
+  for (const type of ["dragover", "drop", "paste"]) {
     root.addEventListener(type, (event) => {
-      if ((event as DragEvent).dataTransfer?.types.includes("Files")) {
-        event.preventDefault();
+      const { dataTransfer, clipboardData } = event as Partial<DragEvent & ClipboardEvent>;
+      const given = dataTransfer ?? clipboardData;
+      if (event.defaultPrevented || !given?.types.includes("Files")) {
+        return;
+      }
+      event.preventDefault();
+      if (given.files.length > 0) {
+        take([...given.files]);
       }
     });
   }

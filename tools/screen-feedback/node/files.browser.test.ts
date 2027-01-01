@@ -175,21 +175,42 @@ test("a comment that is opened again too early keeps its file", inBrowser, async
   assert.deepEqual([text, files?.length], ["One two", 1]);
 });
 
-test("a file that misses the field does not take the place of the page", inBrowser, async () => {
-  await using cleanUp = new AsyncDisposableStack();
-  const { open } = await openLoop(cleanUp);
-  const person = await personAt(await open("/page"));
-  const mayOpen = await person.look((root) => {
-    const dataTransfer = new DataTransfer();
-    dataTransfer.items.add(new File(["<h1>Missed</h1>"], "missed.html"));
-    return ["dragover", "drop"].map((type) =>
-      root
-        .querySelector(".title")
-        ?.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer })),
+test(
+  "a file that misses the field begins a comment, or joins the open one",
+  inBrowser,
+  async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { open, ask } = await openLoop(cleanUp);
+    const page = await open("/page");
+    const person = await personAt(page);
+    const mayOpen = await person.look((root) => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File(["<h1>Missed</h1>"], "missed.html"));
+      return ["dragover", "drop"].map((type) =>
+        root
+          .querySelector(".title")
+          ?.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer })),
+      );
+    });
+    assert.deepEqual(mayOpen, [false, false], "the browser does not open it");
+    await person.sees("The whole page");
+    await person.sees("missed.html");
+    const isTaken = await person.look((root) => {
+      const pasted = new DataTransfer();
+      pasted.items.add(new File(["a,b"], "pasted.csv"));
+      const options = { bubbles: true, cancelable: true, clipboardData: pasted };
+      return root.querySelector(".title")?.dispatchEvent(new ClipboardEvent("paste", options));
+    });
+    assert.equal(isTaken, false);
+    await person.sees("pasted.csv");
+    await person.press("Send now");
+    const [{ files }] = (await ask({ word: "listen" })).batches[0].comments;
+    assert.deepEqual(
+      files.map(({ name }: { readonly name: string }) => name),
+      ["missed.html", "pasted.csv"],
     );
-  });
-  assert.deepEqual(mayOpen, [false, false]);
-});
+  },
+);
 
 test("a folder cannot come along, and the person is told", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
