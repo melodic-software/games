@@ -4,7 +4,7 @@ import {
   assertNothingOverlaps,
   inBrowserForLong,
   type Look,
-  windows,
+  windowSizes,
 } from "./fixtures/nothing-overlaps.ts";
 import type { Person } from "./fixtures/person.ts";
 
@@ -35,12 +35,13 @@ const looksOfEditor: readonly Look[] = (["Collapse", "Expand"] as const).map((st
   closeEditor,
 ]);
 
-suite("the open editor lies on no other control", { concurrency: 2 }, () => {
-  for (const [name, sizes] of Object.entries(windows)) {
+suite("the open editor lies on no other control", { concurrency: 3 }, () => {
+  for (const size of windowSizes) {
+    const { width, height } = size;
     test(
-      `it leaves the controls beside the callouts in view in ${name} windows`,
+      `it leaves the controls beside the callouts in view at ${width} x ${height}`,
       inBrowserForLong,
-      () => assertNothingOverlaps(sizes, () => looksOfEditor),
+      () => assertNothingOverlaps(size, () => looksOfEditor),
     );
   }
 });

@@ -4,7 +4,7 @@ import {
   assertNothingOverlaps,
   inBrowserForLong,
   type Look,
-  windows,
+  windowSizes,
 } from "./fixtures/nothing-overlaps.ts";
 import { pressInSettings } from "./fixtures/stage.ts";
 
@@ -19,10 +19,11 @@ const themes: Look = [
   (person) => person.press("Settings"),
 ];
 
-suite("nothing of the tool lies on another control", { concurrency: 2 }, () => {
-  for (const [name, sizes] of Object.entries(windows)) {
-    test(`no text does in ${name} windows, whatever the agent does`, inBrowserForLong, () =>
-      assertNothingOverlaps(sizes, (state) =>
+suite("nothing of the tool lies on another control", { concurrency: 3 }, () => {
+  for (const size of windowSizes) {
+    const { width, height } = size;
+    test(`no text does at ${width} x ${height}, whatever the agent does`, inBrowserForLong, () =>
+      assertNothingOverlaps(size, (state) =>
         state === "offline" ? [...looksOfPanel, themes] : looksOfPanel,
       ),
     );

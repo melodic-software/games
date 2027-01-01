@@ -67,10 +67,10 @@ const textsOnOtherControls = (person: Person): Promise<string[]> =>
     return found;
   });
 
-export const windows = {
-  narrow: [360, 390, 500].map((width) => ({ width, height: 740 })),
-  wide: [...[768, 1280].map((width) => ({ width, height: 740 })), { width: 700, height: 390 }],
-};
+export const windowSizes = [
+  ...[360, 390, 500, 768, 1280].map((width) => ({ width, height: 740 })),
+  { width: 700, height: 390 },
+];
 const schemes = ["light", "dark"] as const;
 type AgentState = AgentNow["is"] | "disconnected";
 type Step = (person: Person) => Promise<void>;
@@ -80,7 +80,7 @@ export type Look = readonly [string, Step, Step?];
 export const inBrowserForLong = { skip: whyNoChromium(), timeout: 90_000 };
 
 export async function assertNothingOverlaps(
-  sizes: (typeof windows)[keyof typeof windows],
+  size: (typeof windowSizes)[number],
   looksIn: (state: string) => readonly Look[],
 ): Promise<void> {
   await using cleanUp = new AsyncDisposableStack();
@@ -130,27 +130,23 @@ export async function assertNothingOverlaps(
       },
     ],
   };
+  await page.setViewportSize(size);
   for (const [state, [words, begin]] of Object.entries(states)) {
     await begin();
     await person.sees(words);
-    for (const size of sizes) {
-      const found: string[] = [];
-      await page.setViewportSize(size);
-      for (const [look, open, close] of looksIn(state)) {
-        await open(person);
-        for (const colorScheme of schemes) {
-          await page.emulateMedia({ colorScheme });
-          const now = await lastValue(() => textsOnOtherControls(person), []);
-          if (await isStateCut(person)) {
-            now.push(`"${words}" is cut`);
-          }
-          found.push(
-            ...now.map((one) => `${state}, ${size.width}, ${colorScheme}, ${look}: ${one}`),
-          );
+    const found: string[] = [];
+    for (const [look, open, close] of looksIn(state)) {
+      await open(person);
+      for (const colorScheme of schemes) {
+        await page.emulateMedia({ colorScheme });
+        const now = await lastValue(() => textsOnOtherControls(person), []);
+        if (await isStateCut(person)) {
+          now.push(`"${words}" is cut`);
         }
-        await close?.(person);
+        found.push(...now.map((one) => `${state}, ${colorScheme}, ${look}: ${one}`));
       }
-      assert.deepEqual(found, []);
+      await close?.(person);
     }
+    assert.deepEqual(found, []);
   }
 }
