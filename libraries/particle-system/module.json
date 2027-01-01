@@ -1,0 +1,14 @@
+{
+  "$schema": "../../tools/repository-checks/schemas/module.schema.json",
+  "summary": "Simulate bursts of small things that fly, fall and fade, and draw them",
+  "useWhen": [
+    "Something bursts, crumbles or splashes, and its pieces should fly and fade",
+    "Thousands of short-lived sparks, drops or flakes should move on the graphics card",
+    "A picture drawn with three.js needs particles that behave the same at every frame rate"
+  ],
+  "pieces": {
+    "typescript": {
+      "test": ["node", "--test"]
+    }
+  }
+}
