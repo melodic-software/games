@@ -81,7 +81,7 @@ suite("a page that sends with its own function", () => {
     await say({ id: randomUUID(), to, status: "question", text: words });
     await person.sees(words);
     const filters = (at: typeof person): Promise<number> =>
-      at.look((root) => root.querySelectorAll('[aria-label="Filter"]').length);
+      at.look((root) => root.querySelectorAll(".thread-list > .filters").length);
     assert.equal(await filters(person), 1);
 
     const without = await open({ isOffline: false });

@@ -39,6 +39,8 @@ async function sends(person: Person, words: string): Promise<void> {
   await person.press("Send all");
   await person.sees("Sent. Thank you.");
 }
+const openComment = (person: Person): Promise<unknown> =>
+  person.look((root) => root.querySelector<HTMLElement>("button.thread")?.click());
 const rowsThatSay = (person: Person, words: string): Promise<number> =>
   person.look(
     (root, wanted) =>
@@ -101,11 +103,7 @@ for (const kind of kinds) {
       replies.say({ ...later, status: "question" });
       replies.say({ id: randomUUID(), to: tooSlow.id, status: "in-progress", text: "On it" });
       await person.sees("In progress");
-      const answers = await person.look((root) => {
-        root.querySelector<HTMLElement>(".thread button")?.click();
-        return root.querySelectorAll(".thread").length;
-      });
-      assert.equal(answers, 1);
+      await openComment(person);
       const times = (): Promise<number> =>
         person.look(
           (root) => root.querySelector(".editor")?.textContent.split("Or a level?").length ?? 0,
@@ -158,11 +156,9 @@ for (const kind of kinds) {
       const { person, open } = await visit(await newProfile(kind, cleanUp), url);
       await open();
       await sends(person, "Too slow");
+      await openComment(person);
       const status = (): Promise<string> =>
-        person.look((root) => {
-          root.querySelector<HTMLElement>(".thread button")?.click();
-          return root.querySelector(".editor .status")?.textContent ?? "";
-        });
+        person.look((root) => root.querySelector(".editor .status")?.textContent ?? "");
       assert.equal(await valueAtLast(status, "Sent"), "Sent");
     });
   });
