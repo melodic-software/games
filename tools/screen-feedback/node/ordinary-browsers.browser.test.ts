@@ -165,7 +165,7 @@ for (const kind of kinds) {
       const { open } = await openHosted(kind, cleanUp);
       const { page, person } = await open("/page");
       await pointAt(page, person, "#save");
-      await person.press("Details");
+      await person.press("Technical details that go along");
       const names = { chromium: /Chrom\w+ \d+/, firefox: /Firefox \d+/, webkit: /Safari \d+/ };
       const said = await person.look((root) => root.querySelector(".editor")?.textContent ?? "");
       assert.match(said, names[kind]);
@@ -179,7 +179,7 @@ for (const kind of kinds) {
       await pointAt(page, person, "#save");
       await person.write("Too small");
       await person.press("Add");
-      await page.setViewportSize({ width: 1280, height: 320 });
+      await page.setViewportSize({ width: 1280, height: 230 });
       for (const key of ["Fold", "Settings"]) {
         if (key === "Settings") {
           await person.press(key);
