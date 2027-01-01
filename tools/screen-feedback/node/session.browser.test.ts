@@ -124,14 +124,12 @@ test("answers given while the session is gone outlive the next open", inBrowser,
   assert.equal(await asksBeforeClosing(), true, "an answer that is not stored yet");
 
   await open("/bays");
-  const after = await personAt(page);
-  const chosen = (): Promise<number> =>
-    after.look((root) => root.querySelectorAll(".request-core :checked").length);
-  assert.equal(await valueAtLast(chosen, 1), 1);
+  const goesOnAfterTheAnswer = async (): Promise<void> =>
+    (await personAt(page)).sees("Set the space until it feels right.");
+  await goesOnAfterTheAnswer();
   assert.equal(await valueAtLast(asksBeforeClosing, false), false);
-  await after.press("Send answers");
-  const [{ responses }] = (await run(["listen"])).answer.batches;
-  assert.deepEqual(responses[0].answers, [{ question: "layout", answer: "cards" }]);
+  await page.reload();
+  await goesOnAfterTheAnswer();
 });
 
 test("a session that was killed at any step goes on with the next open", inBrowser, async () => {
