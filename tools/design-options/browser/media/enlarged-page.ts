@@ -1,13 +1,12 @@
 import { cap, make, say } from "@melodic-software/design-system";
 
-import type { PlannedShow } from "../../core/plan.ts";
+import { leadsOut, type PlannedShow } from "../../core/plan.ts";
 import { word } from "../strings.ts";
 import { pageFrame } from "./page-frame.ts";
 
-/** One page in the whole window, to scroll and use. The way back stands outside of its frame. */
+/** One page in the whole window, to scroll and use. The way back stands outside of its frame, and Esc in the frame leads back as well. */
 export function openEnlarged() {
   const name = make("h2", { class: "title" });
-  const hint = make("p", { class: "enlarged-hint", role: "status" });
   const back = cap(
     { words: word("page.back"), shortcut: word("key.esc"), icon: "back" },
     leave,
@@ -17,19 +16,13 @@ export function openEnlarged() {
   const node = make(
     "dialog",
     { class: "enlarged takes-hands" },
-    make("header", { class: "panel" }, back, name, hint),
+    make("header", { class: "panel" }, back, name),
     place,
   );
-  const held = (): Element | null => (node.getRootNode() as ShadowRoot).activeElement;
-  const tellWhoHasKeys = (): void => {
-    const hasPageKeys = node.open && held()?.parentElement === place;
-    back.classList.toggle("no-shortcuts", hasPageKeys);
-    say(hint, hasPageKeys ? word("page.hasKeys") : "");
-  };
+  let frame: HTMLIFrameElement | undefined;
   function leave(): void {
     node.close();
-    place.replaceChildren();
-    tellWhoHasKeys();
+    frame?.remove();
     window.focus();
   }
   node.addEventListener("cancel", (event) => {
@@ -37,21 +30,28 @@ export function openEnlarged() {
     leave();
   });
   const over = new AbortController();
-  for (const change of ["blur", "focus"]) {
-    addEventListener(change, tellWhoHasKeys, { signal: over.signal });
-  }
+  addEventListener(
+    "message",
+    ({ source, data }) => {
+      if (node.open && source === frame?.contentWindow && data === leadsOut) {
+        leave();
+      }
+    },
+    { signal: over.signal },
+  );
 
   return {
     node,
     dispose: () => over.abort(),
     open(show: PlannedShow): void {
-      const opener = held();
+      const opener = (node.getRootNode() as ShadowRoot).activeElement;
       if (opener instanceof HTMLElement && !opener.matches(":focus-visible")) {
         opener.blur();
       }
       say(name, show.name);
       node.setAttribute("aria-label", show.name);
-      place.replaceChildren(pageFrame(show));
+      frame = pageFrame(show);
+      place.replaceChildren(frame);
       node.showModal();
     },
   };

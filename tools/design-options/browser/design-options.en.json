@@ -75,8 +75,8 @@
   "spot.done": "Done",
 
   "page.enlarge": "Enlarge",
+  "page.enlargeOne": "Enlarge {$name}",
   "page.back": "Back",
-  "page.hasKeys": "The page has your keys now. Tab leads out of it.",
 
   "player.place": "Place in time",
   "player.sound": "Sound",

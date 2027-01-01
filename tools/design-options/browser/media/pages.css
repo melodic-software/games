@@ -57,22 +57,3 @@
 .enlarged .cap {
   flex: none;
 }
-.enlarged-hint {
-  margin-left: auto;
-  color: var(--on-paint-soft);
-  line-height: 1.2;
-  text-align: right;
-  text-wrap: balance;
-}
-
-@container frame (max-width: 56em) {
-  .enlarged header {
-    flex-wrap: wrap;
-    row-gap: calc(0.5 * var(--u));
-  }
-  .enlarged-hint {
-    flex: 1 0 100%;
-    min-height: 1.2em;
-    text-align: left;
-  }
-}

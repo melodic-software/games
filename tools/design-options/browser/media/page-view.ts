@@ -39,6 +39,7 @@ export function openPageView(enlarge: (show: PlannedShow) => void) {
     },
     show(next: PlannedShow | undefined): void {
       shown = next;
+      key.setAttribute("aria-label", word("page.enlargeOne", { name: next?.name ?? "" }));
       node.hidden = !next;
       key.hidden = !next;
       for (const { show, small } of hung) {

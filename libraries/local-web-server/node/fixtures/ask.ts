@@ -27,7 +27,7 @@ export function newFolder(): string {
 
 export async function serve(
   answers: Answers,
-  more: { openToAll?: string[]; largestBytes?: number } = {},
+  more: { openToAll?: string[]; onlyInFrames?: string[]; largestBytes?: number } = {},
 ): Promise<LocalServer> {
   return untilTheEnd.use(await serveLocally({ port: 0, answers, ...more }));
 }

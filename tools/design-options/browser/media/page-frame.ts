@@ -1,13 +1,14 @@
 import { make } from "@melodic-software/design-system";
 
 import type { PlannedShow } from "../../core/plan.ts";
+import { placesOf } from "../live-preview/talk.ts";
 
-/** A whole page that somebody made. It runs, and reaches neither this page nor the network. */
+/** A whole page that somebody made. It comes from a place apart, so that an endless loop in it does not stop this page. */
 export const pageFrame = ({ address, name }: PlannedShow, isToSee = false): HTMLIFrameElement =>
   make("iframe", {
     class: "page-frame",
     sandbox: "allow-scripts",
-    src: address,
+    src: placesOf(new URL(address, location.href).href, location.href)[0],
     title: name,
     inert: isToSee,
   });

@@ -227,7 +227,7 @@ export interface Show {
    */
   name: string;
   /**
-   * A picture, a film, a sound, or a whole page. A page is one .html file with everything inside it: styles, scripts, and pictures, fonts and sounds as data. Its scripts run, but it reaches neither this tool nor an outside file, and it can keep nothing in the browser. One way out stays open, WebRTC: with it a page can look up a name and send to any address. In a round with a game, it can also open the address of the game in its frame. So show only pages whose scripts you trust that far.
+   * A picture, a film, a sound, or a whole page. A page is one .html file with everything inside it: styles, scripts, and pictures, fonts and sounds as data. Not for a round with a game. Its scripts run, but they reach no other page of this tool, keep nothing in the browser and copy nothing to the clipboard. Esc always leads out of it. An outside file that it asks for is blocked, and the console of the browser names it. This guards against mistakes and is no safe place for hostile code: show only pages that your own agents wrote. In Chromium, the header Connection-Allowlist also shuts WebRTC, early connections and name lookups. Firefox ignores this header, so there a page can still reach any address with them.
    */
   file: string;
   /**

@@ -2,7 +2,5 @@
   "noAnswer": "This is no answer to a round.",
   "anotherRound": "This answer belongs to another round.",
   "openedElsewhere": "This page was opened again in another window.",
-  "outside": "{file} holds addresses outside of itself, and they are blocked: {addresses}. Put what it needs into the file.",
-  "manyOutside": "{file} holds addresses outside of itself, and they are blocked: {addresses} and {more} more. Put what it needs into the file.",
   "unreadable": "{file} cannot be read. Move it away, then load this page again."
 }

@@ -13,11 +13,19 @@ export const isReading = ({ method }: Pick<Request, "method">): boolean =>
   method === "GET" || method === "HEAD";
 
 /** The one place that decides who gets an answer. A sandboxed page has no origin, and gets not even what is open to all. */
-export function refuseStrangers(request: Request, isOpenToAll: boolean): void {
+export function refuseStrangers(
+  request: Request,
+  isOpenToAll: boolean,
+  isOnlyInFrames = false,
+): void {
   if (!isFromHere(request) || !isUnderOurName(request) || hasNoOrigin(request)) {
     throw new Refusal(words.notOurPage, http.HTTP_STATUS_FORBIDDEN);
   }
-  if (isReading(request)) {
+  if (isReading(request) && isOnlyInFrames) {
+    if (request.headers["sec-fetch-dest"] !== "iframe") {
+      throw new Refusal(words.onlyInFrames, http.HTTP_STATUS_FORBIDDEN);
+    }
+  } else if (isReading(request)) {
     if (!isOpenToAll && !mayRead(request)) {
       throw new Refusal(words.notOurPage, http.HTTP_STATUS_FORBIDDEN);
     }

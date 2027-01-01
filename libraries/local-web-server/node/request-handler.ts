@@ -5,10 +5,10 @@ import type { ReadableStream } from "node:stream/web";
 import { inspect } from "node:util";
 
 import { LocalFile, pour, sendFile } from "./file-at.ts";
+import { rulesInFrame } from "./guarded-frame.ts";
 import { Refusal } from "./http-error.ts";
 import words from "./local-web-server.en.json" with { type: "json" };
 import { isReading, refuseStrangers } from "./same-origin.ts";
-import { ShutInPage } from "./shut-in-page.ts";
 
 export interface Asked {
   /**
@@ -21,7 +21,7 @@ export interface Asked {
   readonly sent: unknown;
 }
 
-/** Gives a Response, a file from fileAt(), a page from shutInPage(), or anything else, which is sent as JSON. Undefined says that nothing is there. */
+/** Gives a Response, a file from fileAt(), or anything else, which is sent as JSON. Undefined says that nothing is there. */
 export type Answer = (asked: Asked) => unknown;
 
 export const methods = ["GET", "POST", "PUT"] as const;
@@ -36,6 +36,13 @@ export interface Given {
   readonly answers: Answers;
   /** Addresses that the pages of other servers may read as well, such as a script that they load. */
   readonly openToAll?: readonly string[];
+  /**
+   * Addresses of whole pages that somebody else wrote, for a frame of ours with sandbox="allow-scripts".
+   * They run, and reach neither our pages nor, as far as the browser can shut it, the network. Let
+   * "frame-src" of pagesFrom() name these addresses and nothing wider, or Firefox lets a page move its
+   * frame elsewhere. Under the other name of this computer, a page that hangs does not stop ours.
+   */
+  readonly onlyInFrames?: readonly string[];
   /** The most that a page can send at once. */
   readonly largestBytes?: number;
 }
@@ -77,14 +84,18 @@ export function findAnswer(
 }
 
 async function answerTo(
-  { answers, openToAll = [], largestBytes = 2_000_000 }: Given,
+  { answers, openToAll = [], onlyInFrames = [], largestBytes = 2_000_000 }: Given,
   request: IncomingMessage,
   response: ServerResponse,
 ): Promise<unknown> {
   const { path, query, isPlace } = placeIn(request.url ?? "");
   const isToRead = isReading(request);
   const isOpen = openToAll.includes(path);
-  refuseStrangers(request, isOpen);
+  const isOnlyInFrames = onlyInFrames.includes(path);
+  refuseStrangers(request, isOpen, isOnlyInFrames);
+  if (isOnlyInFrames) {
+    response.setHeaders(rulesInFrame(new URL(path, `http://${request.headers.host}`)));
+  }
   if (isOpen) {
     response.setHeader("access-control-allow-origin", "*");
     response.setHeader("cross-origin-resource-policy", "cross-origin");
@@ -132,11 +143,10 @@ async function readSent(request: IncomingMessage, largestBytes: number): Promise
 }
 
 async function send(
-  given: unknown,
+  answered: unknown,
   request: IncomingMessage,
   response: ServerResponse,
 ): Promise<void> {
-  const answered = given instanceof ShutInPage ? given.answerTo(request) : given;
   if (answered === undefined) {
     throw new Refusal(words.nothingHere, http.HTTP_STATUS_NOT_FOUND);
   }

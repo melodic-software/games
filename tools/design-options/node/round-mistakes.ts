@@ -26,6 +26,9 @@ export function mistakesIn({ game, crop, questions }: DesignRound): string[] {
     ...(game && game.address.includes(portWord) !== (game.serve !== undefined)
       ? [`The address of the game has ${portWord} exactly when serve names a command that gets it.`]
       : []),
+    ...(game && questions.some(hasPage)
+      ? ["A round with a game cannot show a page. Ask about the pages in a round of their own."]
+      : []),
     ...(crop && questions.some(hasPage)
       ? ["A page is always shown whole, so this round cannot have a crop. Give it to each picture."]
       : []),

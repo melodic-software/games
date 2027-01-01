@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -7,11 +8,12 @@ import {
   type LocalServer,
   pagesFrom,
   serveLocally,
-  shutInPage,
 } from "@melodic-software/local-web-server";
 
 import { inGameAddress, type Opening, type Plan, showsAddress } from "../core/plan.ts";
+import { withTwin } from "../core/twin-host.ts";
 import type { Answers } from "./answer-files.ts";
+import { framedPage } from "./framed-page.ts";
 import type { ShowFile } from "./plan-round.ts";
 import type { RunningGame } from "./start-game.ts";
 
@@ -24,12 +26,8 @@ interface Given {
   readonly port: number;
 }
 
+const asPage = { "content-type": "text/html; charset=utf-8" };
 const core = fileURLToPath(new URL(".", import.meta.resolve("../core/plan.ts")));
-
-const originsAt = (port: number | string): readonly string[] => [
-  `http://localhost:${port}`,
-  `http://127.0.0.1:${port}`,
-];
 
 export function serveRound({
   plan,
@@ -41,10 +39,11 @@ export function serveRound({
 }: Given): Promise<LocalServer> {
   const itsPlan: Plan =
     plan.game && game ? { ...plan, game: { ...plan.game, address: game.address } } : plan;
-  const ofGame = game ? originsAt(new URL(game.address).port) : [];
-  const ofPages = shows.flatMap(({ kind }, number) =>
-    kind === "page" ? originsAt(port).map((own) => `${own}${showsAddress}${number}`) : [],
+  const ofGame = game ? withTwin(game.address).map((address) => new URL(address).origin) : [];
+  const pages = shows.flatMap(({ kind }, number) =>
+    kind === "page" ? [`${showsAddress}${number}`] : [],
   );
+  const ofPages = pages.flatMap((page) => withTwin(`http://127.0.0.1:${port}${page}`));
 
   async function fileOf(show: ShowFile | undefined, asked: URLSearchParams) {
     if (!show?.size) {
@@ -58,6 +57,7 @@ export function serveRound({
   return serveLocally({
     port,
     openToAll: [inGameAddress],
+    onlyInFrames: pages,
     answers: {
       "GET /": pagesFrom({
         folder: join(import.meta.dirname, "../browser"),
@@ -74,7 +74,9 @@ export function serveRound({
       }),
       [`GET ${showsAddress}`]: async ({ rest, query }) => {
         const show = shows[Number(rest)];
-        return show?.kind === "page" ? shutInPage(show.file) : fileAt(await fileOf(show, query));
+        return show?.kind === "page"
+          ? new Response(framedPage(await readFile(show.file, "utf8")), { headers: asPage })
+          : fileAt(await fileOf(show, query));
       },
       "GET /game": () => game?.state(),
       "POST /opening": async (): Promise<Opening> => ({ ...(await answers.open()), plan: itsPlan }),

@@ -1,5 +1,6 @@
 {
   "notOurPage": "Open the page itself.",
+  "onlyInFrames": "This is only shown inside the page that it belongs to.",
   "notAllowed": "Only this page may do that.",
   "notJson": "Send this as JSON, with the content type application/json.",
   "unreadable": "That could not be read.",
