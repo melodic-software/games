@@ -13,6 +13,7 @@ import { leftOut } from "./fixtures/left-out.ts";
 import { type Loop, openLoop } from "./fixtures/loop.ts";
 import { personAt } from "./fixtures/person.ts";
 import { inBrowser } from "./fixtures/stage.ts";
+import { valueAtLast } from "./fixtures/value-at-last.ts";
 import { byMouse, nowhere } from "./fixtures/ways.ts";
 
 const classes: readonly (readonly [Slice, string])[] = [
@@ -69,6 +70,9 @@ suite("parts", inBrowser, () => {
           assert.equal(worn.includes(selector), !gone.includes(slice), selector);
         }
         await loop.ask({ word: "clear" });
+        await person.press("Close");
+        const isWriting = async () => (await loop.ask({ word: "comments" })).isEditorOpen;
+        assert.equal(await valueAtLast(isWriting, false), false);
       },
     );
   }
