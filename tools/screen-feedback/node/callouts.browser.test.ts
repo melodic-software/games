@@ -327,7 +327,7 @@ suite("callouts", { concurrency: 4 }, () => {
       await person.press("Callout C");
       await person.sees("About #save");
       await check();
-      for (const key of ["Fold", "Unfold"]) {
+      for (const key of ["Unfold", "Fold", "Unfold"]) {
         await person.press(key);
         await valueAtLast(async () => {
           const { cards, panel } = await seen(person);

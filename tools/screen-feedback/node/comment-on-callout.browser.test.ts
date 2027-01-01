@@ -250,7 +250,9 @@ suite("a comment on a callout", { concurrency: 3 }, () => {
     test(`the editor leaves the thing and the card free, ${size.width} px`, inBrowser, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const { page, person, showCallouts } = await stageAt(cleanUp, "/next", size);
-      await person.press("Fold");
+      if (size.width > 480) {
+        await person.press("Fold");
+      }
       await page.locator("#save").evaluate((save) => {
         save.style.cssText = "position: absolute; right: 35%; top: 110px; padding: 10px";
       });

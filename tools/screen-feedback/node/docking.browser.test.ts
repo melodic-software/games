@@ -134,7 +134,7 @@ suite("the places of the panel", () => {
     const wider = await windowNow(person);
     assert.ok(near(wider.width, before.width + 80), String(wider.width));
     assert.ok(near(wider.x + wider.width, before.x + before.width));
-    assert.deepEqual(Object.keys(keptIn(loop)), ["width"]);
+    assert.deepEqual(Object.keys(keptIn(loop)), ["isFolded", "width"]);
     const top = await edgeOf(person, 0, -1);
     await pull(page, top, { x: top.x, y: top.y - 100 });
     await page.mouse.up();
