@@ -41,11 +41,12 @@ export interface Tool {
   begin?(): Mark | undefined;
 }
 
+export type Connection = "connected" | "connecting" | "lost";
 export interface View extends SessionState {
   readonly state: State;
   readonly comments: ReadonlyMap<string, KnownComment>;
   readonly places: Places;
-  readonly isDisconnected: boolean;
+  readonly connection: Connection;
 }
 export interface Draft {
   readonly item: Comment | Reply;

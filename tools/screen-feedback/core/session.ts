@@ -49,7 +49,7 @@ export async function openSession(
   let state = merge(emptyState, events);
   let { numberedComments, seen } = stored;
   const unsent = new Map(stored.unsent.map((item) => [item.id, item]));
-  let presence: Presence = { isListening: false, lastHeard: timeNow() };
+  let presence: Presence = { isListening: false };
   const tabs = new Set<ReturnType<typeof newTab>>();
   let listener: PromiseWithResolvers<Heard> | undefined;
   let last: Promise<unknown> = Promise.resolve();

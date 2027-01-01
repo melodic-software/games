@@ -87,7 +87,7 @@ function openLateWindow(tab: WriteCalls & Pick<HostCalls, "open">): LateWindow {
     pictures: picturesAtOnce,
     kept: (id) => unsent().find((item) => item.id === id),
     sent: (item) => newestSent(stateNow(), item),
-    isDisconnected: () => false,
+    connection: () => "connected",
     explain: String,
     changed: () => undefined,
   });

@@ -6,6 +6,7 @@ import { newReply } from "../../core/annotation.ts";
 import { openWithOneTab } from "../../core/fixtures/window.ts";
 import { memoryStorage } from "../../core/memory-storage.ts";
 import type { FromDocument, ToDocument } from "../../core/wire.ts";
+import type { Connection } from "../slice.ts";
 import { sessionOverDriver } from "./over-driver.ts";
 
 test("what an older version asked for does not count for the newer one in the same document", async (t) => {
@@ -58,11 +59,11 @@ test("a program that is gone is noticed in time, and a hidden page asks nothing"
   const names = { ask: "askInTest", hear: "hearInTest", world: "" };
   const asked: FromDocument[] = [];
   Object.assign(globalThis, { [names.ask]: (text: string) => asked.push(JSON.parse(text)) });
-  const connections: boolean[] = [];
+  const connections: Connection[] = [];
   const session = sessionOverDriver(names, {
     version: 1,
     isLate: false,
-    connected: (isConnected) => connections.push(isConnected),
+    connected: (now) => connections.push(now),
     framed: () => undefined,
   });
   const over = new AbortController();

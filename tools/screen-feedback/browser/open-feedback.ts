@@ -32,7 +32,7 @@ import { noOwnThings, type OwnThings, openOwnThings } from "./own-things.ts";
 import type { PictureWanted } from "./picture/page-picture.ts";
 import { ignoreSecondTap, type Opening } from "./second-tap.ts";
 import { settingsInUse } from "./settings-in-use.ts";
-import type { CalloutsOnPage, Slice, View } from "./slice.ts";
+import type { CalloutsOnPage, Connection, Slice, View } from "./slice.ts";
 import { watchActions } from "./surface/actions.ts";
 import { browserNow } from "./surface/browser-now.ts";
 import { describeDrawing, describeFrame, elementAt } from "./surface/describe.ts";
@@ -51,7 +51,7 @@ import { calloutSliceIn, panelSlicesIn, toolsIn } from "./tools-in.ts";
 
 export interface Around {
   readonly isLate: boolean;
-  readonly connected: (isConnected: boolean) => void;
+  readonly connected: (now: Connection) => void;
   readonly framed: (scope: FramesAround) => void;
 }
 export interface SessionOfPage extends DocumentSession {
@@ -193,7 +193,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   let places: Places = {};
   let frames: FramesAround | undefined;
   let zoom: number | undefined;
-  let isDisconnected = false;
+  let connection: Connection = "connected";
   let left = before;
   let hasShown = false;
   let areLettersThere = !isOutermost;
@@ -269,8 +269,11 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     const isFirst = view === undefined;
     const { tool: active, ...others } = sessionState;
     const comments = knownComments({ state, ...others });
-    const shown = { ...others, state, comments, places, isDisconnected };
-    view = { ...shown, ...(active !== undefined && !isDisconnected && { tool: active }) };
+    const shown = { ...others, state, comments, places, connection };
+    view = {
+      ...shown,
+      ...(active !== undefined && connection === "connected" && { tool: active }),
+    };
     const isWritingHere = desk?.drafts.now() !== undefined;
     const isPaused = view.settings.now.pause && isBusy(view, isWritingHere);
     adapter.pause(isPaused);
@@ -314,9 +317,9 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     const frame = marked && frameTo(marked, frames);
     frame?.scrollIntoView({ block: "nearest", behavior: "instant" });
   }
-  function connected(isConnected: boolean): void {
-    if (isConnected === isDisconnected) {
-      isDisconnected = !isConnected;
+  function connected(now: Connection): void {
+    if (now !== connection) {
+      connection = now;
       show();
     }
   }
@@ -445,5 +448,5 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   }
 }
 
-const isBusy = ({ tool: active, writing, isDisconnected }: View, isWritingHere: boolean): boolean =>
-  !isDisconnected && (active !== undefined || writing !== undefined || isWritingHere);
+const isBusy = ({ tool: active, writing, connection }: View, isWritingHere: boolean): boolean =>
+  connection === "connected" && (active !== undefined || writing !== undefined || isWritingHere);

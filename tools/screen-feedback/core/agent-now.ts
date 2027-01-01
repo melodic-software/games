@@ -10,11 +10,11 @@ export interface Step {
 }
 export type AgentNow =
   | { readonly is: "available" }
-  | { readonly is: "unread"; readonly since: string; readonly lastActive: string }
+  | { readonly is: "unread"; readonly since: string; readonly lastActive?: string }
   | { readonly is: "read"; readonly since: string }
   | { readonly is: "working"; readonly since: string; readonly step: Step }
   | { readonly is: "not-responding"; readonly since: string; readonly step?: Step }
-  | { readonly is: "offline"; readonly lastActive: string };
+  | { readonly is: "offline"; readonly lastActive?: string };
 
 interface Known {
   readonly presence: Presence;
@@ -64,8 +64,10 @@ function busyNow({ presence: { step }, state }: Known): Busy | undefined {
 
 export function agentNow(known: Known, now: number): AgentNow {
   const { presence, events, state } = known;
-  const { isListening, lastHeard: lastActive } = presence;
+  const { isListening, lastHeard = "" } = presence;
   const lastSaid = newestOf([...saidIn(events), presence.step?.at ?? ""]);
+  const lastSign = newestOf([lastSaid, lastHeard]);
+  const active = lastSign !== "" && { lastActive: lastSign };
   const isFresh = now - Date.parse(lastSaid) < patienceMinutes * minuteMilliseconds;
   const busy = busyNow(known);
   if (busy?.step && isFresh) {
@@ -73,7 +75,7 @@ export function agentNow(known: Known, now: number): AgentNow {
   }
   const [waiting] = waitingBatches(state);
   if (waiting && !isListening) {
-    return { is: "unread", since: state.batches.get(waiting.id)?.created ?? "", lastActive };
+    return { is: "unread", since: state.batches.get(waiting.id)?.created ?? "", ...active };
   }
   if (busy && isFresh) {
     return { is: "read", since: busy.at };
@@ -83,5 +85,5 @@ export function agentNow(known: Known, now: number): AgentNow {
   }
   return busy
     ? { is: "not-responding", since: lastSaid, ...(busy.step && { step: busy.step }) }
-    : { is: "offline", lastActive };
+    : { is: "offline", ...active };
 }

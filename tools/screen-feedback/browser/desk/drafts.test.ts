@@ -32,7 +32,7 @@ const draftsOver = (
     pictures,
     kept,
     sent: () => undefined,
-    isDisconnected: () => false,
+    connection: () => "connected",
     explain: String,
     changed: () => undefined,
   });

@@ -79,7 +79,7 @@ export function openDesk({
     pictures,
     kept,
     sent: (item) => view && newestSent(view.state, item),
-    isDisconnected: () => view?.isDisconnected ?? false,
+    connection: () => view?.connection ?? "connected",
     explain,
     changed: () => view && draw(view),
   });
@@ -242,9 +242,9 @@ export function openDesk({
         root.append(late.node, fileView.node);
         editor.enter();
       }
-      const { isDisconnected: wasDisconnected, tool: toolBefore } = view ?? {};
+      const { connection: before = "connected", tool: toolBefore } = view ?? {};
       view = next;
-      if (next.isDisconnected && !wasDisconnected) {
+      if (next.connection !== "connected" && before === "connected") {
         drafts.bringBack();
       }
       followChoice(next);

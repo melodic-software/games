@@ -37,7 +37,7 @@ export interface FileToKeep {
 
 export interface Presence {
   readonly isListening: boolean;
-  readonly lastHeard: string;
+  readonly lastHeard?: string;
   readonly step?: { readonly text: string; readonly at: string };
 }
 export interface SessionState extends Stored {
