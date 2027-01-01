@@ -41,6 +41,8 @@ suite("the questions of several agents on one page", { concurrency: 4 }, () => {
     const { waiting } = await planner.ask({ word: "listen", seconds: 0.01 });
     assert.equal(waiting, true, "the answer to the other agent is not told");
 
+    await person.sees("Planner has a question.");
+    await person.seesNoLonger("asks.");
     await person.press("Close");
     await person.sees("Set the space until it feels right.");
     await person.seesNoKey("Other question");
@@ -48,8 +50,42 @@ suite("the questions of several agents on one page", { concurrency: 4 }, () => {
     assert.equal(await valueAtLast(chosen, "cards"), "cards", "what was begun is kept");
     await person.press("Details");
     await person.press("Show my answers");
-    await person.sees("Painter asks. 1 more question waits.");
     await person.sees("Sent. Thank you.");
+    await person.sees("Planner has a question.");
+  });
+
+  test("after sending, the line names who waits and leads there", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const stage = await stageAt(cleanUp, "/bays");
+    const { person } = stage;
+    const shown = (): Promise<string[]> =>
+      person.look((root) =>
+        [...root.querySelectorAll(".request-title, .request-who")]
+          .filter((one) => one.checkVisibility())
+          .map((one) => one.textContent),
+      );
+    for (const agent of ["Painter", "Planner", "Tester"]) {
+      const asked = request("approve", { ...atRow, title: agent });
+      await ofAgent(stage, agent).ask({ word: "request", request: asked });
+    }
+    await person.sees("Painter asks. 2 more questions wait.");
+    const sent = "Sent. Thank you.";
+    for (const waiting of [
+      "Planner and 1 more have questions.",
+      "Tester has a question.",
+    ] as const) {
+      await person.press("Approve");
+      await person.press("Send");
+      await person.sees(waiting);
+      assert.deepEqual(await shown(), [sent, waiting]);
+      await person.press("Show");
+      await person.sees(merge);
+    }
+    await person.press("Approve");
+    await person.press("Send");
+    await person.sees(sent);
+    await person.seesNoKey("Show");
+    assert.deepEqual(await shown(), [sent], "nobody waits");
   });
 
   test("a question that its agent withdraws leaves the other one", inBrowser, async () => {

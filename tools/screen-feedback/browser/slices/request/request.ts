@@ -645,7 +645,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
       return;
     }
     follow(now, next);
-    others.show(open, now);
+    others.show(open, now, phaseNow() === "sent");
     if (asked) {
       takeComments(asked);
     }
