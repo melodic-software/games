@@ -271,9 +271,11 @@ test("a lever follows the hand, and the tool shows each step at once", inBrowser
   const { size } = await wornBy(person);
   await person.press("Themes");
   await person.pressByKeyboard("Edit look");
-  await person.pressByKeyboard("Text");
   const [start, end] = await person.look((root) => {
-    const run = [...root.querySelectorAll(".fader-run")].find((one) => one.checkVisibility());
+    const row = [...root.querySelectorAll(".row")].find(
+      (one) => one.querySelector(".row-name")?.textContent === "Text size",
+    );
+    const run = row?.querySelector(".fader-run");
     run?.scrollIntoView({ block: "center" });
     const { left, right, top, height } = run?.getBoundingClientRect() ?? new DOMRect();
     const y = top + height / 2;
@@ -311,7 +313,6 @@ test("the editor makes room when the panel grows under it", inBrowser, async () 
   await run(["settings"]);
   await person.press("Themes");
   await person.pressByKeyboard("Edit look");
-  await person.pressByKeyboard("Text");
   await person.sees("Text size");
   assert.deepEqual(await valueAtLast(() => person.look(faultsIn), []), []);
 });
