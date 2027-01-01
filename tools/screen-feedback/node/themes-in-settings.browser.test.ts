@@ -52,5 +52,6 @@ test("the themes stand first in the settings, and Settings closes them", inBrows
 test("a request has no key for the themes in its head", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { person } = await asked(cleanUp, "approve", atRow);
+  await person.press("Details");
   assert.deepEqual(await keysThatOpen(person), ["Settings"]);
 });
