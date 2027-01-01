@@ -17,8 +17,9 @@ export function openLists(windows: readonly PanelWindow[], { home, keepPlacement
     const own = head && ownWindow({ name, node, handle: head.handle, home, keepPlacement });
     head?.keys.append(...(own?.keys ?? []));
     const pane = home.paneOf(name);
-    const keysOfPane = head?.keys ?? make("header", {}, ...pane.keys, pane.heading);
+    const keysOfPane = head?.keys ?? make("header", {}, pane.heading);
     if (!head) {
+      pane.putKeysAround(pane.heading);
       pane.node.append(keysOfPane, node);
     }
     for (const part of [node, pane.node, ...(own ? [own.pullOut] : [])]) {

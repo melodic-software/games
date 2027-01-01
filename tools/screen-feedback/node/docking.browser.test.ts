@@ -173,6 +173,22 @@ suite("the positions of the panel", () => {
     assert.deepEqual([side.x, side.y, side.height], [0, 0, 800]);
   });
 
+  test("chosen to float, it keeps its distance from each edge", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { loop, person } = await openAt(cleanUp);
+    for (const position of ["bottom", "left", "right", "bottom"]) {
+      const value = { position };
+      await loop.ask({ word: "set", scope: "user", name: "windows.panel", value });
+      assert.equal(await positionAtLast(person, position), position);
+      await person.press("Position");
+      await person.press("Floating");
+      assert.equal(await positionAtLast(person, "floating"), "floating");
+      const { x, y, width, height } = await windowNow(person);
+      const least = Math.min(x, y, 1280 - x - width, 800 - y - height);
+      assert.ok(least >= 12, `${least} px from an edge, after ${position}`);
+    }
+  });
+
   test(
     "the agent and other pages place it too, and a page from the right starts at the left",
     inBrowser,
