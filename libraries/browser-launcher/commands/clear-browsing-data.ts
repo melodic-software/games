@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { wrongRequest } from "../node/command-error.ts";
-import { forgetSignIns } from "../node/window-for-person.ts";
+import { clearPersistentProfiles } from "../node/headed-browser.ts";
 
 interface Given {
   readonly site?: string;
@@ -19,18 +19,18 @@ function hostNamed(site: string): string {
 /** It never says what was kept, since an agent may read the answer. */
 export async function run({ site, all }: Given) {
   if (all === (site !== undefined)) {
-    throw wrongRequest("Say which site to forget, or all of them.");
+    throw wrongRequest("Say which site to clear, or all of them.");
   }
   const host = site === undefined ? undefined : hostNamed(site);
-  await forgetSignIns(host);
+  await clearPersistentProfiles(host);
   const what = host === undefined ? "for any site" : `for ${host} or a name below it`;
   return {
     format: "tool-event",
     version: 1,
     id: randomUUID(),
-    name: "sign-ins.forgotten",
+    name: "browsing-data.cleared",
     at: Date.now(),
-    from: "forget-sign-ins",
+    from: "clear-browsing-data",
     text: `Nothing is kept ${what}. To end the sessions as well, sign out on the site.`,
   };
 }

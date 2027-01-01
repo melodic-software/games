@@ -6,17 +6,17 @@ import { join } from "node:path";
 import test, { after } from "node:test";
 
 import { environmentWithoutWindows, pretendToBeOn } from "../node/fixtures/other-computer.ts";
-import { run } from "./forget-sign-ins.ts";
+import { run } from "./clear-browsing-data.ts";
 
-const state = mkdtempSync(join(tmpdir(), "forget-"));
+const state = mkdtempSync(join(tmpdir(), "clear-"));
 after(() => rmSync(state, { recursive: true, force: true }));
 
-test("everything is forgotten, and forgetting twice is harmless", () => {
+test("everything is cleared, and clearing twice is harmless", () => {
   const folder = join(state, "toolbox", "browser-user-data", "local-chromium");
   mkdirSync(folder, { recursive: true });
   writeFileSync(join(folder, "Local State"), "my-secret");
   const script = `${pretendToBeOn("a Linux desktop")}
-const { run } = await import(${JSON.stringify(import.meta.resolve("./forget-sign-ins.ts"))});
+const { run } = await import(${JSON.stringify(import.meta.resolve("./clear-browsing-data.ts"))});
 await run({ all: true });
 await run({ site: "a.test", all: false });
 console.log(JSON.stringify(await run({ all: true })));`;
@@ -25,11 +25,11 @@ console.log(JSON.stringify(await run({ all: true })));`;
     ["--input-type=module", "--eval", script],
     { env: { ...environmentWithoutWindows, XDG_STATE_HOME: state }, encoding: "utf8" },
   );
-  assert.equal(JSON.parse(stdout || "{}").name, "sign-ins.forgotten", stderr);
+  assert.equal(JSON.parse(stdout || "{}").name, "browsing-data.cleared", stderr);
   assert.ok(!existsSync(folder));
 });
 
-test("nothing is forgotten without a clear request", async () => {
+test("nothing is cleared without a clear request", async () => {
   for (const given of [
     { all: false },
     { all: true, site: "a.test" },

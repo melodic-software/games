@@ -8,8 +8,8 @@ export async function profileWithoutScreen(
   parent: string,
 ): Promise<PersistentProfile> {
   if (browser !== "local-chromium") {
-    const { forPerson } = await import(`../../browsers/${browser}.ts`);
-    return forPerson.persistentProfile(parent, "ToolboxTest");
+    const { headed } = await import(`../../browsers/${browser}.ts`);
+    return headed.persistentProfile(parent, "ToolboxTest");
   }
   const profile = persistentProfile(parent);
   const forTests = ["--ozone-platform=headless", "--no-sandbox"];

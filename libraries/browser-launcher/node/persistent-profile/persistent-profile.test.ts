@@ -14,8 +14,8 @@ import type { Page } from "playwright-core";
 import type { PersistentProfile } from "../browser-adapter.ts";
 import { convertPath, findWindows } from "../browsers/windows-host/launcher.ts";
 import { findNewestChromium } from "../newest-chromium.ts";
+import { clearEverything, clearSite } from "./clear.ts";
 import { profileWithoutScreen } from "./fixtures/persistent-tool.ts";
-import { forgetEverything, forgetSite } from "./forget.ts";
 import { openPersistentWindow } from "./open-window.ts";
 
 const browser = process.env["PERSISTENT_BROWSER"] ?? "local-chromium";
@@ -244,7 +244,7 @@ describe(`the persistent profile of ${browser}`, { skip: noBrowser }, () => {
     await untilEnded(profile);
   });
 
-  test("one site is forgotten with the names below it, while a window is open", async () => {
+  test("one site is cleared with the names below it, while a window is open", async () => {
     const profile = await newProfile();
     const { page, end } = await open(profile);
     const [host, below, other] = [
@@ -255,7 +255,7 @@ describe(`the persistent profile of ${browser}`, { skip: noBrowser }, () => {
     for (const one of [host, below, other]) {
       await signIn(page, one);
     }
-    await forgetSite(profile, host);
+    await clearSite(profile, host);
     assert.deepEqual(
       [await keptAt(page, host), await keptAt(page, below), await keptAt(page, other)],
       [nothing, nothing, all],
@@ -264,20 +264,20 @@ describe(`the persistent profile of ${browser}`, { skip: noBrowser }, () => {
     await untilEnded(profile);
   });
 
-  test("everything is forgotten, with a window open and without", async () => {
+  test("everything is cleared, with a window open and without", async () => {
     const profile = await newProfile();
     const window = await open(profile);
     await signIn(window.page);
-    await forgetEverything(profile);
+    await clearEverything(profile);
     assert.ok(!existsSync(profile.folder));
     await window.end();
-    await forgetEverything(profile);
+    await clearEverything(profile);
 
     const later = await open(profile);
     assert.equal(await keptAt(later.page), nothing);
     await later.end();
     await untilEnded(profile);
-    await forgetEverything(profile);
+    await clearEverything(profile);
     assert.ok(!existsSync(profile.folder));
   });
 

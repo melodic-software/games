@@ -6,7 +6,7 @@
     "A browser of Windows should be started from WSL",
     "A page that is tested must not take hold of the real mouse",
     "A person should work in a browser window that a program opens or joins",
-    "The sign-ins that are kept for the windows of a person should be forgotten"
+    "The browsing data that is kept for the windows of a person should be cleared"
   ],
   "pieces": {
     "typescript": {

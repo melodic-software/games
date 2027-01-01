@@ -4,8 +4,8 @@ import { type Browser, chromium } from "playwright-core";
 
 import type {
   BrowserAdapter,
-  BrowserForPerson,
   Command,
+  HeadedBrowserAdapter,
   PersistentProfile,
 } from "../../browser-adapter.ts";
 import { findGraphicsCard } from "../../graphics-card.ts";
@@ -33,8 +33,8 @@ interface Installed {
 }
 interface WindowsChromium extends Required<BrowserAdapter> {
   readonly open: (cleanUp: AsyncDisposableStack, program?: string) => Promise<Browser>;
-  readonly forPerson:
-    | (BrowserForPerson & {
+  readonly headed:
+    | (HeadedBrowserAdapter & {
         readonly persistentProfile: (parent?: string, hiddenDesktop?: string) => PersistentProfile;
       })
     | undefined;
@@ -99,7 +99,7 @@ export function windowsChromium({ name, brand, file }: Installed): WindowsChromi
     findGraphicsCard,
     readProcessMegabytes,
     open: (cleanUp, program) => start({ program }, cleanUp),
-    forPerson: isOnWindows
+    headed: isOnWindows
       ? {
           name: `${brand} on Windows`,
           open: (cleanUp) => start({ isVisible: true }, cleanUp),

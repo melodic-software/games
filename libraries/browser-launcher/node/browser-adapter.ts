@@ -19,7 +19,7 @@ export interface PersistentProfile {
 }
 
 /** A window that a person sees and works in. Its pages can take the real mouse. */
-export interface BrowserForPerson {
+export interface HeadedBrowserAdapter {
   /** What people call this browser. */
   readonly name: string;
   /** With a temporary profile. */
@@ -41,5 +41,5 @@ export interface BrowserAdapter {
   /** The memory that these processes of the browser have for themselves alone. Left out where nobody can say. */
   readonly readProcessMegabytes?: (processes: readonly number[]) => Promise<number>;
   /** Only a browser of Windows has it, and only where a person sees the windows of Windows. */
-  readonly forPerson?: BrowserForPerson | undefined;
+  readonly headed?: HeadedBrowserAdapter | undefined;
 }

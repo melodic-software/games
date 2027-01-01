@@ -1,14 +1,17 @@
 import { type Browser, type BrowserContext, chromium } from "playwright-core";
 
-import type { BrowserAdapter, BrowserForPerson } from "./browser-adapter.ts";
+import type { BrowserAdapter, HeadedBrowserAdapter } from "./browser-adapter.ts";
 import * as localChromium from "./browsers/local-chromium.ts";
 import { adapterNamed, browserNames } from "./browsers.ts";
 import { missingHere, wrongRequest } from "./command-error.ts";
-import { forgetEverything, forgetSite } from "./persistent-profile/forget.ts";
+import {
+  type HeadedBrowserSettings,
+  readHeadedBrowserSettings,
+} from "./headed-browser-settings.ts";
+import { clearEverything, clearSite } from "./persistent-profile/clear.ts";
 import { openPersistentWindow } from "./persistent-profile/open-window.ts";
-import { readSettingsForPerson, type SettingsForPerson } from "./settings-for-person.ts";
 
-export interface WindowForPerson {
+export interface HeadedBrowser {
   readonly browser: Browser;
   /** The profile of the window. */
   readonly context: BrowserContext;
@@ -23,10 +26,10 @@ export interface WishesForWindow {
    * Opens the window in the persistent profile, where what a person signs in to stays. The program
    * can then read every sign-in there. Only a command that a person starts should ask for it.
    */
-  readonly withSignIns?: boolean;
+  readonly persistentProfile?: boolean;
 }
 
-const chromiumForPerson: BrowserForPerson = {
+const headedChromium: HeadedBrowserAdapter = {
   name: "Chromium on this computer",
   open: (cleanUp) =>
     localChromium.startLocalProfile({ headless: false, chromiumSandbox: true }, cleanUp),
@@ -35,20 +38,20 @@ const chromiumForPerson: BrowserForPerson = {
 };
 
 /**
- * A visible browser that a person works in: its pages can take the real mouse. SettingsForPerson
+ * A visible browser that a person works in: its pages can take the real mouse. HeadedBrowserSettings
  * says which one. Its window goes away even after `kill -9`, and so does its profile when it is a
  * temporary one.
  *
- * Some sites refuse a browser that a program controls. See joinWindowOfPerson.
+ * Some sites refuse a browser that a program controls. See joinHeadedBrowser.
  */
-export async function startWindowForPerson(
+export async function startHeadedBrowser(
   cleanUp: AsyncDisposableStack,
-  { withSignIns = false }: WishesForWindow = {},
-): Promise<WindowForPerson> {
-  const settings = readSettingsForPerson();
-  const isPersistent = withSignIns && settings.keepSignIns && !makesPlaywrightLog();
+  { persistentProfile = false }: WishesForWindow = {},
+): Promise<HeadedBrowser> {
+  const settings = readHeadedBrowserSettings();
+  const isPersistent = persistentProfile && settings.persistentProfile && !makesPlaywrightLog();
   const { browser, choice } = await openFirst(
-    await browsersOfPerson(settings),
+    await chosenHeadedBrowsers(settings),
     (one, own) =>
       isPersistent ? openPersistentWindow(one.persistentProfile(), own) : one.open(own),
     cleanUp,
@@ -72,10 +75,10 @@ function makesPlaywrightLog(): boolean {
 }
 
 async function openFirst(
-  choices: readonly BrowserForPerson[],
-  open: (choice: BrowserForPerson, cleanUp: AsyncDisposableStack) => Promise<Browser>,
+  choices: readonly HeadedBrowserAdapter[],
+  open: (choice: HeadedBrowserAdapter, cleanUp: AsyncDisposableStack) => Promise<Browser>,
   cleanUp: AsyncDisposableStack,
-): Promise<{ browser: Browser; choice: BrowserForPerson }> {
+): Promise<{ browser: Browser; choice: HeadedBrowserAdapter }> {
   const reasons = new Set<string>();
   for (const choice of choices) {
     const own = new AsyncDisposableStack();
@@ -88,49 +91,47 @@ async function openFirst(
     }
   }
   const tried = choices.map(({ name }) => name).join(", ");
-  const names = [...(await browsersForPersons()).keys()].join(", ");
+  const names = [...(await knownHeadedBrowsers()).keys()].join(", ");
   throw missingHere(
     [
       `No window opened for the person. Tried: ${tried}.`,
       ...reasons,
-      `The setting browsersForPerson says which are tried. Choose from: ${names}.`,
+      `The setting headedBrowsers says which are tried. Choose from: ${names}.`,
     ].join("\n"),
   );
 }
 
-async function browsersForPersons(): Promise<Map<string, BrowserForPerson>> {
+async function knownHeadedBrowsers(): Promise<Map<string, HeadedBrowserAdapter>> {
   const adapters: BrowserAdapter[] = await Promise.all(browserNames().map(adapterNamed));
-  const others = adapters.flatMap(({ name, forPerson }) =>
-    forPerson ? [[name, forPerson] as const] : [],
-  );
-  return new Map([[localChromium.name, chromiumForPerson], ...others]);
+  const others = adapters.flatMap(({ name, headed }) => (headed ? [[name, headed] as const] : []));
+  return new Map([[localChromium.name, headedChromium], ...others]);
 }
 
-async function browsersOfPerson({
-  browsersForPerson,
-}: SettingsForPerson): Promise<BrowserForPerson[]> {
-  const known = await browsersForPersons();
-  return browsersForPerson.map((name) => {
+async function chosenHeadedBrowsers({
+  headedBrowsers,
+}: HeadedBrowserSettings): Promise<HeadedBrowserAdapter[]> {
+  const known = await knownHeadedBrowsers();
+  return headedBrowsers.map((name) => {
     const browser = known.get(name);
     if (!browser) {
       throw wrongRequest(
-        `The setting browsersForPerson names ${name}, which opens no window for a person. Choose from: ${[...known.keys()].join(", ")}.`,
+        `The setting headedBrowsers names ${name}, which opens no window for a person. Choose from: ${[...known.keys()].join(", ")}.`,
       );
     }
     return browser;
   });
 }
 
-/** Forgets one host with the names below it, or everything, in each browser that a person can choose. */
-export async function forgetSignIns(host?: string): Promise<void> {
-  for (const browser of (await browsersForPersons()).values()) {
+/** Clears one host with the names below it, or everything, in each browser that a person can choose. */
+export async function clearPersistentProfiles(host?: string): Promise<void> {
+  for (const browser of (await knownHeadedBrowsers()).values()) {
     const profile = browser.persistentProfile();
-    await (host === undefined ? forgetEverything(profile) : forgetSite(profile, host));
+    await (host === undefined ? clearEverything(profile) : clearSite(profile, host));
   }
 }
 
 /** A browser that a person started with a debugging address. It keeps its settings, and the clean-up only lets go of it. */
-export async function joinWindowOfPerson(
+export async function joinHeadedBrowser(
   address: string,
   cleanUp: AsyncDisposableStack,
 ): Promise<Browser> {

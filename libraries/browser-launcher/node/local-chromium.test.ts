@@ -9,7 +9,7 @@ import { environmentWithoutWindows, pretendToBeOn } from "./fixtures/other-compu
 
 const starts = {
   "beside other options": `startLocalChromium({ args: ["--mute-audio"] }, cleanUp)`,
-  "in a window": "startWindowForPerson(cleanUp)",
+  "in a window": "startHeadedBrowser(cleanUp)",
 };
 const places = ["chrome-linux64/chrome", "chrome-linux/chrome"];
 
@@ -28,7 +28,7 @@ for (const [how, start] of Object.entries(starts)) {
     }
     const script = `${pretendToBeOn("a Linux desktop")}
 import { findNewestChromium } from ${JSON.stringify(import.meta.resolve("./newest-chromium.ts"))};
-const { startWindowForPerson } = await import(${JSON.stringify(import.meta.resolve("./window-for-person.ts"))});
+const { startHeadedBrowser } = await import(${JSON.stringify(import.meta.resolve("./headed-browser.ts"))});
 import { startLocalChromium } from ${JSON.stringify(import.meta.resolve("./browsers/local-chromium.ts"))};
 if (!findNewestChromium()?.startsWith(${JSON.stringify(folder)})) {
   throw new Error("This would start a real browser");

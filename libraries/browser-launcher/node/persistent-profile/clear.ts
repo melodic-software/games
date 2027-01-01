@@ -32,7 +32,7 @@ async function closeBrowser(profile: PersistentProfile): Promise<void> {
 }
 
 /** Closes every window of the profile, and deletes all that the browser has kept there. */
-export async function forgetEverything(profile: PersistentProfile): Promise<void> {
+export async function clearEverything(profile: PersistentProfile): Promise<void> {
   if (isLocked(profile.folder)) {
     await closeBrowser(profile);
   }
@@ -62,7 +62,7 @@ async function listOriginsIfTold(page: Page): Promise<string[] | undefined> {
   }, ANSWER_LIMIT_MS);
 }
 
-async function forgetCookies(session: CDPSession, isOfSite: (host: string) => boolean) {
+async function clearCookies(session: CDPSession, isOfSite: (host: string) => boolean) {
   const { cookies } = await session.send("Storage.getCookies");
   for (const { name, domain, path, partitionKey } of cookies) {
     if (isOfSite(domain)) {
@@ -72,8 +72,8 @@ async function forgetCookies(session: CDPSession, isOfSite: (host: string) => bo
   }
 }
 
-/** Forgets one host with the names below it. Windows stay open. */
-export async function forgetSite(profile: PersistentProfile, host: string): Promise<void> {
+/** Clears one host with the names below it. Windows stay open. */
+export async function clearSite(profile: PersistentProfile, host: string): Promise<void> {
   if (!existsSync(profile.folder)) {
     return;
   }
@@ -83,12 +83,12 @@ export async function forgetSite(profile: PersistentProfile, host: string): Prom
   const origins = page && (await listOriginsIfTold(page));
   if (!origins) {
     throw missingHere(
-      `The browser of ${profile.folder} does not tell which sites it keeps. Forget all, or delete the site in the settings of that browser.`,
+      `The browser of ${profile.folder} does not tell which sites it keeps. Clear all, or delete the site in the settings of that browser.`,
     );
   }
   const isOfSite = (one: string): boolean => `.${one.replace(/^\./, "")}`.endsWith(`.${host}`);
   const session = await page.context().newCDPSession(page);
-  await forgetCookies(session, isOfSite);
+  await clearCookies(session, isOfSite);
   for (const origin of origins.filter((one) => isOfSite(new URL(one).hostname))) {
     await session.send("Storage.clearDataForOrigin", { origin, storageTypes: "all" });
   }

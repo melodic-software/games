@@ -19,8 +19,8 @@ import { setTimeout as wait } from "node:timers/promises";
 import { startLocalChromium } from "./browsers/local-chromium.ts";
 import { browserNamed, browserNames } from "./browsers.ts";
 import { environmentWithoutWindows, pretendToBeOn } from "./fixtures/other-computer.ts";
+import { joinHeadedBrowser } from "./headed-browser.ts";
 import { findNewestChromium } from "./newest-chromium.ts";
-import { joinWindowOfPerson } from "./window-for-person.ts";
 
 const POLL_MS = 100;
 const PATIENCE_MS = 15_000;
@@ -71,7 +71,7 @@ async function becomesEmpty({ folder, temporary }: Home): Promise<boolean> {
   return isEmpty();
 }
 
-const address = JSON.stringify(import.meta.resolve("./window-for-person.ts"));
+const address = JSON.stringify(import.meta.resolve("./headed-browser.ts"));
 
 interface Home {
   readonly folder: string;
@@ -95,18 +95,22 @@ function makeHome(settings?: object): Home {
 }
 
 for (const { title, wishes = {}, settings, debug, isPersistent = false } of [
-  { title: "is temporary for every program that does not ask for sign-ins" },
-  { title: "is persistent for one that does", wishes: { withSignIns: true }, isPersistent: true },
-  { title: "is temporary in a log", wishes: { withSignIns: true }, debug: "pw:api" },
+  { title: "is temporary for every program that does not ask for the persistent profile" },
+  {
+    title: "is persistent for one that does",
+    wishes: { persistentProfile: true },
+    isPersistent: true,
+  },
+  { title: "is temporary in a log", wishes: { persistentProfile: true }, debug: "pw:api" },
   {
     title: "is temporary in a log of everything that begins alike",
-    wishes: { withSignIns: true },
+    wishes: { persistentProfile: true },
     debug: "p*",
   },
   {
     title: "is temporary where the person wants no sign-ins kept",
-    wishes: { withSignIns: true },
-    settings: { keepSignIns: false },
+    wishes: { persistentProfile: true },
+    settings: { persistentProfile: false },
   },
 ]) {
   test(`a window is visible, goes away after kill -9, and its profile ${title}`, {
@@ -116,9 +120,9 @@ for (const { title, wishes = {}, settings, debug, isPersistent = false } of [
     const home = makeHome(settings);
     installChromiumWithoutScreen(join(home.folder, "browsers"));
     const script = `${pretendToBeOn("a Linux desktop")}
-const { startWindowForPerson } = await import(${address});
+const { startHeadedBrowser } = await import(${address});
 const wishes = ${JSON.stringify(wishes)};
-const { context, name } = await startWindowForPerson(new AsyncDisposableStack(), wishes);
+const { context, name } = await startHeadedBrowser(new AsyncDisposableStack(), wishes);
 const [page] = context.pages();
 console.log(name + await page.evaluate(() => navigator.userAgent + document.body.requestPointerLock));`;
     const owner = spawn(process.execPath, ["--input-type=module", "--eval", script], {
@@ -161,9 +165,9 @@ function openInWslWithBrokenBrowsers(settings?: object) {
     writeProgram(chromium, `echo linux >> "${started}"`);
   }
   const script = `${pretendToBeOn("WSL")}
-const { startWindowForPerson } = await import(${address});
+const { startHeadedBrowser } = await import(${address});
 await using cleanUp = new AsyncDisposableStack();
-await startWindowForPerson(cleanUp).catch(({ message, exitCode }) => {
+await startHeadedBrowser(cleanUp).catch(({ message, exitCode }) => {
   console.log(JSON.stringify({ message, exitCode }));
 });`;
   const { stdout, stderr } = spawnSync(
@@ -191,19 +195,19 @@ test("in WSL a person gets Chrome of Windows or a reason, and Chromium only when
   assert.equal(exitCode, 3);
   assert.match(message, /Tried: Chrome on Windows\./);
   assert.match(message, /Chrome on Windows closed before it was ready\. It is broken/);
-  assert.match(message, /setting browsersForPerson .*local-chromium, windows-chrome\./);
+  assert.match(message, /setting headedBrowsers .*local-chromium, windows-chrome\./);
 
-  const asked = openInWslWithBrokenBrowsers({ browsersForPerson: ["local-chromium"] });
+  const asked = openInWslWithBrokenBrowsers({ headedBrowsers: ["local-chromium"] });
   assert.deepEqual(asked.started, ["linux"]);
   assert.match(asked.message, /Tried: Chromium on this computer\./);
 });
 
 test("a wrong setting is refused before anything starts", { skip: noStandIn }, () => {
   for (const [settings, reason] of [
-    [{ browsersForPerson: ["windows-edge"] }, /windows-edge.*: local-chromium, windows-chrome\./],
-    [{ browsersForPerson: [] }, /has to list browsers/],
-    [{ browsersForPerson: "windows-chrome" }, /has to list browsers/],
-    [{ keepSignIns: "no" }, /true or false/],
+    [{ headedBrowsers: ["windows-edge"] }, /windows-edge.*: local-chromium, windows-chrome\./],
+    [{ headedBrowsers: [] }, /has to list browsers/],
+    [{ headedBrowsers: "windows-chrome" }, /has to list browsers/],
+    [{ persistentProfile: "no" }, /true or false/],
   ] as const) {
     const { message, exitCode, started } = openInWslWithBrokenBrowsers(settings);
     assert.match(message, reason);
@@ -214,7 +218,7 @@ test("a wrong setting is refused before anything starts", { skip: noStandIn }, (
 
 test("a browser for programs has no way to a window or to the sign-ins of a person", async () => {
   for (const name of browserNames()) {
-    assert.ok(!("forPerson" in (await browserNamed(name))), name);
+    assert.ok(!("headed" in (await browserNamed(name))), name);
   }
   const library = dirname(import.meta.dirname);
   const { exports: doors } = JSON.parse(readFileSync(join(library, "package.json"), "utf8"));
@@ -231,9 +235,7 @@ test("a browser for programs has no way to a window or to the sign-ins of a pers
   [...Object.values(others), ...adapters].forEach((path) => void follow(join(library, path)));
   assert.ok(seen.size > adapters.length);
   assert.deepEqual(
-    [...seen].filter((path) =>
-      /persistent-profile|window-for-person/.test(relative(library, path)),
-    ),
+    [...seen].filter((path) => /persistent-profile|headed-browser/.test(relative(library, path))),
     [],
   );
 });
@@ -249,7 +251,7 @@ test("a browser that was joined keeps its settings and stays open", {
   await session.send("Target.createTarget", { url: "about:blank" });
 
   const cleanUp = new AsyncDisposableStack();
-  const joined = await joinWindowOfPerson(`http://127.0.0.1:${port}`, cleanUp);
+  const joined = await joinHeadedBrowser(`http://127.0.0.1:${port}`, cleanUp);
   const page = joined.contexts()[0]?.pages()[0];
   assert.ok(await page?.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches));
   await cleanUp.disposeAsync();

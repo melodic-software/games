@@ -6,14 +6,14 @@ import { wrongRequest } from "./command-error.ts";
 import { isOnWindows } from "./is-on-windows.ts";
 
 /** In the settings.json of the person, below ~/.config/toolbox. Each has a default. */
-export interface SettingsForPerson {
+export interface HeadedBrowserSettings {
   /**
    * Names of files in browsers/, the first choice first. On Windows and in WSL it is Chrome of
    * Windows unless the person says otherwise, and elsewhere Chromium of this computer.
    */
-  readonly browsersForPerson: readonly string[];
+  readonly headedBrowsers: readonly string[];
   /** False gives every window a temporary profile. */
-  readonly keepSignIns: boolean;
+  readonly persistentProfile: boolean;
 }
 
 function read(path: string): unknown {
@@ -29,24 +29,24 @@ function read(path: string): unknown {
 const areNames = (value: unknown): value is readonly string[] =>
   Array.isArray(value) && value.length > 0 && value.every((name) => typeof name === "string");
 
-const usual: SettingsForPerson = {
-  browsersForPerson: [isOnWindows ? "windows-chrome" : "local-chromium"],
-  keepSignIns: true,
+const usual: HeadedBrowserSettings = {
+  headedBrowsers: [isOnWindows ? "windows-chrome" : "local-chromium"],
+  persistentProfile: true,
 };
 
 /** From the settings of the person, which every tool shares. They are read at each start. */
-export function readSettingsForPerson(): SettingsForPerson {
+export function readHeadedBrowserSettings(): HeadedBrowserSettings {
   const path = settingsFileOfPerson();
   const { settings } = (existsSync(path) ? read(path) : {}) as { settings?: object };
-  const given: Partial<Record<keyof SettingsForPerson, unknown>> = { ...usual, ...settings };
-  const { browsersForPerson, keepSignIns } = given;
-  if (!areNames(browsersForPerson)) {
+  const given: Partial<Record<keyof HeadedBrowserSettings, unknown>> = { ...usual, ...settings };
+  const { headedBrowsers, persistentProfile } = given;
+  if (!areNames(headedBrowsers)) {
     throw wrongRequest(
-      `"browsersForPerson" in ${path} has to list browsers, such as ${JSON.stringify(usual.browsersForPerson)}.`,
+      `"headedBrowsers" in ${path} has to list browsers, such as ${JSON.stringify(usual.headedBrowsers)}.`,
     );
   }
-  if (typeof keepSignIns !== "boolean") {
-    throw wrongRequest(`"keepSignIns" in ${path} has to be true or false.`);
+  if (typeof persistentProfile !== "boolean") {
+    throw wrongRequest(`"persistentProfile" in ${path} has to be true or false.`);
   }
-  return { browsersForPerson, keepSignIns };
+  return { headedBrowsers, persistentProfile };
 }
