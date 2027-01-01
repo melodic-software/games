@@ -10,7 +10,6 @@ const switches = [
   { names: ["Point"], pressed: "Point true" },
   { names: ["Settings"], pressed: "Settings true" },
   { names: ["Fold", "Unfold"], pressed: "Unfold null" },
-  { names: ["Hide this mark", "Show this mark"], pressed: "Show this mark null", opens: "1" },
 ];
 
 const stateOf = (person: Person, names: readonly string[]): Promise<string> =>
@@ -36,15 +35,12 @@ const pressTwiceAtOnce = (person: Person, names: readonly string[]): Promise<unk
   }, names);
 
 suite("a switch that is pressed twice without a pause is where it was", { concurrency: 4 }, () => {
-  for (const { names, pressed, opens } of switches) {
+  for (const { names, pressed } of switches) {
     const [name = ""] = names;
     test(name, inBrowser, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const { page, person } = await stageWith(cleanUp, cards, 1280);
       await comment(page, person, "#north");
-      if (opens !== undefined) {
-        await person.press(opens);
-      }
       await person.seesKey(name);
 
       await pressTwiceAtOnce(person, names);

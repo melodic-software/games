@@ -116,6 +116,16 @@ test("what a person changes shows before the program answers", async () => {
   ]);
 });
 
+test("the answer to an older choice does not take back a newer one", () => {
+  const { calls, listen, tell } = sessionByAsking(() => new Promise(() => undefined));
+  const heard: unknown[] = [];
+  listen((push) => heard.push(push), new AbortController().signal);
+  calls.filter("new");
+  calls.filter("open");
+  tell({ type: "filter", filter: "new" });
+  assert.deepEqual(heard.at(-1), { type: "filter", filter: "open" });
+});
+
 test("a change that is refused does not stay on the screen", async () => {
   const { calls, listen, tell } = sessionByAsking(() => Promise.reject(new Error("Full")));
   const heard: boolean[] = [];
