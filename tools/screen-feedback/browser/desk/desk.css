@@ -689,7 +689,7 @@
 }
 .settings-list :where(button, input, [tabindex]),
 :where(.themes-list, .themes-keys) :where(button) {
-  scroll-margin-block: calc(3 * var(--u)) calc(12 * var(--u));
+  scroll-margin-block: calc(3 * var(--u)) calc(var(--foot, 0px) + var(--space-near));
 }
 @media (height < 32em) {
   .desk .settings-foot {

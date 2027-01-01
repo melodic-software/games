@@ -42,7 +42,7 @@ export const settings =
       ),
       rows.foot,
     );
-    rows.hearKeysIn(node);
+    rows.joinIn(node);
     let shown: Settings | undefined;
     const draw = (): void => {
       if (shown && !node.hidden) {

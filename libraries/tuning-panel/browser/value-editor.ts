@@ -122,6 +122,8 @@ export function valueEditor(screen: Pick<PartsScreen, "wear">, given: Given): Va
   function endCompare(): void {
     isComparing = false;
     tray.endBoth();
+    tray.node.hidden = true;
+    setLatched(compare, false);
   }
   function toggleCompare(): void {
     isComparing = !isComparing;
@@ -140,6 +142,8 @@ export function valueEditor(screen: Pick<PartsScreen, "wear">, given: Given): Va
     tray.toggleBoth();
   }
 
+  tray.node.hidden = true;
+  explain();
   book.onChange((subject) => {
     const values = book.valuesOf(subject);
     if (peeked && tray.isPeeking) {

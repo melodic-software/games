@@ -153,34 +153,36 @@ test("the page turns dark while a value is changed", inBrowser, async () => {
   await keeps({ shadow: 110 });
 });
 
-const unseenStops = async (person: Person): Promise<string[]> =>
-  await person.look(async (root) => {
-    const window = root.querySelector(".settings:not([hidden])");
-    const stops = [
-      ...(window?.querySelectorAll<HTMLElement>("button, input, [tabindex='0']") ?? []),
-    ];
-    const covered: string[] = [];
-    const foot = root.querySelector(".settings:not([hidden]) > .settings-foot");
-    for (const stop of stops.filter((one) => one.checkVisibility() && one.tabIndex >= 0)) {
-      stop.focus();
-      await new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen)));
-      const { x, y, width, height } = stop.getBoundingClientRect();
+async function unseenStops({ page, person }: { page: Page; person: Person }): Promise<string[]> {
+  const unseen: string[] = [];
+  await person.goToKey("Use the theme Neutral");
+  for (let isInside = true, last = ""; isInside; ) {
+    const { name, isSeen } = await person.look((root) => {
+      const held = root.activeElement;
+      const stop = held?.closest(".lever, .number-window") ?? held;
+      const { x, y, width, height } = stop?.getBoundingClientRect() ?? new DOMRect();
       const isSeenAt = (down: number): boolean => {
         const top = root.elementFromPoint(x + width / 2, y + down);
-        return stop.contains(top) || (top?.contains(stop) ?? false);
+        return Boolean(stop?.contains(top) || top?.contains(stop ?? null));
       };
-      if (![3, height / 2, height - 3].every(isSeenAt)) {
-        covered.push(stop.ariaLabel ?? stop.textContent);
-      }
+      return {
+        name: held?.closest(".settings") ? (held.ariaLabel ?? held.textContent) : undefined,
+        isSeen: [3, height / 2, height - 3].every(isSeenAt),
+      };
+    });
+    isInside = name !== undefined;
+    last = name ?? last;
+    if (isInside && !isSeen) {
+      unseen.push(last);
     }
-    const [left = 0, top = 0] = [
-      foot?.getBoundingClientRect().left,
-      foot?.getBoundingClientRect().top,
-    ];
-    return foot?.contains(root.elementFromPoint(left + 20, top + 6))
-      ? covered
-      : [...covered, "foot"];
-  });
+    if (isInside) {
+      await page.keyboard.press("Tab");
+    } else {
+      assert.match(last, /^Compare/);
+    }
+  }
+  return unseen;
+}
 for (const [name, size] of [
   ["zoom 200 %", { width: 640, height: 360 }],
   ["a phone", { width: 390, height: 844 }],
@@ -192,7 +194,7 @@ for (const [name, size] of [
     await person.pressByKeyboard("Edit look");
     await person.pressByKeyboard("Compare");
     await person.sees("Both are the same");
-    assert.deepEqual(await unseenStops(person), []);
+    assert.deepEqual(await unseenStops({ page, person }), []);
     const isTooWide = await person.look((root) =>
       [...root.querySelectorAll(".desk, .foldable")].some(
         (one) =>

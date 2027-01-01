@@ -87,7 +87,7 @@ export function valueRows(about: About) {
   const editor = valueEditor(screen, {
     lists: [given],
     changed,
-    wish: () => editor.show(),
+    wish: showRows,
     startsOpen: () => startsOpen,
     advice: word("settings.help"),
     ...(sets && { store: { list: async () => sets.all().map(asSet) }, peeked: tryOn }),
@@ -180,6 +180,11 @@ export function valueRows(about: About) {
     act();
     isHearing = false;
   }
+  function showRows(): void {
+    if (!list.hidden) {
+      editor.show();
+    }
+  }
   const beginCompare = (): void =>
     quietly(() => {
       book.copyToOther(subject);
@@ -195,7 +200,9 @@ export function valueRows(about: About) {
     const plain = listOf(subject, rules, { start: settings.without, now: settings.now });
     const values = Object.entries(plain.values).map(([name, value]) => [
       name,
-      isColorName(name) ? { ...value, auto: colorFollowed(name, page, settings) } : value,
+      isColorName(name) && !list.hidden
+        ? { ...value, auto: colorFollowed(name, page, settings) }
+        : value,
     ]);
     given = { ...given, values: Object.fromEntries(values) };
     handedOver = settingsIn(given);
@@ -209,14 +216,16 @@ export function valueRows(about: About) {
     if (sets && isNewTheme) {
       beginCompare();
     }
-    editor.show();
+    showRows();
     back.disabled = !takenBack.some(isMine);
   }
   return {
     list,
     foot,
     opened: (): void => say(trouble, ""),
-    hearKeysIn(node: HTMLElement): void {
+    joinIn(node: HTMLElement): void {
+      const noteFoot = (): void => node.style.setProperty("--foot", `${foot.offsetHeight}px`);
+      node.addEventListener("keydown", noteFoot, { capture: true });
       const isReadyHere = (key: KeyAction): boolean =>
         sets !== undefined && !list.hidden && key.isReady?.() !== false;
       listenWithin(
@@ -233,12 +242,13 @@ export function valueRows(about: About) {
       list.hidden = !isOpen;
       editor.compare.hidden = !isOpen;
       if (isOpen) {
+        draw();
         beginCompare();
       } else {
         editor.find.clear();
         editor.endCompare();
       }
-      editor.show();
+      showRows();
     },
     show(settings: Settings): void {
       shown = settings;

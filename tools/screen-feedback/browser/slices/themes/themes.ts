@@ -259,7 +259,7 @@ export const themes: PanelSlice<"set" | "changeThemes"> = (desk) => {
     rows.list,
     rows.foot,
   );
-  rows.hearKeysIn(node);
+  rows.joinIn(node);
   listenWithin(node, [
     {
       keys: ["x"],
