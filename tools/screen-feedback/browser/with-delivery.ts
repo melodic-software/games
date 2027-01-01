@@ -1,6 +1,7 @@
 import type { Offered } from "../core/check-request.ts";
 import type { Sharing } from "../core/contracts.ts";
 import { type Delivery, openDeliveries, patienceMilliseconds } from "../core/deliver.ts";
+import { readDeliveredReply } from "../core/delivered-reply.ts";
 import { limits } from "../core/limits.ts";
 import { memoryStorage } from "../core/memory-storage.ts";
 import { openSettings } from "../core/open-settings.ts";
@@ -62,35 +63,40 @@ export function openWithDelivery(given: Destination, around: Around): void {
   const opened = storing.then((storage) =>
     openSession(storage, settings, { itemsInBatch: 1, keepsFiles: "until-taken" }),
   );
+  const ownDelivery = given.delivery((id) =>
+    storing.then(({ readFile }) => readFile(id, limits.fileBytes)),
+  );
+  ownDelivery.onReply?.((reply) => {
+    const known = readDeliveredReply({ ...reply });
+    void opened.then(({ agent }) => agent.takeReply(known)).catch(reportError);
+  });
   const { locks } = navigator as { readonly locks?: LockManager };
   const inOneTab = async <Result>(
     what: string,
     sharing: Sharing | undefined,
     act: () => Promise<Result>,
   ): Promise<Result> => (sharing && locks ? locks.request(`${storageName} ${what}`, act) : act());
-  const delivering = Promise.all([storing, opened]).then(
-    ([{ sharing, readFile }, { openTab, agent }]) => {
-      const deliveries = openDeliveries({
-        agent,
-        delivery: given.delivery((id) => readFile(id, limits.fileBytes)),
-        onTheWay: onTheWayIn(storageName, patienceMilliseconds),
-        alone: (act) => inOneTab("delivery", sharing, act),
-        changed: shownDelivery.tell,
-      });
-      openTab(untilThePageEnds).open((push) => {
-        if (push.type === "session-state" || push.type === "event") {
-          void deliveries.deliver();
-        }
-      }, untilThePageEnds);
-      addEventListener("pagehide", deliveries.sendBeforeLeaving);
-      document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "hidden") {
-          deliveries.sendBeforeLeaving();
-        }
-      });
-      return deliveries;
-    },
-  );
+  const delivering = Promise.all([storing, opened]).then(([{ sharing }, { openTab, agent }]) => {
+    const deliveries = openDeliveries({
+      agent,
+      delivery: ownDelivery,
+      onTheWay: onTheWayIn(storageName, patienceMilliseconds),
+      alone: (act) => inOneTab("delivery", sharing, act),
+      changed: shownDelivery.tell,
+    });
+    openTab(untilThePageEnds).open((push) => {
+      if (push.type === "session-state" || push.type === "event") {
+        void deliveries.deliver();
+      }
+    }, untilThePageEnds);
+    addEventListener("pagehide", deliveries.sendBeforeLeaving);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "hidden") {
+        deliveries.sendBeforeLeaving();
+      }
+    });
+    return deliveries;
+  });
   addEventListener("online", () => void delivering.then(({ deliver }) => deliver()));
 
   const slices = slicesWith(
@@ -111,7 +117,8 @@ export function openWithDelivery(given: Destination, around: Around): void {
     session: () => ({ ...sessionInPage(tab), takePicture }),
     adapter: hearAdapter(),
     slices,
-    hasReplies: false,
+    hasAgent: false,
+    hasReplies: ownDelivery.onReply !== undefined,
     hasRepository: false,
     marksFrames: true,
     details: ["browser"],

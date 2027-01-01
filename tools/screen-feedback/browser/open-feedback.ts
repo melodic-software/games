@@ -72,6 +72,7 @@ export interface Ways {
   session(around: Around): SessionOfPage;
   readonly adapter: AdapterHere;
   readonly slices: readonly Slice[];
+  readonly hasAgent: boolean;
   readonly hasReplies: boolean;
   readonly hasRepository: boolean;
   readonly marksFrames: boolean;

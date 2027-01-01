@@ -24,8 +24,8 @@ export function endedRequests({
   drafts,
   explain,
   focusPanel,
-  hasReplies,
-}: Pick<Desk<"drop">, "session" | "drafts" | "explain" | "focusPanel" | "hasReplies">) {
+  hasAgent,
+}: Pick<Desk<"drop">, "session" | "drafts" | "explain" | "focusPanel" | "hasAgent">) {
   let view: View | undefined;
   let ended: Ended | undefined;
   let lastOpen: string | undefined;
@@ -35,7 +35,7 @@ export function endedRequests({
   const send = cap(
     {
       words: word("request.sendAnswers"),
-      help: word(hasReplies ? "request.sendAnswersHelp" : "request.forMakers"),
+      help: word(hasAgent ? "request.sendAnswersHelp" : "request.forMakers"),
     },
     () => void act(sendAnswers),
     "small",
@@ -89,7 +89,7 @@ export function endedRequests({
 
   function wordsAbout({ now }: Ended): string {
     const { title } = now.request["sf:request"];
-    const withdrawn = hasReplies ? "request.withdrawn" : "request.withdrawnByMakers";
+    const withdrawn = hasAgent ? "request.withdrawn" : "request.withdrawnByMakers";
     return word(now.isWithdrawn ? withdrawn : "request.replaced", { title });
   }
   function endedIn({ state, draftResponses, comments }: View): Ended | undefined {

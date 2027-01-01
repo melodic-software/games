@@ -111,10 +111,15 @@ export const newBatch = (items: Some<Item>, created: string): Batch => ({
   first: { type: "AnnotationPage", id: newIdAlsoOnPlainHttp(), startIndex: 0, items },
 });
 
-export type NewAgentReply = { readonly comment: string } & (
+type AgentSays =
   | { readonly status: "in-progress" | "done"; readonly text?: string }
-  | { readonly status: "question" | "declined"; readonly text: string }
-);
+  | { readonly status: "question" | "declined"; readonly text: string };
+export type NewAgentReply = { readonly comment: string } & AgentSays;
+/**
+ * A reply that a delivery brings. "id" is a UUID of its own, so that a reply that comes again is
+ * known. "to" is the "id" with which the comment was sent.
+ */
+export type DeliveredReply = { readonly id: string; readonly to: string } & AgentSays;
 
 export function newAgentReply(given: NewAgentReply, created: string): AgentReply {
   const saying = (value: string) => ({ type: "TextualBody", purpose: "replying", value }) as const;

@@ -1,5 +1,6 @@
 import { attachFrom } from "./deliveries/attach.ts";
 import { intake } from "./deliveries/intake.ts";
+import { repliesFrom } from "./deliveries/replies.ts";
 import type { readFiles } from "./files-of-author.ts";
 import { cameraAt } from "./picture/load-picture.ts";
 import type { Opening } from "./second-tap.ts";
@@ -22,15 +23,20 @@ declare const PICTURE: string;
 declare const FILES: string;
 type Reader = { readonly readFiles: typeof readFiles };
 
-export function openHosted({ intake: given, files, ...tag }: Tag, { url, ...wish }: Wish): void {
+export function openHosted(
+  { intake: given, replies, files, ...tag }: Tag,
+  { url, ...wish }: Wish,
+): void {
   const storageName = storageNameOf(given);
   openWithDelivery(
     {
       ...tag,
       destination:
         given.kind === "issue" ? `${given.repository} #${given.issueNumber}` : given.repository,
-      delivery: (readFile) =>
-        intake(given, { attach: attachFrom(readFile), parted: partedIn(storageName) }),
+      delivery: (readFile) => ({
+        ...intake(given, { attach: attachFrom(readFile), parted: partedIn(storageName) }),
+        ...(replies !== undefined && repliesFrom(replies)),
+      }),
     },
     {
       ...wish,

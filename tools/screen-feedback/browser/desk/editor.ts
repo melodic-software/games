@@ -11,6 +11,7 @@ import { keyToFile } from "../file-view/key-to-file.ts";
 import { cap, quietKey } from "../keys.ts";
 import { nameOfMark, namesOfCovered } from "../name-of-mark.ts";
 import { saidIn } from "../said-in.ts";
+import { type ShownStatus, statusShown } from "../shown-status.ts";
 import type { CalloutsOnPage, Desk, Draft, View } from "../slice.ts";
 import { bin, eraser, iconOfComment } from "../state-icons.ts";
 import { word } from "../strings.ts";
@@ -39,6 +40,7 @@ export function openEditor(
   { windowsIn, nodeOfCallout, kindsNow }: Around,
 ) {
   const { drafts } = desk;
+  const statusNow = ({ status: now }: KnownComment) => statusShown(now, desk);
   const field = wordsField(desk, word("editor.comment"));
   const kind = kindField({ drafts, kindsNow });
   const suggestedEdits = suggestedEditFields(drafts, field.enter);
@@ -198,7 +200,9 @@ export function openEditor(
     showNumber(known);
     const question = asksBack({ state }, item) ? word("editor.question") : "";
     say(title, comment ? nameOfMark(comment) : question);
-    status.replaceChildren(...(item.motivation === "replying" ? statusOf(known) : []));
+    status.replaceChildren(
+      ...(item.motivation === "replying" && known ? statusOf(statusNow(known)) : []),
+    );
     say(answers, comment ? namesOfCovered(comment, state) : "");
     answers.hidden = answers.textContent === "";
     const about = question || word("editor.new");
@@ -217,7 +221,7 @@ export function openEditor(
     number.hidden = !known;
     if (known) {
       say(number, String(known.number));
-      number.className = `number ${known.status}`;
+      number.className = `number ${statusNow(known)}`;
     }
   }
   function showMessages(known: KnownComment | undefined, item: Draft["item"]): void {
@@ -358,8 +362,10 @@ const drawMessage =
         ? make("p", { class: "told" }, missingIn(message.item["sf:missingFiles"]))
         : undefined,
     );
-const statusOf = (known: KnownComment | undefined): (Element | string)[] =>
-  known ? [iconOfComment(known.status), word(`status.${known.status}`)] : [];
+const statusOf = (status: ShownStatus): (Element | string)[] => [
+  iconOfComment(status),
+  word(`status.${status}`),
+];
 const wordsOf = ({ by, item }: Message): string =>
   by === "user" ? saidIn(item) : textOf(item) || word(`status.${item["sf:status"]}`);
 const missingIn = (names: readonly string[]): string =>

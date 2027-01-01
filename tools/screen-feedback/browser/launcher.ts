@@ -143,7 +143,9 @@ function launch(tag: Tag, url: string, wasPassword: WasPassword): void {
   }
   async function openIfAnyWaits(): Promise<void> {
     const hasFiles = Object.keys(tag.files).length > 0;
-    if (hasFiles || (await doesAnyWait(storageNameOf(tag.intake)).catch(() => false))) {
+    const hasReplies = tag.replies !== undefined;
+    const waiting = doesAnyWait(storageNameOf(tag.intake), hasReplies);
+    if (hasFiles || (await waiting.catch(() => false))) {
       await open({ isAsked: false });
     }
   }

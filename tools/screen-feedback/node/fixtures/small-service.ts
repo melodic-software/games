@@ -22,6 +22,7 @@ export interface Entry {
   readonly pagePath?: string;
   readonly viewport?: string;
   readonly attachments?: readonly Attachment[];
+  readonly pageState?: unknown;
 }
 export interface Answer {
   readonly status: number;
@@ -72,7 +73,7 @@ function mistakesIn(entry: Entry): readonly string[] {
 export function smallService() {
   const entries: Entry[] = [];
   const waitingFaults: Fault[] = [];
-  const takes = { pictures: true };
+  const takes = { pictures: true, state: true };
   const nameOf = ({ id, repository, targetNumber }: Entry): string =>
     [repository, targetNumber, id].join();
   function store(entry: Entry): Answer {
@@ -82,6 +83,9 @@ export function smallService() {
     }
     if (entry.attachments && !takes.pictures) {
       return json(400, { ok: false, errors: ["Attachments are not enabled on this ingress"] });
+    }
+    if (entry.pageState !== undefined && !takes.state) {
+      return json(400, { ok: false, errors: ["pageState is not known here"] });
     }
     if (!entries.some((one) => nameOf(one) === nameOf(entry))) {
       entries.push(entry);
