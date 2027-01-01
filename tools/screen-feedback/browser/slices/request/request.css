@@ -109,7 +109,7 @@
 }
 .request label:has(:focus-visible) {
   outline: 3px solid var(--focus);
-  outline-offset: calc(var(--lift) + 1px);
+  outline-offset: 1px;
 }
 .options {
   display: grid;
