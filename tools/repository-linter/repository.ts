@@ -12,6 +12,7 @@ import {
 import { basename, isAbsolute, join, matchesGlob, posix, relative } from "node:path";
 
 import { type Outgoing, whatIsCheckedOut } from "./outgoing-commits.ts";
+import type { Report } from "./report.ts";
 import { askGit } from "./run.ts";
 import { Selection } from "./selection.ts";
 import { isVendored, moduleOf, readSettings, type Settings } from "./settings.ts";
@@ -59,7 +60,28 @@ export type HeldFiles = CodeFiles & Pick<Repository, "selection" | "settings">;
 
 export const readText = (root: string, path: string): string =>
   readFileSync(join(root, path), "utf8");
-export const readJson = (root: string, path: string) => JSON.parse(readText(root, path));
+
+export class BrokenJson extends Error {
+  readonly path: string;
+
+  constructor(path: string, cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause });
+    this.path = path;
+  }
+
+  refuseIn(report: Report): void {
+    report.refuse(this.path, `is not valid JSON: ${this.message}`, "Correct the file");
+  }
+}
+
+export function parseJson(path: string, text: string) {
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    throw new BrokenJson(path, error);
+  }
+}
+export const readJson = (root: string, path: string) => parseJson(path, readText(root, path));
 export const readModuleManifest = (root: string, name: string): ModuleManifest =>
   readJson(root, `${name}/module.json`);
 

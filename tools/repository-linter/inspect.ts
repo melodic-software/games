@@ -1,5 +1,11 @@
 import type { Report } from "./report.ts";
-import { listFiles, type Opening, openRepository, type Repository } from "./repository.ts";
+import {
+  BrokenJson,
+  listFiles,
+  type Opening,
+  openRepository,
+  type Repository,
+} from "./repository.ts";
 import { checkReferences } from "./rules/asset-references.ts";
 import { checkAssets } from "./rules/assets.ts";
 import { checkBrowserAutomation } from "./rules/browser-automation.ts";
@@ -48,10 +54,27 @@ export const rulesAfterLayout: readonly (readonly [RuleName, Check])[] = [
   ["ports", checkPorts],
 ];
 
+/** Any rule may read a file that this commit does not touch, so each broken one ends here. */
 export async function inspect(
   root: string,
   report: Report,
-  { outgoing, selection = Selection.everything, settings = readSettings(root) }: Opening = {},
+  opening: Opening = {},
+): Promise<Repository | undefined> {
+  try {
+    return await applyRules(root, report, opening);
+  } catch (error) {
+    if (!(error instanceof BrokenJson)) {
+      throw error;
+    }
+    error.refuseIn(report);
+    return undefined;
+  }
+}
+
+async function applyRules(
+  root: string,
+  report: Report,
+  { outgoing, selection = Selection.everything, settings = readSettings(root) }: Opening,
 ): Promise<Repository | undefined> {
   const files = listFiles(root, selection);
   checkFormats({ root, files, selection, settings }, report);

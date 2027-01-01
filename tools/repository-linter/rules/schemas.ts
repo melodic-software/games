@@ -5,6 +5,7 @@ import { Ajv2020, type ErrorObject } from "ajv/dist/2020.js";
 
 import type { Report } from "../report.ts";
 import {
+  BrokenJson,
   folderOfTheLinter,
   type HeldFiles,
   house,
@@ -38,8 +39,10 @@ function parses(root: string, report: Report, path: string): boolean {
     readJson(root, path);
     return true;
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    report.refuse(path, `is not valid JSON: ${reason}`, "Correct the file");
+    if (!(error instanceof BrokenJson)) {
+      throw error;
+    }
+    error.refuseIn(report);
     return false;
   }
 }
@@ -89,21 +92,17 @@ function checkFormatName(root: string, schema: string, report: Report): void {
   }
 }
 
-const isReadForOthers = (path: string): boolean =>
-  /^(?:module|package)\.json$/.test(basename(path)) || isSchema(path);
-
 export function checkFormats(held: HeldFiles, report: Report): void {
   const { files, root, selection, settings } = held;
-  const isWanted = (path: string): boolean => selection.includes(path) || isReadForOthers(path);
   const readable = files
     .filter((path) => path.endsWith(".json"))
     .filter((path) => path === "package.json" || isBelowParentFolder(settings, path))
-    .filter((path) => !isWanted(path) || parses(root, report, path));
+    .filter((path) => !selection.includes(path) || parses(root, report, path));
   const ajv = new Ajv2020({ allErrors: true, verbose: true, strict: false });
   const place = { ajv, root };
   const schema = readJson(house, schemaOfModules);
   const modules = settings.modules.map((pattern) => `${pattern}/module.json`);
-  const manifests = readable.filter((path) => selection.includes(path) && matches(path, modules));
+  const manifests = readable.filter((path) => matches(path, modules));
   for (const path of manifests) {
     refuseMisfits(place, { path, schema, name: schemaOfModules }, report);
   }

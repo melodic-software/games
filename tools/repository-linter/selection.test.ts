@@ -259,14 +259,39 @@ test("a record whose picture is not staged is refused", () => {
   assert.equal(status, 1);
 });
 
-for (const path of ["package.json", `${kites}/package.json`, `${waving}/module.json`]) {
-  test(`an untouched ${path} that is broken on disk is named`, () => {
-    const { root, stage, look } = plantCommit();
-    put(root, path, "{");
-    put(root, `${kites}/browser/second.ts`, "export const second = 2;\n");
-    stage(`${kites}/browser/second.ts`);
-    const { status, output } = look();
-    assert.match(output, new RegExp(`^${RegExp.escape(path)}\\n {2}is not valid JSON`, "m"));
-    assert.equal(status, 1);
-  });
+test("an untouched module.json that lacks a field is named", () => {
+  const { root, stage, look } = plantCommit();
+  put(root, `${waving}/module.json`, {});
+  put(root, `${kites}/browser/second.ts`, "export const second = 2;\n");
+  stage(`${kites}/browser/second.ts`);
+  const { status, output } = look();
+  assert.match(output, /waving\/module\.json.*\n? *.*"pieces"/);
+  assert.doesNotMatch(output, /TypeError/);
+  assert.equal(status, 1);
+});
+
+const readBy = {
+  [`${kites}/browser/second.ts`]: [
+    "package.json",
+    "package-lock.json",
+    `${kites}/package.json`,
+    `${waving}/module.json`,
+  ],
+  [`${kites}/browser/page.css`]: ["libraries/design-system/browser/theme/colors.json"],
+  "libraries/counting/ports.json": [`${kites}/ports.json`],
+  [`${waving}/schemas/wave.example.json`]: [`${waving}/schemas/wave.schema.json`],
+};
+for (const [staged, others] of Object.entries(readBy)) {
+  for (const path of others) {
+    test(`an untouched ${path} that is broken is named in a commit of ${staged}`, () => {
+      const { root, stage, look } = plantCommit();
+      put(root, path, "{");
+      commit(root);
+      put(root, staged, staged.endsWith(".json") ? { page: 4730 } : "\n");
+      stage(staged);
+      const { status, output } = look();
+      assert.match(output, new RegExp(`^${RegExp.escape(path)}\\n {2}is not valid JSON`, "m"));
+      assert.equal(status, 1);
+    });
+  }
 }
