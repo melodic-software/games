@@ -16,7 +16,7 @@ export function openLists(windows: readonly PanelWindow[], { home, keepPlacement
     const own = head && ownWindow({ name, node, handle: head.handle, home, keepPlacement });
     head?.keys.append(...(own?.keys ?? []));
     const zone = home.zoneOf(name);
-    const keysOfZone = head?.keys ?? make("header", {}, zone.fold, zone.heading);
+    const keysOfZone = head?.keys ?? make("header", {}, ...zone.keys, zone.heading);
     if (!head) {
       zone.node.append(keysOfZone, node);
     }

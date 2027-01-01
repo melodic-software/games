@@ -97,7 +97,10 @@ export function openPanel(
   const [first, ...others] = windows
     .filter(({ atFirst }) => atFirst === "open")
     .map(({ name, title, share = 16 }) => ({ name, title, share }));
-  const zones = openZones([...(first ? [first] : []), conversation, ...others], keepPlacement);
+  const zones = openZones([...(first ? [first] : []), conversation, ...others], {
+    keepPlacement,
+    keepOrder: (names) => keepPlacement(name, { zones: [...names] }),
+  });
   let way: Way | undefined;
   const home: Home = {
     root,
@@ -164,7 +167,7 @@ export function openPanel(
       }
       countReplies(view);
       lists.show(view);
-      zones.show(view.settings.windows);
+      zones.show(view.settings.windows, view.settings.windows[name]?.zones);
       arrange();
       row.show();
     },

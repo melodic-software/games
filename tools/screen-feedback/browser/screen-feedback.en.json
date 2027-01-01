@@ -52,6 +52,8 @@
   "zones.fold": "Fold {$title}",
   "zones.unfold": "Unfold {$title}",
   "zones.edge": "Size of the zones",
+  "zones.earlier": "Move {$title} up",
+  "zones.earlierAcross": "Move {$title} to the left",
   "dock.panel": "In the panel",
   "dock.own": "{$title} in a window of its own",
   "dock.loose": "Loose",

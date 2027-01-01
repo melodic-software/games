@@ -64,6 +64,12 @@ test("setting a part of a window keeps the rest of it, and all other windows", (
 test("what is written in a command is read as the value that the rule wants", () => {
   assert.deepEqual(readWritten("windows.panel.isFolded", "true").value, { isFolded: true });
   assert.deepEqual(readWritten("windows.panel.x", "20.5").value, { x: 20.5 });
+  const { name, value } = readWritten("windows.panel.zones", "files, comments");
+  assert.deepEqual([value, mistakeIn(name, value)], [{ zones: ["files", "comments"] }, undefined]);
+  for (const wrong of ["files,files", "", "files,1"]) {
+    const written = readWritten("windows.panel.zones", wrong);
+    assert.match(mistakeIn(name, written.value) ?? "", /different names, with commas/);
+  }
   assert.deepEqual(readWritten("windows.panel.place", "7"), {
     name: "windows.panel",
     value: { place: "7" },

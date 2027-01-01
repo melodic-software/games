@@ -192,6 +192,10 @@ type HeightAtTheBottom = number;
  */
 type HeightOfTheSheet = number;
 /**
+ * Of the panel at a whole side, the first one first. What is not named comes last.
+ */
+type OrderOfTheZones = string[];
+/**
  * Of the room that the zones of the panel have together at a whole side.
  */
 type ShareOfTheSide = number;
@@ -248,6 +252,7 @@ export interface WindowPlacement {
   sideWidth?: WidthAtASide;
   bottomHeight?: HeightAtTheBottom;
   sheetHeight?: HeightOfTheSheet;
+  zones?: OrderOfTheZones;
   share?: ShareOfTheSide;
   isFolded?: Folded;
 }
