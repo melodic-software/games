@@ -48,6 +48,10 @@
     background: Highlight;
     color: HighlightText;
   }
+  .theme-sample {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+  }
 }
 .theme-card {
   position: relative;
