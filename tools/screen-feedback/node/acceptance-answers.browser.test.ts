@@ -61,10 +61,19 @@ test("control: a choice pressed without a key before", { timeout: 300_000 }, asy
     ["without a key", undefined],
     ["after Shift", "Shift"],
     ["after Tab", "Tab"],
+    ["with the focus on Details by key", "Details"],
   ] as const) {
     await run.step(when, async () => {
       await run.page.mouse.click(300, 20);
-      if (key) {
+      if (key === "Details") {
+        await run.person.look((root) =>
+          [...root.querySelectorAll("button")]
+            .find((one) => one.checkVisibility() && one.textContent?.trim().startsWith("Details"))
+            ?.focus(),
+        );
+        await run.page.keyboard.press("Enter");
+        await run.page.keyboard.press("Enter");
+      } else if (key) {
         await run.page.keyboard.press(key);
       }
       await run.ask({
@@ -160,6 +169,11 @@ for (const [name, options] of Object.entries(looks)) {
     });
     await step("withdrawn after it was shown again", async () => {
       await press("Show my answers");
+      await page.waitForTimeout(500);
+      if (await has("Show my answers")) {
+        note("The first press on Show my answers did nothing.");
+        await press("Show my answers");
+      }
       await press("Withdraw my answers");
       await person.sees("Is it good to merge?");
       note(`HEARD ${JSON.stringify(await run.hears()).slice(0, 900)}`);

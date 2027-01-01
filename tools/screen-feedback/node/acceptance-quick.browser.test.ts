@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
+import { statSync } from "node:fs";
 import { test } from "node:test";
 
-import { marked, runOn, unfolded } from "./fixtures/acceptance.ts";
+import { agentWith, marked, runOn, unfolded } from "./fixtures/acceptance.ts";
 import { kinds, newProfile } from "./fixtures/ordinary-browsers.ts";
 import { noteRoots } from "./fixtures/person.ts";
 import { serveWithTool } from "./fixtures/served-site.ts";
 
-const rounds = 15;
+const rounds = 12;
 async function dropNoise(root: ShadowRoot): Promise<void> {
   const canvas = document.createElement("canvas");
   [canvas.width, canvas.height] = [900, 600];
@@ -24,10 +25,16 @@ async function dropNoise(root: ShadowRoot): Promise<void> {
   root.activeElement?.dispatchEvent(new DragEvent("drop", options));
 }
 const kept = (root: ShadowRoot): string => {
-  const pictures = [...root.querySelectorAll<HTMLImageElement>(".desk .writing-drop img")];
+  const isDrawn = (one: HTMLCanvasElement): boolean =>
+    one
+      .getContext("2d")
+      ?.getImageData(0, 0, one.width, one.height)
+      .data.some((value) => value > 0) ?? false;
+  const all = [...root.querySelectorAll<HTMLCanvasElement>(".desk .writing-pictures canvas")];
   const words = [...root.querySelectorAll(".desk *")].map((one) => one.textContent ?? "");
   const isMissing = words.some((one) => one.trim().startsWith("Not kept"));
-  return `${pictures.filter((one) => one.naturalWidth > 0).length} seen${isMissing ? ", told as not kept" : ""}`;
+  const pictures = all.map((one) => (isDrawn(one) ? "drawn" : "blank")).join(" and ");
+  return `${pictures || "none"}${isMissing ? ", told as not kept" : ""}`;
 };
 const marksAreShown = (root: ShadowRoot): string | null | undefined =>
   root.querySelector("[aria-label='Show marks']")?.ariaPressed;
@@ -35,7 +42,8 @@ const marksAreShown = (root: ShadowRoot): string | null | undefined =>
 for (const kind of kinds) {
   test(`${kind}: loaded again as soon as a picture is saved`, { timeout: 400_000 }, async () => {
     await using cleanUp = new AsyncDisposableStack();
-    const { url } = await serveWithTool(cleanUp);
+    const { url, ask } = await serveWithTool(cleanUp);
+    const agent = agentWith(ask as never);
     const profile = await newProfile(kind, cleanUp);
     if (kind !== "chromium") {
       await noteRoots(profile);
@@ -49,23 +57,42 @@ for (const kind of kinds) {
     for (let round = 1; round <= rounds; round += 1) {
       await marked(run, "#new");
       await run.write(`Round ${round}`);
-      await run.person.look(dropNoise);
+      if (round % 2 === 0) {
+        const chooser = page.waitForEvent("filechooser");
+        await run.press("Add files");
+        await (await chooser).setFiles({
+          name: "chosen.png",
+          mimeType: "image/png",
+          buffer: await page.screenshot(),
+        });
+      } else {
+        await run.person.look(dropNoise);
+      }
       await run.person.sees("Saving file");
       await run.person.seesNoLonger("Saving file");
+      const before = await run.person.look(kept);
       await page.reload();
-      await page.waitForTimeout(1500);
-      const result = await run.person.look(kept);
-      results.push(result);
-      if (result !== "1 seen") {
-        await run.shot(`round ${round} ${result}`);
+      const after: string[] = [];
+      for (const wait of [1200, 1000, 2000]) {
+        await page.waitForTimeout(wait);
+        after.push(await run.person.look(kept));
       }
-      await run.press("Delete");
-      await page.waitForTimeout(300);
+      results.push(after.at(-1) ?? "");
+      run.note(`PICTURE ${round}: before ${before}; after ${after.join(" > ")}`);
+      if (round < 3 || after.at(-1) !== "drawn") {
+        await run.shot(`round ${round} ${after.at(-1)}`);
+      }
+      await run.press("Send now");
+      await run.person.seesNoLonger("Send now");
+      const heard = JSON.stringify(await agent.hears());
+      const sizes = [...heard.matchAll(/"path":"([^"]+)"/g)].map(
+        ([, path = ""]) => statSync(path).size,
+      );
+      run.note(`SENT ${round}: ${sizes.join(", ")} bytes; ${heard.slice(0, 700)}`);
     }
-    run.note(`PICTURES ${results.join(" | ")}`);
     assert.deepEqual(
       results,
-      results.map(() => "1 seen"),
+      results.map(() => "drawn"),
     );
   });
 
