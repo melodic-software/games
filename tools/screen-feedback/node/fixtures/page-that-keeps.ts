@@ -31,6 +31,8 @@ here.screenFeedback = {
   },
   onReady(next) {
     feedback = next;
+    picture.title = "Ready";
+    Object.assign(globalThis, { closeComment: next.close });
   },
 };
 const boxAt = ({ x, y }: KeptSpot["place"]) => ({ x, y, width: 0, height: 0 });
@@ -55,5 +57,5 @@ openInPage({
     keep: (comments) => localStorage.setItem(shelf, JSON.stringify(comments.map(spotOf))),
     opened: (comment) => here.opened.push(markedPlaceOf(comment)?.place),
   },
-  settings: { commentKinds: { keep: "Keep this", change: "Change this" } },
+  commentKinds: { keep: "Keep this", change: "Change this" },
 });

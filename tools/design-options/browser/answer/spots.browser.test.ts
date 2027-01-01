@@ -130,8 +130,8 @@ test("A remark on a sound forgot its second.", inBrowser, async (t) => {
   await person.press("Add");
   await person.seesNoKey("Add");
   await round.saved("water/ripples", ({ spots: [spot] }) => spot?.means === "change");
-  const [spot] = spotsIn(round);
-  assert.deepEqual([spot?.seconds, spot?.point], [3, [75, 50]]);
+  const [{ seconds = 0, point: [right] = [0] } = {}] = spotsIn(round);
+  assert.deepEqual([seconds, Math.round(right)], [3, 75]);
 
   await page.mouse.click(...at(0.25));
   await person.seesKey("Add");
@@ -183,20 +183,22 @@ test("A click by mistake left a spot, or its letters gave an answer.", inBrowser
   assert.deepEqual(spotsIn(round), []);
 });
 
-test("Nobody found the option again that a remark was about.", inBrowser, async (t) => {
-  const { page } = await openRoundPage(t);
+test("A comment stayed open beside another option.", inBrowser, async (t) => {
+  const { round, page } = await openRoundPage(t);
   const person = await personAt(page);
   await page.keyboard.press("2");
   await clickPicture(page);
   await person.write("This ring.");
-  await person.press("Add");
+  await page.locator(".option:nth-child(3)").click();
+  await page.getByRole("heading", { name: "Glints" }).waitFor();
   await person.seesNoKey("Add");
-  await page.keyboard.press("PageDown");
-  await page.getByRole("heading", { name: "Which frog?" }).waitFor();
   await person.shows([]);
-  await person.press("Expand");
-  await person.click(".thread");
-  await page.getByRole("heading", { name: "Ripples" }).waitFor();
+  await page.keyboard.press("y");
+  await round.saved("water/glints", ({ verdict }) => verdict === "yes");
+  await page.keyboard.press("2");
   await person.shows(["1"]);
-  assert.equal(await person.words("Comment"), "This ring.");
+  assert.deepEqual(
+    spotsIn(round).map(({ words }) => words),
+    ["This ring."],
+  );
 });

@@ -28,25 +28,10 @@ interface Given {
   readonly plan: Plan;
   readonly session: ReturnType<typeof openSession>;
   readonly seenAt: (spot: PlaceOfSpot) => SeenAt | undefined;
-  readonly goTo: (spot: PlaceOfSpot) => void;
+  readonly goTo: (file: string, seconds: number) => void;
 }
 
 const nowhere: SeenAt = { x: 0, y: 0 };
-const notOffered = [
-  "point",
-  "rectangle",
-  "ellipse",
-  "arrow",
-  "pen",
-  "wholePage",
-  "screenshot",
-  "files",
-  "details",
-];
-const settings = () => ({
-  commentKinds: Object.fromEntries(meanings.map((one) => [one, word(`spot.${one}`)])),
-  controls: Object.fromEntries(notOffered.map((name) => [name, "hidden"])),
-});
 
 const placeOf = ({ question, option, file, point, seconds }: PlaceOfSpot) => ({
   question,
@@ -156,6 +141,7 @@ export function openSpots({ plan, session, seenAt, goTo }: Given) {
         waiting = pin;
       }
     },
+    leave: (): void => feedback?.close(),
     async open(): Promise<void> {
       Reflect.set(globalThis, "screenFeedback", adapter);
       const tool: Tool = await import(new URL(spotsAddress, location.href).href);
@@ -166,11 +152,12 @@ export function openSpots({ plan, session, seenAt, goTo }: Given) {
           opened(comment) {
             const { place } = tool.markedPlaceOf(comment) ?? {};
             if (place) {
-              goTo(place as PlaceOfSpot);
+              const { file, seconds = 0 } = place as PlaceOfSpot;
+              goTo(file, seconds);
             }
           },
         },
-        settings: settings(),
+        commentKinds: Object.fromEntries(meanings.map((one) => [one, word(`spot.${one}`)])),
       });
     },
   };

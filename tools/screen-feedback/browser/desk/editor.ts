@@ -206,7 +206,7 @@ export function openEditor(
   function showComment({ comments, state }: View, item: Draft["item"]): void {
     const known = comments.get(threadIdOf(item));
     const comment = item.motivation === "commenting" ? item : known?.comment;
-    marksKeys.hidden = item.motivation !== "commenting";
+    marksKeys.hidden = !(desk.hasReceiver && item.motivation === "commenting");
     showNumber(known);
     const question = asksBack({ state }, item) ? word("editor.question") : "";
     say(title, comment ? nameOfMark(comment) : question);

@@ -46,8 +46,9 @@ const around = () => ({
  * also brings replies to what was sent, and the person sees them at their comment.
  *
  * With "comments" in place of "delivery", the page keeps the comments itself, such as with its own
- * answer, and nothing is sent. "markedPlaceOf", "kindOf" and "textOf" read a comment, and "commentAtPlace"
- * makes one again for "read".
+ * answer, and nothing is sent. Then the person sees only the marks and the comment that is open, and
+ * the page begins each comment with "startComment" of browser/adapter.ts. "markedPlaceOf", "kindOf"
+ * and "textOf" read a comment, and "commentAtPlace" makes one again for "read".
  */
 export function openInPage(given: SentByPage | KeptByPage): void {
   if ("comments" in given) {

@@ -4,7 +4,7 @@ import type { Desk, Draft, View } from "../slice.ts";
 import { hidden, seen } from "../state-icons.ts";
 import { word } from "../strings.ts";
 
-export function hideMark({ session }: Desk<"hide">) {
+export function hideMark({ session, hasReceiver }: Desk<"hide">) {
   let others: readonly string[] = [];
   let about = "";
   const hide = quietKey(
@@ -22,7 +22,8 @@ export function hideMark({ session }: Desk<"hide">) {
       const isHidden = others.length < hiddenComments.length;
       const marked = item.motivation === "commenting" ? item : comments.get(about)?.comment;
       const targets = marked?.target ?? [];
-      const canHide = settings.now.marks && targets.some(({ id }) => places[id] === "shown");
+      const canHide =
+        hasReceiver && settings.now.marks && targets.some(({ id }) => places[id] === "shown");
       hide.hidden = !canHide || isHidden;
       show.hidden = !canHide || !isHidden;
     },

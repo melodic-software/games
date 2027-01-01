@@ -81,7 +81,7 @@ export interface Ways {
   readonly marksFrames: boolean;
   readonly details: readonly RecordedName[];
   readonly version?: string;
-  readonly files: FileLimits | PictureLimits;
+  readonly files?: FileLimits | PictureLimits;
   readonly pictureGaps?: string;
   readonly takesOnePicture?: boolean;
   readonly takesFocus?: boolean;
@@ -520,7 +520,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     if (desk) {
       adapter.connect({
         open: desk.expand,
-        close: desk.collapseForNow,
+        close: () => (ways.hasReceiver ? desk.collapseForNow() : void desk.drafts.close()),
         keepClear(box) {
           clear = box;
           desk.startPanelAt(corner, clear);

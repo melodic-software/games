@@ -19,7 +19,6 @@ import { openResult } from "./summary/result.ts";
 
 interface Moves {
   readonly go: (place: Place) => void;
-  readonly goToSpot: (spot: PlaceOfSpot) => void;
   readonly goToQuestion: (question: string) => void;
   readonly goOn: () => void;
   readonly goBack: () => void;
@@ -63,7 +62,7 @@ export function openViews(given: Given) {
     showMoment,
     next: goOn,
   });
-  const spots = openSpots({ plan, session, seenAt, goTo: moves.goToSpot });
+  const spots = openSpots({ plan, session, seenAt, goTo: wall.goTo });
   const overview = openOverview({ plan, go, goToQuestion, begin: goOn });
   const beside = openBeside({ go, showMoment, next: goOn });
   const result = openResult({
@@ -160,6 +159,7 @@ export function openViews(given: Given) {
     wall.show(question, option, at.moment);
   }
   function show(next: View): void {
+    spots.leave();
     view = next;
     page.dataset["view"] = view;
     if (view === "answering") {
