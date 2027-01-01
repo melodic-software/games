@@ -19,7 +19,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           persist-credentials: false
-          ref: 473d570f28de2c0e6c948b7207b312f48032fc5a
+          ref: 6510a512dd9d15bfffc7d22c631397d2d30f310f
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -36,7 +36,7 @@ jobs:
           NEEDS_ALL_BROWSERS: "true"
         run: |
           if [ "$REPAIR" = without ]; then
-            sed -i '/scrollIntoView/d' browser/desk/details-list.ts
+            sed -i 's/waitingFor.get(id)?.add(arrived);/if (waitingFor.get(id)?.size === 0) waitingFor.get(id)?.add(arrived);/' browser/desk/files.ts
             git diff --stat
           fi
-          node --test --test-name-pattern="take the room there is" node/ordinary-browsers.browser.test.ts
+          node --test node/picture-after-reload.browser.test.ts
