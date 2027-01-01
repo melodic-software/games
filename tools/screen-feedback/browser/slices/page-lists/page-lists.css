@@ -1,0 +1,32 @@
+.page-lists,
+.collapsible:has(> .settings > .page-lists) {
+  overflow-anchor: none;
+}
+.settings > .page-lists {
+  padding-bottom: calc(var(--ring) + var(--room-below, 0px));
+}
+.page-lists ul {
+  display: grid;
+  gap: var(--space-near);
+  margin: var(--ring) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.page-lists li {
+  display: grid;
+  padding-left: var(--space);
+}
+.page-lists li > .keys {
+  order: 1;
+}
+.page-lists li > .answer {
+  display: block;
+  order: 2;
+  margin: 0;
+}
+.page-lists li > .answer:not(:empty, .above) {
+  padding-bottom: var(--space-near);
+}
+.page-lists li > .above {
+  order: 0;
+}

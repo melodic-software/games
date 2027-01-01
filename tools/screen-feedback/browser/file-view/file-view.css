@@ -1,0 +1,74 @@
+.file-view {
+  position: fixed;
+  inset: 4vh clamp(0px, 100vw - 34 * var(--u), 4vw);
+  width: auto;
+  max-width: none;
+  height: auto;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  padding: var(--space);
+  border-radius: calc(0.5 * var(--u));
+}
+.file-view[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-near);
+}
+.file-view::backdrop {
+  background: var(--shade-deep);
+}
+.file-view > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-near);
+}
+.file-view h2 {
+  overflow-wrap: anywhere;
+}
+.file-about {
+  flex: 1;
+  color: var(--on-paint-soft);
+  font-size: var(--small);
+}
+.file-view a {
+  text-decoration: none;
+}
+.forward .icon {
+  rotate: 180deg;
+}
+.file-body {
+  flex: 1;
+  display: grid;
+  min-height: 0;
+}
+.file-view pre {
+  margin: 0;
+  padding: var(--space);
+  overflow: auto;
+  border-radius: var(--round);
+  background: var(--paint-deep);
+  font-family: var(--figures);
+  user-select: text;
+}
+.video {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-near);
+  min-height: 0;
+}
+.video video {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+}
+.video-keys {
+  display: flex;
+  align-items: center;
+  gap: var(--space-near);
+}
+.video-keys input {
+  flex: 1;
+  accent-color: var(--go);
+}

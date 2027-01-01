@@ -1,0 +1,131 @@
+.panes,
+.pane {
+  display: contents;
+}
+.collapsible:is([data-way], :has(.pane > .editor:not([hidden]))) {
+  display: flex;
+  flex-direction: column;
+}
+.collapsible:not([data-way]):has(.pane > .editor:not([hidden]))
+  :is(.lists, .comments, .files-window),
+.collapsible:not([data-way])
+  :is(
+    .pane-edge,
+    .pane-collapse,
+    .pane-title,
+    .pane > header,
+    .files-window:not(.own-window) > header
+  ) {
+  display: none;
+}
+.collapsible[data-way] {
+  overflow: visible;
+}
+[data-way] > * {
+  flex: none;
+}
+[data-way] > .panes {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+[data-way="down"] > .panes {
+  flex-direction: column;
+}
+[data-way] .pane {
+  flex: var(--size) 1 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-near);
+  min-width: 0;
+  min-height: 0;
+}
+[data-way] .pane h2 {
+  font-size: var(--body);
+}
+[data-way] .pane:is([data-collapsed], [data-empty]) {
+  flex: none;
+}
+[data-way="down"] .pane[data-empty] {
+  padding-top: var(--space-near);
+}
+.pane:not([data-empty]) > .pane-title,
+[data-way] .pane[data-collapsed] > :not(header, .editor, .files-window),
+[data-way] .pane[data-collapsed] > :is(.editor, .files-window) > :not(header),
+[data-way="across"] .pane[data-collapsed] header > :not(.pane-collapse),
+[data-way="across"] .pane[data-empty] {
+  display: none;
+}
+[data-way] .pane > :is(.comments, .editor, .files-window) {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-near);
+  min-height: 0;
+}
+[data-way] :is(.comments, .editor, .all-files) {
+  margin: calc(-1 * var(--ring));
+  padding: var(--ring);
+  overflow: hidden auto;
+}
+[data-way] .all-files {
+  flex: 0 1 auto;
+}
+[data-way] .editor-body {
+  gap: var(--space-near);
+}
+.pane-earlier {
+  display: none;
+}
+[data-way] .pane-earlier:not([hidden]) {
+  display: inline-flex;
+}
+[data-way="across"] .pane-earlier .icon {
+  rotate: -90deg;
+}
+[data-way="across"] .pane-collapse[aria-expanded] .icon {
+  rotate: 90deg;
+}
+[data-way="across"] .pane-collapse[aria-expanded="false"] .icon {
+  rotate: -90deg;
+}
+.pane-edge {
+  flex: none;
+  display: grid;
+  place-content: center;
+  border-radius: 4px;
+  touch-action: none;
+}
+.pane-edge::before {
+  content: "";
+  border-radius: 2px;
+  background: var(--on-paint-soft);
+  opacity: 0.5;
+}
+@media (forced-colors: active) {
+  .pane-edge::before {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+}
+.pane-edge[aria-orientation="horizontal"] {
+  height: 10px;
+  cursor: ns-resize;
+}
+.pane-edge[aria-orientation="horizontal"]::before {
+  width: 36px;
+  height: 3px;
+}
+.pane-edge[aria-orientation="vertical"] {
+  width: 12px;
+  cursor: ew-resize;
+}
+.pane-edge[aria-orientation="vertical"]::before {
+  width: 3px;
+  height: 36px;
+}
+@media (hover: hover) {
+  .pane-edge:hover {
+    background: color-mix(in srgb, var(--focus) 35%, transparent);
+  }
+}
