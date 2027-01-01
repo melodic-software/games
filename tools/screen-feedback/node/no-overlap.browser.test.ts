@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { suite, test } from "node:test";
 
 import { whyNoChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 
@@ -68,10 +68,10 @@ const textsOnOtherControls = (person: Person): Promise<string[]> =>
     return found;
   });
 
-const windows = [
-  ...[360, 390, 500, 768, 1280].map((width) => ({ width, height: 740 })),
-  { width: 700, height: 390 },
-];
+const windows = {
+  narrow: [360, 390, 500].map((width) => ({ width, height: 740 })),
+  wide: [...[768, 1280].map((width) => ({ width, height: 740 })), { width: 700, height: 390 }],
+};
 const schemes = ["light", "dark"] as const;
 type AgentState = AgentNow["is"] | "disconnected";
 type Step = (person: Person) => Promise<void>;
@@ -116,7 +116,10 @@ const looksOfEditor: readonly Look[] = (["Fold", "Unfold"] as const).map((step) 
 
 const inBrowser = { skip: whyNoChromium(), timeout: 90_000 };
 
-async function assertNothingOverlaps(looksIn: (state: string) => readonly Look[]): Promise<void> {
+async function assertNothingOverlaps(
+  sizes: (typeof windows)[keyof typeof windows],
+  looksIn: (state: string) => readonly Look[],
+): Promise<void> {
   await using cleanUp = new AsyncDisposableStack();
   const { open, ask, kill } = await openWholeLoop(cleanUp);
   const page = await open("/page");
@@ -167,13 +170,13 @@ async function assertNothingOverlaps(looksIn: (state: string) => readonly Look[]
   for (const [state, [words, begin]] of Object.entries(states)) {
     await begin();
     await person.sees(words);
-    for (const size of windows) {
+    for (const size of sizes) {
       const found: string[] = [];
       await page.setViewportSize(size);
-      for (const colorScheme of schemes) {
-        await page.emulateMedia({ colorScheme });
-        for (const [look, open, close] of looksIn(state)) {
-          await open(person);
+      for (const [look, open, close] of looksIn(state)) {
+        await open(person);
+        for (const colorScheme of schemes) {
+          await page.emulateMedia({ colorScheme });
           const now = await lastValue(() => textsOnOtherControls(person), []);
           if (await isStateCut(person)) {
             now.push(`"${words}" is cut`);
@@ -181,19 +184,25 @@ async function assertNothingOverlaps(looksIn: (state: string) => readonly Look[]
           found.push(
             ...now.map((one) => `${state}, ${size.width}, ${colorScheme}, ${look}: ${one}`),
           );
-          await close?.(person);
         }
+        await close?.(person);
       }
       assert.deepEqual(found, []);
     }
   }
 }
 
-test("no text of the tool lies on another control, whatever the agent does", inBrowser, () =>
-  assertNothingOverlaps((state) =>
-    state === "offline" ? [...looksOfPanel, themes] : looksOfPanel,
-  ),
-);
-test("the open editor leaves all controls beside the callouts in view", inBrowser, () =>
-  assertNothingOverlaps(() => looksOfEditor),
-);
+suite("nothing of the tool lies on another control", { concurrency: 4 }, () => {
+  for (const [name, sizes] of Object.entries(windows)) {
+    test(`no text does in ${name} windows, whatever the agent does`, inBrowser, () =>
+      assertNothingOverlaps(sizes, (state) =>
+        state === "offline" ? [...looksOfPanel, themes] : looksOfPanel,
+      ),
+    );
+    test(
+      `the open editor leaves the controls beside the callouts in view in ${name} windows`,
+      inBrowser,
+      () => assertNothingOverlaps(sizes, () => looksOfEditor),
+    );
+  }
+});

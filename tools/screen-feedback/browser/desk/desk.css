@@ -642,4 +642,9 @@
   .number {
     border: 1px solid CanvasText;
   }
+  .has-news::before {
+    forced-color-adjust: none;
+    background: Highlight;
+    box-shadow: 0 0 0 2px Canvas;
+  }
 }

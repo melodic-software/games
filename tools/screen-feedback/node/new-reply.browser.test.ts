@@ -166,3 +166,23 @@ test("a long conversation opens at its newest message and follows it", inBrowser
   await person.seesKey("Comment");
   assert.equal(await isAtEnd("Third"), true, "also while the first message is changed");
 });
+
+test("with the colors of the system, the dot of a new reply is still seen", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const loop = await openLoop(cleanUp);
+  const page = await loop.open("/page");
+  const person = await personAt(page);
+  await sendOne(loop, page, person);
+  await answer(loop, "question", "How wide?");
+  await dotsAre(person, { list: true, page: true, fold: false });
+  await page.emulateMedia({ forcedColors: "active" });
+  const areSeen = await person.look((root) => {
+    const colorOf = (one: Element, part?: string): string =>
+      getComputedStyle(one, part).backgroundColor;
+    const ground = colorOf(root.querySelector(".desk") ?? root.host);
+    return [".thread .has-news", ".pin.has-news"].map(
+      (selector) => colorOf(root.querySelector(selector) ?? root.host, "::before") !== ground,
+    );
+  });
+  assert.deepEqual(areSeen, [true, true]);
+});
