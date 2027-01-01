@@ -7,7 +7,7 @@ import { word } from "../../strings.ts";
 export const comments =
   (slices: readonly PanelSlice[]): PanelSlice =>
   (desk) => {
-    const { nodes, others, show } = partsInside(slices, desk);
+    const { atHead, nodes, others, show } = partsInside(slices, desk);
     return [
       {
         node: make("div", { class: "comments" }, ...nodes),
@@ -18,6 +18,7 @@ export const comments =
         help: word("comments.help"),
         atFirst: "open",
         share: 32,
+        atHead,
         show,
       },
       ...others,

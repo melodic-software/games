@@ -1,8 +1,10 @@
 import { attachmentsOf } from "./files.ts";
 import type { AgentReply, Comment, Reply } from "./generated/feedback-log.ts";
 import { newestOf } from "./log.ts";
+import { hasNewReply } from "./new-reply.ts";
 import type { KnownComment } from "./query.ts";
 import { rewordingsOf } from "./rewording.ts";
+import type { Seen } from "./stored.ts";
 import { textOf } from "./text.ts";
 
 const groupNames = ["now", "next", "waiting", "question", "not-sent", "finished"] as const;
@@ -20,11 +22,16 @@ const groupOf: Readonly<Record<KnownComment["status"], GroupName>> = {
 };
 
 const filters = {
+  question: ({ status }) => status === "question",
+  unread: hasNewReply,
   open: ({ status }) => groupOf[status] !== "finished",
   done: ({ status }) => groupOf[status] === "finished",
   all: () => true,
-} satisfies Readonly<Record<string, (one: KnownComment) => boolean>>;
+} satisfies Readonly<Record<string, (one: KnownComment, seen: Seen) => boolean>>;
 export type FilterName = keyof typeof filters;
+export const filterAtStart: FilterName = "open";
+export const passes = (filter: FilterName, one: KnownComment, seen: Seen): boolean =>
+  filters[filter](one, seen);
 
 const withoutCase = (text: string): string => text.toLowerCase().toUpperCase();
 
@@ -92,15 +99,21 @@ export type SortingName = keyof typeof sortedBy;
 
 export interface Wanted {
   readonly filter: FilterName;
+  readonly seen: Seen;
+  readonly opened?: string | undefined;
   readonly search: string;
   readonly sorting: SortingName;
 }
 export const groupsOf = (
   all: readonly KnownComment[],
   nameOf: NameOf,
-  { filter, search, sorting }: Wanted,
+  { filter, seen, opened, search, sorting }: Wanted,
 ): CommentGroup[] =>
-  sortedBy[sorting](all.filter(filters[filter]).filter(finderOf(search, nameOf)));
+  sortedBy[sorting](
+    all
+      .filter((one) => one.comment.id === opened || passes(filter, one, seen))
+      .filter(finderOf(search, nameOf)),
+  );
 
 export interface Neighbors {
   readonly next: KnownComment | undefined;

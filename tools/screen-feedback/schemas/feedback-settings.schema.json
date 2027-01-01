@@ -97,22 +97,9 @@
     },
     "marks": {
       "title": "Marks",
-      "description": "Open: of what is not finished. A new comment shows hidden ones again.",
-      "default": "open",
-      "oneOf": [
-        {
-          "const": "open",
-          "title": "Open"
-        },
-        {
-          "const": "all",
-          "title": "All"
-        },
-        {
-          "const": "none",
-          "title": "None"
-        }
-      ]
+      "description": "The marks of the comments that the list shows. A new comment shows hidden ones again.",
+      "default": true,
+      "oneOf": [{ "const": true, "title": "Shown" }, { "const": false, "title": "Hidden" }]
     },
     "reload": {
       "title": "New version",

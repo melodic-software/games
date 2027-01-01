@@ -21,6 +21,8 @@ export async function act(person: AllButHost, asked: AskedOfPerson): Promise<voi
       return person.tellHappened({ name: "actions", event: asked.action });
     case "hide":
       return person.hide(asked.comments);
+    case "filter":
+      return person.filter(asked.filter);
     case "seen":
       return person.tellSeen(asked.comment, asked.time);
     case "frame-moved":

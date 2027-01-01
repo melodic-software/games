@@ -1,3 +1,4 @@
+import type { FilterName } from "./comment-list.ts";
 import type { FrameMark, FrameStyle, MovedMark, PersonSession, Places, Push } from "./contracts.ts";
 import type { Edit } from "./edit.ts";
 import type { FrameHere, FramesAround } from "./frames.ts";
@@ -22,6 +23,7 @@ export type Asked =
   | { readonly type: "acted"; readonly action: Action }
   | { readonly type: "typed"; readonly words: readonly string[] }
   | { readonly type: "hide"; readonly comments: readonly string[] }
+  | { readonly type: "filter"; readonly filter: FilterName }
   | { readonly type: "seen"; readonly comment: string; readonly time: string }
   | { readonly type: "mark"; readonly made: MadeHere }
   | { readonly type: "moved"; readonly moved: MovedHere }
