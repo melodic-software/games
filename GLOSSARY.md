@@ -16,10 +16,6 @@ The comments and replies that a person sends to the agent in one step.
 
 What the agent says about one target on a page. A **finding** is any judgment of the target, and is shown with its evidence and the number of its sources. A **note** only explains or asks; its links are for further reading. A mark covers a callout when more than half of the callout lies in the mark, or more than half of the mark on the callout. A comment that answers a callout is about the target of the callout, and names the callout.
 
-### Capability
-
-A library or a tool: one folder describing what it is for and when to use it. Distinct from the organization term [capability](https://github.com/melodic-software/standards/blob/main/standards/process/automation-glossary.md#capability), a kind of work automation can do for a repository.
-
 ### Comment
 
 What a person says about one or more targets, or about a whole page. A [reply](#reply) continues the conversation about it.
@@ -39,6 +35,14 @@ An AI coding tool or MCP host client that launches registered MCP servers and me
 ### Look
 
 How something appears or sounds, as chosen among design options. In image comparison, the point and zoom that every picture is seen at.
+
+### Module
+
+A library or a tool: one folder with its module manifest. Distinct from an [ECMAScript module](https://tc39.es/ecma262/#sec-modules), which is one file of code.
+
+### Module manifest
+
+The file `module.json` in the folder of a module. It says what the module is for, when to use it, and how it is tested.
 
 ### Not responding
 
@@ -72,6 +76,10 @@ In screen feedback, a comment that the agent has done or declined, or that the p
 
 A set of options or briefs evaluated together: design questions answered beside a running game, or generated images ranked and picked from one brief.
 
+### Rule
+
+One thing that the repository linter holds a repository to, such as its layout or the size of its files. `repository-linter.json` sets its options or turns it off, unless it is a rule that always runs.
+
 ### Sent
 
 In screen feedback, the agent has not yet read what was sent.
@@ -79,6 +87,10 @@ In screen feedback, the agent has not yet read what was sent.
 ### Snapshot
 
 The state of a page when the person marked a target: address, window, browser, and what went before: the last actions, page errors and failed requests.
+
+### Source set
+
+A folder of a module that says where its code runs, such as `browser` or `node`. All source sets of a module are one package. The [Gradle](https://docs.gradle.org/current/userguide/building_java_projects.html#sec:java_source_sets) term.
 
 ### Spot
 

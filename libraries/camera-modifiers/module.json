@@ -1,0 +1,13 @@
+{
+  "$schema": "../../tools/repository-linter/schemas/module.schema.json",
+  "summary": "Shake, impulse and head bob as offsets to add to a finished camera",
+  "useWhen": [
+    "A camera must react to a blow, a rumble or footsteps, whatever moves the camera itself",
+    "A person must be able to turn such camera motion down or off"
+  ],
+  "pieces": {
+    "typescript": {
+      "test": ["node", "--test"]
+    }
+  }
+}

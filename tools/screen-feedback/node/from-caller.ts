@@ -3,9 +3,9 @@ import { resolve } from "node:path";
 import { text } from "node:stream/consumers";
 import { pathToFileURL } from "node:url";
 
+import { WrongRequest } from "../core/mistake.ts";
 import { callerFolder } from "./caller-folder.ts";
 import { isIdOfRequest } from "./request-id.ts";
-import { WrongRequest } from "./responses.ts";
 
 export function urlOf(given: string): string {
   const file = resolve(callerFolder, given);

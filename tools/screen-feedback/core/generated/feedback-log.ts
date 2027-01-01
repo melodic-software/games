@@ -241,7 +241,7 @@ export interface Comment {
    * @minItems 1
    */
   target: [Target, ...Target[]];
-  body: (CommentText | Choice | ValueChanges | SuggestedEdit | Attachment | Goal | Origin)[];
+  body: (CommentText | Choice | ValueChanges | SuggestedEdit | Attachment | Origin)[];
 }
 /**
  * One mark, or the whole document when it has no selector. That of a callout has none when nothing fitted what the agent named, or several things did.
@@ -506,20 +506,6 @@ interface Attachment {
    */
   format: string;
   label?: string;
-}
-/**
- * Where the target named by sf:target should move.
- */
-export interface Goal {
-  type: "SpecificResource";
-  purpose: "editing";
-  /**
-   * URL of the document, https://melodicsoftware.com/ns/screen-feedback#tool, or the id of a callout, which is then quoted.
-   */
-  source: string;
-  scope?: Scope;
-  selector?: Selectors;
-  "sf:target": Iri;
 }
 /**
  * Where the arrow begins that points at the target named by sf:target.

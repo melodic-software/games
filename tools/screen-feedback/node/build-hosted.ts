@@ -4,11 +4,11 @@ import { parseArgs } from "node:util";
 
 import { slicesWithAgent } from "../browser/slices.ts";
 import { toolNamesIn } from "../browser/tools-in.ts";
+import { WrongRequest } from "../core/mistake.ts";
+import { readCallouts } from "../core/read-callouts.ts";
+import { readRequest } from "../core/read-request.ts";
 import { callerFolder } from "./caller-folder.ts";
 import { hostedFiles } from "./hosted-files.ts";
-import { WrongRequest } from "./responses.ts";
-import { readCallouts } from "./slices/callouts/read-callouts.ts";
-import { readRequest } from "./slices/request/read-request.ts";
 
 const help = `Say where the script goes: build-hosted.ts public/screen-feedback.js
   --request <file>   also check a request that the page asks by data-request

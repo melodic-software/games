@@ -201,7 +201,6 @@
               { "$ref": "#/$defs/valueChanges" },
               { "$ref": "#/$defs/suggestedEdit" },
               { "$ref": "#/$defs/attachment" },
-              { "$ref": "#/$defs/goal" },
               { "$ref": "#/$defs/origin" }
             ]
           }
@@ -597,23 +596,6 @@
         "id": { "$ref": "#/$defs/iri" },
         "format": { "type": "string", "description": "Media type, such as image/png." },
         "label": { "type": "string" }
-      }
-    },
-    "goal": {
-      "type": "object",
-      "description": "Where the target named by sf:target should move.",
-      "additionalProperties": false,
-      "required": ["type", "purpose", "source", "sf:target"],
-      "properties": {
-        "type": { "const": "SpecificResource" },
-        "purpose": { "const": "editing" },
-        "source": {
-          "type": "string",
-          "description": "URL of the document, https://melodicsoftware.com/ns/screen-feedback#tool, or the id of a callout, which is then quoted."
-        },
-        "scope": { "$ref": "#/$defs/scope" },
-        "selector": { "$ref": "#/$defs/selectors" },
-        "sf:target": { "$ref": "#/$defs/iri" }
       }
     },
     "origin": {

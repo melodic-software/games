@@ -369,13 +369,6 @@
                   "sf:target": "urn:uuid:00000000-0000-4000-8000-000000000032"
                 },
                 {
-                  "type": "SpecificResource",
-                  "source": "https://example.org/parcels",
-                  "selector": [{ "type": "CssSelector", "value": "#yard" }],
-                  "purpose": "editing",
-                  "sf:target": "urn:uuid:00000000-0000-4000-8000-000000000033"
-                },
-                {
                   "type": "Image",
                   "id": "urn:uuid:00000000-0000-4000-8000-000000000070",
                   "format": "image/png",

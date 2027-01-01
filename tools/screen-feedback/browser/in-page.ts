@@ -4,20 +4,22 @@ import type { FromAuthor } from "./from-author.ts";
 import { watchPasswords } from "./surface/shown-passwords.ts";
 import { type Destination, openWithDelivery } from "./with-delivery.ts";
 
+export { isResponse } from "../core/annotation.ts";
 export type { Arrival, Delivery } from "../core/deliver.ts";
 export { picturesOf } from "../core/files.ts";
-export type { Comment, Reply } from "../core/generated/feedback-log.ts";
-export type { WaitingBatch } from "../core/query.ts";
+export type { Comment, Reply, Response } from "../core/generated/feedback-log.ts";
 export { textOf } from "../core/text.ts";
-export type { Adapter, DrawnObjects } from "./adapter.ts";
 export type { FromAuthor } from "./from-author.ts";
 export type { Destination, ReadFile } from "./with-delivery.ts";
 
 /**
  * Opens the tool in a page that sends the comments itself. Call it once for each page. "delivery"
- * gets one comment or reply at a time, again after a failure, always with the same id. What is not
- * sent waits in the browser under "storageName", also after a reload. "request" asks the person
- * something, and "callouts" explain the page. Both stay until a later call gives others or none.
+ * gets one comment, reply or answer at a time, again after a failure, always with the same "id", so
+ * whoever receives it keeps one of each. What is not sent waits in the browser under "storageName",
+ * also after a reload. "request" asks the person something, and "callouts" explain the page. Both
+ * stay until a later call gives others or none. "isResponse" says that an item answers the request:
+ * it has "sf:response" instead of a text, and "request" beside it is the id of your request. What
+ * the person takes back comes once more with "sf:status": "withdrawn".
  */
 export const openInPage = ({
   storageName,

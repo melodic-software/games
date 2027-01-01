@@ -55,7 +55,7 @@
       "includes": [
         "tools/screen-feedback/browser/**",
         "!tools/screen-feedback/browser/slices/**",
-        "!tools/screen-feedback/browser/{keys,slices,driven,served,with-delivery,open-feedback,files-of-author}.ts"
+        "!tools/screen-feedback/browser/{keys,slices,driven,served,with-delivery,open-feedback}.ts"
       ],
       "linter": {
         "rules": {
@@ -83,8 +83,8 @@
     },
     {
       "includes": [
-        "tools/repository-checks/checks/**",
-        "tools/repository-checks/{imports,schema-types}.ts",
+        "tools/repository-linter/rules/**",
+        "tools/repository-linter/{imports,schema-types}.ts",
         "!**/*.test.ts"
       ],
       "linter": {

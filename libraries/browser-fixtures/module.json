@@ -1,5 +1,5 @@
 {
-  "$schema": "../../tools/repository-checks/schemas/module.schema.json",
+  "$schema": "../../tools/repository-linter/schemas/module.schema.json",
   "summary": "Serve test pages and open them in a headless browser",
   "useWhen": ["A test needs a real browser to render a page"],
   "pieces": {

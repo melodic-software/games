@@ -13,7 +13,9 @@ import { onTheWayIn, partedIn } from "../browser/storage/on-the-way.ts";
 import { withKind } from "../core/comment-kind.ts";
 import type { PersonSession, Storage } from "../core/contracts.ts";
 import {
+  type Arrival,
   type Deliveries,
+  type Delivery,
   type OnTheWay,
   openDeliveries,
   patienceMilliseconds,
@@ -89,7 +91,7 @@ afterEach(() => {
   globalThis.fetch = fetch;
 });
 
-async function openWindow(storage: Storage, name = "delivery") {
+async function openWindow(storage: Storage, name = "delivery", ownDelivery?: Delivery) {
   let isGone = false;
   const all = onTheWayIn(name, patienceMilliseconds);
   const onTheWay: OnTheWay = {
@@ -119,19 +121,29 @@ async function openWindow(storage: Storage, name = "delivery") {
   let now: Deliveries | undefined;
   const { deliver, tryAgain, sendBeforeLeaving } = openDeliveries({
     agent,
-    delivery: intake(
-      { endpoint, repository: "example/app", kind: "issue", issueNumber: 12 },
-      {
-        attach: async (item) => {
-          const attached = await attach(item);
+    delivery:
+      (ownDelivery && {
+        ...ownDelivery,
+        async send(...given) {
           if (isGone) {
             throw new Error("The page is gone.");
           }
-          return attached;
+          return ownDelivery.send(...given);
         },
-        parted: partedIn(name),
-      },
-    ),
+      }) ??
+      intake(
+        { endpoint, repository: "example/app", kind: "issue", issueNumber: 12 },
+        {
+          attach: async (item) => {
+            const attached = await attach(item);
+            if (isGone) {
+              throw new Error("The page is gone.");
+            }
+            return attached;
+          },
+          parted: partedIn(name),
+        },
+      ),
     onTheWay,
     alone: async (act) => navigator.locks.request(name, act),
     changed: (next) => {
@@ -288,8 +300,7 @@ test("the service can name the time in seconds or as a date, also when it is onl
   ] as const) {
     globalThis.fetch = async () =>
       new Response("{}", { status, headers: said ? { "retry-after": said } : {} });
-    const batch = { id: id(9), created: soon, items: [comment(1, "Wider")] } as const;
-    assert.deepEqual(await send({ ...batch, items: [...batch.items] }, false), arrival);
+    assert.deepEqual(await send({ id: id(9), item: comment(1, "Wider") }, false), arrival);
   }
 });
 
@@ -308,8 +319,7 @@ test("each refusal of the service is told as what it is", async () => {
     [500, "unknown"],
   ] as const) {
     globalThis.fetch = async () => new Response("{}", { status });
-    const batch = { id: id(9), created: "", items: [comment(1, "Wider")] } as const;
-    const arrival = await send({ ...batch, items: [...batch.items] }, false);
+    const arrival = await send({ id: id(9), item: comment(1, "Wider") }, false);
     assert.deepEqual(arrival, { status: told }, String(status));
   }
 });
@@ -557,7 +567,7 @@ test("the service gets what the page and the browser say about themselves", asyn
   );
 });
 
-test("the service gets a response as the data that it is, and a question with its step", async () => {
+test("the service gets a response as the data that it is, and a question with its step, both with the id that the request has in its file", async () => {
   const { person, request: showRequest, shown, deliver } = await openWindow(memoryStorage());
   const { id: request } = await showRequest(page, cards);
   const answers = [{ question: "layout", answer: "cards" }];
@@ -566,13 +576,92 @@ test("the service gets a response as the data that it is, and a question with it
   await person.keep(reply(2, 0, { target: [request], "sf:step": "layout" }));
   await sendAll(person, shown);
   await deliver();
+  await person.withdraw(id(1));
+  await deliver();
   assert.deepEqual(
     service.entries.map(({ message }) => message),
     [
-      `${JSON.stringify({ isFinished: false, answers })}\n\nResponse 000000000001 to request ${request.slice(-12)}`,
-      `Which one?\n\nQuestion 000000000002 about step "layout" of request ${request.slice(-12)}`,
+      `${JSON.stringify({ request: cards.id, isFinished: false, answers })}\n\nResponse 000000000001 to request ${cards.id}`,
+      `Which one?\n\nQuestion 000000000002 about step "layout" of request ${cards.id}`,
+      `${JSON.stringify({ request: cards.id, withdrawn: true })}\n\nResponse 000000000001 to request ${cards.id}\nThe person has withdrawn this.`,
     ],
   );
+});
+
+test("of what is sent together each comes by itself, and a page that closes halfway loses none and sends again only what had no answer", async () => {
+  const storage = memoryStorage();
+  const came: Parameters<Delivery["send"]>[0][] = [];
+  const secondAnswer = Promise.withResolvers<Arrival>();
+  const takes = (send: () => Promise<Arrival>): Delivery => ({
+    outlivesPage: () => false,
+    send(one) {
+      came.push(one);
+      return send();
+    },
+  });
+  const first = await openWindow(
+    storage,
+    "halfway",
+    takes(() =>
+      came.length === 1 ? Promise.resolve({ status: "accepted" }) : secondAnswer.promise,
+    ),
+  );
+  const { id: request } = await first.request(page, cards);
+  const answers = [{ question: "layout", answer: "cards" }];
+  await first.person.keep(comment(1, "Wider"));
+  await first.person.keep(comment(2, "Greener"));
+  await first.person.keep(response(3, 0, answers, { target: [request] }));
+  await first.person.keep(reply(4, 0, { target: [request], "sf:step": "layout" }));
+  await sendAll(first.person, first.shown);
+  void first.deliver();
+  assert.equal(await valueAtLast(async () => came.length, 2), 2);
+  first.end();
+  secondAnswer.reject(new Error("The page is gone."));
+
+  const next = await openWindow(
+    storage,
+    "halfway",
+    takes(async () => ({ status: "accepted" })),
+  );
+  mock.timers.tick(patienceMilliseconds);
+  await next.deliver();
+  await next.deliver();
+  assert.deepEqual(
+    came.map(({ item, request: asked }) => [item.id, asked]),
+    [
+      [id(1), undefined],
+      [id(2), undefined],
+      [id(2), undefined],
+      [id(3), cards.id],
+      [id(4), cards.id],
+    ],
+  );
+  assert.equal(came[1]?.id, came[2]?.id, "so that the receiver knows it again");
+  assert.equal(new Set(came.map((one) => one.id)).size, 4);
+  assert.deepEqual(next.now(), { isSending: false, refused: [], incomplete: [] });
+});
+
+test("a session that puts several things into one batch gets none of them sent, instead of only the first", async () => {
+  const { person, agent } = await openWithOneTab(memoryStorage());
+  await person.keep(comment(1, "Wider"));
+  await person.keep(comment(2, "Greener"));
+  await person.send([id(1), id(2)]);
+  let count = 0;
+  const { deliver } = openDeliveries({
+    agent,
+    delivery: {
+      async send() {
+        count += 1;
+        return { status: "accepted" };
+      },
+      outlivesPage: () => true,
+    },
+    onTheWay: onTheWayIn("several", patienceMilliseconds),
+    alone: (act) => act(),
+    changed: () => undefined,
+  });
+  await deliver();
+  assert.deepEqual([count, agent.waiting()[0]?.items.length], [0, 2]);
 });
 
 test("the service gets the new words that a person suggests, also when they say nothing else", async () => {
@@ -743,7 +832,7 @@ test("of what other pages have on the way, the one that is free first goes out f
       waiting: () =>
         [...freeAt.keys()]
           .filter((batch) => !taken.includes(batch))
-          .map((batch) => ({ id: batch, created: "", items: [comment(1, "Wider")] })),
+          .map((batch) => ({ id: batch, items: [comment(1, "Wider")], requests: new Map() })),
       acknowledge: async () => undefined,
     },
     delivery: {
