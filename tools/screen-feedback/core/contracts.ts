@@ -1,6 +1,7 @@
 import type { NewAgentReply, Some } from "./annotation.ts";
 import type { NewCallout } from "./callout.ts";
 import type { ThemeChange } from "./change-themes.ts";
+import type { FilterName } from "./comment-list.ts";
 import type { Gesture, Mark } from "./compose.ts";
 import type { Edit } from "./edit.ts";
 import type { FrameHere } from "./frames.ts";
@@ -47,6 +48,7 @@ export interface SessionState extends Stored {
   readonly tool?: string;
   readonly recent: Recent;
   readonly hiddenComments: readonly string[];
+  readonly filter: FilterName;
   readonly isOutdated: boolean;
   readonly settings: Settings;
 }
@@ -93,6 +95,7 @@ export type Push =
   | { readonly type: "tool"; readonly tool?: string }
   | { readonly type: "happened"; readonly happened: Happened }
   | { readonly type: "hidden"; readonly hiddenComments: readonly string[] }
+  | { readonly type: "filter"; readonly filter: FilterName }
   | { readonly type: "mark"; readonly made: FrameMark }
   | { readonly type: "moved"; readonly moved: MovedMark }
   | { readonly type: "frame-moved" }
@@ -120,6 +123,7 @@ export interface ViewCalls {
   useTool(tool: string | undefined): void;
   goTo(target: string): void;
   hide(comments: readonly string[]): void;
+  filter(filter: FilterName): void;
   tellSeen(comment: string, time: string): Promise<void>;
   set(name: string, value: unknown): Promise<string | undefined>;
   changeThemes(change: ThemeChange): Promise<string | undefined>;

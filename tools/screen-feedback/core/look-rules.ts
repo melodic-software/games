@@ -1,4 +1,5 @@
 import schema from "../schemas/feedback-theme.schema.json" with { type: "json" };
+import type { OneOf, Range } from "./allowed.ts";
 import type { LookValues } from "./ready-made.ts";
 
 export type Look = Required<LookValues>;
@@ -9,16 +10,12 @@ interface About {
   readonly description: string;
   readonly "x-group"?: string;
 }
-interface Choice extends About {
+interface Choice extends About, OneOf {
   readonly default: string | boolean;
-  readonly oneOf: readonly { readonly const: string | boolean; readonly title: string }[];
 }
-interface Amount extends About {
+interface Amount extends About, Range {
   readonly default: number;
-  readonly minimum: number;
-  readonly maximum: number;
   readonly multipleOf: number;
-  readonly "x-unit": string;
 }
 interface ColorByHand extends About {
   readonly default: string;
@@ -29,9 +26,6 @@ interface NameOfTheme extends About {
   readonly $ref: string;
 }
 export type Rule = Choice | Amount | ColorByHand | NameOfTheme;
-
-export const optionCalled = (text: string, rule: Rule): string | boolean | undefined =>
-  "oneOf" in rule ? rule.oneOf.find((one) => String(one.const) === text)?.const : undefined;
 
 const { look, color } = schema.$defs;
 export const rulesOfLook: Readonly<Record<LookName, Rule>> = look.properties;

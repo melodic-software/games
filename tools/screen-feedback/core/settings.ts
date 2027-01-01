@@ -1,4 +1,5 @@
 import schema from "../schemas/feedback-settings.schema.json" with { type: "json" };
+import { isAllowed, saysAllowed } from "./allowed.ts";
 import type { FeedbackSettings } from "./generated/feedback-settings.ts";
 import {
   isColor,
@@ -6,18 +7,32 @@ import {
   type Look,
   lookNames,
   lookRules,
-  optionCalled,
   type Rule,
   rulesOfLook,
 } from "./look-rules.ts";
 import { type LookValues, type OnlyNamed, readyMade, type Theme } from "./ready-made.ts";
+import {
+  type Given,
+  mistakeInPlacement,
+  namedPlacements,
+  type Placements,
+  placementsIn,
+  readPlacement,
+  windowIn,
+  withPlacement,
+} from "./window-placements.ts";
 
-export type Values = Readonly<Required<Omit<OnlyNamed<FeedbackSettings>, "$schema">>>;
+export { isRecord } from "./window-placements.ts";
+
+import { readAs } from "./written-value.ts";
+
+export type { Given };
+
+export type Values = Readonly<Required<Omit<OnlyNamed<FeedbackSettings>, "$schema" | "windows">>>;
 export type SettingName = keyof Values;
 
 export const layers = ["repository", "user"] as const;
 export type Layer = (typeof layers)[number];
-export type Given = Readonly<Record<string, unknown>>;
 export type GivenBy = Readonly<Partial<Record<Layer, Given>>>;
 export interface OwnTheme extends Theme {
   readonly from: Layer;
@@ -35,29 +50,29 @@ export interface Settings {
   readonly from: Readonly<Record<SettingName, Layer | "default" | "theme">>;
   readonly without: Values;
   readonly themes: readonly ThemeOnShelf[];
+  readonly windows: Placements;
 }
 
 type Named = Pick<Theme, "name">;
 
-const { $schema: _forEditors, ...ofTool } = schema.properties;
+const { $schema: _forEditors, windows: _placements, ...ofTool } = schema.properties;
 const rules: Readonly<Record<SettingName, Rule>> = { ...ofTool, ...rulesOfLook };
 export const allRules = Object.entries(rules) as [SettingName, Rule][];
 
 const isKnown = (name: string): name is SettingName => Object.hasOwn(rules, name);
-export const isRecord = (found: unknown): found is Given =>
-  typeof found === "object" && found !== null && !Array.isArray(found);
 
 export function withChanges(given: Given, changes: Given): Given {
-  const all = Object.entries({ ...given, ...changes });
-  return Object.fromEntries(all.filter(([, value]) => value !== undefined));
+  let next = given;
+  for (const [name, value] of Object.entries(changes)) {
+    const window = windowIn(name);
+    next = window ? withPlacement(next, window, value) : { ...next, [name]: value };
+  }
+  return Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined));
 }
 
 export function allowedBy(rule: Rule, shelf: readonly Named[] = readyMade): string {
-  if ("oneOf" in rule) {
-    return rule.oneOf.map((one) => one.const).join(", ");
-  }
-  if ("minimum" in rule) {
-    return `${rule.minimum} to ${rule.maximum} in steps of ${rule.multipleOf}`;
+  if ("oneOf" in rule || "minimum" in rule) {
+    return saysAllowed(rule);
   }
   return "anyOf" in rule
     ? `${rule.default}, or a color in small letters such as #1a2b3c`
@@ -65,19 +80,12 @@ export function allowedBy(rule: Rule, shelf: readonly Named[] = readyMade): stri
 }
 
 function fits(rule: Rule, value: unknown, shelf: readonly Named[]): boolean {
-  if ("oneOf" in rule) {
-    return rule.oneOf.some((one) => one.const === value);
+  if ("oneOf" in rule || "minimum" in rule) {
+    return isAllowed(rule, value);
   }
-  if ("minimum" in rule) {
-    const { minimum, maximum, multipleOf } = rule;
-    return (
-      typeof value === "number" && value >= minimum && value <= maximum && value % multipleOf === 0
-    );
-  }
-  if ("anyOf" in rule) {
-    return value === rule.default || isColor(value);
-  }
-  return shelf.some(({ name }) => name === value);
+  return "anyOf" in rule
+    ? value === rule.default || isColor(value)
+    : shelf.some(({ name }) => name === value);
 }
 
 const mistakeUnder = (
@@ -88,25 +96,32 @@ const mistakeUnder = (
     ? undefined
     : `"${name}" cannot be ${JSON.stringify(value)}. It can be: ${allowedBy(rule, shelf)}.`;
 
-export const mistakeIn = (
+export function mistakeIn(
   name: string,
   value: unknown,
   shelf: readonly Named[] = readyMade,
-): string | undefined =>
-  isKnown(name)
+): string | undefined {
+  if (windowIn(name)) {
+    return mistakeInPlacement(name, value);
+  }
+  return isKnown(name)
     ? mistakeUnder(rules[name], { name, value, shelf })
     : `There is no setting "${name}". There are: ${Object.keys(rules).join(", ")}.`;
+}
 
 export const mistakeInLook = (name: string, value: unknown): string | undefined =>
   isLook(name)
     ? mistakeUnder(rulesOfLook[name], { name, value, shelf: [] })
     : `There is no value "${name}" in a theme. There are: ${lookNames.join(", ")}.`;
 
+function namedValues({ $schema: _forEditors, windows, ...others }: Given): [string, unknown][] {
+  return [...Object.entries(others), ...namedPlacements({ windows })];
+}
 export function mistakesIn({ given, themes }: Said): string[] {
   const shelf = shelfOf(themes);
   return layers.flatMap((layer) =>
-    Object.entries(given[layer] ?? {}).flatMap(([name, value]) => {
-      const mistake = name === "$schema" ? undefined : mistakeIn(name, value, shelf);
+    namedValues(given[layer] ?? {}).flatMap(([name, value]) => {
+      const mistake = mistakeIn(name, value, shelf);
       return mistake ? [`${layer}: ${mistake}`] : [];
     }),
   );
@@ -170,6 +185,7 @@ export function resolve({ given, themes }: Said): Settings {
     from: each(levels, ({ from }) => from) as Settings["from"],
     without: each(withoutUser, said) as Values,
     themes: shelf,
+    windows: placementsIn(layers.map((layer) => given[layer])),
   };
 }
 
@@ -180,12 +196,8 @@ export const differing = (now: Look): LookValues =>
     lookNames.filter((name) => now[name] !== valuesAtStart[name]).map((name) => [name, now[name]]),
   );
 
-export function readWritten(name: string, text: string): unknown {
-  const rule = isKnown(name) ? rules[name] : undefined;
-  const option = rule && optionCalled(text, rule);
-  if (option !== undefined) {
-    return option;
-  }
-  const isNumber = rule && "minimum" in rule && text.trim() !== "";
-  return isNumber && !Number.isNaN(Number(text)) ? Number(text) : text;
-}
+export const readWritten = (name: string, text: string): { name: string; value: unknown } =>
+  readPlacement(name, text) ?? {
+    name,
+    value: readAs(isKnown(name) ? rules[name] : undefined, text),
+  };

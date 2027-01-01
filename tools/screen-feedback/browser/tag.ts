@@ -1,4 +1,4 @@
-import { type Given, mistakeIn, readWritten } from "../core/settings.ts";
+import { type Given, mistakeIn, readWritten, withChanges } from "../core/settings.ts";
 import type { Intake } from "./deliveries/intake.ts";
 
 export interface Tag {
@@ -17,15 +17,13 @@ const isNumberOfIssue = /^[1-9]\d*$/;
  */
 export function readTag(written: Readonly<Record<string, string | undefined>>): Tag {
   const { repository, issueNumber, version, notice, endpoint = "/v1/intake", ...others } = written;
-  const settings = Object.fromEntries(
-    Object.entries(others).map(([name, text = ""]) => [name, readWritten(name, text)]),
-  );
+  const given = Object.entries(others).map(([name, text = ""]) => readWritten(name, text));
   const mistakes = [
     ...(repository ? [] : ['"repository" is missing. It is the owner and the name: example/app.']),
     ...(issueNumber === undefined || isNumberOfIssue.test(issueNumber)
       ? []
       : [`"issue-number" is the number of an issue or a pull request, not "${issueNumber}".`]),
-    ...Object.entries(settings).flatMap(([name, value]) => mistakeIn(name, value) ?? []),
+    ...given.flatMap(({ name, value }) => mistakeIn(name, value) ?? []),
   ];
   if (!repository || mistakes.length > 0) {
     throw new Error(`The script tag of screen-feedback: ${mistakes.join(" ")}`);
@@ -40,6 +38,9 @@ export function readTag(written: Readonly<Record<string, string | undefined>>): 
     },
     ...(version !== undefined && { version }),
     ...(notice !== undefined && { notice }),
-    settings,
+    settings: given.reduce<Given>(
+      (all, { name, value }) => withChanges(all, { [name]: value }),
+      {},
+    ),
   };
 }

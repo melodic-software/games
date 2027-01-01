@@ -1,7 +1,7 @@
 import type { IconName, OwnIcon } from "@melodic-software/design-system";
 import type { FileLimits, PictureLimits } from "@melodic-software/message-composer";
 
-import { hasMark, type Mark } from "../core/compose.ts";
+import type { Mark } from "../core/compose.ts";
 import type {
   MovedMark,
   Places,
@@ -10,6 +10,7 @@ import type {
   ViewCalls,
   Where,
 } from "../core/contracts.ts";
+import type { Attachment } from "../core/files.ts";
 import type { Callout, Comment, Reply } from "../core/generated/feedback-log.ts";
 import type { State } from "../core/log.ts";
 import type { KnownComment } from "../core/query.ts";
@@ -21,11 +22,16 @@ import type { PageSeen } from "../core/theme-colors.ts";
 import type { DocumentSession, UnstoredFile } from "../core/wire.ts";
 import type { Files } from "./desk/files.ts";
 
+export interface ToolGroup {
+  readonly title: string;
+  readonly others: string;
+}
 export interface Tool {
   readonly name: string;
   readonly icon: IconName | OwnIcon;
   readonly title: string;
   readonly help: string;
+  readonly group?: ToolGroup;
   readonly hasKeyElsewhere?: true;
   readonly takesClick: boolean;
   readonly makesBox: boolean;
@@ -46,8 +52,6 @@ export interface Draft {
   readonly target?: string;
   readonly where?: Where;
 }
-export const isAboutPage = ({ item }: Draft): boolean =>
-  item.motivation === "commenting" && !hasMark(item);
 export interface Drafts {
   now(): Draft | undefined;
   trouble(): string;
@@ -81,10 +85,13 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   readonly session: Pick<PanelCalls, Call>;
   readonly drafts: Drafts;
   readonly files: Files;
+  viewFiles(files: readonly Attachment[], first: number): void;
   addPicture(kind: PictureKind, withMarks: boolean): Promise<void>;
   settings(): Values;
   openThread(comment: string): void;
+  listed(comments: readonly KnownComment[]): void;
   focusPanel(): void;
+  letFocusGo(): void;
   openWindow(name?: string): void;
   readonly firstTool: Tool["name"];
   explain(error: unknown): string;
@@ -110,6 +117,9 @@ export interface PanelWindow extends Shown {
   readonly title: string;
   readonly help: string;
   readonly atFirst: "open" | "closed";
+  readonly share?: number;
+  readonly atHead?: readonly HTMLElement[];
+  readonly head?: { readonly handle: HTMLElement; readonly keys: HTMLElement };
   opened?(): void;
 }
 export type Contribution = PanelPart | PanelWindow;

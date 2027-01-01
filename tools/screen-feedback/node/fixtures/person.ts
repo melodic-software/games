@@ -17,6 +17,7 @@ export interface Person {
   goToKey(name: string): Promise<void>;
   pressByKeyboard(name: string): Promise<void>;
   focused(): Promise<string>;
+  seesKey(name: string): Promise<void>;
   seesNoKey(name: string): Promise<void>;
   mayMark(): Promise<void>;
   mark(x: number, y: number): Promise<void>;
@@ -110,6 +111,10 @@ function toolIn(root: ShadowRoot): Tool {
         const box = one.getBoundingClientRect();
         return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
       };
+      const { x: across, y: down } = middle();
+      if (!one.contains(root.elementFromPoint(across, down))) {
+        one.scrollIntoView({ block: "center" });
+      }
       for (let last = middle(); ; ) {
         await new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen)));
         const now = middle();
@@ -127,12 +132,16 @@ function untilSo(root: ShadowRoot, isSo: () => boolean): Promise<void> {
       resolve();
       return;
     }
-    const changes = new MutationObserver(() => {
+    const listening = new AbortController();
+    const look = (): void => {
       if (isSo()) {
         changes.disconnect();
+        listening.abort();
         resolve();
       }
-    });
+    };
+    const changes = new MutationObserver(look);
+    root.addEventListener("focusin", look, { signal: listening.signal });
     changes.observe(root, {
       subtree: true,
       childList: true,
@@ -237,7 +246,7 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
     seesNoLonger: (words) =>
       settles(`No ${words}`, (tool, unwanted) => !tool.words().includes(unwanted), words),
     async press(name) {
-      await settles(`A key ${name}`, (tool, wanted) => tool.hasKey(wanted), name);
+      await person.seesKey(name);
       const { x, y } = await ask((tool, wanted) => tool.middleOf(tool.key(wanted)), name);
       await page.mouse.click(x, y);
     },
@@ -252,7 +261,7 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
       await page.mouse.click(x, y);
     },
     async goToKey(name) {
-      await settles(`A key ${name}`, (tool, wanted) => tool.hasKey(wanted), name);
+      await person.seesKey(name);
       await ask((tool, wanted) => tool.key(wanted).focus(), name);
     },
     async pressByKeyboard(name) {
@@ -264,6 +273,7 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
         const { activeElement } = root;
         return activeElement ? (activeElement.ariaLabel ?? read(activeElement)) : "";
       }, undefined),
+    seesKey: (name) => settles(`A key ${name}`, (tool, wanted) => tool.hasKey(wanted), name),
     seesNoKey: (name) =>
       settles(`No key ${name}`, (tool, unwanted) => !tool.hasKey(unwanted), name),
     async mayMark() {
@@ -285,6 +295,11 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
       await page.mouse.move(x, y);
       await page.mouse.click(x, y);
       await person.sees("Add");
+      await settles(
+        "A field that hears the keys",
+        ({ root }) => root.activeElement?.matches("textarea") === true,
+        undefined,
+      );
     },
     hears: () =>
       person.look((root) =>
@@ -368,7 +383,7 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
         `${name} is up`,
         ({ root, read }, wanted) =>
           [...root.querySelectorAll('[aria-pressed="false"]')].some((one) =>
-            read(one).includes(wanted),
+            (one.ariaLabel ?? read(one)).includes(wanted),
           ),
         name,
       ),

@@ -16,6 +16,7 @@ export interface Mark extends Marked {
   readonly numbered?: { readonly number: number; readonly comment: string };
   readonly status: string;
   readonly isFollowed: boolean;
+  readonly hasNews: boolean;
   readonly isBeingWritten: boolean;
   readonly isHidden: boolean;
 }
@@ -120,7 +121,7 @@ export function markLayer({
         const { state, drawing } = now ?? {};
         const isBox = drawing?.kind === "rectangle" || drawing?.kind === "ellipse";
         const { id } = mark.target;
-        return now && mark.isBeingWritten && state === "shown" && isBox
+        return now && mark.isBeingWritten && !mark.isHidden && state === "shown" && isBox
           ? [{ id, drawing, path: pathShown(now, handles.nowOf(id)) }]
           : [];
       }),
@@ -226,7 +227,10 @@ export function markLayer({
           ...(numbered && {
             pin: make(
               "b",
-              { class: `pin number ${kind}`, onclick: () => opened(numbered.comment) },
+              {
+                class: `pin number ${kind}${mark.hasNews ? " has-news" : ""}`,
+                onclick: () => opened(numbered.comment),
+              },
               String(numbered.number),
             ),
           }),

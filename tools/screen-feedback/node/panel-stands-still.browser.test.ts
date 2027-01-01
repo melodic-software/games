@@ -60,7 +60,7 @@ for (const kind of kinds) {
       await page.goto(`${url}page`);
       const person = await personAt(page);
       await person.press("Point");
-      assert.match(await person.look((root) => root.textContent ?? ""), /Agent: Offline/);
+      assert.match(await person.look((root) => root.textContent ?? ""), /Offline/);
     });
 
     test("a screenshot is called missing only when it cannot come any more", here, async () => {
@@ -75,7 +75,7 @@ for (const kind of kinds) {
       await first.press("Point");
       await first.mark(500, 30);
       await first.write("Long words");
-      await first.sees("Not sent");
+      await first.seesKey("Send all");
       const other = await page.context().newPage();
       await other.goto(page.url());
       const second = await personAt(other);
@@ -88,7 +88,7 @@ for (const kind of kinds) {
 
     test("the keys stand still from the first moment until the panel is full", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
-      const names = ["Point", "Settings", "Fold"];
+      const names = ["Point", "Send all", "Settings", "Place", "Fold"];
       const page = await (await newProfile(kind, cleanUp)).newPage();
       const { url } = await serveWithTool(cleanUp);
       await page.goto(`${url}page`);
@@ -96,7 +96,7 @@ for (const kind of kinds) {
       await first.press("Point");
       await first.mark(500, 30);
       await first.write("Long words");
-      await first.sees("Not sent");
+      await first.seesKey("Send all");
       const other = await page.context().newPage();
       await other.addInitScript(notePlacesOfKeys, { names, late: lettersLateMilliseconds });
       await other.goto(page.url());

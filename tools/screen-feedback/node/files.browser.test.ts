@@ -92,6 +92,7 @@ test(
     const notInUtf8 = Buffer.from("Größe\nTwo", "latin1");
     writeFileSync(list, notInUtf8);
     const chooser = page.waitForEvent("filechooser");
+    await person.press("Whole page");
     await person.press("Add files");
     await (await chooser).setFiles(list);
     await person.sees("a list.txt");
@@ -162,7 +163,7 @@ test("a comment that is opened again too early keeps its file", inBrowser, async
   await person.press("Point");
   await person.mark(60, 60);
   await person.write("One");
-  await person.sees("Not sent");
+  await person.seesKey("Send all");
   await drop(page, person, field, large);
   await page.keyboard.press("Enter");
   await person.seesNoLonger("Add");

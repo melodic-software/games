@@ -1,7 +1,9 @@
+import { passes } from "../core/comment-list.ts";
 import { originOf } from "../core/compose.ts";
 import type { FramesAround } from "../core/frames.ts";
 import type { Callout, Comment, Target } from "../core/generated/feedback-log.ts";
 import { threadIdOf } from "../core/log.ts";
+import { hasNewReply } from "../core/new-reply.ts";
 import { ownKindOf } from "../core/own-targets.ts";
 import { readSelectors } from "../core/selectors.ts";
 import { pageAt } from "../core/url.ts";
@@ -39,6 +41,7 @@ export const placesOfCallouts = (view: View, frames: FramesAround | undefined): 
       target: { ...target, source: urlHere() },
       status: calloutMark,
       isFollowed: true,
+      hasNews: false,
       isBeingWritten: false,
       isHidden: false,
     }));
@@ -50,29 +53,34 @@ export function marksIn(
     writing,
     settings,
     hiddenComments,
-  }: Pick<View, "comments" | "writing" | "settings" | "hiddenComments">,
+    filter,
+    seen,
+  }: Pick<View, "comments" | "writing" | "settings" | "hiddenComments" | "filter" | "seen">,
 ): Mark[] {
-  const { marks: wanted } = settings.now;
   const written = writing?.item.motivation === "commenting" ? writing.item : undefined;
   const thread = writing && threadIdOf(writing.item);
   const known = [...comments.values()]
-    .filter(({ hasLeft, comment }) => comment.id !== written?.id && (!hasLeft || wanted === "all"))
-    .flatMap(({ comment, status, number }) => {
+    .filter(({ comment }) => comment.id !== written?.id)
+    .flatMap((one) => {
+      const { comment, status, number } = one;
       const isFollowed = comment.id === thread;
+      const isListed = settings.now.marks && passes(filter, one, seen);
       return marksOf(comment, {
         status,
         number,
         isFollowed,
+        hasNews: hasNewReply(one, seen),
         isBeingWritten: false,
-        isHidden: (wanted === "none" || hiddenComments.includes(comment.id)) && !isFollowed,
+        isHidden: hiddenComments.includes(comment.id) || !(isListed || isFollowed),
       });
     });
   const number = written && comments.get(written.id)?.number;
   const own = {
     status: "unsent",
     isFollowed: true,
+    hasNews: false,
     isBeingWritten: true,
-    isHidden: false,
+    isHidden: written !== undefined && hiddenComments.includes(written.id),
     ...(number && { number }),
   };
   const all = written ? [...known, ...marksOf(written, own)] : known;

@@ -38,10 +38,32 @@ export async function middle(page: Page, selector: string): Promise<Point> {
   assert.ok(box, selector);
   return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
 }
-export async function useTool(page: Page, person: Person, name: string): Promise<void> {
+const shapes = ["Rectangle", "Ellipse"];
+export async function pressTool(person: Person, name: string): Promise<void> {
+  const inRow = await person.look((root) =>
+    [...root.querySelectorAll<HTMLElement>(".tool-group > .tool")]
+      .filter((key) => key.checkVisibility())
+      .map((key) => key.ariaLabel),
+  );
+  if (shapes.includes(name) && !inRow.includes(name)) {
+    await person.press("Other shapes");
+  }
   await person.press(name);
+}
+export async function pressInSettings(person: Person, name: string): Promise<void> {
+  await person.press("Settings");
+  await person.press(name);
+}
+export async function useTool(page: Page, person: Person, name: string): Promise<void> {
+  await pressTool(person, name);
   await page.waitForFunction(() => getComputedStyle(document.body).cursor === "crosshair");
 }
+
+export const lockTool = (ask: Loop["ask"]): Promise<unknown> =>
+  ask({ word: "set", scope: "user", name: "toolLock", value: true });
+
+export const standAtMark = (ask: Loop["ask"]): Promise<unknown> =>
+  ask({ word: "set", scope: "user", name: "windows.conversation", value: { place: "mark" } });
 
 export async function comment(page: Page, person: Person, selector: string): Promise<void> {
   await useTool(page, person, "Point");
@@ -50,7 +72,6 @@ export async function comment(page: Page, person: Person, selector: string): Pro
   await person.write("Here");
   await page.keyboard.press("Enter");
   await person.seesNoLonger("Send now");
-  await page.keyboard.press("Escape");
   await person.isOff("Point");
 }
 

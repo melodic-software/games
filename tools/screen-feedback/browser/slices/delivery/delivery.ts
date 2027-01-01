@@ -8,12 +8,8 @@ import { cap } from "../../keys.ts";
 import type { Drafts, PanelSlice, View } from "../../slice.ts";
 import { type DeliveryNow, iconOfDelivery } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
+import { timeOf } from "../../time.ts";
 import { warnOfLoss } from "../../warn-of-loss.ts";
-
-const timeOf = (time: string): string =>
-  new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(
-    new Date(time),
-  );
 
 interface Given {
   readonly notice: string;

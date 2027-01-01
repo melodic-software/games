@@ -23,13 +23,12 @@ const inBrowser = {
 };
 
 async function say(person: Person, words: string): Promise<void> {
-  await person.press("Say what you want");
+  await person.press("Whole page");
   await person.write(words);
 }
 async function sendAll(person: Person): Promise<void> {
-  await person.sees("Send all");
   await person.press("Send all");
-  await person.seesNoLonger("Send all");
+  await person.seesNoKey("Send all");
 }
 
 test("a program that is gone is noticed by itself", inBrowser, async () => {
@@ -38,10 +37,10 @@ test("a program that is gone is noticed by itself", inBrowser, async () => {
   const page = await open("/page");
   const person = await personAt(page);
   void run(["listen"]);
-  await person.sees("Agent: Available");
+  await person.sees("Available");
   const begun = Date.now();
   await kill();
-  await person.sees("Feedback tool: Disconnected\nAsk the agent to open the page again");
+  await person.sees("Disconnected\nAsk the agent to open the page again");
   assert.ok(Date.now() - begun < 5000, `It took ${Date.now() - begun} ms.`);
   assert.equal((await run(["comments"])).exitCode, 3);
 });
@@ -52,15 +51,15 @@ test("the page says itself how long ago something was", inBrowser, async () => {
   const page = await open("/page");
   const person = await personAt(page);
   await run(["progress", "Running all tests"]);
-  await person.sees("Agent: Working\nRunning all tests");
+  await person.sees("Working\nRunning all tests");
   await minutesPass(page, 3);
-  await person.sees("Agent: Working · ");
+  await person.sees("Working · ");
   assert.deepEqual(await person.hears(), ["Agent: Working. Running all tests"]);
   await minutesPass(page, 4);
-  await person.sees("Agent: Not responding · ");
+  await person.sees("Not responding · ");
   await person.sees("Last: Running all tests");
   await minutesPass(page, 180);
-  await person.sees("Agent: Not responding · 3 hr");
+  await person.sees("Not responding · 3 hr");
 });
 
 test(
@@ -71,7 +70,7 @@ test(
     const { open, run, signal } = await openWholeLoop(cleanUp);
     const page = await open("/page");
     const person = await personAt(page);
-    await person.sees("Agent: Offline");
+    await person.sees("Offline");
     signal("SIGSTOP");
     cleanUp.defer(() => signal("SIGCONT"));
     const { x, y } = await person.look((root) => {
@@ -79,9 +78,9 @@ test(
       return { x: box.x + 5, y: box.y + 5 };
     });
     await page.mouse.move(x, y);
-    await person.sees("Feedback tool: Disconnected");
+    await person.sees("Disconnected");
     signal("SIGCONT");
-    await person.sees("Agent: Offline");
+    await person.sees("Offline");
     assert.equal((await run(["comments"])).exitCode, 0);
   },
 );
@@ -104,7 +103,7 @@ test("a new version is not loaded before all words are kept", inBrowser, async (
   const loaded = page.waitForEvent("load");
   signal("SIGCONT");
   await loaded;
-  assert.equal(await person.words("About the whole page"), "Too small");
+  assert.equal(await person.words("Comment"), "Too small");
 });
 
 test("a session that was killed at any step goes on with the next open", inBrowser, async () => {
@@ -126,10 +125,11 @@ test("a session that was killed at any step goes on with the next open", inBrows
   };
   const first = await personAt(await open("/page"));
   await say(first, "Not sent yet");
-  await first.sees("Not sent yet");
+  await first.seesKey("Send all");
 
   const { person } = await goOn();
-  await person.sees("Not sent yet");
+  await person.seesKey("Send all");
+  assert.equal(await person.words("Comment"), "Not sent yet");
   await sendAll(person);
 
   await goOn();
@@ -161,7 +161,7 @@ test("the next page opens in the same tab, unless the person is writing", inBrow
   assert.equal(elsewhere.exitCode, 1);
   assert.match(elsewhere.answer.next, / close /);
 
-  await person.press("Say what you want");
+  await person.press("Whole page");
   assert.match((await run(["open", `${site}/next`])).answer.refused, /writing/);
   await person.write("One");
   await page.keyboard.press("Enter");
@@ -222,7 +222,8 @@ test("a command finds its session from a subfolder, and names the others", inBro
 test("of several answers all are stored or none", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { open, run } = await openLoop(cleanUp);
-  const person = await personAt(await open("/page"));
+  const page = await open("/page");
+  const person = await personAt(page);
   await say(person, "Too small");
   await sendAll(person);
   await run(["ack", (await run(["listen"])).answer.batches[0].id]);
@@ -243,6 +244,8 @@ test("of several answers all are stored or none", inBrowser, async () => {
   const unexplained = '[{"comment":"c1","status":"done"},{"comment":"c1","status":"question"}]';
   assert.match(await refused(unexplained), /Say why for comment c1/);
   assert.equal((await run(["reply", "-"], said(1))).exitCode, 0);
+  await page.keyboard.press("Escape");
+  await person.press("Done");
   await person.sees("Larger");
 });
 

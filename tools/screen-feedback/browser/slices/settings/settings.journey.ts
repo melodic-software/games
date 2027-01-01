@@ -27,12 +27,12 @@ export const settingsJourney: Journey = {
     const second = await popup;
     await second.waitForSelector("[data-screen-feedback]");
     const other = await personAt(second);
-    await other.sees("Agent: Offline");
+    await other.sees("Offline");
     await page.bringToFront();
     const normal = await person.textSize();
-    await person.press("Say what you want");
+    await person.press("Whole page");
     await person.write("Half");
-    await person.sees("Not sent");
+    await person.seesKey("Send all");
     await person.press("Settings");
     await person.press("Themes");
     await person.pressByKeyboard("Edit look");
@@ -69,7 +69,7 @@ export const settingsJourney: Journey = {
     await keeps(personFile, {});
     assert.equal(existsSync(join(dirname(personFile), "themes")), false);
     await page.keyboard.press("Escape");
-    assert.equal(await person.words("About the whole page"), "Half");
+    assert.equal(await person.words("Comment"), "Half");
     assert.deepEqual(await heardBy(page), before);
 
     writeFileSync(personFile, JSON.stringify({ enter, shortcut, textSize: 110 }));

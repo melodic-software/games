@@ -4,22 +4,33 @@ import type { DocumentSession } from "../../core/wire.ts";
 export function openFiles({ readFile }: Pick<DocumentSession, "readFile">) {
   const known = new Map<string, File>();
 
-  async function load({ id, format }: Attachment, name: string, arrived: () => void) {
-    const content = await readFile(id);
-    if (content) {
-      known.set(id, new File([content], name, { type: format }));
+  const fileOf = ({ format, label = "" }: Attachment, content: readonly BlobPart[]): File =>
+    new File([...content], label, { type: format });
+  async function whole(attachment: Attachment): Promise<File | undefined> {
+    const now = known.get(attachment.id);
+    if (now && now.size > 0) {
+      return now;
+    }
+    const content = await readFile(attachment.id);
+    return content && fileOf(attachment, [content]);
+  }
+  async function load(attachment: Attachment, arrived: () => void): Promise<void> {
+    const file = await whole(attachment);
+    if (file) {
+      known.set(attachment.id, file);
       arrived();
     }
   }
   return {
+    whole,
     remember: (id: string, file: File): void => void known.set(id, file),
     get(attachment: Attachment, arrived: () => void): File {
-      const { id, format, label: name = "" } = attachment;
-      const file = known.get(id) ?? new File([], name, { type: format });
+      const { id, type } = attachment;
+      const file = known.get(id) ?? fileOf(attachment, []);
       if (!known.has(id)) {
         known.set(id, file);
-        if (attachment.type === "Image") {
-          load(attachment, name, arrived).catch(() => undefined);
+        if (type === "Image") {
+          load(attachment, arrived).catch(() => undefined);
         }
       }
       return file;

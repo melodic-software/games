@@ -220,12 +220,11 @@ for (const kind of kinds) {
       await person.sees("Sent. Thank you.");
       assert.ok((await person.hears()).includes("Sent. Thank you."));
 
-      const other = (await page.locator("h1").boundingBox()) ?? assert.fail("There is no title.");
-      await person.mark(other.x + 5, other.y + 5);
+      await pointAt(page, person, "h1");
       await person.write("Too pale");
       await page.keyboard.press("Enter");
       await person.sees("Not sent yet: 1");
-      await person.seesNoKey("Say what you want");
+      await person.seesNoKey("Sort");
       await person.press("Send all");
       await person.sees("Sent. Thank you.");
       await person.seesNoKey("Send all");
@@ -245,7 +244,7 @@ for (const kind of kinds) {
       const tap = { x: 330, y: 810 };
       await page.mouse.click(tap.x, tap.y);
       await toolStands(page);
-      await person.sees("Pen");
+      await person.seesKey("Pen");
       const latched = (): Promise<string[]> =>
         person.look((root) =>
           [...root.querySelectorAll('[aria-pressed="true"]')]
@@ -351,6 +350,7 @@ for (const kind of kinds) {
         await person.sees("the people who make this page");
         await person.seesNoLonger("example/app");
         await person.seesNoLonger("private parts");
+        await person.press("Whole page");
         await person.press("Take a screenshot");
         await person.sees("Passwords and private parts are blank.");
         await page.keyboard.press("Escape");
@@ -469,7 +469,7 @@ for (const kind of kinds) {
         const { page, person } = await open("/page");
         const all = ["One", "Two", "Three", "Four"];
         for (const words of all) {
-          await person.press("Say what you want");
+          await person.press("Whole page");
           await person.write(words);
           await page.keyboard.press("Enter");
           await person.sees(words);
@@ -551,7 +551,7 @@ for (const kind of kinds) {
       await using cleanUp = new AsyncDisposableStack();
       const { open, service, profile } = await openHosted(kind, cleanUp);
       const { page, person } = await open("/page");
-      await person.press("Say what you want");
+      await person.press("Whole page");
       await person.write("Look");
       await person.press("Take a screenshot");
       await person.sees("can be missing");
@@ -586,7 +586,7 @@ for (const kind of kinds) {
         await person.press("Visible page");
       }
       await handOverPicture(page, undefined);
-      await person.press("Say what you want");
+      await person.press("Whole page");
       await person.write("Look");
       await takePicture();
       await person.sees("Screenshot failed");
@@ -648,12 +648,12 @@ for (const kind of kinds) {
       await using cleanUp = new AsyncDisposableStack();
       const { open } = await openHosted(kind, cleanUp);
       const { page, person } = await open("/dialog");
-      await person.press("Say what you want");
+      await person.press("Whole page");
       await person.write("One");
       await page.evaluate(() => document.querySelector("dialog")?.showModal());
       await page.waitForFunction(() => document.querySelector("dialog > [data-screen-feedback]"));
       await person.write(" two");
-      assert.equal(await person.words("About the whole page"), "One two");
+      assert.equal(await person.words("Comment"), "One two");
     });
 
     test("a frame is marked from outside", here, async () => {
@@ -733,13 +733,14 @@ for (const kind of kinds) {
       await pointAt(page, person, "#save");
       await person.write("Too small");
       await ask({ word: "close" });
-      await person.sees("Feedback tool: Disconnected");
-      await person.seesNoLonger("Feedback tool: Disconnected");
+      await person.sees("Disconnected");
+      await person.seesNoLonger("Disconnected");
       await page.keyboard.press("Control+Enter");
       const { batches } = await ask({ word: "listen" });
       const [{ id: batch }] = batches as [{ id: string }];
       await ask({ word: "ack", batch });
       await ask({ word: "reply", replies: [{ comment: "c1", status: "done", text: "Bigger" }] });
+      await person.press("Done");
       await person.sees("Bigger");
       const comments = (await ask({ word: "comments" })).comments as readonly unknown[];
       assert.equal(comments.length, 1);
@@ -751,12 +752,12 @@ for (const kind of kinds) {
       const { url, signal } = await serveWithTool(cleanUp);
       await page.goto(`${url}page`);
       const person = await personAt(page);
-      await person.sees("Agent: Offline");
+      await person.sees("Offline");
       const begun = Date.now();
       signal("SIGKILL");
-      await person.sees("Feedback tool: Disconnected");
+      await person.sees("Disconnected");
       assert.ok(Date.now() - begun < 5000, `It took ${Date.now() - begun} ms.`);
-      await person.sees("Agent: Offline");
+      await person.sees("Offline");
     });
 
     test("what is sent to a program that hangs stays here, and arrives once", here, async () => {
@@ -767,16 +768,16 @@ for (const kind of kinds) {
       const person = await personAt(page);
       await pointAt(page, person, "#save");
       await person.write("Too");
-      await person.sees("Not sent");
+      await person.seesKey("Send all");
       signal("SIGSTOP");
       cleanUp.defer(() => signal("SIGCONT"));
       await person.write(" small");
       await page.keyboard.press("Control+Enter");
-      await person.sees("Feedback tool: Disconnected");
+      await person.sees("Disconnected");
       assert.equal(await person.words("Comment"), "Too small");
       assert.equal(await asksBeforeItCloses(page), true);
       signal("SIGCONT");
-      await person.seesNoLonger("Feedback tool: Disconnected");
+      await person.seesNoLonger("Disconnected");
       const { batches } = await ask({ word: "listen" });
       const [{ comments }, ...others] = batches as [{ comments: { text: string }[] }];
       assert.deepEqual([comments.map(({ text }) => text), others], [["Too small"], []]);
@@ -809,7 +810,7 @@ for (const kind of kinds) {
       const { url } = await serveWithTool(cleanUp);
       await page.goto(`${url}page`);
       const person = await personAt(page);
-      await person.sees("Agent: Offline");
+      await person.sees("Offline");
       await page.evaluate(() => {
         const frame = document.createElement("iframe");
         frame.src = `${location.href}?inside`;
@@ -830,16 +831,16 @@ for (const kind of kinds) {
       const first = await personAt(page);
       await pointAt(page, first, "#save");
       await first.write("Long words");
-      await first.sees("Not sent");
+      await first.seesKey("Send all");
       const copied = await page.evaluate(() => ({ ...sessionStorage }));
       const other = await page.context().newPage();
       await other.addInitScript((values) => void Object.assign(sessionStorage, values), copied);
       await other.goto(page.url());
       const second = await personAt(other);
-      await second.sees("Agent: Offline");
+      await second.sees("Offline");
       await pointAt(other, second, "h1");
       await second.write("Other");
-      await second.sees("Not sent");
+      await second.seesKey("Send all");
       await first.write(" stay");
       await valueAtLast(() => asksBeforeItCloses(page), false);
       await page.reload();
@@ -882,7 +883,7 @@ for (const kind of kinds) {
       const { url } = await serveWithTool(cleanUp);
       await page.goto(`${url}page`);
       const person = await personAt(page);
-      await person.sees("Point");
+      await person.seesKey("Point");
       const save = page.locator("#save");
       await save.evaluate((key) =>
         key.addEventListener("click", () => key.setAttribute("data-pressed", "")),
@@ -941,7 +942,7 @@ test("where nothing hovers, a key looks as before when its tap is over", {
   await page.waitForTimeout(longestDoubleTapMilliseconds);
   const looks = (): Promise<string[]> =>
     person.look((root) =>
-      [...root.querySelectorAll(".desk .keys button")].map(
+      [...root.querySelectorAll(".desk button")].map(
         (key) => getComputedStyle(key).backgroundColor,
       ),
     );

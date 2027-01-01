@@ -28,7 +28,7 @@ import type { Comment, Reply, Snapshot, Target } from "../../core/generated/feed
 import { Refused } from "../../core/refused.ts";
 import { textOf, withText } from "../../core/text.ts";
 import type { DocumentSession, LeftBehind, UnstoredFile } from "../../core/wire.ts";
-import { type Draft, type Drafts, isAboutPage } from "../slice.ts";
+import type { Draft, Drafts } from "../slice.ts";
 import { word } from "../strings.ts";
 import type { Pictures } from "./pictures.ts";
 
@@ -55,6 +55,9 @@ interface OwnDrafts extends Drafts {
 
 const targetsOf = (item: Comment | Reply): readonly Target[] =>
   item.motivation === "commenting" ? item.target : [];
+
+const isUnmarked = (item: Comment | Reply): boolean =>
+  item.motivation === "commenting" && !hasMark(item);
 
 type Drawn = Mark["target"] & { readonly state: Snapshot };
 interface Step {
@@ -420,7 +423,7 @@ export function openDrafts(given: Given): OwnDrafts {
     steps = steps.filter(({ item, sentThen }) => contentOf(sent(item)) === sentThen);
     const open = steps.filter(({ item: { id } }) => deleted.has(id) || current(id) !== undefined);
     const own = open.findLast(({ item }) => item.id === draft?.item.id);
-    return own ?? (draft && !isAboutPage(draft) ? undefined : open.at(-1));
+    return own ?? (!draft || isUnmarked(draft.item) ? open.at(-1) : undefined);
   }
   const markedDraft = (): Comment | undefined =>
     draft?.item.motivation === "commenting" && hasMark(draft.item) ? draft.item : undefined;

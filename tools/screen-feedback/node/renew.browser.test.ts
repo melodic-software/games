@@ -16,7 +16,7 @@ const inBrowser = {
   skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
   timeout: 30_000,
 };
-const field = "About the whole page";
+const field = "Comment";
 
 async function save(page: Page, path: string, text: string): Promise<Person> {
   await page.evaluate(() => {
@@ -45,12 +45,12 @@ test(
     const { open, run, site } = await openWholeLoop(cleanUp, tool);
     const page = await open("/page");
     const before = await personAt(page);
-    await before.press("Say what you want");
+    await before.press("Whole page");
     await before.write("Half");
 
     const texts = join(tool, "browser", "screen-feedback.en.json");
     const old = readFileSync(texts, "utf8");
-    const changed = await save(page, texts, old.replace("Agent: Offline", "Nobody is here"));
+    const changed = await save(page, texts, old.replace('": "Offline"', '": "Nobody is here"'));
     await changed.sees("Nobody is here");
     await changed.write(" written");
     assert.equal(await changed.words(field), "Half written");
@@ -58,18 +58,18 @@ test(
     assert.equal((await run(["comments"])).answer.limit, undefined);
 
     const mended = await save(page, texts, old);
-    await mended.sees("Agent: Offline");
+    await mended.sees("Offline");
     assert.equal(await mended.words(field), "Half written");
     await page.keyboard.press("Enter");
     await mended.sees("Not sent");
     for (const words of ["Once more", "And again"]) {
-      await mended.press("Say what you want");
+      await mended.press("Whole page");
       await mended.write(words);
       await page.keyboard.press("Enter");
       await mended.sees(words);
     }
     const numbers = await mended.look((root) =>
-      [...root.querySelectorAll(".number")].map((one) => one.textContent).filter(Boolean),
+      [...root.querySelectorAll(".thread .number")].map((one) => one.textContent).filter(Boolean),
     );
     assert.deepEqual(numbers, ["1", "2", "3"]);
 
@@ -77,11 +77,11 @@ test(
     assert.deepEqual([said.answer.unsentCount, said.answer.update], [3, undefined]);
     appendFileSync(join(tool, "core", "text.ts"), "\n");
     assert.match((await run(["comments"])).answer.update, /close the session and open the page/);
-    writeFileSync(texts, old.replace("Comments: Unread", "Nobody is here"));
+    writeFileSync(texts, old.replace('": "Unread"', '": "Nobody is here"'));
     await mended.press("Send all");
     await mended.sees("Sent");
     await run(["open", `${site}/next`]);
-    await (await personAt(page)).sees("Comments: Unread");
+    await (await personAt(page)).sees("Unread");
   },
 );
 
@@ -112,7 +112,7 @@ test(
     const { open, run, ask } = await openWholeLoop(cleanUp, tool);
     const page = await open("/page");
     const first = await personAt(page);
-    await first.press("Say what you want");
+    await first.press("Whole page");
     await first.write("Half");
 
     const desk = join(tool, "browser", "desk", "desk.ts");
@@ -169,12 +169,12 @@ test(
     const works = readFileSync(file, "utf8");
     assert.ok(works.includes(shortcut));
     const failsLater = works.replace(shortcut, `throw new Error("x");${shortcut}`);
-    await (await save(page, file, failsLater)).sees("Not sent");
+    await (await save(page, file, failsLater)).seesKey("Send all");
     await page.keyboard.press("Alt+Shift+F");
     assert.equal((await run(["comments"])).answer.problem, undefined);
     await page.reload();
     const last = await personAt(page);
-    await last.sees("Not sent");
+    await last.seesKey("Send all");
     assert.equal(await last.words(field), words);
   },
 );
@@ -194,7 +194,7 @@ test(
     );
     const page = await open("/page");
     assert.match((await run(["comments"])).answer.problem, /sees no tool.*Error: no$/);
-    await (await save(page, file, good)).sees("Agent: Offline");
+    await (await save(page, file, good)).sees("Offline");
     assert.equal((await run(["comments"])).answer.problem, undefined);
   },
 );
@@ -207,9 +207,9 @@ test(
     const { open, run, ask, kill } = await openWholeLoop(cleanUp, tool);
     const page = await open("/page");
     const before = await personAt(page);
-    await before.sees("Agent: Offline");
+    await before.sees("Offline");
     await kill();
-    await before.press("Say what you want");
+    await before.press("Whole page");
     await before.write("Only on the page");
     await page.keyboard.press("Enter");
     await before.sees("Not saved yet");
@@ -225,7 +225,8 @@ test(
     await problemIs(ask, /sees no tool.*Error: shown$/);
     const after = await save(page, file, good);
     await problemIs(ask, /^undefined$/);
-    await after.sees("Only on the page");
+    await after.seesKey("Send all");
+    assert.equal(await after.words("Comment"), "Only on the page");
     assert.equal((await run(["comments"])).answer.unsentCount, 1);
   },
 );

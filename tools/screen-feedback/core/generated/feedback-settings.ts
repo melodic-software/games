@@ -15,10 +15,13 @@ export type FeedbackSettings = Look & {
   marks?: Marks1;
   reload?: NewVersion;
   pause?: PauseMotion;
+  toolLock?: ToolLock;
+  whileMarking?: WhileMarking;
   actions?: LastActions;
   pageErrors?: PageErrors;
   failedRequests?: FailedRequests;
   browser?: Browser;
+  windows?: Windows;
   [k: string]: unknown;
 };
 /**
@@ -203,12 +206,11 @@ type Screenshots = Automatic | OnRequest;
 type Automatic = "auto";
 type OnRequest = "on-request";
 /**
- * Open: of what is not finished. A new comment shows hidden ones again.
+ * Marks of the listed comments. A new comment shows hidden ones again.
  */
-type Marks1 = Open | All | None;
-type Open = "open";
-type All = "all";
-type None = "none";
+type Marks1 = Shown | Hidden;
+type Shown = true;
+type Hidden = false;
 /**
  * Loading empties forms. Never while you write here.
  */
@@ -222,29 +224,125 @@ type PauseMotion = On | Off;
 type On = true;
 type Off = false;
 /**
- * What you clicked and opened. Never what you typed.
+ * On: a tool stays active after a mark, until you turn it off.
  */
-type LastActions = On1 | Off1;
+type ToolLock = On1 | Off1;
 type On1 = true;
 type Off1 = false;
 /**
- * Errors that the page reported.
+ * Steps aside: only title and tools stay until the mark is made.
  */
-type PageErrors = On2 | Off2;
+type WhileMarking = StepsAside | Stays;
+type StepsAside = "aside";
+type Stays = "stays";
+/**
+ * What you clicked and opened. Never what you typed.
+ */
+type LastActions = On2 | Off2;
 type On2 = true;
 type Off2 = false;
 /**
- * URL, method and status, also of errors such as 404. Never the content.
+ * Errors that the page reported.
  */
-type FailedRequests = On3 | Off3;
+type PageErrors = On3 | Off3;
 type On3 = true;
 type Off3 = false;
 /**
- * Its name, language, colors and zoom.
+ * URL, method and status, also of errors such as 404. Never the content.
  */
-type Browser = On4 | Off4;
+type FailedRequests = On4 | Off4;
 type On4 = true;
 type Off4 = false;
+/**
+ * Its name, language, colors and zoom.
+ */
+type Browser = On5 | Off5;
+type On5 = true;
+type Off5 = false;
+/**
+ * Docked in a corner or at a side, beside the mark, in the panel, or loose.
+ */
+type Place =
+  | BottomRight
+  | BottomLeft
+  | TopRight
+  | TopLeft
+  | LeftSide
+  | RightSide
+  | BottomSide
+  | InThePanel
+  | AtTheMark
+  | Loose;
+type BottomRight = "bottom-right";
+type BottomLeft = "bottom-left";
+type TopRight = "top-right";
+type TopLeft = "top-left";
+type LeftSide = "left";
+type RightSide = "right";
+type BottomSide = "bottom";
+type InThePanel = "panel";
+type AtTheMark = "mark";
+type Loose = "loose";
+/**
+ * Where a loose window docks again.
+ */
+type LastPlace =
+  | BottomRight1
+  | BottomLeft1
+  | TopRight1
+  | TopLeft1
+  | LeftSide1
+  | RightSide1
+  | BottomSide1
+  | InThePanel1
+  | AtTheMark1;
+type BottomRight1 = "bottom-right";
+type BottomLeft1 = "bottom-left";
+type TopRight1 = "top-right";
+type TopLeft1 = "top-left";
+type LeftSide1 = "left";
+type RightSide1 = "right";
+type BottomSide1 = "bottom";
+type InThePanel1 = "panel";
+type AtTheMark1 = "mark";
+/**
+ * Of a loose window.
+ */
+type Left = number;
+/**
+ * Of a loose window.
+ */
+type Top = number;
+/**
+ * In a corner or loose.
+ */
+type Width = number;
+/**
+ * In a corner or loose. 0 is as high as its content.
+ */
+type Height = number;
+/**
+ * At the left or the right side.
+ */
+type WidthAtASide = number;
+/**
+ * At the bottom side.
+ */
+type HeightAtTheBottom = number;
+/**
+ * In a narrow window of the browser.
+ */
+type HeightOfTheSheet = number;
+/**
+ * Of the room that the zones of the panel have together at a whole side.
+ */
+type ShareOfTheSide = number;
+/**
+ * Only its title shows.
+ */
+type Folded = Yes | No;
+type Yes = true;
+type No = false;
 
 interface Look {
   palette?: ColorsFrom;
@@ -283,4 +381,23 @@ interface Look {
   keyDepth?: DepthOfKeys;
   opacity?: Opacity;
   [k: string]: unknown;
+}
+/**
+ * Where each window of the tool stands. Sizes are in text sizes, so a window grows with its text.
+ */
+interface Windows {
+  [k: string]: WindowPlacement;
+}
+export interface WindowPlacement {
+  place?: Place;
+  lastPlace?: LastPlace;
+  x?: Left;
+  y?: Top;
+  width?: Width;
+  height?: Height;
+  sideWidth?: WidthAtASide;
+  bottomHeight?: HeightAtTheBottom;
+  sheetHeight?: HeightOfTheSheet;
+  share?: ShareOfTheSide;
+  isFolded?: Folded;
 }

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 
+import { pressInSettings } from "#node/fixtures/stage.ts";
 import type { Journey } from "#node/journey.ts";
 
 export const historyJourney: Journey = {
@@ -24,6 +25,7 @@ export const historyJourney: Journey = {
     await person.write("Twice");
     await page.keyboard.press("Escape");
     const other = await place.other(page);
+    await person.press("Point");
     await person.mark(other.x, other.y);
     await person.write("Too dark");
     await page.keyboard.press("Escape");
@@ -31,7 +33,7 @@ export const historyJourney: Journey = {
     assert.equal(refused.exitCode, 1);
     assert.match(refused.answer.refused, / c1\./);
 
-    await person.press("Clear history");
+    await pressInSettings(person, "Clear history");
     await person.sees("comment 1.");
     await person.press("Delete");
     await person.seesNoLonger("Too narrow");
@@ -39,12 +41,13 @@ export const historyJourney: Journey = {
     const { answer: cleared } = await run(["comments"]);
     assert.deepEqual([cleared.comments, cleared.unsentCount], [[], 1]);
 
-    await person.press("Hide marks");
+    await person.press("Show marks");
     await person.shows([]);
+    await person.isOff("Show marks");
     assert.equal((await run(["import", copy])).answer.added, before.comments.length + 2);
     await person.sees("How big?");
     await person.shows([]);
-    await person.seesNoKey("Hide marks");
+    await person.isOff("Show marks");
     const { answer: restored } = await run(["comments"]);
     assert.deepEqual(restored.comments, before.comments);
     assert.equal((await run(["import", copy])).answer.added, 0);

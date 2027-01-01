@@ -10,6 +10,7 @@ import { snapshotsOf } from "../core/files.ts";
 import { storeIn } from "./find-store.ts";
 import { type Loop, openLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
+import { pressTool } from "./fixtures/stage.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 import { byMouse, nowhere } from "./fixtures/ways.ts";
 import { folderStorage } from "./folder-storage.ts";
@@ -375,7 +376,7 @@ suite("technical details", { concurrency: 4 }, () => {
       const stage = await stageAt(cleanUp, "/page");
       const { page, person } = stage;
       await page.click("#save");
-      await person.press("Ellipse");
+      await pressTool(person, "Ellipse");
       await person.mayMark();
       await byMouse(
         page,

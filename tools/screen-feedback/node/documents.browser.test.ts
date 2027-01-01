@@ -55,7 +55,7 @@ test("a world that is handed over late, or anew, waits as well", inBrowser, asyn
 
   await handOver("first");
   await person.press("Point");
-  await person.sees("Point");
+  await person.seesKey("Point");
   await page.waitForFunction(() => getComputedStyle(document.body).cursor === "crosshair");
   await handOver("second");
   await page.keyboard.press("Escape");
@@ -75,6 +75,7 @@ test("a mark in frames within frames has its editor beside it", inBrowser, async
   const person = await personAt(page);
   await page.frameLocator("iframe").frameLocator("iframe").locator("#save").waitFor();
   const save = await throughFrames(page, "#save");
+  await run(["set", "windows.conversation.place", "mark"]);
   await person.press("Point");
   await person.mark(save.x, save.y);
   await person.isAt("Comment", save, gap);
@@ -88,9 +89,10 @@ test("a mark in frames within frames has its editor beside it", inBrowser, async
 
 test("the editor stays beside its mark, whatever moves on the page", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
-  const { open } = await openLoop(cleanUp);
+  const { open, run } = await openLoop(cleanUp);
   const page = await open("/prototype");
   const person = await personAt(page);
+  await run(["set", "windows.conversation.place", "mark"]);
   const [outermost, inner] = page.frames();
   assert.ok(outermost && inner);
   const indent = (frame: Frame, pixels: number): Promise<void> =>
@@ -118,6 +120,7 @@ test("the editor stays beside its mark, whatever moves on the page", inBrowser, 
   });
   const own = page.locator("#own");
   const before = await middleOf(own);
+  await person.press("Point");
   await person.mark(before.x, before.y);
   await indent(outermost, 900);
   await person.isAt("Comment", await middleOf(own), gap);
@@ -208,6 +211,7 @@ test("a mark names its row, and nothing that the page calls private", inBrowser,
   await person.mark(secret.x, secret.y);
   await page.keyboard.press("Enter");
   const move = await middleOf(page.locator("li:last-child button"));
+  await person.press("Point");
   await person.mark(move.x, move.y);
   await person.write("Which bay?");
   await page.keyboard.press("Control+Enter");
@@ -229,9 +233,8 @@ test("the tool also works above an open dialog, and stays when it closes", inBro
   await person.write("No");
   await page.keyboard.press("Enter");
   await person.sees("Not sent");
-  await person.press("Point");
   await person.isOff("Point");
-  await person.press("Say what you want");
+  await person.press("Whole page");
   await page.keyboard.press("Escape");
   const isOpen = await page.locator("dialog").evaluate((one: HTMLDialogElement) => one.open);
   assert.equal(isOpen, true, "Escape was meant for the tool");
@@ -279,7 +282,7 @@ test("a page that was open before keeps its state, and is left as it was", inBro
   assert.match(answer.limit, /reload/);
   const person = await personAt(page);
   await person.press("Point");
-  await person.sees("Point");
+  await person.seesKey("Point");
   await run(["close"]);
   await page.waitForFunction(() => document.querySelector("[data-screen-feedback]") === null);
   await page.click("#save");

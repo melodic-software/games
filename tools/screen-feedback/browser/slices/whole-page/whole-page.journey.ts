@@ -8,12 +8,12 @@ const secret = "Marzipan";
 export const writeJourney: Journey = {
   name: "what is written stays through a reload, and only the person knows it",
   async go({ page, person, place, run }) {
-    await person.press("Say what you want");
+    await person.press("Whole page");
     await person.write(secret);
     await page.reload();
-    await person.sees("Not sent");
+    await person.seesKey("Send all");
     await page.keyboard.insertText(" is missing");
-    assert.equal(await person.words("About the whole page"), `${secret} is missing`);
+    assert.equal(await person.words("Comment"), `${secret} is missing`);
 
     await page.keyboard.press("Alt+Shift+KeyF");
     const thing = await place.thing(page);

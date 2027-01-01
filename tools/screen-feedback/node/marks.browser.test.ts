@@ -5,9 +5,18 @@ import type { Page } from "playwright-core";
 
 import type { Origin, Target } from "../core/generated/feedback-log.ts";
 import { type Loop, openLoop } from "./fixtures/loop.ts";
-import { type Person, personAt } from "./fixtures/person.ts";
+import { personAt } from "./fixtures/person.ts";
 import type { Point } from "./fixtures/places.ts";
-import { cards, comment, inBrowser, middle, stageWith, useTool } from "./fixtures/stage.ts";
+import {
+  cards,
+  comment,
+  inBrowser,
+  lockTool,
+  middle,
+  stageWith,
+  standAtMark,
+  useTool,
+} from "./fixtures/stage.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 import { byClicks, byKeys, byMouse, byTouch, nowhere } from "./fixtures/ways.ts";
 
@@ -26,8 +35,9 @@ const withoutIds = ({ about, target, arrowsFrom = [] }: Told): unknown => ({
   target: target.map(({ id: _own, ...target }) => target),
   arrowsFrom: arrowsFrom.map(({ "sf:target": _at, ...from }) => from),
 });
-async function lastSent(person: Person, ask: Loop["ask"]): Promise<Told> {
-  await person.seesNoLonger("Not sent");
+async function lastSent(ask: Loop["ask"], count = 1): Promise<Told> {
+  const countNow = async (): Promise<number> => (await ask({ word: "comments" })).comments.length;
+  assert.equal(await valueAtLast(countNow, count), count);
   const { comments } = await ask({ word: "comments" });
   return (await ask({ word: "comments", comment: comments.at(-1).comment })).comment;
 }
@@ -87,10 +97,11 @@ suite("marks", { concurrency: 4 }, () => {
     await useTool(page, person, "Arrow");
     await byMouse(page, [north, south], nowhere);
     await person.sees("South");
+    await useTool(page, person, "Arrow");
     await byMouse(page, [title, north], nowhere);
     await person.sees("South and 1 more");
     await person.press("Send now");
-    const { target, arrowsFrom = [] } = await lastSent(person, ask);
+    const { target, arrowsFrom = [] } = await lastSent(ask);
     const pathOf = ({ selector }: Pick<Target, "selector">): string | undefined =>
       selector?.find((one) => one.type === "CssSelector")?.value;
     const pairs = target.map((target) => [
@@ -311,7 +322,7 @@ suite("marks", { concurrency: 4 }, () => {
       await comment(page, person, selector);
       await person.showsNumbers();
       await person.press("Send all");
-      await person.seesNoLonger("Send all");
+      await person.seesNoKey("Send all");
       assert.equal((await ask({ word: "comments" })).comments.at(-1).place, undefined);
     };
     const show = (html: string): Promise<void> =>
@@ -355,7 +366,7 @@ suite("marks", { concurrency: 4 }, () => {
     await page.mouse.move(to.x, to.y);
     await page.mouse.click(to.x, to.y);
     await person.press("Send now");
-    const { about } = await lastSent(person, ask);
+    const { about } = await lastSent(ask);
     assert.match(about, /^an arrow from #row-2, .+ to #row-25, /);
   });
 
@@ -376,7 +387,7 @@ suite("marks", { concurrency: 4 }, () => {
       nowhere,
     );
     await person.press("Send now");
-    const { about } = await lastSent(person, ask);
+    const { about } = await lastSent(ask);
     assert.equal(about, 'a rectangle around #second, "[Bay two is free]"');
   });
 
@@ -388,8 +399,8 @@ suite("marks", { concurrency: 4 }, () => {
       <div id="bays">${[1, 2, 3, 4].map((bay) => `<p id="bay-${bay}">Bay ${bay}</p>`).join("")}</div>`,
     );
     const { x, y } = (await page.locator("#bay-1").boundingBox()) ?? assert.fail();
-    await useTool(page, person, "Point");
-    const aboutRectangle = async (right: number): Promise<string> => {
+    const aboutRectangle = async (right: number, count: number): Promise<string> => {
+      await useTool(page, person, "Point");
       const corners = [
         { x: x - 5, y: y - 5 },
         { x: x + right, y: y + 65 },
@@ -398,12 +409,12 @@ suite("marks", { concurrency: 4 }, () => {
       await person.sees("Add");
       await person.write("Here");
       await page.keyboard.press("Control+Enter");
-      return (await lastSent(person, ask)).about;
+      return (await lastSent(ask, count)).about;
     };
-    assert.match(await aboutRectangle(105), /^a rectangle around #bay-1, "\[Bay 1\]"$/);
+    assert.match(await aboutRectangle(105, 1), /^a rectangle around #bay-1, "\[Bay 1\]"$/);
     const barelyTheThird = 260;
     assert.match(
-      await aboutRectangle(barelyTheThird),
+      await aboutRectangle(barelyTheThird, 2),
       /^a rectangle around #bay-1, "\[Bay 1\]" and #bay-2, "\[Bay 2\]", in .+$/,
     );
   });
@@ -472,16 +483,16 @@ suite("marks", { concurrency: 4 }, () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person } = await stageWith(
       cleanUp,
-      `<style>p { width: 90px; margin: 0 0 0 200px } #from { margin: 230px 0 0 }</style>
+      `<style>p { width: 90px; margin: 0 0 0 200px } #from { margin: 230px 0 900px }</style>
       <div style="height: 200px"></div><p id="to">To</p><p id="from">From</p>`,
     );
     await page.setViewportSize({ width: 360, height: 740 });
-    await useTool(page, person, "Arrow");
     const [from, to] = [await middle(page, "#from"), await middle(page, "#to")];
     for (const [start, end] of [
       [from, to],
       [to, from],
     ] as const) {
+      await useTool(page, person, "Arrow");
       await byMouse(page, [start, end], nowhere);
       await person.sees("Add");
       const editor = await person.look((root) => {
@@ -490,13 +501,18 @@ suite("marks", { concurrency: 4 }, () => {
         return { left, right, top, bottom };
       });
       const steps = Array.from({ length: 101 }, (_, step) => step / 100);
+      const scrolled = await page.evaluate(() => scrollY);
       const covered = steps.filter((part) => {
-        const [x, y] = [start.x + (end.x - start.x) * part, start.y + (end.y - start.y) * part];
+        const [x, y] = [
+          start.x + (end.x - start.x) * part,
+          start.y + (end.y - start.y) * part - scrolled,
+        ];
         return x > editor.left && x < editor.right && y > editor.top && y < editor.bottom;
       });
       assert.equal(covered.length, 0, JSON.stringify({ start, end, editor }));
       await page.keyboard.press("Escape");
       await person.seesNoLonger("Add");
+      await page.evaluate(() => scrollTo(0, 0));
     }
   });
 
@@ -620,7 +636,7 @@ suite("marks", { concurrency: 4 }, () => {
       one.open = false;
     });
     await person.shows([save]);
-    await person.press("Show the place");
+    await person.press("Show the place of comment 2");
     await person.shows([save, more]);
     await page.evaluate(() => scrollTo(0, 1500));
     await person.shows([]);
@@ -651,7 +667,6 @@ suite("marks", { concurrency: 4 }, () => {
     });
     await person.press("Show the place");
     await page.waitForFunction(() => scrollY < 400);
-    await person.seesNoKey("Show the place");
     await frame.evaluate(() => {
       document.body.style.paddingBottom = "2000px";
       scrollTo(0, 1000);
@@ -757,7 +772,7 @@ suite("marks", { concurrency: 4 }, () => {
     assert.ok((await person.pinAt("1")).y > before.y);
     await person.press("Send all");
     await person.sees("Sent");
-    const { about, target } = await lastSent(person, ask);
+    const { about, target } = await lastSent(ask);
     assert.equal(about, '"[parcels wait]"');
     assert.deepEqual(
       target[0]?.selector?.map(({ type }) => type),
@@ -786,6 +801,7 @@ suite("marks", { concurrency: 4 }, () => {
     await person.write(", please");
     await person.mark(south.x, south.y);
     await person.sees("North and 1 more");
+    await useTool(page, person, "Point");
     await page.keyboard.down("Shift");
     await person.mark(title.x, title.y);
     await page.keyboard.up("Shift");
@@ -796,7 +812,7 @@ suite("marks", { concurrency: 4 }, () => {
     await person.sees("North and 1 more");
     await person.shows(["1", "1"]);
     await person.press("Send now");
-    assert.equal((await lastSent(person, ask)).about, '#north, "[North]"; #south, "[South]"');
+    assert.equal((await lastSent(ask)).about, '#north, "[North]"; #south, "[South]"');
   });
 
   test("words that come late find all that was clicked meanwhile", inBrowser, async () => {
@@ -810,6 +826,7 @@ suite("marks", { concurrency: 4 }, () => {
       await middle(page, "#south"),
       await middle(page, "h1"),
     ];
+    await lockTool(ask);
     await useTool(page, person, "Point");
     await person.mark(north.x, north.y);
     await person.mark(south.x, south.y);
@@ -821,7 +838,7 @@ suite("marks", { concurrency: 4 }, () => {
     await page.keyboard.insertText("Both are too narrow");
     assert.equal(await person.words("Comment"), "Both are too narrow");
     await person.press("Send now");
-    await person.seesNoLonger("Not sent");
+    await person.sees("Unread");
     const { comments } = await ask({ word: "comments" });
     assert.equal(comments.length, 1);
     assert.equal(comments[0].about, '#north, "[North]"; #south, "[South]"');
@@ -829,10 +846,11 @@ suite("marks", { concurrency: 4 }, () => {
 
   test("the next mark can be under the editor", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
-    const { page, person } = await stageWith(
+    const { page, person, ask } = await stageWith(
       cleanUp,
       '<div style="height: 200px"></div><button id="save">Save</button>',
     );
+    await standAtMark(ask);
     await useTool(page, person, "Point");
     const { x, y } = await middle(page, "#save");
     await person.mark(x, y);

@@ -10,8 +10,10 @@ import {
   mistakeIn,
   mistakesIn,
   type OwnTheme,
+  readWritten,
   resolve,
   type Said,
+  withChanges,
 } from "./settings.ts";
 
 const said = (given: GivenBy, themes: readonly OwnTheme[] = []): Said => ({ given, themes });
@@ -93,6 +95,51 @@ test("a later theme covers an earlier one with the same name, also the default o
     ["Neutral of user", "Light of user", "Ours of repository"],
   );
   assert.equal(resolve(said({ user: { theme: "Light" } }, themes)).now.corners, 3);
+});
+
+test("where a window stands is merged field by field, and a field that cannot be is passed over", () => {
+  const given = said({
+    repository: {
+      windows: { panel: { place: "left", sideWidth: 30 }, files: { place: "top-left" } },
+    },
+    user: { windows: { panel: { place: "loose", x: 20.5, y: -1 }, comments: "left" } },
+  });
+  assert.deepEqual(resolve(given).windows, {
+    panel: { place: "loose", x: 20.5, sideWidth: 30 },
+    files: { place: "top-left" },
+    comments: {},
+  });
+  const [ofPanel = "", ofComments = "", ...others] = mistakesIn(given);
+  assert.match(ofPanel, /user: "windows\.panel\.y" cannot be -1.*0 to 100000/);
+  assert.match(ofComments, /"windows\.comments" is an object with any of: place, /);
+  assert.deepEqual(others, []);
+  assert.match(mistakeIn("windows.panel", { color: "red" }) ?? "", /has no "color"/);
+});
+
+test("setting a part of a window keeps the rest of it, and all other windows", () => {
+  const both = withChanges(
+    { font: "page" },
+    { "windows.panel": { place: "left", isFolded: true }, "windows.files": { place: "top-left" } },
+  );
+  const next = withChanges(both, { "windows.panel": { place: "right" } });
+  assert.deepEqual(next, {
+    font: "page",
+    windows: { panel: { place: "right", isFolded: true }, files: { place: "top-left" } },
+  });
+  assert.deepEqual(withChanges(next, { "windows.panel": undefined }), {
+    font: "page",
+    windows: { files: { place: "top-left" } },
+  });
+});
+
+test("what is written in a command is read as the value that the rule wants", () => {
+  assert.deepEqual(readWritten("windows.panel.isFolded", "true").value, { isFolded: true });
+  assert.deepEqual(readWritten("windows.panel.x", "20.5").value, { x: 20.5 });
+  assert.deepEqual(readWritten("windows.panel.place", "7"), {
+    name: "windows.panel",
+    value: { place: "7" },
+  });
+  assert.deepEqual(readWritten("textSize", "120"), { name: "textSize", value: 120 });
 });
 
 test("every window shows what the person sets, and after putting back what the repository says", async () => {

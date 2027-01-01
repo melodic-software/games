@@ -52,7 +52,7 @@ export function testThemes(
     }
     await person.goToKey("Shadow");
     await page.keyboard.press("ArrowRight");
-    states.push(await person.words("Shadow"));
+    states.push(await person.look((root) => root.activeElement?.ariaValueNow));
     assert.deepEqual(states, ["true", "false", "true", "false", "true", "110"]);
   });
 

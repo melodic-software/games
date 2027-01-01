@@ -1,0 +1,108 @@
+import type { Neighbors } from "../../core/comment-list.ts";
+import { hasMark } from "../../core/compose.ts";
+import { threadIdOf } from "../../core/log.ts";
+import { timeOfLastReply } from "../../core/new-reply.ts";
+import { quietKey } from "../keys.ts";
+import type { CalloutsOnPage, Desk, View } from "../slice.ts";
+import { word } from "../strings.ts";
+import { openEditor } from "./editor.ts";
+import { type Home, type KeepPlacement, ownWindow } from "./own-window.ts";
+
+interface Around {
+  readonly home: Home;
+  readonly panel: HTMLElement;
+  readonly nodeOfCallout: CalloutsOnPage["nodeOf"];
+  readonly keepPlacement: KeepPlacement;
+  readonly neighborsOf: (opened: string) => Neighbors;
+}
+
+function keysBetween(
+  { drafts, openThread, session }: Desk<"goTo">,
+  neighborsOf: Around["neighborsOf"],
+) {
+  let around: Neighbors = { next: undefined, previous: undefined };
+  let target: string | undefined;
+  const keyTo = (where: keyof Neighbors): HTMLButtonElement =>
+    quietKey({ words: "", icon: "down", name: word(`editor.${where}`), class: where }, () => {
+      const { comment } = around[where] ?? {};
+      if (comment) {
+        openThread(comment.id);
+      }
+    });
+  const [previous, next] = [keyTo("previous"), keyTo("next")];
+  const place = quietKey({ words: "", icon: "spot", name: word("thread.showPlace") }, () => {
+    if (target !== undefined) {
+      session.goTo(target);
+    }
+  });
+  return {
+    keys: [previous, next, place],
+    show({ comments }: View): void {
+      const { item } = drafts.now() ?? {};
+      const known = item && comments.get(threadIdOf(item));
+      const isReply = item?.motivation === "replying";
+      around = known ? neighborsOf(known.comment.id) : { next: undefined, previous: undefined };
+      target = known && hasMark(known.comment) ? known.comment.target[0].id : undefined;
+      previous.hidden = !isReply;
+      next.hidden = !isReply;
+      place.hidden = !isReply;
+      previous.disabled = !around.previous;
+      next.disabled = !around.next;
+      place.disabled = target === undefined;
+    },
+  };
+}
+
+function tellSeen({ drafts, session }: Desk<"tellSeen">, { comments, seen }: View): void {
+  const { item } = drafts.now() ?? {};
+  const known = item && comments.get(threadIdOf(item));
+  const time = known ? timeOfLastReply(known) : "";
+  if (known && document.visibilityState === "visible" && time > (seen[known.comment.id] ?? "")) {
+    session.tellSeen(known.comment.id, time).catch(() => undefined);
+  }
+}
+
+export function openConversation(
+  desk: Desk<"useTool" | "withdraw" | "goTo" | "hide" | "tellSeen">,
+  { home, panel, nodeOfCallout, keepPlacement, neighborsOf }: Around,
+) {
+  const between = keysBetween(desk, neighborsOf);
+  const editor = openEditor(desk, { panel, nodeOfCallout });
+  const { node, handle, place: standAtMark } = editor;
+  const zone = home.zoneOf("conversation");
+  zone.node.append(zone.heading);
+  const own = ownWindow({
+    name: "conversation",
+    node,
+    handle,
+    home,
+    keepPlacement,
+    standAtMark,
+    focus: editor.focus,
+  });
+  let shown: View | undefined;
+  const seeAgain = (): void => shown && tellSeen(desk, shown);
+  editor.windowKeys.append(...between.keys, own.pullOut, ...own.keys);
+  return {
+    ...editor,
+    isInPanel: own.isInPanel,
+    enter(): void {
+      own.enter();
+      document.addEventListener("visibilitychange", seeAgain);
+    },
+    show(view: View): void {
+      shown = view;
+      const draft = desk.drafts.now();
+      zone.fill(draft && JSON.stringify([draft.item.id, desk.drafts.timesBegun()]));
+      own.show(view);
+      between.show(view);
+      editor.show(view);
+      seeAgain();
+    },
+    stop(): void {
+      document.removeEventListener("visibilitychange", seeAgain);
+      editor.stop();
+      own.stop();
+    },
+  };
+}

@@ -49,6 +49,7 @@ export const changeSentJourney: Journey = {
 
     await person.press("1");
     await person.press("Withdraw");
+    await person.press("Done");
     await person.sees("Withdrawn");
     const [gone] = await heard();
     assert.deepEqual([gone.comment, gone.withdrawn], ["c1", true]);

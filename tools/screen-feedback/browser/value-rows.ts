@@ -6,7 +6,6 @@ import {
   valueEditor,
 } from "@melodic-software/tuning-panel";
 
-import { optionCalled } from "../core/look-rules.ts";
 import type { LookValues, Theme } from "../core/ready-made.ts";
 import type { allRules, SettingName, Settings } from "../core/settings.ts";
 import {
@@ -16,6 +15,7 @@ import {
   type PageSeen,
   tokenOf,
 } from "../core/theme-colors.ts";
+import { optionCalled } from "../core/written-value.ts";
 import { quietKey } from "./keys.ts";
 import type { Desk } from "./slice.ts";
 import { word } from "./strings.ts";
@@ -76,6 +76,7 @@ interface About {
 export function valueRows(about: About) {
   const { subject, rules, desk, takeBack, takenBack, startsOpen, sets } = about;
   const { screen, session, explain, pageSeen } = desk;
+  screen.wear(new URL("./value-rows.css", import.meta.url).href);
   let shown: Settings | undefined;
   let given = listOf(subject, rules, { start: {}, now: {} });
   let handedOver = settingsIn(given);

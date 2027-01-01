@@ -30,14 +30,25 @@ const shapesOf = ({ target }: Pick<Comment, "target">): unknown[] =>
     const { width, height } = boxAround(shape?.points ?? []);
     return [shape?.kind, width, height];
   });
+const rowAround = (person: Person): Promise<string[]> =>
+  person.look((root) =>
+    [
+      ...(root.activeElement?.closest('[role="toolbar"]')?.querySelectorAll("button:enabled") ??
+        []),
+    ].map((key) => key.ariaLabel ?? ""),
+  );
 async function tabTo({ keyboard }: Page, person: Person, name: string, key = "Tab"): Promise<void> {
+  const passed: string[] = [];
   for (let presses = 0; presses < 40; presses += 1) {
-    if ((await person.focused()).startsWith(name)) {
+    const focused = await person.focused();
+    if (focused.startsWith(name)) {
       return;
     }
-    await keyboard.press(key);
+    passed.push(focused.slice(0, 30));
+    const isInRow = (await rowAround(person)).some((one) => one.startsWith(name));
+    await keyboard.press(isInRow ? "ArrowRight" : key);
   }
-  assert.fail(`Tab does not lead to ${name}`);
+  assert.fail(`Tab does not lead to ${name}, only to ${passed.join(" | ")}`);
 }
 
 suite("change marks", { concurrency: 3 }, () => {
@@ -82,6 +93,7 @@ suite("change marks", { concurrency: 3 }, () => {
       await keyboard.press("Escape");
       await mouse.up();
       assert.deepEqual(await sizesOfMarks(person), [wide]);
+      await useTool(page, person, "Point");
       await drag(below, true);
       await person.sees("and 1 more");
       await person.write("Too wide");
@@ -118,7 +130,8 @@ suite("change marks", { concurrency: 3 }, () => {
           const wanted = sizes.map(([across, down]) => ({ width: across, height: down }));
           assert.deepEqual(await valueAtLast(() => sizesOfMarks(person), wanted), wanted);
         };
-        await use("Ellipse");
+        await use("Other shapes");
+        await use("Ellipse", "ArrowDown");
         await person.mayMark();
         const middleOfWindow = { x: width / 2, y: 400 };
         const corner = { x: middleOfWindow.x - 64, y: 160 };
@@ -142,23 +155,29 @@ suite("change marks", { concurrency: 3 }, () => {
 
         await use("Clear marks", "Shift+Tab");
         await marksAre();
-        assert.equal(await person.words("About the whole page"), "Too wide");
+        assert.equal(await person.words("Comment"), "Too wide");
         await use("Undo");
         await person.sees("An ellipse on");
         await marksAre([129, 64]);
-        await use("Delete unsent", "Shift+Tab");
+        await use("Delete", "Shift+Tab");
         await person.seesNoLonger("Too wide");
         await marksAre();
+        await use("Settings", "Shift+Tab");
         await use("Undo");
         await person.sees("An ellipse on");
         assert.equal(await person.words("Comment"), "Too wide");
-        await use("Add");
-        await person.seesNoLonger("An ellipse on BaysAdd");
+        await use("Add\n");
+        await person.seesNoLonger("Send now");
 
-        await use("Hide mark 1");
+        if (width < 480) {
+          await use("Unfold");
+        }
+        await use("1");
+        await use("Hide this mark", "Shift+Tab");
         await person.shows([]);
-        await use("Show mark 1");
+        await use("Show this mark", "Shift+Tab");
         await person.shows(["1"]);
+        await keyboard.press("Escape");
         await use("Send all");
         const [{ comments }] = (await ask({ word: "listen" })).batches;
         assert.deepEqual(comments.map(shapesOf), [[["ellipse", 129, 64]]]);

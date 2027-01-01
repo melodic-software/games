@@ -46,7 +46,7 @@ import { openPointer } from "./surface/pointer.ts";
 import { openFinder } from "./surface/resolve.ts";
 import { watchTyped } from "./surface/typed-now.ts";
 import { untilAll } from "./surface/until-all.ts";
-import { toolKey } from "./tool-key.ts";
+import { toolGroupKey, toolKey } from "./tool-key.ts";
 import { calloutSliceIn, panelSlicesIn, toolsIn } from "./tools-in.ts";
 
 export interface Around {
@@ -78,7 +78,12 @@ export interface Ways {
 
 const look = {
   name: "tool",
-  parts: partStyles,
+  parts: [
+    ...partStyles,
+    new URL("./dock/dock.css", import.meta.url),
+    new URL("./file-view/file-view.css", import.meta.url),
+    new URL("./zones/zones.css", import.meta.url),
+  ],
   own: new URL("./desk/desk.css", import.meta.url),
 } as const;
 const isOutermost = window === top;
@@ -138,7 +143,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     ? openDesk({
         ...ways,
         ...host,
-        slices: panelSlicesIn(ways.slices, toolKey),
+        slices: panelSlicesIn(ways.slices, { ofTool: toolKey, ofGroup: toolGroupKey }),
         firstTool,
         pageSeen: () => theme?.pageSeen() ?? pageAtStart,
         tryOn(look) {
@@ -149,6 +154,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
         pictures,
         finder,
         nodeOfCallout,
+        keptFocus: () => focus,
       })
     : undefined;
   const callouts = desk && openCalloutsBeside(desk);
@@ -268,7 +274,8 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     const comments = knownComments({ state, ...others });
     const shown = { ...others, state, comments, places, isDisconnected };
     view = { ...shown, ...(active !== undefined && !isDisconnected && { tool: active }) };
-    const isPaused = view.settings.now.pause && isBusy(view);
+    const isWritingHere = desk?.drafts.now() !== undefined;
+    const isPaused = view.settings.now.pause && isBusy(view, isWritingHere);
     adapter.pause(isPaused);
     holdMotion(isPaused, isFirst);
     dress();
@@ -390,6 +397,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
       sheet: host.theme,
       look: valuesAtStart,
       read(next) {
+        desk?.startPanelAt(next.isFromRight ? "bottom-left" : "bottom-right");
         if (!isOutermost && JSON.stringify(next) !== JSON.stringify(style)) {
           style = next;
           passStyle();
@@ -443,5 +451,5 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   }
 }
 
-const isBusy = ({ tool: active, writing, isDisconnected }: View): boolean =>
-  !isDisconnected && (active !== undefined || writing !== undefined);
+const isBusy = ({ tool: active, writing, isDisconnected }: View, isWritingHere: boolean): boolean =>
+  !isDisconnected && (active !== undefined || writing !== undefined || isWritingHere);

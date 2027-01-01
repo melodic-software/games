@@ -15,6 +15,13 @@ type Shown = AgentNow | { readonly is: "disconnected" };
 const isAnnounced = ({ is }: Shown): boolean =>
   is === "read" || is === "working" || is === "disconnected";
 
+function subjectOf({ is }: Shown): "ofAgent" | "ofComments" | "ofTool" {
+  if (is === "disconnected") {
+    return "ofTool";
+  }
+  return is === "unread" || is === "read" ? "ofComments" : "ofAgent";
+}
+
 const inUnit = (count: number, unit: "minute" | "hour" | "day"): string =>
   new Intl.NumberFormat("en", { style: "unit", unit }).format(Math.floor(count));
 function ageOf(minutes: number): string {
@@ -37,7 +44,7 @@ export const presence: PanelSlice<"used"> = ({ session, drafts }) => {
   const news = make("p", { class: "unseen", role: "status" });
   const node = make(
     "div",
-    { class: "presence" },
+    { class: "presence", role: "group" },
     picture,
     make("span", { class: "presence-says" }, make("span", {}, head, age), more),
     news,
@@ -76,7 +83,6 @@ export const presence: PanelSlice<"used"> = ({ session, drafts }) => {
     const idle = "lastActive" in shown ? minutesSince(shown.lastActive) : undefined;
     say(age, minutes === 0 ? "" : ` · ${ageOf(minutes)}`);
     say(more, idle === undefined ? about : lastActive(idle));
-    more.title = more.textContent;
   }
   function tick(): void {
     clock = undefined;
@@ -92,7 +98,8 @@ export const presence: PanelSlice<"used"> = ({ session, drafts }) => {
       return;
     }
     const shown: Shown = view.isDisconnected ? { is: "disconnected" } : agentNow(view, Date.now());
-    const words = word(`presence.${shown.is}`);
+    const state = word(`presence.${shown.is}`);
+    const words = word(`presence.${subjectOf(shown)}`, { state });
     const about = aboutOf(shown);
     if (node.dataset.is !== shown.is) {
       node.dataset.is = shown.is;
@@ -100,8 +107,10 @@ export const presence: PanelSlice<"used"> = ({ session, drafts }) => {
       const announcement = about ? `${words}. ${about}` : words;
       say(news, isAnnounced(shown) ? announcement : "");
     }
-    say(head, words);
+    say(head, state);
     drawTimes(shown, about);
+    node.ariaLabel = words;
+    node.title = `${words}${age.textContent}\n${more.textContent}`.trim();
   }
   return {
     node,

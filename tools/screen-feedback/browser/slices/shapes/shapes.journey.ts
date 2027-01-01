@@ -4,16 +4,18 @@ import { isDeepStrictEqual } from "node:util";
 import type { Comment } from "#core/generated/feedback-log.ts";
 import { readSelectors } from "#core/selectors.ts";
 import { boxAround } from "#core/shapes.ts";
+import { pressTool } from "#node/fixtures/stage.ts";
 import { valueAtLast } from "#node/fixtures/value-at-last.ts";
 import type { Journey } from "#node/journey.ts";
 
 type Offset = readonly [number, number];
 
-export const ellipseJourney: Journey = {
+export const shapesJourney: Journey = {
   name: "an ellipse is pulled and moved by drag and by clicks, also after it was sent",
   async go({ page, person, place, run }) {
     const { mouse, keyboard } = page;
     const { x, y } = await place.thing(page);
+    await run(["set", "windows.conversation.place", "mark"]);
     const goTo = ([right, down]: Offset): Promise<void> => mouse.move(x + right, y + down);
     async function drag(from: Offset, to: Offset): Promise<void> {
       await goTo(from);
@@ -42,7 +44,7 @@ export const ellipseJourney: Journey = {
       return [shape?.kind, width, height];
     }
 
-    await person.press("Ellipse");
+    await pressTool(person, "Ellipse");
     await person.mayMark();
     await drag([-60, -30], [60, 30]);
     await person.sees("Add");

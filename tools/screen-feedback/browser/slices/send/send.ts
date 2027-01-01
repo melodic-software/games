@@ -27,7 +27,8 @@ export const send: PanelSlice = ({ drafts, explain, focusPanel }) => {
     "small",
     "go",
   );
-  const row = make("div", { class: "send" }, told, count.node, key);
+  const roomForCount = make("span", { class: "room-for-count" }, count.node);
+  const row = make("div", { class: "send" }, told, roomForCount, key);
   const about = make("p", { class: "told", id: "lost-about" });
   const failed = make("p", { class: "told", role: "status" });
   const wayOut = make(
@@ -57,7 +58,7 @@ export const send: PanelSlice = ({ drafts, explain, focusPanel }) => {
       await drafts.sendAll(() => waiting.flatMap(({ item, reason }) => (reason ? [] : [item.id])));
       const stays = waiting.find(({ reason }) => reason === "too-long");
       say(told, stays?.reason ? explain(new Refused(stays.reason, stays.item.id)) : "");
-      if (isByKey && row.hidden && !hasFocus()) {
+      if (isByKey && key.disabled && !hasFocus()) {
         focusPanel();
       }
     } catch (error) {
@@ -119,7 +120,7 @@ export const send: PanelSlice = ({ drafts, explain, focusPanel }) => {
           reason === undefined || reason === "too-long";
         const { length } = waiting.filter(isToSend);
         count.show(length);
-        row.hidden = length === 0;
+        key.disabled = length === 0;
       },
     },
   ];

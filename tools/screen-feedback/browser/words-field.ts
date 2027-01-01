@@ -4,18 +4,11 @@ import { openWritingBox, type WritingBox } from "@melodic-software/message-compo
 import { newIdAlsoOnPlainHttp } from "../core/annotation.ts";
 import { saysSomething } from "../core/compose.ts";
 import { attachmentsOf } from "../core/files.ts";
-import type { Comment } from "../core/generated/feedback-log.ts";
 import { limits } from "../core/limits.ts";
-import { textOf, withText } from "../core/text.ts";
+import { textOf } from "../core/text.ts";
 import { pictureKey } from "./picture-key.ts";
 import type { Desk, Draft } from "./slice.ts";
 
-interface Given {
-  readonly name: string;
-  readonly hint?: string;
-  readonly takes: (draft: Draft) => boolean;
-  readonly start?: () => Comment;
-}
 export interface WordsField {
   readonly box: WritingBox;
   show(): void;
@@ -26,40 +19,30 @@ export interface WordsField {
 const named = (one: Blob): File =>
   one instanceof File ? one : new File([one], one.type.replace("/", "."), { type: one.type });
 
-export function wordsField(desk: Desk<"useTool">, given: Given): WordsField {
+export function wordsField(desk: Desk<"useTool">, name: string): WordsField {
   const { screen, session, drafts, files, settings } = desk;
-  const { name, hint, takes, start } = given;
   let inBox = new Map<string, Blob>();
   let shown: string | undefined;
   let inField = "";
   let trouble = "";
-  const mine = (): Draft | undefined => {
-    const draft = drafts.now();
-    return draft && takes(draft) ? draft : undefined;
-  };
-  function begin(words: string): void {
-    if (start && !mine()) {
-      drafts.begin({ item: withText(start(), words) });
-    }
-  }
-  const picture = pictureKey(desk, { began: () => begin(""), failed: (why) => box.tell(why) });
+  const picture = pictureKey(desk, (why) => box.tell(why));
   const box = openWritingBox({
     screen,
     name,
-    ...(hint && { hint }),
     letters: limits.letters,
     pictures: desk.fileLimits,
     pasteOn: "box",
+    openPicture(_, at) {
+      desk.viewFiles(attachmentsOf(drafts.now()?.item ?? { body: [] }), at);
+    },
     beside: [picture.key],
     changed: takeFiles,
     draft: {
       read: () => "",
       keep(words) {
         inField = words;
-        if (mine()) {
+        if (drafts.now()) {
           drafts.write(words);
-        } else if (words !== "") {
-          begin(words);
         }
       },
     },
@@ -77,7 +60,6 @@ export function wordsField(desk: Desk<"useTool">, given: Given): WordsField {
       const file = named(one);
       inBox.set(id, one);
       files.remember(id, file);
-      begin("");
       drafts.attach(id, { name: file.name, type: file.type, content: file });
     }
   }
@@ -91,7 +73,7 @@ export function wordsField(desk: Desk<"useTool">, given: Given): WordsField {
     }
   }
   function enter(isToSend: boolean): void {
-    const { item } = mine() ?? {};
+    const { item } = drafts.now() ?? {};
     const isSaid = !box.isEmpty || (item !== undefined && saysSomething(item));
     if (isToSend) {
       void send();
@@ -101,12 +83,11 @@ export function wordsField(desk: Desk<"useTool">, given: Given): WordsField {
       void drafts.close();
     }
   }
-  field.addEventListener("focus", () => begin(""));
   field.addEventListener("keydown", (event) => {
     if (isEnterToSend(event)) {
       event.preventDefault();
       enter(event.ctrlKey || event.metaKey);
-    } else if (event.key === "Escape" && !event.isComposing && mine() && !drafts.waitsFor()) {
+    } else if (event.key === "Escape" && !event.isComposing && drafts.now() && !drafts.waitsFor()) {
       event.stopPropagation();
       drafts.dismiss();
     }
@@ -123,7 +104,7 @@ export function wordsField(desk: Desk<"useTool">, given: Given): WordsField {
     }
   }
   function filesNow(draft: Draft | undefined): Blob[] {
-    const arrived = (): void => box.putPictures(filesNow(mine()));
+    const arrived = (): void => box.putPictures(filesNow(drafts.now()));
     const attached = draft ? attachmentsOf(draft.item) : [];
     inBox = new Map(attached.map((one) => [one.id, files.get(one, arrived)]));
     return [...inBox.values()];
@@ -133,7 +114,7 @@ export function wordsField(desk: Desk<"useTool">, given: Given): WordsField {
     send,
     enter,
     show() {
-      const draft = mine();
+      const draft = drafts.now();
       const ids = draft && attachmentsOf(draft.item).map(({ id }) => id);
       const next =
         draft &&

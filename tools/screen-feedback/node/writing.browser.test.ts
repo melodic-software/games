@@ -12,6 +12,7 @@ import { withText } from "../core/text.ts";
 import { type Loop, openLoop, openWholeLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { heardBy } from "./fixtures/places.ts";
+import { pressInSettings } from "./fixtures/stage.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 import { readLog, writeLog } from "./log-file.ts";
 
@@ -19,7 +20,7 @@ const inBrowser = {
   skip: findNewestChromium() ? false : "Run: npx playwright-core install chromium",
   timeout: 30_000,
 };
-const field = "About the whole page";
+const field = "Comment";
 
 async function markIn(page: Page, person: Person, selector: string): Promise<void> {
   const box = await page.locator(selector).boundingBox();
@@ -32,7 +33,7 @@ test("a dialog that keeps the focus does not take the words", inBrowser, async (
   const page = await open("/trap");
   const person = await personAt(page);
   await page.click("#why");
-  await person.press("Say what you want");
+  await person.press("Whole page");
   await person.write("For the tool");
   assert.equal(await person.words(field), "For the tool");
   assert.equal(await page.inputValue("#why"), "");
@@ -43,7 +44,7 @@ test("a page that takes the focus does not get the next words", inBrowser, async
   const { open } = await openLoop(cleanUp);
   const page = await open("/dialog");
   const person = await personAt(page);
-  await person.press("Say what you want");
+  await person.press("Whole page");
   await person.write("One");
   await page.evaluate(() => document.querySelector<HTMLElement>("#ask")?.focus());
   await person.write(" two");
@@ -63,7 +64,7 @@ test("a popover of the page does not lie over the tool", inBrowser, async () => 
   const { open } = await openLoop(cleanUp);
   const page = await open("/page");
   const person = await personAt(page);
-  await person.press("Say what you want");
+  await person.press("Whole page");
   await person.write("One");
   await page.evaluate(async () => {
     const hint = document.createElement("div");
@@ -95,7 +96,7 @@ test("a page that writes itself anew keeps the tool and the words", inBrowser, a
   await using cleanUp = new AsyncDisposableStack();
   const { open, run, kill } = await openWholeLoop(cleanUp);
   const page = await open("/page");
-  await (await personAt(page)).press("Say what you want");
+  await (await personAt(page)).press("Whole page");
   await page.keyboard.type("One");
   await page.evaluate(() => {
     const { documentElement: old } = document;
@@ -113,7 +114,7 @@ test("a page that writes itself anew keeps the tool and the words", inBrowser, a
   for (const isClosed of [true, false]) {
     await rewrite(page, isClosed);
     await page.waitForSelector("[data-screen-feedback]");
-    await (await personAt(page)).sees("Agent: Offline");
+    await (await personAt(page)).sees("Offline");
     await page.keyboard.type(isClosed ? " two" : " three");
   }
   assert.equal(await (await personAt(page)).words(field), "One and two three");
@@ -164,13 +165,13 @@ test("a click into a frame leaves the tool", inBrowser, async () => {
   const { open } = await openLoop(cleanUp);
   const page = await open("/prototype");
   const person = await personAt(page);
-  await person.press("Say what you want");
+  await person.press("Whole page");
   await person.write("One");
   const note = page.frameLocator("iframe").locator("#note");
   await note.click();
   await page.keyboard.type("Mine");
   assert.deepEqual(
-    [await note.inputValue(), await person.words("About the whole page")],
+    [await note.inputValue(), await person.words("Comment")],
     ["Mine", "One"],
     "in the frame, in the tool",
   );
@@ -197,21 +198,23 @@ test("words that are dictated may come after the key", inBrowser, async () => {
   assert.equal(await person.words("Reply"), "Make it green");
   await page.keyboard.press("Enter");
   await person.seesNoLonger("Add");
+  await page.keyboard.press("Alt+Shift+KeyF");
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   await person.sees("Add");
 });
 
-test("after the comment on the whole page the next one is typed at once", inBrowser, async () => {
+test("after a comment on the whole page one press begins the next one", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { open } = await openLoop(cleanUp);
   const page = await open("/page");
   const person = await personAt(page);
-  await person.press("Say what you want");
+  await person.press("Whole page");
   await person.write("One");
   await page.keyboard.press("Control+Enter");
-  await person.write("Two");
   await person.sees("Sent");
+  await person.press("Whole page");
+  await person.write("Two");
   assert.equal(await person.words(field), "Two");
 });
 
@@ -232,7 +235,7 @@ test("words that are dictated may come after a click on Send all", inBrowser, as
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
 
-  await person.press("Say what you want");
+  await person.press("Whole page");
   await page.keyboard.insertText("The whole page");
   await person.press("Send all");
   await page.keyboard.insertText("is slow");
@@ -249,7 +252,7 @@ test("words that are dictated may come after Send all by key", inBrowser, async 
   const { open } = await openLoop(cleanUp);
   const page = await open("/page");
   const person = await personAt(page);
-  await person.press("Say what you want");
+  await person.press("Whole page");
   await page.keyboard.insertText("The whole page");
   await person.sees("Send all");
   const isAtSend = (): Promise<boolean> =>
@@ -303,14 +306,14 @@ test("what is written while nobody can keep it is not lost", inBrowser, async ()
   await person.press("Point");
   await markIn(page, person, "#save");
   await person.write("Before");
-  await person.sees("Not sent");
+  await person.seesKey("Send all");
   assert.equal(await isHeld(), true);
 
   await kill();
   await person.write(" and after");
   await page.keyboard.press("Enter");
   await person.sees("Not saved yet");
-  await person.sees("Feedback tool: Disconnected");
+  await person.sees("Disconnected");
   assert.equal(await person.words("Comment"), "Before and after");
   assert.equal(await isHeld(), false);
   await page.click("h1");
@@ -335,14 +338,13 @@ test("a program that slept keeps what was written meanwhile", inBrowser, async (
   await using cleanUp = new AsyncDisposableStack();
   const { open, run, signal } = await openWholeLoop(cleanUp);
   const person = await personAt(await open("/page"));
-  await person.press("Say what you want");
+  await person.press("Whole page");
   signal("SIGSTOP");
   cleanUp.defer(() => signal("SIGCONT"));
   await person.write("Good morning");
   await person.sees("Not saved yet");
   signal("SIGCONT");
   await person.seesNoLonger("Not saved yet");
-  await person.sees("Not sent");
   await person.press("Send all");
   await person.sees("Sent");
   assert.equal((await run(["comments"])).answer.comments[0].text, "Good morning");
@@ -370,7 +372,7 @@ test("a comment that is too long says which one it is", inBrowser, async () => {
   const page = await open("/page");
   const person = await personAt(page);
   for (const words of ["Short", "a".repeat(limits.letters + 1)]) {
-    await person.press("Say what you want");
+    await person.press("Whole page");
     await page.keyboard.insertText(words);
     await page.keyboard.press("Enter");
     await person.sees("Not sent");
@@ -383,7 +385,7 @@ test("a comment that is too long says which one it is", inBrowser, async () => {
 
 async function sendFirst(loop: Loop, page: Page): Promise<Person> {
   const person = await personAt(page);
-  await person.press("Say what you want");
+  await person.press("Whole page");
   await person.write("Too small");
   await page.keyboard.press("Control+Enter");
   const { answer } = await loop.run(["listen"]);
@@ -411,7 +413,7 @@ test(
     const { popup, other } = await secondWindow(page);
     async function clear(): Promise<void> {
       await page.bringToFront();
-      await person.press("Clear history");
+      await pressInSettings(person, "Clear history");
       await person.press("Delete");
       await person.seesNoKey("Clear history");
       await popup.bringToFront();
@@ -430,7 +432,7 @@ test(
     await other.seesNoLonger("Add");
     assert.equal((await loop.ask({ word: "comments" })).unsentCount, 0);
 
-    await other.press("Say what you want");
+    await other.press("Whole page");
     await other.write("Slow");
     await popup.keyboard.press("Control+Enter");
     await other.sees("Sent");
@@ -454,7 +456,7 @@ test(
     const page = await loop.open("/page");
     const person = await personAt(page);
     await person.sees('"Half a reply"');
-    await person.press("Say what you want");
+    await person.press("Whole page");
     await person.write("Another one");
     await person.press("Send all");
     await person.seesNoKey("Send all");
@@ -504,9 +506,9 @@ test("a comment that is withdrawn takes no reply", inBrowser, async () => {
 
   await person.press("Delete");
   await person.seesNoLonger("Twice");
+  await person.press("Done");
   await person.sees("Withdrawn");
   await person.press("1");
-  await person.press("Say what you want");
   await person.seesNoKey("Send now");
   assert.equal((await loop.ask({ word: "comments" })).unsentCount, 0);
 });
@@ -521,12 +523,13 @@ test("with the keyboard alone, the focus never leaves the tool", inBrowser, asyn
     await page.keyboard.press("Enter");
     assert.equal(await valueAtLast(person.focused, next), next, `after "${key}"`);
   };
-  await enter("Say what you want", field);
+  await enter("Whole page", field);
   await person.write("Slow");
   await page.keyboard.press("Escape");
   await enter("Send all", "Feedback");
-  await enter("Hide marks", "Show marks");
-  await enter("Show marks", "Hide marks");
+  await enter("Show marks", "Show marks");
+  await person.isOff("Show marks");
+  await enter("Show marks", "Show marks");
   await enter("1", "Reply");
   await person.write("Twice");
   await person.seesNoKey("Withdraw");
@@ -540,6 +543,7 @@ test("with the keyboard alone, the focus never leaves the tool", inBrowser, asyn
   await enter('Withdraw "Too small', "Feedback");
   await person.seesNoKey("Send now");
 
+  await enter("Settings", "Settings");
   await enter("Clear history", "Keep");
   const about = await person.look((root) => {
     const id = root.activeElement?.closest("[aria-describedby]")?.getAttribute("aria-describedby");
@@ -564,7 +568,7 @@ test("the agent is told when the page hears what is typed", inBrowser, async () 
   ]);
   await popup.waitForSelector("[data-screen-feedback]");
   const person = await personAt(popup);
-  await person.press("Say what you want");
+  await person.press("Whole page");
   await person.write("x");
   const isHeard = (await heardBy(popup)).includes("keydown x");
   assert.equal((await run(["comments"])).answer.limit !== undefined, isHeard);

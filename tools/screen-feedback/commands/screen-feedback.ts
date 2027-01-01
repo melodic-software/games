@@ -9,6 +9,7 @@ import type { Some } from "../core/annotation.ts";
 import { isLook, lookNames } from "../core/look-rules.ts";
 import { openSettings } from "../core/open-settings.ts";
 import { allowedBy, allRules, layers, readWritten } from "../core/settings.ts";
+import { allowedPlaces } from "../core/window-placements.ts";
 import { answerSettings } from "../node/answer-settings.ts";
 import { callProcess, startProcess } from "../node/call-process.ts";
 import {
@@ -104,6 +105,7 @@ const help = `A person points at a running page and says what is wrong; you answ
       .screen-feedback/settings.json. An open window shows it at once. What the user has set wins
       over the repository. Without a value it is reset. The settings and their defaults:
 ${linesOfSettings}
+      Where a window stands: set windows.panel.place left  (${allowedPlaces})
       The look begins with the theme, and these lie on top. "settings <name>" says what each can be:
 ${linesOfLook}
       Another theme takes them back; what was changed is kept as a theme, and "note" says its name.
@@ -243,8 +245,11 @@ function setOf(name: string | undefined, text: string | undefined, layer = "user
       `Say what to set: set textSize 120. --scope is one of: ${layers.join(", ")}.`,
     );
   }
-  const value = text === undefined ? {} : { value: readWritten(name, text) };
-  return { word: "set", name, scope: known, ...value };
+  return {
+    word: "set",
+    scope: known,
+    ...(text === undefined ? { name } : readWritten(name, text)),
+  };
 }
 
 async function calloutsRequest(source: string | undefined, page?: string): Promise<Request> {

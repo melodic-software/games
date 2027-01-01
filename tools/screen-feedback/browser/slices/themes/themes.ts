@@ -16,7 +16,7 @@ import { valueRows } from "../../value-rows.ts";
 import { nameField } from "./name-field.ts";
 import { themeCard } from "./theme-card.ts";
 
-export const aboutThemes = {
+const aboutThemes = {
   name: "themes",
   icon: {
     name: "themes",
@@ -35,10 +35,19 @@ const fromWhom = {
 const titleOf = (name: ContrastFault["front"]): string => rulesOfLook[name].title;
 const roundedDown = (ratio: number): string => (Math.floor(ratio * 10) / 10).toFixed(1);
 
+export const themesKey: PanelSlice = ({ openWindow }) => ({
+  node: quietKey({ words: aboutThemes.title, icon: aboutThemes.icon, help: aboutThemes.help }, () =>
+    openWindow(aboutThemes.name),
+  ),
+  place: "body",
+  show: () => undefined,
+});
+
 type Actions = readonly { readonly words: string; readonly choose: () => void }[];
 
 export const themes: PanelSlice<"set" | "changeThemes"> = (desk) => {
   const { session, explain, pageSeen, hasRepository } = desk;
+  desk.screen.wear(new URL("./themes.css", import.meta.url).href);
   let shown: Settings | undefined;
   let page: PageSeen | undefined;
   let cards: readonly ReturnType<typeof themeCard>[] = [];

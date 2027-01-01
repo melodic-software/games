@@ -6,8 +6,9 @@ type AboutSettings = Extract<Request, { word: "settings" | "set" }>;
 
 export function answerSettings(settings: OpenSettings, request: AboutSettings): Response {
   const wanted = allRules.filter(([name]) => (request.name ?? name) === name);
-  if (request.name !== undefined && wanted.length === 0) {
-    const names = allRules.map(([name]) => name).join(", ");
+  const isAboutWindows = request.name?.split(".")[0] === "windows";
+  if (request.name !== undefined && wanted.length === 0 && !isAboutWindows) {
+    const names = [...allRules.map(([name]) => name), "windows"].join(", ");
     return refusal(`There is no setting "${request.name}". There are: ${names}.`, ["settings"]);
   }
   const notes: string[] = [];
@@ -24,7 +25,7 @@ export function answerSettings(settings: OpenSettings, request: AboutSettings): 
       throw error;
     }
   }
-  const { now, from, themes } = settings.now();
+  const { now, from, themes, windows } = settings.now();
   const mistakes = settings.mistakes();
   const isCovered = ([name]: (typeof wanted)[number]): boolean =>
     request.word === "set" && request.value !== undefined && from[name] !== request.scope;
@@ -48,6 +49,7 @@ export function answerSettings(settings: OpenSettings, request: AboutSettings): 
           },
         ]),
       ),
+      ...((request.name === undefined || isAboutWindows) && { windows }),
       ...(notes.length > 0 && { note: notes.join(" ") }),
       ...(mistakes.length > 0 && { mistakes }),
     },

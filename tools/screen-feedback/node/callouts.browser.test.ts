@@ -251,7 +251,7 @@ suite("callouts", { concurrency: 4 }, () => {
   test("the next page shows its callouts and the answers in the same tab", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person, ask, showCallouts, site } = await stageAt(cleanUp, "/page");
-    await person.press("Say what you want");
+    await person.press("Whole page");
     await person.write("Larger");
     await page.keyboard.press("Control+Enter");
     await person.sees("Sent");
@@ -270,6 +270,7 @@ suite("callouts", { concurrency: 4 }, () => {
     await showCallouts(about("h1", "About the next page"));
     await ask({ word: "reply", replies: [{ comment: "c1", status: "done", text: "It is" }] });
     await person.sees("About the next page");
+    await person.press("Done");
     await person.sees("It is");
     assert.equal(page.context().pages().length, 1);
     assert.equal(page.url(), `${site}/next`);
@@ -325,55 +326,6 @@ suite("callouts", { concurrency: 4 }, () => {
       await person.sees("About #near");
       assert.equal(namesOf((await seen(person)).cards), "A");
       await check();
-    },
-  );
-
-  test(
-    "in a narrow window the editor stays inside at each edge, also while it grows",
-    inBrowser,
-    async () => {
-      await using cleanUp = new AsyncDisposableStack();
-      const size = { width: 360, height: 640 };
-      const { page, person } = await stageAt(cleanUp, "/next", size);
-      await person.press("Point");
-      await person.mark(100, 60);
-      await person.write("One");
-      const editor = () =>
-        person.look((root) => {
-          const { left, top, right, bottom } =
-            root.querySelector(".editor")?.getBoundingClientRect() ?? new DOMRect();
-          const title = root.querySelector(".editor h2")?.getBoundingClientRect() ?? new DOMRect();
-          return { left, top, right, bottom, x: title.x + 10, y: title.y + title.height / 2 };
-        });
-      const corners = [
-        [0, 0],
-        [360, 0],
-        [360, 640],
-        [0, 640],
-      ] as const;
-      for (const [x, y] of corners) {
-        const before = await editor();
-        await page.mouse.move(before.x, before.y);
-        await page.mouse.down();
-        await page.mouse.move(x, y, { steps: 5 });
-        await page.mouse.up();
-        const { left, top, right, bottom } = await editor();
-        assert.ok(left >= 0 && top >= 0 && right <= size.width && bottom <= size.height);
-        const [across, down] = [
-          x === 0 ? left : size.width - right,
-          y === 0 ? top : size.height - bottom,
-        ];
-        assert.ok(across <= 10 && down <= 10, `it is at the edge: ${across}, ${down}`);
-      }
-      for (let line = 0; line < 12; line += 1) {
-        await page.keyboard.press("Shift+Enter");
-      }
-      await person.write("end");
-      const { top, bottom } = await editor();
-      assert.ok(top >= 0 && bottom <= size.height, `it grew to ${top}, ${bottom}`);
-      await person.press("Close");
-      await person.seesNoLonger("Send now");
-      await person.sees("One");
     },
   );
 

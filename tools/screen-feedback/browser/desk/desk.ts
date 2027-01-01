@@ -1,4 +1,5 @@
 import { newIdAlsoOnPlainHttp, newReply } from "../../core/annotation.ts";
+import { neighborsOf } from "../../core/comment-list.ts";
 import { originOf } from "../../core/compose.ts";
 import type { FrameMark, MovedMark, SessionState, WriteCalls } from "../../core/contracts.ts";
 import { contentOf } from "../../core/edit.ts";
@@ -8,23 +9,19 @@ import { Refused } from "../../core/refused.ts";
 import { type Values, valuesAtStart } from "../../core/settings.ts";
 import type { Box } from "../../core/shapes.ts";
 import { textOf } from "../../core/text.ts";
+import { scrollThatUncovers } from "../../core/uncover.ts";
 import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
+import { openFileView } from "../file-view/file-view.ts";
 import { wordsForPerson } from "../refused-words.ts";
-import {
-  type CalloutsOnPage,
-  type Desk,
-  type Draft,
-  isAboutPage,
-  type PanelSlice,
-  type PictureKind,
-  type View,
-} from "../slice.ts";
+import type { CalloutsOnPage, Desk, Draft, PanelSlice, PictureKind, View } from "../slice.ts";
 import { lookAt, whereIs } from "../surface/look-at.ts";
 import type { Finder } from "../surface/resolve.ts";
+import { openConversation } from "./conversation.ts";
 import { openDrafts } from "./drafts.ts";
-import { openEditor } from "./editor.ts";
 import { keepPageWhenFilesDrop, openFiles } from "./files.ts";
+import type { KeptFocus } from "./keep-focus.ts";
 import { openLateWords } from "./late-words.ts";
+import type { KeepPlacement } from "./own-window.ts";
 import { openPanel } from "./panel.ts";
 import type { Pictures } from "./pictures.ts";
 import { undoByKey } from "./undo-by-key.ts";
@@ -50,6 +47,7 @@ interface Given
   readonly finder: Finder;
   readonly slices: readonly PanelSlice[];
   readonly nodeOfCallout: CalloutsOnPage["nodeOf"];
+  readonly keptFocus: () => KeptFocus;
 }
 
 export function openDesk({
@@ -68,6 +66,7 @@ export function openDesk({
   settingsOfNoUse,
   files: fileLimits,
   pictureGaps,
+  keptFocus,
 }: Given) {
   let view: View | undefined;
   let choosing:
@@ -87,6 +86,7 @@ export function openDesk({
     });
   }
   const files = openFiles({ readFile: (id) => drafts.pending(id) ?? session.readFile(id) });
+  const fileView = openFileView(files);
   const drafts = openDrafts({
     session,
     pictures,
@@ -96,16 +96,23 @@ export function openDesk({
     explain,
     changed: () => view && draw(view),
   });
+  let listed: Parameters<Desk["listed"]>[0] = [];
   const settings = (): Values => view?.settings.now ?? valuesAtStart;
   const desk: Desk = {
     screen,
     session,
     drafts,
     files,
+    viewFiles: (all, first) => fileView.open(all, first),
     addPicture,
     settings,
     openThread,
+    listed(comments): void {
+      listed = comments;
+      panel.countComments(comments.length);
+    },
     focusPanel: () => panel.focus(),
+    letFocusGo: () => keptFocus().letGo(),
     openWindow: (name) => panel.openWindow(name),
     explain,
     firstTool,
@@ -117,8 +124,19 @@ export function openDesk({
     fileLimits,
     ...(pictureGaps !== undefined && { pictureGaps }),
   };
-  const panel = openPanel(slices.flatMap((slice) => slice(desk)));
-  const editor = openEditor(desk, { panel: panel.node, nodeOfCallout });
+  const keepPlacement: KeepPlacement = (window, change) =>
+    void session.set(`windows.${window}`, change).catch(() => undefined);
+  const panel = openPanel(
+    slices.flatMap((slice) => slice(desk)),
+    { root, keepPlacement },
+  );
+  const editor = openConversation(desk, {
+    home: panel.home,
+    panel: panel.node,
+    nodeOfCallout,
+    keepPlacement,
+    neighborsOf: (opened) => neighborsOf([{ comments: listed }], opened),
+  });
   const late = openLateWords((last, words) => {
     const isGone = view && contentOf(newestSent(view.state, last.item)) === contentOf(last.item);
     const item = isGone ? newReply(threadIdOf(last.item)) : last.item;
@@ -126,6 +144,7 @@ export function openDesk({
     drafts.write(`${textOf(drafts.now()?.item ?? item)} ${words}`.trim());
   });
   let written: Draft | undefined;
+  let opened = "";
   keepPageWhenFilesDrop(root);
 
   function placeOf(comment: Comment): Pick<Draft, "target" | "where"> {
@@ -192,27 +211,39 @@ export function openDesk({
       drafts.begin({ item: known.unsent.at(-1) ?? newReply(id), ...placeOf(known.comment) });
     }
   }
-  function hasLostItsField(): boolean {
-    const { activeElement: at } = root;
-    return at !== null && !(at.localName === "textarea" && panel.node.contains(at));
-  }
   function draw(now: View): void {
     if (choosing && drafts.waitsFor() !== "area") {
       stopChoosing();
     }
     const last = written;
     written = drafts.now();
-    const isSame = last !== undefined && last.item.id === written?.item.id;
-    if (isSame && written && isAboutPage(written) && !isAboutPage(last)) {
-      panel.unfold();
-    }
-    if (last && !written && drafts.isWanted(last.item) && hasLostItsField()) {
+    if (last && !written && drafts.isWanted(last.item) && root.activeElement) {
       late.waitFor(last);
     }
-    panel.show(now);
+    panel.show(now, isMarkingBeside(now));
+    panel.holdOpen(isWritingInPanel() && !isJoining(now));
     panel.node.toggleAttribute("data-aside", drafts.waitsFor() === "area");
     editor.show(now);
+    const next = JSON.stringify([written?.item.id, drafts.timesBegun()]);
+    if (opened !== next) {
+      opened = next;
+      const { arrow, box } = written?.where ?? {};
+      uncover(arrow ?? box);
+    }
   }
+  function uncover(mark: Box | undefined): void {
+    const windows = [panel.node, editor.node].map((one) => one.getBoundingClientRect());
+    const by = mark ? scrollThatUncovers(mark, windows, innerHeight) : 0;
+    if (by !== 0) {
+      scrollBy({ top: by, behavior: "instant" });
+    }
+  }
+  const isJoining = ({ tool }: View): boolean => tool !== undefined && drafts.waitsFor() === "mark";
+  const isWritingInPanel = (): boolean => written !== undefined && editor.isInPanel();
+  const isMarkingBeside = (now: View): boolean =>
+    now.tool !== undefined &&
+    now.settings.now.whileMarking === "aside" &&
+    (isJoining(now) || !isWritingInPanel());
   function followChoice({ tool }: View): void {
     if (choosing?.isOn && tool === undefined) {
       stopChoosing();
@@ -223,9 +254,11 @@ export function openDesk({
   return {
     show(next: View): void {
       if (!view) {
-        root.append(panel.node, editor.node, late.node);
+        panel.enter();
+        root.append(late.node, fileView.node);
+        editor.enter();
       }
-      const wasDisconnected = view?.isDisconnected;
+      const { isDisconnected: wasDisconnected, tool: toolBefore } = view ?? {};
       view = next;
       if (next.isDisconnected && !wasDisconnected) {
         drafts.bringBack();
@@ -233,6 +266,9 @@ export function openDesk({
       followChoice(next);
       drafts.follow();
       draw(next);
+      if (toolBefore !== undefined && next.tool === undefined) {
+        keptFocus().bringBack();
+      }
       const item = drafts.now()?.item;
       const { status = "withdrawn" } = (item && next.comments.get(threadIdOf(item))) ?? {};
       if (item?.motivation === "replying" && status === "withdrawn") {
@@ -250,9 +286,6 @@ export function openDesk({
         session.setWriting(undefined);
         return;
       }
-      if (isAboutPage({ item })) {
-        panel.unfold();
-      }
       drafts.begin({ item, ...(item.motivation === "commenting" && placeOf(item)) });
     },
     mark(made: FrameMark): void {
@@ -263,6 +296,9 @@ export function openDesk({
       drafts.mark(made);
       if (!("isChange" in made.gesture)) {
         editor.focus();
+        if (!(made.gesture.isJoining || settings().toolLock)) {
+          session.useTool(undefined);
+        }
       }
     },
     stopWaiting: (): void => stopChoosing(),
@@ -275,12 +311,17 @@ export function openDesk({
     drafts,
     focus: panel.focus,
     panel: panel.node,
+    startPanelAt: panel.startAt,
     editor: editor.node,
     placeEditor: editor.place,
     unfold: panel.unfold,
     letsGo: late.letsGo,
     undoesByKey: undoByKey(root, drafts),
-    stop: editor.stop,
+    stop(): void {
+      editor.stop();
+      panel.stop();
+      fileView.stop();
+    },
   };
 }
 

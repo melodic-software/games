@@ -120,6 +120,16 @@ test("the help names every look value and where own themes stand", () => {
   assert.ok(stdout.includes(join(folder, "config", "screen-feedback", "themes")));
 });
 
+test("where a window stands can be set before a page is open", () => {
+  run(["set", "windows.panel.place", "left"]);
+  const set = JSON.parse(run(["set", "windows.panel.sideWidth", "30.5"]).stdout);
+  assert.deepEqual(set.windows, { panel: { place: "left", sideWidth: 30.5 } });
+  const { status, stdout } = run(["set", "windows.panel.place", "middle"]);
+  assert.equal(status, 1);
+  assert.match(JSON.parse(stdout).refused, /bottom-right, bottom-left/);
+  assert.deepEqual(JSON.parse(run(["set", "windows.panel"]).stdout).windows, {});
+});
+
 test("what another program is just setting is not lost", async () => {
   const path = join(folder, ".screen-feedback", "settings.json");
   mkdirSync(dirname(path), { recursive: true });

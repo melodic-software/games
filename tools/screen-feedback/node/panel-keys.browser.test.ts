@@ -9,10 +9,13 @@ import { byMouse, nowhere } from "./fixtures/ways.ts";
 
 const placesOfKeys = (person: Person): Promise<(readonly [string | null, number])[]> =>
   person.look((root) =>
-    [...root.querySelectorAll<HTMLElement>(".desk header button")].map(
-      (key) =>
-        [key.ariaLabel ?? key.textContent, Math.round(key.getBoundingClientRect().x)] as const,
-    ),
+    [...root.querySelectorAll<HTMLElement>(".desk > :is(header, footer) button")]
+      .filter((key) => key.checkVisibility())
+      .map((key) => {
+        const isShape = key.matches(".tool-group > .tool");
+        const name = isShape ? "the last shape" : (key.ariaLabel ?? key.textContent);
+        return [name, Math.round(key.getBoundingClientRect().x)] as const;
+      }),
   );
 const isRingWhole = (person: Person): Promise<boolean> =>
   person.look((root) => {
@@ -48,19 +51,18 @@ suite("keys of the panel", { concurrency: 3 }, () => {
       await person.seesNoLonger("Send now");
       await keyboard.press("Escape");
       await person.isOff("Point");
-      const listed = await person.look((root) => {
-        const { x, y } = root.querySelector(".thread")?.getBoundingClientRect() ?? new DOMRect();
-        return { x: x + 40, y: y + 10 };
-      });
       let words = "Wider";
       for (const clicks of [1, 2]) {
+        const listed = await person.look((root) => {
+          const { x, y } = root.querySelector(".thread")?.getBoundingClientRect() ?? new DOMRect();
+          return { x: x + 40, y: y + 10 };
+        });
         await mouse.click(listed.x, listed.y, { clickCount: clicks, delay: 5 });
         await person.sees("Send now");
         await person.write("!");
         words += "!";
         assert.equal(await valueAtLast(() => person.words("Comment"), words), words);
-        await mouse.click(listed.x, listed.y);
-        await person.goToKey("1");
+        await person.goToKey("Close");
         await keyboard.press("Escape");
         await person.seesNoLonger("Send now");
       }
@@ -77,7 +79,7 @@ suite("keys of the panel", { concurrency: 3 }, () => {
     await person.write("Wider");
     await keyboard.press("Enter");
     await person.seesNoLonger("Send now");
-    await person.goToKey("Point");
+    await person.goToKey("Settings");
     const seen = new Set<string>();
     for (let name = ""; !seen.has(name) && seen.size < 30; name = await person.focused()) {
       seen.add(name);
@@ -90,6 +92,30 @@ suite("keys of the panel", { concurrency: 3 }, () => {
       [...seen].some((name) => name.startsWith("1")),
       "the row was reached",
     );
+  });
+
+  test("the tools are one stop for Tab, and arrows go through them", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person } = await stageWith(cleanUp, cards);
+    const { keyboard } = page;
+    await person.goToKey("Fold");
+    const stops: string[] = [];
+    for (let name = ""; !name.startsWith("Point"); name = stops.at(-1) ?? "Point") {
+      await keyboard.press("Tab");
+      stops.push(await person.focused());
+    }
+    await keyboard.press("ArrowRight");
+    assert.equal(await person.focused(), "Rectangle");
+    await keyboard.press("ArrowRight");
+    assert.equal(await person.focused(), "Other shapes");
+    await keyboard.press("End");
+    assert.equal(await person.focused(), "Whole page");
+    await keyboard.press("ArrowRight");
+    assert.equal(await person.focused(), "Point");
+    await keyboard.press("Tab");
+    assert.equal(await person.focused(), "", "nothing can be sent, so the page follows");
+    await keyboard.press("Shift+Tab");
+    assert.equal(await person.focused(), "Point");
   });
 
   test("a press that ends on another key presses none", inBrowser, async () => {
@@ -122,9 +148,10 @@ suite("keys of the panel", { concurrency: 3 }, () => {
     assert.deepEqual(await placesOfKeys(person), atStart, "while writing");
     await person.write("Wider");
     await person.press("Clear marks");
-    await person.seesNoLonger("Send now");
+    await person.sees("The whole page");
     assert.deepEqual(await placesOfKeys(person), atStart, "after all marks are gone");
     await person.press("Undo");
+    await person.sees("An ellipse on");
     await person.press("Add");
     await person.seesNoLonger("Send now");
     assert.deepEqual(await placesOfKeys(person), atStart, "with a comment");
@@ -136,12 +163,12 @@ suite("keys of the panel", { concurrency: 3 }, () => {
     async () => {
       await using cleanUp = new AsyncDisposableStack();
       const { page, person } = await stageWith(cleanUp, cards);
-      await useTool(page, person, "Ellipse");
       for (const [x, y] of [
         [3, 3],
         [700, 300],
         [1100, 60],
       ] as const) {
+        await useTool(page, person, "Ellipse");
         await byMouse(
           page,
           [
@@ -165,7 +192,7 @@ suite("keys of the panel", { concurrency: 3 }, () => {
     },
   );
 
-  test("a question shows how to answer it", inBrowser, async () => {
+  test("a question is answered in its conversation", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person, ask } = await stageWith(cleanUp, cards);
     const { x, y } = await middle(page, "#north");
@@ -174,18 +201,16 @@ suite("keys of the panel", { concurrency: 3 }, () => {
     await person.write("Greener");
     await page.keyboard.press("Control+Enter");
     const [{ id }] = (await ask({ word: "listen" })).batches;
-    await person.seesNoKey("Answer");
     await ask({ word: "ack", batch: id });
     await ask({
       word: "reply",
       replies: [{ comment: "c1", status: "question", text: "How green?" }],
     });
-    await person.press("Answer comment 1");
+    await person.press("1");
     await person.write("Like the logo");
     await page.keyboard.press("Control+Enter");
     const [{ comments }] = (await ask({ word: "listen" })).batches;
     assert.equal(comments[0].reply, "Like the logo");
-    await person.seesNoKey("Answer");
   });
 });
 function north({ x, y }: { readonly x: number; readonly y: number }) {

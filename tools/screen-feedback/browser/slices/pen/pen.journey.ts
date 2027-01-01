@@ -27,6 +27,7 @@ export const penJourney: Journey = {
     await person.seesNoLonger("Add");
 
     for (const leave of [() => person.press("Add"), () => page.keyboard.press("Escape")]) {
+      await person.press("Pen");
       await person.mayMark();
       await page.mouse.move(x - 60, y);
       await page.mouse.down();

@@ -306,6 +306,7 @@ export async function openSession(
           }
         },
         hide: tab.hide,
+        filter: tab.filter,
         tellSeen: (comment, time) => inOrder(() => noteSeen(comment, time)),
         passMark: tab.passMark,
         passMoved: tab.passMoved,

@@ -31,24 +31,24 @@ suite("extensions", () => {
       const person = await personAt(page);
       await person.press("Sample");
       await person.sees("Comments: 0");
-      await person.seesNoKey("About the whole page");
+      await person.seesNoKey("Sort");
       const help = await person.look(
         (root) => root.querySelector<HTMLElement>('[aria-label="Sample"]')?.title,
       );
-      assert.equal(help, "A window that only a test adds");
+      assert.equal(help, "Sample\nA window that only a test adds");
 
       await person.press("Other window");
       await person.seesNoLonger("Comments: 0");
       await person.sees("Theme");
       assert.equal(await person.focused(), "Settings");
       await page.keyboard.press("Escape");
-      await person.goToKey("About the whole page");
+      await person.goToKey("Whole page");
 
       await person.press("Sample");
       await person.sees("Opened: 2");
       await page.keyboard.press("Escape");
       assert.equal(await person.focused(), "Sample");
-      await person.goToKey("About the whole page");
+      await person.goToKey("Whole page");
     },
   );
 
@@ -63,7 +63,7 @@ suite("extensions", () => {
           ({ textContent }) => textContent === "Sample tool",
         )?.title,
     );
-    assert.equal(help, "A tool that only a test adds");
+    assert.equal(help, "Sample tool\nA tool that only a test adds");
     await person.press("Sample tool");
     await person.mayMark();
     await byMouse(

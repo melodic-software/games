@@ -7,7 +7,13 @@ import type { PanelSlice } from "../../slice.ts";
 import { bin } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
 
-export const history: PanelSlice<"clear"> = ({ session, drafts, explain, focusPanel }) => {
+export const history: PanelSlice<"clear"> = ({
+  session,
+  drafts,
+  explain,
+  focusPanel,
+  openWindow,
+}) => {
   let inTheWay: readonly KnownComment[] = [];
   const about = make("p", { class: "told", id: "history-about" });
   const failed = make("p", { class: "told", role: "status" });
@@ -72,6 +78,7 @@ export const history: PanelSlice<"clear"> = ({ session, drafts, explain, focusPa
         await drafts.discard(id);
       }
       await session.clear();
+      openWindow();
       focusPanel();
     } catch (error) {
       say(failed, explain(error));

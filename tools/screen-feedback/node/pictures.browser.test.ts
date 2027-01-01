@@ -60,11 +60,12 @@ test(
   inBrowser,
   async () => {
     await using cleanUp = new AsyncDisposableStack();
-    const { open } = await openLoop(cleanUp);
+    const { open, ask } = await openLoop(cleanUp);
     const page = await open("/page");
+    await ask({ word: "set", scope: "user", name: "whileMarking", value: "stays" });
     const person = await personAt(page);
     const heightOfTools = (): Promise<number | undefined> =>
-      person.look((root) => root.querySelector(".keys")?.getBoundingClientRect().y);
+      person.look((root) => root.querySelector(".tools")?.getBoundingClientRect().y);
     const colors = await person.look((root) =>
       ["clip", "camera"].map((name) => {
         const key = root.querySelector(`.icon-${name}`)?.parentElement;
@@ -72,6 +73,7 @@ test(
       }),
     );
     assert.equal(colors[0], colors[1], "the icons of one row look alike");
+    await person.press("Whole page");
     await person.press("Point");
     const before = await heightOfTools();
     await person.press("Take a screenshot");
@@ -379,7 +381,7 @@ test(
     await person.press("This mark");
     await person.sees("The mark is outside of the window.");
     await person.press("Send now");
-    await person.sees("Comments: Unread");
+    await person.sees("Unread");
     const { files } = (await ask({ word: "comments", comment: "c1" })).comment;
     const { width, height } = await seePicture(browser, files[1].path);
     assert.deepEqual([width, height], [1280, 720], "no more than the person sees");
@@ -401,6 +403,7 @@ test("a person adds a picture of a mark, of an area and of the page", inBrowser,
     await person.press("Take a screenshot");
     await person.press(what);
   };
+  await person.press("Whole page");
   await take("Area");
   await person.mayMark();
   await drag([100, 100], [200, 150]);
@@ -411,7 +414,6 @@ test("a person adds a picture of a mark, of an area and of the page", inBrowser,
   await person.mayMark();
   await drag([300, 200], [500, 300]);
   await person.sees("Add");
-  await foldPanel(person);
   await take("This mark");
   await person.sees("mark.png");
   await take("Area");
@@ -422,7 +424,7 @@ test("a person adds a picture of a mark, of an area and of the page", inBrowser,
   await person.press("Visible page");
   await person.sees("page.png");
   await person.press("Send now");
-  await person.sees("Comments: Unread");
+  await person.sees("Unread");
   const ink = await person.look((root) =>
     getComputedStyle(root.host).getPropertyValue("--ink").trim(),
   );
@@ -477,11 +479,13 @@ test("a picture stays with the comment it was taken for", inBrowser, async () =>
   await person.press("Take a screenshot");
   await person.press("Visible page");
   await page.keyboard.press("Control+Enter");
+  await person.press("Point");
   await person.mark(300, 300);
   await person.write("Two");
   await person.press("Take a screenshot");
   await person.press("Area");
   await pressByKeys(person, page, { name: "Send now", by: "Tab" });
+  await person.press("Point");
   await person.mark(500, 200);
   await person.write("Three");
   await page.keyboard.press("Control+Enter");
