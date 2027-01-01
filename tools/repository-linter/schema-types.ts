@@ -38,9 +38,8 @@ const exportOnly = (code: string, names: Set<string>): string =>
 /** A tool gets the type of a format by importing it from ./generated/<format>.ts. */
 export async function contractTypes(repository: Repository): Promise<Map<string, string>> {
   const wanted = new Map<string, { contract: string; names: Set<string> }>();
-  const contracts = repository.files.filter((file) =>
-    matches(file, ["{libraries,tools}/*/schemas/*.schema.json"]),
-  );
+  const schemas = repository.settings.modules.map((module) => `${module}/schemas/*.schema.json`);
+  const contracts = repository.files.filter((file) => matches(file, schemas));
   for (const path of codeIn(repository)) {
     for (const [, list = "", address = "", name = ""] of readText(repository.root, path).matchAll(
       importedType,

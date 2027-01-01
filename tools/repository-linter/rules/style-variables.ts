@@ -3,7 +3,6 @@ import { type HeldFiles, matches, readJson, readText, testFiles } from "../repos
 import { isVendored, moduleOf } from "../settings.ts";
 import { type KnownVariables, type StyleSource, undeclaredVariables } from "../style-variables.ts";
 
-const styleFiles = ["{libraries,tools}/*/**/*.{css,html,ts}"];
 const designSystem = "libraries/design-system";
 const colorFile = `${designSystem}/browser/theme/colors.json`;
 
@@ -11,6 +10,7 @@ export function readStyles({ root, files, settings }: HeldFiles): {
   readonly sources: readonly StyleSource[];
   readonly known: KnownVariables;
 } {
+  const styleFiles = settings.modules.map((module) => `${module}/**/*.{css,html,ts}`);
   const sources = files
     .filter(
       (path) =>

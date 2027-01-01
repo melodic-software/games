@@ -59,6 +59,18 @@ const faults: Record<string, { finding: RegExp; plant: (root: string) => void }>
       /^b\/c\/lamps\/package\.json has another entry point.*Write "exports": "\.\/src\/index\.ts"/m,
     plant: (root) => merge(root, `${deep}/package.json`, { exports: "./core/index.ts" }),
   },
+  "style-variables": {
+    finding: /^b\/c\/lamps\/src\/page\.css:1 uses --missing/m,
+    plant: (root) => put(root, `${deep}/src/page.css`, "a { color: var(--missing); }\n"),
+  },
+  generated: {
+    finding: /^b\/c\/lamps\/src\/generated\/glow\.ts does not match what it is made from/m,
+    plant: (root) => {
+      put(root, `${deep}/schemas/glow.schema.json`, { title: "Glow", type: "object" });
+      put(root, `${deep}/schemas/examples/glow.example.json`, {});
+      put(root, `${deep}/src/glow.ts`, 'export type { Glow } from "./generated/glow.ts";\n');
+    },
+  },
   schemas: {
     finding: /^b\/c\/lamps\/module\.json It needs "useWhen"/m,
     plant: (root) => merge(root, `${deep}/module.json`, { useWhen: undefined }),
