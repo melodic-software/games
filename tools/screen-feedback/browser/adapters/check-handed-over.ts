@@ -2,13 +2,14 @@ import { fitting, type Values } from "@melodic-software/tuning-panel";
 
 import type { PageState } from "../../core/details.ts";
 import { limits } from "../../core/limits.ts";
-import type { ListOfPage, ObjectOnCanvas, StateNow } from "../adapter.ts";
+import type { DrawnObjects, ListOfPage, StateNow } from "../adapter.ts";
 
+type Drawing = ReturnType<DrawnObjects["hitTest"]>;
 const copied = <One>(one: One): One => JSON.parse(JSON.stringify(one));
 const areTexts = (...all: readonly unknown[]): boolean =>
   all.every((one) => typeof one === "string");
 
-export function checkedDrawing(given: ObjectOnCanvas | undefined): ObjectOnCanvas | undefined {
+export function checkedDrawing(given: Drawing): Drawing {
   if (!given) {
     return undefined;
   }
