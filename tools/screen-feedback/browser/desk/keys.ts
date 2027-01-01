@@ -73,7 +73,7 @@ export function openKeys(given: Given) {
       if (key === "Escape") {
         closeInnermost();
       } else {
-        pointing.press(event);
+        pointing.press(event, desk?.drafts.waitsFor() === "area");
       }
       return true;
     },

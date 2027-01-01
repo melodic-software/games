@@ -1,4 +1,5 @@
 import { heardPassively } from "../heard-passively.ts";
+import { longestDoubleTapMilliseconds } from "../second-tap.ts";
 
 const typed = [
   "keydown",
@@ -125,8 +126,7 @@ const pressing: readonly string[] = [
   "click",
   "dblclick",
 ];
-export const mostMillisecondsBetweenClicks = 500;
-const mostPixelsBetweenClicks = 5;
+export const mostPixelsBetweenClicks = 5;
 const noPress = {
   at: Number.NEGATIVE_INFINITY,
   x: 0,
@@ -226,7 +226,7 @@ export function buildWall({
   function notePress(event: PointerEvent, isInside: boolean): void {
     const { timeStamp: at, clientX: x, clientY: y } = event;
     const isRepeated =
-      at - lastPress.at < mostMillisecondsBetweenClicks &&
+      at - lastPress.at < longestDoubleTapMilliseconds &&
       Math.hypot(x - lastPress.x, y - lastPress.y) < mostPixelsBetweenClicks;
     const pressedInTool = isInside ? controlAt(targetOf(event)) : null;
     firstPressedInTool = isRepeated ? firstPressedInTool : pressedInTool;

@@ -88,11 +88,6 @@ test(
   },
 );
 
-const foldPanel = (person: Person): Promise<void> =>
-  person.look((root) =>
-    root.querySelector<HTMLElement>(".desk button[aria-label='Fold']")?.click(),
-  );
-
 async function pressByKeys(
   person: Person,
   page: Page,
@@ -351,7 +346,6 @@ test(
     await person.press("Point");
     await person.mark(60, 60);
     await person.write("Look");
-    await foldPanel(person);
     await person.press("Take a screenshot");
     await pressByKeys(person, page, { name: "Area", by: "ArrowDown" });
     await person.mayMark();
@@ -448,7 +442,6 @@ test("the keys stay under the pointer while a picture arrives", inBrowser, async
   const person = await personAt(page);
   await person.press("Point");
   await person.mark(60, 60);
-  await foldPanel(person);
   await person.press("Take a screenshot");
   await person.press("Visible page");
   const placeOfKeys = (): Promise<string> =>
@@ -471,7 +464,6 @@ test("a picture stays with the comment it was taken for", inBrowser, async () =>
   const person = await personAt(page);
   await person.press("Point");
   await person.mark(60, 60);
-  await foldPanel(person);
   await person.write("One");
   await person.press("Take a screenshot");
   await person.press("Visible page");

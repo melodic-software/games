@@ -45,7 +45,7 @@ export function toolRow(nodes: readonly HTMLElement[]) {
     },
     show(): void {
       if (!stop || !usable().includes(stop)) {
-        const hadFocus = stop?.matches(":focus");
+        const hadFocus = stop?.matches(":focus") ?? false;
         stopAt(usable()[0]);
         if (hadFocus) {
           stop?.focus();

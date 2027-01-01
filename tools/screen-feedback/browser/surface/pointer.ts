@@ -225,11 +225,17 @@ export function openPointer({
     }
   }
 
-  function pressByKey(): void {
-    if (!stroke) {
-      begin();
+  function pressByKey(isHolding: boolean): void {
+    if (stroke) {
+      finish();
+      return;
     }
-    finish();
+    begin();
+    if (isHolding) {
+      isHeld = true;
+    } else {
+      finish();
+    }
   }
 
   const isFrame = (target: EventTarget | null): boolean => target instanceof HTMLIFrameElement;
@@ -283,10 +289,10 @@ export function openPointer({
       isPressEnding = false;
       noteShift(shiftKey);
     },
-    press({ key, shiftKey }: KeyboardEvent): void {
+    press({ key, shiftKey }: KeyboardEvent, isForArea: boolean): void {
       const [right, down] = arrows[key] ?? [0, 0];
       if (key === "Enter" || key === " ") {
-        pressByKey();
+        pressByKey(key === " " && (isForArea || !tool?.takesClick));
       } else if (right !== 0 || down !== 0) {
         const far = shiftKey ? 1 : step;
         moveTo({ x: at.x + right * far, y: at.y + down * far });

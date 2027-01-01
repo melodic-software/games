@@ -845,6 +845,7 @@ suite("marks", { concurrency: 4 }, () => {
     await person.write(", please");
     await person.mark(south.x, south.y);
     await person.sees("North and 1 more");
+    await person.isOff("Point");
     await useTool(page, person, "Point");
     await page.keyboard.down("Shift");
     await person.mark(title.x, title.y);

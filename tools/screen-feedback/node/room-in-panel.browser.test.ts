@@ -56,7 +56,7 @@ suite("the room in the panel", () => {
       await person.press("Clear history");
       assert.equal(await valueAtLast(person.focused, "Keep"), "Keep");
       const covered = await person.look((root) =>
-        [...root.querySelectorAll<HTMLElement>(".sure :is(.told:not(:empty), button)")]
+        [...root.querySelectorAll<HTMLElement>(".history .sure :is(.told:not(:empty), button)")]
           .filter((one) => {
             const { x, y, width, height } = one.getBoundingClientRect();
             return !one.contains(root.elementFromPoint(x + width / 2, y + height - 2));

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { suite, test } from "node:test";
 
-import { mostMillisecondsBetweenClicks } from "../browser/desk/wall.ts";
+import { longestDoubleTapMilliseconds } from "../browser/second-tap.ts";
 import { asked, atRow, commentOnRow, request } from "./fixtures/asked.ts";
 import { inBrowser, type Stage } from "./fixtures/callouts.ts";
 
@@ -69,7 +69,7 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
     assert.deepEqual(await unseen(stage, ["Sent. Thank you.", "Withdraw my answers"]), []);
     await person.seesNoKey("Send all");
 
-    await page.waitForTimeout(mostMillisecondsBetweenClicks);
+    await page.waitForTimeout(longestDoubleTapMilliseconds);
     await person.pressSlowly("Details");
     assert.deepEqual(await unseen(stage, ["The new start screen", "Ask a question"]), []);
     await person.seesNoKey("Skip");

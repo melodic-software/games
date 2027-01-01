@@ -12,7 +12,7 @@ import { withText } from "../core/text.ts";
 import { type Loop, openLoop, openWholeLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { heardBy } from "./fixtures/places.ts";
-import { pressInSettings } from "./fixtures/stage.ts";
+import { pressInSettings, stageWith } from "./fixtures/stage.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 import { readLog, writeLog } from "./log-file.ts";
 
@@ -54,6 +54,27 @@ test("a page that takes the focus does not get the next words", inBrowser, async
     document.activeElement?.matches("[data-screen-feedback]"),
   );
   assert.equal(isInTool, false, "the person may leave");
+});
+
+test("of two dialogs the tool stands in the one that opened last", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { page, person } = await stageWith(
+    cleanUp,
+    '<dialog id="upper">Upper</dialog><dialog id="lower">Lower</dialog>',
+  );
+  const holder = (): Promise<string | undefined> =>
+    page.evaluate(() => document.querySelector('[data-screen-feedback="tool"]')?.parentElement?.id);
+  await page.evaluate(() => {
+    for (const id of ["lower", "upper"]) {
+      document.querySelector<HTMLDialogElement>(`#${id}`)?.showModal();
+    }
+  });
+  assert.equal(await valueAtLast(holder, "upper"), "upper");
+  await person.press("Whole page");
+  await person.write("One");
+  await page.evaluate(() => document.querySelector<HTMLDialogElement>("#upper")?.close());
+  assert.equal(await valueAtLast(holder, "lower"), "lower");
+  assert.equal(await person.words(field), "One");
 });
 
 test("a popover of the page does not lie over the tool", inBrowser, async () => {
