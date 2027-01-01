@@ -22,6 +22,7 @@ const draftsOver = (
   session: Pick<DocumentSession, "keep" | "keepFile" | "send"> & Partial<DocumentSession>,
   kept: (id: string) => Comment | Reply | undefined = () => undefined,
   pictures = noPictures,
+  isDisconnected = () => false,
 ) =>
   openDrafts({
     session: {
@@ -32,7 +33,7 @@ const draftsOver = (
     pictures,
     kept,
     sent: () => undefined,
-    isDisconnected: () => false,
+    isDisconnected,
     explain: String,
     changed: () => undefined,
   });
@@ -174,6 +175,79 @@ function storeOf() {
     drop: async ({ item }) => void stored.delete(item.id),
   };
   return { stored, sent, session, kept: (one: string) => stored.get(one) };
+}
+
+const isShown = ({ now }: ReturnType<typeof draftsOver>, words: string): void => {
+  const { item = comment(1, "") } = now() ?? {};
+  assert.equal(textOf(item), words);
+};
+
+test("older words are not sent when the newer ones cannot be stored", async () => {
+  const { stored, sent, session, kept } = storeOf();
+  let isFull = false;
+  const keep: typeof session.keep = (edit) =>
+    isFull ? Promise.reject(new Error("The store is full.")) : session.keep(edit);
+  const drafts = draftsOver({ ...session, keep }, kept);
+  drafts.begin({ item: comment(1, "") });
+  drafts.write("Wide");
+  await settled();
+  isFull = true;
+  drafts.write("Wider");
+  await drafts.send();
+  await settled();
+  assert.deepEqual([[...stored.values()].map(textOf), sent], [["Wide"], []]);
+  isShown(drafts, "Wider");
+});
+
+test("older words are not sent either when the tool renews itself meanwhile", async () => {
+  const { stored, sent, session, kept } = storeOf();
+  const refuses = Promise.withResolvers<void>();
+  const old = draftsOver({ ...session, keep: () => refuses.promise }, kept);
+  stored.set(id(1), comment(1, "Wide"));
+  old.begin({ item: comment(1, "Wide") });
+  old.write("Wider");
+  const sending = old.send();
+  await settled();
+  const left = old.leftBehind();
+  assert.deepEqual(left.toSend, [id(1)]);
+  const isFull = new Error("The store is full.");
+  refuses.reject(isFull);
+  await sending;
+  const next = draftsOver({ ...session, keep: () => Promise.reject(isFull) }, kept);
+  next.adopt(left);
+  await settled();
+  assert.deepEqual(
+    sent.map((item) => item && textOf(item)),
+    [],
+  );
+  isShown(next, "Wider");
+});
+
+for (const way of ["send", "close"] as const) {
+  test(`without a connection "${way}" leaves the words where they are, and sends nothing later`, async () => {
+    const { sent, session, kept } = storeOf();
+    const connection = Promise.withResolvers<void>();
+    let isLost = true;
+    const keep: typeof session.keep = async (edit) => {
+      await connection.promise;
+      await session.keep(edit);
+    };
+    const drafts = draftsOver({ ...session, keep }, kept, noPictures, () => isLost);
+    drafts.begin({ item: comment(1, "") });
+    drafts.write("Wider");
+    let answer: unknown = "none yet";
+    void drafts[way]().then((given) => {
+      answer = given;
+    });
+    await settled();
+    assert.equal(answer, way === "send" ? undefined : false);
+    isShown(drafts, "Wider");
+    isLost = false;
+    connection.resolve();
+    await settled();
+    assert.deepEqual(sent, []);
+    isShown(drafts, "Wider");
+  });
 }
 
 for (const next of ["is sent", "gives way to another"]) {
