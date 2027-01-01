@@ -126,6 +126,31 @@ test("look", { timeout: 200_000 }, async () => {
   await person.press("4");
   await shoot(page, "1280-unsent");
   await person.press("Close");
+  await person.press("Fold");
+  const hoverKey = async (selector: string): Promise<void> => {
+    const at = await person.look((root) => {
+      const all = [...root.querySelectorAll(".open-not-sent, .menu-row")];
+      return all.map((one) => {
+        const { x, y, width, height } = one.getBoundingClientRect();
+        return { kind: one.className, x: x + width / 2, y: y + height / 2 };
+      });
+    });
+    const found = at.find(({ kind }) => kind.includes(selector));
+    assert.ok(found);
+    await page.mouse.move(found.x, found.y, { steps: 3 });
+    await page.waitForTimeout(700);
+  };
+  await hoverKey("open-not-sent");
+  await shoot(page, "1280-small-unsent");
+  await person.press("Unfold");
+  await person.press("Sort");
+  await hoverKey("menu-row");
+  await shoot(page, "sort-explained");
+  await page.keyboard.press("Escape");
+  await person.press("Place");
+  await hoverKey("menu-row");
+  await shoot(page, "place-explained");
+  await page.keyboard.press("Escape");
   await person.press("Settings");
   await shoot(page, "settings");
   await page.keyboard.press("Escape");
