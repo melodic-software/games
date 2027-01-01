@@ -13,14 +13,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [probe, without, pictures-without, pictures-with]
+        part: [hang, without, with, pictures-without, pictures-with]
     steps:
       - name: Check out Repair
         uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: 077a3dea3059db6efffc244da20e68402ede3a06
+          ref: 8f03e3d0519aaa49b189e29bc928b6fd6a79aaef
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -36,158 +36,82 @@ jobs:
           PART: ${{ matrix.part }}
         run: |
           mkdir -p "$RUNNER_TEMP/pictures"
-          case "$PART" in
-            probe) git checkout -q c21bd568a06d47805b78851ed4192c48822eae2d; FROM=ea893b5b9ea71910e266cf3ebc066b32bceb688a ;;
-            *without) FROM=ce9e90ef257429e77ccfc972e2f9472573a97071 ;;
-          esac
-          case "$PART" in
-            *without|probe)
-              git rm -rq --cached browser ../../libraries/design-system/browser
-              rm -rf browser ../../libraries/design-system/browser
-              git checkout -q "$FROM" -- browser ../../libraries/design-system/browser
-              git status --short ;;
-          esac
-          case "$PART" in
-            probe)
-              cat > node/probe.browser.test.ts <<'EOF'
-          import assert from "node:assert/strict";
+          case "$PART" in *without) git checkout -q 5fc9fc6729ccc82e2d48eb02ad1acfe25a42f39a -- browser ;; esac
+          cat > node/hang.browser.test.ts <<'EOF'
           import { test } from "node:test";
-          import { stageAt } from "./fixtures/callouts.ts";
-          import { pointAt } from "./fixtures/work-on-page.ts";
-          test("what the arrow does in a window of its own", { timeout: 120000 }, async () => {
+          import { openLoop } from "./fixtures/loop.ts";
+          import { personAt } from "./fixtures/person.ts";
+          import { valueAtLast } from "./fixtures/value-at-last.ts";
+          async function round(kind, busy) {
             await using cleanUp = new AsyncDisposableStack();
-            const { page, person, ask, personFile } = await stageAt(cleanUp, "/page", { width: 1280, height: 800 });
-            await pointAt(page, person, "#save"); await person.write("Wider"); await page.keyboard.press("Control+Enter"); await person.seesNoLonger("Send now"); await person.press("1");
-            const driver = await page.context().newCDPSession(page);
-            const { readFileSync } = await import("node:fs");
-            for (const panel of ["bottom-right", "right"]) {
-              for (const [name, title, selector] of [["files", "Files", ".files-window"], ["conversation", "Conversation", ".editor"]]) {
-                for (const [one, position] of [["panel", panel], ["files", "bottom-left"], ["conversation", "top-left"]]) await ask({ word: "set", scope: "user", name: "windows." + one, value: { position, ...(one === "panel" && { isCollapsed: false }) } });
-                await page.waitForTimeout(600);
-                const key = await person.look((root, at) => { const b = root.querySelector(at + " .pane-collapse").getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, width: b.width }; }, selector);
-                const mask = { x: Math.round(key.x - 18), y: Math.round(key.y - 18), width: 36, height: 36 };
-                const look = async () => {
-                  await page.mouse.move(640, 5); await page.waitForTimeout(700);
-                  await person.look((root) => root.activeElement?.blur());
-                  await page.waitForTimeout(300);
-                  const shot = (await page.screenshot()).toString("base64");
-                  const masked = await page.evaluate(async ([data, cut]) => { const image = await createImageBitmap(await (await fetch("data:image/png;base64," + data)).blob()); const canvas = new OffscreenCanvas(image.width, image.height); const paint = canvas.getContext("2d"); paint.drawImage(image, 0, 0); const at = paint.getImageData(cut.x, cut.y, cut.width, cut.height).data.join(); paint.clearRect(cut.x, cut.y, cut.width, cut.height); return { around: paint.getImageData(0, 0, image.width, image.height).data.reduce((sum, value, index) => (sum * 31 + value * (index % 97)) % 1000000007, 7), key: at }; }, [shot, mask]);
-                  const { nodes } = await driver.send("Accessibility.getFullAXTree");
-                  const said = nodes.map(({ role, name, value, properties }) => JSON.stringify([role?.value, name?.value, value?.value, properties?.filter(({ name }) => name !== "focused")]));
-                  const isKey = (one) => one.includes("Collapse " + title) || one.includes("Expand " + title);
-                  return { ...masked, shot, said: said.filter((one) => !isKey(one)), keySaid: said.filter(isKey) };
-                };
-                const head = await person.look((root, at) => { const b = root.querySelector(at + " .grip").getBoundingClientRect(); return { x: b.x + 14, y: b.y + b.height / 2 }; }, selector);
-                await page.mouse.click(head.x, head.y);
-                const before = await look();
-                const unfocused = await look();
-                await person.look((root, at) => root.querySelector(at + " .pane-collapse").focus(), selector);
-                const again = await look();
-                console.log("CONTROL", panel, name, before.around === again.around, JSON.stringify(before.said) === JSON.stringify(again.said));
-                await page.mouse.click(key.x, key.y);
-                const after = await look();
-                const apart = (one, other) => page.evaluate(async (shots) => { const [a, b] = await Promise.all(shots.map(async (data) => { const image = await createImageBitmap(await (await fetch("data:image/png;base64," + data)).blob()); const paint = new OffscreenCanvas(image.width, image.height).getContext("2d"); paint.drawImage(image, 0, 0); return paint.getImageData(0, 0, image.width, image.height); })); const box = [1e9, 1e9, -1, -1]; let count = 0; for (let at = 0; at < a.data.length; at += 4) if (a.data[at] !== b.data[at] || a.data[at + 1] !== b.data[at + 1] || a.data[at + 2] !== b.data[at + 2]) { const x = (at / 4) % a.width, y = Math.floor(at / 4 / a.width); count += 1; box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y); } return count + " pixels in " + box.join(); }, [one.shot, other.shot]);
-              console.log("DIFF", panel, name, "control:", await apart(before, again), "| focus only:", await apart(unfocused, again), "| press:", await apart(again, after), "| key at", Math.round(key.x), Math.round(key.y), "| said only before:", again.said.filter((one) => !after.said.includes(one)).join(" ").slice(0, 400), "| said only after:", after.said.filter((one) => !again.said.includes(one)).join(" ").slice(0, 400));
-              const stored = JSON.parse(readFileSync(personFile, "utf8")).windows[name];
-                { const { writeFileSync } = await import("node:fs"); for (const [when, one] of [["before", again], ["after", after]]) writeFileSync(process.env.RUNNER_TEMP + "/pictures/arrow-" + panel + "-" + name + "-" + when + ".png", Buffer.from(one.shot, "base64")); }
-                console.log("ARROW", panel, name, "seen around the key is the same:", before.around === after.around, "| said around the key is the same:", JSON.stringify(before.said) === JSON.stringify(after.said), "| picture of the key changes:", before.key !== after.key, "| the key says", before.keySaid.join().slice(0, 200), "->", after.keySaid.join().slice(0, 200), "| stored", JSON.stringify(stored));
-                await person.click(selector + " [aria-label='In the panel']"); await page.waitForTimeout(500);
-                console.log("BACK IN THE PANEL", panel, name, await person.look((root, at) => root.querySelector(at)?.closest(".pane")?.hasAttribute("data-collapsed"), selector), await person.look((root, at) => Math.round(root.querySelector(at).getBoundingClientRect().height), selector));
-                assert.ok(true);
-                await page.keyboard.press("Escape"); await person.press("1").catch(() => undefined);
-                if (name === "files") await person.look((root) => { const one = root.querySelector(".files-window .pane-collapse"); if (one?.ariaExpanded === "false") one.click(); });
-                await page.waitForTimeout(300);
-              }
-            }
+            const { open, ask } = await openLoop(cleanUp);
+            const page = await open("/page");
+            await page.evaluate(async () => {
+              const frame = document.createElement("iframe");
+              frame.src = "http://localhost:" + location.port + "/stuck";
+              const isThere = new Promise((there) => frame.addEventListener("load", there));
+              document.body.append(frame); await isThere;
+            });
+            const person = await personAt(page);
+            await person.press("Point"); await person.mayMark();
+            await page.evaluate(() => {
+              globalThis.seen = [];
+              for (const host of document.querySelectorAll("[data-screen-feedback]")) new MutationObserver(() => globalThis.seen.push([Math.round(performance.timeOrigin + performance.now()), host.style.getPropertyValue("--in-picture"), getComputedStyle(host).getPropertyValue("--in-picture")])).observe(host, { attributeFilter: ["style"] });
+            });
+            const frame = page.frames()[1];
+            await frame.evaluate(([kind, busy]) => {
+              const now = () => Math.round(performance.timeOrigin + performance.now());
+              globalThis.told = { kind, busy };
+              addEventListener("message", () => { globalThis.told.hangsAt ??= now(); }, { capture: true });
+              if (kind === "busy" && busy > 0) setTimeout(() => { globalThis.told.busyAt = now(); for (const end = performance.now() + busy; performance.now() < end; ); }, 0);
+              if (kind === "at-hide") for (const host of document.querySelectorAll("[data-screen-feedback]")) new MutationObserver(() => { if (globalThis.told.hangsAt) return; globalThis.told.hangsAt = now(); for (const end = performance.now() + 5000; performance.now() < end; ); }).observe(host, { attributeFilter: ["style"] });
+            }, [kind, busy]);
+            const postedAt = Date.now();
+            if (kind === "busy") await page.evaluate(() => window.frames[0].postMessage("", "*"));
+            await page.mouse.click(60, 60);
+            const markedAt = Date.now();
+            await person.sees("Add"); await person.write("Look"); await person.press("Send now");
+            await person.sees("Sent").catch(() => undefined);
+            await page.waitForTimeout(6000);
+            const { screenshots } = (await ask({ word: "comments", comment: "c1" })).comment;
+            const told = await frame.evaluate(() => globalThis.told);
+            const seen = await page.evaluate(() => globalThis.seen);
+            console.log("HANG", JSON.stringify({ kind, busy, why: screenshots[0]?.noScreenshot ?? "has a picture", markedAfter: markedAt - postedAt, busyAfter: told.busyAt - postedAt, hangsAfter: told.hangsAt - postedAt, toolOfPage: seen.map(([at, value]) => [at - postedAt, value]) }));
+          }
+          test("when the frame hangs", { timeout: 900000 }, async () => {
+            for (const [kind, busy] of [["at-hide", 0], ["busy", 0], ["busy", 300], ["busy", 1000], ["busy", 2000]]) for (const _ of [1, 2, 3]) await round(kind, busy).catch((error) => console.log("HANG FAILED", kind, busy, String(error).slice(0, 300)));
           });
           EOF
-              node --test node/probe.browser.test.ts ;;
-            pictures*)
-              cat > node/pictures.browser.test.ts <<'EOF'
+          cat > node/shots.browser.test.ts <<'EOF'
           import { test } from "node:test";
-          import { request } from "./fixtures/asked.ts";
           import { about, stageAt } from "./fixtures/callouts.ts";
-          import { personAt } from "./fixtures/person.ts";
           import { pointAt } from "./fixtures/work-on-page.ts";
           const out = process.env.RUNNER_TEMP + "/pictures/";
-          const looks = [
-            { look: "1280-light", size: { width: 1280, height: 800 }, media: {} },
-            { look: "1280-dark", size: { width: 1280, height: 800 }, media: { colorScheme: "dark" } },
-            { look: "forced", size: { width: 1280, height: 800 }, media: { forcedColors: "active", colorScheme: "dark" } },
-            { look: "390", size: { width: 390, height: 800 }, media: {} },
-            { look: "zoom-200", size: { width: 640, height: 400 }, media: {} },
-          ] as const;
-          const darken = async (page, look) => { if (look !== "1280-dark") return; const paint = () => { const sheet = new CSSStyleSheet(); sheet.replaceSync(":root { color-scheme: dark; background: #131a15 } body { background: #131a15; color: #e6efe7 }"); document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]; }; await page.addInitScript(paint); await page.evaluate(paint); await page.waitForTimeout(300); };
-          const boxes = (root) => [...root.querySelectorAll(".desk, .own-window")].filter((one) => one.checkVisibility()).map((one) => { const b = one.getBoundingClientRect(); const c = one.className.includes("editor") ? "conversation" : one.className.includes("files") ? "files" : "panel"; return c + " " + one.dataset.position + " " + [b.left, b.top, b.right, b.bottom].map(Math.round).join(","); }).join(" ; ");
-          for (const { look, size, media } of looks) {
-            test(look, { timeout: 200000 }, async () => {
-              const shoot = async (page, name) => { await page.waitForTimeout(500); await page.screenshot({ path: out + look + "-" + name + ".png" }); };
-              const step = async (name, act) => { try { await act(); } catch (error) { console.log("STEP FAILED", look, name, String(error).slice(0, 300)); } };
-              await using cleanUp = new AsyncDisposableStack();
-              const { page, person, ask } = await stageAt(cleanUp, "/page", size);
-              await page.emulateMedia(media); await darken(page, look);
-              if (size.width === 390) await person.press("Expand");
-              await pointAt(page, person, "#save");
-              await person.write("Wider"); await page.keyboard.press("Control+Enter"); await person.seesNoLonger("Send now");
-              for (const { id } of (await ask({ word: "listen" })).batches) await ask({ word: "ack", batch: id });
-              await ask({ word: "reply", replies: [{ comment: "c1", status: "question", text: "How wide?" }] });
-              await person.sees("How wide?"); await person.press("1");
-              const place = async (name, position) => { await ask({ word: "set", scope: "user", name: "windows." + name, value: { position, ...(name === "panel" && { isCollapsed: false }) } }); await page.waitForTimeout(150); };
-              await step("files", async () => {
-                const { writeFileSync } = await import("node:fs"); const csv = out + "measures.csv"; writeFileSync(csv, "a,b");
-                await page.keyboard.press("Escape"); await pointAt(page, person, "#save"); await person.write("With files");
-                const chooser = page.waitForEvent("filechooser"); await person.press("Add files"); await (await chooser).setFiles(csv); await person.sees("measures.csv");
-                await person.press("Take a screenshot"); await person.press("This mark"); await page.waitForTimeout(800); await person.seesNoLonger("Saving file");
-                await page.keyboard.press("Enter"); await person.seesNoLonger("Send now"); await person.press("Files"); await person.seesKey("Open comment 2"); await page.mouse.move(size.width / 2, 2);
-                await shoot(page, "files-in-panel");
-                const clip = await person.look((root) => { const b = root.querySelector(".all-files").getBoundingClientRect(); return { x: b.x - 6, y: b.y - 6, width: b.width + 12, height: b.height + 12 }; });
-                await page.screenshot({ path: out + look + "-files-enlarged.png", clip });
-                await person.press("Comments"); await person.press("1"); await person.sees("How wide?");
-              });
-              await step("titles", async () => {
-                await page.keyboard.press("Escape"); await place("files", "panel"); await place("conversation", "panel");
-                for (const at of ["left", "right", "bottom"]) { await place("panel", at); await shoot(page, "titles-" + at); }
-              });
-              if (size.width !== 390) await step("float", async () => {
-                await place("panel", "bottom"); await person.press("Position"); await person.press("Floating"); await shoot(page, "float-after-bottom"); console.log("BOXES", look, "float", await person.look(boxes));
-              });
-              await person.press("1"); await person.sees("How wide?");
-              for (const at of ["right", "left", "bottom"]) await step("side", async () => {
-                await place("panel", at); await place("files", at === "left" ? "bottom-left" : "bottom-right"); await place("conversation", at === "left" ? "top-left" : "top-right");
-                await shoot(page, "side-" + at); console.log("BOXES", look, "side", at, await person.look(boxes));
-              });
-              await step("all in one corner", async () => {
-                for (const name of ["files", "conversation", "panel"]) await place(name, "top-right");
-                await shoot(page, "one-corner"); console.log("BOXES", look, "one corner", await person.look(boxes));
-              });
-              if (size.width === 390) return;
-              await step("large", async () => {
-                if (size.width === 1280) await ask({ word: "set", scope: "user", name: "textSize", value: 160 });
-                await place("panel", "bottom-right"); await place("files", "bottom-left"); await place("conversation", "mark");
-                const say = async (name) => { await shoot(page, name); console.log("BOXES", look, name, await person.look(boxes), await person.look((root) => [...root.querySelectorAll(".callout")].map((one) => { const b = one.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom].map(Math.round).join(","); }).join(" ; "))); };
-                await say("large-conversation");
-                await ask({ word: "callouts", callouts: [about("#save", "This button is wider now")] }); await page.waitForTimeout(500); await say("large-callout");
-                await ask({ word: "request", request: request("approve", { "steps[0].target.selector": "#save" }) }); await person.sees("Is it good to merge?"); await say("large-request");
-              });
-              if (size.width === 1280) return;
-              await step("menu", async () => {
-                await place("panel", "bottom-right"); await place("files", "bottom-left"); await place("conversation", "top-right");
-                await person.look((root) => root.querySelector(".files-window .position-key").click());
-                await shoot(page, "menu");
-                const driver = await page.context().newCDPSession(page); const { nodes } = await driver.send("Accessibility.getFullAXTree");
-                for (const one of nodes) if (one.role?.value === "menuitem") console.log("ALOUD", look, JSON.stringify(one.name?.value), one.properties?.filter(({ name }) => name === "disabled").map(({ value }) => value.value));
-                await page.keyboard.press("Escape");
-              });
-              await step("drag", async () => {
-                const from = await person.look((root) => { const b = root.querySelector(".files-window .grip").getBoundingClientRect(); return { x: b.x + 30, y: b.y + b.height / 2 }; });
-                await page.mouse.move(from.x, from.y); await page.mouse.down(); await page.mouse.move(size.width / 2, 60, { steps: 4 }); await page.mouse.move(size.width - 5, 40, { steps: 4 });
-                await shoot(page, "drag-taken"); await page.mouse.move(40, 60, { steps: 4 }); await page.mouse.move(5, 40, { steps: 4 }); await shoot(page, "drag-free"); await page.mouse.up(); await page.waitForTimeout(300); console.log("BOXES", look, "dropped", await person.look(boxes));
-              });
-            });
-          }
+          for (const [look, size, media, textSize] of [["1280-light", [1280, 800], {}, 160], ["1280-dark", [1280, 800], { colorScheme: "dark" }, 160], ["forced", [1280, 800], { forcedColors: "active", colorScheme: "dark" }, 160], ["390", [390, 800], {}, 100], ["zoom-200", [640, 400], {}, 100]]) test(look, { timeout: 120000 }, async () => {
+            await using cleanUp = new AsyncDisposableStack();
+            const { page, person, ask, showCallouts } = await stageAt(cleanUp, "/page", { width: size[0], height: size[1] });
+            await page.emulateMedia(media);
+            const paint = () => { const sheet = new CSSStyleSheet(); sheet.replaceSync(":root { color-scheme: dark; background: #131a15 } body { background: #131a15; color: #e6efe7 }"); document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]; };
+            if (look === "1280-dark") await page.evaluate(paint);
+            if (look === "390") await person.press("Expand");
+            const set = (name, value) => ask({ word: "set", scope: "user", name, value });
+            await set("textSize", textSize);
+            await pointAt(page, person, "#save"); await person.write("Wider"); await page.keyboard.press("Control+Enter"); await person.seesNoLonger("Send now");
+            for (const { id } of (await ask({ word: "listen" })).batches) await ask({ word: "ack", batch: id });
+            await ask({ word: "reply", replies: [{ comment: "c1", status: "question", text: "How wide?" }] });
+            await person.sees("How wide?"); await person.press("1");
+            await set("windows.panel", { position: "right", isCollapsed: false }); await page.waitForTimeout(600);
+            await page.screenshot({ path: out + look + "-in-panel.png" });
+            await set("windows.panel", { position: "bottom-right", isCollapsed: false }); await set("windows.files", { position: "bottom-left" }); await set("windows.conversation", { position: "mark" });
+            await showCallouts(about("#save", "This button is wider now")); await page.waitForTimeout(900);
+            await page.screenshot({ path: out + look + "-lower.png" });
+          });
           EOF
-              node --test node/pictures.browser.test.ts ;;
-            without) node --test node/own-windows.browser.test.ts node/docking.browser.test.ts node/files-window.browser.test.ts ;;
+          case "$PART" in
+            hang) node --test node/hang.browser.test.ts ;;
+            pictures*) node --test node/shots.browser.test.ts ;;
+            without) node --test node/own-windows.browser.test.ts ;;
+            with) node --test --test-concurrency=2 node/own-windows.browser.test.ts node/conversation.browser.test.ts node/details.browser.test.ts node/opened-details.browser.test.ts node/small-form.browser.test.ts node/room-in-panel.browser.test.ts ;;
           esac
       - name: Keep the pictures
         if: ${{ !cancelled() }}
