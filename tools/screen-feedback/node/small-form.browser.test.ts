@@ -142,4 +142,23 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
     await commentOnRow(stage, "Too dark");
     assert.deepEqual(await unseen(stage, ["Is it good", "Approve", "Comment", "Send"]), []);
   });
+
+  test("it says that a comment is not sent, and leads to it", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const stage = await asked(cleanUp, "approve", atRow);
+    const { person, page } = stage;
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await person.seesNoKey("Not sent yet: 0");
+    await commentOnRow(stage, "Too dark");
+    await person.pressSlowly("Add");
+    await person.seesNoKey("Send now");
+    await person.seesKey("Not sent yet: 1");
+    const small = await boxes(stage);
+    assert.ok(small.panel.height < 190, `${small.panel.height} pixels high`);
+    assert.deepEqual(await unseen(stage, ["Not sent yet: 1", "Send all", "Approve"]), []);
+    await person.pressSlowly("Not sent yet: 1");
+    await person.seesKey("Send now");
+    assert.equal(await person.words("Comment"), "Too dark");
+    assert.deepEqual(await unseen(stage, ["Approve"]), []);
+  });
 });
