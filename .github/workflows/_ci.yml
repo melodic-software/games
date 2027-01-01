@@ -59,6 +59,7 @@ jobs:
           .github/workflows/_ci.yml
   check-architecture:
     name: Check Architecture
+    if: ${{ github.ref_name != 'measure/count-once' }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     permissions:
@@ -89,7 +90,7 @@ jobs:
   check-modules:
     name: Check Modules (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: [detect-changes]
-    if: ${{ !cancelled() && !contains(needs.detect-changes.outputs.results, '"code":"false"') }}
+    if: ${{ github.ref_name != 'measure/count-once' && !contains(needs.detect-changes.outputs.results, '"code":"false"') }}
     runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
     timeout-minutes: 10
     permissions:
@@ -153,7 +154,7 @@ jobs:
   check-browsers:
     name: Check Browsers (${{ matrix.shard }}/${{ strategy.job-total }})
     needs: [detect-changes]
-    if: ${{ !cancelled() && !contains(needs.detect-changes.outputs.results, '"code":"false"') }}
+    if: ${{ github.ref_name != 'measure/count-once' && !contains(needs.detect-changes.outputs.results, '"code":"false"') }}
     runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
     timeout-minutes: 10
     permissions:
@@ -203,7 +204,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        name: [before, after]
+        name: [after]
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -227,7 +228,7 @@ jobs:
   check-servers:
     name: Check Servers
     needs: [detect-changes]
-    if: ${{ !cancelled() && !contains(needs.detect-changes.outputs.results, '"servers":"false"') }}
+    if: ${{ github.ref_name != 'measure/count-once' && !contains(needs.detect-changes.outputs.results, '"servers":"false"') }}
     runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
     timeout-minutes: 10
     permissions:

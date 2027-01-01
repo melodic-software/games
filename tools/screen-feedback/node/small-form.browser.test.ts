@@ -171,6 +171,35 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
         (part, at) => `PIC ${size.width} ${at} ${part}`,
       );
       const seen = JSON.stringify([size.width, before, counted, await boxes(stage)]);
+      const wide = await person.look((root) =>
+        [
+          ...root.querySelectorAll(
+            ".desk > footer, .desk > footer > *, .desk > footer .tools > *, .request-foot > *, .request-foot .collapse > *",
+          ),
+        ].map((one) => {
+          const { x, width } = one.getBoundingClientRect();
+          const { columnGap, paddingLeft, marginLeft } = getComputedStyle(one);
+          return [one.className, x, width, columnGap, paddingLeft, marginLeft].join(" ");
+        }),
+      );
+      const variants = [
+        "",
+        ".request-foot .collapse { gap: var(--space-tight) }",
+        ".request-foot { gap: 0 }",
+        ".request-foot .collapse { gap: var(--space-tight) } .request-foot { gap: 0 }",
+        ".tools { gap: 0 }",
+        ".tools { gap: 0 } .request-foot { gap: 0 }",
+        ".tools { gap: 0 } .request-foot { gap: 0 } .request-foot .collapse { gap: var(--space-tight) }",
+      ];
+      const heights = await person.look((root, all) => {
+        const style = document.createElement("style");
+        root.append(style);
+        return all.map((one) => {
+          style.textContent = one;
+          return [one, root.querySelector(".desk")?.getBoundingClientRect().height];
+        });
+      }, variants);
+      process.stdout.write(`WIDE ${JSON.stringify(wide)}\nTRY ${JSON.stringify(heights)}\n`);
       process.stdout.write(`${[...lines, `SEEN ${seen}`].join("\n")}\n`);
       assert.deepEqual(counted, [["Details1", "1"]]);
       const after = await boxes(stage);
