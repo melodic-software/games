@@ -6,8 +6,7 @@ export interface Box {
 }
 export interface Item {
   readonly name: string;
-  readonly isFree: boolean;
-  readonly across?: number;
+  readonly faces: readonly Box[];
   readonly box: Box;
   readonly edge?: Box;
   readonly ink?: Box;
@@ -83,13 +82,10 @@ const edgeOf = (one: Element): Box | undefined => {
   }
   return around([...one.children].filter(isSeen).flatMap((each) => edgeOf(each) ?? []));
 };
-const paintedIn = (one: Element): Element | undefined =>
+const facesIn = (one: Element): Element[] =>
   hasBody(one) || shadowsOf(one).length > 0
-    ? one
-    : [...one.children]
-        .filter(isSeen)
-        .map(paintedIn)
-        .find((found) => found);
+    ? [one]
+    : [...one.children].filter(isSeen).flatMap(facesIn);
 const isInFront = (one: Element): boolean => {
   const { left, top, width, height } = one.getBoundingClientRect();
   const root = one.getRootNode() as ShadowRoot;
@@ -138,11 +134,13 @@ const itemOf = (one: Element): Item => {
   const edge = edgeOf(one);
   const ink = around([...icons, ...words.map(({ box }) => box)]);
   const [first] = words;
-  const painted = paintedIn(one)?.getBoundingClientRect();
+  const faces = facesIn(one).filter(
+    (face) =>
+      face.matches("button, a, input, .number") && !face.matches(":focus") && isInFront(face),
+  );
   return {
     name: nameOf(one),
-    isFree: isInFront(one),
-    ...(painted && { across: painted.left + painted.width / 2 }),
+    faces: faces.map((face) => plain(face.getBoundingClientRect())),
     box: plain(one.getBoundingClientRect()),
     ...(edge && { edge }),
     ...(ink && { ink }),
@@ -330,7 +328,7 @@ const rowsIn = (root: ShadowRoot): Row[] => {
   return [...rows, ...inside, ...frames];
 };
 const parts = {
-  paintedIn,
+  facesIn,
   isInFront,
   isBeside,
   around,

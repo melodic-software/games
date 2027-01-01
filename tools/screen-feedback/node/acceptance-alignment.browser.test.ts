@@ -6,7 +6,7 @@ import { test } from "node:test";
 import type { BrowserContextOptions } from "playwright-core";
 
 import { agentWith, dropNoise, expanded, marked, type Run, runOn } from "./fixtures/acceptance.ts";
-import { type Item, type Row, readRows } from "./fixtures/acceptance-rows.ts";
+import { type Box, type Item, type Row, readRows } from "./fixtures/acceptance-rows.ts";
 import { largePanel } from "./fixtures/loop.ts";
 import { type Kind, kinds, newProfile } from "./fixtures/ordinary-browsers.ts";
 import { serveWithTool } from "./fixtures/served-site.ts";
@@ -54,19 +54,8 @@ async function cropOf({ page, person }: Run, id: string, path: string): Promise<
     await page.screenshot({ path, clip, animations: "disabled" });
   }
 }
-interface Place {
-  readonly across: number;
-  readonly top: number;
-  readonly bottom: number;
-}
 type Ends = readonly [upper: number | null, lower: number | null];
-async function findEnds({
-  png,
-  places,
-}: {
-  png: string;
-  places: readonly Place[];
-}): Promise<Ends[]> {
+async function findEnds({ png, places }: { png: string; places: readonly Box[] }): Promise<Ends[]> {
   const bytes = Uint8Array.from(atob(png), (one) => one.charCodeAt(0));
   const picture = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
   const pen = new OffscreenCanvas(picture.width, picture.height).getContext("2d");
@@ -85,21 +74,22 @@ async function findEnds({
     }
     return null;
   };
-  return places.map(({ across, top, bottom }) => {
-    const far = ((bottom - top) / 2 + 3) * scale;
-    const [above, below] = [(top - 3) * scale, (bottom + 3) * scale].map(Math.round);
+  return places.map(({ left, top, right, bottom }) => {
+    const across = (left + right) / 2;
+    const far = ((bottom - top) / 2) * scale;
+    const [above, below] = [(top - 3) * scale, (bottom + 5) * scale].map(Math.round);
     return [
       endFrom(across * scale, above ?? 0, 1, far),
       endFrom(across * scale, below ?? 0, -1, far),
     ];
   });
 }
-const placesIn = (items: readonly Item[], height: number): Place[] =>
-  items.flatMap(({ edge, across, isFree }) =>
-    edge && across !== undefined && isFree && edge.top > 4 && edge.bottom < height - 4
-      ? [{ across, top: edge.top, bottom: edge.bottom }]
-      : [],
+const placesIn = (items: readonly Item[], height: number): Box[] =>
+  items.flatMap(({ faces }) =>
+    faces.filter(({ top, bottom }) => top > 4 && bottom < height - 7 && bottom - top < 60),
   );
+const fromBox = (end: number | null, side: number | undefined): number | null =>
+  end === null || side === undefined ? null : end - side;
 function farApart(kind: string, all: readonly (number | null)[]): string[] {
   const found = all.filter((one) => one !== null);
   const size = Math.max(...found) - Math.min(...found);
@@ -109,28 +99,83 @@ function farApart(kind: string, all: readonly (number | null)[]): string[] {
 }
 async function withPicture({ page }: Run, rows: readonly Row[]): Promise<Row[]> {
   const height = page.viewportSize()?.height ?? 800;
-  const wanted = rows.map(({ items }) => (items.length > 1 ? placesIn(items, height) : []));
+  const wanted = rows.map(({ items }) => placesIn(items, height));
   const png = (await page.screenshot({ animations: "disabled" })).toString("base64");
   const ends = await page.evaluate(findEnds, { png, places: wanted.flat() });
   let first = 0;
   return rows.map((row, at) => {
-    const own = ends.slice(first, first + (wanted[at]?.length ?? 0));
+    const boxes = wanted[at] ?? [];
+    const own = ends.slice(first, first + boxes.length);
     first += own.length;
     const more = [
       ...farApart(
-        "PICTURE, UPPER EDGE",
-        own.map(([upper]) => upper),
+        "FACE, UPPER END",
+        own.map(([upper], index) => fromBox(upper, boxes[index]?.top)),
       ),
       ...farApart(
-        "PICTURE, LOWER EDGE",
-        own.map(([, lower]) => lower),
+        "FACE, LOWER END",
+        own.map(([, lower], index) => fromBox(lower, boxes[index]?.bottom)),
       ),
     ];
     const kinds = more.map((words) => words.split(" (")[0]?.replaceAll(/[\d.]+/g, "#"));
     return { ...row, key: [row.key, ...kinds].join(), says: [...row.says, ...more] };
   });
 }
-function measuring(run: Run, group: string): Walk["part"] {
+interface Reason {
+  readonly row: RegExp;
+  readonly kinds: RegExp;
+  readonly most: number;
+  readonly why: string;
+}
+const reasons: readonly Reason[] = [
+  {
+    row: /./,
+    kinds: /^(SEEN MIDDLE|ICON BESIDE WORDS)/,
+    most: 1.2,
+    why: "Chromium sets the ascent of a font in whole pixels, so words stand up to 1 px higher than an icon.",
+  },
+  {
+    row: /settings-foot|thread-row|themes-list|> panes|> name|> layout-row/,
+    kinds: /^SEEN MIDDLE/,
+    most: 99,
+    why: "One side has several lines, and the other stands beside all of them or beside the first.",
+  },
+  {
+    row: /> send;|^editor > header/,
+    kinds: /^(UPPER|LOWER) EDGE/,
+    most: 99,
+    why: "The round number is smaller than the keys and stands in their middle.",
+  },
+  {
+    row: /writing-line/,
+    kinds: /^(SEEN MIDDLE|UPPER EDGE)/,
+    most: 99,
+    why: "The field grows with its lines, and the keys stay at its lower end.",
+  },
+  {
+    row: /> (tune|slide|row)\b/,
+    kinds: /^(UPPER|LOWER) EDGE/,
+    most: 99,
+    why: "The knob of the slider is smaller than a button and stands in its middle.",
+  },
+  {
+    row: /themes-list|> panes/,
+    kinds: /^(UPPER|LOWER) EDGE/,
+    most: 99,
+    why: "Two boxes of different content, not a row of controls.",
+  },
+];
+const looked = /^(SEEN MIDDLE|ICON BESIDE WORDS|UPPER EDGE|LOWER EDGE|FACE, \w+ END) ([\d.]+)/;
+const withoutReason = ({ key, says }: Row, textSize: number): string[] =>
+  says.filter((words) => {
+    const size = Number(looked.exec(words)?.[2] ?? 0) / textSize;
+    return (
+      size > 0.5 &&
+      !reasons.some(({ row, kinds, most }) => row.test(key) && kinds.test(words) && size <= most)
+    );
+  });
+function measuring(run: Run, group: string, open: string[]): Walk["part"] {
+  const textSize = group.endsWith("large-text") ? 1.6 : 1;
   const place = join(folder, group, "rows");
   mkdirSync(place, { recursive: true });
   const known = new Set<string>();
@@ -147,6 +192,12 @@ function measuring(run: Run, group: string): Walk["part"] {
     for (const { id, key, says } of rows) {
       if (says.length > 0 && !known.has(key)) {
         known.add(key);
+        const own = rows.find((row) => row.id === id && row.key === key);
+        open.push(
+          ...(own ? withoutReason(own, textSize) : []).map(
+            (words) => `${name}: ${key.split(";")[0]}: ${words}`,
+          ),
+        );
         const picture = `${String(known.size).padStart(3, "0")}.png`;
         say("rows.txt", [picture, name, key, ...says].join(" ;; "));
         await cropOf(run, id, join(place, picture)).catch(() =>
@@ -336,7 +387,12 @@ async function placesOf({ part, press, page, person, has }: Walk): Promise<void>
     });
   }
 }
-async function walkWith(cleanUp: AsyncDisposableStack, kind: Kind, look: string): Promise<Run> {
+async function walkWith(
+  cleanUp: AsyncDisposableStack,
+  kind: Kind,
+  look: string,
+): Promise<{ run: Run; open: string[] }> {
+  const open: string[] = [];
   const { isMobile, ...options } = looks[look] ?? {};
   const { url, ask } = await serveWithTool(cleanUp);
   if (look === "large-text") {
@@ -357,7 +413,7 @@ async function walkWith(cleanUp: AsyncDisposableStack, kind: Kind, look: string)
     ...run,
     agent: agentWith(ask as never),
     isNarrow: options.viewport?.width === 390,
-    part: measuring(run, group),
+    part: measuring(run, group, open),
   };
   await walk.part("start", () => page.waitForTimeout(1200));
   await walk.part("other shapes", () => walk.press("More shapes"));
@@ -383,14 +439,16 @@ async function walkWith(cleanUp: AsyncDisposableStack, kind: Kind, look: string)
       walk.note(`WAY ENDED ${way.name}: ${error.message.slice(0, 300)}`),
     );
   }
-  return run;
+  appendFileSync(join(folder, group, "without-reason.txt"), open.join("\n"));
+  return { run, open };
 }
 for (const kind of kinds) {
   for (const look of Object.keys(looks)) {
     test(`${kind}: rows at ${look}`, { timeout: 900_000 }, async () => {
       await using cleanUp = new AsyncDisposableStack();
-      const run = await walkWith(cleanUp, kind, look);
+      const { run, open } = await walkWith(cleanUp, kind, look);
       assert.deepEqual(run.failed(), []);
+      assert.deepEqual(open, []);
     });
   }
 }
