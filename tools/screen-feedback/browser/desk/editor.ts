@@ -73,10 +73,12 @@ export function openEditor(
   const status = make("span", { class: "status" });
   const answers = make("p", { class: "answers" });
   const said = make("ol", { class: "said" });
+  const extras = make("div", { class: "extras" }, rewordings.key, details.key);
+  const afterSaid = make("div", { class: "extras" });
   const talk = make(
     "div",
     { class: "talk", role: "region", "aria-label": word("said.title"), tabindex: 0 },
-    make("div", {}, said, make("div", { class: "extras" }, ...hiding.keys)),
+    make("div", {}, said, afterSaid),
   );
   let saidAbout = "";
   const handle = make("div", { class: "name grip" }, number, make("div", {}, title, status));
@@ -107,7 +109,7 @@ export function openEditor(
     talk,
     field.box.node,
     rewordings.node,
-    make("div", { class: "extras" }, rewordings.key, details.key),
+    extras,
     details.node,
     make(
       "footer",
@@ -256,7 +258,11 @@ export function openEditor(
       drop.hidden = drop.disabled && draft.item.motivation === "replying";
       showComment(view, draft.item);
       hiding.show(view, draft.item);
-      talk.hidden = [said, ...hiding.keys].every(({ hidden }) => hidden);
+      const row = draft.item.motivation === "replying" ? afterSaid : extras;
+      if (hiding.keys.some(({ parentNode }) => parentNode !== row)) {
+        row.append(...hiding.keys);
+      }
+      talk.hidden = said.hidden;
       newSize.observe(node);
       newSize.observe(panel);
       newPlace.observe(panel, { attributeFilter: ["style", "data-place"] });
