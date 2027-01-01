@@ -918,4 +918,53 @@ describe("probeGitWorkspaces dirty paths", () => {
       rmSync(tmpRoot, { recursive: true, force: true });
     }
   });
+
+  it("keeps every dirty line whole while repositories are probed in parallel", async () => {
+    const tmpRoot = mkdtempSync(join(os.tmpdir(), "host-inspect-dirty-parallel-"));
+    try {
+      const reposDir = join(tmpRoot, "repos");
+      const bin = join(tmpRoot, "bin");
+      mkdirSync(bin);
+      const repoNames = Array.from({ length: 8 }, (_, at) => `repo-${at}`);
+      for (const name of repoNames) {
+        mkdirSync(join(reposDir, name, ".git"), { recursive: true });
+      }
+      const untracked = Array.from({ length: 100 }, (_, at) => `${at}-${"x".repeat(1500)}`);
+      const statusFile = join(tmpRoot, "status");
+      writeFileSync(statusFile, untracked.map((path) => `? ${path}\n`).join(""), "utf8");
+      writeFileSync(
+        join(bin, "git"),
+        `#!/bin/sh\ncase " $* " in *" status "*) cat '${statusFile}' ;; esac\n`,
+        { mode: 0o755 },
+      );
+      const shell = execWithEnv({ PATH: `${bin}:${process.env.PATH}` });
+      const result = await probeGitWorkspaces(
+        {
+          name: "remote",
+          transport: "ssh",
+          sshHost: "loop",
+          sshCommand: "ssh",
+          os: "linux",
+          reposRoot: reposDir,
+          worktreeRoots: [],
+          timeoutMs: 30_000,
+        },
+        {
+          includeDirtyPaths: true,
+          maxDirtyPaths: untracked.length,
+          exec: {
+            execFile: (_file, args, options) =>
+              shell.execFile("sh", ["-c", args.at(-1) ?? ""], options),
+          },
+        },
+      );
+      const byPath = new Map(result.workspaces.map(({ path, dirtyPaths }) => [path, dirtyPaths]));
+      assert.equal(byPath.size, repoNames.length);
+      for (const name of repoNames) {
+        assert.deepEqual(byPath.get(join(reposDir, name)), untracked);
+      }
+    } finally {
+      rmSync(tmpRoot, { recursive: true, force: true });
+    }
+  });
 });

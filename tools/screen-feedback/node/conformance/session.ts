@@ -273,6 +273,26 @@ export const sessionSuite = (place: string, newStorage: () => Promise<Storage>):
       assert.deepEqual((await agent.read()).events, []);
     });
 
+    test("what a person has seen moves only forward, for every window of theirs and for nobody else", async () => {
+      const storage = await newStorage();
+      const { openTab, person, agent } = await openWithOneTab(storage);
+      const [here, there] = [windowIn(person), windowIn(openTab())];
+      await person.keep(comment(1, "Wider"));
+      await person.send([id(1)]);
+      for (const time of [at(3), at(5), at(4)]) {
+        await person.tellSeen(id(1), time);
+      }
+      await person.tellSeen(id(2), at(5));
+      const seen = { [id(1)]: at(5) };
+      assert.deepEqual([here().seen, there().seen], [seen, seen]);
+      assert.equal("seen" in (await agent.read()), false);
+      const again = windowIn((await openWithOneTab(storage)).person);
+      assert.deepEqual(again().seen, seen);
+
+      await person.clear();
+      assert.deepEqual([here().seen, there().seen, (await storage.load()).seen], [{}, {}, {}]);
+    });
+
     test("a history is read in with one message to each window, however long it is", async () => {
       const { person, agent } = await openWithOneTab(await newStorage());
       const shown = windowIn(person);

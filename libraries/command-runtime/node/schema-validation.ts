@@ -15,7 +15,6 @@ export type Schema = SchemaObject;
 export type Document = { format: string; version: number };
 export type Formats = Awaited<ReturnType<typeof openFormats>>;
 
-// Why: shared packages may be linked from another repository.
 export const findIn = (root: string, pattern: string): string[] =>
   [...new Set(globSync(pattern, { cwd: root, followSymlinks: true }))]
     .sort((one, other) => one.localeCompare(other, "en"))
@@ -23,7 +22,6 @@ export const findIn = (root: string, pattern: string): string[] =>
 
 const pointerStart = "#/";
 
-// Why: a folder such as C#/ also contains the start of a JSON Pointer.
 function placeOf(text: string): { file: string; pointer?: string } {
   let start = text.indexOf(pointerStart);
   while (start >= 0 && existsSync(text.slice(0, start + 1))) {
@@ -34,7 +32,6 @@ function placeOf(text: string): { file: string; pointer?: string } {
     : { file: resolve(text.slice(0, start)), pointer: text.slice(start + pointerStart.length) };
 }
 
-// Why: an empty JSON property name is a valid pointer segment.
 const partOf = (whole: unknown, pointer: string): unknown =>
   pointer
     .split("/")
@@ -45,8 +42,7 @@ const partOf = (whole: unknown, pointer: string): unknown =>
       whole,
     );
 
-// Why: a repository without its own schemas can still use toolbox settings and events.
-const own = findIn(join(import.meta.dirname, "../schemas"), "*.schema.json");
+const toolboxSchemas = findIn(join(import.meta.dirname, "../schemas"), "*.schema.json");
 const webAddress = "https://raw.githubusercontent.com/melodic-software/tools/main/";
 const contractsIn = (root: string): string[] =>
   findIn(root, `{experiments/*,${moduleFolders(root)}}/schemas/*.schema.json`);
@@ -100,7 +96,6 @@ export const replacing = <Word = string>(
   },
 });
 
-// Why: compiling every schema slows down commands that only need one format.
 export async function openFormats(root: string, { checksEach, beside }: Reach) {
   const ajv = new Ajv2020({ allErrors: true, allowUnionTypes: true, verbose: true });
   let movePath = (path: string): string => path;
@@ -110,7 +105,7 @@ export async function openFormats(root: string, { checksEach, beside }: Reach) {
   const problems: string[] = [];
   const found = contractsIn(root);
   const reading = onlyFiles(root, beside);
-  const others = [...(beside ? contractsIn(beside) : []), ...own];
+  const others = [...(beside ? contractsIn(beside) : []), ...toolboxSchemas];
   for (const path of new Set([...found, ...others])) {
     try {
       const schema: Schema = await $RefParser.dereference(path, reading);

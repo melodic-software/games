@@ -6,7 +6,6 @@ $edgeMarks = 'HKCU:\Software\Microsoft\Edge\PrefsEnclave'
 function Get-ProfileName {
     param([string]$RunFolder)
     $leaf = Split-Path $RunFolder -Leaf
-    # Why: Windows registry keys are case-insensitive; hex-escaping keeps case and punctuation distinct.
     $safe = $leaf -creplace '[^a-z0-9-]', { '_{0:x4}' -f [int][char]$_.Value }
     "$profilePrefix-$safe"
 }

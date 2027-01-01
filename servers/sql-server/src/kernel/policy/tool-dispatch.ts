@@ -153,7 +153,7 @@ export function recordStats(
       ...(durationMs === undefined ? {} : { durationMs }),
     });
   } catch {
-    // Why: stats recording is best-effort telemetry and must not fail or mask the tool call.
+    return;
   }
 }
 
