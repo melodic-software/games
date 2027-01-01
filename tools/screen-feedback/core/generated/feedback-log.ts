@@ -341,6 +341,14 @@ interface Circumstances {
   version?: string;
   viewport: { width: number; height: number; pixelRatio: number };
   /**
+   * The title of the page.
+   */
+  title?: string;
+  /**
+   * How far the page was scrolled, in pixels.
+   */
+  scroll?: { x: number; y: number };
+  /**
    * The document of the mark, when it is a frame.
    */
   frame?: { url: string; width: number; height: number };
@@ -357,6 +365,7 @@ interface Circumstances {
    */
   failedRequests?: FailedRequest[];
   browser?: Browser;
+  pageState?: PageState;
 }
 interface Opened {
   at: Time;
@@ -431,6 +440,27 @@ interface Browser {
    * In percent.
    */
   zoom?: number;
+  /**
+   * Whether the person asked the system for less motion.
+   */
+  reducedMotion?: boolean;
+  /**
+   * The graphics processor, as the browser names it. Left out: it names none.
+   */
+  graphics?: string;
+}
+/**
+ * The state of the application, as the page itself handed it over.
+ */
+interface PageState {
+  /**
+   * One sentence in plain words.
+   */
+  about: string;
+  /**
+   * JSON text: what the page needs to stand there again.
+   */
+  now: string;
 }
 export interface CommentText {
   type: "TextualBody";
@@ -454,7 +484,7 @@ interface ValueChanges {
   purpose: "editing";
   format: "application/json";
   /**
-   * JSON text: a list of value, from and to, as in the format changes.
+   * JSON text: a list of value, label, from and to. Value, from and to are as in the format changes.
    */
   value: string;
 }

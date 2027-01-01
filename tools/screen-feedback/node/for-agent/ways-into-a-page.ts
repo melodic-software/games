@@ -31,7 +31,7 @@ export const waysIntoPage = `How the tool gets into a page:
       a status of 200 to 299 accepts it; 400, 413 or 422 refuses it, and everything else is tried again.
       The person should know who can read it: data-notice="Everybody can read this."
   A page that draws on a canvas is one thing to the tool, until it says what it draws and how it stops.
-      All three are optional, points and boxes are in pixels of the window:
+      Each part may be left out, points and boxes are in pixels of the window:
         globalThis.screenFeedback = {
           objects: {
             hitTest: ({ x, y }) => ({ name: "Ship", box: { x: 200, y: 150, width: 120, height: 60 } }),
@@ -39,4 +39,5 @@ export const waysIntoPage = `How the tool gets into a page:
           },
           pause: () => { stop(); return () => goOn(); },
           screenshot: async () => pngBlob, // the whole window, without what is private
-        };`;
+        };
+      A page can also hand over its state, its values and its lists: browser/adapter.ts says how.`;

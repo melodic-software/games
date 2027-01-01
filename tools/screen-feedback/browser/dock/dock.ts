@@ -83,7 +83,7 @@ export function openDock({
   let passing: WindowPlacement = {};
   let given = "";
   let hold: Hold | undefined;
-  let isUnfoldedForNow = false;
+  let isFoldedForNow: boolean | undefined;
   let isAside = false;
   let wasAside = false;
 
@@ -96,18 +96,22 @@ export function openDock({
     return offers().includes(place) ? place : start;
   }
   const isFolded = (): boolean =>
-    !(panel || isUnfoldedForNow) && (isAside || (now().isFolded ?? true));
+    !panel && (isFoldedForNow ?? (isAside || (now().isFolded ?? true)));
   function unfoldForNow(isWanted: boolean): void {
-    if (isWanted !== isUnfoldedForNow) {
-      isUnfoldedForNow = isWanted;
+    if (isWanted !== (isFoldedForNow === false)) {
+      isFoldedForNow = isWanted ? false : undefined;
       dress();
     }
+  }
+  function foldForNow(): void {
+    isFoldedForNow = true;
+    dress();
   }
   function stepAside(isWanted: boolean): void {
     if (isWanted !== wasAside) {
       wasAside = isWanted;
       isAside = isWanted;
-      isUnfoldedForNow &&= !isWanted;
+      isFoldedForNow = isWanted ? undefined : isFoldedForNow;
       dress();
     }
   }
@@ -153,7 +157,7 @@ export function openDock({
   }
   function put(change: WindowPlacement): void {
     kept = { ...kept, ...change };
-    isUnfoldedForNow &&= change.isFolded === undefined;
+    isFoldedForNow = change.isFolded === undefined ? isFoldedForNow : undefined;
     isAside &&= change.isFolded === undefined;
     passing = {};
     dress();
@@ -352,6 +356,7 @@ export function openDock({
     fold: (folds: boolean): void => put({ isFolded: folds }),
     stepAside,
     unfoldForNow,
+    foldForNow,
     startAt(place: DockedPlace): void {
       if (place !== start) {
         start = place;

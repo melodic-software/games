@@ -150,6 +150,23 @@ suite("the room in the panel", () => {
     });
   }
 
+  test(
+    "on a phone the keys beside the field are as high as a finger needs",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { person } = await stageWith(cleanUp, cards, 390);
+      await person.press("Whole page");
+      await person.sees("Add");
+      const heights = await person.look((root) =>
+        [...root.querySelectorAll<HTMLElement>(".editor .writing-add")].map(
+          (key) => key.offsetHeight,
+        ),
+      );
+      assert.deepEqual(heights, [40, 40]);
+    },
+  );
+
   test("on a phone no key of the head or the tools is higher than wide", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { person } = await stageWith(cleanUp, cards, 390);
@@ -162,19 +179,36 @@ suite("the room in the panel", () => {
     assert.deepEqual(tall, []);
   });
 
-  test("no control of the settings or the tools is smaller than 24 px", inBrowser, async () => {
-    await using cleanUp = new AsyncDisposableStack();
-    const { open } = await openLoop(cleanUp);
-    const person = await personAt(await open("/page"));
-    await person.press("Settings");
-    await person.sees("Theme");
-    const small = await person.look((root) =>
-      [...root.querySelectorAll<HTMLElement>(".desk :is(button, .number-window)")]
-        .filter((one) => one.checkVisibility())
-        .map((one) => ({ one, box: one.getBoundingClientRect() }))
-        .filter(({ box }) => Math.min(box.width, box.height) < 24)
-        .map(({ one, box }) => `${one.ariaLabel ?? one.textContent}: ${box.width} x ${box.height}`),
-    );
-    assert.deepEqual(small, []);
-  });
+  test(
+    "each control of the settings and the tools has 24 px, and ends at the same edge",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { open } = await openLoop(cleanUp);
+      const person = await personAt(await open("/page"));
+      await person.press("Settings");
+      await person.sees("Theme");
+      const small = await person.look((root) =>
+        [...root.querySelectorAll<HTMLElement>(".desk :is(button, .number-window)")]
+          .filter((one) => one.checkVisibility())
+          .map((one) => ({ one, box: one.getBoundingClientRect() }))
+          .filter(({ box }) => Math.min(box.width, box.height) < 24)
+          .map(
+            ({ one, box }) => `${one.ariaLabel ?? one.textContent}: ${box.width} x ${box.height}`,
+          ),
+      );
+      assert.deepEqual(small, []);
+      const ends = await person.look((root) => {
+        const last = root.querySelector(".layout-row > :last-child");
+        const body = last?.closest(".settings-body");
+        if (!last || !body) {
+          throw new Error("The settings are not open.");
+        }
+        const edge = body.getBoundingClientRect().left + body.clientWidth;
+        const room = Number.parseFloat(getComputedStyle(body).paddingRight);
+        return [last.getBoundingClientRect().right, edge - room].map(Math.round);
+      });
+      assert.equal(ends[0], ends[1], "the keys for the size end where the other settings end");
+    },
+  );
 });

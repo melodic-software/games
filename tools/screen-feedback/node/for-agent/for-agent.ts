@@ -27,6 +27,7 @@ import { type RequestNow, requestsNow, requestsOldestFirst } from "../../core/re
 import type { AnswerToRequest } from "../../core/response.ts";
 import { rewordingsOf } from "../../core/rewording.ts";
 import { textOf } from "../../core/text.ts";
+import { valueChangesOf } from "../../core/value-changes.ts";
 import { tellDetails } from "./tell-details.ts";
 
 type Read = Pick<
@@ -101,6 +102,8 @@ export function forAgent(
         ...(why && { noScreenshot: whyNoScreenshot[why] }),
         at: sourceDate,
         viewport: snapshot.viewport,
+        ...(snapshot.title !== undefined && { title: snapshot.title }),
+        ...(snapshot.scroll && { scroll: snapshot.scroll }),
         ...(snapshot.frame && { frame: snapshot.frame }),
       }),
     );
@@ -109,6 +112,10 @@ export function forAgent(
   function tellRewordings(item: Comment | Reply) {
     const rewordings = rewordingsOf(item).map(({ from, to }) => ({ from, to }));
     return rewordings.length > 0 && { rewordings };
+  }
+  function tellValues(item: Comment | Reply) {
+    const values = valueChangesOf(item);
+    return values.length > 0 && { values };
   }
   function tellPlace({ target }: Comment) {
     const states = target.map(({ id }) => places[id]);
@@ -124,6 +131,7 @@ export function forAgent(
     ...tellKind(comment),
     text: textOf(comment),
     ...tellRewordings(comment),
+    ...tellValues(comment),
     about: aboutOf(comment, claims),
     ...tellPlace(comment),
     ...tellFiles(comment),
@@ -137,6 +145,7 @@ export function forAgent(
     ...tellKind(comment),
     text: textOf(comment),
     ...tellRewordings(comment),
+    ...tellValues(comment),
     about: aboutOf(comment, claims),
     ...tellPlace(comment),
   });

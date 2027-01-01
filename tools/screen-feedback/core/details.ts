@@ -4,15 +4,19 @@ import type { Comment, Reply, Snapshot } from "./generated/feedback-log.ts";
 import type { Recent } from "./recent.ts";
 import type { Values } from "./settings.ts";
 
-export const detailNames = ["actions", "pageErrors", "failedRequests", "browser"] as const;
+export const namesOfRecorded = ["actions", "pageErrors", "failedRequests", "browser"] as const;
+export type RecordedName = (typeof namesOfRecorded)[number];
+export const detailNames = [...namesOfRecorded, "pageState"] as const;
 export type DetailName = (typeof detailNames)[number];
 export type Details = Pick<Snapshot["sf:snapshot"], DetailName>;
 export type Browser = NonNullable<Details["browser"]>;
+export type PageState = NonNullable<Details["pageState"]>;
 
 interface Now {
   readonly settings: Values;
   readonly recent: Recent;
   readonly browser: Browser;
+  readonly pageState: PageState | undefined;
 }
 
 export function detailsFor(joined: Comment | undefined, now: Now): Details {
@@ -21,7 +25,7 @@ export function detailsFor(joined: Comment | undefined, now: Now): Details {
   const since = (isGoingOn && before.at(-1)?.sourceDate) || "";
   const isWanted = (name: DetailName): boolean =>
     before.length === 0
-      ? now.settings[name]
+      ? name === "pageState" || now.settings[name]
       : before.some((one) => one["sf:snapshot"][name] !== undefined);
   const newOnes = <Event extends { readonly at: string }>(events: readonly Event[]): Event[] =>
     events.filter(({ at }) => at > since);
@@ -30,6 +34,7 @@ export function detailsFor(joined: Comment | undefined, now: Now): Details {
     ...(isWanted("pageErrors") && { pageErrors: newOnes(now.recent.pageErrors) }),
     ...(isWanted("failedRequests") && { failedRequests: newOnes(now.recent.failedRequests) }),
     ...(!isGoingOn && isWanted("browser") && { browser: now.browser }),
+    ...(!isGoingOn && isWanted("pageState") && now.pageState && { pageState: now.pageState }),
   };
 }
 
@@ -44,11 +49,13 @@ function detailsIn(all: readonly Details[]): Details {
   const pageErrors = inAll((one) => one.pageErrors);
   const failedRequests = inAll((one) => one.failedRequests);
   const browser = all.find((one) => one.browser)?.browser;
+  const pageState = all.find((one) => one.pageState)?.pageState;
   return {
     ...(actions && { actions }),
     ...(pageErrors && { pageErrors }),
     ...(failedRequests && { failedRequests }),
     ...(browser && { browser }),
+    ...(pageState && { pageState }),
   };
 }
 

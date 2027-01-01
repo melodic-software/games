@@ -18,7 +18,7 @@ import { versionJourney } from "../browser/slices/version/version.journey.ts";
 import { writeJourney } from "../browser/slices/whole-page/whole-page.journey.ts";
 import { openLoop } from "./fixtures/loop.ts";
 import { personAt } from "./fixtures/person.ts";
-import { places } from "./fixtures/places.ts";
+import { type Place, places } from "./fixtures/places.ts";
 import { safetyJourney } from "./safety.journey.ts";
 
 const journeys = [
@@ -40,18 +40,17 @@ const journeys = [
 ];
 const inBrowser = { skip: whyNoChromium(), timeout: 30_000 };
 
-suite("in every place", { concurrency: places.length }, () => {
-  for (const [index, place] of places.entries()) {
-    const here = journeys.filter(({ isSameEverywhere }) => index === 0 || !isSameEverywhere);
-    suite(place.name, { concurrency: 1 }, () => {
-      for (const { name, go } of here) {
-        test(name, inBrowser, async () => {
-          await using cleanUp = new AsyncDisposableStack();
-          const { open, run, personFile } = await openLoop(cleanUp);
-          const page = await open(place.path);
-          await go({ page, person: await personAt(page), place, run, personFile });
-        });
-      }
-    });
-  }
-});
+/** Each place has a test file of its own, so that CI can spread them over its machines. */
+export function goAllJourneys(place: Place): void {
+  const here = journeys.filter(({ isSameEverywhere }) => place === places[0] || !isSameEverywhere);
+  suite(place.name, { concurrency: 3 }, () => {
+    for (const { name, go } of here) {
+      test(name, inBrowser, async () => {
+        await using cleanUp = new AsyncDisposableStack();
+        const { open, run, personFile } = await openLoop(cleanUp);
+        const page = await open(place.path);
+        await go({ page, person: await personAt(page), place, run, personFile });
+      });
+    }
+  });
+}

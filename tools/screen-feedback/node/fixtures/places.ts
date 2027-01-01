@@ -23,35 +23,35 @@ const middleOf = async (document: Frame, selector: string): Promise<Point> => {
 };
 const inner = (page: Page): Frame => page.frames().at(-1) ?? page.mainFrame();
 
-export const places: readonly Place[] = [
-  {
-    name: "on a page",
-    path: "/page",
-    thing: (page) => middleOf(page.mainFrame(), "#save"),
-    other: (page) => middleOf(page.mainFrame(), "h1"),
-    about: /^#save, "\[Save\]"$/,
-    heardOfMark: [],
-    document: (page) => page.mainFrame(),
-  },
-  {
-    name: "in a prototype in a sandboxed frame",
-    path: "/prototype",
-    thing: (page) => middleOf(inner(page), "#save"),
-    other: (page) => middleOf(inner(page), "h1"),
-    about: /^#save, "\[Save\]", in the frame #design$/,
-    heardOfMark: ["pointerdown button", "mousedown button", "click button"],
-    document: inner,
-  },
-  {
-    name: "in a game on a canvas",
-    path: "/game",
-    thing: async () => ({ x: 400, y: 300 }),
-    other: async () => ({ x: 200, y: 560 }),
-    about: /^a point in #game$/,
-    heardOfMark: [],
-    document: (page) => page.mainFrame(),
-  },
-];
+export const onPage: Place = {
+  name: "on a page",
+  path: "/page",
+  thing: (page) => middleOf(page.mainFrame(), "#save"),
+  other: (page) => middleOf(page.mainFrame(), "h1"),
+  about: /^#save, "\[Save\]"$/,
+  heardOfMark: [],
+  document: (page) => page.mainFrame(),
+};
+export const inPrototype: Place = {
+  name: "in a prototype in a sandboxed frame",
+  path: "/prototype",
+  thing: (page) => middleOf(inner(page), "#save"),
+  other: (page) => middleOf(inner(page), "h1"),
+  about: /^#save, "\[Save\]", in the frame #design$/,
+  heardOfMark: ["pointerdown button", "mousedown button", "click button"],
+  document: inner,
+};
+export const inGame: Place = {
+  name: "in a game on a canvas",
+  path: "/game",
+  thing: async () => ({ x: 400, y: 300 }),
+  other: async () => ({ x: 200, y: 560 }),
+  about: /^a point in #game$/,
+  heardOfMark: [],
+  document: (page) => page.mainFrame(),
+};
+/** The first one also has the journeys that are the same everywhere. */
+export const places: readonly Place[] = [onPage, inPrototype, inGame];
 
 export async function heardBy(page: Page): Promise<string[]> {
   const all = await Promise.all(

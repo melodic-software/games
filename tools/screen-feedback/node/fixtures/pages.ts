@@ -12,7 +12,7 @@ const listener = `<script>
 </script>`;
 const look = `<style>body { margin: 40px; font: 18px sans-serif } button { font: inherit; padding: 8px 20px }</style>`;
 
-const page = `<!doctype html><title>Parcels</title>${listener}${look}
+const page = `<!doctype html><meta name="viewport" content="width=device-width"><title>Parcels</title>${listener}${look}
 <h1>Parcels</h1><p>Three parcels wait for a bay.</p>
 <ul><li>Parcel 1 <button>Move</button></li><li>Parcel 2 <button>Move</button></li></ul>
 <button id="save" onclick="heard.push('saved')">Save</button> <label>Note <input id="note"></label>`;

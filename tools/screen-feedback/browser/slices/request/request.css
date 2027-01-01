@@ -191,7 +191,9 @@
 .request-core.is-list > .cap {
   justify-self: end;
 }
-.choices .cap:has(:checked) {
+.choices .cap:has(:checked),
+.tune > .cap[aria-pressed="true"],
+.tune > .cap[aria-pressed="true"]:not([disabled]):hover {
   background: var(--on-paint);
   color: var(--paint);
 }
@@ -306,7 +308,7 @@
 [data-small]:has(> .foldable + footer) :is(.request-in-front, footer) .told {
   inset: auto 0 calc(100% + 6px);
 }
-[data-small] > footer:has(.request-foot:not([data-sent])) > .send {
+[data-small] > footer:has(.request-foot:not([data-sent])) > .send > .cap {
   display: none;
 }
 [data-small] .request-in-first,
@@ -334,7 +336,9 @@
     border: 1px solid ButtonBorder;
   }
   .option:has(:checked),
-  .choices .cap:has(:checked) {
+  .choices .cap:has(:checked),
+  .tune > .cap[aria-pressed="true"],
+  .tune > .cap[aria-pressed="true"]:not([disabled]):hover {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;

@@ -252,7 +252,7 @@ const themesWindow: PanelSlice<"set" | "changeThemes"> = (desk) => {
     { class: "settings", "aria-label": aboutThemes.title },
     make(
       "div",
-      { class: "settings-body" },
+      { class: "settings-body", tabindex: -1 },
       about,
       faults,
       list,

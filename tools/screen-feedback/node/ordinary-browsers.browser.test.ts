@@ -5,16 +5,17 @@ import type { BrowserContext, Page } from "playwright-core";
 
 import { longestDoubleTapMilliseconds } from "../browser/second-tap.ts";
 import { patienceMilliseconds } from "../core/deliver.ts";
-import { goodTag, serveHosted } from "./fixtures/hosted-site.ts";
+import { goodTag, serveHosted, toolStands } from "./fixtures/hosted-site.ts";
 import { type Kind, kinds, newProfile, whyNot } from "./fixtures/ordinary-browsers.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { seePicture } from "./fixtures/picture.ts";
 import { heardBy } from "./fixtures/places.ts";
 import { groupsOfParts } from "./fixtures/private-parts.ts";
 import { handOverPicture } from "./fixtures/sample-adapter.ts";
+import { serveWithTool } from "./fixtures/served-site.ts";
 import type { SmallService } from "./fixtures/small-service.ts";
 import { lastValue, valueAtLast } from "./fixtures/value-at-last.ts";
-import { byTouch, nowhere } from "./fixtures/ways.ts";
+import { byMouse, byTouch, nowhere } from "./fixtures/ways.ts";
 import {
   asksBeforeItCloses,
   cursorOn,
@@ -24,11 +25,6 @@ import {
 } from "./fixtures/work-on-page.ts";
 import { testThemes } from "./themes-in-each-browser.ts";
 
-const toolStands = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => {
-    const [host, ...others] = document.querySelectorAll<HTMLElement>("[data-screen-feedback]");
-    return host?.dataset.screenFeedback === "tool" && others.length === 0;
-  });
 const phone = { width: 390, height: 844 };
 const mostTriesOfABrowser = 20;
 const lostAtEachTry = Array.from({ length: mostTriesOfABrowser }, () => "lost-answer" as const);
@@ -129,6 +125,91 @@ async function pressShow(page: Page): Promise<void> {
 for (const kind of kinds) {
   const here = { skip: whyNot(kind), timeout: 60_000 };
   suite(`on a hosted page in ${kind}`, () => {
+    test("an arrow that ends at the edge of a cell is shown", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { open } = await openHosted(kind, cleanUp);
+      const { page, person } = await open("/page");
+      const ends = await page.evaluate(() => {
+        const table = document.createElement("table");
+        table.style.cssText =
+          "position: fixed; left: 100px; top: 60.4px; border-collapse: collapse; font: 16px/1.43 serif";
+        for (const words of ["Above", "Here", "Below"]) {
+          const cell = table.insertRow().insertCell();
+          cell.textContent = words;
+          cell.style.width = "200px";
+        }
+        document.body.append(table);
+        const { left, top, bottom } = table.rows[1]?.cells[0]?.getBoundingClientRect() ?? {
+          left: 0,
+          top: 0,
+          bottom: 0,
+        };
+        return [top + 0.1, bottom - 0.1].map((y) => ({ x: left + 180, y, from: left + 20 }));
+      });
+      const shown = (): Promise<number> =>
+        person.look((root) => root.querySelectorAll(".pin:not([hidden])").length);
+      for (const [at, { x, y, from }] of ends.entries()) {
+        await person.press("Arrow");
+        await person.mayMark();
+        await byMouse(
+          page,
+          [
+            { x: from, y: y + (at === 0 ? 10 : -10) },
+            { x, y },
+          ],
+          nowhere,
+        );
+        await person.sees("Add");
+        await person.write("This one");
+        await person.press("Add");
+        assert.equal(await valueAtLast(shown, at + 1), at + 1);
+      }
+    });
+
+    test("the details name the browser, not its whole line", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { url } = await serveWithTool(cleanUp);
+      const page = await (await newProfile(kind, cleanUp)).newPage();
+      await page.goto(`${url}page`);
+      const person = await personAt(page);
+      await pointAt(page, person, "#save");
+      await person.press("Technical details that go along");
+      const names = { chromium: /Chrom\w+ \d+/, firefox: /Firefox \d+/, webkit: /Safari \d+/ };
+      const said = await person.look((root) => root.querySelector(".editor")?.textContent ?? "");
+      assert.match(said, names[kind]);
+      assert.doesNotMatch(said, /Mozilla/);
+    });
+
+    test("no part that scrolls is a stop for Tab", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { open } = await openHosted(kind, cleanUp);
+      const { page, person } = await open("/page");
+      await pointAt(page, person, "#save");
+      await person.write("Too small");
+      await person.press("Add");
+      await page.setViewportSize({ width: 1280, height: 170 });
+      for (const key of ["Fold", "Settings"]) {
+        if (key === "Settings") {
+          await person.press(key);
+        }
+        const scrolling = await person.look(
+          (root) =>
+            [...root.querySelectorAll(".foldable, .settings-body")].filter(
+              (one) => one.scrollHeight > one.clientHeight,
+            ).length,
+        );
+        assert.ok(scrolling > 0, key);
+        await person.goToKey(key);
+        for (let left = 6; left > 0; left -= 1) {
+          await page.keyboard.press("Tab");
+          const isStop = await person.look(
+            (root) => root.activeElement?.matches(".foldable, .settings-body") ?? false,
+          );
+          assert.equal(isStop, false, `${6 - left + 1} after ${key}`);
+        }
+      }
+    });
+
     test("a comment arrives once, also when the answer is lost", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const { open, service, loaded } = await openHosted(kind, cleanUp);
@@ -152,7 +233,7 @@ for (const kind of kinds) {
       assert.equal(viewport, "1280x800");
       assert.match(
         first?.message ?? "",
-        /^Too small\n\nComment [0-9a-f]{12}\nAbout: #save, "\[Save\]"\nVersion: 3f2a91c$/,
+        /^Too small\n\nComment [0-9a-f]{12}\nAbout: #save, "\[Save\]"\nVersion: 3f2a91c\nBrowser: .+, light[^\n]*$/,
       );
       assert.deepEqual([first?.attachments, loaded.length], [undefined, 2], "no picture was taken");
     });
@@ -393,6 +474,26 @@ for (const kind of kinds) {
       await there.sees("Sent");
       await there.seesNoLonger("You are not signed in");
       assert.equal(service.entries.length, 1);
+    });
+
+    test("the service gets the kind, and the browser in which it was seen", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const tag = goodTag.replace(
+        "data-version",
+        'data-comment-kinds="fix=Fix, idea=Idea" data-version',
+      );
+      const { open, service } = await openHosted(kind, cleanUp, tag);
+      const { page, person } = await open("/page");
+      await pointAt(page, person, "#save");
+      await person.press("Idea");
+      await person.goToKey("Comment");
+      await person.write("A bell");
+      await page.keyboard.press("Control+Enter");
+      await person.sees("Sent");
+      const { message = "" } = service.entries[0] ?? {};
+      assert.match(message, /^A bell\n/);
+      assert.match(message, /\nKind: idea\n/);
+      assert.match(message, /\nBrowser: .+, light/);
     });
 
     test("a page loads a small launcher, and the tool when somebody wants it", here, async () => {
@@ -733,11 +834,13 @@ for (const kind of kinds) {
   });
 }
 
-async function openOnPhone(cleanUp: AsyncDisposableStack) {
+async function openOnPhone(cleanUp: AsyncDisposableStack, kind: Kind = "chromium") {
   const { url } = await serveHosted(cleanUp);
-  const browser = (await newProfile("chromium", cleanUp)).browser() ?? assert.fail("It is gone.");
-  const profile = await browser.newContext({ viewport: phone, hasTouch: true, isMobile: true });
-  cleanUp.defer(() => profile.close());
+  const profile = await newProfile(kind, cleanUp, {
+    viewport: phone,
+    hasTouch: true,
+    isMobile: true,
+  });
   const page = await profile.newPage();
   await page.goto(`${url}/page`);
   const person = await personAt(page);
@@ -745,6 +848,30 @@ async function openOnPhone(cleanUp: AsyncDisposableStack) {
   await toolStands(page);
   await page.waitForTimeout(longestDoubleTapMilliseconds);
   return { page, person };
+}
+
+for (const kind of ["chromium", "webkit"] as const) {
+  test(`in ${kind} the words go into the comment, also where the sheet opens under the finger`, {
+    skip: whyNot(kind),
+    timeout: 60_000,
+  }, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person } = await openOnPhone(cleanUp, kind);
+    await person.press("Point");
+    await person.mayMark();
+    await page.touchscreen.tap(195, 490);
+    await person.sees("Add");
+    const isHeadUnderFinger = await person.look((root) =>
+      root.elementFromPoint(195, 490)?.matches(".docked > header"),
+    );
+    assert.ok(isHeadUnderFinger, "The head of the sheet, beside its keys and its grip.");
+    await page.waitForTimeout(longestDoubleTapMilliseconds);
+    await page.keyboard.type("Mend and dig");
+    const words = await person.look((root) =>
+      [...root.querySelectorAll("textarea")].flatMap(({ value }) => value || []),
+    );
+    assert.deepEqual(words, ["Mend and dig"]);
+  });
 }
 
 test("a finger marks, and the console of the page stays empty", {

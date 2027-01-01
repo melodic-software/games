@@ -1,7 +1,9 @@
 import { make, unitOf } from "@melodic-software/design-system";
 
 import { corners, type Place, sides } from "../../core/docking.ts";
+import { type Corner, freeCorner } from "../../core/free-corner.ts";
 import { hasNewReply } from "../../core/new-reply.ts";
+import type { Box } from "../../core/shapes.ts";
 import { type Way, wayOfZones } from "../../core/zones.ts";
 import { isAway, openControls } from "../controls.ts";
 import { openDock } from "../dock/dock.ts";
@@ -39,7 +41,7 @@ export function openPanel(
   const tabTitle = openTabTitle();
   let small: SmallForm | undefined;
   const windows = parts.filter((part) => part.place === "window");
-  const { keys, openWindow } = windowKeys(
+  const { keys, openWindow, showOffered } = windowKeys(
     windows.filter(({ atFirst }) => atFirst === "closed"),
     (isOpen) => dock.unfoldForNow(isHeldOpen || isOpen),
   );
@@ -58,7 +60,7 @@ export function openPanel(
     make("h2", { class: "title unseen" }, word("panel.title")),
     ...nodesAt("header"),
   );
-  const foldable = make("div", { class: "foldable" }, ...nodesAt("body", "window"));
+  const foldable = make("div", { class: "foldable", tabindex: -1 }, ...nodesAt("body", "window"));
   const row = toolRow(nodesAt("tools"));
   const offered = offeredTools(parts.filter(isTools));
   const tools = make("footer", {}, row.node, ...nodesAt("footer"));
@@ -229,7 +231,12 @@ export function openPanel(
     unfold: (): void => dock.unfoldForNow(true),
     standSmall,
     offerTools: offered.offer,
-    startAt: dock.startAt,
+    foldForNow: dock.foldForNow,
+    startAt(corner: Corner, clear: Box | undefined): void {
+      const { innerWidth: width, innerHeight: height } = globalThis;
+      const size = { width: node.offsetWidth, height: height / 2 };
+      dock.startAt(freeCorner(corner, clear, { size, room: { width, height } }));
+    },
     form: dock.form,
     resizeBy: dock.resizeBy,
     count,
@@ -244,6 +251,7 @@ export function openPanel(
     show(view: View, isAside: boolean): void {
       dock.show(view.settings.windows[name]);
       dock.stepAside(isAside);
+      showOffered();
       for (const part of parts) {
         part.show(view);
       }
