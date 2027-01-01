@@ -22,6 +22,7 @@ export type FeedbackSettings = Look & {
   pageErrors?: PageErrors;
   failedRequests?: FailedRequests;
   browser?: Browser;
+  controls?: Controls;
   commentKinds?: KindsOfComments;
   windows?: Windows;
   [k: string]: unknown;
@@ -268,9 +269,78 @@ type Browser = On6 | Off6;
 type On6 = true;
 type Off6 = false;
 /**
+ * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ */
+type Point = Shown1 | Off7 | Hidden1;
+type Shown1 = "shown";
+type Off7 = "off";
+type Hidden1 = "hidden";
+/**
+ * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ */
+type Rectangle = Shown1 | Off7 | Hidden1;
+/**
+ * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ */
+type Ellipse = Shown1 | Off7 | Hidden1;
+/**
+ * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ */
+type Arrow = Shown1 | Off7 | Hidden1;
+/**
+ * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ */
+type Pen = Shown1 | Off7 | Hidden1;
+/**
+ * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ */
+type WholePage = Shown1 | Off7 | Hidden1;
+/**
+ * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ */
+type Marks2 = Shown1 | Off7 | Hidden1;
+/**
+ * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ */
+type Screenshot = Shown1 | Off7 | Hidden1;
+/**
+ * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ */
+type SendAll = Shown1 | Off7 | Hidden1;
+/**
+ * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ */
+type Place = Shown1 | Off7 | Hidden1;
+/**
+ * Hidden: it is away.
+ */
+type Search = Shown2 | Hidden2;
+type Shown2 = "shown";
+type Hidden2 = "hidden";
+/**
+ * Hidden: it is away.
+ */
+type ListOfComments = Shown2 | Hidden2;
+/**
+ * Hidden: it is away.
+ */
+type Files = Shown2 | Hidden2;
+/**
+ * Hidden: it is away.
+ */
+type Details = Shown2 | Hidden2;
+/**
+ * Hidden: it is away.
+ */
+type Callouts = Shown2 | Hidden2;
+/**
+ * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ */
+type Themes = Shown1 | Off7 | Hidden1;
+/**
  * Docked in a corner or at a side, beside the mark, in the panel, or loose.
  */
-type Place =
+type Place1 =
   | BottomRight
   | BottomLeft
   | TopRight
@@ -395,6 +465,27 @@ interface Look {
   [k: string]: unknown;
 }
 /**
+ * Which tools and parts are there. The state of the agent, the settings, writing and sending are always there.
+ */
+interface Controls {
+  point?: Point;
+  rectangle?: Rectangle;
+  ellipse?: Ellipse;
+  arrow?: Arrow;
+  pen?: Pen;
+  wholePage?: WholePage;
+  marks?: Marks2;
+  screenshot?: Screenshot;
+  sendAll?: SendAll;
+  place?: Place;
+  search?: Search;
+  comments?: ListOfComments;
+  files?: Files;
+  details?: Details;
+  callouts?: Callouts;
+  themes?: Themes;
+}
+/**
  * What a comment can be, each kind by its id with the label that the person reads. A request that names its own shows those instead.
  */
 interface KindsOfComments {
@@ -407,7 +498,7 @@ interface Windows {
   [k: string]: WindowPlacement;
 }
 export interface WindowPlacement {
-  place?: Place;
+  place?: Place1;
   lastPlace?: LastPlace;
   x?: Left;
   y?: Top;

@@ -12,7 +12,7 @@ const listener = `<script>
 </script>`;
 const look = `<style>body { margin: 40px; font: 18px sans-serif } button { font: inherit; padding: 8px 20px }</style>`;
 
-const page = `<!doctype html><title>Parcels</title>${listener}${look}
+const page = `<!doctype html><meta name="viewport" content="width=device-width"><title>Parcels</title>${listener}${look}
 <h1>Parcels</h1><p>Three parcels wait for a bay.</p>
 <ul><li>Parcel 1 <button>Move</button></li><li>Parcel 2 <button>Move</button></li></ul>
 <button id="save" onclick="heard.push('saved')">Save</button> <label>Note <input id="note"></label>`;
@@ -119,6 +119,18 @@ const stubborn = `<!doctype html><title>Stubborn</title><p class="open">All may 
 const stuck = `<!doctype html><title>Stuck</title><p>Works</p><script>
 onmessage = () => { for (const end = performance.now() + 5000; performance.now() < end; ); };</script>`;
 
+const order = `<!doctype html><title>Order</title><meta name="color-scheme" content="light dark">${look}
+<h1>Order</h1><div style="height: 1500px"></div>
+<script>
+  const part = localStorage.getItem("part");
+  if (part) {
+    const line = document.createElement("p");
+    line.id = "line";
+    line.textContent = document.cookie + " wants " + part;
+    document.body.append(line);
+  }
+</script><div style="height: 900px"></div>`;
+
 export const pages: Readonly<Record<string, string>> = {
   ...privatePages,
   "/page": page,
@@ -130,6 +142,7 @@ export const pages: Readonly<Record<string, string>> = {
   "/bays": bays,
   "/list": list,
   "/long": long,
+  "/order": order,
   "/touched": touched,
   "/trap": trap,
   "/strict": strict,

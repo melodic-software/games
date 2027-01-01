@@ -151,7 +151,10 @@ export function openDesk({
     offerCommentKinds(kinds) {
       commentKinds = kinds;
     },
-    offerTools: (names) => panel.offerTools(names),
+    offerTools(names) {
+      const usable = toolsToMarkWith().map(({ name }) => name);
+      panel.offerTools(names?.filter((name) => usable.includes(name)));
+    },
     explain,
     toolsToMarkWith,
     pageSeen,
@@ -214,7 +217,7 @@ export function openDesk({
     choosing = { chosen, before: view?.tool, isOn: view?.tool !== undefined };
     drafts.waitFor("area");
     if (view?.tool === undefined) {
-      session.useTool(toolsToMarkWith[0].name);
+      session.useTool(toolsToMarkWith()[0]?.name);
     }
     return promise;
   }

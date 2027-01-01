@@ -190,9 +190,9 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     asked?.kept.change(answers);
     refresh();
   }
-  const toolWanted = (): string => {
-    const names = toolsToMarkWith.map((tool) => tool.name);
-    return asked?.request.tools?.find((one) => names.includes(one)) ?? toolsToMarkWith[0].name;
+  const toolWanted = (): string | undefined => {
+    const names = toolsToMarkWith().map((tool) => tool.name);
+    return asked?.request.tools?.find((one) => names.includes(one)) ?? names[0];
   };
   const acts: StepActs = {
     say: (question, said) => change(withSaid(here()?.answers ?? [], question, said)),

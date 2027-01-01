@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 
+import { newCallout } from "../core/callout.ts";
 import { newAttachment, withAttachment } from "../core/files.ts";
 import { comment, id, sent } from "../core/fixtures/conversation.ts";
 import { openWithOneTab } from "../core/fixtures/window.ts";
@@ -167,4 +168,17 @@ test("another file is no log, and the message says where it differs", (t) => {
   const [first] = example.events;
   const link = JSON.stringify({ ...example, events: [first] });
   assert.throws(() => read(link.replaceAll("https://example.org", "javascript:0;//")), NotUsable);
+});
+
+test("a note of a log from elsewhere links only to pages", (t) => {
+  const file = join(folderFor(t), "log.json");
+  const readNoteWith = (url: string): void => {
+    const note = { text: "Read more", references: [{ name: "More", url }] };
+    const callout = newCallout(note, "https://example.org/", "2026-12-01T12:00:00.000Z");
+    const events = [{ ...example.events[0], callouts: [callout] }];
+    writeFileSync(file, JSON.stringify({ ...example, events }));
+    readLog(file);
+  };
+  assert.doesNotThrow(() => readNoteWith("https://example.org/guide"));
+  assert.throws(() => readNoteWith("javascript:alert(1)"), NotUsable);
 });

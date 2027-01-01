@@ -1,11 +1,14 @@
 import { setLatched } from "@melodic-software/design-system";
 
+import { asControl } from "../controls.ts";
 import { quietKey } from "../keys.ts";
 import type { PanelWindow } from "../slice.ts";
+import { holdFocus } from "./hold-focus.ts";
 
 interface Keyed {
   readonly window: PanelWindow;
   readonly key: HTMLButtonElement;
+  readonly focus: ReturnType<typeof holdFocus>;
 }
 
 export function windowKeys(windows: readonly PanelWindow[], opens: (isAnyOpen: boolean) => void) {
@@ -13,9 +16,9 @@ export function windowKeys(windows: readonly PanelWindow[], opens: (isAnyOpen: b
 
   function withKey(window: PanelWindow): Keyed {
     const { name, icon, title, help, node } = window;
-    const key = quietKey({ words: "", icon, name: title, help, class: "opens-window" }, () =>
-      openWindow(node.checkVisibility() ? undefined : name),
-    );
+    const face = { words: "", icon, name: title, help, class: "opens-window" };
+    const press = (): void => openWindow(node.checkVisibility() ? undefined : name);
+    const key = asControl(name, quietKey(face, press));
     node.hidden = true;
     node.classList.add("behind-key");
     for (const part of [key, node]) {
@@ -27,13 +30,14 @@ export function windowKeys(windows: readonly PanelWindow[], opens: (isAnyOpen: b
         }
       });
     }
-    return { window, key };
+    return { window, key, focus: holdFocus(node, key) };
   }
-  function set({ window, key }: Keyed, isOpen: boolean): void {
+  function set({ window, key, focus }: Keyed, isOpen: boolean): void {
     const wasOpen = !window.node.hidden;
     window.node.hidden = !isOpen;
     if (isOpen !== wasOpen) {
       setLatched(key, isOpen);
+      focus[isOpen ? "begin" : "end"]();
     }
     if (isOpen && !wasOpen) {
       const { node } = window;

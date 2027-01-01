@@ -6,6 +6,7 @@ import { Refused } from "#core/refused.ts";
 import { hasLostItsThread, whyNotSent } from "#core/sendable.ts";
 import { textOf, withText } from "#core/text.ts";
 
+import { asControl } from "../../controls.ts";
 import { decision } from "../../decision.ts";
 import { cap, quietKey } from "../../keys.ts";
 import type { PanelSlice, View } from "../../slice.ts";
@@ -16,7 +17,7 @@ type Item = Comment | Reply;
 
 const styles = new URL("./send.css", import.meta.url).href;
 
-export const send: PanelSlice = ({ screen, drafts, explain, focusPanel, openThread }) => {
+const sendAllKey: PanelSlice = ({ screen, drafts, explain, focusPanel, openThread }) => {
   screen.wear(styles);
   let waiting: readonly { readonly item: Item; readonly reason: ReturnType<typeof whyNotSent> }[] =
     [];
@@ -25,11 +26,14 @@ export const send: PanelSlice = ({ screen, drafts, explain, focusPanel, openThre
   let toSend: readonly string[] = [];
   const count = countBadge();
   const told = make("p", { class: "told", role: "status" });
-  const key = cap(
-    { words: word("send.all"), help: word("send.allHelp") },
-    () => void sendAll(),
-    "small",
-    "go",
+  const key = asControl(
+    "sendAll",
+    cap(
+      { words: word("send.all"), help: word("send.allHelp") },
+      () => void sendAll(),
+      "small",
+      "go",
+    ),
   );
   const openNext = quietKey({ words: "", name: "", class: "open-not-sent" }, () => {
     const { item } = drafts.now() ?? {};
@@ -140,3 +144,7 @@ export const send: PanelSlice = ({ screen, drafts, explain, focusPanel, openThre
     },
   ];
 };
+
+export const send: PanelSlice = Object.assign(sendAllKey, {
+  settings: ["controls.sendAll"] as const,
+});

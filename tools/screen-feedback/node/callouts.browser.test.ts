@@ -827,6 +827,26 @@ suite("callouts", { concurrency: 4 }, () => {
     await person.sees("Callouts without a place: 1");
   });
 
+  test("the number of callouts is whole, or not there without room for it", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, showCallouts } = await stageAt(cleanUp, "/next", {
+      width: 390,
+      height: 740,
+    });
+    await showCallouts(about("#nowhere"));
+    await person.sees("Callouts without a place: 1");
+    await person.press("Unfold");
+    await page.setViewportSize({ width: 390, height: 200 });
+    await page.waitForTimeout(2 * secondsToPlaceAnew * 1000);
+    const cut = await person.look((root) =>
+      [...root.querySelectorAll("button")]
+        .filter((key) => key.textContent.startsWith("Callouts") && key.checkVisibility())
+        .map((key) => key.getBoundingClientRect().y)
+        .filter((y) => y < 0),
+    );
+    assert.deepEqual(cut, []);
+  });
+
   test("a long card ends above the panel, also in a smaller window", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person, showCallouts } = await stageAt(cleanUp, "/next", {

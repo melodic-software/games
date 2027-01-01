@@ -5,6 +5,7 @@ import { type Corner, freeCorner } from "../../core/free-corner.ts";
 import { hasNewReply } from "../../core/new-reply.ts";
 import type { Box } from "../../core/shapes.ts";
 import { type Way, wayOfZones } from "../../core/zones.ts";
+import { isAway, openControls } from "../controls.ts";
 import { openDock } from "../dock/dock.ts";
 import { placeKey } from "../dock/place-key.ts";
 import { quietKey } from "../keys.ts";
@@ -59,7 +60,7 @@ export function openPanel(
     make("h2", { class: "title unseen" }, word("panel.title")),
     ...nodesAt("header"),
   );
-  const foldable = make("div", { class: "foldable" }, ...nodesAt("body", "window"));
+  const foldable = make("div", { class: "foldable", tabindex: -1 }, ...nodesAt("body", "window"));
   const row = toolRow(nodesAt("tools"));
   const offered = offeredTools(parts.filter(isTools));
   const tools = make("footer", {}, row.node, ...nodesAt("footer"));
@@ -119,6 +120,7 @@ export function openPanel(
   let way: Way | undefined;
   const home: Home = { root, zoneOf: zones.zoneOf, at: dock.at, box: () => boxOf(node) };
   const lists = openLists(openAtFirst, { home, keepPlacement });
+  const controls = openControls(root);
   foldable.prepend(...nodesAt("first"), lists.node, zones.node);
 
   const standUnfolded = (isWindowOpen: boolean): void =>
@@ -142,8 +144,8 @@ export function openPanel(
       zone.keep({ isFolded: false });
     }
   }
-  function toggleList({ name: list }: PanelWindow): void {
-    if (small || lists.isOutside(list)) {
+  function toggleList({ name: list, node: content }: PanelWindow): void {
+    if (small || isAway(content) || lists.isOutside(list)) {
       return;
     }
     if (isShown(list)) {
@@ -156,7 +158,7 @@ export function openPanel(
     }
   }
   const ofTools = [...tools.querySelectorAll<HTMLElement>("[data-letter]")].map(
-    (key): Lettered => [key.dataset.letter ?? "", () => key.click()],
+    (key): Lettered => [key.dataset.letter ?? "", () => isAway(key) || key.click()],
   );
   const ofLists = windows.flatMap((window): Lettered[] =>
     window.letter === undefined ? [] : [[window.letter, () => toggleList(window)]],
@@ -261,6 +263,7 @@ export function openPanel(
       for (const part of parts) {
         part.show(view);
       }
+      controls.show(view.settings.now);
       count();
       countReplies(view);
       lists.show(view);

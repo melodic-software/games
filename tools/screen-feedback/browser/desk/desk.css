@@ -383,6 +383,7 @@
 .marks-keys {
   display: flex;
 }
+.behind-key:focus-visible,
 .said :focus-visible {
   outline-offset: calc(-0.1875 * var(--u));
 }
@@ -409,6 +410,10 @@
   flex-wrap: wrap;
   gap: 0 var(--space-near);
   margin-left: calc(-1 * var(--space-near));
+}
+[data-control][aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: default;
 }
 .extras:not(:has(> :not([hidden]))) {
   display: none;

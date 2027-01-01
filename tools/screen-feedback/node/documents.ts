@@ -5,6 +5,7 @@ import type { NewCallout } from "../core/callout.ts";
 import type { Mark } from "../core/compose.ts";
 import type { PersonSession } from "../core/contracts.ts";
 import { type FrameHere, type FramesAround, outermost, type Placed } from "../core/frames.ts";
+import { Refused } from "../core/refused.ts";
 import type { Selectors } from "../core/selectors.ts";
 import { withoutSecrets } from "../core/url.ts";
 import {
@@ -39,10 +40,17 @@ export interface Lookup {
   readonly frame: string | undefined;
   readonly patience: number;
 }
+export interface StoredByPage {
+  readonly origin: string;
+  readonly local: Readonly<Record<string, string>>;
+  readonly session: Readonly<Record<string, string>>;
+}
 export interface TabOfPerson {
   renew(): Promise<void>;
   frameAt(selector: string): Promise<NewCallout["within"]>;
   thingsAt(all: readonly Selectors[], lookup: Lookup): Promise<Described>;
+  picture(withMarks: boolean): Promise<Buffer>;
+  storedHere(): Promise<StoredByPage | undefined>;
   leave(): Promise<void>;
 }
 
@@ -57,6 +65,8 @@ type Answered = Extract<
 >;
 
 const nameOfWorld = "screen-feedback";
+const readStored =
+  "({ origin: location.origin, local: { ...localStorage }, session: { ...sessionStorage } })";
 const addressOfVersion = new RegExp(`${nameOfVersion}(\\d+)`);
 function versionThatThrew({ exception, url, stackTrace }: Thrown): number {
   const frames = stackTrace?.callFrames.map((one) => one.url) ?? [];
@@ -452,6 +462,19 @@ export async function putToolInto(
         }
       }
       return found;
+    },
+    async picture(withMarks) {
+      const { protocol } = parts.get(page.mainFrame()) ?? {};
+      if (!protocol) {
+        throw new Refused("no-picture", "unfinished");
+      }
+      return Buffer.from(await camera.take(protocol, withMarks), "base64");
+    },
+    async storedHere() {
+      const tool = await toolFor(undefined);
+      const answer =
+        tool && (await run(tool.part, tool.contextId, readStored, { returnByValue: true }));
+      return answer?.result?.value as StoredByPage | undefined;
     },
     async leave() {
       hasLeft = true;

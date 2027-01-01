@@ -3,12 +3,13 @@ import { make, setLatched } from "@melodic-software/design-system";
 import { hasMark } from "#core/compose.ts";
 
 import { calloutsHere } from "../../callouts-here.ts";
+import { asControl } from "../../controls.ts";
 import { quietKey } from "../../keys.ts";
 import type { PanelSlice } from "../../slice.ts";
 import { seen } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
 
-export const marks: PanelSlice<"set"> = ({ session }) => {
+const marksKey: PanelSlice<"set"> = ({ session }) => {
   let areShown = true;
   let known: { readonly marked: number; readonly callouts: string } | undefined;
   const set = (next: boolean): void => void session.set("marks", next).catch(() => undefined);
@@ -25,7 +26,7 @@ export const marks: PanelSlice<"set"> = ({ session }) => {
   );
   node.append(make("span", { class: "tool-words" }, word("marks.title")));
   return {
-    node,
+    node: asControl("marks", node),
     place: "tools",
     show(view) {
       const { comments, settings } = view;
@@ -45,3 +46,7 @@ export const marks: PanelSlice<"set"> = ({ session }) => {
     },
   };
 };
+
+export const marks: PanelSlice<"set"> = Object.assign(marksKey, {
+  settings: ["controls.marks"] as const,
+});
