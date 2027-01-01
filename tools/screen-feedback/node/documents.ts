@@ -75,7 +75,8 @@ export async function putToolInto(
   const documents = new Set<OpenDocument>();
   const parts = new Map<Frame, Part>();
   const installed = new Map<Part, string>();
-  const events = watchPage(page, { tell: person.tellHappened, typed, typedNow });
+  const { tellHappened, isRecorded } = person;
+  const events = watchPage(page, { tell: tellHappened, isRecorded, typed, typedNow });
   let arrival = Promise.withResolvers<void>();
   let hasLeft = false;
 
