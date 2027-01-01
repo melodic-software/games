@@ -1,13 +1,14 @@
+import type { Item } from "./annotation.ts";
 import type { Storage } from "./contracts.ts";
 import { wholeOf } from "./files.ts";
-import type { Comment, LogEvent, Reply } from "./generated/feedback-log.ts";
+import type { LogEvent } from "./generated/feedback-log.ts";
 import type { SettingsPlace } from "./open-settings.ts";
 import { type Given, withValue } from "./settings.ts";
 import type { NumberedComment, Stored } from "./stored.ts";
 
 export function memoryStorage(): Storage {
   const events: LogEvent[] = [];
-  const unsent = new Map<string, Comment | Reply>();
+  const unsent = new Map<string, Item>();
   const numberedComments: NumberedComment[] = [];
   const seen = new Map<string, string>();
   const files = new Map<string, Uint8Array>();

@@ -6,10 +6,11 @@ import { type Way, wayOfZones } from "../../core/zones.ts";
 import { openDock } from "../dock/dock.ts";
 import { placeKey } from "../dock/place-key.ts";
 import { quietKey } from "../keys.ts";
-import type { Contribution, View } from "../slice.ts";
+import type { Contribution, PanelPart, SmallForm, View } from "../slice.ts";
 import { word } from "../strings.ts";
 import { openZones } from "../zones/zones.ts";
 import { openLists } from "./lists.ts";
+import { offeredTools } from "./offered-tools.ts";
 import type { Home, KeepPlacement } from "./own-window.ts";
 import { toolRow } from "./tool-row.ts";
 import { windowKeys } from "./window-keys.ts";
@@ -30,6 +31,7 @@ export function openPanel(
 ) {
   let isHeldOpen = false;
   let newReplies = 0;
+  let small: SmallForm | undefined;
   const windows = parts.filter((part) => part.place === "window");
   const { keys, openWindow } = windowKeys(
     windows.filter(({ atFirst }) => atFirst === "closed"),
@@ -39,6 +41,7 @@ export function openPanel(
     parts.filter(({ place }) => places.includes(place));
   const nodesAt = (...places: readonly Contribution["place"][]): HTMLElement[] =>
     at(...places).map(({ node }) => node);
+  const isTools = (part: Contribution): part is PanelPart => part.place === "tools";
   const fold = quietKey({ words: "", icon: "down", name: word("panel.fold") }, () =>
     dock.fold(!dock.isFolded()),
   );
@@ -51,7 +54,10 @@ export function openPanel(
   );
   const foldable = make("div", { class: "foldable" }, ...nodesAt("body", "window"));
   const row = toolRow(nodesAt("tools"));
+  const offered = offeredTools(parts.filter(isTools));
   const tools = make("footer", {}, row.node, ...nodesAt("footer"));
+  const windowKeysRow = make("div", { class: "keys" }, ...keys, place.key, fold);
+  const header = make("header", {}, handle, windowKeysRow);
   const node = make(
     "section",
     {
@@ -60,7 +66,8 @@ export function openPanel(
       "aria-label": word("panel.title"),
       "aria-description": word("panel.keys"),
     },
-    make("header", {}, handle, make("div", { class: "keys" }, ...keys, place.key, fold)),
+    header,
+    make("div", { class: "front" }, ...nodesAt("front")),
     foldable,
     tools,
   );
@@ -111,10 +118,16 @@ export function openPanel(
     windows.filter(({ atFirst }) => atFirst === "open"),
     { home, keepPlacement },
   );
-  foldable.prepend(lists.node, zones.node);
-  function arrange(): void {
+  foldable.prepend(...nodesAt("first"), lists.node, zones.node);
+  function wayNow(): Way | undefined {
+    if (small) {
+      return undefined;
+    }
     const room = { width: node.offsetWidth, height: node.offsetHeight };
-    const next = dock.isFolded() ? way : wayOfZones(dock.form(), room, unitOf(node));
+    return dock.isFolded() ? way : wayOfZones(dock.form(), room, unitOf(node));
+  }
+  function arrange(): void {
+    const next = wayNow();
     if (next !== way) {
       way = next;
       if (next) {
@@ -124,6 +137,27 @@ export function openPanel(
       }
       zones.arrange(next);
       lists.arrange(next);
+    }
+  }
+  function standSmall(next: SmallForm | undefined): void {
+    if (next === small) {
+      return;
+    }
+    const hadFocus = node.contains(root.activeElement);
+    small = next;
+    fold.hidden = next !== undefined;
+    if (next === undefined) {
+      delete node.dataset.small;
+      header.append(windowKeysRow);
+    } else {
+      node.dataset.small = next;
+      if (windowKeysRow.parentNode !== foldable) {
+        foldable.prepend(windowKeysRow);
+      }
+    }
+    arrange();
+    if (hadFocus && !root.activeElement?.checkVisibility()) {
+      node.focus();
     }
   }
   const newSize = new ResizeObserver(arrange);
@@ -146,6 +180,8 @@ export function openPanel(
     },
     openWindow,
     unfold: (): void => dock.unfoldForNow(true),
+    standSmall,
+    offerTools: offered.offer,
     startAt: dock.startAt,
     countComments: (count: number): void => zones.zoneOf("comments").count(count),
     stop(): void {
@@ -164,6 +200,7 @@ export function openPanel(
       lists.show(view);
       zones.show(view.settings.windows);
       arrange();
+      offered.show(view.tool);
       row.show();
     },
   };

@@ -19,6 +19,13 @@ export const hints = {
     "The page is not open now, so nobody has looked for the places. The person sees the callouts when it is opened.",
   notFound:
     "Nothing on the page fits, or several things do. Name one thing with selector, quote or both, and give the whole list again.",
+  asked:
+    "The person sees the request beside the page. What they answer comes with listen, like comments.",
+  notShownYet: "The page is not open now. The person sees the request when it is opened.",
+  missingSteps:
+    "Nothing on the page fits what these steps point at, or several things do. The person sees these steps without a frame. If the thing does not come later, name it with selector, quote or both and send the request again: the newest request of a page takes the place of the one before.",
+  withdrawn:
+    "The person sees that the request is withdrawn. Answers they had begun stay theirs: they can still send them, and then they come with listen.",
   reloadsByItself: "The page is loaded again as soon as the person writes nothing.",
   reloadIsAsked: "The person is asked to load the page again.",
   imported:
@@ -28,10 +35,10 @@ export const hints = {
 
 export function nextOf(tell: ReturnType<typeof forAgent>): readonly string[] {
   const mine = tell.unfinished().filter(({ status }) => status !== "question");
-  const begun = mine.find(({ status }) => status === "in-progress");
-  const [first] = mine;
-  if (begun) {
-    return ["reply", begun.comment ?? "", "done"];
+  const next = mine.find(({ status }) => status === "in-progress") ?? mine[0];
+  if (!next) {
+    return ["listen"];
   }
-  return first ? ["reply", first.comment ?? "", "in-progress"] : ["listen"];
+  const key = "request" in next ? next.request : (next.comment ?? "");
+  return ["reply", key, next.status === "in-progress" ? "done" : "in-progress"];
 }

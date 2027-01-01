@@ -15,7 +15,7 @@ export const threadJourney: Journey = {
     const { answer: said } = await heard;
     await run(["ack", said.batches[0].id]);
 
-    assert.match(said.ask, /question/);
+    assert.match(said.askBack, /question/);
     await run(["reply", "c1", "question", "What did you expect?"]);
     await person.sees("What did you expect?");
     await person.press("1");

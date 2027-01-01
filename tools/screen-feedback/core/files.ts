@@ -1,3 +1,4 @@
+import { type Item as AnyItem, isResponse } from "./annotation.ts";
 import type { AgentReply, Comment, Reply, Snapshot } from "./generated/feedback-log.ts";
 
 type Item = Comment | Reply;
@@ -36,21 +37,29 @@ const isSome = <One>(all: readonly One[]): all is [One, ...One[]] => all.length 
 
 type Target = Comment["target"][number];
 const pictures = ["sf:unmarked", "sf:marked"] as const;
-export const snapshotsOf = (item: Item): Snapshot[] =>
+export const snapshotsOf = (item: AnyItem): Snapshot[] =>
   (item.target as readonly (string | Target)[]).flatMap((one) =>
     typeof one === "object" && typeof one.state === "object" ? [one.state] : [],
   );
-export const picturesOf = (item: Item): { readonly id: string; readonly format: string }[] => [
-  ...attachmentsOf(item).filter(({ type }) => type === "Image"),
-  ...snapshotsOf(item).flatMap((snapshot) => {
+export function picturesOf(item: AnyItem): { readonly id: string; readonly format: string }[] {
+  if (isResponse(item)) {
+    return [];
+  }
+  const taken = snapshotsOf(item).flatMap((snapshot) => {
     const id = snapshot["sf:marked"] ?? snapshot["sf:unmarked"];
     return id === undefined ? [] : [{ id, format: "image/png" }];
-  }),
-];
-export const filesOf = (item: Item): string[] => [
-  ...attachmentsOf(item).map(({ id }) => id),
-  ...snapshotsOf(item).flatMap((snapshot) => pictures.flatMap((name) => snapshot[name] ?? [])),
-];
+  });
+  return [...attachmentsOf(item).filter(({ type }) => type === "Image"), ...taken];
+}
+export const filesOf = (item: AnyItem): string[] =>
+  isResponse(item)
+    ? []
+    : [
+        ...attachmentsOf(item).map(({ id }) => id),
+        ...snapshotsOf(item).flatMap((snapshot) =>
+          pictures.flatMap((name) => snapshot[name] ?? []),
+        ),
+      ];
 
 export async function wholeOf(
   content: AsyncIterable<Uint8Array>,
@@ -65,9 +74,11 @@ export async function wholeOf(
   return whole;
 }
 
-export const lostPicturesIn = (item: Item): number =>
-  (item["sf:missingFiles"]?.length ?? 0) +
-  snapshotsOf(item).filter((one) => one["sf:noScreenshot"]).length;
+export const lostPicturesIn = (item: AnyItem): number =>
+  isResponse(item)
+    ? 0
+    : (item["sf:missingFiles"]?.length ?? 0) +
+      snapshotsOf(item).filter((one) => one["sf:noScreenshot"]).length;
 
 export type NoScreenshot = NonNullable<Snapshot["sf:noScreenshot"]>;
 interface Files {

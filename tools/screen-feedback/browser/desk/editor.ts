@@ -1,7 +1,7 @@
 import { make, placeBeside, say, windowBox } from "@melodic-software/design-system";
 
 import { type Attachment, attachmentsOf } from "../../core/files.ts";
-import { type Thread, threadIdOf } from "../../core/log.ts";
+import { isAboutRequest, type Thread, threadIdOf } from "../../core/log.ts";
 import { calloutsIn } from "../../core/own-targets.ts";
 import type { KnownComment } from "../../core/query.ts";
 import type { Box } from "../../core/shapes.ts";
@@ -10,7 +10,7 @@ import { keyToFile } from "../file-view/key-to-file.ts";
 import { cap, quietKey } from "../keys.ts";
 import { nameOfMark, namesOfCovered } from "../name-of-mark.ts";
 import { saidIn } from "../said-in.ts";
-import type { CalloutsOnPage, Desk, Draft, View } from "../slice.ts";
+import type { CalloutsOnPage, CommentKinds, Desk, Draft, View } from "../slice.ts";
 import { bin, eraser, iconOfComment } from "../state-icons.ts";
 import { word } from "../strings.ts";
 import { momentOf } from "../time.ts";
@@ -18,6 +18,7 @@ import { wordsField } from "../words-field.ts";
 import { keysOfSent, keyToChange } from "./change-sent.ts";
 import { detailsList } from "./details-list.ts";
 import { hideMark } from "./hide-mark.ts";
+import { kindField } from "./kind-field.ts";
 import { rewordingFields } from "./rewording-fields.ts";
 
 const gap = 8;
@@ -26,14 +27,16 @@ const roomBesidePin = 10;
 interface Around {
   readonly panel: HTMLElement;
   readonly nodeOfCallout: CalloutsOnPage["nodeOf"];
+  readonly kindsNow: () => CommentKinds | undefined;
 }
 
 export function openEditor(
   desk: Desk<"useTool" | "withdraw" | "hide">,
-  { panel, nodeOfCallout }: Around,
+  { panel, nodeOfCallout, kindsNow }: Around,
 ) {
   const { drafts } = desk;
   const field = wordsField(desk, word("editor.comment"));
+  const kind = kindField({ drafts, kindsNow });
   const rewordings = rewordingFields(drafts, field.enter);
   const details = detailsList(drafts, field.send);
   const hiding = hideMark(desk);
@@ -99,6 +102,7 @@ export function openEditor(
     ),
     answers,
     said,
+    kind.node,
     field.box.node,
     rewordings.node,
     make("div", { class: "extras" }, rewordings.key, details.key, ...hiding.keys),
@@ -159,22 +163,30 @@ export function openEditor(
     const known = comments.get(threadIdOf(item));
     const comment = item.motivation === "commenting" ? item : known?.comment;
     marksKeys.hidden = item.motivation !== "commenting";
+    showNumber(known);
+    const question = asksBack({ state }, item) ? word("editor.question") : "";
+    say(title, comment ? nameOfMark(comment) : question);
+    status.replaceChildren(...(item.motivation === "replying" ? statusOf(known) : []));
+    say(answers, comment ? namesOfCovered(comment, state) : "");
+    answers.hidden = answers.textContent === "";
+    const about = question || word("editor.new");
+    node.ariaLabel = known ? word("editor.about", { number: known.number }) : about;
+    nameField(item, question);
+    showMessages(known, item);
+  }
+  function nameField({ motivation }: Draft["item"], question: string): void {
+    if (motivation === "commenting") {
+      field.box.rename(word("editor.comment"), word("editor.hint"));
+    } else {
+      field.box.rename(question || word("editor.reply"));
+    }
+  }
+  function showNumber(known: KnownComment | undefined): void {
     number.hidden = !known;
     if (known) {
       say(number, String(known.number));
       number.className = `number ${known.status}`;
     }
-    say(title, comment ? nameOfMark(comment) : "");
-    status.replaceChildren(...(item.motivation === "replying" ? statusOf(known) : []));
-    say(answers, comment ? namesOfCovered(comment, state) : "");
-    answers.hidden = answers.textContent === "";
-    node.ariaLabel = known ? word("editor.about", { number: known.number }) : word("editor.new");
-    if (item.motivation === "commenting") {
-      field.box.rename(word("editor.comment"), word("editor.hint"));
-    } else {
-      field.box.rename(word("editor.reply"));
-    }
-    showMessages(known, item);
   }
   function showMessages(known: KnownComment | undefined, item: Draft["item"]): void {
     const unsent = known?.unsent ?? [];
@@ -253,6 +265,7 @@ export function openEditor(
     } else {
       stop();
     }
+    kind.show();
     field.show();
     rewordings.show();
     details.show();
@@ -261,6 +274,10 @@ export function openEditor(
   return { node, handle, windowKeys, show, place, focus: () => field.box.focus(), stop };
 }
 
+function asksBack({ state }: Pick<View, "state">, item: Draft["item"]): boolean {
+  const thread = state.threads.get(threadIdOf(item));
+  return thread !== undefined && isAboutRequest(thread);
+}
 const sidesOf = ({ x, y, width, height }: Box) => ({
   left: x,
   top: y,

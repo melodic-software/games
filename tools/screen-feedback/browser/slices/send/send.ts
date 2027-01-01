@@ -4,9 +4,10 @@ import { newComment, newIdAlsoOnPlainHttp } from "#core/annotation.ts";
 import type { Comment, Reply } from "#core/generated/feedback-log.ts";
 import { threadIdOf } from "#core/log.ts";
 import { Refused } from "#core/refused.ts";
-import { hasLostItsComment, whyNotSent } from "#core/sendable.ts";
+import { hasLostItsThread, whyNotSent } from "#core/sendable.ts";
 import { textOf, withText } from "#core/text.ts";
 
+import { decision } from "../../decision.ts";
 import { cap } from "../../keys.ts";
 import type { PanelSlice, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
@@ -29,16 +30,13 @@ export const send: PanelSlice = ({ drafts, explain, focusPanel }) => {
   );
   const roomForCount = make("span", { class: "room-for-count" }, count.node);
   const row = make("div", { class: "send" }, told, roomForCount, key);
-  const about = make("p", { class: "told", id: "lost-about" });
-  const failed = make("p", { class: "told", role: "status" });
-  const wayOut = make(
-    "div",
-    { class: "sure", role: "group", "aria-labelledby": about.id, hidden: true },
+  const {
+    node: wayOut,
     about,
     failed,
-    make(
-      "div",
-      { class: "send" },
+  } = decision({
+    id: "lost-about",
+    keys: [
       cap(
         { words: word("lost.keep"), help: word("lost.keepHelp") },
         () => void keepAsComment(),
@@ -49,8 +47,8 @@ export const send: PanelSlice = ({ drafts, explain, focusPanel }) => {
         () => void drop(),
         "small",
       ),
-    ),
-  );
+    ],
+  });
 
   async function sendAll(): Promise<void> {
     const isByKey = key.matches(":focus-visible");
@@ -107,9 +105,11 @@ export const send: PanelSlice = ({ drafts, explain, focusPanel }) => {
       show({ state, unsent, numberedComments }) {
         pages = numberedComments;
         waiting = unsent.map((item) => ({ item, reason: whyNotSent(item, state, unsent) }));
-        lost = waiting.find(({ reason }) => hasLostItsComment(reason))?.item;
+        const { item, reason } = waiting.find((one) => hasLostItsThread(one.reason)) ?? {};
+        lost = item;
+        const why = reason === "request-withdrawn" ? "lost.aboutRequest" : "lost.about";
         wayOut.hidden = lost === undefined;
-        say(about, lost ? word("lost.about", { words: textOf(lost) }) : "");
+        say(about, lost ? word(why, { words: textOf(lost) }) : "");
       },
     },
     {

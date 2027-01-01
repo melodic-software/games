@@ -17,6 +17,7 @@ export const toolKey: KeyOf<Tool> =
     return {
       node: key,
       place: "tools",
+      tools: [name],
       show(view) {
         isOn = view.tool === name;
         setLatched(key, isOn);
@@ -46,15 +47,26 @@ export const toolGroupKey: KeyOf<Grouped> =
       ),
     );
     others.ariaHasPopup = "menu";
+    function showChosen(): void {
+      for (const { tool, part } of keys) {
+        part.node.hidden = tool !== chosen;
+      }
+    }
     return {
       node: make("span", { class: "tool-group" }, ...keys.map(({ part }) => part.node), others),
       place: "tools",
+      tools: tools.map(({ name }) => name),
+      prefer(names) {
+        chosen =
+          names.flatMap((name) => tools.find((tool) => tool.name === name) ?? [])[0] ?? chosen;
+        showChosen();
+      },
       show(view) {
         chosen = tools.find((tool) => tool.name === view.tool) ?? chosen;
-        for (const { tool, part } of keys) {
+        for (const { part } of keys) {
           part.show(view);
-          part.node.hidden = tool !== chosen;
         }
+        showChosen();
       },
     };
   };

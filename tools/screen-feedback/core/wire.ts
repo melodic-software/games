@@ -1,3 +1,4 @@
+import type { Item } from "./annotation.ts";
 import type { FrameMark, FrameStyle, MovedMark, PersonSession, Places, Push } from "./contracts.ts";
 import type { Edit } from "./edit.ts";
 import type { FrameHere, FramesAround } from "./frames.ts";
@@ -31,8 +32,8 @@ export type Asked =
   | { readonly type: "go-to"; readonly target: string }
   | { readonly type: "open-comment"; readonly comment: string }
   | { readonly type: "set"; readonly name: string; readonly value?: unknown }
-  | { readonly type: "keep"; readonly edit: Edit }
-  | { readonly type: "drop"; readonly edit: Edit }
+  | { readonly type: "keep"; readonly edit: Edit<Item> }
+  | { readonly type: "drop"; readonly edit: Edit<Item> }
   | {
       readonly type: "keep-file";
       readonly id: string;

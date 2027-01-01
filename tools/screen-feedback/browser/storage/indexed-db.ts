@@ -1,15 +1,16 @@
 import { type DBSchema, type IDBPTransaction, openDB } from "idb";
 
+import type { Item } from "../../core/annotation.ts";
 import type { Storage } from "../../core/contracts.ts";
 import { wholeOf } from "../../core/files.ts";
-import type { Comment, LogEvent, Reply } from "../../core/generated/feedback-log.ts";
+import type { LogEvent } from "../../core/generated/feedback-log.ts";
 import type { NumberedComment, Stored } from "../../core/stored.ts";
 
 interface Rows extends DBSchema {
   readonly events: { readonly key: number; readonly value: LogEvent };
   readonly unsent: {
     readonly key: number;
-    readonly value: Comment | Reply;
+    readonly value: Item;
     readonly indexes: { readonly id: string };
   };
   readonly comments: { readonly key: number; readonly value: NumberedComment };

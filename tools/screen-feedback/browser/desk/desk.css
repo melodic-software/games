@@ -903,3 +903,8 @@
   margin: 0;
   justify-content: space-between;
 }
+@media (forced-colors: active) {
+  :is(.number, .callout-letter, .callout-badge) {
+    border: 1px solid CanvasText;
+  }
+}

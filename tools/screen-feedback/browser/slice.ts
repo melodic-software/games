@@ -11,9 +11,10 @@ import type {
   Where,
 } from "../core/contracts.ts";
 import type { Attachment } from "../core/files.ts";
-import type { Callout, Comment, Reply } from "../core/generated/feedback-log.ts";
+import type { Callout, Comment, Reply, Response } from "../core/generated/feedback-log.ts";
 import type { State } from "../core/log.ts";
 import type { KnownComment } from "../core/query.ts";
+import type { WrittenPlace } from "../core/selectors.ts";
 import type { SettingName, Values } from "../core/settings.ts";
 import type { Box } from "../core/shapes.ts";
 import type { Stroke } from "../core/sides.ts";
@@ -39,7 +40,9 @@ export interface Tool {
   begin?(): Mark | undefined;
 }
 
-export interface View extends SessionState {
+export interface View extends Omit<SessionState, "unsent"> {
+  readonly unsent: readonly (Comment | Reply)[];
+  readonly unsentResponses: readonly Response[];
   readonly state: State;
   readonly comments: ReadonlyMap<string, KnownComment>;
   readonly places: Places;
@@ -77,7 +80,14 @@ export interface Drafts {
   latest<One extends Comment | Reply>(item: One): One;
 }
 export type PictureKind = "mark" | "area" | "page";
-interface PanelCalls extends ViewCalls, RecordCalls, Pick<DocumentSession, "used"> {}
+interface PanelCalls
+  extends ViewCalls,
+    RecordCalls,
+    Pick<DocumentSession, "used" | "keep" | "drop"> {}
+export type CommentKinds = Readonly<Record<string, string>>;
+export interface Pointed extends WrittenPlace {
+  readonly label?: string;
+}
 export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   readonly screen: { wear(url: string): void };
   readonly session: Pick<PanelCalls, Call>;
@@ -91,6 +101,11 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   focusPanel(): void;
   letFocusGo(): void;
   openWindow(name?: string): void;
+  unfold(): void;
+  standSmall(form: SmallForm | undefined): void;
+  pointAt(place: Pointed | undefined): void;
+  offerCommentKinds(kinds: CommentKinds | undefined): void;
+  offerTools(names: readonly Tool["name"][] | undefined): void;
   readonly firstTool: Tool["name"];
   explain(error: unknown): string;
   readonly hasReplies: boolean;
@@ -103,8 +118,11 @@ interface Shown {
   show(view: View): void;
 }
 export interface PanelPart extends Shown {
-  readonly place: "header" | "tools" | "body" | "footer";
+  readonly place: "header" | "front" | "tools" | "first" | "body" | "footer";
+  readonly tools?: readonly Tool["name"][];
+  prefer?(tools: readonly Tool["name"][]): void;
 }
+export type SmallForm = "closed" | "open";
 export interface PanelWindow extends Shown {
   readonly place: "window";
   readonly name: string;

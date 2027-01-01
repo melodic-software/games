@@ -3,7 +3,7 @@ import { hasMark } from "../../core/compose.ts";
 import { threadIdOf } from "../../core/log.ts";
 import { timeOfLastReply } from "../../core/new-reply.ts";
 import { quietKey } from "../keys.ts";
-import type { CalloutsOnPage, Desk, View } from "../slice.ts";
+import type { CalloutsOnPage, CommentKinds, Desk, View } from "../slice.ts";
 import { word } from "../strings.ts";
 import { openEditor } from "./editor.ts";
 import { type Home, type KeepPlacement, ownWindow } from "./own-window.ts";
@@ -14,6 +14,7 @@ interface Around {
   readonly nodeOfCallout: CalloutsOnPage["nodeOf"];
   readonly keepPlacement: KeepPlacement;
   readonly neighborsOf: (opened: string) => Neighbors;
+  readonly kindsNow: () => CommentKinds | undefined;
 }
 
 function keysBetween(
@@ -64,10 +65,10 @@ function tellSeen({ drafts, session }: Desk<"tellSeen">, { comments, seen }: Vie
 
 export function openConversation(
   desk: Desk<"useTool" | "withdraw" | "goTo" | "hide" | "tellSeen">,
-  { home, panel, nodeOfCallout, keepPlacement, neighborsOf }: Around,
+  { home, panel, nodeOfCallout, keepPlacement, neighborsOf, kindsNow }: Around,
 ) {
   const between = keysBetween(desk, neighborsOf);
-  const editor = openEditor(desk, { panel, nodeOfCallout });
+  const editor = openEditor(desk, { panel, nodeOfCallout, kindsNow });
   const { node, handle, place: standAtMark } = editor;
   const zone = home.zoneOf("conversation");
   zone.node.append(zone.heading);

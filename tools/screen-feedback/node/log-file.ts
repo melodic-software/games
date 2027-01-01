@@ -5,6 +5,8 @@ import { Ajv2020 } from "ajv/dist/2020.js";
 
 import type { FeedbackLog, LogEvent } from "../core/generated/feedback-log.ts";
 import schema from "../schemas/feedback-log.schema.json" with { type: "json" };
+import requestSchema from "../schemas/feedback-request.schema.json" with { type: "json" };
+import responseSchema from "../schemas/feedback-response.schema.json" with { type: "json" };
 
 const nameOfLog = "feedback-log.json";
 
@@ -58,8 +60,13 @@ export function readLog(path: string): readonly LogEvent[] {
     allowUnionTypes: true,
     verbose: true,
     formats: { possible: isPossible },
+    schemas: {
+      "feedback-log.schema.json": schemaWithPossibleTimes,
+      "feedback-request.schema.json": requestSchema,
+      "feedback-response.schema.json": responseSchema,
+    },
   });
-  if (!checker.validate<FeedbackLog>(schemaWithPossibleTimes, log)) {
+  if (!checker.validate<FeedbackLog>("feedback-log.schema.json", log)) {
     const wrongTime = checker.errors?.find(({ keyword }) => keyword === "format");
     if (wrongTime) {
       throw new NotUsable(

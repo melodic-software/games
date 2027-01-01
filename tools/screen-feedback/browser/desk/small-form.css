@@ -1,0 +1,69 @@
+.front {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-near);
+  min-width: 0;
+}
+.front:not(:has(> :not([hidden]))) {
+  display: none;
+}
+.desk[data-small] {
+  --room-for-hint: calc(4 * var(--u));
+  gap: var(--space-near);
+  padding-block: var(--space-near);
+  overflow: visible;
+}
+.docked[data-small][data-place] {
+  height: auto;
+  max-height: calc(100% - 2 * var(--inset) - var(--room-for-hint));
+}
+.docked[data-small]:is([data-place="left"], [data-place="right"]) {
+  bottom: auto;
+}
+.docked[data-small][data-place="loose"] {
+  top: max(0px, min(var(--y, 0px), 100% - var(--own-height, 0px) - var(--room-for-hint)));
+}
+.docked[data-small] > .edge:not([data-down="0"]) {
+  display: none;
+}
+.desk[data-small]:has(> .foldable + footer) {
+  & > :is(header, .front) {
+    order: 1;
+  }
+  & > footer {
+    order: 2;
+  }
+}
+.desk[data-small] > .front {
+  flex: 0 1 auto;
+  min-height: 0;
+}
+.desk[data-small] > .foldable {
+  flex: 0 1000 auto;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-near);
+  min-height: calc(5 * var(--u));
+}
+.desk[data-small] > .foldable:has(+ footer) {
+  padding-bottom: var(--space-near);
+  border-bottom: 1px solid var(--groove-dark);
+}
+.desk[data-small][data-folded] > .foldable {
+  display: grid;
+}
+.desk[data-small] > .foldable > * {
+  grid-column: 1 / -1;
+}
+.desk[data-small] > .foldable > .keys {
+  grid-area: 1 / 2;
+}
+.desk[data-small="closed"] > .foldable:not(:has(.zone > .editor:not([hidden]))),
+.desk[data-small="closed"] > .foldable > :not(.zones),
+.desk[data-small] .presence-says,
+.desk[data-small] > footer > .send {
+  display: none;
+}
+.desk[data-small] .presence {
+  order: 1;
+  flex: none;
+}

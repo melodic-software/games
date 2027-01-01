@@ -1,22 +1,24 @@
 import { make, say } from "@melodic-software/design-system";
 
-import { type KnownComment, waitingBatches } from "#core/query.ts";
+import { hasBody, type Item } from "#core/annotation.ts";
+import { contentOf } from "#core/edit.ts";
+import { isAboutRequest, threadIdOf } from "#core/log.ts";
+import { waitingBatches } from "#core/query.ts";
 
+import { decision } from "../../decision.ts";
 import { cap, quietKey } from "../../keys.ts";
 import type { PanelSlice } from "../../slice.ts";
 import { bin } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
 
-export const history: PanelSlice<"clear"> = ({
+export const history: PanelSlice<"clear" | "drop"> = ({
   session,
   drafts,
   explain,
   focusPanel,
   openWindow,
 }) => {
-  let inTheWay: readonly KnownComment[] = [];
-  const about = make("p", { class: "told", id: "history-about" });
-  const failed = make("p", { class: "told", role: "status" });
+  let inTheWay: readonly Item[] = [];
   const ask = quietKey(
     { words: word("history.clear"), icon: bin, help: word("history.clearHelp") },
     () => {
@@ -29,34 +31,28 @@ export const history: PanelSlice<"clear"> = ({
     answered,
     "small",
   );
-  const question = make(
-    "div",
-    {
-      class: "sure",
-      role: "group",
-      "aria-label": word("history.clear"),
-      "aria-describedby": about.id,
-      hidden: true,
-      onkeydown(event: KeyboardEvent) {
-        if (event.key === "Escape") {
-          event.stopPropagation();
-          answered();
-        }
-      },
-    },
+  const {
+    node: question,
     about,
     failed,
-    make(
-      "div",
-      { class: "send" },
+  } = decision({
+    id: "history-about",
+    name: word("history.clear"),
+    keys: [
       keep,
       cap(
         { words: word("history.delete"), help: word("history.deleteHelp") },
         () => void clear(),
         "small",
       ),
-    ),
-  );
+    ],
+  });
+  question.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      answered();
+    }
+  });
   const node = make("div", { class: "history" }, ask, question);
 
   function setAsking(isAsking: boolean): void {
@@ -74,8 +70,10 @@ export const history: PanelSlice<"clear"> = ({
         say(failed, drafts.trouble());
         return;
       }
-      for (const { id } of inTheWay.flatMap(({ unsent }) => unsent)) {
-        await drafts.discard(id);
+      for (const item of inTheWay) {
+        await (hasBody(item)
+          ? drafts.discard(item.id)
+          : session.drop({ item, basedOn: contentOf(item) }));
       }
       await session.clear();
       openWindow();
@@ -87,17 +85,25 @@ export const history: PanelSlice<"clear"> = ({
   return {
     node,
     place: "body",
-    show({ state, comments }) {
-      inTheWay = [...comments.values()].filter(({ thread, unsent }) => thread && unsent.length > 0);
+    show({ state, comments, unsent, unsentResponses }) {
+      inTheWay = [...unsent, ...unsentResponses].filter((item) =>
+        state.threads.has(threadIdOf(item)),
+      );
+      const threads = [...new Set(inTheWay.map(threadIdOf))];
       node.hidden = state.threads.size === 0;
       if (node.hidden) {
         setAsking(false);
       }
-      const numbers = inTheWay.map(({ number }) => number).join(", ");
+      const numbers = threads.flatMap((id) => comments.get(id)?.number ?? []).join(", ");
+      const titles = threads.flatMap((id) => {
+        const thread = state.threads.get(id);
+        return thread && isAboutRequest(thread) ? thread.request["sf:request"].title : [];
+      });
       const parts = [
         word("history.sure"),
         ...(waitingBatches(state).length > 0 ? [word("history.unread")] : []),
         ...(numbers ? [word("history.unsent", { numbers })] : []),
+        ...titles.map((title) => word("history.unsentAnswers", { title })),
       ];
       say(about, parts.join(" "));
     },

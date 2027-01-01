@@ -1,3 +1,4 @@
+import type { Item } from "./annotation.ts";
 import type { FrameMark, FrameStyle, MovedMark, Places, Push, SessionState } from "./contracts.ts";
 import { contentOf, type Edit, marksOf } from "./edit.ts";
 import { type Happened, nothingRecent, withEvent } from "./recent.ts";
@@ -6,7 +7,7 @@ export function newTab() {
   const documents = new Set<(push: Push) => void>();
   let writing: Edit | undefined;
   let unsaved: readonly Edit[] = [];
-  const lastKept = new Map<string, Edit>();
+  const lastKept = new Map<string, Edit<Item>>();
   let tool: string | undefined;
   let hiddenComments: readonly string[] = [];
   let places: Places = {};
@@ -59,7 +60,7 @@ export function newTab() {
       hear({ type: "session-state", sessionState: { ...shared, ...own } });
       whenEnded(signal, () => documents.delete(hear));
     },
-    kept(edit: Edit): void {
+    kept(edit: Edit<Item>): void {
       lastKept.set(edit.item.id, edit);
       writing &&= withOutcome(writing);
       unsaved = unsaved.map(withOutcome);

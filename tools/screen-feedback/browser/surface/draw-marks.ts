@@ -14,6 +14,7 @@ import { rectAround, seenBoxOf } from "./things.ts";
 
 export interface Mark extends Marked {
   readonly numbered?: { readonly number: number; readonly comment: string };
+  readonly label?: string;
   readonly status: string;
   readonly isFollowed: boolean;
   readonly hasNews: boolean;
@@ -21,6 +22,7 @@ export interface Mark extends Marked {
   readonly isHidden: boolean;
 }
 export const calloutMark = "of-callout";
+export const askedMark = "asked";
 interface Given {
   readonly host: HTMLElement;
   readonly finder: Finder;
@@ -219,7 +221,7 @@ export function markLayer({
       handles.settle();
       frame = frameNow;
       drawn = marks.map((mark) => {
-        const { numbered, status, target } = mark;
+        const { numbered, label, status, target } = mark;
         const kind = `${status}${ownKindOf(target) ? " on-tool" : ""}`;
         return {
           mark,
@@ -234,6 +236,7 @@ export function markLayer({
               String(numbered.number),
             ),
           }),
+          ...(label !== undefined && { pin: make("b", { class: `pin tag ${kind}` }, label) }),
         };
       });
       node.replaceChildren(

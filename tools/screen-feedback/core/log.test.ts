@@ -15,12 +15,13 @@ import {
   withdrawn,
 } from "./fixtures/conversation.ts";
 import type { LogEvent } from "./generated/feedback-log.ts";
-import { batchToReplyTo, emptyState, merge, type State, statusOf } from "./log.ts";
+import { batchToReplyTo, commentThreads, emptyState, merge, type State, statusOf } from "./log.ts";
 import { waitingBatches } from "./query.ts";
 
 const after = (...events: LogEvent[]): State => merge(emptyState, events);
-const threadIn = ({ threads }: State, number = 1) =>
-  threads.get(id(number)) ?? assert.fail(`There is no comment ${number}.`);
+const threadIn = (state: State, number = 1) =>
+  commentThreads(state).find(({ comment: one }) => one.id === id(number)) ??
+  assert.fail(`There is no comment ${number}.`);
 const statusIn = (state: State, number?: number) => statusOf(threadIn(state, number));
 const waitingIn = (state: State): string[] =>
   waitingBatches(state).flatMap(({ items }) => items.map((item) => item.id));
