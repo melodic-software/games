@@ -35,7 +35,7 @@ function checkLinks({ root, files }: CodeFiles, report: Report): void {
 
 function checkRoot({ files, settings }: Repository, report: Report): void {
   const named = foldersNamedIn(settings).map((folder) => folder.split("/")[0] ?? "");
-  const known = [...new Set(named)].sort();
+  const known = [...new Set(named)].toSorted((one, other) => one.localeCompare(other));
   const top = new Set(
     files.filter((path) => path.includes("/")).map((path) => path.split("/")[0] ?? ""),
   );

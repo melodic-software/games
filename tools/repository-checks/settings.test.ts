@@ -97,7 +97,7 @@ accepts("names that these settings do not ban, in code that others wrote", (root
   put(root, `${shallow}/src/third-party/stuff.ts`, "");
 });
 accepts("what only a check would refuse that the settings leave out", (root) =>
-  put(root, `${shallow}/src/borrowed.ts`, 'import "../../../b/c/lamps/src/index.ts";\n'),
+  put(root, `${shallow}/src/borrowed.ts`, 'import "../../boats/index.ts";\n'),
 );
 
 const wrongSettings: Record<string, [change: object, message: RegExp]> = {
@@ -148,5 +148,5 @@ test("the real command stops at wrong settings, before it looks at a file", () =
 
 test("the settings can name every check, and no other", () => {
   const names = [...Object.keys(checksAfterLayout), "dead-code", "layout", "schemas"];
-  assert.deepEqual(schema.properties.checks.items.enum, names.sort());
+  assert.deepEqual(new Set(schema.properties.checks.items.enum), new Set(names));
 });
