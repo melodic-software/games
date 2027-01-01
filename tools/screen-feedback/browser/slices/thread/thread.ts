@@ -11,6 +11,7 @@ import { textOf } from "#core/text.ts";
 
 import { quietKey } from "../../keys.ts";
 import { nameOfMark, nameOfPage } from "../../name-of-mark.ts";
+import { openRows } from "../../rows.ts";
 import { saidIn } from "../../said-in.ts";
 import type { Drafts, PanelSlice, View } from "../../slice.ts";
 import { iconOfComment } from "../../state-icons.ts";
@@ -47,6 +48,7 @@ export const thread: PanelSlice<"filter" | "sort" | "goTo" | "tellSeen"> = ({
   hasReplies,
 }) => {
   const list = make("ul", { class: "threads", "aria-label": word("thread.list") });
+  const shownRows = openRows(list);
   const news = make("p", { class: "unseen", role: "status" });
   const none = make("p", { class: "none", hidden: true });
   let last: View | undefined;
@@ -71,7 +73,6 @@ export const thread: PanelSlice<"filter" | "sort" | "goTo" | "tellSeen"> = ({
     none,
     news,
   );
-  let shown = "";
   let heard: string | undefined;
 
   function tellNews({ events, comments }: View): void {
@@ -101,17 +102,13 @@ export const thread: PanelSlice<"filter" | "sort" | "goTo" | "tellSeen"> = ({
     none.hidden = sections.length > 0;
     say(none, word(wanted.search.trim() === "" ? `find.${wanted.filter}None` : "find.none"));
     find.show(view, known);
-    const next = JSON.stringify(sections);
-    if (next !== shown) {
-      shown = next;
-      list.replaceChildren(
-        ...sections.flatMap(({ page, group, rows }) => [
-          ...(page ? [make("li", { class: "page" }, page)] : []),
-          ...(group ? [make("li", { class: "page" }, make("h3", {}, group))] : []),
-          ...rows.map(drawRow),
-        ]),
-      );
-    }
+    shownRows.show(
+      sections.flatMap(({ page, group, rows }, at) => [
+        ...(page ? [headOf(`page ${at}`, page)] : []),
+        ...(group ? [headOf(`group ${at}`, make("h3", {}, group))] : []),
+        ...rows.map((row) => ({ key: row.id, content: row, draw: () => drawRow(row) })),
+      ]),
+    );
   }
   return [
     { node: find.keys, place: "header", show: () => undefined },
@@ -126,6 +123,11 @@ export const thread: PanelSlice<"filter" | "sort" | "goTo" | "tellSeen"> = ({
   ];
 };
 
+const headOf = (key: string, words: string | HTMLElement) => ({
+  key,
+  content: typeof words === "string" ? words : words.textContent,
+  draw: () => make("li", { class: "page" }, words),
+});
 const sectionsOf = (
   known: readonly KnownComment[],
   wanted: Wanted,
@@ -160,8 +162,8 @@ interface Acts {
 const amount = (picture: IconName, count: number, title: string): HTMLElement =>
   make("span", { class: "amount", title }, icon(picture), String(count));
 const draw = (row: Row, acts: Acts): HTMLElement => {
-  const { number, name, text, status, reply, trouble, lacks, messages, files, isOpened } = row;
-  const { targetToShow, isNew } = row;
+  const { id, number, name, text, status, reply, trouble, lacks, messages, files } = row;
+  const { targetToShow, isNew, isOpened } = row;
   return make(
     "li",
     { class: "thread-row" },
@@ -171,6 +173,7 @@ const draw = (row: Row, acts: Acts): HTMLElement => {
         type: "button",
         class: "thread",
         title: word("thread.openHelp"),
+        "data-comment": id,
         "aria-current": isOpened ? "true" : undefined,
         onclick: acts.open,
       },
@@ -209,7 +212,7 @@ const rowOf =
     { latest, now }: Pick<Drafts, "latest" | "now">,
   ): ((known: KnownComment) => Row) =>
   (known) => {
-    const { number, comment, status, thread: sent, unsent } = known;
+    const { number, comment, page, status, thread: sent, unsent } = known;
     const opened = now()?.item;
     const items = [...(sent?.messages.map(({ item }) => item) ?? []), ...unsent];
     const reply = sent && lastAnswer(sent);
@@ -229,7 +232,7 @@ const rowOf =
           .join(", "),
       status,
       ...(reply && { reply }),
-      ...(toShow !== undefined && { targetToShow: toShow }),
+      ...(toShow !== undefined && isHere(page) && { targetToShow: toShow }),
       ...(unsure !== undefined && { trouble: "unsure" }),
       ...(isGone && { trouble: "gone" }),
       lacks: lacking(saidByPerson(known).map(latest), unsent),

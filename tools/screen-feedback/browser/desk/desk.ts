@@ -27,6 +27,7 @@ import type { KeepPlacement } from "./own-window.ts";
 import { openPanel } from "./panel.ts";
 import type { Pictures } from "./pictures.ts";
 import { undoByKey } from "./undo-by-key.ts";
+import { openWayBack } from "./way-back.ts";
 
 const besideMark = 24;
 
@@ -100,7 +101,7 @@ export function openDesk({
       listed = comments;
       panel.countComments(comments.length);
     },
-    focusPanel: () => panel.focus(),
+    focusPanel: () => panel.focusTools(),
     letFocusGo: () => keptFocus().letGo(),
     openWindow: (name) => panel.openWindow(name),
     panelForm: () => panel.form(),
@@ -125,12 +126,13 @@ export function openDesk({
     keepPlacement,
     neighborsOf: (opened) => neighborsOf([{ comments: listed }], opened),
   });
+  const wayBack = openWayBack(root);
   const late = openLateWords((last, words) => {
     const isGone = view && contentOf(newestSent(view.state, last.item)) === contentOf(last.item);
     const item = isGone ? newReply(threadIdOf(last.item)) : last.item;
     drafts.begin({ ...last, item });
     drafts.write(`${textOf(drafts.now()?.item ?? item)} ${words}`.trim());
-  });
+  }, wayBack);
   let written: Draft | undefined;
   let opened = "";
   takeFilesOn(root, (given) => {
@@ -204,25 +206,42 @@ export function openDesk({
       drafts.begin({ item: known.unsent.at(-1) ?? newReply(id), ...placeOf(known.comment) });
     }
   }
+  function followWriting(): { readonly isOver: boolean } {
+    const last = written;
+    written = drafts.now();
+    if (!last && written) {
+      wayBack.note(threadIdOf(written.item));
+    }
+    if (last && !written && drafts.isWanted(last.item) && root.activeElement) {
+      late.waitFor(last);
+    }
+    return { isOver: last !== undefined && written === undefined };
+  }
   function draw(now: View): void {
     if (choosing && drafts.waitsFor() !== "area") {
       stopChoosing();
     }
-    const last = written;
-    written = drafts.now();
-    if (last && !written && drafts.isWanted(last.item) && root.activeElement) {
-      late.waitFor(last);
-    }
+    const { isOver } = followWriting();
     panel.show(now, isMarkingBeside(now));
-    panel.holdOpen(isWritingInPanel() && !isJoining(now));
+    panel.holdOpen(isWritingInPanel());
     panel.node.toggleAttribute("data-aside", drafts.waitsFor() === "area");
     editor.show(now);
-    const next = JSON.stringify([written?.item.id, drafts.timesBegun()]);
-    if (opened !== next) {
-      opened = next;
-      const { arrow, box } = written?.where ?? {};
-      uncover(arrow ?? box);
+    if (isOver && wayBack.isLost()) {
+      wayBack.go();
     }
+    followOpened();
+  }
+  function followOpened(): void {
+    const next = JSON.stringify([written?.item.id, drafts.timesBegun()]);
+    if (opened === next) {
+      return;
+    }
+    opened = next;
+    if (isWritingInPanel()) {
+      panel.unfold();
+    }
+    const { arrow, box } = written?.where ?? {};
+    uncover(arrow ?? box);
   }
   function uncover(mark: Box | undefined): void {
     const windows = [panel.node, editor.node].map((one) => one.getBoundingClientRect());
@@ -240,12 +259,9 @@ export function openDesk({
       one.toggleAttribute("data-see-through", isOver);
     }
   }
-  const isJoining = ({ tool }: View): boolean => tool !== undefined && drafts.waitsFor() === "mark";
   const isWritingInPanel = (): boolean => written !== undefined && editor.isInPanel();
   const isMarkingBeside = (now: View): boolean =>
-    now.tool !== undefined &&
-    now.settings.now.whileMarking === "aside" &&
-    (isJoining(now) || !isWritingInPanel());
+    now.tool !== undefined && now.settings.now.whileMarking === "aside" && !isWritingInPanel();
   function followChoice({ tool }: View): void {
     if (choosing?.isOn && tool === undefined) {
       stopChoosing();

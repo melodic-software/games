@@ -93,6 +93,7 @@ export function openPanel(
     keep: (change) => keepPlacement(name, change),
     dressed({ place: at, isFolded, isAtFoot }) {
       nameKeys(isFolded);
+      foldable.hidden = isFolded;
       place.show(at);
       if (isAtFoot === (foldable.previousElementSibling === tools)) {
         foldable[isAtFoot ? "after" : "before"](tools);
@@ -122,9 +123,9 @@ export function openPanel(
   );
   foldable.prepend(lists.node, zones.node);
 
-  const isCovered = (): boolean =>
-    (isHeldOpen && way === undefined) ||
+  const isWindowOpen = (): boolean =>
     windows.some(({ atFirst, node: content }) => atFirst === "closed" && !content.hidden);
+  const isCovered = (): boolean => (isHeldOpen && way === undefined) || isWindowOpen();
   const isShown = (list: string): boolean =>
     !(dock.isFolded() || isCovered()) &&
     (way === undefined ? lists.isChosen(list) : zones.zoneOf(list).isOpen());
@@ -190,7 +191,7 @@ export function openPanel(
         if (isHeld) {
           openWindow();
         }
-        dock.unfoldForNow(isHeld);
+        dock.unfoldForNow(isHeld || isWindowOpen());
       }
     },
     openWindow,
@@ -206,6 +207,7 @@ export function openPanel(
       tabTitle.stop();
     },
     focus: () => node.focus(),
+    focusTools: () => row.focus() || node.focus(),
     show(view: View, isAside: boolean): void {
       dock.show(view.settings.windows[name]);
       dock.stepAside(isAside);
