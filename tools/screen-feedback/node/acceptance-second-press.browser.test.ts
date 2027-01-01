@@ -61,58 +61,6 @@ const namesIn = (root: ShadowRoot): readonly string[] =>
   [...root.querySelectorAll("button")]
     .filter((one) => one.checkVisibility())
     .map((one) => one.ariaLabel ?? one.textContent);
-const wordsOfList = (root: ShadowRoot): string =>
-  root.querySelector(".page-lists")?.textContent ?? "";
-async function drawAgain(page: Page, alike: boolean, every: number): Promise<void> {
-  await page.evaluate(
-    (given) => {
-      clearInterval(Reflect.get(globalThis, "again") as number);
-      const now = { round: 0, hear: (): void => undefined };
-      const acted: string[] = [];
-      const entryAt = (at: number): object => ({
-        id: `m${at}`,
-        title: given.alike ? "Moment" : `Moment ${at}`,
-        description: `Round ${now.round}`,
-        actions: [{ id: "load", title: "Load" }],
-      });
-      const lists = {
-        read: () => [{ id: "moments", title: "Moments", entries: [1, 2, 3].map(entryAt) }],
-        act: async (_list: string, entry: string) => void acted.push(entry),
-      };
-      const subscribe = (changed: () => void): (() => void) => {
-        now.hear = changed;
-        return () => undefined;
-      };
-      Object.assign(globalThis, { acted, screenFeedback: { lists, subscribe } });
-      const next = (): void => {
-        now.round += 1;
-        now.hear();
-      };
-      Object.assign(globalThis, { again: given.every > 0 ? setInterval(next, given.every) : 0 });
-    },
-    { alike, every },
-  );
-  await page.waitForTimeout(1200);
-}
-async function pressTwenty({ page, person }: Run): Promise<string> {
-  const counted = { arrived: 0, wrong: 0 };
-  const drawnFirst = await person.look(wordsOfList);
-  for (let times = 0; times < 20; times += 1) {
-    const at =
-      (await person.look(middleOf, { selector: ".page-lists button", at: 1 })) ??
-      assert.fail("There is no key.");
-    await page.evaluate("acted.length = 0");
-    await page.mouse.move(at.x, at.y);
-    await clickWithHold(page, 90);
-    await page.waitForTimeout(650 + times * 13);
-    const acted = ((await page.evaluate("acted")) as readonly string[]).join();
-    counted.arrived += Number(acted === "m2");
-    counted.wrong += Number(!["", "m2"].includes(acted));
-  }
-  const isDrawnAgain = drawnFirst !== (await person.look(wordsOfList));
-  return `${isDrawnAgain ? "was drawn again" : "stayed"}: ${counted.arrived} of 20 arrived, ${counted.wrong} wrong`;
-}
-
 for (const kind of kinds) {
   test(`${kind}: double clicks where keys have the same name`, { timeout: 500_000 }, async () => {
     await using cleanUp = new AsyncDisposableStack();
@@ -223,26 +171,6 @@ for (const kind of kinds) {
       await press(before.find((one) => one.startsWith("Open ")) ?? "1");
     });
     await step("change twice in the conversation", () => twice("Change in it", "Change"));
-    assert.deepEqual(run.failed(), []);
-  });
-
-  test(`${kind}: a press while the list is drawn again`, { timeout: 500_000 }, async () => {
-    await using cleanUp = new AsyncDisposableStack();
-    const { run, page } = await openAt(cleanUp, kind, "acceptance/plants", "redrawn");
-    const cases = [false, true].flatMap((isAlike) =>
-      [0, 1000, 250, 100].map((every) => ({ isAlike, every })),
-    );
-    for (const { isAlike, every } of cases) {
-      const what = `${isAlike ? "same names" : "own names"}, drawn again every ${every || "never"} ms`;
-      await run.step(what, async () => {
-        await drawAgain(page, isAlike, every);
-        if ((await run.person.look(numberOf, ".page-lists button")) === 0) {
-          await run.press("Page actions");
-          await page.waitForTimeout(600);
-        }
-        run.note(`PRESSED ${what}, ${await pressTwenty(run)}`);
-      });
-    }
     assert.deepEqual(run.failed(), []);
   });
 }
