@@ -11,9 +11,11 @@ interface Given {
   readonly limits: PictureLimits | FileLimits;
   readonly signs: PictureSigns;
   readonly pasteOn: PasteTarget | undefined;
+  readonly open: OpenPicture | undefined;
   readonly tell: (words: string) => void;
   readonly changed: () => void;
 }
+export type OpenPicture = (pictures: readonly Blob[], at: number) => void;
 export interface ChosenPictures {
   readonly shown: HTMLElement;
   readonly add: readonly HTMLElement[];
@@ -62,7 +64,7 @@ const isStillEmptyPicture = ({ type, size }: Blob): boolean =>
   type.startsWith("image/") && size === 0;
 
 export function choosePictures(given: Given): ChosenPictures {
-  const { box, field, limits, signs, pasteOn, tell, changed } = given;
+  const { box, field, limits, signs, pasteOn, open, tell, changed } = given;
   const areFiles = !("longestSide" in limits);
   const noun = areFiles ? "files" : "pictures";
   const shown = make("div", { class: "writing-pictures" });
@@ -73,20 +75,40 @@ export function choosePictures(given: Given): ChosenPictures {
   const pictures = (): readonly Blob[] => chosen.map(({ picture }) => picture);
   function keyOf(picture: Blob): HTMLElement {
     const name = picture instanceof File ? picture.name : picture.type;
-    return make(
+    const small = [
+      ...(areFiles && isStillEmptyPicture(picture) ? [make("canvas")] : []),
+      ...(areFiles ? smallFile(picture) : [smallPicture(picture)]),
+    ];
+    const drop = make(
       "button",
       {
         type: "button",
         class: "writing-drop",
+        title: open && word(`${noun}.leaveOut`, { name }),
         "aria-label": word(`${noun}.leaveOut`, { name }),
         onclick: () => leaveOut(picture),
       },
-      ...(areFiles && isStillEmptyPicture(picture) ? [make("canvas")] : []),
-      ...(areFiles ? smallFile(picture) : [smallPicture(picture)]),
+      ...(open ? [] : small),
       signs.leaveOut === undefined
         ? icon("close")
         : make("span", { class: "writing-sign", "aria-hidden": "true" }, signs.leaveOut),
     );
+    if (!open) {
+      return drop;
+    }
+    const title = word(`${noun}.open`, { name });
+    const opens = make(
+      "button",
+      {
+        type: "button",
+        class: "writing-open",
+        title,
+        "aria-label": title,
+        onclick: () => open(pictures(), pictures().indexOf(picture)),
+      },
+      ...small,
+    );
+    return make("span", { class: "writing-file" }, opens, drop);
   }
   function put(next: readonly Blob[]): void {
     chosen = next.map(

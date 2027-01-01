@@ -7,7 +7,7 @@ import {
 } from "@melodic-software/design-system";
 
 import type { PasteTarget } from "./attachments/arriving-files.ts";
-import { choosePictures } from "./attachments/image-attachments.ts";
+import { choosePictures, type OpenPicture } from "./attachments/image-attachments.ts";
 import type { FileLimits, PictureLimits, PictureSigns } from "./attachments/limits.ts";
 import { countLetters } from "./character-count.ts";
 import { attempts, type Deliver, type Written } from "./idempotency-key.ts";
@@ -25,6 +25,7 @@ interface Given {
   readonly pictures?: PictureLimits | FileLimits | undefined;
   readonly pictureSigns?: PictureSigns;
   readonly pasteOn?: PasteTarget;
+  readonly openPicture?: OpenPicture;
   readonly keys?: readonly { readonly words?: string; readonly deliver: Deliver }[];
   readonly beside?: readonly Node[];
   readonly staysAfterSending?: boolean;
@@ -80,6 +81,7 @@ export function openWritingBox(given: Given): WritingBox {
       limits: given.pictures,
       signs: given.pictureSigns ?? {},
       pasteOn: given.pasteOn,
+      open: given.openPicture,
       tell,
       changed: () => changed?.(),
     });
