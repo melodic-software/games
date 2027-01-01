@@ -543,3 +543,21 @@ export const backToList = async ({ page, has }: Driven): Promise<void> => {
   }
   assert.ok(await has("Files"));
 };
+
+/** Drops a picture of 900 x 600 px into the field that has the focus. */
+export async function dropNoise(root: ShadowRoot): Promise<void> {
+  const canvas = document.createElement("canvas");
+  [canvas.width, canvas.height] = [900, 600];
+  const pen = canvas.getContext("2d");
+  for (let at = 0; at < 4000; at += 1) {
+    if (pen) {
+      pen.fillStyle = `hsl(${Math.random() * 360} 80% 50%)`;
+      pen.fillRect(Math.random() * 900, Math.random() * 600, 40, 40);
+    }
+  }
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/png"));
+  const dataTransfer = new DataTransfer();
+  dataTransfer.items.add(new File(blob ? [blob] : [], "noise.png", { type: "image/png" }));
+  const options = { dataTransfer, bubbles: true, composed: true, cancelable: true };
+  root.activeElement?.dispatchEvent(new DragEvent("drop", options));
+}

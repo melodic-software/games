@@ -2,28 +2,12 @@ import assert from "node:assert/strict";
 import { statSync } from "node:fs";
 import { test } from "node:test";
 
-import { agentWith, marked, runOn, unfolded } from "./fixtures/acceptance.ts";
+import { agentWith, dropNoise, marked, runOn, unfolded } from "./fixtures/acceptance.ts";
 import { kinds, newProfile } from "./fixtures/ordinary-browsers.ts";
 import { noteRoots } from "./fixtures/person.ts";
 import { serveWithTool } from "./fixtures/served-site.ts";
 
 const rounds = 12;
-async function dropNoise(root: ShadowRoot): Promise<void> {
-  const canvas = document.createElement("canvas");
-  [canvas.width, canvas.height] = [900, 600];
-  const pen = canvas.getContext("2d");
-  for (let at = 0; at < 4000; at += 1) {
-    if (pen) {
-      pen.fillStyle = `hsl(${Math.random() * 360} 80% 50%)`;
-      pen.fillRect(Math.random() * 900, Math.random() * 600, 40, 40);
-    }
-  }
-  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, "image/png"));
-  const dataTransfer = new DataTransfer();
-  dataTransfer.items.add(new File(blob ? [blob] : [], "noise.png", { type: "image/png" }));
-  const options = { dataTransfer, bubbles: true, composed: true, cancelable: true };
-  root.activeElement?.dispatchEvent(new DragEvent("drop", options));
-}
 const kept = (root: ShadowRoot): string => {
   const isDrawn = (one: HTMLCanvasElement): boolean =>
     one
