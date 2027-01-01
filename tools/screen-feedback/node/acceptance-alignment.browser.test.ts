@@ -76,11 +76,11 @@ async function findEnds({ png, places }: { png: string; places: readonly Box[] }
   };
   return places.map(({ left, top, right, bottom }) => {
     const across = (left + right) / 2;
-    const far = ((bottom - top) / 2) * scale;
+    const inside = 4;
     const [above, below] = [(top - 3) * scale, (bottom + 5) * scale].map(Math.round);
     return [
-      endFrom(across * scale, above ?? 0, 1, far),
-      endFrom(across * scale, below ?? 0, -1, far),
+      endFrom(across * scale, above ?? 0, 1, (3 + inside) * scale),
+      endFrom(across * scale, below ?? 0, -1, (5 + inside) * scale),
     ];
   });
 }
@@ -126,8 +126,18 @@ interface Reason {
   readonly kinds: RegExp;
   readonly most: number;
   readonly why: string;
+  readonly isFor?: (items: readonly Item[]) => boolean;
 }
+const hasTwoLines = ([title]: readonly Item[]): boolean =>
+  title !== undefined && title.box.bottom - title.box.top > 2 * (title.size ?? 0);
 const reasons: readonly Reason[] = [
+  {
+    row: /^request > request-head;/,
+    kinds: /^SEEN MIDDLE/,
+    most: 99,
+    why: "The step and the check stand beside the middle of both lines of the title.",
+    isFor: hasTwoLines,
+  },
   {
     row: /./,
     kinds: /^(SEEN MIDDLE|ICON BESIDE WORDS)/,
@@ -177,13 +187,17 @@ const reasons: readonly Reason[] = [
     why: "Two boxes of different content, not a row of controls.",
   },
 ];
-const looked = /^(SEEN MIDDLE|ICON BESIDE WORDS|UPPER EDGE|LOWER EDGE|FACE, \w+ END) ([\d.]+)/;
-const withoutReason = ({ key, says }: Row, textSize: number): string[] =>
+const looked =
+  /^(LEFT EDGE|SEEN MIDDLE|ICON BESIDE WORDS|UPPER EDGE|LOWER EDGE|FACE, \w+ END) ([\d.]+)/;
+const withoutReason = ({ key, says, items }: Row, textSize: number): string[] =>
   says.filter((words) => {
     const size = Number(looked.exec(words)?.[2] ?? 0) / textSize;
     return (
       size > 0.5 &&
-      !reasons.some(({ row, kinds, most }) => row.test(key) && kinds.test(words) && size <= most)
+      !reasons.some(
+        ({ row, kinds, most, isFor }) =>
+          row.test(key) && kinds.test(words) && size <= most && (isFor?.(items) ?? true),
+      )
     );
   });
 function measuring(run: Run, group: string, open: string[]): Walk["part"] {

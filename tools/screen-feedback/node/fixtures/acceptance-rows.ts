@@ -315,6 +315,56 @@ const nearOf = (one: HTMLElement, side: "left" | "right"): string[] => {
       : [];
   });
 };
+interface Drawn {
+  readonly name: string;
+  readonly box: Box;
+}
+const drawnIn = (one: Element, width: number): Drawn[] => {
+  const box = one.getBoundingClientRect();
+  if (one.localName === "svg" || (hasBody(one) && box.width < width * 0.9)) {
+    return [{ name: nameOf(one.closest("button") ?? one), box: plain(box) }];
+  }
+  const words = [...one.childNodes].filter((node) => node.nodeType === 3 && isRead(node));
+  return [
+    ...words.map((node) => ({ name: nameOf(one), box: wordsOf(node).box })),
+    ...[...one.children].filter(isSeen).flatMap((each) => drawnIn(each, width)),
+  ];
+};
+const startsOf = (one: HTMLElement): string[] => {
+  const frame = one.getBoundingClientRect();
+  const isSeenThere = ({ box }: Drawn): boolean => {
+    const front = (one.getRootNode() as ShadowRoot).elementFromPoint(
+      (box.left + box.right) / 2,
+      (box.top + box.bottom) / 2,
+    );
+    return front !== null && one.contains(front);
+  };
+  const lines: Drawn[][] = [];
+  for (const drawn of drawnIn(one, frame.width).filter(isSeenThere)) {
+    const line = lines.find((others) =>
+      others.some(
+        ({ box }) =>
+          Math.min(box.bottom, drawn.box.bottom) - Math.max(box.top, drawn.box.top) >
+          Math.min(box.bottom - box.top, drawn.box.bottom - drawn.box.top) / 2,
+      ),
+    );
+    if (line) {
+      line.push(drawn);
+    } else {
+      lines.push([drawn]);
+    }
+  }
+  const starts = lines.map((line) =>
+    line.reduce((first, other) => (other.box.left < first.box.left ? other : first)),
+  );
+  const left = Math.min(...starts.map(({ box }) => box.left));
+  return starts
+    .filter(({ box }) => box.left - left > 0.5)
+    .map(
+      ({ name, box }) =>
+        `LEFT EDGE ${(box.left - left).toFixed(1)} (${name} ${box.left.toFixed(1)})`,
+    );
+};
 const rowsIn = (root: ShadowRoot): Row[] => {
   const marked = new Map<string, Element>();
   const parents = [...root.querySelectorAll<HTMLElement>("*")].filter(
@@ -333,7 +383,7 @@ const rowsIn = (root: ShadowRoot): Row[] => {
       one,
       marksOf(one, marked),
       [],
-      [...marginsOf(one), ...nearOf(one, "left"), ...nearOf(one, "right")],
+      [...marginsOf(one), ...startsOf(one), ...nearOf(one, "left"), ...nearOf(one, "right")],
     ),
   );
   return [...rows, ...inside, ...frames];
@@ -370,6 +420,8 @@ const parts = {
   isInView,
   marginsOf,
   nearOf,
+  drawnIn,
+  startsOf,
   rowsIn,
 };
 const source = [
