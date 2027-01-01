@@ -1,10 +1,9 @@
-import { Ajv2020 } from "ajv/dist/2020.js";
-
 import { mistakesIn } from "../core/check-request.ts";
 import type { FeedbackRequest } from "../core/generated/feedback-request.ts";
 import type { Mistake } from "../core/mistake.ts";
 import type { PageValues } from "../core/page-value.ts";
 import schema from "../schemas/feedback-request.schema.json" with { type: "json" };
+import { fitsSchema } from "./check-request-schema.ts";
 import { NotReadable } from "./read-callouts.ts";
 import { mistakesOfSchema, wholeRequest } from "./schema-mistakes.ts";
 
@@ -39,27 +38,10 @@ function parsed(json: string): unknown {
   }
 }
 
-const { $defs } = schema;
-const byItsKind = { type: "object", discriminator: { propertyName: "kind" } };
-const schemaThatReadsTheKindFirst = {
-  ...schema,
-  $defs: {
-    ...$defs,
-    question: { ...$defs.question, ...byItsKind },
-    value: { ...$defs.value, ...byItsKind },
-  },
-};
-
 export function readRequest(json: string, handedOver?: PageValues): FeedbackRequest {
   const request = parsed(json);
-  const checker = new Ajv2020({
-    allErrors: true,
-    allowUnionTypes: true,
-    discriminator: true,
-    verbose: true,
-  });
-  if (!checker.validate<FeedbackRequest>(schemaThatReadsTheKindFirst, request)) {
-    throw new RequestNotReadable(mistakesOfSchema(checker.errors ?? []));
+  if (!fitsSchema(request)) {
+    throw new RequestNotReadable(mistakesOfSchema(fitsSchema.errors ?? []));
   }
   const mistakes = mistakesIn(request, handedOver);
   if (mistakes.length > 0) {

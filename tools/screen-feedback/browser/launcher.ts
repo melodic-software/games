@@ -140,7 +140,8 @@ function launch(tag: Tag, url: string, wasPassword: WasPassword): void {
     connect();
   }
   async function openIfAnyWaits(): Promise<void> {
-    if (await doesAnyWait(storageNameOf(tag.intake)).catch(() => false)) {
+    const hasFiles = Object.keys(tag.files).length > 0;
+    if (hasFiles || (await doesAnyWait(storageNameOf(tag.intake)).catch(() => false))) {
       await open({ isAsked: false });
     }
   }

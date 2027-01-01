@@ -21,6 +21,8 @@ import { undo } from "./slices/undo/undo.ts";
 import { version } from "./slices/version/version.ts";
 import { wholePage } from "./slices/whole-page/whole-page.ts";
 
+const forAgent: Readonly<Record<PartForAgent, Slice>> = { request, callouts };
+
 export const slicesWith = (
   reader: PanelSlice,
   ...inMenu: readonly PanelSlice[]
@@ -40,11 +42,7 @@ export const slicesWith = (
   version,
   comments([thread, send]),
   files,
-];
-
-const forAgent: Readonly<Record<PartForAgent, Slice>> = { request, callouts };
-
-export const slicesWithAgent: readonly Slice[] = [
-  ...slicesWith(presence, history),
   ...partsForAgent.map((name) => forAgent[name]),
 ];
+
+export const slicesWithAgent: readonly Slice[] = slicesWith(presence, history);

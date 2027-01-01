@@ -6,6 +6,7 @@ import { openSession } from "../core/session.ts";
 import type { Given } from "../core/settings.ts";
 import { hearAdapter } from "./adapters/hear-adapter.ts";
 import { pictureLimits } from "./deliveries/attach.ts";
+import { type FromAuthor, showFromAuthor } from "./from-author.ts";
 import { openFeedback, type Ways } from "./open-feedback.ts";
 import { type LoadCamera, pictureFrom } from "./picture/load-picture.ts";
 import { sessionInPage } from "./sessions/in-page.ts";
@@ -16,6 +17,7 @@ import { localSettings, onSettingsElsewhere } from "./storage/local-settings.ts"
 import { onTheWayIn } from "./storage/on-the-way.ts";
 import { withFallback } from "./storage/with-fallback.ts";
 import { word } from "./strings.ts";
+import { urlHere } from "./surface/describe.ts";
 import type { WasPassword } from "./surface/private.ts";
 import { toolsIn } from "./tools-in.ts";
 
@@ -33,6 +35,7 @@ interface Around extends Pick<Ways, "shown" | "opening"> {
   readonly wasPassword: WasPassword;
   readonly isPointing: boolean;
   readonly isAsked: boolean;
+  fromAuthor(): Promise<FromAuthor>;
 }
 
 const ownPictures = pictureLimits.most - 1;
@@ -56,6 +59,9 @@ export function openWithDelivery(given: Destination, around: Around): void {
   const opened = storing.then((storage) =>
     openSession(storage, settings, { itemsInBatch: 1, keepsFiles: "until-taken" }),
   );
+  void Promise.all([opened, around.fromAuthor()])
+    .then(([{ agent }, given]) => showFromAuthor(agent, urlHere(), given))
+    .catch(reportError);
   const delivering = Promise.all([storing, opened]).then(
     ([{ sharing, readFile }, { openTab, agent }]) => {
       const { locks } = navigator as { readonly locks?: LockManager };
