@@ -135,8 +135,6 @@ const notLookedFor =
   "The page is not open now, so nobody has looked for the places. The person sees the callouts when it is opened.";
 const aboutMissing =
   "Nothing on the page fits, or several things do. Name one thing with selector, quote or both, and give the whole list again.";
-const notOnWindows =
-  "Programs of Windows, such as one for dictation, may not be able to write into it.";
 const aboutSteps = `The person sees what you do, so say each step in words: answer c1 in-progress "Reading the styles", or working "Running all tests" for what belongs to no single comment. After ${patienceMinutes} minutes without a sign they see that you are not responding. When all is answered, listen again: until then they see that you are offline.`;
 
 function nextOf(tell: ReturnType<typeof forAgent>): readonly string[] {
@@ -177,8 +175,7 @@ function handlerOf({ agent, settings, window, addressNow, ended, pathOf }: Parts
         ["listen"],
       );
     }
-    const { wasOpen, name, whyNotWindows } = await window.show(address, join);
-    const browser = whyNotWindows ? `${name}. ${whyNotWindows} ${notOnWindows}` : name;
+    const { wasOpen, name: browser } = await window.show(address, join);
     const note = wasOpen && {
       note: 'The page was open already and was not loaded again. If it does not take over your changes by itself, say "changed". What they are writing stays.',
     };
