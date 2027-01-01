@@ -10,6 +10,10 @@ import { environmentWithoutScreen } from "@melodic-software/browser-launcher/wit
 const folder = mkdtempSync(join(tmpdir(), "command-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
 
+const exampleOfRequest = join(
+  import.meta.dirname,
+  "../schemas/examples/feedback-request.approve.example.json",
+);
 type More = Readonly<Record<string, string>>;
 const commandMilliseconds = 15_000;
 
@@ -50,6 +54,10 @@ test("a wrong request says what is right, before anything starts", () => {
     [["set"], /set textSize 120/],
     [["set", "font", "page", "--scope", "page"], /repository, user/],
     [["lisen"], /--help/],
+    [["withdraw"], /Say which request/],
+    [["withdraw", "c1 c2"], /called by its id/],
+    [["request"], /feedback-request\.choose/],
+    [["request", "-"], /Nothing was shown.*title: It is missing.*steps: It is missing/s, "{}"],
   ];
   for (const [words, says, input] of wrong) {
     const { status, stdout } = run(words, input);
@@ -63,6 +71,9 @@ test("without a session nothing waits", () => {
     ["listen"],
     ["ack", "x"],
     ["reply", "c1", "done"],
+    ["reply", "cards-1", "done"],
+    ["request", exampleOfRequest],
+    ["withdraw", "cards-1"],
     ["comments"],
     ["close"],
   ]) {

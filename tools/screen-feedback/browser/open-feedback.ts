@@ -1,6 +1,7 @@
 import { loadLetters, openTips, partStyles } from "@melodic-software/design-system";
 import type { FileLimits, PictureLimits } from "@melodic-software/message-composer";
 
+import { hasBody, isResponse } from "../core/annotation.ts";
 import type { MovedMark, Places, Push } from "../core/contracts.ts";
 import { type Details, detailsFor } from "../core/details.ts";
 import type { FramesAround } from "../core/frames.ts";
@@ -27,15 +28,22 @@ import { openTheme } from "./desk/theme.ts";
 import { buildWall, isStanding, openDoor } from "./desk/wall.ts";
 import { type Known, knownAfter, knownFrom } from "./known.ts";
 import { latestOnly } from "./latest-only.ts";
-import { calloutsOf, frameOfEditor, frameTo, marksIn, placesOfCallouts } from "./marks-here.ts";
+import {
+  calloutsOf,
+  frameOfEditor,
+  frameTo,
+  markAsked,
+  marksIn,
+  placesOfCallouts,
+} from "./marks-here.ts";
 import { noOwnThings, type OwnThings, openOwnThings } from "./own-things.ts";
 import type { PictureWanted } from "./picture/page-picture.ts";
 import { ignoreSecondTap, type Opening } from "./second-tap.ts";
-import type { CalloutsOnPage, Slice, View } from "./slice.ts";
+import type { CalloutsOnPage, Pointed, Slice, View } from "./slice.ts";
 import { watchActions } from "./surface/actions.ts";
 import { browserNow } from "./surface/browser-now.ts";
 import { describeDrawing, describeFrame, elementAt } from "./surface/describe.ts";
-import { markLayer } from "./surface/draw-marks.ts";
+import { type Mark, markLayer } from "./surface/draw-marks.ts";
 import { openHiding } from "./surface/hide.ts";
 import { lookAt } from "./surface/look-at.ts";
 import { openMotion } from "./surface/motion.ts";
@@ -82,6 +90,7 @@ const look = {
     new URL("./file-view/file-view.css", import.meta.url),
     new URL("./zones/zones.css", import.meta.url),
     new URL("./slices/settings/settings.css", import.meta.url),
+    new URL("./desk/small-form.css", import.meta.url),
   ],
   own: new URL("./desk/desk.css", import.meta.url),
 } as const;
@@ -127,6 +136,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   const firstTool = tools[0].name;
   const host = openHost(look, signal, removed);
   let own: OwnThings = noOwnThings;
+  let asked: Mark | undefined;
   const nodeOfCallout: CalloutsOnPage["nodeOf"] = (id) => callouts?.nodeOf(id);
   const finder = openFinder((source, selectors) => own.find(source, selectors), adapter.objects);
   const passing = { host: host.host, finder, session };
@@ -143,12 +153,14 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
         ...ways,
         ...host,
         slices: panelSlicesIn(ways.slices, { ofTool: toolKey, ofGroup: toolGroupKey }),
-        firstTool,
+        toolsToMarkWith: tools,
         session,
         pictures,
         finder,
         nodeOfCallout,
+        left: before,
         keptFocus: () => focus,
+        pointAt,
       })
     : undefined;
   const callouts = desk && openCalloutsBeside(desk);
@@ -266,7 +278,9 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     const isFirst = view === undefined;
     const { tool: active, ...others } = sessionState;
     const comments = knownComments({ state, ...others });
-    const shown = { ...others, state, comments, places, isDisconnected };
+    const unsent = others.unsent.filter(hasBody);
+    const unsentResponses = others.unsent.filter(isResponse);
+    const shown = { ...others, unsent, unsentResponses, state, comments, places, isDisconnected };
     view = { ...shown, ...(active !== undefined && !isDisconnected && { tool: active }) };
     const isWritingHere = desk?.drafts.now() !== undefined;
     const isPaused = view.settings.now.pause && isBusy(view, isWritingHere);
@@ -291,7 +305,19 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
       const pointed = placesOfCallouts(view, frames);
       callouts?.node.toggleAttribute("data-not-shown", !view.settings.now.marks);
       callouts?.show(calloutsOf(view, frames), hasNewCallouts);
-      marks.show([...marksIn(frames, view), ...pointed], frameOfEditor(frames, view));
+      marks.show(
+        [...(asked ? [asked] : []), ...marksIn(frames, view), ...pointed],
+        frameOfEditor(frames, view),
+      );
+    }
+  }
+  function pointAt(place: Pointed | undefined): void {
+    const last = asked;
+    asked = place && markAsked(place, last);
+    drawMarks();
+    const isNew = asked?.target.id !== last?.target.id;
+    if (asked && isNew && lookAt(asked, finder, host.host)?.state === "hidden") {
+      void marks.goTo(asked.target.id, (box) => desk?.letSee(box));
     }
   }
   function movedHere(all: readonly MovedMark[]): void {
@@ -411,7 +437,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     hearOtherPage(() => show(), signal);
   }
   function leave(): LeftBehind | undefined {
-    const last = hasShown && desk ? desk.drafts.leftBehind() : left;
+    const last = hasShown && desk ? desk.leftBehind() : left;
     Reflect.deleteProperty(globalThis, nameOfTool);
     adapter.pause(false);
     if (view) {

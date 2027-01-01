@@ -33,6 +33,8 @@ export function explain(
       return refusal(`The person took comment ${keyOf(about)} back. Nothing was stored.`, [
         "listen",
       ]);
+    case "request-withdrawn":
+      return refusal(`Request ${keyOf(about)} is withdrawn. Nothing was stored.`, ["listen"]);
     case "no-words":
       return refusal(`Say why for comment ${keyOf(about)}. Nothing was stored.`);
     case "comment-unknown":
@@ -46,6 +48,10 @@ export function explain(
         ["listen"],
       );
     case "nothing-said":
+      return refusal(
+        `The person has said nothing about ${keyOf(about)} yet, so there is nothing to answer. Nothing was stored.`,
+        ["listen"],
+      );
     case "too-long":
     case "changed-elsewhere":
     case "file-unreadable":

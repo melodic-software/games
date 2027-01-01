@@ -25,6 +25,7 @@
     "@melodic-software/localization": "*",
     "@melodic-software/message-composer": "*",
     "@melodic-software/tuning-panel": "*",
+    "@melodic-software/tuning-values": "*",
     "ajv": "8.20.0",
     "culori": "4.0.2",
     "fflate": "0.8.4",

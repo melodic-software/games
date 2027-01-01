@@ -1,10 +1,10 @@
-import type { NewAgentReply, Some } from "./annotation.ts";
+import type { Item, NewAgentReply, Some } from "./annotation.ts";
 import type { NewCallout } from "./callout.ts";
 import type { FilterName, SortingName } from "./comment-list.ts";
 import type { Gesture, Mark } from "./compose.ts";
 import type { Edit } from "./edit.ts";
 import type { FrameHere } from "./frames.ts";
-import type { Callout, Comment, LogEvent, Reply } from "./generated/feedback-log.ts";
+import type { Callout, FeedbackRequest, LogEvent, Request } from "./generated/feedback-log.ts";
 import type { PageStyle } from "./page-colors.ts";
 import type { WaitingBatch } from "./query.ts";
 import type { Happened, Recent } from "./recent.ts";
@@ -21,7 +21,7 @@ export interface Storage {
   load(): Promise<Stored>;
   append(events: readonly LogEvent[]): Promise<void>;
   clearLog(): Promise<void>;
-  keep(item: Comment | Reply): Promise<void>;
+  keep(item: Item): Promise<void>;
   drop(id: string): Promise<void>;
   giveNumber(given: NumberedComment): Promise<void>;
   keepSeen(comment: string, time: string): Promise<void>;
@@ -83,7 +83,7 @@ export type Push =
   | { readonly type: "event"; readonly event: LogEvent }
   | ({ readonly type: "replaced" } & Omit<Stored, "unsent">)
   | { readonly type: "version"; readonly isOutdated: boolean }
-  | { readonly type: "kept"; readonly item: Comment | Reply }
+  | { readonly type: "kept"; readonly item: Item }
   | { readonly type: "dropped"; readonly id: string }
   | { readonly type: "numbered"; readonly numbered: NumberedComment }
   | { readonly type: "seen"; readonly comment: string; readonly time: string }
@@ -115,8 +115,8 @@ export interface PageCalls {
 export interface WriteCalls {
   setWriting(writing: Edit | undefined): void;
   setUnsaved(unsaved: readonly Edit[]): void;
-  keep(edit: Edit): Promise<void>;
-  drop(edit: Edit): Promise<void>;
+  keep(edit: Edit<Item>): Promise<void>;
+  drop(edit: Edit<Item>): Promise<void>;
   keepFile(file: FileToKeep): Promise<void>;
   send(ids: readonly string[]): Promise<void>;
 }
@@ -159,6 +159,8 @@ export interface AgentSession {
   acknowledge(batch: string): Promise<void>;
   tellProgress(text: string): Promise<void>;
   reply(replies: Some<NewAgentReply>): Promise<void>;
+  request(page: string, request: FeedbackRequest): Promise<Request>;
+  withdraw(request: string): Promise<void>;
   showCallouts(page: string, callouts: readonly NewCallout[]): Promise<readonly Callout[]>;
   tellNewVersion(): void;
   import(events: readonly LogEvent[]): Promise<number>;

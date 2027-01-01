@@ -7,4 +7,5 @@ export const partStyles: readonly URL[] = [
   new URL("../controls/sliders/sliders.css", import.meta.url),
   new URL("../controls/zoom-view.css", import.meta.url),
   new URL("../autosave/autosave.css", import.meta.url),
+  new URL("../controls/forced-colors.css", import.meta.url),
 ];

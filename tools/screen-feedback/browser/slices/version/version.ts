@@ -24,7 +24,7 @@ export const version: PanelSlice = ({ drafts }) => {
   }
   return {
     node,
-    place: "body",
+    place: "front",
     show({ isOutdated, isDisconnected, settings, tool }) {
       node.hidden = !isOutdated || isDisconnected;
       say(notice, node.hidden ? "" : word("version.ready"));

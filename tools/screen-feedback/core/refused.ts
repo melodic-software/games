@@ -6,6 +6,7 @@ export type Reason =
   | "no-picture"
   | "comment-unknown"
   | "comment-withdrawn"
+  | "request-withdrawn"
   | "batch-unknown"
   | "batch-not-acknowledged"
   | "not-sent-yet"

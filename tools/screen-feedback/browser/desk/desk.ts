@@ -1,10 +1,10 @@
 import { newIdAlsoOnPlainHttp, newReply } from "../../core/annotation.ts";
 import { neighborsOf } from "../../core/comment-list.ts";
 import { originOf } from "../../core/compose.ts";
-import type { FrameMark, MovedMark, SessionState, WriteCalls } from "../../core/contracts.ts";
+import type { FrameMark, MovedMark, WriteCalls } from "../../core/contracts.ts";
 import { contentOf } from "../../core/edit.ts";
 import type { Comment } from "../../core/generated/feedback-log.ts";
-import { newestSent, threadIdOf } from "../../core/log.ts";
+import { isAboutRequest, newestSent, threadIdOf } from "../../core/log.ts";
 import { isTouching } from "../../core/place-callouts.ts";
 import { Refused } from "../../core/refused.ts";
 import { type Values, valuesAtStart } from "../../core/settings.ts";
@@ -14,10 +14,19 @@ import { scrollThatUncovers } from "../../core/uncover.ts";
 import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
 import { openFileView } from "../file-view/file-view.ts";
 import { wordsForPerson } from "../refused-words.ts";
-import type { CalloutsOnPage, Desk, Draft, PanelSlice, PictureKind, View } from "../slice.ts";
+import type {
+  CalloutsOnPage,
+  CommentKinds,
+  Desk,
+  Draft,
+  PanelSlice,
+  PictureKind,
+  View,
+} from "../slice.ts";
 import { commentOnPage } from "../surface/describe.ts";
 import { lookAt, whereIs } from "../surface/look-at.ts";
 import type { Finder } from "../surface/resolve.ts";
+import { warnOfLoss } from "../warn-of-loss.ts";
 import { openConversation } from "./conversation.ts";
 import { openDrafts } from "./drafts.ts";
 import { openFiles, takeFilesOn } from "./files.ts";
@@ -27,12 +36,16 @@ import type { KeepPlacement } from "./own-window.ts";
 import { openPanel } from "./panel.ts";
 import type { Pictures } from "./pictures.ts";
 import { undoByKey } from "./undo-by-key.ts";
+import { unstoredResponses } from "./unstored-responses.ts";
 import { openWayBack } from "./way-back.ts";
 
 const besideMark = 24;
 
 interface Given
-  extends Pick<Desk, "screen" | "firstTool" | "hasReplies" | "settingsOfNoUse" | "pictureGaps"> {
+  extends Pick<
+    Desk,
+    "screen" | "toolsToMarkWith" | "hasReplies" | "settingsOfNoUse" | "pictureGaps" | "pointAt"
+  > {
   readonly files: Desk["fileLimits"];
   readonly root: ShadowRoot;
   readonly pictures: Pictures;
@@ -40,6 +53,7 @@ interface Given
   readonly finder: Finder;
   readonly slices: readonly PanelSlice[];
   readonly nodeOfCallout: CalloutsOnPage["nodeOf"];
+  readonly left: LeftBehind | undefined;
   readonly keptFocus: () => KeptFocus;
 }
 
@@ -51,11 +65,13 @@ export function openDesk({
   finder,
   slices,
   nodeOfCallout,
-  firstTool,
+  pointAt,
+  toolsToMarkWith,
   hasReplies: isAnswered,
   settingsOfNoUse,
   files: fileLimits,
   pictureGaps,
+  left: leftBefore,
   keptFocus,
 }: Given) {
   let view: View | undefined;
@@ -66,13 +82,19 @@ export function openDesk({
         isOn: boolean;
       }
     | undefined;
-  const kept = (id: string): SessionState["unsent"][number] | undefined =>
+  const kept = (id: string): View["unsent"][number] | undefined =>
     view?.unsent.find((item) => item.id === id);
 
   function explain(error: unknown): string {
-    return wordsForPerson(error, (id) => {
-      const item = kept(id);
-      return view?.comments.get(item ? threadIdOf(item) : id)?.number;
+    return wordsForPerson(error, {
+      numberOf(id) {
+        const item = kept(id);
+        return view?.comments.get(item ? threadIdOf(item) : id)?.number;
+      },
+      titleOf(id) {
+        const thread = view?.state.threads.get(id);
+        return thread && isAboutRequest(thread) ? thread.request["sf:request"].title : undefined;
+      },
     });
   }
   const files = openFiles({ readFile: (id) => drafts.pending(id) ?? session.readFile(id) });
@@ -86,12 +108,23 @@ export function openDesk({
     explain,
     changed: () => view && draw(view),
   });
+  const responses = unstoredResponses({
+    session,
+    left: leftBefore?.responses ?? [],
+    changed: () => view && draw(view),
+  });
+  const warn = warnOfLoss();
+  const areWordsAtRisk = (): boolean => drafts.areAtRisk() || responses.areAny();
   let listed: Parameters<Desk["listed"]>[0] = [];
   const settings = (): Values => view?.settings.now ?? valuesAtStart;
+  let commentKinds: CommentKinds | undefined;
   const desk: Desk = {
     screen,
     session,
     drafts,
+    responses,
+    areWordsAtRisk,
+    warnOfLoss: warn,
     files,
     viewFiles: (all, first) => fileView.open(all, first),
     addPicture,
@@ -106,8 +139,15 @@ export function openDesk({
     openWindow: (name) => panel.openWindow(name),
     panelForm: () => panel.form(),
     resizePanel: (across, down) => panel.resizeBy(across, down),
+    unfold: () => panel.unfold(),
+    standSmall: (form) => panel.standSmall(form),
+    pointAt,
+    offerCommentKinds(kinds) {
+      commentKinds = kinds;
+    },
+    offerTools: (names) => panel.offerTools(names),
     explain,
-    firstTool,
+    toolsToMarkWith,
     hasReplies: isAnswered,
     settingsOfNoUse,
     fileLimits,
@@ -124,6 +164,7 @@ export function openDesk({
     panel: panel.node,
     nodeOfCallout,
     keepPlacement,
+    kindsNow: () => commentKinds,
     neighborsOf: (opened) => neighborsOf([{ comments: listed }], opened),
   });
   const wayBack = openWayBack(root);
@@ -164,7 +205,7 @@ export function openDesk({
     choosing = { chosen, before: view?.tool, isOn: view?.tool !== undefined };
     drafts.waitFor("area");
     if (view?.tool === undefined) {
-      session.useTool(firstTool);
+      session.useTool(toolsToMarkWith[0].name);
     }
     return promise;
   }
@@ -217,7 +258,8 @@ export function openDesk({
     }
     return { isOver: last !== undefined && written === undefined };
   }
-  function draw(now: View): void {
+  function draw(given: View): void {
+    const now = responses.shownIn(given);
     if (choosing && drafts.waitsFor() !== "area") {
       stopChoosing();
     }
@@ -291,12 +333,12 @@ export function openDesk({
         keptFocus().bringBack();
       }
       const item = drafts.now()?.item;
-      const { status = "withdrawn" } = (item && next.comments.get(threadIdOf(item))) ?? {};
-      if (item?.motivation === "replying" && status === "withdrawn") {
+      if (item?.motivation === "replying" && isAboutNothing(item, next)) {
         void (textOf(item).trim() === "" && drafts.close());
       }
     },
     resume(now: View, left: LeftBehind | undefined): void {
+      responses.storeAll();
       drafts.adopt(left ?? { unsaved: now.unsaved, unstored: new Map() });
       const writing = left?.writing ?? now.writing;
       if (!writing) {
@@ -339,7 +381,9 @@ export function openDesk({
     unfold: panel.unfold,
     letsGo: late.letsGo,
     undoesByKey: undoByKey(root, drafts),
+    leftBehind: (): LeftBehind => ({ ...drafts.leftBehind(), responses: responses.all() }),
     stop(): void {
+      warn(false);
       editor.stop();
       panel.stop();
       fileView.stop();
@@ -347,6 +391,12 @@ export function openDesk({
   };
 }
 
+function isAboutNothing(item: Draft["item"], { state, comments }: View): boolean {
+  const about = threadIdOf(item);
+  const thread = state.threads.get(about);
+  const isRequest = thread !== undefined && isAboutRequest(thread);
+  return !isRequest && (comments.get(about)?.status ?? "withdrawn") === "withdrawn";
+}
 function inWindow({ x, y, width, height }: Box, beside: number): Box {
   const [left, top] = [Math.max(0, x - beside), Math.max(0, y - beside)];
   const right = Math.min(innerWidth, x + width + beside);

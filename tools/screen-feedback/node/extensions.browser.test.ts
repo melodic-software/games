@@ -1,23 +1,14 @@
 import assert from "node:assert/strict";
 import { suite, test } from "node:test";
 
+import { questions } from "../core/fixtures/changed-request.ts";
+import { request } from "./fixtures/asked.ts";
 import { onceFrom } from "./fixtures/build-once.ts";
 import { openLoop } from "./fixtures/loop.ts";
-import { type Person, personAt } from "./fixtures/person.ts";
+import { personAt } from "./fixtures/person.ts";
 import { inBrowser } from "./fixtures/stage.ts";
 import { byMouse, nowhere } from "./fixtures/ways.ts";
 
-const placeOfKey = async (person: Person, name: string): Promise<DOMRect> => {
-  const keys = await person.look((root) =>
-    [...root.querySelectorAll("button")].map((key) => ({
-      name: key.ariaLabel ?? key.textContent,
-      box: key.getBoundingClientRect().toJSON() as DOMRect,
-    })),
-  );
-  const key = keys.find((one) => one.name === name);
-  assert.ok(key, name);
-  return key.box;
-};
 const withSamples = onceFrom("../node/fixtures/driven-with-samples.ts");
 
 suite("extensions", () => {
@@ -79,6 +70,38 @@ suite("extensions", () => {
     await person.sees("A part of");
   });
 
+  test(
+    "a request names an added tool, and a name that no tool has counts as left out",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { open, ask } = await openLoop(cleanUp, [], withSamples);
+      const page = await open("/bays");
+      const person = await personAt(page);
+      const asks = (tools: readonly string[], id: string) =>
+        ask({
+          word: "request",
+          request: request("approve", { id, tools, "steps[0].questions": [questions.mark] }),
+        });
+      const toolsInUse = (): Promise<readonly string[]> =>
+        person.look((root) =>
+          [...root.querySelectorAll('.tools .tool[aria-pressed="true"]')].map(
+            (key) => key.ariaLabel ?? key.textContent,
+          ),
+        );
+      for (const [tools, first] of [
+        [["pencil", "sample"], "Sample tool"],
+        [["pencil"], "Point"],
+      ] as const) {
+        await asks(tools, `with-${tools.length}`);
+        await person.press("Point at it");
+        await person.mayMark();
+        assert.deepEqual(await toolsInUse(), [first], tools.join());
+        await page.keyboard.press("Escape");
+      }
+    },
+  );
+
   test("what a slow press opens stays open, also with motion", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { open } = await openLoop(cleanUp, [], withSamples);
@@ -92,12 +115,7 @@ suite("extensions", () => {
         ),
       );
     for (const name of ["Sample", "Settings", "Sample tool"]) {
-      const { x, y, width, height } = await placeOfKey(person, name);
-      await page.mouse.move(x + width / 2, y + height / 2);
-      await page.mouse.down();
-      await page.waitForTimeout(150);
-      await page.mouse.up();
-      await page.waitForTimeout(200);
+      await person.pressSlowly(name);
       assert.ok((await keysThatAreOn()).includes(name), name);
     }
   });

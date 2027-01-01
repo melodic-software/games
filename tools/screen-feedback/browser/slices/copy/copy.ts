@@ -1,7 +1,7 @@
 import { make, type OwnIcon, say } from "@melodic-software/design-system";
 import { strToU8, zipSync } from "fflate";
 
-import { timeNow } from "#core/annotation.ts";
+import { hasBody, timeNow } from "#core/annotation.ts";
 import {
   filesIn,
   folderOfFile,
@@ -28,6 +28,7 @@ const namesIn = (events: readonly LogEvent[]): ReadonlyMap<string, string> =>
   new Map(
     events
       .flatMap((event) => (event.type === "sent" ? event.batch.first.items : []))
+      .filter(hasBody)
       .flatMap(attachmentsOf)
       .map(({ id, label = "" }) => [id, label]),
   );

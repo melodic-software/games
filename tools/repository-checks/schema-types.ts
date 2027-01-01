@@ -63,6 +63,7 @@ export async function contractTypes(repository: Repository): Promise<Map<string,
             bannerComment: `${marker} ${contract} by npm run generate`,
             cwd: join(repository.root, dirname(contract)),
             $refOptions: { resolve: { http: false } },
+            maxItems: 1,
             style: {
               bracketSpacing: true,
               objectWrap: "collapse",

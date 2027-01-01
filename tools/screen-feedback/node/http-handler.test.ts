@@ -10,6 +10,7 @@ import { setImmediate } from "node:timers/promises";
 import { WebSocket } from "ws";
 
 import type { Push } from "../core/contracts.ts";
+import { changedRequest } from "../core/fixtures/changed-request.ts";
 import { comment, id } from "../core/fixtures/conversation.ts";
 import type { Asked, Outcome, ToDocument } from "../core/wire.ts";
 import { serveWithTool } from "./fixtures/served-site.ts";
@@ -162,6 +163,29 @@ test(
       assert.equal(answer.note, hints.cannotLook);
       const { event } = await tab.nextPush("event");
       assert.equal(event.type, "callouts-replaced");
+    }
+    tab.leave();
+  },
+);
+
+test(
+  "a request reaches the page of a dev server, and nobody claims to have looked there",
+  limit,
+  async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { url, ask } = await serveWithTool(cleanUp);
+    const tab = await openTab(url, "one");
+    await tab.nextPush("session-state");
+    const request = changedRequest("guide", {
+      "steps.0.page": undefined,
+      "steps.0.target": { selector: "#save" },
+    });
+    for (const page of [undefined, `${url}page`]) {
+      const answer = await ask({ word: "request", request, ...(page && { page }) });
+      assert.deepEqual([answer.page, answer.notFound], [`${url}page`, undefined]);
+      assert.equal(answer.note, `${hints.asked} ${hints.cannotLook}`);
+      const { event } = await tab.nextPush("event");
+      assert.equal(event.type, "requested");
     }
     tab.leave();
   },

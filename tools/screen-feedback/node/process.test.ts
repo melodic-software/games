@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { changedRequest } from "../core/fixtures/changed-request.ts";
 import { acknowledged, comment, sent } from "../core/fixtures/conversation.ts";
 import { callProcess } from "./call-process.ts";
 import { makeStore, storeIn } from "./find-store.ts";
@@ -34,6 +35,36 @@ test(
     await running;
     assert.equal(await callProcess(store, { word: "comments" }), "never started");
     assert.deepEqual(readdirSync(repository), [".git"]);
+  },
+);
+
+test(
+  "a command whose part the page does not have is refused, and nothing is stored",
+  limit,
+  async (t) => {
+    const folder = mkdtempSync(join(tmpdir(), "process-"));
+    t.after(() => rmSync(folder, { recursive: true, force: true }));
+    process.env.XDG_CONFIG_HOME = join(folder, "config");
+    const store = storeIn(join(folder, "state"));
+    makeStore(store, folder);
+    const started = Promise.withResolvers<void>();
+    const running = runProcess(store, { started: started.resolve, parts: [] });
+    await started.promise;
+    const page = "http://127.0.0.1/page";
+    for (const request of [
+      { word: "request", request: changedRequest("choose", {}), page },
+      { word: "withdraw", request: "cards-1" },
+      { word: "callouts", callouts: [], page },
+    ] as const) {
+      const told = await callProcess(store, request);
+      assert.ok(typeof told === "object");
+      assert.match(String(told.answer.refused), /is not possible here.*without the part/);
+    }
+    const stored = await callProcess(store, { word: "comments" });
+    assert.ok(typeof stored === "object");
+    assert.equal(JSON.stringify(stored.answer).includes("cards-1"), false);
+    await callProcess(store, { word: "close" });
+    await running;
   },
 );
 

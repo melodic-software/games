@@ -34,8 +34,15 @@ export function asHex(text: string): string | undefined {
  * A setting from elsewhere, such as an old file, as far as this value can have it. A number stops at
  * the end of its range. Undefined when it means nothing here.
  */
-export function fitting(value: Value, setting: unknown): Setting | undefined {
-  const { kind, min = Number.NEGATIVE_INFINITY, max = Number.POSITIVE_INFINITY, options } = value;
+export function fitting(
+  {
+    kind,
+    min = Number.NEGATIVE_INFINITY,
+    max = Number.POSITIVE_INFINITY,
+    options,
+  }: Pick<Value, "kind" | "min" | "max" | "options">,
+  setting: unknown,
+): Setting | undefined {
   if (kind === "number") {
     return Number.isFinite(setting) ? Math.min(max, Math.max(min, Number(setting))) : undefined;
   }

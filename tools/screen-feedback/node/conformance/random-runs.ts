@@ -3,14 +3,19 @@ import { mock, test } from "node:test";
 
 import * as fc from "fast-check";
 
+import { hasBody, type Item, isResponse } from "../../core/annotation.ts";
 import type { AgentSession, SessionState, Storage } from "../../core/contracts.ts";
-import { comment, reply } from "../../core/fixtures/conversation.ts";
+import { cards, comment, page, reply, response } from "../../core/fixtures/conversation.ts";
 import { openWithOneTab, type Person, windowIn } from "../../core/fixtures/window.ts";
-import type { Comment, LogEvent, Reply } from "../../core/generated/feedback-log.ts";
+import type { LogEvent } from "../../core/generated/feedback-log.ts";
 import {
+  type AnyThread,
+  commentThreads,
   emptyState,
+  isAboutRequest,
   isSent,
   merge,
+  newestIn,
   newestOf,
   type State,
   statusOf,
@@ -21,7 +26,6 @@ import type { WaitingBatch } from "../../core/query.ts";
 import { Refused } from "../../core/refused.ts";
 import type { Stored } from "../../core/stored.ts";
 
-type Item = Comment | Reply;
 type Turns = readonly (readonly number[])[];
 type Session = Awaited<ReturnType<typeof openWithOneTab>>;
 
@@ -53,18 +57,31 @@ const sorted = (shown: SessionState): SessionState => ({
   ...shown,
   unsent: shown.unsent.toSorted(byId),
 });
-const threadsIn = ({ events }: Pick<SessionState, "events">) => [
+const threadsIn = ({ events }: Pick<SessionState, "events">): AnyThread[] => [
   ...merge(emptyState, events).threads.values(),
 ];
-const itemsSeenIn = (stored: Pick<Stored, "events" | "unsent">): Map<string, Item> => {
-  const messages = threadsIn(stored).flatMap((thread) => thread.messages);
-  const sent = messages.flatMap((one) => (one.by === "user" ? [one.item] : []));
-  return new Map([...sent, ...stored.unsent].map((item) => [item.id, item]));
-};
+const commentThreadsIn = ({ events }: Pick<SessionState, "events">) =>
+  commentThreads(merge(emptyState, events));
+const beginningOf = (thread: AnyThread): string =>
+  isAboutRequest(thread) ? thread.request.id : thread.comment.id;
+const sentIn = (stored: Pick<SessionState, "events">): Item[] =>
+  threadsIn(stored).flatMap(({ messages }) =>
+    messages.flatMap((one): Item[] => (one.by === "user" ? [one.item] : [])),
+  );
+const itemsSeenIn = (stored: Pick<Stored, "events" | "unsent">): Map<string, Item> =>
+  new Map([...sentIn(stored), ...stored.unsent].map((item) => [item.id, item]));
+const canBeWithdrawnIn = (stored: Stored): Item[] =>
+  sentIn(stored).filter((item) => isResponse(item) || item.motivation === "commenting");
+const answering = (words: string) => [{ question: "layout", text: words }];
 const isWithdrawn = (item: Item): boolean => item["sf:status"] === "withdrawn";
 const wordsOf = (item: Item): string => {
-  const [first] = item.body;
-  return isWithdrawn(item) ? `${item.id} withdrawn` : first && "value" in first ? first.value : "";
+  if (isWithdrawn(item)) {
+    return `${item.id} withdrawn`;
+  }
+  const [first] = hasBody(item) ? item.body : item["sf:response"].answers;
+  const words =
+    first && ("text" in first ? first.text : "value" in first && "type" in first && first.value);
+  return words || "";
 };
 const pictureOf = (state: State): unknown[] =>
   [...state.threads]
@@ -129,7 +146,7 @@ class Run {
   async #personTurn({ person }: Session, shown: SessionState): Promise<void> {
     const turn = this.#random(10);
     const last = shown.unsent.at(-1);
-    const sent = threadsIn(shown)[this.#random(this.#written + 1)]?.comment;
+    const sent = canBeWithdrawnIn(shown)[this.#random(this.#written + 1)];
     if (turn === 8) {
       await this.#clear(person, shown);
     } else if (turn === 9 && sent) {
@@ -158,8 +175,8 @@ class Run {
     await this.#expect(id, sent ? wordsOf(sent) : "", () => person.drop(id));
   }
 
-  async #withdraw(person: Person, shown: SessionState, sent: Comment): Promise<void> {
-    const isInTheWay = shown.unsent.some((item) => threadIdOf(item) === sent.id);
+  async #withdraw(person: Person, shown: SessionState, sent: Item): Promise<void> {
+    const isInTheWay = shown.unsent.some((item) => [item.id, threadIdOf(item)].includes(sent.id));
     const act = (): Promise<void> => person.withdraw(sent.id);
     await (isInTheWay
       ? assert.rejects(act, { reason: "not-sent-yet" })
@@ -188,7 +205,9 @@ class Run {
     aSecondPasses();
     const { person, agent } = await openWithOneTab(memoryStorage());
     await agent.import(events);
-    for (const sent of threadsIn({ events }).filter((one) => statusOf(one) !== "withdrawn")) {
+    for (const sent of commentThreadsIn({ events }).filter(
+      (one) => statusOf(one) !== "withdrawn",
+    )) {
       this.#written += 1;
       await person.keep({ ...sent.comment, body: comment(0, `words ${this.#written}`).body });
       await person.send([sent.comment.id]);
@@ -220,7 +239,7 @@ class Run {
       if (!(error instanceof Refused)) {
         throw error;
       }
-      assert.equal(error.reason, "comment-withdrawn");
+      assert.match(error.reason, /^(comment|request)-withdrawn$/);
       await this.#drop(person, stored, error.about);
       const unsent = stored.unsent.filter(({ id }) => id !== error.about);
       await this.#send(person, { ...stored, unsent });
@@ -235,13 +254,21 @@ class Run {
     if (older?.motivation === "commenting") {
       return { ...older, body: comment(0, words).body };
     }
+    const responded = response(this.#written, 0, answering(words));
+    if (older && isResponse(older)) {
+      return { ...older, "sf:response": responded["sf:response"] };
+    }
     const replied = reply(this.#written, 0, {
       body: [{ type: "TextualBody", purpose: "replying", value: words }],
     });
     if (older) {
       return { ...older, body: replied.body };
     }
-    return thread ? { ...replied, target: [thread.comment.id] } : comment(this.#written, words);
+    if (!thread) {
+      return comment(this.#written, words);
+    }
+    const isAnswering = isAboutRequest(thread) && this.#random(3) > 0;
+    return { ...(isAnswering ? responded : replied), target: [beginningOf(thread)] };
   }
 
   async #receive(agent: AgentSession) {
@@ -260,6 +287,10 @@ class Run {
       this.#copies.push(this.#random(2) === 0 ? events : await this.#changedInACopy(events));
     } else if (copying === 2) {
       await this.#readInCopy(agent);
+    } else if (copying === 3) {
+      await agent.request(page, cards);
+    } else if (copying === 4) {
+      await this.#withdrawRequest(agent);
     }
     for (const { id } of await this.#receive(agent)) {
       if (this.#random(3) > 0) {
@@ -267,9 +298,19 @@ class Run {
         this.#acknowledged.add(id);
       }
     }
-    const open = threadsIn(await agent.read()).find((thread) => statusOf(thread) === "read");
+    const open = threadsIn(await agent.read()).find(
+      (thread) => statusOf(thread) === "read" && newestIn(thread.messages)?.by === "user",
+    );
     if (open) {
-      await agent.reply([{ comment: open.comment.id, status: "done" }]);
+      await agent.reply([{ comment: beginningOf(open), status: "done" }]);
+    }
+  }
+
+  async #withdrawRequest(agent: AgentSession): Promise<void> {
+    const requests = threadsIn(await agent.read()).filter(isAboutRequest);
+    const thread = requests[this.#random(this.#written + 1)];
+    if (thread) {
+      await agent.withdraw(thread.request.id);
     }
   }
 
@@ -302,7 +343,7 @@ class Run {
     }
     for (const {
       comment: { id },
-    } of threadsIn({ events }).filter((one) => statusOf(one) !== "withdrawn")) {
+    } of commentThreadsIn({ events }).filter((one) => statusOf(one) !== "withdrawn")) {
       await agent.reply([{ comment: id, status: "done" }]);
     }
     return (await agent.read()).events;
@@ -323,8 +364,10 @@ class Run {
         (one) =>
           one.by === "user" && !isWithdrawn(one.item) && sentAt(before, one.batch) > lastAnswered,
       );
-      if (isNewer && ["sent", "read"].includes(statusOf(thread))) {
-        const status = statusOf(both.threads.get(id) ?? assert.fail());
+      const together = both.threads.get(id) ?? assert.fail();
+      const isWithdrawnThere = isAboutRequest(together) && together.isWithdrawn;
+      if (isNewer && !isWithdrawnThere && ["sent", "read"].includes(statusOf(thread))) {
+        const status = statusOf(together);
         assert.ok(["sent", "read"].includes(status), `${id} is ${status}`);
       }
     }

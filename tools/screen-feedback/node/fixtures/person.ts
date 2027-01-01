@@ -13,6 +13,7 @@ interface Node_ {
 }
 export interface Person {
   press(name: string): Promise<void>;
+  pressSlowly(name: string): Promise<void>;
   click(selector: string): Promise<void>;
   goToKey(name: string): Promise<void>;
   focused(): Promise<string>;
@@ -52,7 +53,7 @@ function hostIn(node: Node_): Node_ | undefined {
   return undefined;
 }
 
-type Key = HTMLButtonElement | HTMLTextAreaElement;
+type Key = HTMLElement & Pick<HTMLInputElement, "disabled" | "value">;
 interface Tool {
   readonly root: ShadowRoot;
   read(one: Element): string;
@@ -71,7 +72,7 @@ function toolIn(root: ShadowRoot): Tool {
     one.getAttribute("placeholder"),
   ];
   const find = (name: string): Key | undefined => {
-    const keys = [...root.querySelectorAll<Key>("button, textarea")].filter(
+    const keys = [...root.querySelectorAll<Key>("button, textarea, label")].filter(
       (one) => one.checkVisibility() && !one.disabled,
     );
     return (
@@ -232,6 +233,26 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
     }
   }
 
+  async function placeOf(name: string): Promise<Point> {
+    await person.seesKey(name);
+    return ask(async (tool, wanted) => {
+      const key = tool.key(wanted);
+      const place = await tool.middleOf(key);
+      if (key.contains(tool.root.elementFromPoint(place.x, place.y))) {
+        return place;
+      }
+      key.scrollIntoView({ block: "center" });
+      return tool.middleOf(key);
+    }, name);
+  }
+
+  const fieldHears = (): Promise<void> =>
+    settles(
+      "A field that hears the keys",
+      ({ root }) => root.activeElement?.matches("textarea, input") === true,
+      undefined,
+    );
+
   const person: Person = {
     look: async <Result>(find: (root: ShadowRoot) => Result) =>
       (await call(`function () { return (${find.toString()})(this); }`)) as Result,
@@ -239,8 +260,7 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
     seesNoLonger: (words) =>
       settles(`No ${words}`, (tool, unwanted) => !tool.words().includes(unwanted), words),
     async press(name) {
-      await person.seesKey(name);
-      const { x, y } = await ask((tool, wanted) => tool.middleOf(tool.key(wanted)), name);
+      const { x, y } = await placeOf(name);
       await page.mouse.click(x, y);
     },
     async click(selector) {
@@ -252,6 +272,14 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
         return tool.middleOf(found);
       }, selector);
       await page.mouse.click(x, y);
+    },
+    async pressSlowly(name) {
+      const { x, y } = await placeOf(name);
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.waitForTimeout(150);
+      await page.mouse.up();
+      await page.waitForTimeout(200);
     },
     async goToKey(name) {
       await person.seesKey(name);
@@ -284,11 +312,7 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
       await page.mouse.move(x, y);
       await page.mouse.click(x, y);
       await person.sees("Add");
-      await settles(
-        "A field that hears the keys",
-        ({ root }) => root.activeElement?.matches("textarea") === true,
-        undefined,
-      );
+      await fieldHears();
     },
     hears: () =>
       person.look((root) =>
@@ -296,7 +320,10 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
           .map(({ textContent }) => textContent)
           .filter(Boolean),
       ),
-    write: (words) => page.keyboard.type(words),
+    async write(words) {
+      await fieldHears();
+      await page.keyboard.type(words);
+    },
     words: (field) => ask((tool, name) => tool.key(name).value, field),
     isEmpty: (field) =>
       settles(`${field} is empty`, (tool, name) => tool.key(name).value === "", field),

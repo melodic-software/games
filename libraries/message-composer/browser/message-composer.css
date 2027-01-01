@@ -189,3 +189,8 @@
     --apart: var(--writing-apart, 12px);
   }
 }
+@media (forced-colors: active) {
+  :is(.writing-foot, .writing-line) button {
+    border: 1px solid ButtonBorder;
+  }
+}

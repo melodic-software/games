@@ -90,7 +90,7 @@ test(
 
 const foldPanel = (person: Person): Promise<void> =>
   person.look((root) =>
-    root.querySelector<HTMLElement>(".desk .icon-down")?.closest("button")?.click(),
+    root.querySelector<HTMLElement>(".desk button[aria-label='Fold']")?.click(),
   );
 
 async function pressByKeys(

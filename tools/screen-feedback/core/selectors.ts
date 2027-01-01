@@ -5,6 +5,20 @@ import { shapeOf } from "./shapes.ts";
 export type Selectors = NonNullable<Target["selector"]>;
 type FragmentSelector = Extract<Selectors[number], { type: "FragmentSelector" }>;
 
+export interface WrittenPlace {
+  readonly selector?: string;
+  readonly quote?: string;
+  readonly frame?: string;
+}
+export function selectorsIn({ selector, quote }: WrittenPlace): Selectors {
+  const words = { type: "TextQuoteSelector", exact: quote ?? "" } as const;
+  if (selector === undefined) {
+    return [words];
+  }
+  const path = { type: "CssSelector", value: selector } as const;
+  return quote === undefined ? [path] : [path, words];
+}
+
 const filmTime = "http://www.w3.org/TR/media-frags/";
 const roleName = `${namespace}role`;
 

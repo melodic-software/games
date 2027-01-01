@@ -1,34 +1,51 @@
+import { type Item, isResponse } from "./annotation.ts";
 import { isWorthSending } from "./compose.ts";
-import type { Comment, Reply } from "./generated/feedback-log.ts";
+import type { Comment, Reply, Response } from "./generated/feedback-log.ts";
 import { limits } from "./limits.ts";
-import type { State } from "./log.ts";
+import { isAboutRequest, type State } from "./log.ts";
 import type { Reason } from "./refused.ts";
+import { textsIn } from "./response.ts";
 import { isRewording } from "./rewording.ts";
 
+const writtenIn = ({ body }: Comment | Reply): string[] =>
+  body
+    .filter((one) => !("purpose" in one && one.purpose === "editing") || isRewording(one))
+    .flatMap((one) => ("value" in one ? [one.value] : []));
+
 export function whyNotSent(
-  item: Comment | Reply,
+  item: Item,
   { threads }: Pick<State, "threads">,
-  together: readonly (Comment | Reply)[],
+  together: readonly Item[],
 ): Reason | undefined {
   if (!isWorthSending(item)) {
     return "nothing-said";
   }
-  const written = item.body.filter(
-    (one) => !("purpose" in one && one.purpose === "editing") || isRewording(one),
-  );
-  if (written.some((one) => "value" in one && one.value.length > limits.letters)) {
+  const written = isResponse(item) ? textsIn(item) : writtenIn(item);
+  if (written.some((text) => text.length > limits.letters)) {
     return "too-long";
   }
-  if (item.motivation === "commenting") {
-    return undefined;
-  }
+  return item.motivation === "commenting" ? undefined : whyNoThread(item, threads, together);
+}
+const isLive = (item: Item): boolean => item["sf:status"] !== "withdrawn";
+function whyNoThread(
+  item: Reply | Response,
+  threads: State["threads"],
+  together: readonly Item[],
+): Reason | undefined {
   const [about] = item.target;
-  const comment = together.find(({ id }) => id === about) ?? threads.get(about)?.comment;
+  const thread = threads.get(about);
+  if (thread && isAboutRequest(thread)) {
+    return thread.isWithdrawn && !isResponse(item) && isLive(item)
+      ? "request-withdrawn"
+      : undefined;
+  }
+  const comment = isResponse(item)
+    ? undefined
+    : (together.find(({ id }) => id === about) ?? thread?.comment);
   if (!comment) {
     return "comment-unknown";
   }
-  const isLive = item["sf:status"] !== "withdrawn";
-  return isLive && comment["sf:status"] === "withdrawn" ? "comment-withdrawn" : undefined;
+  return isLive(item) && comment["sf:status"] === "withdrawn" ? "comment-withdrawn" : undefined;
 }
-export const hasLostItsComment = (reason: Reason | undefined): boolean =>
-  reason === "comment-unknown" || reason === "comment-withdrawn";
+export const hasLostItsThread = (reason: Reason | undefined): boolean =>
+  reason === "comment-unknown" || reason === "comment-withdrawn" || reason === "request-withdrawn";

@@ -1,3 +1,4 @@
+import { type PartForAgent, partsForAgent } from "../core/parts-for-agent.ts";
 import type { PanelSlice, Slice } from "./slice.ts";
 import { arrow } from "./slices/arrow/arrow.ts";
 import { callouts } from "./slices/callouts/callouts.ts";
@@ -11,6 +12,7 @@ import { pen } from "./slices/pen/pen.ts";
 import { aboutTool, aboutToolKey } from "./slices/point/about-tool.ts";
 import { point } from "./slices/point/point.ts";
 import { presence } from "./slices/presence/presence.ts";
+import { request } from "./slices/request/request.ts";
 import { send } from "./slices/send/send.ts";
 import { settings } from "./slices/settings/settings.ts";
 import { ellipse, rectangle } from "./slices/shapes/shapes.ts";
@@ -38,4 +40,9 @@ export const slicesWith = (
   files,
 ];
 
-export const slicesWithAgent: readonly Slice[] = [...slicesWith(presence, history), callouts];
+const forAgent: Readonly<Record<PartForAgent, Slice>> = { request, callouts };
+
+export const slicesWithAgent: readonly Slice[] = [
+  ...slicesWith(presence, history),
+  ...partsForAgent.map((name) => forAgent[name]),
+];

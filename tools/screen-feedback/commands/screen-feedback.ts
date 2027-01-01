@@ -26,6 +26,7 @@ import {
   NotReadable,
   readCallouts,
 } from "../node/read-callouts.ts";
+import { isIdOfRequest, readRequest } from "../node/read-request.ts";
 import { exitCodes, type Request, type Response, refusal, type Said } from "../node/requests.ts";
 import { settingsFiles } from "../node/settings-files.ts";
 
@@ -34,6 +35,8 @@ const example = '{"comment":"c1","status":"done","text":"Made it wider"}';
 const linesOfSettings = allRules
   .map(([name, rule]) => `      ${name.padEnd(12)} ${rule.default}  (${allowedBy(rule)})`)
   .join("\n");
+const schemas = resolve(import.meta.dirname, "../schemas");
+const whereExamplesAre = `Start from an example: feedback-request.choose, .guide or .approve in ${schemas}/examples.`;
 const help = `A person points at a running page and says what is wrong; you answer, and they see it there.
 
   screen-feedback open <url or file> [--attach <browser>]
@@ -78,8 +81,30 @@ const help = `A person points at a running page and says what is wrong; you answ
       Evidence without a verdict is refused.
       The answer gives each one its letter, which the person sees too, and its kind, and names those
       in "notFound" whose thing was not found. The person can comment on a callout.
-  screen-feedback comments [<comment>]
-      Lists what was sent so far, or shows one comment with everything said about it.
+  screen-feedback request <file or -> [--page <url>]
+      Shows what you want from the person beside the page: what to look at, to try, to choose or to
+      judge. It is a file of data without HTML and code, and takes the place of the request before.
+      It has steps. A step can say something ("text"), point at something ("target"), show the page in a
+      state ("sets", "page"), let values be tuned ("tunes") and ask ("questions"). Use only what the task
+      needs; one step with one question is normal. Kinds of question: single-select,
+      multi-select, number, text, and mark, where the person points at the page.
+      "tunes" and "sets" use the names of "values", which you describe in the file. What was tuned
+      comes back by itself, also without a question. When something has changed, "before" names the
+      values that show the page as it was, and the person can switch.
+      An option can set values while it is chosen ("sets"), and can need text or a mark ("needs").
+      "suggestion" shows what you would answer and why. It is never chosen beforehand.
+      Left out: "page" is the page that is open; "minItems" is 0 and "maxItems" is all; "send" is
+      "together", at the end, while "at-once" sends each answer.
+      The person can always comment on anything, answer in own words, skip, and ask you something, so
+      do not ask for that. A question to you gets a reply like a comment: reply <request> done "...".
+      Never ask for passwords or keys. When the person only looks and comments, open is enough.
+      ${whereExamplesAre}
+      All fields: ${schemas}/feedback-request.schema.json
+  screen-feedback withdraw <request>
+      Takes a request away when you no longer need the answers. The person sees that it is gone. What
+      they sent stays, and what they had begun they can still send.
+  screen-feedback comments [<comment or request>]
+      Lists what was sent so far, or shows one comment or request with everything said about it.
       View the screenshots before you reply. "screenshots" has one entry per mark, captured when it
       was made: "marked" and "unmarked" are paths, "viewport" is the size of what was visible.
       Password, payment and one-time-code fields and [data-private] are blank. "noScreenshot" says why
@@ -163,12 +188,20 @@ function secondsOf(given: string): number {
 const isKey = (given: unknown): given is string =>
   typeof given === "string" && /^c[1-9]\d*$/.test(given);
 function keyOf(given: unknown): string {
-  if (!isKey(given)) {
-    throw new WrongRequest(
-      `A comment is called by its key, such as c1, not "${String(given)}". It is "comment" in the answers of listen and comments.`,
-    );
+  if (isKey(given) || isIdOfRequest(given)) {
+    return given;
   }
-  return given;
+  throw new WrongRequest(
+    `A comment is called by its key, such as c1, not "${String(given)}". It is "comment" in the answers of listen and comments. A request is called by its id.`,
+  );
+}
+
+function requestIdOf(given: string | undefined): string {
+  const id = required(given, "Say which request: withdraw <id of the request>.");
+  if (isIdOfRequest(id)) {
+    return id;
+  }
+  throw new WrongRequest(`A request is called by its id, as in its file, not "${id}".`);
 }
 
 function required(value: string | undefined, message: string): string {
@@ -246,6 +279,14 @@ async function calloutsRequest(source: string | undefined, page?: string): Promi
     ...(page && { page: urlOf(page) }),
   };
 }
+async function feedbackRequest(source: string | undefined, page?: string): Promise<Request> {
+  const from = required(source, `Say which file, or - for what you pipe in. ${whereExamplesAre}`);
+  return {
+    word: "request",
+    request: readRequest(await readFrom(from)),
+    ...(page && { page: urlOf(page) }),
+  };
+}
 const folderOf = (given: string | undefined, orElse: string): string =>
   resolve(callerFolder, required(given, orElse));
 
@@ -291,6 +332,11 @@ const commands: Readonly<Record<Request["word"], Command>> = {
         : { word: "reply", replies: [saidOf({ comment: first, status, text: said })] },
   },
   callouts: { most: 1, parse: ([source], { page }) => calloutsRequest(source, page) },
+  request: { most: 1, parse: ([source], { page }) => feedbackRequest(source, page) },
+  withdraw: {
+    most: 1,
+    parse: ([request]) => ({ word: "withdraw", request: requestIdOf(request) }),
+  },
   comments: {
     most: 1,
     parse: ([comment]) => ({
@@ -394,7 +440,7 @@ async function main(): Promise<number> {
   const told = {
     ...answer,
     ...("batches" in answer && {
-      ask: commandOf(store, ["reply", "<comment>", "question", "What did you expect?"]),
+      askBack: commandOf(store, ["reply", "<comment>", "question", "What did you expect?"]),
     }),
     store: store.folder,
     ...(next && { next: commandOf(store, next) }),
