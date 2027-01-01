@@ -35,6 +35,12 @@ export function openLists(windows: readonly PanelWindow[], { home, keepPlacement
     },
   });
   const node = make("div", { class: "lists" }, which.node);
+  for (const [at, stop] of which.node.querySelectorAll<HTMLElement>("[role=radio]").entries()) {
+    const { letter } = windows[at] ?? {};
+    if (letter !== undefined) {
+      stop.dataset.letter = letter;
+    }
+  }
 
   function showChosen(): void {
     const inside = all.filter(({ own }) => own?.isInPanel() ?? true);
@@ -61,6 +67,12 @@ export function openLists(windows: readonly PanelWindow[], { home, keepPlacement
   seatKeys();
   return {
     node,
+    isOutside: (name: string): boolean =>
+      all.some(({ window, own }) => window.name === name && own?.isInPanel() === false),
+    choose(name: string): void {
+      chosen = name;
+      showChosen();
+    },
     enter(): void {
       for (const { own } of all) {
         own?.enter();

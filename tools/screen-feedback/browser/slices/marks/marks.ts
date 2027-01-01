@@ -18,6 +18,7 @@ export const marks: PanelSlice<"set"> = ({ session }) => {
       icon: seen,
       name: word("marks.show"),
       help: word("marks.showHelp"),
+      letter: "M",
       class: "at-end",
     },
     () => set(!areShown),

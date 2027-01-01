@@ -115,7 +115,7 @@ export function openDesk({
     void session.set(`windows.${window}`, change).catch(() => undefined);
   const panel = openPanel(
     slices.flatMap((slice) => slice(desk)),
-    { root, keepPlacement },
+    { root, keepPlacement, closeConversation: () => drafts.dismiss() },
   );
   const editor = openConversation(desk, {
     home: panel.home,

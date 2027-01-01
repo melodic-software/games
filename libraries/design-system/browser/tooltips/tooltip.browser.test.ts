@@ -133,6 +133,16 @@ test("a tooltip names a picture and its key, and says under it what it does", ()
   });
 });
 
+test("a tooltip names a key that is not written on the control", () => {
+  const seen = { name: "Pen", words: "Pen", key: "", unwrittenKey: "D", description: "Draws" };
+  assert.deepEqual(linesOf(seen), { name: "Pen", key: "D", description: "Draws" });
+  assert.deepEqual(linesOf({ ...seen, unwrittenKey: "" }), {
+    name: "",
+    key: "",
+    description: "Draws",
+  });
+});
+
 test("A tooltip said again what stood on the control.", () => {
   const seen = { name: "Menu", words: "\n Menu ", key: "Esc", description: "" };
   assert.equal(linesOf(seen), undefined);

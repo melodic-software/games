@@ -30,6 +30,7 @@ export interface Tool {
   readonly icon: IconName | OwnIcon;
   readonly title: string;
   readonly help: string;
+  readonly letter?: string;
   readonly group?: ToolGroup;
   readonly hasKeyElsewhere?: true;
   readonly takesClick: boolean;
@@ -116,6 +117,7 @@ export interface PanelWindow extends Shown {
   readonly icon: IconName | OwnIcon;
   readonly title: string;
   readonly help: string;
+  readonly letter?: string;
   readonly atFirst: "open" | "closed";
   readonly share?: number;
   readonly atHead?: readonly HTMLElement[];

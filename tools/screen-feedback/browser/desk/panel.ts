@@ -6,9 +6,10 @@ import { type Way, wayOfZones } from "../../core/zones.ts";
 import { openDock } from "../dock/dock.ts";
 import { placeKey } from "../dock/place-key.ts";
 import { quietKey } from "../keys.ts";
-import type { Contribution, View } from "../slice.ts";
+import type { Contribution, PanelWindow, View } from "../slice.ts";
 import { word } from "../strings.ts";
 import { openZones } from "../zones/zones.ts";
+import { type Lettered, openLetters } from "./letters.ts";
 import { openLists } from "./lists.ts";
 import type { Home, KeepPlacement } from "./own-window.ts";
 import { openTabTitle } from "./tab-title.ts";
@@ -25,9 +26,15 @@ const conversation = {
   unfoldsWithContent: true,
 };
 
+interface Around {
+  readonly root: ShadowRoot;
+  readonly keepPlacement: KeepPlacement;
+  readonly closeConversation: () => void;
+}
+
 export function openPanel(
   parts: readonly Contribution[],
-  { root, keepPlacement }: { readonly root: ShadowRoot; readonly keepPlacement: KeepPlacement },
+  { root, keepPlacement, closeConversation }: Around,
 ) {
   let isHeldOpen = false;
   let newReplies = 0;
@@ -116,6 +123,38 @@ export function openPanel(
     { home, keepPlacement },
   );
   foldable.prepend(lists.node, zones.node);
+
+  function toggleList({ name: list, node: content }: PanelWindow): void {
+    if (lists.isOutside(list)) {
+      return;
+    }
+    const zone = zones.zoneOf(list);
+    const isUnfolded = way === undefined || zone.isOpen();
+    if (!dock.isFolded() && isUnfolded && content.checkVisibility()) {
+      dock.fold(true);
+    } else {
+      openWindow();
+      if (isHeldOpen && way === undefined) {
+        closeConversation();
+      }
+      dock.fold(false);
+      lists.choose(list);
+      if (!zone.isOpen()) {
+        zone.setFolded(false);
+        zone.keep({ isFolded: false });
+      }
+    }
+    if (!root.activeElement?.checkVisibility()) {
+      node.focus();
+    }
+  }
+  const ofTools = [...tools.querySelectorAll<HTMLElement>("[data-letter]")].map(
+    (key): Lettered => [key.dataset.letter ?? "", () => key.click()],
+  );
+  const ofLists = windows.flatMap((window): Lettered[] =>
+    window.letter === undefined ? [] : [[window.letter, () => toggleList(window)]],
+  );
+  const letters = openLetters(root, [...ofTools, ...ofLists]);
   function arrange(): void {
     const room = { width: node.offsetWidth, height: node.offsetHeight };
     const next = dock.isFolded() ? way : wayOfZones(dock.form(), room, unitOf(node));
@@ -172,6 +211,7 @@ export function openPanel(
       zones.show(view.settings.windows, view.settings.windows[name]?.zones);
       arrange();
       row.show();
+      letters.show(view.settings.now.letters);
     },
   };
 }

@@ -80,6 +80,12 @@
         }
       ]
     },
+    "letters": {
+      "title": "Shortcut letters",
+      "description": "They act only while you are in the tool, never while you are in the page.",
+      "default": true,
+      "oneOf": [{ "const": true, "title": "On" }, { "const": false, "title": "Off" }]
+    },
     "screenshots": {
       "title": "Screenshots",
       "description": "Automatic: with each comment. On request: only the ones you take.",

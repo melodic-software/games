@@ -10,6 +10,7 @@ export const point: Tool = {
   icon: "spot",
   title: word("tool.point"),
   help: word("tool.pointHelp"),
+  letter: "P",
   takesClick: true,
   makesBox: true,
   draw: (stroke) => (isClick(stroke) ? "" : pathOfDrawing(drawingAcross("rectangle", stroke))),

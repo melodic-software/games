@@ -14,7 +14,13 @@ const page: OwnIcon = {
 
 export const wholePage: PanelSlice<"useTool"> = ({ drafts, session }) => {
   const node = quietKey(
-    { words: "", icon: page, name: word("wholePage.name"), help: word("wholePage.help") },
+    {
+      words: "",
+      icon: page,
+      name: word("wholePage.name"),
+      help: word("wholePage.help"),
+      letter: "N",
+    },
     () => {
       session.useTool(undefined);
       const about = {
