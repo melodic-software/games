@@ -55,6 +55,12 @@ for (const kind of ["chromium", "webkit"] as const) {
       });
       const page = await profile.newPage();
       await page.goto(`${url}/page`);
+      await page.evaluate(() => {
+        const wide = document.createElement("meta");
+        wide.name = "viewport";
+        wide.content = "width=device-width";
+        document.head.append(wide);
+      });
       const person = await personAt(page);
       await person.press("Feedback");
       await page.waitForTimeout(1500);
@@ -82,6 +88,7 @@ for (const kind of ["chromium", "webkit"] as const) {
       await page.waitForTimeout(300);
       const seen = await person.look((root) => ({
         notes: Reflect.get(globalThis, "touchNotes") as string[],
+        wide: innerWidth,
         words: [...root.querySelectorAll("textarea")].map(({ value }) => value),
         active: root.activeElement?.getAttribute("class"),
       }));
