@@ -9,7 +9,7 @@ import { environmentWithoutScreen } from "./without-screen.ts";
 
 const starts = {
   "beside other options": `startLocalChromium({ args: ["--mute-audio"] }, cleanUp)`,
-  "in a window": "startWindowForPerson(cleanUp)",
+  "in a window": "startHeadedBrowser(cleanUp)",
 };
 const places = ["chrome-linux64/chrome", "chrome-linux/chrome"];
 
@@ -31,7 +31,7 @@ import os from "node:os";
 os.release = () => "6.18.0-generic";
 syncBuiltinESMExports();
 import { findNewestChromium } from ${JSON.stringify(import.meta.resolve("./newest-chromium.ts"))};
-import { startWindowForPerson } from ${JSON.stringify(import.meta.resolve("./window-for-person.ts"))};
+import { startHeadedBrowser } from ${JSON.stringify(import.meta.resolve("./headed-browser.ts"))};
 import { startLocalChromium } from ${JSON.stringify(import.meta.resolve("./browsers/local-chromium.ts"))};
 if (!findNewestChromium()?.startsWith(${JSON.stringify(folder)})) {
   throw new Error("This would start a real browser");

@@ -17,7 +17,7 @@ interface Installed {
 }
 interface WindowsChromium extends Required<BrowserAdapter> {
   readonly open: (cleanUp: AsyncDisposableStack, program?: string) => Promise<Browser>;
-  readonly openForPerson: (cleanUp: AsyncDisposableStack) => Promise<Browser>;
+  readonly openHeaded: (cleanUp: AsyncDisposableStack) => Promise<Browser>;
 }
 interface Start {
   readonly program?: string | undefined;
@@ -58,6 +58,6 @@ export function windowsChromium({ name, brand, file }: Installed): WindowsChromi
     findGraphicsCard,
     readProcessMegabytes,
     open: (cleanUp, program) => start({ program }, cleanUp),
-    openForPerson: (cleanUp) => start({ isVisible: true }, cleanUp),
+    openHeaded: (cleanUp) => start({ isVisible: true }, cleanUp),
   };
 }

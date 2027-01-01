@@ -40,7 +40,7 @@ export function screenFeedback(folder: string): Answers {
     [`GET ${scriptOfTool}`]: () => scriptOf("served.ts"),
     "GET /screen-feedback/screenshot.js": () =>
       scriptOf("picture/page-picture.ts", { isModule: true }),
-    "SOCKET /screen-feedback/session": reach,
+    "WEBSOCKET /screen-feedback/session": reach,
   };
 }
 
