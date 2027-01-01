@@ -356,6 +356,12 @@ suite("technical details", { concurrency: 4 }, () => {
         setTimeout(() => {
           throw new Error("Broken");
         });
+        setTimeout(() => {
+          const end = performance.now() + 4000;
+          while (performance.now() < end) {
+            performance.now();
+          }
+        });
       });
       await isBroken;
       await run(["set", "pageErrors", "true"]);
