@@ -23,6 +23,7 @@ export function ownWords({ name, hint, write, goOn }: Given): OwnWords {
     "aria-label": name,
     placeholder: hint,
     title: word("request.ownWordsHelp"),
+    onfocus: () => field.scrollIntoView({ block: "nearest" }),
     oninput: () => write(field.value),
     onkeydown(event: KeyboardEvent) {
       if (isEnterToSend(event)) {

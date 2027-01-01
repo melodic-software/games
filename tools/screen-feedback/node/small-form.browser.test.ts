@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { suite, test } from "node:test";
 
-import { asked, atRow, commentOnRow } from "./fixtures/asked.ts";
+import { asked, atRow, commentOnRow, request } from "./fixtures/asked.ts";
 import { inBrowser, type Stage } from "./fixtures/callouts.ts";
 
 type Person = Pick<Stage, "person">;
@@ -27,7 +27,7 @@ const boxes = ({ person }: Person) =>
 const unseen = ({ person }: Person, wanted: readonly string[]): Promise<string[]> =>
   person
     .look((root) =>
-      [...root.querySelectorAll(".desk :is(button, label, h2, h3, textarea)")].flatMap((one) => {
+      [...root.querySelectorAll(".desk :is(button, a, label, h2, h3, textarea)")].flatMap((one) => {
         const { x, y, width, height } = one.getBoundingClientRect();
         const ends = [y + 2, y + height - 2].map((down) =>
           root.elementFromPoint(x + width / 2, down),
@@ -87,6 +87,34 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
     await stage.person.press("Details");
     assert.deepEqual(await unseen(stage, [...always, "Settings", "Place"]), []);
   });
+
+  test(
+    "at 200 % a field that is asked for is whole, also after an older request",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const stage = await asked(cleanUp, "choose", {}, { width: 640, height: 400 });
+      const { person, page, ask } = stage;
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await person.press("Cards");
+      await ask({ word: "request", request: request("guide") });
+      await person.sees("Join a table");
+      await person.pressSlowly("Could not");
+      await person.pressSlowly("Next");
+      await person.sees('"Could not" needs a few words');
+      const wanted = [
+        "In your own words",
+        "Join a table",
+        "Done",
+        "Could not",
+        "Open the page",
+        "Next",
+      ];
+      assert.deepEqual(await unseen(stage, wanted), []);
+      await page.keyboard.type("The link was old");
+      assert.deepEqual(await unseen(stage, wanted), []);
+    },
+  );
 
   test("at the top, details and hint open downwards", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
