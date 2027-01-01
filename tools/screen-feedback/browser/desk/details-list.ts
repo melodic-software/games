@@ -33,8 +33,7 @@ export function detailsList(drafts: Drafts, send: () => Promise<void>) {
     isOpen = !isOpen;
     show();
     if (isOpen) {
-      node.scrollIntoView({ block: "nearest" });
-      key.scrollIntoView({ block: "nearest" });
+      node.querySelector("li")?.scrollIntoView({ block: "nearest" });
     }
   });
   const key = asControl("details", fold);
