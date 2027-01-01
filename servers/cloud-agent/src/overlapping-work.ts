@@ -6,8 +6,12 @@ import type { GitHubPort, OpenPullRequest, OpenPullRequestList } from "./port-ty
 const MAX_LISTED_SHARED_PATHS = 20;
 const URL_PATTERN = /\b[a-z][a-z0-9+.-]*:\/\/[^\s"'`<>]+/gi;
 const TOKEN_SEPARATORS = /\]\(|[\s"'`<>|,;:#=“”‘’«»–—…]+/;
-const LEADING_MARKS = /^[([{*]+/;
-const TRAILING_MARKS = /[)\]}*.!?]+$/;
+const SURROUNDING_MARKS = /^\*+|[*.!?]+$/g;
+const BRACKET_PAIRS = [
+  ["(", ")"],
+  ["[", "]"],
+  ["{", "}"],
+] as const;
 const ROOT_PREFIX = /^(?:\.?\/)+/;
 const FILE_EXTENSION = /\.[a-z][a-z0-9_]*$/i;
 
@@ -28,8 +32,38 @@ export type OverlappingWork =
     }
   | { readonly lookup: "failed" | "skipped"; readonly reason: string };
 
+function isBalanced(text: string, open: string, close: string): boolean {
+  let depth = 0;
+  for (const character of text) {
+    if (character === open) {
+      depth += 1;
+    } else if (character === close) {
+      depth -= 1;
+    }
+    if (depth < 0) {
+      return false;
+    }
+  }
+  return depth === 0;
+}
+
+function removeSurroundingBracket(text: string): string {
+  for (const [open, close] of BRACKET_PAIRS) {
+    const isOpened = text.startsWith(open);
+    const isClosed = text.endsWith(close);
+    if (isOpened && isClosed && isBalanced(text.slice(1, -1), open, close)) {
+      return text.slice(1, -1);
+    }
+    if ((isOpened || isClosed) && !isBalanced(text, open, close)) {
+      return isOpened ? text.slice(1) : text.slice(0, -1);
+    }
+  }
+  return text;
+}
+
 function toRepositoryPath(token: string): string {
-  return token.replace(LEADING_MARKS, "").replace(TRAILING_MARKS, "").replace(ROOT_PREFIX, "");
+  const inner = removeSurroundingBracket(token.replace(SURROUNDING_MARKS, ""));
+  return inner === token ? token.replace(ROOT_PREFIX, "") : toRepositoryPath(inner);
 }
 
 function findPossiblePaths(task: string): readonly string[] {

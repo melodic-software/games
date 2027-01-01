@@ -222,6 +222,19 @@ describe("open pull requests that change what the task names", () => {
     }
   });
 
+  it("keeps the brackets that belong to a path", async () => {
+    const files = ["src/app/[id]/page.tsx", "src/(auth)/[slug].tsx", "(auth)/page.tsx"];
+    for (const [text, shared] of [
+      ["Fix src/app/[id]/.", files.slice(0, 1)],
+      ["Fix (src/app/[id])", files.slice(0, 1)],
+      ["Fix (see [slug].tsx)", files.slice(1, 2)],
+      ["Fix (src/(auth)/[slug].tsx).", files.slice(1, 2)],
+      ["Fix **(auth)/page.tsx**", files.slice(2)],
+    ] as const) {
+      assert.deepEqual(await findShared(text, files), shared, text);
+    }
+  });
+
   it("does not take other text for a path", async () => {
     const files = ["src/a.ts", "a.ts", "docs/1.2.3/and.md", "or", "and", "Makefile", "24.5"];
     for (const text of [
