@@ -1,4 +1,4 @@
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path/posix";
 import { pathToFileURL } from "node:url";
 
 import { Ajv2020, type ErrorObject } from "ajv/dist/2020.js";

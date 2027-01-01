@@ -1,4 +1,4 @@
-import { basename } from "node:path";
+import { basename } from "node:path/posix";
 
 import { type LooseWord, looseWordsIn, looseWordsInPage } from "../hardcoded-strings.ts";
 import { isCode, linksBetween } from "../imports.ts";

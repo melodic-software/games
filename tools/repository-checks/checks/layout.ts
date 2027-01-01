@@ -1,5 +1,5 @@
 import { lstatSync } from "node:fs";
-import { basename, join } from "node:path";
+import { basename, join } from "node:path/posix";
 
 import type { Report } from "../report.ts";
 import {

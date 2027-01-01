@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { extname, join } from "node:path";
+import { extname, join } from "node:path/posix";
 
 import records from "../asset-policy.json" with { type: "json" };
 import type { Report } from "../report.ts";

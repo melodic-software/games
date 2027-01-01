@@ -43,6 +43,25 @@ describe("createGhRunner ETag-304 cache and cooldown latch integration", () => {
     assert.deepEqual(calls, [["api", "/repos/acme/demo-app"]]);
   });
 
+  it("reports a timeout as such, without the command and its arguments", async () => {
+    const runner = createGhRunner({
+      defaultTimeoutMs: 50,
+      exec: {
+        async execFile() {
+          return {
+            stdout: "",
+            stderr: "Command failed: gh api -f x=1",
+            exitCode: 1,
+            timedOut: true,
+          };
+        },
+      },
+    });
+    await assert.rejects(() => runner.runGh(["api", "-f", "x=1"]), {
+      message: "gh api failed: no answer within 50 ms",
+    });
+  });
+
   it("sends If-None-Match before positional args, serves cached payload on 304, and refreshes on 200", async () => {
     const dir = await mkdtemp(join(tmpdir(), "github-cli-transport-etag-"));
     try {

@@ -1,4 +1,4 @@
-import { basename } from "node:path";
+import { basename } from "node:path/posix";
 
 import { isCode } from "../imports.ts";
 import type { Report } from "../report.ts";
