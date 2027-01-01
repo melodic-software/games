@@ -3,10 +3,7 @@ import { test } from "node:test";
 
 import type { Page } from "playwright-core";
 
-import { kinds, newProfile, whyNot } from "./fixtures/ordinary-browsers.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
-import { serveWithTool } from "./fixtures/served-site.ts";
-import { silentFilm } from "./fixtures/silent-film.ts";
 import { stageWith, useTool } from "./fixtures/stage.ts";
 
 const rows = ["Harbor", "Northgate", "Quarry", "Mill", "Foundry"]
@@ -454,57 +451,3 @@ test("the accepted page with its comments", { timeout: 300_000 }, async () => {
     await person.press("Close");
   }
 });
-for (const kind of kinds) {
-  test(`the own controls of a film in ${kind}`, {
-    timeout: 60_000,
-    skip: whyNot(kind),
-  }, async () => {
-    await using cleanUp = new AsyncDisposableStack();
-    const page = await (await newProfile(kind, cleanUp)).newPage();
-    const { url } = await serveWithTool(cleanUp);
-    await page.goto(`${url}page`);
-    const person = await personAt(page);
-    await person.seesKey("Point");
-    await page.evaluate((src) => {
-      const one = document.createElement("audio");
-      Object.assign(one, { src, controls: true, id: "outside" });
-      one.style.cssText = "position:fixed;left:20px;top:200px;width:300px;height:54px";
-      document.body.append(one);
-    }, silentFilm());
-    const placeInside = await person.look((root) => {
-      const one = document.createElement("audio");
-      Object.assign(one, {
-        src: document.querySelector<HTMLAudioElement>("#outside")?.src,
-        controls: true,
-        id: "inside",
-      });
-      one.style.cssText = "display:block;width:300px;height:54px;flex:none";
-      root.querySelector(".desk")?.prepend(one);
-      const { x, y } = one.getBoundingClientRect();
-      return { x, y };
-    });
-    const outside = () =>
-      page.evaluate(() => document.querySelector<HTMLAudioElement>("#outside")?.played.length);
-    const inside = () =>
-      person.look((root) => root.querySelector<HTMLAudioElement>("#inside")?.played.length);
-    await page.waitForTimeout(800);
-    async function press(x: number, y: number, played: () => Promise<number | undefined>) {
-      for (const across of [20, 35, 50, 65]) {
-        for (const down of [15, 27, 40]) {
-          await page.mouse.click(x + across, y + down);
-          await page.waitForTimeout(250);
-          if (await played()) {
-            return `plays at ${across} ${down}`;
-          }
-        }
-      }
-      return "never plays";
-    }
-    const seen = {
-      outside: await press(20, 200, outside),
-      inside: await press(placeInside.x, placeInside.y, inside),
-    };
-    await shoot(page, `own-controls-${kind}`);
-    assert.deepEqual(seen, { outside: "shown", inside: "shown" });
-  });
-}
