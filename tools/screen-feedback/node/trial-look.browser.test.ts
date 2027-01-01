@@ -34,6 +34,32 @@ async function commentOn(page: Page, person: Person, selector: string, words: st
   await person.isOff("Point");
 }
 
+const shootFile = async (page: Page, person: Person): Promise<void> => {
+  await person.press("Whole page");
+  const chooser = page.waitForEvent("filechooser");
+  await person.press("Add files");
+  const csv = {
+    name: "measures.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("place,kg\nHarbor,2.1\nMill,2.4\n"),
+  };
+  const png = { name: "orders.png", mimeType: "image/png", buffer: await page.screenshot() };
+  await (await chooser).setFiles([png, csv]);
+  await person.seesKey("Open measures.csv");
+  await shoot(page, "field-with-files");
+  await person.press("Open orders.png");
+  await shoot(page, "file-picture");
+  await person.press("Next file");
+  await shoot(page, "file-text");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shoot(page, "390-file-text");
+  await page.keyboard.press("Escape");
+  await person.write("See these");
+  await person.seesNoLonger("Saving file");
+  await person.press("Add");
+  await person.seesNoLonger("Send now");
+};
+
 test("look", { timeout: 200_000 }, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { page, ask } = await stageWith(cleanUp, orders);
@@ -91,5 +117,13 @@ test("look", { timeout: 200_000 }, async () => {
     await shoot(page, `${width}-conversation`);
     await person.press("Close");
   }
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await shootFile(page, person);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await person.press("Fold");
+  await shoot(page, "1280-folded");
+  await person.press("Unfold");
+  await person.press("Files");
+  await shoot(page, "1280-files");
   assert.equal((await ask({ word: "comments" })).comments.length, 3);
 });
