@@ -19,7 +19,7 @@ const seen = (person: Person) =>
       isOpen: view?.open,
       name: view?.querySelector("h2")?.textContent,
       about: view?.querySelector(".file-about")?.textContent,
-      kind: shown?.className || shown?.localName,
+      kind: shown ? shown.className || shown.localName : null,
     };
   });
 async function isSeen(person: Person, wanted: Awaited<ReturnType<typeof seen>>): Promise<void> {
@@ -54,7 +54,7 @@ test("a file opens large, and the keys go from one to the next", inBrowser, asyn
   const text = { isOpen: true, name: "measures.csv", about: "7 bytes · 1 of 4", kind: "pre" };
   await isSeen(person, text);
   await page.keyboard.press("Escape");
-  await isSeen(person, { ...text, isOpen: false, kind: undefined });
+  await isSeen(person, { ...text, isOpen: false, kind: null });
   assert.equal(await person.words("Comment"), "See these", "the conversation stays open");
 
   await person.seesNoLonger("Saving file");
