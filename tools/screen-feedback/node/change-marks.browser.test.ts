@@ -169,10 +169,13 @@ suite("change marks", { concurrency: 3 }, () => {
         await use("Add\n");
         await person.seesNoLonger("Send now");
 
+        if (width < 480) {
+          await use("Unfold");
+        }
         await use("1");
-        await use("Hide mark", "Shift+Tab");
+        await use("Hide this mark", "Shift+Tab");
         await person.shows([]);
-        await use("Show mark", "Shift+Tab");
+        await use("Show this mark", "Shift+Tab");
         await person.shows(["1"]);
         await keyboard.press("Escape");
         await use("Send all");
