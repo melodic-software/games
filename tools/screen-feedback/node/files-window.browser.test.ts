@@ -21,10 +21,16 @@ const seen = (person: Person) =>
 
 test("number and key of a file stand inside its frame", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
-  const { open } = await openLoop(cleanUp);
+  const { open, folder } = await openLoop(cleanUp);
   const page = await open("/page");
   const person = await personAt(page);
+  const list = join(folder, "measures.csv");
+  writeFileSync(list, "a,b");
   await pointAt(page, person, "#save");
+  const chooser = page.waitForEvent("filechooser");
+  await person.press("Add files");
+  await (await chooser).setFiles(list);
+  await person.sees("measures.csv");
   await person.press("Take a screenshot");
   await person.press("This mark");
   await person.write("Wider");
@@ -59,6 +65,13 @@ test("number and key of a file stand inside its frame", inBrowser, async () => {
       return [...new Set(covers)];
     });
   assert.deepEqual(await valueAtLast(coveredEdge, []), []);
+  const room = await person.look((root) => {
+    const tile = root.querySelector(".file:not(:has(canvas))");
+    const name = tile?.querySelector(".writing-name")?.getBoundingClientRect();
+    const key = tile?.querySelector(".quiet")?.getBoundingClientRect();
+    return name && key ? key.top - name.bottom : Number.NaN;
+  });
+  assert.ok(room >= 0, `${room} px between the name and the key`);
 });
 
 test("all files stand beside the comments, and can leave the panel", inBrowser, async () => {

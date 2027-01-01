@@ -30,7 +30,10 @@
     max(var(--least-beside-panel) * var(--u), var(--free-width))
   );
   max-height: min(
-    max(var(--least-height) * var(--u), 100% - var(--taken-bottom, 0px) - 2 * var(--inset)),
+    100% -
+    var(--taken-bottom, 0px) -
+    2 *
+    var(--inset),
     max(var(--first-height, 31.5), var(--height, 0)) *
     var(--u)
   );
@@ -39,13 +42,7 @@
   top: var(--inset);
 }
 .docked[data-position^="bottom-"] {
-  bottom: min(
-    var(--inset) +
-    var(--taken-bottom, 0px),
-    100% -
-    var(--own-height, 0px) -
-    var(--inset)
-  );
+  bottom: calc(var(--inset) + var(--taken-bottom, 0px));
 }
 .docked[data-position$="-left"] {
   left: min(var(--inset) + var(--taken-left, 0px), 100% - var(--wide) - var(--inset));

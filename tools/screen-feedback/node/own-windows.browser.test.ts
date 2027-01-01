@@ -76,13 +76,9 @@ const selectors: Readonly<Record<Name, string>> = {
 const boxOf = (person: Person, name: Name | "landing"): Promise<Box> =>
   person.look(
     (root, selector) => {
-      const {
-        x = 0,
-        y = 0,
-        width = 0,
-        height = 0,
-      } = root.querySelector(selector)?.getBoundingClientRect() ?? {};
-      return { x, y, width, height };
+      const box = root.querySelector(selector)?.getBoundingClientRect() ?? new DOMRect();
+      const [x, y] = [Math.round(box.x), Math.round(box.y)];
+      return { x, y, width: Math.round(box.width), height: Math.round(box.height) };
     },
     name === "landing" ? ".docking-signs[data-on] .landing:not([hidden])" : selectors[name],
   );
@@ -253,6 +249,11 @@ suite("windows of their own", { concurrency: 4 }, () => {
     await person.press("Detach Conversation");
     const outside = ["Collapse Comments"];
     assert.deepEqual(await valueAtLast(arrows, outside), outside);
+    const isEdgeSeen = (): Promise<boolean> =>
+      person.look((root) =>
+        [...root.querySelectorAll(".pane-edge")].some((edge) => edge.checkVisibility()),
+      );
+    assert.equal(await isEdgeSeen(), false, "one part alone in the panel has no edge to pull");
     await person.click(".files-window [aria-label='In the panel']");
     await person.click(".editor [aria-label='In the panel']");
     assert.deepEqual(await valueAtLast(arrows, inPanel), inPanel);

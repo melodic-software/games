@@ -686,7 +686,8 @@
   display: none;
 }
 @media (forced-colors: active) {
-  .number {
+  .number,
+  .opens-file {
     border: 1px solid CanvasText;
   }
   .handle::before {

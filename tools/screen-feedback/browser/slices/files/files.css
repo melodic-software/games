@@ -11,18 +11,19 @@
   overflow: auto;
 }
 .file {
+  --key: 24px;
+  --from-frame: 5px;
   width: calc(6 * var(--u));
   position: relative;
   font-size: var(--small);
 }
 .file > .opens-file:not(:has(canvas)) {
-  grid-template-rows: minmax(0, 1fr) auto 1.5em;
+  grid-template-rows: minmax(0, 1fr) auto var(--key);
 }
 .file > :is(.number, .quiet) {
-  --from-frame: 7px;
   position: absolute;
-  min-width: 24px;
-  min-height: 24px;
+  min-width: var(--key);
+  min-height: var(--key);
   padding: 0;
 }
 .file > .number {
@@ -35,4 +36,9 @@
   justify-content: center;
   background: var(--paint);
   box-shadow: var(--edge-line);
+}
+@media (forced-colors: active) {
+  .file > .quiet {
+    border: 1px solid CanvasText;
+  }
 }

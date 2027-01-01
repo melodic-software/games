@@ -78,7 +78,7 @@ export function ownWindow({
     const panelAt = home.at();
     const { offsetWidth, offsetHeight } = home.node;
     if (panelAt === "bottom") {
-      return { bottom: offsetHeight };
+      return offsetHeight > innerHeight / 2 ? {} : { bottom: offsetHeight };
     }
     const edge = edgeOf(panelAt);
     if (edge === undefined || (isCorner(panelAt) && edge === edgeOf(at))) {
@@ -90,7 +90,7 @@ export function ownWindow({
 
   function seat(isInside: boolean): void {
     const parent = isInside ? pane.node : root;
-    pane.node.hidden = !isInside;
+    pane.setHidden(!isInside);
     if (node.isConnected && node.parentNode !== parent) {
       const focused = root.activeElement;
       parent.append(node);
@@ -131,6 +131,7 @@ export function ownWindow({
       (isInPanel() ? pane.node : root).append(node);
       root.append(dock.signs);
       panelSize.observe(home.node);
+      panelSize.observe(dock.signs);
     },
     show({ settings }: View): void {
       dock.show(settings.windows[name]);
