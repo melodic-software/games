@@ -182,10 +182,8 @@ test("a click into a frame leaves the tool", inBrowser, async () => {
     );
     return all.join(" || ");
   };
-  const afterClick = await where();
   await page.keyboard.type("Mine");
   if ((await note.inputValue()) !== "Mine") {
-    process.stderr.write(`SEEN after the click ${afterClick}\n`);
     process.stderr.write(`SEEN after the keys ${await where()}\n`);
     await page.waitForTimeout(500);
     process.stderr.write(`SEEN later ${await note.inputValue()} ${await where()}\n`);

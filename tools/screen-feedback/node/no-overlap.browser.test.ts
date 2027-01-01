@@ -118,6 +118,18 @@ const inBrowser = {
   timeout: 90_000,
 };
 
+async function tellFolding(person: Person): Promise<void> {
+  const trace = await person.look((root) => Reflect.get(root, "trace") as string[]);
+  const places = trace.flatMap((one, at) =>
+    one.includes("folded") && !trace[at - 1]?.includes("click") ? [at] : [],
+  );
+  const around = places
+    .slice(0, 2)
+    .map((at) => trace.slice(Math.max(0, at - 6), at + 4).join(" | "));
+  process.stderr.write(`SEEN folds without a press: ${places.length}\n`);
+  process.stderr.write(`SEEN around: ${around.join(" ... ")}\n`);
+}
+
 async function assertNothingOverlaps(looks: readonly Look[]): Promise<void> {
   await using cleanUp = new AsyncDisposableStack();
   const { open, ask, kill } = await openWholeLoop(cleanUp);
@@ -161,6 +173,7 @@ async function assertNothingOverlaps(looks: readonly Look[]): Promise<void> {
     disconnected: [
       "Disconnected",
       async () => {
+        await tellFolding(person);
         await kill();
         await minutesPass(page, 2);
       },

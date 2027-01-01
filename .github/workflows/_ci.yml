@@ -56,40 +56,35 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: webkit-1
+          - name: webkit-goto-1
             folder: tools/screen-feedback
-            file: node/dev-server.browser.test.ts
-            pattern: "in webkit"
-            copies: 4
-          - name: webkit-2
-            folder: tools/screen-feedback
-            file: node/dev-server.browser.test.ts
-            pattern: "in webkit"
-            copies: 3
-          - name: frame-whole
-            folder: tools/screen-feedback
-            file: node/writing.browser.test.ts
+            file: node/webkit-goto.browser.test.ts
             pattern: "."
-            copies: 5
-          - name: frame-crowd
+            copies: 4
+          - name: webkit-goto-2
+            folder: tools/screen-feedback
+            file: node/webkit-goto.browser.test.ts
+            pattern: "."
+            copies: 6
+          - name: frame-1
             folder: tools/screen-feedback
             file: node/writing.browser.test.ts
             pattern: "a click into a frame leaves the tool"
-            copies: 16
+            copies: 6
+          - name: frame-2
+            folder: tools/screen-feedback
+            file: node/writing.browser.test.ts
+            pattern: "a click into a frame leaves the tool"
+            copies: 12
           - name: overlap-1
             folder: tools/screen-feedback
             file: node/no-overlap.browser.test.ts
             pattern: "no text of the tool lies on another control"
-            copies: 8
+            copies: 12
           - name: overlap-2
             folder: tools/screen-feedback
             file: node/no-overlap.browser.test.ts
             pattern: "no text of the tool lies on another control"
-            copies: 5
-          - name: callouts-whole
-            folder: tools/screen-feedback
-            file: node/callouts.browser.test.ts
-            pattern: "."
             copies: 4
     steps:
       - name: Check out repository
@@ -113,5 +108,5 @@ jobs:
           PATTERN: ${{ matrix.pattern }}
           COPIES: ${{ matrix.copies }}
         run: |
-          cat /proc/sys/kernel/core_pattern; ulimit -c
+          case "$FILE" in *goto*) export DEBUG=pw:protocol ;; esac
           bash tools/screen-feedback/node/repeat-test.sh "$FOLDER" "$FILE" "$PATTERN" "$COPIES" 480
