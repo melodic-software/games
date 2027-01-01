@@ -2,7 +2,7 @@ import { newIdAlsoOnPlainHttp } from "../core/annotation.ts";
 import { passes } from "../core/comment-list.ts";
 import { originOf } from "../core/compose.ts";
 import type { FramesAround } from "../core/frames.ts";
-import type { Callout, Comment, Target } from "../core/generated/feedback-log.ts";
+import type { Comment, Target } from "../core/generated/feedback-log.ts";
 import { threadIdOf } from "../core/log.ts";
 import { hasNewReply } from "../core/new-reply.ts";
 import { ownKindOf } from "../core/own-targets.ts";
@@ -10,7 +10,7 @@ import { readSelectors, selectorsIn } from "../core/selectors.ts";
 import { pageAt } from "../core/url.ts";
 import type { Pointed, View } from "./slice.ts";
 import { isHere, urlHere } from "./surface/describe.ts";
-import { askedMark, calloutMark, type Mark } from "./surface/draw-marks.ts";
+import { askedMark, type Mark } from "./surface/draw-marks.ts";
 
 const framesOf = ({ scope }: Target): FramesAround | readonly [] =>
   typeof scope === "object" ? scope : [];
@@ -28,24 +28,8 @@ const marksOf = (
     ...about,
   }));
 
-export const calloutsOf = (
-  { state }: Pick<View, "state">,
-  frames: FramesAround | undefined,
-): readonly Callout[] =>
-  state.calloutsByPage.get(pageAt(frames?.at(-1)?.source ?? urlHere()))?.callouts ?? [];
-
-export const placesOfCallouts = (view: View, frames: FramesAround | undefined): Mark[] =>
-  calloutsOf(view, frames)
-    .map(({ target: [target] }) => target)
-    .filter((target) => nameOf(framesOf(target)) === nameOf(frames ?? []))
-    .map((target) => ({
-      target: { ...target, source: urlHere() },
-      status: calloutMark,
-      isFollowed: true,
-      hasNews: false,
-      isBeingWritten: false,
-      isHidden: false,
-    }));
+export const isIn = (target: Target, frames: FramesAround | undefined): boolean =>
+  nameOf(framesOf(target)) === nameOf(frames ?? []);
 
 export function markAsked(
   { label, frame, ...place }: Pointed,
@@ -107,9 +91,7 @@ export function marksIn(
     ...(number && { number }),
   };
   const all = written ? [...known, ...marksOf(written, own)] : known;
-  const here = nameOf(frames ?? []);
-  const isInDocument = (target: Target): boolean =>
-    isHere(target.source) && nameOf(framesOf(target)) === here;
+  const isInDocument = (target: Target): boolean => isHere(target.source) && isIn(target, frames);
   const isOnToolHere = ({ scope }: Target): boolean =>
     frames === undefined && typeof scope === "string" && isHere(scope);
   return all.filter(

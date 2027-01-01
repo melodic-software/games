@@ -318,11 +318,8 @@ export async function openSession(
         tellSeen: (comment, time) => inOrder(() => noteSeen(comment, time)),
         passMark: tab.passMark,
         passMoved: tab.passMoved,
-        passFrameMoved: tab.passFrameMoved,
-        passStyle: tab.passStyle,
         passPlaces: tab.passPlaces,
-        goTo: tab.goTo,
-        openComment: tab.openComment,
+        pass: tab.pass,
         set: async (name, value) => settings.set("user", name, value),
         open: (hear, signal) =>
           tab.open(hear, signal, {

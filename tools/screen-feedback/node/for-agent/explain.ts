@@ -2,7 +2,8 @@ import { stripVTControlCharacters } from "node:util";
 
 import type { Refused } from "../../core/refused.ts";
 import { withoutSecretsIn } from "../../core/url.ts";
-import { exitCodes, type Request, type Response, refusal } from "../requests.ts";
+import type { Request } from "../requests.ts";
+import { exitCodes, type Response, refusal } from "../responses.ts";
 import { hints } from "./hints.ts";
 
 export type Failed = Error & { readonly exitCode?: number };

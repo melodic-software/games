@@ -2,9 +2,9 @@ import { icon, make } from "@melodic-software/design-system";
 
 import { boxAround, type Drawing, distance, type Point } from "../../core/shapes.ts";
 import { changedBox, type Grip, grips } from "../../core/sides.ts";
+import { arrows } from "../keys.ts";
 import { word } from "../strings.ts";
 import { type Line, line } from "./line.ts";
-import { arrows } from "./pointer.ts";
 
 const [nudge, farNudge] = [1, 10];
 const least = 4;

@@ -1,0 +1,12 @@
+.desk > footer > .send {
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+.open-not-sent {
+  justify-content: center;
+  min-width: max(24px, 1.5 * var(--u));
+  padding: 0;
+}
+.open-not-sent[disabled] {
+  visibility: hidden;
+}

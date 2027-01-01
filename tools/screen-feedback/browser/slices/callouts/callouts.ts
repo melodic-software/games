@@ -4,24 +4,25 @@ import { claimOf, letterOf, readCallout, sourcesIn } from "#core/callout.ts";
 import type { MovedMark, PlaceState, Places } from "#core/contracts.ts";
 import type { Callout } from "#core/generated/feedback-log.ts";
 import { answerTo as answerOf } from "#core/own-targets.ts";
+import { type Box, isTouching, pathOf, sidesOf } from "#core/shapes.ts";
+
+import { calloutsHere } from "../../callouts-here.ts";
+import { quietKey } from "../../keys.ts";
+import type { Answering, AroundCallouts, CalloutSlice, CalloutsOnPage, View } from "../../slice.ts";
+import { word } from "../../strings.ts";
+import { boxOf } from "../../surface/box-of.ts";
+import { urlHere } from "../../surface/describe.ts";
+import { type Line, line } from "../../surface/line.ts";
+import { contentInWindow } from "./content-in-window.ts";
 import {
   badgeSize,
   type CalloutPlace,
   type Content,
   isAround,
   isClearlyOver,
-  isTouching,
   moveCallouts,
   placeCallouts,
-} from "#core/place-callouts.ts";
-import { type Box, pathOf } from "#core/shapes.ts";
-
-import { quietKey } from "../../keys.ts";
-import type { Answering, AroundCallouts, CalloutSlice, CalloutsOnPage } from "../../slice.ts";
-import { word } from "../../strings.ts";
-import { urlHere } from "../../surface/describe.ts";
-import { type Line, line } from "../../surface/line.ts";
-import { contentInWindow } from "../../surface/things.ts";
+} from "./place-callouts.ts";
 
 interface Shown {
   readonly callout: Callout;
@@ -44,6 +45,7 @@ interface Opened {
   readonly search?: "going" | "failed";
 }
 
+const styles = new URL("./callouts.css", import.meta.url).href;
 const gap = 8;
 const fromEdge = 12;
 const restMilliseconds = 100;
@@ -56,16 +58,6 @@ const troubles: Readonly<Record<Exclude<PlaceState, "shown">, () => string>> = {
   hidden: () => word("place.hidden"),
 };
 
-const boxOf = (element: Element): Box => {
-  const { x, y, width, height } = element.getBoundingClientRect();
-  return { x, y, width, height };
-};
-const sidesOf = ({ x, y, width, height }: Box) => ({
-  left: x,
-  top: y,
-  right: x + width,
-  bottom: y + height,
-});
 const isSeen = (element: Element): boolean => element.checkVisibility({ visibilityProperty: true });
 const sizeNow = () => ({ width: innerWidth, height: innerHeight });
 const boxesOf = (at: CalloutPlace): Box[] => {
@@ -106,7 +98,9 @@ function drawEvidence({ evidence }: ReturnType<typeof readCallout>): HTMLDetails
 const nodeOf = ({ badge, card }: Shown): HTMLElement =>
   badge.hidden || card.hasAttribute("data-shown") ? card : badge;
 
-function openCallouts({ host, panel, editor, comment, goTo, moved }: AroundCallouts) {
+function openCallouts(around: AroundCallouts) {
+  const { screen, host, panel, editor, comment, goTo, moved } = around;
+  screen.wear(styles);
   const more = quietKey(
     {
       words: "",
@@ -590,7 +584,9 @@ function openCallouts({ host, panel, editor, comment, goTo, moved }: AroundCallo
   return {
     ...onPage,
     node,
-    show(all: readonly Callout[], isNews: boolean): void {
+    show(view: View, isNews: boolean): void {
+      node.toggleAttribute("data-not-shown", !view.settings.now.marks);
+      const all = calloutsHere(view);
       const next = JSON.stringify(all.map(({ id }) => id));
       if (next === given) {
         return;
@@ -658,4 +654,16 @@ function openCallouts({ host, panel, editor, comment, goTo, moved }: AroundCallo
   };
 }
 
-export const callouts: CalloutSlice = { openCallouts };
+export const callouts: CalloutSlice = {
+  openCallouts,
+  marksOf: (view, frames) =>
+    calloutsHere(view, frames).map(({ target: [target] }) => ({
+      target: { ...target, source: urlHere() },
+      status: "followed",
+      isFollowed: true,
+      isOnlyFollowed: true,
+      hasNews: false,
+      isBeingWritten: false,
+      isHidden: false,
+    })),
+};

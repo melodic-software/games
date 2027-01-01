@@ -555,7 +555,7 @@ test("with the keyboard alone, the focus never leaves the tool", inBrowser, asyn
   await page.keyboard.press("Escape");
   assert.equal(await person.focused(), "Clear history");
   await enter("Clear history", "Keep");
-  await enter("Delete", "Show marks");
+  await enter("Delete", "Point");
   await person.seesNoLonger("Withdrawn");
 });
 

@@ -65,7 +65,7 @@ export const withTuned = (
   [from, to]: readonly [Setting, Setting],
 ): AnswerToRequest[] => newestAnswers([...answers, { tuned: [{ value, from, to }] }]);
 
-export function givenTo(answers: Answers, { id }: Question, textIn: TextIn): Given {
+function givenTo(answers: Answers, { id }: Question, textIn: TextIn): Given {
   const { comments, ...said } = saidTo(answers, id);
   return {
     question: id,

@@ -5,8 +5,16 @@ import { timeOfLastReply } from "../../core/new-reply.ts";
 import { quietKey } from "../keys.ts";
 import type { CalloutsOnPage, CommentKinds, Desk, View } from "../slice.ts";
 import { word } from "../strings.ts";
+import type { ZoneOffer } from "../zones/zones.ts";
 import { openEditor } from "./editor.ts";
 import { type Home, type KeepPlacement, ownWindow } from "./own-window.ts";
+
+export const conversation: ZoneOffer = {
+  name: "conversation",
+  title: word("zones.conversation"),
+  share: 52,
+  unfoldsWithContent: true,
+};
 
 interface Around {
   readonly home: Home;
@@ -18,7 +26,7 @@ interface Around {
 }
 
 function keysBetween(
-  { drafts, openThread, session }: Desk<"goTo">,
+  { drafts, openThread, session }: Desk<"pass">,
   neighborsOf: Around["neighborsOf"],
 ) {
   let around: Neighbors = { next: undefined, previous: undefined };
@@ -33,7 +41,7 @@ function keysBetween(
   const [previous, next] = [keyTo("previous"), keyTo("next")];
   const place = quietKey({ words: "", icon: "spot", name: word("thread.showPlace") }, () => {
     if (target !== undefined) {
-      session.goTo(target);
+      session.pass({ type: "go-to", target });
     }
   });
   return {
@@ -64,16 +72,16 @@ function tellSeen({ drafts, session }: Desk<"tellSeen">, { comments, seen }: Vie
 }
 
 export function openConversation(
-  desk: Desk<"useTool" | "withdraw" | "goTo" | "hide" | "tellSeen">,
+  desk: Desk<"useTool" | "withdraw" | "pass" | "hide" | "tellSeen">,
   { home, panel, nodeOfCallout, keepPlacement, neighborsOf, kindsNow }: Around,
 ) {
   const between = keysBetween(desk, neighborsOf);
   const editor = openEditor(desk, { panel, nodeOfCallout, kindsNow });
   const { node, handle, place: standAtMark } = editor;
-  const zone = home.zoneOf("conversation");
+  const zone = home.zoneOf(conversation.name);
   zone.node.append(zone.heading);
   const own = ownWindow({
-    name: "conversation",
+    name: conversation.name,
     node,
     handle,
     home,

@@ -21,7 +21,7 @@ openFeedback({
   slices: slicesWithAgent,
   hasReplies: true,
   marksFrames: true,
-  settingsOfNoUse: ["pageErrors", "failedRequests"],
+  details: ["actions", "browser"],
   files: { most: limits.files, mostBytes: limits.fileBytes },
   pictureGaps: word("picture.gaps"),
 });

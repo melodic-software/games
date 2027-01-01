@@ -6,7 +6,7 @@ import {
   type examples,
 } from "../../core/fixtures/changed-request.ts";
 import type { FeedbackRequest } from "../../core/generated/feedback-request.ts";
-import { readRequest } from "../read-request.ts";
+import { readRequest } from "../slices/request/read-request.ts";
 import { type Stage, stageAt } from "./callouts.ts";
 
 export type Name = keyof typeof examples;

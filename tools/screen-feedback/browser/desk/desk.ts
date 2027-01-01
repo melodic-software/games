@@ -5,10 +5,9 @@ import type { FrameMark, MovedMark, WriteCalls } from "../../core/contracts.ts";
 import { contentOf } from "../../core/edit.ts";
 import type { Comment } from "../../core/generated/feedback-log.ts";
 import { isAboutRequest, newestSent, threadIdOf } from "../../core/log.ts";
-import { isTouching } from "../../core/place-callouts.ts";
 import { Refused } from "../../core/refused.ts";
 import { type Values, valuesAtStart } from "../../core/settings.ts";
-import type { Box } from "../../core/shapes.ts";
+import { type Box, isTouching } from "../../core/shapes.ts";
 import { textOf } from "../../core/text.ts";
 import { scrollThatUncovers } from "../../core/uncover.ts";
 import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
@@ -27,7 +26,7 @@ import { commentOnPage } from "../surface/describe.ts";
 import { lookAt, whereIs } from "../surface/look-at.ts";
 import type { Finder } from "../surface/resolve.ts";
 import { warnOfLoss } from "../warn-of-loss.ts";
-import { openConversation } from "./conversation.ts";
+import { conversation, openConversation } from "./conversation.ts";
 import { openDrafts } from "./drafts.ts";
 import { openFiles, takeFilesOn } from "./files.ts";
 import type { KeptFocus } from "./keep-focus.ts";
@@ -44,7 +43,7 @@ const besideMark = 24;
 interface Given
   extends Pick<
     Desk,
-    "screen" | "toolsToMarkWith" | "hasReplies" | "settingsOfNoUse" | "pictureGaps" | "pointAt"
+    "screen" | "toolsToMarkWith" | "hasReplies" | "settingsInUse" | "pictureGaps" | "pointAt"
   > {
   readonly files: Desk["fileLimits"];
   readonly root: ShadowRoot;
@@ -68,7 +67,7 @@ export function openDesk({
   pointAt,
   toolsToMarkWith,
   hasReplies: isAnswered,
-  settingsOfNoUse,
+  settingsInUse,
   files: fileLimits,
   pictureGaps,
   left: leftBefore,
@@ -132,7 +131,7 @@ export function openDesk({
     openThread,
     listed(comments): void {
       listed = comments;
-      panel.countComments(comments.length);
+      panel.count();
     },
     focusPanel: () => panel.focusTools(),
     letFocusGo: () => keptFocus().letGo(),
@@ -149,7 +148,7 @@ export function openDesk({
     explain,
     toolsToMarkWith,
     hasReplies: isAnswered,
-    settingsOfNoUse,
+    settingsInUse,
     fileLimits,
     ...(pictureGaps !== undefined && { pictureGaps }),
   };
@@ -157,7 +156,7 @@ export function openDesk({
     void session.set(`windows.${window}`, change).catch(() => undefined);
   const panel = openPanel(
     slices.flatMap((slice) => slice(desk)),
-    { root, keepPlacement, closeConversation: () => drafts.dismiss() },
+    { root, keepPlacement, conversation, closeConversation: () => drafts.dismiss() },
   );
   const editor = openConversation(desk, {
     home: panel.home,
@@ -242,7 +241,7 @@ export function openDesk({
   function openThread(id: string): void {
     const known = view?.comments.get(id);
     if (known?.status === "withdrawn") {
-      void session.goTo(known.comment.target[0].id);
+      session.pass({ type: "go-to", target: known.comment.target[0].id });
     } else if (known) {
       drafts.begin({ item: known.unsent.at(-1) ?? newReply(id), ...placeOf(known.comment) });
     }

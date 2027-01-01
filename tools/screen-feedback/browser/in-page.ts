@@ -6,7 +6,7 @@ export { picturesOf } from "../core/files.ts";
 export type { Comment, Reply } from "../core/generated/feedback-log.ts";
 export type { WaitingBatch } from "../core/query.ts";
 export { textOf } from "../core/text.ts";
-export type { Adapter, DrawnObjects, ObjectOnCanvas } from "./adapter.ts";
+export type { Adapter, DrawnObjects } from "./adapter.ts";
 export type { Destination, ReadFile } from "./with-delivery.ts";
 
 /**

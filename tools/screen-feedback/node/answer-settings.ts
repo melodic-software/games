@@ -1,14 +1,20 @@
 import { NotSet, type OpenSettings } from "../core/open-settings.ts";
-import { allowedBy, allRules } from "../core/settings.ts";
-import { exitCodes, type Request, type Response, refusal } from "./requests.ts";
+import { allowedBy, allRules, type SettingName } from "../core/settings.ts";
+import type { Request } from "./requests.ts";
+import { exitCodes, type Response, refusal } from "./responses.ts";
 
-type AboutSettings = Extract<Request, { word: "settings" | "set" }>;
+type AboutSettings = Extract<Request, { readonly word: "settings" | "set" }>;
 
-export function answerSettings(settings: OpenSettings, request: AboutSettings): Response {
-  const wanted = allRules.filter(([name]) => (request.name ?? name) === name);
+export function answerSettings(
+  settings: OpenSettings,
+  request: AboutSettings,
+  inUse: readonly SettingName[],
+): Response {
+  const offered = allRules.filter(([name]) => inUse.includes(name));
+  const wanted = offered.filter(([name]) => (request.name ?? name) === name);
   const isAboutWindows = request.name?.split(".")[0] === "windows";
   if (request.name !== undefined && wanted.length === 0 && !isAboutWindows) {
-    const names = [...allRules.map(([name]) => name), "windows"].join(", ");
+    const names = [...offered.map(([name]) => name), "windows"].join(", ");
     return refusal(`There is no setting "${request.name}". There are: ${names}.`, ["settings"]);
   }
   if (request.word === "set") {

@@ -15,6 +15,7 @@ import type { PanelSlice, PanelWindow } from "../../slice.ts";
 import { word } from "../../strings.ts";
 
 const subject = "settings";
+const styles = new URL("./settings.css", import.meta.url).href;
 
 const asOption = (value: Settings["now"][SettingName]): string | number =>
   typeof value === "boolean" ? String(value) : value;
@@ -39,12 +40,13 @@ function valuesOf({ now, without }: Settings, rules: typeof allRules): Values {
   return { format: "values", version: 1, subject, values: Object.fromEntries(values) };
 }
 
-export const settings =
+const settingsWith =
   (slices: readonly PanelSlice[]): PanelSlice =>
   (desk) => {
-    const { screen, session, settingsOfNoUse, openWindow } = desk;
+    const { screen, session, settingsInUse, openWindow } = desk;
+    screen.wear(styles);
     const inside = partsInside(slices, desk);
-    const rules = allRules.filter(([name]) => !settingsOfNoUse.includes(name));
+    const rules = allRules.filter(([name]) => settingsInUse.includes(name));
     const list = make("div", { class: "settings-list" });
     const help = make("p", { class: "settings-help", role: "status" });
     const back = quietKey(
@@ -165,3 +167,6 @@ export const settings =
     };
     return [window, ...inside.others];
   };
+
+export const settings = (slices: readonly PanelSlice[]): PanelSlice =>
+  Object.assign(settingsWith(slices), { inside: slices });

@@ -5,7 +5,7 @@ import { number } from "./request-kinds/number.ts";
 import { singleSelect } from "./request-kinds/single-select.ts";
 import { text } from "./request-kinds/text.ts";
 
-export const requestKinds: { readonly [Name in KindName]: RequestKind<Name> } = {
+const requestKinds: { readonly [Name in KindName]: RequestKind<Name> } = {
   "single-select": singleSelect,
   "multi-select": multiSelect,
   number,

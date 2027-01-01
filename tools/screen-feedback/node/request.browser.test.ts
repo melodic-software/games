@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { type Changes, changedRequest, type examples } from "../core/fixtures/changed-request.ts";
 import { stageAt } from "./fixtures/callouts.ts";
 import { inBrowser } from "./fixtures/stage.ts";
-import { readRequest } from "./read-request.ts";
+import { readRequest } from "./slices/request/read-request.ts";
 
 const requestWith = (name: keyof typeof examples, changes: Changes) =>
   readRequest(JSON.stringify(changedRequest(name, changes)));

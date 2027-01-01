@@ -45,7 +45,11 @@ export function toolRow(nodes: readonly HTMLElement[]) {
     },
     show(): void {
       if (!stop || !usable().includes(stop)) {
+        const hadFocus = stop?.matches(":focus");
         stopAt(usable()[0]);
+        if (hadFocus) {
+          stop?.focus();
+        }
       }
     },
   };

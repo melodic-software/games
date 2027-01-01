@@ -16,6 +16,12 @@ function explained(key: HTMLButtonElement, face: Explained): HTMLButtonElement {
   }
   return key;
 }
+export const arrows: Partial<Readonly<Record<string, readonly [number, number]>>> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
 export const quietKey = (face: Explained, press: () => void): HTMLButtonElement =>
   explained(plain.quietKey(face, press), face);
 export const cap = (face: Explained, press: () => void, ...looks: Looks): HTMLButtonElement =>
