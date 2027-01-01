@@ -166,6 +166,7 @@ describe("open pull requests that change what the task names", () => {
               sharedPaths: ["docs/README.md", "src/a.ts"],
             },
           ],
+          comparedPaths: ["src/a.ts", "README.md"],
           comparedPullRequests: 3,
           limitsReached: [],
           graphqlPoints: 1,
@@ -187,6 +188,7 @@ describe("open pull requests that change what the task names", () => {
       {
         lookup: "done",
         pullRequests: [],
+        comparedPaths: ["src/a.ts"],
         comparedPullRequests: 1,
         limitsReached: [],
         graphqlPoints: 1,

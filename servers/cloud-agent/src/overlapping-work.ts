@@ -26,6 +26,7 @@ export type OverlappingWork =
   | {
       readonly lookup: "done";
       readonly pullRequests: readonly OverlappingPullRequest[];
+      readonly comparedPaths: readonly string[];
       readonly comparedPullRequests: number;
       readonly limitsReached: readonly string[];
       readonly graphqlPoints?: number | undefined;
@@ -110,6 +111,7 @@ function comparePullRequests(
       ...match,
       sharedPaths: match.sharedPaths.slice(0, MAX_LISTED_SHARED_PATHS),
     })),
+    comparedPaths: possiblePaths,
     comparedPullRequests: pullRequests.length,
     limitsReached: [
       ...(total > pullRequests.length

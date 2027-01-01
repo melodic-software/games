@@ -70,6 +70,7 @@ Two agents that change the same files at the same time often cost one of them it
     "pullRequests": [
       { "number": 12, "title": "Rework a", "isDraft": true, "sharedPaths": ["src/a.ts"] }
     ],
+    "comparedPaths": ["src/a.ts"],
     "comparedPullRequests": 37,
     "limitsReached": [],
     "graphqlPoints": 1
@@ -77,7 +78,7 @@ Two agents that change the same files at the same time often cost one of them it
 }
 ```
 
-- This is a hint, not a limit. The run starts in any case, at the same time as the lookup. To stop it after a match, cancel it. `lookup` is `failed` with a `reason` when the lookup failed, and `skipped` when the task names no path.
+- This is a hint, not a limit. The run starts in any case, at the same time as the lookup. To stop it after a match, cancel it. `lookup` is `failed` with a `reason` when the lookup failed, and `skipped` when the task names no path. `comparedPaths` lists what the lookup took for a path. Text such as `e.g.` or `and/or` can be among them, so an empty `pullRequests` means something only when your files are there.
 - `otherActiveDraftPrRuns` is the count that the check of `maxActivePerRepository` used, without the run just started. What those runs will change is not known.
 - **Paths:** write them from the root of the repository.
   - `src/a.ts` matches that file, and `docs/` every file in that folder.
