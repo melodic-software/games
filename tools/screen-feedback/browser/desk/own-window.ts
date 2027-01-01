@@ -30,9 +30,18 @@ interface Given {
   readonly home: Home;
   readonly keepPlacement: KeepPlacement;
   readonly standAtMark?: () => void;
+  readonly focus?: (opposite: HTMLElement) => void;
 }
 
-export function ownWindow({ name, node, handle, home, keepPlacement, standAtMark }: Given) {
+export function ownWindow({
+  name,
+  node,
+  handle,
+  home,
+  keepPlacement,
+  standAtMark,
+  focus = (opposite) => opposite.focus(),
+}: Given) {
   const { root } = home;
   const zone = home.zoneOf(name);
   handle.before(zone.fold);
@@ -43,12 +52,14 @@ export function ownWindow({ name, node, handle, home, keepPlacement, standAtMark
     "loose",
   ];
   const place = placeKey({ at: () => dock.at(), goTo: (next) => dock.goTo(next), offers });
-  const pullOut = quietKey({ words: "", icon: out, name: word("dock.own"), class: "out" }, () =>
-    dock.goTo(offers()[1] ?? "loose"),
-  );
-  const putBack = quietKey({ words: "", icon: back, name: word("dock.panel") }, () =>
-    dock.goTo("panel"),
-  );
+  const pullOut = quietKey({ words: "", icon: out, name: word("dock.own"), class: "out" }, () => {
+    dock.goTo(offers()[1] ?? "loose");
+    focus(putBack);
+  });
+  const putBack = quietKey({ words: "", icon: back, name: word("dock.panel") }, () => {
+    dock.goTo("panel");
+    focus(pullOut);
+  });
   let homeWasAt = home.at();
 
   function seat(isInside: boolean): void {

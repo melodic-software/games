@@ -46,6 +46,8 @@ test("all files stand beside the comments, and can leave the panel", inBrowser, 
   await person.sees("measures.csv");
 
   await person.press("In a window of its own");
+  await person.seesKey("In the panel");
+  assert.equal(await person.focused(), "In the panel", "the same key takes it back");
   const both = { isShown: true, isInside: false, seesList: true };
   assert.deepEqual(await valueAtLast(() => seen(person), both), both);
   await page.reload();
