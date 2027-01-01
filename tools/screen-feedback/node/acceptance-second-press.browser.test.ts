@@ -56,6 +56,20 @@ async function doubleOn(run: Run, what: string, place: Place): Promise<void> {
   );
 }
 
+const draftRowsIn = (root: ShadowRoot): string =>
+  [...root.querySelectorAll<HTMLElement>(".said li")]
+    .filter((one) => one.checkVisibility())
+    .map((one) => {
+      const bold = one.querySelector("b");
+      const after = bold?.nextSibling;
+      const range = document.createRange();
+      if (after) {
+        range.selectNode(after);
+      }
+      const gap = range.getBoundingClientRect().left - (bold?.getBoundingClientRect().right ?? 0);
+      return `${JSON.stringify(one.textContent)} gap ${Math.round(gap)} px`;
+    })
+    .join(" ; ");
 const examples = join(import.meta.dirname, "..", "schemas", "examples");
 const namesIn = (root: ShadowRoot): readonly string[] =>
   [...root.querySelectorAll("button")]
@@ -124,6 +138,39 @@ for (const kind of kinds) {
     assert.deepEqual(run.failed(), []);
   });
 
+  test(`${kind}: double clicks on suggested edits`, { timeout: 300_000 }, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { run, page } = await openAt(cleanUp, kind, "acceptance/plants", "edits");
+    const { person, step, press, write } = run;
+    for (const at of [0, 1, -1]) {
+      await step(`suggested edits, key ${at}`, async () => {
+        await page.evaluate(() => {
+          document.body.innerHTML = ["Same", "Same", "Same", "Same"]
+            .map((words) => `<button style="display:block;margin:20px">${words}</button>`)
+            .join("");
+        });
+        await press("Point");
+        for (const index of [0, 1, 2, 3]) {
+          if (index > 0) {
+            await press("Mark");
+          }
+          const box = await page.getByRole("button", { name: "Same", exact: true }).nth(index);
+          const seen = (await box.boundingBox()) ?? assert.fail("The page has no such key.");
+          await person.mark(seen.x + 5, seen.y + 5);
+          await press("Suggest edit");
+          await page.waitForTimeout(500);
+          await write("Other");
+        }
+        await doubleOn(run, `suggested edit ${at}`, { selector: ".suggested-edit button", at });
+      });
+      await step(`suggested edits, key ${at}, deleted`, async () => {
+        await press("Delete");
+        await page.waitForTimeout(700);
+      });
+    }
+    assert.deepEqual(run.failed(), []);
+  });
+
   test(`${kind}: double clicks in a request`, { timeout: 500_000 }, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { site, run, page } = await openAt(cleanUp, kind, "acceptance/plants", "request");
@@ -176,6 +223,7 @@ for (const kind of kinds) {
         await press("Add");
         await page.waitForTimeout(700);
       }
+      note(`DRAFT ROWS ${await person.look(draftRowsIn)}`);
     });
     await step("change twice in the conversation", () => twice("Change in it", "Change"));
     assert.deepEqual(run.failed(), []);

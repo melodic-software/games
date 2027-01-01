@@ -60,7 +60,8 @@ const focusIn = ({ activeElement: one }: ShadowRoot): string => {
   }
   const { outline, outlineOffset } = getComputedStyle(one);
   const { top, bottom } = one.getBoundingClientRect();
-  return `${one.localName} "${one.ariaLabel ?? one.textContent?.slice(0, 50)}", outline ${outline}, offset ${outlineOffset}, from ${Math.round(top)} to ${Math.round(bottom)}, ring ${one.matches(":focus-visible")}`;
+  const heading = one.closest("section")?.querySelector("h3")?.getBoundingClientRect().bottom;
+  return `${one.localName} "${one.ariaLabel ?? one.textContent?.slice(0, 50)}", outline ${outline}, offset ${outlineOffset}, from ${Math.round(top)} to ${Math.round(bottom)}, ring ${one.matches(":focus-visible")}, heading ends at ${Math.round(heading ?? 0)}`;
 };
 
 interface Told {

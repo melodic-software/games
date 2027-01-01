@@ -19,6 +19,49 @@ const windowsIn = (root: ShadowRoot): string =>
       return `${one.className.split(" ")[0]} ${Math.round(left)},${Math.round(top)}-${Math.round(right)},${Math.round(bottom)}${isOut ? " OFF SCREEN" : ""}`;
     })
     .join(" ; ");
+const headIn = (root: ShadowRoot): string => {
+  const head = root.querySelector(".editor.own-window");
+  const keys = [...(head?.querySelectorAll("button") ?? [])].filter((one) => one.checkVisibility());
+  const boxOf = (one: Element): DOMRect => one.getBoundingClientRect();
+  const words = [...(head?.querySelectorAll(".name > div > *") ?? [])].filter(
+    (one) => one.checkVisibility() && one.textContent !== "",
+  );
+  return words
+    .map((one) => {
+      const box = boxOf(one);
+      const isCut = one.scrollWidth > one.clientWidth + 1;
+      const under = keys.filter((key) => {
+        const other = boxOf(key);
+        return (
+          !key.contains(one) &&
+          other.left < box.right - 1 &&
+          other.right > box.left + 1 &&
+          other.top < box.bottom - 1 &&
+          other.bottom > box.top + 1
+        );
+      });
+      return `"${one.textContent}" ${Math.round(box.width)} px${isCut ? " CUT" : ""}${under.length > 0 ? " BESIDE A KEY IN ITS BOX" : ""}`;
+    })
+    .join(" ; ");
+};
+const reachableIn = (root: ShadowRoot): { x: number; y: number } | undefined =>
+  [...root.querySelectorAll('button[aria-label="In the panel"]')]
+    .filter((one) => one.checkVisibility())
+    .map((one) => ({ one, box: one.getBoundingClientRect() }))
+    .map(({ one, box }) => ({ one, x: box.x + box.width / 2, y: box.y + box.height / 2 }))
+    .filter(({ one, x, y }) => one.contains(root.elementFromPoint(x, y)))
+    .map(({ x, y }) => ({ x, y }))[0];
+const coveredIn = (root: ShadowRoot): string => {
+  const isInFrontOf = (key: Element): boolean => {
+    const { left, top, width, height } = key.getBoundingClientRect();
+    const front = root.elementFromPoint(left + width / 2, top + height / 2);
+    return front !== null && (key.contains(front) || front.contains(key));
+  };
+  return [...root.querySelectorAll(".own-window button, .desk button")]
+    .filter((one) => one.checkVisibility() && !isInFrontOf(one))
+    .map((one) => one.ariaLabel ?? one.textContent)
+    .join(", ");
+};
 const answerIn = (root: ShadowRoot): string => {
   const one = root.querySelector(".page-lists .answer:not(:empty)");
   const box = one?.getBoundingClientRect();
@@ -34,6 +77,8 @@ for (const [name, options] of Object.entries(looks)) {
     const say = async (when: string): Promise<void> => {
       await page.waitForTimeout(500);
       note(`WINDOWS ${when}: ${await person.look(windowsIn)}`);
+      note(`HEAD ${when}: ${await person.look(headIn)}`);
+      note(`COVERED KEYS ${when}: ${await person.look(coveredIn)}`);
     };
     await step("a comment with a question", async () => {
       await expanded(run);
@@ -97,10 +142,17 @@ for (const [name, options] of Object.entries(looks)) {
       await say("loaded again");
     });
     await step("everything back in the panel", async () => {
-      while (await has("In the panel")) {
-        await press("In the panel");
-        await page.waitForTimeout(300);
+      for (let times = 0; times < 3 && (await has("In the panel")); times += 1) {
+        const at = await person.look(reachableIn);
+        if (at) {
+          await page.mouse.click(at.x, at.y);
+        } else {
+          note('NO KEY "In the panel" CAN BE REACHED BY THE POINTER');
+          await person.pressByKeyboard("In the panel");
+        }
+        await page.waitForTimeout(400);
       }
+      assert.equal(await has("In the panel"), false);
       await say("all back");
     });
     assert.deepEqual(run.failed(), []);

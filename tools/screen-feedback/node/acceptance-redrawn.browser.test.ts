@@ -31,6 +31,8 @@ const middleOfSecond = (root: ShadowRoot): { x: number; y: number } | null => {
   const box = [...root.querySelectorAll(".page-lists button")].at(1)?.getBoundingClientRect();
   return box && box.width > 0 ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : null;
 };
+const roundIn = (root: ShadowRoot): string =>
+  root.querySelector(".page-lists h3")?.textContent ?? "";
 const noteEvents = (): void => {
   const noted = { acted: [], drawn: [], events: [] as [string, number][] };
   Object.assign(globalThis, { noted });
@@ -136,6 +138,23 @@ for (const kind of kinds) {
         );
       });
     }
+    await run.step("released beside the list", async () => {
+      await drawAgain(page, { isAlike: false, every: 250, hold: 90 });
+      const at = (await run.person.look(middleOfSecond)) ?? assert.fail("There is no key.");
+      await page.mouse.move(at.x, at.y);
+      await page.mouse.down();
+      await page.mouse.move(40, 40);
+      await page.waitForTimeout(600);
+      await page.mouse.up();
+      const seen = new Set<string>();
+      for (let times = 0; times < 8; times += 1) {
+        await page.waitForTimeout(260);
+        seen.add(await run.person.look(roundIn));
+      }
+      run.note(
+        `AFTER A PRESS RELEASED OUTSIDE: ${seen.size} rounds seen${seen.size < 4 ? " WRONG, THE LIST STANDS STILL" : ""}`,
+      );
+    });
     assert.deepEqual(run.failed(), []);
   });
 }
