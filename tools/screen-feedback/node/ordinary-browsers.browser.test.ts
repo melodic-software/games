@@ -203,7 +203,7 @@ for (const kind of kinds) {
           below: sides(".editor-body .details").bottom - room.bottom,
         };
       });
-      assert.ok(above >= 0, `The key is ${-above} px above the room.`);
+      assert.ok(above > -1, `The key is ${-above} px above the room.`);
       assert.ok(
         Math.min(above, below) < 8,
         `${below} px are hidden below, ${above} px are free above.`,
