@@ -172,10 +172,12 @@ const offerLevels = (page: Page, count: number): Promise<void> =>
         read: () => [{ id: "levels", title: "Levels", entries }],
         act(_list: string, entry: string) {
           asked.push(entry);
-          return Promise.reject(new Error(`${refusal} ${asked.length}`));
+          return Reflect.get(globalThis, "works")
+            ? Promise.resolve()
+            : Promise.reject(new Error(`${refusal} ${asked.length}`));
         },
       };
-      Object.assign(globalThis, { screenFeedback: { lists }, asked });
+      Object.assign(globalThis, { screenFeedback: { lists }, asked, works: false });
     },
     { refusal: long, all: count },
   );
@@ -186,7 +188,7 @@ const answerOf = (person: Person, name: string) =>
   person.look((root, pressed) => {
     const keys = [...root.querySelectorAll<HTMLElement>(".page-lists button")];
     const key = keys.find(({ ariaLabel }) => ariaLabel === pressed);
-    const answer = key?.closest("li")?.querySelector<HTMLElement>("[role=status]");
+    const answer = key?.closest("li")?.querySelector<HTMLElement>(".answer");
     const { left, right, top, bottom } = answer?.getBoundingClientRect() ?? new DOMRect();
     const isSeenAt = (x: number, y: number): boolean => root.elementFromPoint(x, y) === answer;
     const titles = [...root.querySelectorAll<HTMLElement>(".page-lists :is(h3, span)")];
@@ -232,6 +234,35 @@ async function pressTwice(
   }
 }
 
+async function succeedScrolledUp(
+  { page, person }: Pick<Seat, "page" | "person">,
+  entry: number,
+): Promise<void> {
+  const name = `Start: Level ${entry}.`;
+  const look = (): ReturnType<typeof answerOf> => answerOf(person, name);
+  const { keyAt: first } = await look();
+  await page.mouse.click(first.x + 8, first.y + 8);
+  await valueAtLast(async () => (await look()).words, `${long} 1`);
+  await person.look((root) => {
+    for (const one of root.querySelectorAll(".page-lists, .collapsible")) {
+      one.scrollTop -= 8;
+    }
+  });
+  const { keyAt } = await look();
+  assert.ok(keyAt.y - first.y > 4, `${name} went down by ${keyAt.y - first.y}`);
+  await page.evaluate(() => Reflect.set(globalThis, "works", true));
+  await page.mouse.move(keyAt.x + 8, keyAt.y + 8);
+  for (const all of [2, 3]) {
+    await page.mouse.down();
+    await page.waitForTimeout(150);
+    await page.mouse.up();
+    await valueAtLast(async () => (await look()).words, "");
+    const { keyAt: now } = await look();
+    assert.ok(Math.abs(now.y - keyAt.y) < 1, `${name} moved by ${now.y - keyAt.y}`);
+    assert.deepEqual(await askedOf(page), Array(all).fill(`level-${entry}`));
+  }
+}
+
 const looks = [
   ["on a screen", { width: 1280, height: 800 }, 5],
   ["at a zoom of 200 %", { width: 640, height: 400 }, 4],
@@ -249,6 +280,15 @@ for (const kind of kinds) {
     await person.sees("Offline");
     const positionNow = (): Promise<string | undefined> =>
       person.look((root) => root.querySelector<HTMLElement>(".desk.panel")?.dataset.position);
+    async function onList(count: number, use: () => Promise<void>): Promise<void> {
+      await offerLevels(page, count);
+      await person.press("Page actions");
+      try {
+        await use();
+      } finally {
+        await person.press("Page actions");
+      }
+    }
     for (const [where, size, nearlyFull] of looks) {
       for (const [position, counts] of [
         ["bottom-right", [2, 12]],
@@ -259,16 +299,18 @@ for (const kind of kinds) {
           await ask({ word: "set", scope: "user", name: "windows.panel", value: { position } });
           assert.equal(await valueAtLast(positionNow, position), position);
           for (const count of counts) {
-            await offerLevels(page, count);
-            await person.press("Page actions");
-            for (const entry of [1, count]) {
-              await pressTwice({ page, person }, "Delete", entry);
-              await pressTwice({ page, person }, "Start", entry);
-            }
-            await person.press("Page actions");
+            await onList(count, async () => {
+              for (const entry of [1, count]) {
+                await pressTwice({ page, person }, "Delete", entry);
+                await pressTwice({ page, person }, "Start", entry);
+              }
+            });
           }
         });
       }
+      await t.test(`${where}, an action that works leaves its key in place`, async () => {
+        await onList(12, () => succeedScrolledUp({ page, person }, nearlyFull + 1));
+      });
     }
   });
 }
@@ -293,13 +335,31 @@ test("an answer outlives a change of the list, and of its entry", inBrowser, asy
     };
     Object.assign(globalThis, { screenFeedback: { lists } });
   });
+  const noteRegions = (): Promise<void> =>
+    person.look((root) => {
+      const all = [...root.querySelectorAll("[role=status]")];
+      Reflect.set(
+        globalThis,
+        "regions",
+        all.filter((one) => one.checkVisibility()),
+      );
+    });
+  const isAnnounced = (words: string): Promise<boolean> =>
+    person.look((_root, wanted) => {
+      const regions: Element[] = Reflect.get(globalThis, "regions");
+      return regions.some((one) => one.checkVisibility() && one.textContent === wanted);
+    }, words);
   await person.press("Page actions");
+  await noteRegions();
   await person.press("Start: First");
   await person.seesKey("Start: First level");
   await person.sees("First cannot start.");
+  assert.equal(await isAnnounced("First cannot start."), true);
+  await noteRegions();
   await person.press("Start: Second level");
   await person.seesNoKey("Start: Second level");
   await person.sees("Second cannot start.");
+  assert.equal(await isAnnounced("Second cannot start."), true);
   assert.equal(await person.look((root) => root.querySelectorAll(".page-lists li").length), 1);
 });
 
