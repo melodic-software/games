@@ -119,5 +119,6 @@ export interface ToolInPage {
   show(): boolean;
 }
 export const nameOfLoaded = "loaded";
+export const nameOfInside = "inside";
 export const nameOfTool = "screenFeedbackTool";
 export const nameOfVersion = "screen-feedback-version-";

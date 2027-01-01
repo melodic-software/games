@@ -45,10 +45,11 @@ export function openWithDelivery(given: Destination, around: Around): void {
   onSettingsElsewhere(settings.readAgain);
 
   const shownDelivery = delivery({ notice, destination });
-  const storing = indexedDbStorage(storageName, shownDelivery.keepsNothing).then(
-    (storage) => withFallback(storage, shownDelivery.keepsNothing),
+  const keepsNothing = (): void => shownDelivery.tellNotKept("anything");
+  const storing = indexedDbStorage(storageName, keepsNothing).then(
+    (storage) => withFallback(storage, shownDelivery.tellNotKept),
     () => {
-      shownDelivery.keepsNothing();
+      keepsNothing();
       return memoryStorage();
     },
   );
@@ -57,12 +58,13 @@ export function openWithDelivery(given: Destination, around: Around): void {
   );
   const delivering = Promise.all([storing, opened]).then(
     ([{ sharing, readFile }, { openTab, agent }]) => {
+      const { locks } = navigator as { readonly locks?: LockManager };
       const deliveries = openDeliveries({
         agent,
         delivery: given.delivery((id) => readFile(id, limits.fileBytes)),
         onTheWay: onTheWayIn(storageName, patienceMilliseconds),
         alone: async (act) =>
-          sharing ? navigator.locks.request(`${storageName} delivery`, act) : act(),
+          sharing && locks ? locks.request(`${storageName} delivery`, act) : act(),
         changed: shownDelivery.tell,
       });
       openTab(untilThePageEnds).open((push) => {

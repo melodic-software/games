@@ -115,7 +115,3 @@ for (const kind of kinds) {
     });
   });
 }
-
-await import("./theme.browser.test.ts");
-await import("./tooltips.browser.test.ts");
-await import("./themes-off-path.browser.test.ts");

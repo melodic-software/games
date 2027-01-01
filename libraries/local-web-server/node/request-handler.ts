@@ -1,6 +1,6 @@
-import type { IncomingMessage, ServerResponse } from "node:http";
+import { type IncomingMessage, type ServerResponse, STATUS_CODES } from "node:http";
 import { constants as http } from "node:http2";
-import { Readable } from "node:stream";
+import { Duplex, Readable } from "node:stream";
 import type { ReadableStream } from "node:stream/web";
 import { inspect } from "node:util";
 
@@ -20,7 +20,11 @@ export interface Asked {
   readonly sent: unknown;
 }
 
-/** Gives a Response, a file from fileAt(), or anything else, which is sent as JSON. Undefined says that nothing is there. */
+/**
+ * Gives a Response, a file from fileAt(), or anything else, which is sent as JSON. Undefined says that
+ * nothing is there. For a page that opens a web socket, it gives an open connection to the program
+ * that answers it, such as connect("/run/tool.sock").
+ */
 export type Answer = (asked: Asked) => unknown;
 
 export const methods = ["GET", "POST", "PUT"] as const;
@@ -57,10 +61,52 @@ export async function sendAnswer(
 ): Promise<void> {
   try {
     response.setHeaders(runningNothing);
-    await send(await answerTo(given, request, response), request, response);
+    if (isOpenToAll(given, request)) {
+      response.setHeader("access-control-allow-origin", "*");
+      response.setHeader("cross-origin-resource-policy", "cross-origin");
+    }
+    await send(await answerTo(given, request), request, response);
   } catch (error) {
     tellProblem(error, request, response);
   }
+}
+
+/** One web socket of a page, joined under the same rules to the program that answers it. */
+export async function joinSocket(
+  given: Given,
+  request: IncomingMessage,
+  page: Duplex,
+  head: Buffer,
+): Promise<void> {
+  page.on("error", () => page.destroy());
+  try {
+    const program = await answerTo(given, request);
+    if (!(program instanceof Duplex)) {
+      throw new Refusal(words.nothingHere, http.HTTP_STATUS_NOT_FOUND);
+    }
+    program.on("error", () => page.destroy());
+    program.once("close", () => page.destroy());
+    page.once("close", () => program.destroy());
+    if (page.destroyed) {
+      program.destroy();
+      return;
+    }
+    program.write(headOf(request), "latin1");
+    program.write(head);
+    page.pipe(program).pipe(page);
+  } catch (error) {
+    const status = error instanceof Refusal ? error.status : http.HTTP_STATUS_INTERNAL_SERVER_ERROR;
+    if (!(error instanceof Refusal)) {
+      process.emitWarning(inspect(error));
+    }
+    page.end(`HTTP/1.1 ${status} ${STATUS_CODES[status]}\r\nconnection: close\r\n\r\n`);
+  }
+}
+function headOf({ method, url, rawHeaders }: IncomingMessage): string {
+  const lines = rawHeaders.flatMap((name, at) =>
+    at % 2 === 0 ? [`${name}: ${rawHeaders[at + 1]}`] : [],
+  );
+  return [`${method} ${url} HTTP/1.1`, ...lines, "", ""].join("\r\n");
 }
 
 /** The answer that belongs to an address, and what is left of the address behind it. */
@@ -75,19 +121,14 @@ export function findAnswer(
   return answer && { answer, rest: asked.slice(address.length) };
 }
 
-async function answerTo(
-  { answers, openToAll = [], largestBytes = 2_000_000 }: Given,
-  request: IncomingMessage,
-  response: ServerResponse,
-): Promise<unknown> {
+const isOpenToAll = ({ openToAll = [] }: Given, { url = "" }: IncomingMessage): boolean =>
+  openToAll.includes(placeIn(url).path);
+
+async function answerTo(given: Given, request: IncomingMessage): Promise<unknown> {
+  const { answers, largestBytes = 2_000_000 } = given;
   const { path, query, isPlace } = placeIn(request.url ?? "");
   const isToRead = isReading(request);
-  const isOpen = openToAll.includes(path);
-  refuseStrangers(request, isOpen);
-  if (isOpen) {
-    response.setHeader("access-control-allow-origin", "*");
-    response.setHeader("cross-origin-resource-policy", "cross-origin");
-  }
+  refuseStrangers(request, isOpenToAll(given, request));
   const method = isToRead ? "GET" : request.method;
   const found = isPlace ? findAnswer(answers, `${method} ${path}`) : undefined;
   return found?.answer({
@@ -137,6 +178,10 @@ async function send(
 ): Promise<void> {
   if (answered === undefined) {
     throw new Refusal(words.nothingHere, http.HTTP_STATUS_NOT_FOUND);
+  }
+  if (answered instanceof Duplex) {
+    answered.destroy();
+    throw new Refusal(words.onlySocket, http.HTTP_STATUS_UPGRADE_REQUIRED);
   }
   if (answered instanceof LocalFile) {
     await sendFile(answered, request, response);

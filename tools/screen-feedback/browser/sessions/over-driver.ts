@@ -1,17 +1,13 @@
 import { newIdAlsoOnPlainHttp } from "../../core/annotation.ts";
-import { errorOf } from "../../core/asked.ts";
-import type { Asked, Done, FromDocument, Names, Outcome, ToDocument } from "../../core/wire.ts";
+import type { FromDocument, Names, ToDocument } from "../../core/wire.ts";
 import type { Around, SessionOfPage } from "../open-feedback.ts";
 import { sessionByAsking } from "./by-asking.ts";
-import { patienceFor } from "./patience.ts";
+import { openRequests } from "./requests.ts";
 
 const quietMilliseconds = 1000;
 
 interface Given extends Around {
   readonly version: number;
-}
-interface Waiting extends PromiseWithResolvers<Done> {
-  readonly patience: ReturnType<typeof setTimeout>;
 }
 
 export function sessionOverDriver(
@@ -19,29 +15,12 @@ export function sessionOverDriver(
   { version, isLate, connected, framed }: Given,
 ): SessionOfPage {
   const call = Reflect.get(globalThis, ask) as (text: string) => void;
-  const open = new Map<string, Waiting>();
   const leaving = new Map<string, Blob>();
-
-  function request(asked: Asked): Promise<Done> {
-    const id = newIdAlsoOnPlainHttp();
-    const outcome = Promise.withResolvers<Done>();
-    const patience = setTimeout(() => connected(false), patienceFor(asked));
-    open.set(id, { ...outcome, patience });
-    call(JSON.stringify({ ...asked, request: id } satisfies FromDocument));
-    return outcome.promise;
-  }
+  const requests = openRequests(() => connected(false));
+  requests.sendBy(call);
+  const { ask: request } = requests;
   const { calls, listen, tell, heard } = sessionByAsking(request, quietMilliseconds);
 
-  function settle(id: string, outcome: Outcome): void {
-    const waiting = open.get(id);
-    open.delete(id);
-    clearTimeout(waiting?.patience);
-    if (outcome.isDone) {
-      waiting?.resolve(outcome);
-    } else {
-      waiting?.reject(errorOf(outcome));
-    }
-  }
   function take(told: ToDocument): void {
     connected(true);
     heard();
@@ -53,7 +32,7 @@ export function sessionOverDriver(
         framed(told.scope);
         return;
       case "outcome":
-        settle(told.request, told.outcome);
+        requests.settle(told.request, told.outcome);
     }
   }
   Object.defineProperty(globalThis, name, {

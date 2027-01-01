@@ -187,7 +187,7 @@
   .docked[data-place] {
     inset: auto 0 0;
     width: auto;
-    height: calc(max(var(--least-height), var(--sheet-height, 26)) * var(--u));
+    height: calc(max(var(--least-height), var(--sheet-height, var(--first-sheet, 26))) * var(--u));
     max-height: 85%;
   }
   .docked[data-folded] {
