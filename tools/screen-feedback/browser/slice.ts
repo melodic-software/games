@@ -161,6 +161,7 @@ export interface PanelWindow extends Shown {
   readonly help: string;
   readonly letter?: string;
   readonly atFirst: "open" | "closed";
+  readonly hasKeyElsewhere?: string;
   readonly size?: number;
   readonly atHead?: readonly HTMLElement[];
   readonly head?: { readonly handle: HTMLElement; readonly keys: HTMLElement };

@@ -36,7 +36,7 @@
 }
 .value-panel .cap,
 .save-sheet .cap {
-  padding-block: calc(0.25 * var(--u));
+  padding-block: calc(0.25 * var(--u) + 0.5 * var(--lift));
   white-space: normal;
 }
 .value-panel > header {

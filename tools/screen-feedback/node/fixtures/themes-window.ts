@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { keptSettings } from "./kept-settings.ts";
 import { openLoop } from "./loop.ts";
 import { type Person, personAt } from "./person.ts";
+import { pressInSettings } from "./stage.ts";
 import { valueAtLast } from "./value-at-last.ts";
 
 export const groundOf = (person: Person): Promise<string> =>
@@ -15,7 +16,7 @@ export async function openThemes(cleanUp: AsyncDisposableStack) {
   const { open, folder, personFile } = await openLoop(cleanUp);
   const page = await open("/next");
   const person = await personAt(page);
-  await person.press("Themes");
+  await pressInSettings(person, "Themes");
   await person.sees("Neutral: built-in");
   const file = async (): Promise<unknown> => keptSettings(personFile);
   return {
@@ -35,7 +36,7 @@ export async function openThemes(cleanUp: AsyncDisposableStack) {
       const other = await popup;
       await other.waitForSelector("[data-screen-feedback]");
       const otherPerson = await personAt(other);
-      await otherPerson.press("Themes");
+      await pressInSettings(otherPerson, "Themes");
       await otherPerson.sees("Contrast");
       return { page: other, person: otherPerson };
     },

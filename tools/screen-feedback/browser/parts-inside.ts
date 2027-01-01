@@ -1,7 +1,7 @@
 import type { Contribution, Desk, PanelPart, PanelSlice, View } from "./slice.ts";
 
 const isInside = (part: Contribution): part is PanelPart =>
-  part.place === "body" || part.place === "header";
+  part.place === "first" || part.place === "body" || part.place === "header";
 
 export function partsInside(slices: readonly PanelSlice[], desk: Desk) {
   const parts = slices.flatMap((slice) => slice(desk));
@@ -10,6 +10,7 @@ export function partsInside(slices: readonly PanelSlice[], desk: Desk) {
     inside.filter(({ place }) => place === wanted).map(({ node }) => node);
   return {
     atHead: nodesAt("header"),
+    first: nodesAt("first"),
     nodes: nodesAt("body"),
     others: parts.filter((part) => !isInside(part)),
     show(view: View): void {
