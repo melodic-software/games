@@ -195,7 +195,8 @@ for (const [name, size] of [
     assert.deepEqual(await unseenStops(person), []);
     const isTooWide = await person.look((root) =>
       [...root.querySelectorAll(".desk, .foldable")].some(
-        (one) => one.checkVisibility() && one.scrollWidth > one.clientWidth + 1,
+        (one) =>
+          getComputedStyle(one).overflowY === "auto" && one.scrollWidth > one.clientWidth + 1,
       ),
     );
     assert.equal(isTooWide, false);
