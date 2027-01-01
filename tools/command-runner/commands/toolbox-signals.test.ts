@@ -39,10 +39,24 @@ const isRunning = (id: number): boolean => {
 
 async function staysRunning(id: number): Promise<boolean> {
   const patience = AbortSignal.timeout(2000);
+  const begun = performance.now();
   while (isRunning(id) && !patience.aborted) {
     await pause(20);
   }
-  return isRunning(id);
+  const isStill = isRunning(id);
+  if (isStill) {
+    const status = readFileSync(`/proc/${id}/status`, "utf8");
+    process.stderr.write(`SEEN still there: ${status.replaceAll("\n", "; ").slice(0, 1500)}\n`);
+  }
+  while (isRunning(id) && performance.now() - begun < 20_000) {
+    await pause(20);
+  }
+  if (performance.now() - begun > 300) {
+    process.stderr.write(
+      `SEEN gone after ${Math.round(performance.now() - begun)} ms, ${!isRunning(id)}\n`,
+    );
+  }
+  return isStill;
 }
 
 const openInTerminal =

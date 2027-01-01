@@ -223,6 +223,27 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
     );
     const patience = new AbortController();
     const isTooLate = setTimeout(patienceMilliseconds, undefined, patience).then(async () => {
+      const isSoNow = await call(
+        `function (given) { return (${isSo.toString()})((${toolIn.toString()})(this), given); }`,
+        given,
+      );
+      const about = await ask(
+        ({ root }) => ({
+          isConnected: root.host.isConnected,
+          isOpen: root.host.matches(":popover-open"),
+          keys: [...root.querySelectorAll("button, textarea")]
+            .filter((one) => one.checkVisibility())
+            .map(
+              (one) =>
+                `${one.ariaLabel ?? one.textContent}${one.matches(":disabled") ? " (off)" : ""}`,
+            )
+            .join(" / "),
+          size: `${innerWidth} x ${innerHeight}`,
+          animations: root.getAnimations().length,
+        }),
+        undefined,
+      );
+      process.stderr.write(`SEEN ${wanted}: is so now ${isSoNow}, ${JSON.stringify(about)}\n`);
       throw new Error(`${wanted}. There is: ${await ask((tool) => tool.words(), undefined)}`);
     });
     try {

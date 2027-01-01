@@ -46,5 +46,32 @@ export async function newProfile(
   if (kind !== "chromium") {
     await noteRoots(context);
   }
+  context.on("page", (page) => {
+    const begun = performance.now();
+    const seen: string[] = [];
+    const note = (words: string): unknown =>
+      seen.push(`${Math.round(performance.now() - begun)} ${words.slice(0, 160)}`);
+    page.on("request", (request) => note(`asks ${request.url()}`));
+    page.on("response", (response) => note(`hears ${response.status()} ${response.url()}`));
+    page.on("requestfinished", (request) => note(`has ${request.url()}`));
+    page.on("requestfailed", (request) =>
+      note(`lost ${request.url()} ${request.failure()?.errorText}`),
+    );
+    page.on("domcontentloaded", () => note("parsed"));
+    page.on("load", () => note("loaded"));
+    page.on("crash", () => note("crashed"));
+    page.on("websocket", (socket) => note(`socket ${socket.url()}`));
+    page.on("console", (message) => note(`says ${message.text()}`));
+    page.on("pageerror", (error) => note(`throws ${error.message}`));
+    const { goto } = page;
+    page.goto = async (...given) => {
+      try {
+        return await goto.apply(page, given);
+      } catch (error) {
+        process.stderr.write(`SEEN goto ${String(given[0])}: ${seen.join(" | ")}\n`);
+        throw error;
+      }
+    };
+  });
   return context;
 }
