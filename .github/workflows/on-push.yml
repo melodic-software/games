@@ -1,0 +1,41 @@
+name: On Push
+on:
+  push:
+    branches: [measure/joined-pictures]
+permissions:
+  contents: read
+concurrency:
+  group: measure-joined-pictures
+  cancel-in-progress: true
+jobs:
+  take-pictures:
+    name: Take Pictures
+    if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
+    runs-on: ${{ vars.RUNNER_ROLE_HOSTED_BUILD || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+      - name: Install packages
+        run: npm ci --ignore-scripts
+      - name: Install the browser
+        run: npx playwright-core install --with-deps chromium
+      - name: Use the tool
+        working-directory: tools/screen-feedback
+        env:
+          LOOK_PICTURES: ${{ runner.temp }}/pictures
+        run: node --test node/look.browser.test.ts
+      - name: Keep the pictures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: pictures
+          path: ${{ runner.temp }}/pictures
+          retention-days: 3

@@ -1,0 +1,152 @@
+import assert from "node:assert/strict";
+import { mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+
+import type { Page } from "playwright-core";
+
+import { asked, type Name } from "./fixtures/asked.ts";
+import type { Person } from "./fixtures/person.ts";
+import { stageWith, useTool } from "./fixtures/stage.ts";
+
+const folder = process.env.LOOK_PICTURES ?? "pictures";
+mkdirSync(folder, { recursive: true });
+const html = readFileSync(new URL("./fixtures/accepted/page/light.html", import.meta.url), "utf8");
+const kinds = ["ordinary", "forced"] as const;
+
+async function shoot(page: Page, name: string): Promise<void> {
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: join(folder, `${name}.png`) });
+}
+function around(page: Page, prefix: string) {
+  const notShown: string[] = [];
+  return {
+    notShown,
+    async step(name: string, act: () => Promise<unknown>): Promise<void> {
+      try {
+        await act();
+      } catch (error) {
+        notShown.push(`${prefix}-${name}: ${String(error).slice(0, 300)}`);
+      }
+      await shoot(page, `${prefix}-${name}`);
+    },
+  };
+}
+async function write(page: Page, person: Person, selector: string, words: string, key: string) {
+  await useTool(page, person, "Point");
+  const box = await page.locator(selector).first().boundingBox();
+  await person.mark((box?.x ?? 0) + 8, (box?.y ?? 0) + 8);
+  await person.write(words);
+  await page.keyboard.press(key);
+  await person.seesNoLonger("Send now");
+}
+
+for (const kind of kinds) {
+  for (const width of [1280, 390]) {
+    const prefix = `${kind}-${width}`;
+    test(`the windows, ${prefix}`, { timeout: 240_000 }, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person, ask } = await stageWith(cleanUp, html, width);
+      if (kind === "forced") {
+        await page.emulateMedia({ forcedColors: "active" });
+      }
+      const { step, notShown } = around(page, prefix);
+      await step("01-first", async () => undefined);
+      await step("02-listening", async () => {
+        await write(page, person, ".primary", "Make this larger.", "Control+Enter");
+        const [{ id }] = (await ask({ word: "listen" })).batches;
+        await ask({ word: "ack", batch: id });
+        await ask({
+          word: "reply",
+          replies: [{ comment: "c1", status: "question", text: "How large? It has 36 px now." }],
+        });
+        await person.sees("How large");
+      });
+      await step("03-waiting", () =>
+        write(page, person, "tbody tr:nth-child(2) .tag", "Hard to read.", "Enter"),
+      );
+      await step("04-comment-open", async () => {
+        await person.press("1");
+        await person.write("44 px, please");
+      });
+      await step("05-comment-closed", async () => {
+        await page.keyboard.press("Escape");
+      });
+      await step("06-tool-chosen", () => useTool(page, person, "Rectangle"));
+      await step("07-tool-off", () => page.keyboard.press("Escape"));
+      await step("08-callouts", async () => {
+        await ask({
+          word: "callouts",
+          callouts: [
+            {
+              selector: "h1",
+              text: "The title is small",
+              recommendation: {
+                verdict: "Make it larger",
+                evidence: [{ label: "Measurement", text: "24 px high", links: [] }],
+              },
+            },
+            { selector: "thead th:nth-child(3)", text: "Weights are in kg now." },
+          ],
+        });
+        await person.sees("Make it larger");
+      });
+      await step("09-settings", () => person.press("Settings"));
+      await step("10-settings-end", () =>
+        person.look((root) => {
+          for (const one of root.querySelectorAll(
+            ".settings:not([hidden]) > .settings-body, .foldable",
+          )) {
+            one.scrollTo({ top: 99_999 });
+          }
+        }),
+      );
+      await step("11-themes", () => person.press("Themes"));
+      await step("12-look", () => person.pressByKeyboard("Edit look"));
+      await step("13-compare", () => person.pressByKeyboard("Compare"));
+      await step("14-after-themes", async () => {
+        await person.pressByKeyboard("Compare");
+        await person.pressByKeyboard("Edit look");
+        await page.keyboard.press("Escape");
+      });
+      await step("15-files", () => person.press("Files"));
+      await step("16-comments", () => person.press("Comments"));
+      await step("17-clear-history", async () => {
+        await person.press("Settings");
+        await person.press("Clear history");
+      });
+      await step("18-at-the-side", async () => {
+        await person.press("Keep");
+        await page.keyboard.press("Escape");
+        await ask({ word: "set", scope: "user", name: "windows.panel", value: { place: "right" } });
+      });
+      assert.deepEqual(notShown, []);
+    });
+  }
+}
+
+for (const kind of kinds) {
+  for (const [name, answers] of [
+    ["choose", ["Cards", "Next", "Next"]],
+    ["approve", ["Details", "Approve", "Send"]],
+    ["guide", ["Next", "Next", "Next"]],
+  ] as const satisfies readonly (readonly [Name, readonly string[]])[]) {
+    for (const width of [1280, 390]) {
+      const prefix = `${kind}-${width}-request-${name}`;
+      test(`a request, ${prefix}`, { timeout: 120_000 }, async () => {
+        await using cleanUp = new AsyncDisposableStack();
+        const changes = name === "approve" ? { "steps[0].target.selector": "#row-1" } : {};
+        const { page, person } = await asked(cleanUp, name, changes, { width, height: 800 });
+        if (kind === "forced") {
+          await page.emulateMedia({ forcedColors: "active" });
+        }
+        const { step, notShown } = around(page, prefix);
+        await step("0", async () => undefined);
+        for (const [at, key] of answers.entries()) {
+          await step(`${at + 1}-${key.toLowerCase()}`, () => person.press(key));
+        }
+        assert.deepEqual(notShown, []);
+      });
+    }
+  }
+}
