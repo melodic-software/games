@@ -119,7 +119,7 @@ export function openDeliveries({ agent, delivery, onTheWay, alone, changed }: Gi
     ].filter((time) => time > Date.now());
     if (times.length > 0) {
       const left = Math.min(...times) - Date.now();
-      goingOn = setTimeout(() => void deliverNext(), Math.min(left, longestTimer * 1000));
+      goingOn = setTimeout(() => void deliverNext(), Math.min(left, longestTimer));
     }
     changed({
       isSending: !trouble && elsewhere.length > 0,
@@ -148,7 +148,7 @@ export function openDeliveries({ agent, delivery, onTheWay, alone, changed }: Gi
       }
       for (const batch of agent.waiting()) {
         const isGoing = sentHere.has(batch.id) || sentElsewhere(batch);
-        if (!isGoing && delivery.outlivesPage(batch)) {
+        if (!(isGoing || refused.has(batch.id)) && delivery.outlivesPage(batch)) {
           void send(batch, true);
         }
       }
