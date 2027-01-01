@@ -745,12 +745,12 @@ for (const kind of ["chromium", "webkit"] as const) {
     const { page, person } = await openOnPhone(cleanUp, kind);
     await person.press("Point");
     await person.mayMark();
-    await page.touchscreen.tap(195, 500);
+    await page.touchscreen.tap(195, 490);
     await person.sees("Add");
-    const isSheetUnderFinger = await person.look(
-      (root) => root.elementFromPoint(195, 500)?.closest(".docked header") != null,
+    const isHeadUnderFinger = await person.look((root) =>
+      root.elementFromPoint(195, 490)?.matches(".docked > header"),
     );
-    assert.ok(isSheetUnderFinger);
+    assert.ok(isHeadUnderFinger, "The head of the sheet, beside its keys and its grip.");
     await page.waitForTimeout(longestDoubleTapMilliseconds);
     await page.keyboard.type("Mend and dig");
     const words = await person.look((root) =>
