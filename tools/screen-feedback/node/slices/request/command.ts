@@ -94,11 +94,11 @@ export const requestCommand: SliceCommand<ShowRequest> = {
       Never ask for passwords or keys. When the person only looks and comments, open is enough.
       ${whereExamplesAre}
       All fields: ${schemas}/feedback-request.schema.json`,
-  async parse([source], { page }) {
+  async parse([source], { page }, offered) {
     const from = required(source, `Say which file, or - for what you pipe in. ${whereExamplesAre}`);
     return {
       word: "request",
-      request: readRequest(await readFrom(from)),
+      request: readRequest(await readFrom(from), offered),
       ...(page && { page: urlOf(page) }),
     };
   },

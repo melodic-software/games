@@ -30,6 +30,12 @@ export const waysIntoPage = `How the tool gets into a page:
       and at most ${pictureLimits.most} pictures of ${pictureLimits.mostBytes / 1000} kB each. The same "id" can come again: store it once. Any JSON with
       a status of 200 to 299 accepts it; 400, 413 or 422 refuses it, and everything else is tried again.
       The person should know who can read it: data-notice="Everybody can read this."
+      data-request="/visit.json" and data-callouts="/hints.json" name files of the same site, written as
+      for the commands request and callouts. build-hosted.ts checks them with --request and --callouts.
+      An answer comes as a message too: JSON with the ids of its questions, and a line such as
+        Response 0c9e5b7d21aa to request 5f1e02c7b9d4
+      These are the ends of ids that the tool gives when it records them. The id in your file is not
+      there, so give each question an id that no other request has.
   A page that draws on a canvas is one thing to the tool, until it says what it draws and how it stops.
       Each part may be left out, points and boxes are in pixels of the window:
         globalThis.screenFeedback = {

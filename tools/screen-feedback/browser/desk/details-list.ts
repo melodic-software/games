@@ -32,6 +32,10 @@ export function detailsList(drafts: Drafts, send: () => Promise<void>) {
   const fold = quietKey({ ...about, icon: "down", class: "fold" }, () => {
     isOpen = !isOpen;
     show();
+    if (isOpen) {
+      node.scrollIntoView({ block: "nearest" });
+      key.scrollIntoView({ block: "nearest" });
+    }
   });
   const key = asControl("details", fold);
   function sendByKey(event: KeyboardEvent): void {

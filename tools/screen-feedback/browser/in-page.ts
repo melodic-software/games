@@ -1,4 +1,5 @@
 import { mistakesIn } from "../core/check-request.ts";
+import { lineFor } from "../core/mistake.ts";
 import type { FromAuthor } from "./from-author.ts";
 import { watchPasswords } from "./surface/shown-passwords.ts";
 import { type Destination, openWithDelivery } from "./with-delivery.ts";
@@ -30,10 +31,10 @@ export const openInPage = ({
     wasPassword: watchPasswords(new AbortController().signal),
     isPointing: false,
     isAsked: true,
-    async fromAuthor() {
-      const mistakes = request ? mistakesIn(request) : [];
+    async fromAuthor(offered) {
+      const mistakes = request ? mistakesIn(request, offered) : [];
       if (mistakes.length > 0) {
-        throw new Error(mistakes.map(({ place, reason }) => `${place}: ${reason}`).join("\n"));
+        throw new Error(mistakes.map(lineFor).join("\n"));
       }
       return { ...(request && { request }), ...(callouts && { callouts }) };
     },

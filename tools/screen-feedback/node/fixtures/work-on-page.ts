@@ -29,3 +29,13 @@ export const cursorOn = (page: Page): Promise<string> =>
 
 export const asksBeforeItCloses = (page: Page): Promise<boolean> =>
   page.evaluate(() => !dispatchEvent(new Event("beforeunload", { cancelable: true })));
+
+export async function say(person: Person, words: string): Promise<void> {
+  await person.press("Whole page");
+  await person.write(words);
+}
+
+export async function sendAll(person: Person): Promise<void> {
+  await person.press("Send all");
+  await person.seesNoKey("Send all");
+}

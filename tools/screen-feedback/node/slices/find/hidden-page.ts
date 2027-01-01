@@ -82,7 +82,11 @@ export async function openHiddenPage(
       viewport: { width: seen.viewport.width, height: seen.viewport.height },
       deviceScaleFactor: seen.viewport.pixelRatio,
     }),
-    ...(seen.browser && { colorScheme: seen.browser.colorScheme, locale: seen.browser.language }),
+    ...(seen.browser && {
+      colorScheme: seen.browser.colorScheme,
+      locale: seen.browser.language,
+      reducedMotion: seen.browser.reducedMotion ? "reduce" : "no-preference",
+    }),
   });
   if (signIn) {
     await context.addCookies([...signIn.cookies]);

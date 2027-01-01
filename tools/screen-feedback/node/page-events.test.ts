@@ -13,6 +13,7 @@ test("opened URLs and failed requests are told without secret parts of paths", a
   const told: string[] = [];
   const events = watchPage(page as unknown as Page, {
     tell: ({ event }: Happened) => told.push("url" in event ? (event.url ?? "") : ""),
+    isRecorded: () => true,
     typed: openTypedWords(),
     typedNow: async () => [],
   });
@@ -37,6 +38,7 @@ test("words that were typed are in no URL that is told, also after their page is
   const typed = openTypedWords();
   const events = watchPage(page as unknown as Page, {
     tell: (happened) => told.push(happened),
+    isRecorded: () => true,
     typed,
     typedNow: async () => ["Granite"],
   });
@@ -56,4 +58,27 @@ test("words that were typed are in no URL that is told, also after their page is
     ...action,
     on: { ...on, source: "http://localhost/search/hidden" },
   });
+});
+
+test("what happens while its recording is off is not told when the recording is on again", async () => {
+  const heard = new Map<string, (given: unknown) => void>();
+  const page = { on: (name: string, hear: (given: unknown) => void) => heard.set(name, hear) };
+  const told: Happened[] = [];
+  let isOn = false;
+  const events = watchPage(page as unknown as Page, {
+    tell: (happened) => told.push(happened),
+    isRecorded: () => isOn,
+    typed: openTypedWords(),
+    typedNow: async () => [],
+  });
+  events.changedUrl("http://localhost/orders");
+  heard.get("requestfailed")?.({
+    url: () => "http://localhost/api",
+    failure: () => null,
+    method: () => "GET",
+  });
+  void events.threw(Date.now(), { text: "Broken" });
+  isOn = true;
+  await setImmediate();
+  assert.deepEqual(told, []);
 });

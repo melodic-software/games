@@ -17,9 +17,10 @@ function finds(
   name: keyof typeof examples,
   changes: Changes,
   expected: Expected,
-  handedOver?: PageValues,
+  values: PageValues = {},
 ): void {
-  const found = mistakesIn(changedRequest(name, changes), handedOver);
+  const tools = ["point", "ellipse", "pen"];
+  const found = mistakesIn(changedRequest(name, changes), { tools, values });
   assert.deepEqual(
     found.map(({ place, allowed }) => [place, allowed]),
     Object.entries(expected),
@@ -31,6 +32,14 @@ test("the examples have no mistake", () => {
   for (const name of ["approve", "choose", "guide"] as const) {
     finds(name, {}, {});
   }
+});
+
+test("a tool has a name that is offered", () => {
+  finds(
+    "choose",
+    { tools: ["point", "pencil", "constructor"] },
+    { "tools[1]": "point, ellipse, pen", "tools[2]": "point, ellipse, pen" },
+  );
 });
 
 test("an id is given once: to an option in its question, to a question and a step in the request", () => {
