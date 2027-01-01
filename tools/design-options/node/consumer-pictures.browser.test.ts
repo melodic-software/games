@@ -37,6 +37,13 @@ for (const [name, folder, address] of examples) {
     const page = await screen.openPage(t, { ...size, page: address });
     await page.waitForTimeout(1500);
     await shoot(page, name);
+    if (name === "tuning-panel") {
+      await page.keyboard.press("v");
+      await page.waitForTimeout(600);
+      await shoot(page, "tuning-panel-open");
+      await page.emulateMedia({ forcedColors: "active" });
+      await shoot(page, "tuning-panel-forced");
+    }
     assert.ok(page.url());
   });
 }
@@ -166,7 +173,7 @@ test("picture of a design round", patience, async (t) => {
   await page.waitForTimeout(300);
   await shoot(page, "round-keys");
   await page.keyboard.press("Escape");
-  await page.keyboard.press("e");
+  await page.keyboard.press("r");
   await page.waitForTimeout(600);
   await shoot(page, "round-result");
   assert.ok(page.url());
