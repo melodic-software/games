@@ -208,6 +208,25 @@ suite("the places of the panel", () => {
     await (await personAt(page)).sees("Wider");
   });
 
+  test("on a phone the sheet ends above the keyboard of the screen", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person } = await openAt(cleanUp, 390, 800);
+    const coverBy = (pixels: number): Promise<void> =>
+      page.evaluate((covered) => {
+        const height = { configurable: true, value: innerHeight - covered };
+        Object.defineProperty(visualViewport, "height", height);
+        visualViewport?.dispatchEvent(new Event("resize"));
+      }, pixels);
+    await person.press("Whole page");
+    await coverBy(400);
+    const lifted = await windowNow(person);
+    assert.ok(near(lifted.y + lifted.height, 400), `${lifted.y} + ${lifted.height}`);
+    assert.ok(lifted.y >= 0, "its top stays in the window");
+    await coverBy(0);
+    const back = await windowNow(person);
+    assert.ok(near(back.y + back.height, 800));
+  });
+
   test("settings change its size by press, and put the whole layout back", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { loop, page, person } = await openAt(cleanUp);
