@@ -137,8 +137,11 @@ const noPress = {
 };
 const controlAt = (target: EventTarget | null): Element | null =>
   target instanceof Element ? (target.closest("button") ?? target) : null;
-const isToggle = (target: EventTarget): boolean =>
-  target instanceof HTMLInputElement && ["checkbox", "radio"].includes(target.type);
+function isToggle(target: EventTarget): boolean {
+  const named = target instanceof Element ? target.closest("label")?.control : undefined;
+  const control = named ?? target;
+  return control instanceof HTMLInputElement && ["checkbox", "radio"].includes(control.type);
+}
 const nameOf = (control: Element): string => control.ariaLabel ?? control.textContent;
 const isSameControl = (one: Element | null, other: Element | null): boolean =>
   one === other || (one !== null && other !== null && nameOf(one) === nameOf(other));
