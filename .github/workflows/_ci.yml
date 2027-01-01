@@ -56,46 +56,31 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: version
+          - name: frame-busy-1
             folder: tools/screen-feedback
-            file: node/session.browser.test.ts
-            pattern: "a new version is not loaded before all words are kept"
-            copies: 6
-          - name: webkit-1
-            folder: tools/screen-feedback
-            file: node/dev-server.browser.test.ts
-            pattern: "in webkit"
+            file: node/frame-click.browser.test.ts
+            pattern: "."
             copies: 4
-          - name: webkit-2
+          - name: frame-busy-2
             folder: tools/screen-feedback
-            file: node/dev-server.browser.test.ts
-            pattern: "in webkit"
-            copies: 4
-          - name: webkit-goto
-            folder: tools/screen-feedback
-            file: node/webkit-goto.browser.test.ts
+            file: node/frame-click.browser.test.ts
             pattern: "."
             copies: 5
-          - name: overlap-1
+          - name: frame-busy-3
             folder: tools/screen-feedback
-            file: node/no-overlap.browser.test.ts
-            pattern: "no text of the tool lies on another control"
-            copies: 4
-          - name: overlap-2
+            file: node/frame-click.browser.test.ts
+            pattern: "."
+            copies: 6
+          - name: frame
             folder: tools/screen-feedback
-            file: node/no-overlap.browser.test.ts
-            pattern: "no text of the tool lies on another control"
-            copies: 4
-          - name: older-settings
+            file: node/writing.browser.test.ts
+            pattern: "a click into a frame leaves the tool"
+            copies: 6
+          - name: shard-4
             folder: tools/screen-feedback
-            file: browser/sessions/by-asking.test.ts
-            pattern: "folded itself again"
+            file: --test-shard=4/6
+            pattern: "."
             copies: 2
-          - name: signal
-            folder: tools/command-runner
-            file: commands/toolbox-signals.test.ts
-            pattern: "hears a SIG(QUIT|TERM) to the whole group"
-            copies: 8
     steps:
       - name: Check out repository
         uses: actions/checkout@v7

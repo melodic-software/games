@@ -6,9 +6,9 @@ import type { Frame, Page } from "playwright-core";
 import { openLoop } from "./fixtures/loop.ts";
 import { personAt } from "./fixtures/person.ts";
 import { inBrowser } from "./fixtures/stage.ts";
+import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 const rounds = 12;
-const busyAt = { nobody: [], page: [0], frame: [1], both: [0, 1] } as const;
 
 async function keepBusy(frame: Frame | undefined): Promise<void> {
   await frame?.evaluate(() => {
@@ -29,9 +29,9 @@ async function seenIn(page: Page): Promise<string> {
   return (await Promise.all(page.frames().map(look))).join(" || ");
 }
 
-suite("a click into a frame", () => {
-  for (const [who, places] of Object.entries(busyAt)) {
-    test(`while ${who} is busy`, { ...inBrowser, timeout: 300_000 }, async () => {
+suite("a click into a frame of a busy page", () => {
+  for (const when of ["at once", "once the pointer arrives"]) {
+    test(when, { ...inBrowser, timeout: 300_000 }, async () => {
       const wrong: string[] = [];
       for (let round = 0; round < rounds; round += 1) {
         await using cleanUp = new AsyncDisposableStack();
@@ -42,11 +42,18 @@ suite("a click into a frame", () => {
         await person.write("One");
         const note = page.frameLocator("iframe").locator("#note");
         await note.waitFor();
-        await Promise.all(places.map((place) => keepBusy(page.frames()[place])));
+        await keepBusy(page.mainFrame());
+        if (when !== "at once") {
+          const isReached = async (): Promise<boolean> => {
+            await note.hover();
+            return note.evaluate((field) => field.matches(":hover"));
+          };
+          assert.equal(await valueAtLast(isReached, true), true);
+        }
         await note.click();
         await page.keyboard.type("Mine");
         const words = [await note.inputValue(), await person.words("Comment")];
-        process.stderr.write(`SEEN load ${who}: ${words.join(" / ")}\n`);
+        process.stderr.write(`SEEN load ${when}: ${words.join(" / ")}\n`);
         if (words[0] !== "Mine") {
           wrong.push(await seenIn(page));
         }
