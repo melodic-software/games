@@ -17,7 +17,7 @@ test("The hints of the keys had no frame on this page.", inBrowser, async (t) =>
     }),
   );
   await page.goto(new URL("/", page.url()).href);
-  await page.getByText("Backspace").waitFor();
+  await page.getByRole("button", { name: "Backspace Undo" }).waitFor();
   const unframed = await page
     .locator(".strip kbd, .key-row kbd")
     .evaluateAll((hints) =>
