@@ -791,7 +791,10 @@ export interface FeedbackRequest {
    *
    * @minItems 1
    */
-  tools?: [string, ...string[]];
+  tools?: [
+    "point" | "rectangle" | "ellipse" | "arrow" | "pen",
+    ...("point" | "rectangle" | "ellipse" | "arrow" | "pen")[],
+  ];
   /**
    * What a comment can be, each kind by its id with the label that the person reads.
    */

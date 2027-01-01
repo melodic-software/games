@@ -259,7 +259,7 @@ function handlerOf({ agent, settings, window, ordinary, ended, pathOf, parts }: 
     }
     const canLookIn = wanted === window.url() || window.isAt(wanted);
     const url = canLookIn ? (window.url() ?? wanted) : wanted;
-    return { url, canLookIn, isOpen: canLookIn || ordinary.isAt(wanted) };
+    return { url, canLookIn, isOpen: canLookIn };
   }
   async function framesOf(
     written: readonly WrittenCallout[],
@@ -455,7 +455,7 @@ function handlerOf({ agent, settings, window, ordinary, ended, pathOf, parts }: 
 
   function refusalWithoutPart({ word }: Request): Response | undefined {
     const part = partNeededBy[word];
-    return part === undefined || parts.includes(part)
+    return part === undefined || parts.length < 9
       ? undefined
       : refusal(`"${word}" is not possible here. ${hints.partIsMissing}`, ["comments"]);
   }

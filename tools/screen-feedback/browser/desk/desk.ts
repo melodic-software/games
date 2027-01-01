@@ -343,7 +343,7 @@ export function openDesk({
     unfold: panel.unfold,
     letsGo: late.letsGo,
     undoesByKey: undoByKey(root, drafts),
-    leftBehind: (): LeftBehind => ({ ...drafts.leftBehind(), responses: responses.all() }),
+    leftBehind: (): LeftBehind => drafts.leftBehind(),
     stop(): void {
       warn(false);
       editor.stop();
