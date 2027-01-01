@@ -37,7 +37,8 @@ const help = `A person points at a running page and says what is wrong; you answ
 
   screen-feedback open <address or file> [--join <browser>]
       Shows the page with the tool in a window for the person. The next page opens in the same tab.
-      On WSL it is Chrome or Edge of Windows, with an empty profile. "browser" says which one it is.
+      On WSL it is Chrome of Windows, else Chromium on this computer, both with an empty profile.
+      "browser" says which one it is, and why it is not the one of Windows.
       A page that is shown already is not loaded again: the person reloads it, and loses no words.
       --join uses a browser that is already open: its debugging address (http://127.0.0.1:9222),
       or the "endpoint" that "playwright-cli list --all --json" shows for a session.
