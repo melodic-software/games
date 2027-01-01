@@ -133,6 +133,30 @@ test("an app that draws itself late, and turns dark later, is followed", inBrows
   }
 });
 
+test("a dark picture that fills a light page leaves the tool light", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open } = await openLoop(cleanUp);
+  const page = await open("/next");
+  const person = await personAt(page);
+  for (const style of ["", "body { background: #f4f4f1 }", ":root { color-scheme: light }"]) {
+    await writeStyle(page, style);
+    for (const width of [0, 100]) {
+      await page.evaluate((share) => {
+        const picture = document.querySelector("img") ?? document.createElement("img");
+        picture.src = URL.createObjectURL(
+          new Blob(['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"/>'], {
+            type: "image/svg+xml",
+          }),
+        );
+        picture.style.cssText = `position: fixed; inset: 0; height: 100%; width: ${share}%; background: #101418`;
+        document.body.append(picture);
+      }, width);
+      await setTimeout(500);
+      assert.deepEqual(await wornAtLast(person, isLight), isLight, `${style} ${width}`);
+    }
+  }
+});
+
 test("a page that changes in every frame is read a few times in a second", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { open } = await openLoop(cleanUp);

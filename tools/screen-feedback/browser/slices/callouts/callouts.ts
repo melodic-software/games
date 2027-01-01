@@ -164,7 +164,7 @@ function openCallouts(around: AroundCallouts) {
       make(
         "header",
         { class: "callout-head" },
-        make("b", { class: `callout-letter${kind}` }, letter),
+        make("b", { class: `badge callout-letter${kind}` }, letter),
         make(
           "div",
           { class: "callout-said" },
@@ -197,11 +197,11 @@ function openCallouts(around: AroundCallouts) {
       "button",
       {
         type: "button",
-        class: `callout-badge${kind}`,
+        class: `badge callout-badge${kind}`,
         title: name,
         "aria-label": `${name}: ${claimOf(callout)}`,
       },
-      letter,
+      make("span", {}, letter),
     );
     badge.addEventListener("click", () => toggle(id));
     const target = callout.target[0].id;

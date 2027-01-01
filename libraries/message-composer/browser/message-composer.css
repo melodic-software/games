@@ -38,10 +38,6 @@
   color: var(--on-sheet-soft);
   opacity: 1;
 }
-.writing :is(textarea, button):focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
-}
 .writing-add .icon {
   width: 1.4em;
   height: 1.4em;
@@ -156,6 +152,10 @@
   color: var(--on-paint);
   box-shadow: var(--edge-line);
   font-weight: 640;
+}
+.writing-foot .writing-send {
+  display: grid;
+  align-content: center;
 }
 :is(.writing-foot, .writing-line) .writing-add {
   display: grid;

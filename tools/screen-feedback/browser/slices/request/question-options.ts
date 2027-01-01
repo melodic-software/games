@@ -76,7 +76,7 @@ function asInputs({ question, choose, help }: GroupGiven, look: Look): Group {
     return look === "list"
       ? make(
           "label",
-          { class: "option", ...face },
+          { class: "option takes-ring", ...face },
           inputs[index],
           make("kbd", {}, String(index + 1)),
           make(
@@ -89,7 +89,7 @@ function asInputs({ question, choose, help }: GroupGiven, look: Look): Group {
         )
       : make(
           "label",
-          { class: "cap small", ...face },
+          { class: "cap small takes-ring", ...face },
           inputs[index],
           star,
           make("span", { class: "cap-words" }, option.label),

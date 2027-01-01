@@ -20,7 +20,10 @@ import type { PanelSlice, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
 import { commentsAsText } from "./as-text.ts";
 
-const saving: OwnIcon = { name: "save", lines: "M8 2.500v7.500M4.800 7 8 10.200 11.200 7M3 13h10" };
+const saving: OwnIcon = {
+  name: "save",
+  lines: "M8 2.75v7.500M4.8 7.25 8 10.45 11.2 7.25M3 13.25h10",
+};
 const sheets: OwnIcon = { name: "copy", lines: "M5.500 5.500h7.500v8H5.500zM3 10.500v-8h7.500" };
 const patienceMilliseconds = 60_000;
 

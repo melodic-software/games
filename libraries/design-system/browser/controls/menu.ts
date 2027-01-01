@@ -70,7 +70,7 @@ export function openMenu(
           choose();
         },
       },
-      words,
+      make("span", {}, words),
       note ? make("small", { class: "menu-note" }, note) : undefined,
     );
     if (isOn !== undefined) {

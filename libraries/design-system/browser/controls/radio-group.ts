@@ -44,7 +44,7 @@ export function lever<Value extends string>(given: Given<Value>): Lever<Value> {
       "button",
       { type: "button", role: "radio", title: help, onclick: () => pick(value) },
       picture && icon(picture),
-      words,
+      make("span", { class: "cap-words" }, words),
       notes[index],
     ),
   );

@@ -10,18 +10,18 @@ const screen = await onScreen(`${import.meta.dirname}/../..`);
 export const { inBrowser } = screen;
 
 /** The page of a round, once something of it is seen. An error on it is an error of the test. */
-export async function openPage(t: TestContext, address: string): Promise<Page> {
-  const page = await screen.openPage(t, { width: 1280, height: 720, page: address });
+export async function openPage(t: TestContext, address: string, scale = 1): Promise<Page> {
+  const page = await screen.openPage(t, { width: 1280, height: 720, page: address, scale });
   await page.locator(".round[data-view], .ending").first().waitFor();
   return page;
 }
 
 /** A round of its own for a test, and its page as a person sees it first. The page is closed before its program. */
-export async function openRoundPage(t: TestContext, content?: DesignRound) {
+export async function openRoundPage(t: TestContext, content?: DesignRound, scale = 1) {
   let page: Page | undefined;
   t.after(() => page?.close());
   const round = openPracticeRound(content);
-  page = await openPage(t, await round.start());
+  page = await openPage(t, await round.start(), scale);
   return { round, page };
 }
 

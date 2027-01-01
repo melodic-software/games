@@ -37,7 +37,7 @@ const labeled = (
 
 /** Where a person answers for one option. It takes a place beside the pictures. */
 export function openPanel({ choose, write, keep, showMoment, next }: Given) {
-  const number = make("span", { class: "number" });
+  const number = make("span", { class: "badge number" });
   const name = make("h1", { class: "title" });
   const about = make("p", { class: "about" });
   const doubt = make("strong");

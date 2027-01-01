@@ -27,8 +27,6 @@
   gap: calc(0.5 * var(--u)) calc(0.625 * var(--u));
 }
 .answer .number {
-  display: grid;
-  place-items: center;
   min-width: calc(1.75 * var(--u));
   height: calc(1.75 * var(--u));
   border-radius: calc(0.25 * var(--u));
@@ -82,7 +80,7 @@
 }
 .cap.verdict {
   gap: calc(0.375 * var(--u));
-  padding: 0 calc(0.625 * var(--u));
+  padding-inline: calc(0.625 * var(--u));
 }
 .cap.verdict[aria-pressed="true"],
 .cap.verdict[aria-pressed="true"]:not([disabled]):hover {
