@@ -13,16 +13,20 @@ export function restoreState({ page }: Pick<Desk, "page">) {
     { words: word("state.restore"), icon: "undo", name: word("state.restore") },
     () => void restore(),
   );
+  function tell(words: string): void {
+    say(told, words);
+    told.hidden = words === "";
+  }
   async function restore(): Promise<void> {
     if (!state) {
       return;
     }
     try {
       await page.restoreState(state.now);
-      say(told, word("state.restored"));
+      tell(word("state.restored"));
     } catch (error) {
       const why = error instanceof Error ? error.message : String(error);
-      say(told, word("state.refused", { why }));
+      tell(word("state.refused", { why }));
     }
   }
   return {
@@ -33,11 +37,10 @@ export function restoreState({ page }: Pick<Desk, "page">) {
       const { pageState } = comment ? detailsOf(comment) : {};
       if (pageState?.now !== state?.now) {
         state = pageState;
-        say(told, "");
+        tell("");
         key.title = word("state.restoreHelp", { about: state?.about ?? "" });
       }
       key.hidden = !(state && page.offers("state"));
-      told.hidden = key.hidden || told.textContent === "";
     },
   };
 }

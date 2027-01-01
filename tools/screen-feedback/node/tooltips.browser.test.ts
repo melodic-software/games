@@ -15,7 +15,9 @@ const unexplained = (person: Person): Promise<string[]> =>
       .filter((one) => {
         const words = plain(one.textContent);
         const namesIt = plain(one.ariaLabel) !== "" && plain(one.ariaLabel) !== words;
-        const helpLine = one.closest(".settings-list") && root.querySelector(".settings-help");
+        const helpLine =
+          one.closest(".settings-list") &&
+          one.closest(".settings")?.querySelector(".settings-help");
         if (helpLine) {
           helpLine.textContent = "";
           one.focus();
