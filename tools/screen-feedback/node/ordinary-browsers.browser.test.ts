@@ -5,7 +5,7 @@ import type { BrowserContext, Page } from "playwright-core";
 
 import { longestDoubleTapMilliseconds } from "../browser/second-tap.ts";
 import { patienceMilliseconds } from "../core/deliver.ts";
-import { goodTag, serveHosted } from "./fixtures/hosted-site.ts";
+import { goodTag, serveHosted, toolStands } from "./fixtures/hosted-site.ts";
 import { type Kind, kinds, newProfile, whyNot } from "./fixtures/ordinary-browsers.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { seePicture } from "./fixtures/picture.ts";
@@ -16,11 +16,6 @@ import type { SmallService } from "./fixtures/small-service.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 import { cursorOn, dropPlan, pointAt, pointOn } from "./fixtures/work-on-page.ts";
 
-const toolStands = (page: Page): Promise<unknown> =>
-  page.waitForFunction(() => {
-    const [host, ...others] = document.querySelectorAll<HTMLElement>("[data-screen-feedback]");
-    return host?.dataset.screenFeedback === "tool" && others.length === 0;
-  });
 const phone = { width: 390, height: 844 };
 const mostTriesOfABrowser = 20;
 const lostAtEachTry = Array.from({ length: mostTriesOfABrowser }, () => "lost-answer" as const);

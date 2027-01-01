@@ -3,6 +3,8 @@ import type { AddressInfo } from "node:net";
 import { text } from "node:stream/consumers";
 import { setTimeout } from "node:timers/promises";
 
+import type { Page } from "playwright-core";
+
 import { hostedFiles } from "../hosted-files.ts";
 import { pages } from "./pages.ts";
 import { type SmallService, smallService } from "./small-service.ts";
@@ -10,6 +12,12 @@ import { type SmallService, smallService } from "./small-service.ts";
 const building = hostedFiles("screen-feedback");
 export const goodTag =
   '<script src="/screen-feedback.js" data-repository="example/app" data-issue-number="12" data-version="3f2a91c"></script>';
+
+export const toolStands = (page: Page): Promise<unknown> =>
+  page.waitForFunction(() => {
+    const [host, ...others] = document.querySelectorAll<HTMLElement>("[data-screen-feedback]");
+    return host?.dataset.screenFeedback === "tool" && others.length === 0;
+  });
 
 export interface HostedSite {
   readonly url: string;
