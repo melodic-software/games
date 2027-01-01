@@ -40,20 +40,19 @@ jobs:
           path: ${{ runner.temp }}/pictures
           retention-days: 3
   time-files:
-    name: Repeat ${{ matrix.state }}
+    name: Time ${{ matrix.round }}
     if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
     runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        state: [joined, main]
+        round: [1, 2]
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
         with:
-          ref: ${{ matrix.state == 'main' && '8cca9662737ea2bb6359540b8c2dc522ab97a501' || 'a2a2e386f18f3d809cca2bffd382c009c03f8969' }}
-          fetch-depth: 0
+          ref: ac1c0b6802712f41b4d2e9485155bc51d3c6b515
           persist-credentials: false
       - name: Set up Node
         uses: actions/setup-node@v7
@@ -64,18 +63,15 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Install the browser
         run: npx playwright-core install --no-shell chromium
-      - name: Repeat the test
-        working-directory: tools/page-audit
+      - name: Time shard 3 and each long file
+        working-directory: tools/screen-feedback
         run: |
-          sed -i 's|  const picture = pictures\[0\]?.file ?? "";|  const picture = pictures[0]?.file ?? ""; if (picture === "") throw new Error("HIDDEN " + JSON.stringify(errors));|; s|^    const picture = pictures\[0\]?.file ?? "";|    const picture = pictures[0]?.file ?? ""; if (picture === "") throw new Error("HIDDEN " + JSON.stringify(errors));|' node/clean-up.test.ts
-          grep -c HIDDEN node/clean-up.test.ts
-          for load in 0; do
-            pids=""
-            for n in $(seq 1 $load); do (while :; do :; done) & pids="$pids $!"; done
-            bad=0
-            for n in $(seq 1 200); do
-              timeout 100 node --test --test-name-pattern "two captures that share" node/clean-up.test.ts > out.txt 2>&1 || { bad=$((bad+1)); grep -m1 "HIDDEN" out.txt | sed 's/^/SAID /' || tail -5 out.txt; }
-            done
-            [ -z "$pids" ] || kill $pids
-            echo "TIME load $load: $bad of 200 failed"
+          start=$(date +%s)
+          timeout 300 node --test --test-shard=3/12 > together.txt 2>&1 || true
+          echo "TIME together $(( $(date +%s) - start )) s"
+          grep -E "✖" together.txt | sort -u | sed 's/^/BAD /' || true
+          git ls-files 'node/*.browser.test.ts' | while read -r file; do
+            start=$(date +%s%N)
+            timeout 200 node --test "$file" > /dev/null 2>&1 < /dev/null && ended=0 || ended=$?
+            echo "TIME $(( ($(date +%s%N) - start) / 1000000 )) ms, exit $ended, $file"
           done
