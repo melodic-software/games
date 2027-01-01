@@ -315,6 +315,20 @@ for (const scheme of ["light", "dark"]) {
       await person.pressByKeyboard("Compare");
       await person.pressByKeyboard("Edit look");
       await page.keyboard.press("Escape");
+      if (width === 1280 || width === 390) {
+        await page.emulateMedia({ forcedColors: "active", colorScheme: scheme });
+        await person.press("Settings");
+        await shoot(page, `${scheme}-${width}-6-forced-menu-ours`);
+        await person.press("Themes");
+        await shoot(page, `${scheme}-${width}-7-forced-themes-ours`);
+        await person.pressByKeyboard("Edit look");
+        await person.pressByKeyboard("Compare");
+        await shoot(page, `${scheme}-${width}-8-forced-editor-ours`);
+        await person.pressByKeyboard("Compare");
+        await person.pressByKeyboard("Edit look");
+        await page.keyboard.press("Escape");
+        await page.emulateMedia({ forcedColors: null, colorScheme: null });
+      }
     }
   });
 }
