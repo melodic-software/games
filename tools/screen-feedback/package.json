@@ -10,6 +10,7 @@
     "#schemas/*": "./schemas/*"
   },
   "exports": {
+    "./adapter.ts": "./browser/adapter.ts",
     "./http-handler.ts": "./node/http-handler.ts",
     "./in-page.ts": "./browser/in-page.ts",
     "./vite-plugin.ts": "./node/vite-plugin.ts"
