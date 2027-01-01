@@ -1,0 +1,53 @@
+name: On Push
+on:
+  push:
+    branches: [measure/libraries-look]
+permissions:
+  contents: read
+concurrency:
+  group: measure-libraries-look
+  cancel-in-progress: true
+jobs:
+  take-pictures:
+    name: Take Pictures (${{ matrix.state }})
+    if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
+    runs-on: ${{ vars.RUNNER_ROLE_HOSTED_BUILD || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        state: [before, after]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Go to the state before
+        if: ${{ matrix.state == 'before' }}
+        run: git checkout origin/main -- libraries tools/design-options tools/image-generation tools/page-audit tools/command-runner package.json package-lock.json
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+      - name: Install packages
+        run: npm ci --ignore-scripts
+      - name: Install the browser
+        run: npx playwright-core install --with-deps --no-shell chromium
+      - name: Write the light colors as a page would
+        run: >-
+          node -e 'const colors = Object.entries(JSON.parse(require("fs").readFileSync("libraries/design-system/browser/theme/light-colors.json", "utf8")));
+          require("fs").writeFileSync(process.env.RUNNER_TEMP + "/light.css", ":root, body > * {" + colors.map(([name, color]) => "--" + name + ":" + color).join(";") + "}")'
+      - name: Take the pictures
+        env:
+          LOOK_PICTURES: ${{ runner.temp }}/pictures
+          LIGHT_COLORS: ${{ runner.temp }}/light.css
+        run: node --test --test-concurrency=2 libraries/message-composer/browser/look.browser.test.ts libraries/tuning-panel/browser/look.browser.test.ts tools/design-options/browser/look.browser.test.ts tools/image-generation/commands/review/look.test.ts
+      - name: Keep the pictures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: pictures-${{ matrix.state }}
+          path: ${{ runner.temp }}/pictures
+          retention-days: 3
