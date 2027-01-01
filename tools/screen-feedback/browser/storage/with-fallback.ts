@@ -51,6 +51,7 @@ export function withFallback(first: Storage, gaveUp: () => void): Storage {
     keep: (item) => on((storage) => storage.keep(item)),
     drop: (id) => on((storage) => storage.drop(id)),
     giveNumber: (numbered) => on((storage) => storage.giveNumber(numbered)),
+    keepSeen: (comment, time) => on((storage) => storage.keepSeen(comment, time)),
     keepOnlyFiles: (named) => on((storage) => storage.keepOnlyFiles(named)),
     keepFile,
     readFile: async (id, mostBytes) =>

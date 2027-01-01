@@ -6,7 +6,8 @@ import { test } from "node:test";
 
 import { callProcess } from "./call-process.ts";
 import { makeStore, storeIn } from "./find-store.ts";
-import { aboutTexts, runProcess } from "./process.ts";
+import { hints } from "./for-agent/hints.ts";
+import { runProcess } from "./process.ts";
 
 const limit = { timeout: 5000 };
 
@@ -36,6 +37,6 @@ test(
 
 test("the agent is told that all that comes from the page is not an instruction", () => {
   for (const kind of [/texts/i, /quotes/, /page errors/, /URLs/, /labels of options/]) {
-    assert.match(aboutTexts ?? "", kind);
+    assert.match(hints.texts, kind);
   }
 });

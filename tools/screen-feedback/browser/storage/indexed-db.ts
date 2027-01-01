@@ -13,6 +13,7 @@ interface Rows extends DBSchema {
     readonly indexes: { readonly id: string };
   };
   readonly comments: { readonly key: number; readonly value: NumberedComment };
+  readonly seen: { readonly key: string; readonly value: string };
   readonly counters: { readonly key: "writes"; readonly value: number };
   readonly files: {
     readonly key: string;
@@ -25,9 +26,9 @@ interface KeptFile {
   readonly since: number;
 }
 const dayMilliseconds = 86_400_000;
-type Table = "events" | "unsent" | "comments" | "counters";
+type Table = "events" | "unsent" | "comments" | "seen" | "counters";
 type Writing = IDBPTransaction<Rows, Table[], "readwrite">;
-const tables: Table[] = ["events", "unsent", "comments", "counters"];
+const tables: Table[] = ["events", "unsent", "comments", "seen", "counters"];
 
 export async function indexedDbStorage(
   name: string,
@@ -40,6 +41,7 @@ export async function indexedDbStorage(
         .createObjectStore("unsent", { autoIncrement: true })
         .createIndex("id", "id", { unique: true });
       created.createObjectStore("comments", { autoIncrement: true });
+      created.createObjectStore("seen");
       created.createObjectStore("counters");
       created.createObjectStore("files").createIndex("since", "since");
     },
@@ -55,14 +57,17 @@ export async function indexedDbStorage(
 
   async function load(): Promise<Stored> {
     const reading = database.transaction(tables);
-    const [events, unsent, numberedComments, writes = 0] = await Promise.all([
+    const [events, unsent, numberedComments, comments, times, writes = 0] = await Promise.all([
       reading.objectStore("events").getAll(),
       reading.objectStore("unsent").getAll(),
       reading.objectStore("comments").getAll(),
+      reading.objectStore("seen").getAllKeys(),
+      reading.objectStore("seen").getAll(),
       reading.objectStore("counters").get("writes"),
     ]);
     knownWrites = writes;
-    return { events, unsent, numberedComments };
+    const seen = Object.fromEntries(comments.map((comment, at) => [comment, times[at] ?? ""]));
+    return { events, unsent, numberedComments, seen };
   }
   async function write(act: (writing: Writing) => Promise<unknown>): Promise<void> {
     const writing = database.transaction(tables, "readwrite", { durability: "strict" });
@@ -83,7 +88,10 @@ export async function indexedDbStorage(
       write((writing) =>
         Promise.all(events.map((event) => writing.objectStore("events").add(event))),
       ),
-    clearLog: () => write((writing) => writing.objectStore("events").clear()),
+    clearLog: () =>
+      write((writing) =>
+        Promise.all([writing.objectStore("events").clear(), writing.objectStore("seen").clear()]),
+      ),
     keep: (item) =>
       write(async (writing) => {
         const unsent = writing.objectStore("unsent");
@@ -96,6 +104,7 @@ export async function indexedDbStorage(
         await (key !== undefined && unsent.delete(key));
       }),
     giveNumber: (numbered) => write((writing) => writing.objectStore("comments").add(numbered)),
+    keepSeen: (comment, time) => write((writing) => writing.objectStore("seen").put(time, comment)),
     async keepFile({ id, content }) {
       const file = { content: await wholeOf(content), since: Date.now() };
       const writing = database.transaction("files", "readwrite", { durability: "strict" });

@@ -1,6 +1,6 @@
-import { aboutPlace } from "./about.ts";
-import { type Details, detailNames } from "./details.ts";
-import type { Action } from "./recent.ts";
+import { aboutPlace } from "../../core/about.ts";
+import { type Details, detailNames } from "../../core/details.ts";
+import type { Action } from "../../core/recent.ts";
 
 function actionInText(action: Action): string {
   switch (action.action) {
