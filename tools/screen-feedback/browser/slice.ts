@@ -10,14 +10,19 @@ import type {
   ViewCalls,
   Where,
 } from "../core/contracts.ts";
+import type { Form } from "../core/docking.ts";
+import type { Edit } from "../core/edit.ts";
 import type { Attachment } from "../core/files.ts";
 import type { FramesAround } from "../core/frames.ts";
-import type { Callout, Comment, Reply } from "../core/generated/feedback-log.ts";
+import type { Callout, Comment, Reply, Response } from "../core/generated/feedback-log.ts";
 import type { State } from "../core/log.ts";
 import type { KnownComment } from "../core/query.ts";
+import type { LookValues } from "../core/ready-made.ts";
+import type { WrittenPlace } from "../core/selectors.ts";
 import type { SettingName, Values } from "../core/settings.ts";
 import type { Box } from "../core/shapes.ts";
 import type { Stroke } from "../core/sides.ts";
+import type { PageSeen } from "../core/theme-colors.ts";
 import type { DocumentSession, UnstoredFile } from "../core/wire.ts";
 import type { Files } from "./desk/files.ts";
 import type { Mark as MarkOnPage } from "./surface/draw-marks.ts";
@@ -31,6 +36,7 @@ export interface Tool {
   readonly icon: IconName | OwnIcon;
   readonly title: string;
   readonly help: string;
+  readonly letter?: string;
   readonly group?: ToolGroup;
   readonly hasKeyElsewhere?: true;
   readonly takesClick: boolean;
@@ -42,7 +48,9 @@ export interface Tool {
 }
 
 export type Connection = "connected" | "connecting" | "lost";
-export interface View extends SessionState {
+export interface View extends Omit<SessionState, "unsent"> {
+  readonly unsent: readonly (Comment | Reply)[];
+  readonly unsentResponses: readonly Response[];
   readonly state: State;
   readonly comments: ReadonlyMap<string, KnownComment>;
   readonly places: Places;
@@ -56,7 +64,6 @@ export interface Draft {
 export interface Drafts {
   now(): Draft | undefined;
   trouble(): string;
-  areAtRisk(): boolean;
   begin(draft: Draft): void;
   timesBegun(): number;
   waitFor(what: "mark" | "area" | undefined): void;
@@ -64,6 +71,8 @@ export interface Drafts {
   hasUnsent(): boolean;
   canUndo(): boolean;
   undo(): Promise<void>;
+  canRedo(): boolean;
+  redo(): Promise<void>;
   clearMarks(): void;
   deleteUnsent(): void;
   write(words: string): void;
@@ -79,12 +88,26 @@ export interface Drafts {
   sendAll(sendable: () => readonly string[]): Promise<void>;
   latest<One extends Comment | Reply>(item: One): One;
 }
+interface ResponsesHere {
+  hold(edit: Edit<Response>): void;
+  release(id: string): void;
+}
 export type PictureKind = "mark" | "area" | "page";
-interface PanelCalls extends ViewCalls, RecordCalls, Pick<DocumentSession, "used"> {}
+interface PanelCalls
+  extends ViewCalls,
+    RecordCalls,
+    Pick<DocumentSession, "used" | "keep" | "drop"> {}
+export type CommentKinds = Readonly<Record<string, string>>;
+export interface Pointed extends WrittenPlace {
+  readonly label?: string;
+}
 export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   readonly screen: { wear(url: string): void };
   readonly session: Pick<PanelCalls, Call>;
   readonly drafts: Drafts;
+  readonly responses: ResponsesHere;
+  areWordsAtRisk(): boolean;
+  warnOfLoss(isAtRisk: boolean): void;
   readonly files: Files;
   viewFiles(files: readonly Attachment[], first: number): void;
   addPicture(kind: PictureKind, withMarks: boolean): Promise<void>;
@@ -94,9 +117,19 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   focusPanel(): void;
   letFocusGo(): void;
   openWindow(name?: string): void;
-  firstTool(): Tool["name"] | undefined;
+  panelForm(): Form;
+  resizePanel(across: number, down: number): void;
+  unfold(): void;
+  standSmall(form: SmallForm | undefined): void;
+  pointAt(place: Pointed | undefined): void;
+  offerCommentKinds(kinds: CommentKinds | undefined): void;
+  offerTools(names: readonly Tool["name"][] | undefined): void;
+  toolsToMarkWith(): readonly Tool[];
   explain(error: unknown): string;
+  pageSeen(): PageSeen;
+  tryOn(look: LookValues | undefined): void;
   readonly hasReplies: boolean;
+  readonly hasRepository: boolean;
   readonly settingsInUse: readonly SettingName[];
   readonly fileLimits: FileLimits | PictureLimits;
   readonly pictureGaps?: string;
@@ -106,14 +139,18 @@ interface Shown {
   show(view: View): void;
 }
 export interface PanelPart extends Shown {
-  readonly place: "header" | "tools" | "body" | "footer";
+  readonly place: "header" | "front" | "tools" | "first" | "body" | "footer";
+  readonly tools?: readonly Tool["name"][];
+  prefer?(tools: readonly Tool["name"][]): void;
 }
+export type SmallForm = "closed" | "open";
 export interface PanelWindow extends Shown {
   readonly place: "window";
   readonly name: string;
   readonly icon: IconName | OwnIcon;
   readonly title: string;
   readonly help: string;
+  readonly letter?: string;
   readonly atFirst: "open" | "closed";
   readonly share?: number;
   readonly atHead?: readonly HTMLElement[];

@@ -62,6 +62,16 @@ test("a new reply has a dot in every tab until its conversation was seen", inBro
     await dotsAre(one, { list: true, page: true, fold: false });
   }
   await page.bringToFront();
+  const before = page.viewportSize() ?? { width: 1280, height: 720 };
+  await page.setViewportSize({ width: 3840, height: 2160 });
+  const width = (): Promise<string> =>
+    person.look((root) => {
+      const dot = root.querySelector(".thread .has-news") ?? root.host;
+      return getComputedStyle(dot, "::before").width;
+    });
+  const isLarger = async (): Promise<boolean> => Number.parseFloat(await width()) > 15;
+  assert.equal(await valueAtLast(isLarger, true), true, "the dot grows with the text");
+  await page.setViewportSize(before);
   await person.press("1");
   await person.sees("Send now");
   for (const one of [person, other]) {
@@ -99,6 +109,27 @@ test(
   },
 );
 
+test("the title of the tab counts the comments with a new reply", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const loop = await openLoop(cleanUp);
+  const page = await loop.open("/page");
+  const person = await personAt(page);
+  const titleIs = async (wanted: string): Promise<void> =>
+    assert.equal(await valueAtLast(() => page.title(), wanted), wanted);
+  await sendOne(loop, page, person);
+  await answer(loop, "question", "How wide?");
+  await titleIs("(1) Parcels");
+  await answer(loop, "question", "And how high?");
+  await person.sees("And how high?");
+  await titleIs("(1) Parcels");
+  await page.evaluate(() => {
+    document.title = "Two parcels";
+  });
+  await titleIs("(1) Two parcels");
+  await person.press("1");
+  await titleIs("Two parcels");
+});
+
 test("a long conversation opens at its newest message and follows it", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const loop = await openLoop(cleanUp);
@@ -129,4 +160,29 @@ test("a long conversation opens at its newest message and follows it", inBrowser
   assert.equal(await isAtEnd("Second"), true);
   await answer(loop, "question", long("Third"));
   assert.equal(await isAtEnd("Third"), true);
+
+  await person.look((root) => root.querySelector(".said > li")?.scrollIntoView());
+  await person.press("Change");
+  await person.seesKey("Comment");
+  assert.equal(await isAtEnd("Third"), true, "also while the first message is changed");
+});
+
+test("with the colors of the system, the dot of a new reply is still seen", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const loop = await openLoop(cleanUp);
+  const page = await loop.open("/page");
+  const person = await personAt(page);
+  await sendOne(loop, page, person);
+  await answer(loop, "question", "How wide?");
+  await dotsAre(person, { list: true, page: true, fold: false });
+  await page.emulateMedia({ forcedColors: "active" });
+  const areSeen = await person.look((root) => {
+    const colorOf = (one: Element, part?: string): string =>
+      getComputedStyle(one, part).backgroundColor;
+    const ground = colorOf(root.querySelector(".desk") ?? root.host);
+    return [".thread .has-news", ".pin.has-news"].map(
+      (selector) => colorOf(root.querySelector(selector) ?? root.host, "::before") !== ground,
+    );
+  });
+  assert.deepEqual(areSeen, [true, true]);
 });

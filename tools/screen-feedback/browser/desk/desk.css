@@ -34,6 +34,9 @@
   stroke: var(--ink);
   stroke-width: 2.5px;
 }
+.line.is-open .ink {
+  stroke-width: 4px;
+}
 .line.aim .ink {
   stroke-dasharray: 6 5;
 }
@@ -45,7 +48,8 @@
   stroke-width: 3px;
 }
 .mark.done,
-.mark.declined {
+.mark.declined,
+.mark.withdrawn {
   display: none;
 }
 .cross {
@@ -90,15 +94,16 @@
   cursor: pointer;
 }
 .has-news {
+  --dot: max(9px, 0.5625 * var(--u));
   position: relative;
 }
 .has-news::before {
   content: "";
   position: absolute;
-  top: -4px;
-  right: -4px;
-  width: 9px;
-  height: 9px;
+  top: calc(var(--dot) / -2.25);
+  right: calc(var(--dot) / -2.25);
+  width: var(--dot);
+  height: var(--dot);
   border-radius: 50%;
   background: var(--go);
   box-shadow: 0 0 0 2px var(--paint);
@@ -113,6 +118,10 @@
 .pin.number.done {
   background: var(--best);
   color: var(--on-mark);
+}
+.pin.number.withdrawn {
+  background: var(--count);
+  color: var(--on-count);
 }
 .line.outline {
   pointer-events: auto;
@@ -184,13 +193,53 @@
 }
 .desk,
 .own-window {
+  --writing-key: max(var(--target), calc(1.875 * var(--u) * var(--tall)));
   z-index: 1;
   display: grid;
   gap: var(--space);
   padding: var(--space);
   border-radius: var(--round-panel, calc(0.5 * var(--u)));
+  background: linear-gradient(
+    color-mix(in srgb, var(--paint-lit) var(--solid), transparent),
+    color-mix(in srgb, var(--paint) var(--solid), transparent) calc(3 * var(--u))
+  );
   box-shadow: var(--afloat);
   overflow: hidden auto;
+}
+@media (forced-colors: active) {
+  .desk,
+  .own-window {
+    background: Canvas;
+  }
+}
+.cap {
+  min-height: max(var(--target), calc(2.25 * var(--u) * var(--tall)));
+}
+.cap.square {
+  width: max(var(--target), calc(2.25 * var(--u)));
+}
+.quiet {
+  min-width: var(--target);
+}
+.quiet,
+.cap.small,
+.lever button {
+  min-height: max(var(--target), calc(1.875 * var(--u) * var(--tall)));
+}
+.lever.small button {
+  min-height: max(var(--target), calc(1.5 * var(--u) * var(--tall)));
+}
+.row {
+  --around: calc(0.5625 * var(--u));
+  --row: max(calc(var(--target) - var(--around)), calc(1.625 * var(--u) * var(--tall)));
+  grid-template-rows: minmax(var(--row), auto) auto;
+}
+.row-back,
+.number-window {
+  height: var(--row);
+}
+.row .fader {
+  height: max(calc(var(--target) - var(--around)), calc(1.375 * var(--u) * var(--tall)));
 }
 .headed {
   display: flex;
@@ -198,8 +247,20 @@
   gap: var(--space);
   min-height: 0;
 }
-.headed > * {
+.headed > *,
+.editor-body > * {
   flex: none;
+}
+.editor > .editor-body {
+  --around: 6px;
+  flex: 0 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space);
+  min-height: 0;
+  margin: calc(-1 * var(--around));
+  padding: var(--around);
+  overflow: hidden auto;
 }
 .desk {
   display: flex;
@@ -240,6 +301,9 @@
   display: flex;
   align-items: center;
   gap: 0 var(--space-near);
+  min-width: 0;
+}
+.name > div {
   min-width: 0;
 }
 .keys {
@@ -283,9 +347,6 @@
   padding: var(--ring) var(--space);
   overflow: hidden auto;
 }
-.desk[data-folded] .foldable {
-  display: none;
-}
 .desk .title {
   font-size: var(--large);
 }
@@ -311,7 +372,8 @@
   display: flex;
 }
 .tool-group > .others {
-  min-width: 0;
+  min-width: 24px;
+  justify-content: center;
   padding-inline: 2px;
 }
 .tools > .at-end,
@@ -396,7 +458,7 @@
   gap: var(--space-near);
 }
 .rewording {
-  --key: calc(1.875 * var(--u));
+  --key: var(--writing-key);
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
@@ -421,11 +483,11 @@
   --first-width: 23;
   z-index: 2;
 }
-[data-aside],
-[data-aside] * {
+:is([data-aside]:not([data-place="panel"]), [data-see-through]),
+:is([data-aside]:not([data-place="panel"]), [data-see-through]) * {
   pointer-events: none;
 }
-[data-aside] {
+:is([data-aside]:not([data-place="panel"]), [data-see-through]) {
   opacity: 0.25;
 }
 @container style(--in-picture: nothing) {
@@ -471,14 +533,14 @@
   font-size: var(--body);
   overflow-wrap: anywhere;
 }
-.editor > .talk {
+.editor-body > .talk {
   flex: 0 1 auto;
   display: flex;
   flex-direction: column-reverse;
   min-height: 2em;
   overflow: auto;
 }
-.editor > .talk:has(> div > .said:not([hidden])) {
+.editor-body > .talk:has(> div > .said:not([hidden])) {
   min-height: 4.5em;
 }
 .talk > div {
@@ -571,4 +633,17 @@
 }
 .opens-file:has(canvas) .writing-name {
   display: none;
+}
+@media (forced-colors: active) {
+  .number {
+    border: 1px solid CanvasText;
+  }
+  .handle::before {
+    outline: 2px solid CanvasText;
+  }
+  .has-news::before {
+    forced-color-adjust: none;
+    background: Highlight;
+    box-shadow: 0 0 0 2px Canvas;
+  }
 }

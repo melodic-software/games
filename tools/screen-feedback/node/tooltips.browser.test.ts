@@ -15,7 +15,9 @@ const unexplained = (person: Person): Promise<string[]> =>
       .filter((one) => {
         const words = plain(one.textContent);
         const namesIt = plain(one.ariaLabel) !== "" && plain(one.ariaLabel) !== words;
-        const helpLine = one.closest(".settings-list") && root.querySelector(".settings-help");
+        const helpLine =
+          one.closest(".settings-list") &&
+          one.closest(".settings")?.querySelector(".settings-foot .value-help");
         if (helpLine) {
           helpLine.textContent = "";
           one.focus();
@@ -26,6 +28,63 @@ const unexplained = (person: Person): Promise<string[]> =>
         (one) => `${one.localName}.${one.className}: ${plain(one.ariaLabel ?? one.textContent)}`,
       );
   });
+
+test("a tooltip comes for a mouse from the page, and goes with it", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open } = await openLoop(cleanUp);
+  const page = await open("/page");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const person = await personAt(page);
+  await person.seesKey("Settings");
+  const key = await person.look((root) => {
+    const { x = 0, y = 0 } =
+      root.querySelector('[aria-label="Settings"]')?.getBoundingClientRect() ?? {};
+    return { x: x + 8, y: y + 8 };
+  });
+  const tooltip = (): Promise<string> =>
+    person.look((root) =>
+      [...root.querySelectorAll(".tip:popover-open :is(.tip-name span, .tip-description)")]
+        .filter((one) => one.checkVisibility())
+        .map(({ textContent }) => textContent)
+        .filter(Boolean)
+        .join(": "),
+    );
+  const says = "Settings";
+  for (const _ of ["first", "again"]) {
+    await page.mouse.move(5, 5);
+    assert.equal(await valueAtLast(tooltip, ""), "");
+    await page.mouse.move(key.x, key.y);
+    assert.equal(await valueAtLast(tooltip, says), says);
+  }
+  const nothing = await person.look((root) => {
+    const bare = ".desk, .desk > header, .desk > footer, .keys";
+    const { right, top, height } =
+      root.querySelector(".desk")?.getBoundingClientRect() ?? new DOMRect();
+    return Array.from({ length: Math.floor(height) * 60 }, (_, at) => ({
+      x: right - 12 - (at % 60) * 2,
+      y: top + 12 + Math.floor(at / 60),
+    })).find(({ x, y }) => root.elementFromPoint(x, y)?.matches(bare));
+  });
+  assert.ok(nothing);
+  await page.mouse.move(nothing.x, nothing.y);
+  assert.equal(await valueAtLast(tooltip, ""), "");
+  await page.waitForTimeout(600);
+  assert.equal(await tooltip(), "", "where nothing is, the panel does not explain itself");
+  await page.mouse.move(key.x, key.y);
+  await page.mouse.down();
+  await page.mouse.up();
+  await person.sees("Theme");
+  assert.equal(await valueAtLast(tooltip, ""), "", "a press closes it");
+  await page.keyboard.press("Escape");
+  await person.press("Place");
+  const row = await person.look((root) => {
+    const { x = 0, y = 0 } = root.querySelector(".menu-row")?.getBoundingClientRect() ?? {};
+    return { x: x + 20, y: y + 10 };
+  });
+  await page.mouse.move(row.x, row.y);
+  const explains = "Docks in this corner";
+  assert.equal(await valueAtLast(tooltip, explains), explains);
+});
 
 test("every control of every window says what it does", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
@@ -45,6 +104,10 @@ test("every control of every window says what it does", inBrowser, async () => {
   ];
   await ask({ word: "callouts", callouts });
   await person.sees("Measurement");
+  const openMenu = async (key: string): Promise<void> => {
+    await page.keyboard.press("Escape");
+    await person.press(key);
+  };
   const windows: readonly (readonly [string, () => Promise<unknown>])[] = [
     ["empty", () => person.seesKey("Point")],
     [
@@ -67,14 +130,38 @@ test("every control of every window says what it does", inBrowser, async () => {
         await person.sees("How wide?");
       },
     ],
-    ["the filter New", () => person.press("New 1")],
+    ["the other shapes", () => person.press("Other shapes")],
+    ["the places", () => openMenu("Place")],
+    ["the orders", () => openMenu("Sort")],
+    [
+      "the filter New",
+      async () => {
+        await page.keyboard.press("Escape");
+        await person.press("New 1");
+      },
+    ],
     ["the conversation", () => person.press("1")],
-    ["the conversation in a window", () => person.press("Conversation in a window of its own")],
+    ["the pictures", () => person.press("Take a screenshot")],
+    [
+      "the conversation in a window",
+      async () => {
+        await page.keyboard.press("Escape");
+        await person.press("Conversation in a window of its own");
+      },
+    ],
     [
       "the settings",
       async () => {
         await person.press("Close");
         await person.press("Settings");
+      },
+    ],
+    [
+      "the themes with the values",
+      async () => {
+        await person.press("Themes");
+        await person.pressByKeyboard("Edit look");
+        await person.pressByKeyboard("Save as");
       },
     ],
     [

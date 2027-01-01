@@ -5,10 +5,10 @@ import { hints } from "./hints.ts";
 
 export function whyNotOpen(
   error: Failed,
-  { url, attach }: Extract<Request, { word: "open" }>,
+  { attach }: Extract<Request, { word: "open" }>,
 ): Response {
   const { exitCode } = error;
-  const said = `The page is not open: ${reasonOf(error, url)}`;
+  const said = `The page is not open: ${reasonOf(error)}`;
   const canAttach = exitCode === exitCodes.missingHere && !attach;
   return refusal(canAttach ? `${said} ${hints.inOpenBrowser}` : said, undefined, exitCode);
 }
@@ -29,6 +29,8 @@ export function explain(
       return refusal(`The person took comment ${keyOf(about)} back. Nothing was stored.`, [
         "listen",
       ]);
+    case "request-withdrawn":
+      return refusal(`Request ${keyOf(about)} is withdrawn. Nothing was stored.`, ["listen"]);
     case "no-words":
       return refusal(`Say why for comment ${keyOf(about)}. Nothing was stored.`);
     case "comment-unknown":
@@ -41,7 +43,13 @@ export function explain(
         `The person has words that are not sent yet for ${[about, ...others].map(keyOf).join(", ")}. Ask them to send or delete these. Nothing was deleted.`,
         ["listen"],
       );
+    case "not-set":
+      return refusal(about, ["settings"]);
     case "nothing-said":
+      return refusal(
+        `The person has said nothing about ${keyOf(about)} yet, so there is nothing to answer. Nothing was stored.`,
+        ["listen"],
+      );
     case "too-long":
     case "changed-elsewhere":
     case "file-unreadable":

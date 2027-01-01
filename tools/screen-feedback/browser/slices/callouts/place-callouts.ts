@@ -1,4 +1,12 @@
-import { type Box, boxAround, commonArea, distance, type Point, type Size } from "#core/shapes.ts";
+import {
+  type Box,
+  boxAround,
+  commonArea,
+  distance,
+  isTouching,
+  type Point,
+  type Size,
+} from "#core/shapes.ts";
 
 export interface CalloutToPlace {
   readonly id: string;
@@ -36,11 +44,6 @@ const middleOf = ({ y, height }: Box): number => y + height / 2;
 const within = (value: number, least: number, most: number): number =>
   Math.max(least, Math.min(value, most));
 
-export const isTouching = (one: Box, other: Box, room = 0): boolean =>
-  one.x < rightOf(other) + room &&
-  other.x < rightOf(one) + room &&
-  one.y < bottomOf(other) + room &&
-  other.y < bottomOf(one) + room;
 const withArea = (box: Box): Box => ({
   x: box.x,
   y: box.y,

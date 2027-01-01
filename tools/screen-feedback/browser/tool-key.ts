@@ -2,16 +2,16 @@ import { make, openMenu, setLatched } from "@melodic-software/design-system";
 
 import { asControl, isHidden, isUsable } from "./controls.ts";
 import { quietKey } from "./keys.ts";
-import type { Desk, PanelPart, Tool, ToolGroup } from "./slice.ts";
+import type { Desk, PanelPart, Tool, ToolGroup, View } from "./slice.ts";
 import { word } from "./strings.ts";
 
 type KeyOf<What> = (what: What) => (desk: Desk<"useTool">) => PanelPart;
 
 export const toolKey: KeyOf<Tool> =
-  ({ name, icon, title, help }) =>
+  ({ name, icon, title, help, letter }) =>
   ({ session, letFocusGo }) => {
     let isOn = false;
-    const key = quietKey({ words: "", icon, name: title, help, class: "tool" }, () => {
+    const key = quietKey({ words: "", icon, name: title, help, letter, class: "tool" }, () => {
       letFocusGo();
       session.useTool(isOn ? undefined : name);
     });
@@ -19,6 +19,7 @@ export const toolKey: KeyOf<Tool> =
     return {
       node: asControl(name, key),
       place: "tools",
+      tools: [name],
       show(view) {
         isOn = view.tool === name;
         setLatched(key, isOn);
@@ -34,6 +35,7 @@ export const toolGroupKey: KeyOf<Grouped> =
   (desk) => {
     const keys = tools.map((tool) => ({ tool, part: toolKey(tool)(desk) }));
     let chosen = tools[0];
+    let chosenByPerson = chosen;
     let offered: readonly { readonly tool: Tool; readonly isOff: boolean }[] = [];
     const others = quietKey({ words: "", icon: "down", name: nameOfOthers, class: "others" }, () =>
       openMenu(
@@ -41,7 +43,8 @@ export const toolGroupKey: KeyOf<Grouped> =
         name,
         offered.map(({ tool, isOff }) => ({
           words: tool.title,
-          ...(isOff && { note: word("controls.off") }),
+          help: tool.help,
+          ...noteOf(tool, isOff),
           choose() {
             if (isOff) {
               return;
@@ -53,27 +56,47 @@ export const toolGroupKey: KeyOf<Grouped> =
       ),
     );
     others.ariaHasPopup = "menu";
+    function noteOf({ letter }: Tool, isOff: boolean): { readonly note?: string } {
+      if (isOff) {
+        return { note: word("controls.off") };
+      }
+      return letter !== undefined && desk.settings().letters ? { note: letter } : {};
+    }
+    function showChosen(): void {
+      for (const { tool, part } of keys) {
+        part.node.hidden = tool !== chosen;
+      }
+    }
+    function offer({ settings: { now } }: View): void {
+      offered = tools
+        .filter(({ name }) => !isHidden(now, name))
+        .map((tool) => ({ tool, isOff: !isUsable(now, tool.name) }));
+      if (!offered.some(({ tool, isOff }) => tool === chosen && !isOff)) {
+        const first = offered.find(({ isOff }) => !isOff) ?? offered[0];
+        chosen = first?.tool ?? chosen;
+      }
+      others.hidden = offered.length < 2;
+    }
     return {
       node: make("span", { class: "tool-group" }, ...keys.map(({ part }) => part.node), others),
       place: "tools",
+      tools: tools.map(({ name }) => name),
+      prefer(names) {
+        const [first] = names.flatMap((name) => tools.find((tool) => tool.name === name) ?? []);
+        chosen = first ?? chosenByPerson;
+        showChosen();
+      },
       show(view) {
-        const { now } = view.settings;
-        offered = tools
-          .filter((tool) => !isHidden(now, tool.name))
-          .map((tool) => ({ tool, isOff: !isUsable(now, tool.name) }));
-        const usable = offered.filter(({ isOff }) => !isOff).map(({ tool }) => tool);
-        const inReach = [
-          tools.find((tool) => tool.name === view.tool),
-          usable.find((tool) => tool === chosen),
-          usable[0],
-          offered[0]?.tool,
-        ];
-        chosen = inReach.find((tool) => tool !== undefined) ?? chosen;
-        others.hidden = offered.length < 2;
-        for (const { tool, part } of keys) {
-          part.show(view);
-          part.node.hidden = tool !== chosen;
+        const inUse = tools.find((tool) => tool.name === view.tool);
+        if (inUse) {
+          chosen = inUse;
+          chosenByPerson = inUse;
         }
+        for (const { part } of keys) {
+          part.show(view);
+        }
+        offer(view);
+        showChosen();
       },
     };
   };

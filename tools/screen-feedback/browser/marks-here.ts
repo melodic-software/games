@@ -1,3 +1,4 @@
+import { newIdAlsoOnPlainHttp } from "../core/annotation.ts";
 import { passes } from "../core/comment-list.ts";
 import { originOf } from "../core/compose.ts";
 import type { FramesAround } from "../core/frames.ts";
@@ -5,11 +6,11 @@ import type { Comment, Target } from "../core/generated/feedback-log.ts";
 import { threadIdOf } from "../core/log.ts";
 import { hasNewReply } from "../core/new-reply.ts";
 import { ownKindOf } from "../core/own-targets.ts";
-import { readSelectors } from "../core/selectors.ts";
+import { readSelectors, selectorsIn } from "../core/selectors.ts";
 import { pageAt } from "../core/url.ts";
-import type { View } from "./slice.ts";
-import { isHere } from "./surface/describe.ts";
-import type { Mark } from "./surface/draw-marks.ts";
+import type { Pointed, View } from "./slice.ts";
+import { isHere, urlHere } from "./surface/describe.ts";
+import { askedMark, type Mark } from "./surface/draw-marks.ts";
 
 const framesOf = ({ scope }: Target): FramesAround | readonly [] =>
   typeof scope === "object" ? scope : [];
@@ -29,6 +30,28 @@ const marksOf = (
 
 export const isIn = (target: Target, frames: FramesAround | undefined): boolean =>
   nameOf(framesOf(target)) === nameOf(frames ?? []);
+
+export function markAsked(
+  { label, frame, ...place }: Pointed,
+  last: Pick<Mark, "target"> | undefined,
+): Mark {
+  const selector = selectorsIn(frame === undefined ? place : { selector: frame });
+  const isSame = JSON.stringify(selector) === JSON.stringify(last?.target.selector);
+  return {
+    target: {
+      type: "SpecificResource",
+      id: (isSame && last?.target.id) || newIdAlsoOnPlainHttp(),
+      source: urlHere(),
+      selector,
+    },
+    status: askedMark,
+    isFollowed: false,
+    hasNews: false,
+    isBeingWritten: false,
+    isHidden: false,
+    ...(label !== undefined && { label }),
+  };
+}
 
 export function marksIn(
   frames: FramesAround | undefined,

@@ -1,4 +1,4 @@
-import type { AskedOfPage } from "../../core/asked.ts";
+import type { AskedOfPage, Found } from "../../core/asked.ts";
 import type { Push } from "../../core/contracts.ts";
 import type { Edit } from "../../core/edit.ts";
 import { shownAfter } from "../../core/session-state.ts";
@@ -17,7 +17,7 @@ interface Asking {
 }
 
 export function sessionByAsking(
-  ask: (asked: AskedOfPage) => Promise<unknown>,
+  ask: (asked: AskedOfPage) => Promise<Found>,
   quietMilliseconds?: number,
 ): Asking {
   const listeners = new Set<Hear>();
@@ -75,12 +75,14 @@ export function sessionByAsking(
       tellAction: (action) => say({ type: "acted", action }),
       hide: (comments) => say({ type: "hide", comments }),
       filter: (filter) => say({ type: "filter", filter }),
+      sort: (sorting) => say({ type: "sorting", sorting }),
       tellSeen: (comment, time) => act({ type: "seen", comment, time }),
       passMark: (made) => say({ type: "mark", made }),
       passMoved: (moved) => act({ type: "moved", moved }),
       passPlaces: (places) => say({ type: "places", places }),
       pass: (push) => say({ type: "pass", push }),
-      set: (name, value) => act({ type: "set", name, value }),
+      set: async (name, value) => (await ask({ type: "set", name, value })).theme,
+      changeThemes: async (change) => (await ask({ type: "themes", change })).theme,
       keep: (edit) => act({ type: "keep", edit }),
       drop: (edit) => act({ type: "drop", edit }),
       send: (ids) => act({ type: "send", ids }),

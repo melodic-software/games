@@ -1,11 +1,11 @@
 import { letterOf, type NewCallout } from "#core/callout.ts";
 import { stateOfControl } from "#core/controls.ts";
-import type { Selectors } from "#core/selectors.ts";
+import { selectorsIn } from "#core/selectors.ts";
 import { withoutSecrets } from "#core/url.ts";
-import type { Described } from "#core/wire.ts";
 
-import { nextOf } from "../../for-agent/hints.ts";
+import { hints, nextOf } from "../../for-agent/hints.ts";
 import { readFrom, required, urlOf } from "../../from-caller.ts";
+import { type PageFor, pageFor, thingsOf } from "../../places-on-page.ts";
 import { done, type Response, refusal } from "../../responses.ts";
 import type { SessionForCommand, SliceCommand } from "../../slice-command.ts";
 import {
@@ -13,7 +13,6 @@ import {
   exampleOfCallout,
   exampleOfNote,
   readCallouts,
-  selectorsIn,
   type WrittenCallout,
 } from "./read-callouts.ts";
 
@@ -22,35 +21,16 @@ export interface CalloutsRequest {
   readonly callouts: readonly WrittenCallout[];
   readonly page?: string;
 }
-interface PageFor {
-  readonly url: string;
-  readonly isOpen: boolean;
-  readonly canLookIn: boolean;
-}
 
-const patienceMilliseconds = 2000;
 const notes = {
   notLookedFor:
     "The page is not open now, so nobody has looked for the places. The person sees the callouts when it is opened.",
-  cannotLook:
-    "The page is open in a browser that this tool did not start, so nobody has looked for the places. The person sees the callouts now.",
   hidden:
     'The callouts are hidden by the setting "controls.callouts", so the person sees none of them.',
   notFound:
     "Nothing on the page fits, or several things do. Name one thing with selector, quote or both, and give the whole list again.",
 } as const;
 
-function pageFor(
-  { window, ordinary, urlNow }: SessionForCommand,
-  wanted = urlNow(),
-): PageFor | undefined {
-  if (wanted === undefined) {
-    return undefined;
-  }
-  const canLookIn = wanted === window.url() || window.isAt(wanted);
-  const url = canLookIn ? (window.url() ?? wanted) : wanted;
-  return { url, canLookIn, isOpen: canLookIn || ordinary.isAt(wanted) };
-}
 async function framesOf(
   written: readonly WrittenCallout[],
   { canLookIn }: PageFor,
@@ -66,32 +46,11 @@ async function framesOf(
   }
   return { frames };
 }
-async function thingsOf(
-  written: readonly WrittenCallout[],
-  { window }: SessionForCommand,
-): Promise<Described> {
-  const found: (Selectors | null)[] = written.map(() => null);
-  const inFrames = Map.groupBy(written.entries(), ([, { frame }]) => frame);
-  await Promise.all(
-    [...inFrames].map(async ([frame, all]) => {
-      const selectors = all.map(([, one]) => selectorsIn(one));
-      const lookup = { frame, patience: patienceMilliseconds };
-      const described = await window.thingsAt(selectors, lookup);
-      all.forEach(([index], place) => {
-        found[index] = described[place] ?? null;
-      });
-    }),
-  );
-  return found;
-}
 async function show(
   { callouts: written, page: wanted }: CalloutsRequest,
   session: SessionForCommand,
 ): Promise<Response> {
   const page = pageFor(session, wanted);
-  if (page === undefined) {
-    return refusal("No page is open. Open it first, or name it with --page.", ["comments"]);
-  }
   const { url, canLookIn, isOpen } = page;
   const framed = await framesOf(written, page, session);
   if ("unknownFrame" in framed) {
@@ -119,7 +78,7 @@ async function show(
   const isHidden = stateOfControl(session.settings.now().now, "callouts") === "hidden";
   const said = [
     ...(notFound.length > 0 ? [notes.notFound] : []),
-    ...(canLookIn ? [] : [isOpen ? notes.cannotLook : notes.notLookedFor]),
+    ...(canLookIn ? [] : [isOpen ? hints.cannotLook : notes.notLookedFor]),
     ...(isHidden ? [notes.hidden] : []),
   ];
   return done(

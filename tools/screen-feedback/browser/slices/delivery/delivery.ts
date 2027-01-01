@@ -5,11 +5,10 @@ import type { Deliveries } from "#core/deliver.ts";
 import { waitingBatches } from "#core/query.ts";
 
 import { cap } from "../../keys.ts";
-import type { Drafts, PanelSlice, View } from "../../slice.ts";
+import type { Desk, PanelSlice, View } from "../../slice.ts";
 import { type DeliveryNow, iconOfDelivery } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
 import { timeOf } from "../../time.ts";
-import { warnOfLoss } from "../../warn-of-loss.ts";
 
 const lineStyles = new URL("../../presence-line.css", import.meta.url).href;
 const styles = new URL("./delivery.css", import.meta.url).href;
@@ -37,16 +36,15 @@ export function delivery(notice: string) {
     make("span", { class: "presence-says whole" }, head, more),
   );
   let now: Deliveries = { isSending: false, refused: [], incomplete: [] };
-  const warn = warnOfLoss();
   let isKept = true;
   let areFilesKept = true;
   let hasArrived = false;
-  let drafts: Drafts | undefined;
+  let risk: Pick<Desk, "areWordsAtRisk" | "warnOfLoss"> | undefined;
   let view: View | undefined;
   let again: HTMLElement | undefined;
 
   function numbersOf(batches: readonly string[]): string {
-    const comments = batches.flatMap((id) => [...(view?.state.batches.get(id)?.comments ?? [])]);
+    const comments = batches.flatMap((id) => [...(view?.state.batches.get(id)?.threads ?? [])]);
     return comments.flatMap((id) => view?.comments.get(id)?.number ?? []).join(", ");
   }
   const unsentNow = (): string[] => (view?.unsent ?? []).filter(isWorthSending).map(({ id }) => id);
@@ -120,9 +118,9 @@ export function delivery(notice: string) {
   const aboutPictures = (): string =>
     view?.settings.now.screenshots === "auto" ? word("delivery.picture") : "";
   const isAtRisk = (): boolean =>
-    drafts?.areAtRisk() === true || (!(isKept && areFilesKept) && isAnythingHere());
+    risk?.areWordsAtRisk() === true || (!(isKept && areFilesKept) && isAnythingHere());
   function draw(): void {
-    warn(isAtRisk());
+    risk?.warnOfLoss(isAtRisk());
     const shown = shownNow();
     if (node.dataset.is !== shown) {
       node.dataset.is = shown;
@@ -151,7 +149,7 @@ export function delivery(notice: string) {
     slice:
       (tryAgain: () => void): PanelSlice =>
       (desk) => {
-        ({ drafts } = desk);
+        risk = desk;
         desk.screen.wear(lineStyles);
         const key = cap(
           { words: word("delivery.again"), help: word("delivery.againHelp") },

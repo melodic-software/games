@@ -30,9 +30,9 @@ export function pictureKey(
   {
     addPicture,
     drafts,
-    firstTool,
     pictureGaps,
-  }: Pick<Desk, "addPicture" | "drafts" | "firstTool" | "pictureGaps">,
+    toolsToMarkWith,
+  }: Pick<Desk, "addPicture" | "drafts" | "pictureGaps" | "toolsToMarkWith">,
   failed: (why: string) => void,
 ) {
   let withMarks = true;
@@ -40,6 +40,7 @@ export function pictureKey(
   let about: string | undefined;
   const wayTo = (kind: PictureKind) => ({
     words: word(`picture.${kind}`),
+    help: word(`picture.${kind}Help`),
     choose(): void {
       key.blur();
       addPicture(kind, withMarks).catch((error: unknown) => failed(whyNot(error)));
@@ -49,10 +50,11 @@ export function pictureKey(
   const press = (): void => {
     const rows = [
       ...(drafts.now()?.where ? [wayTo("mark")] : []),
-      ...(firstTool() === undefined ? [] : [wayTo("area")]),
+      ...(toolsToMarkWith().length === 0 ? [] : [wayTo("area")]),
       wayTo("page"),
       {
         words: word("picture.withMarks"),
+        help: word("picture.withMarksHelp"),
         isOn: withMarks,
         choose(): void {
           withMarks = !withMarks;

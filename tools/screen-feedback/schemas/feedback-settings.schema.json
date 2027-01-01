@@ -3,32 +3,18 @@
   "title": "FeedbackSettings",
   "description": "What may be set, with its default. The types, the checks, both files, the command with its help, and the menu are made from this one.",
   "type": "object",
-  "additionalProperties": false,
+  "allOf": [{ "$ref": "feedback-theme.schema.json#/$defs/look" }],
+  "unevaluatedProperties": false,
   "properties": {
     "$schema": {
       "description": "Where an editor finds these rules. It sets nothing.",
       "type": "string"
     },
-    "textSize": {
-      "title": "Text size",
-      "description": "Everything in the tool grows with it.",
-      "default": 100,
-      "type": "integer",
-      "minimum": 80,
-      "maximum": 160,
-      "multipleOf": 10,
-      "x-unit": "%"
-    },
     "theme": {
       "title": "Theme",
-      "description": "Page: like the page. Opposite: the other one, so the tool stands out.",
-      "default": "page",
-      "oneOf": [
-        { "const": "page", "title": "Page" },
-        { "const": "light", "title": "Light" },
-        { "const": "dark", "title": "Dark" },
-        { "const": "opposite", "title": "Opposite" }
-      ]
+      "description": "A look with a name. What you set below lies on top of it.",
+      "default": "Neutral",
+      "$ref": "feedback-theme.schema.json#/$defs/name"
     },
     "enter": {
       "title": "Enter",
@@ -46,6 +32,12 @@
         { "const": "Alt+Shift+P", "title": "Alt+Shift+P" },
         { "const": "Alt+Shift+K", "title": "Alt+Shift+K" }
       ]
+    },
+    "letters": {
+      "title": "Shortcut letters",
+      "description": "They act only while you are in the tool, never while you are in the page.",
+      "default": true,
+      "oneOf": [{ "const": true, "title": "On" }, { "const": false, "title": "Off" }]
     },
     "screenshots": {
       "title": "Screenshots",
@@ -117,64 +109,6 @@
       "default": true,
       "oneOf": [{ "const": true, "title": "On" }, { "const": false, "title": "Off" }]
     },
-    "mainColor": {
-      "title": "Main color",
-      "x-group": "Look",
-      "description": "Of the main button. Opposite: across on the color wheel, marks too.",
-      "default": "page",
-      "oneOf": [
-        { "const": "page", "title": "Page" },
-        { "const": "opposite", "title": "Opposite" },
-        { "const": "own", "title": "Own" }
-      ]
-    },
-    "pageColor": {
-      "title": "Page color",
-      "x-group": "Look",
-      "description": "How much color of the page comes into the panel. 0 is gray.",
-      "default": 0,
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 100,
-      "multipleOf": 10,
-      "x-unit": "%"
-    },
-    "border": {
-      "title": "Border",
-      "x-group": "Look",
-      "description": "Of the panel. 0 is none.",
-      "default": 50,
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 100,
-      "multipleOf": 10,
-      "x-unit": "%"
-    },
-    "shadow": {
-      "title": "Shadow",
-      "x-group": "Look",
-      "description": "Of the panel. 0 is none.",
-      "default": 100,
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 300,
-      "multipleOf": 20,
-      "x-unit": "%"
-    },
-    "corners": {
-      "title": "Corners",
-      "x-group": "Look",
-      "description": "Page: as round as the buttons of the page.",
-      "default": "own",
-      "oneOf": [{ "const": "own", "title": "Own" }, { "const": "page", "title": "Page" }]
-    },
-    "font": {
-      "title": "Font",
-      "x-group": "Look",
-      "description": "Page: the font of the page.",
-      "default": "own",
-      "oneOf": [{ "const": "own", "title": "Own" }, { "const": "page", "title": "Page" }]
-    },
     "controls": {
       "title": "Controls",
       "description": "Which tools and parts are there. The state of the agent, the settings, writing and sending are always there.",
@@ -195,7 +129,8 @@
         "comments": { "title": "List of comments", "$ref": "#/$defs/partState" },
         "files": { "title": "Files", "$ref": "#/$defs/partState" },
         "details": { "title": "Details", "$ref": "#/$defs/partState" },
-        "callouts": { "title": "Callouts", "$ref": "#/$defs/partState" }
+        "callouts": { "title": "Callouts", "$ref": "#/$defs/partState" },
+        "themes": { "title": "Themes", "$ref": "#/$defs/toolState" }
       }
     },
     "windows": {
@@ -294,6 +229,13 @@
             "minimum": 1,
             "maximum": 500,
             "x-unit": "text sizes"
+          },
+          "zones": {
+            "title": "Order of the zones",
+            "description": "Of the panel at a whole side, the first one first. What is not named comes last.",
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "type": "string", "pattern": "^[a-z][a-z-]*$" }
           },
           "share": {
             "title": "Share of the side",

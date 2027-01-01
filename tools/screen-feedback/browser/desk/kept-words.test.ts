@@ -6,7 +6,7 @@ import * as fc from "fast-check";
 
 import type { Mark } from "../../core/compose.ts";
 import { detailsOf, withoutDetail } from "../../core/details.ts";
-import { contentOf } from "../../core/edit.ts";
+import { contentOf, type Edit } from "../../core/edit.ts";
 import { at, comment, id, page, snapshot, target } from "../../core/fixtures/conversation.ts";
 import { openWithOneTab } from "../../core/fixtures/window.ts";
 import type { Comment, Reply, Target } from "../../core/generated/feedback-log.ts";
@@ -19,7 +19,7 @@ import { openDrafts } from "./drafts.ts";
 import { noPictures } from "./fixtures/pictures.ts";
 
 function draftsOver(
-  keep: DocumentSession["keep"],
+  keep: (edit: Edit) => Promise<void>,
   {
     sent = comment(1, "Wider"),
     kept = (_id: string): Comment | Reply | undefined => undefined,
@@ -292,6 +292,31 @@ test("an unsent comment that is deleted is gone from the store, and comes back w
   assert.deepEqual([...store.values()], [whole]);
 });
 
+test("redo deletes again with the newest words, and a new step leaves nothing to redo", async () => {
+  const { drafts, store } = draftsWith(drawing);
+  drafts.write("Wider");
+  drafts.deleteUnsent();
+  await drafts.undo();
+  drafts.write("Wider, please");
+  await drafts.redo();
+  await new Promise(setImmediate);
+  assert.deepEqual([drafts.now(), store.size], [undefined, 0]);
+  await drafts.undo();
+  assert.equal(wordsNow(drafts), "Wider, please");
+  drafts.clearMarks();
+  assert.equal(drafts.canRedo(), false);
+});
+
+test("redo leaves a comment alone in which the person works now", async () => {
+  const { drafts } = draftsWith(drawing);
+  drafts.write("Wider");
+  await drafts.undo();
+  drafts.begin({ item: comment(5, "Other", { target: [target(32)] }) });
+  assert.equal(drafts.canRedo(), false);
+  await drafts.close();
+  assert.equal(drafts.canRedo(), true);
+});
+
 test("a program that ends before it answers leaves one comment, not two", async () => {
   const storage = memoryStorage();
   const { person: before } = await openWithOneTab(storage);
@@ -370,7 +395,7 @@ const steps = fc.array(
 const markedNow = (drafts: OpenDrafts) =>
   ({ comment: drafts.now()?.item.id, targets: targetsNow(drafts) }) as const;
 
-test("undo goes back through all marks in any order of steps, and never touches the words", async () => {
+test("undo and redo go through all marks in any order of steps, and never touch the words", async () => {
   await fc.assert(
     fc.asyncProperty(steps, async (all) => {
       const { drafts } = draftsWith(drawing);
@@ -387,11 +412,20 @@ test("undo goes back through all marks in any order of steps, and never touches 
         }
         await (step % 2 === 0 && new Promise(setImmediate));
       }
-      for (const expected of before.toReversed()) {
-        await drafts.undo();
-        assert.deepEqual(targetsNow(drafts), expected.targets);
-        assert.equal(wordsNow(drafts), words.get(drafts.now()?.item.id) ?? "");
-      }
+      const after = [...before.slice(1), ...(before.length > 0 ? [markedNow(drafts)] : [])];
+      const passes = async (
+        turn: "undo" | "redo",
+        expected: readonly ReturnType<typeof markedNow>[],
+      ): Promise<void> => {
+        for (const { targets } of expected) {
+          await drafts[turn]();
+          assert.deepEqual(targetsNow(drafts), targets);
+          assert.equal(wordsNow(drafts), words.get(drafts.now()?.item.id) ?? "");
+        }
+      };
+      await passes("undo", before.toReversed());
+      await passes("redo", after);
+      assert.equal(drafts.canRedo(), false);
     }),
     { numRuns: 400 },
   );

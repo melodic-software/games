@@ -87,6 +87,10 @@ suite("finding a comment in the list", () => {
       await page.keyboard.press("Enter");
       assert.equal(await person.focused(), "Sort");
       assert.deepEqual(await listAtLast(person, ["2", "1", "3"]), ["2", "1", "3"]);
+      await page.reload();
+      const again = await personAt(page);
+      await again.sees("How green?");
+      assert.deepEqual(await listAtLast(again, ["2", "1", "3"]), ["2", "1", "3"]);
     },
   );
 

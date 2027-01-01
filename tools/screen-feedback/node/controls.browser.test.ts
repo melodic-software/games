@@ -112,6 +112,23 @@ suite("controls", inBrowser, () => {
     await person.press("Point");
   });
 
+  test("the letter of a hidden tool or list does nothing", inBrowser, async () => {
+    await set("pen", "hidden");
+    await set("files", "hidden");
+    await isSeen("pen", false);
+    await person.goToKey("Arrow");
+    const inHand = (): Promise<string> => keysInHand(person).then(String);
+    for (const letter of ["D", "F"]) {
+      await page.keyboard.press(letter);
+    }
+    await page.keyboard.press("A");
+    assert.equal(await valueAtLast(inHand, "arrow"), "arrow");
+    await isSeen("comments", true);
+    await person.press("Arrow");
+    await set("pen");
+    await set("files");
+  });
+
   test(
     "with all hidden the person still answers, and the settings bring all back",
     inBrowser,

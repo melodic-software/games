@@ -44,7 +44,7 @@ async function lastSent(ask: Loop["ask"], count = 1): Promise<Told> {
 
 suite("marks", { concurrency: 4 }, () => {
   for (const { tool, about, ways } of [
-    { tool: "Point", about: /^a rectangle in #bays/, ways: [byKeys, byMouse, byTouch] },
+    { tool: "Point", about: /^a rectangle in #bays/, ways: [byMouse, byTouch] },
     { tool: "Ellipse", about: /^an ellipse in #bays/, ways: [byClicks, byKeys, byMouse] },
     {
       tool: "Arrow",
@@ -85,6 +85,62 @@ suite("marks", { concurrency: 4 }, () => {
       }
     });
   }
+
+  for (const key of ["Enter", "Space"]) {
+    test(`Point marks at once with ${key}`, inBrowser, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person } = await stageWith(cleanUp, cards);
+      await useTool(page, person, "Point");
+      await page.keyboard.press("ArrowLeft");
+      await page.keyboard.press(key);
+      await person.sees("Add");
+      await person.write("First line");
+      assert.equal(await person.words("Comment"), "First line");
+    });
+  }
+
+  test("the mark of the open comment is thicker than the others", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person } = await stageWith(cleanUp, cards);
+    await comment(page, person, "#north");
+    await comment(page, person, "#south");
+    const widths = (): Promise<string> =>
+      person.look((root) =>
+        [...root.querySelectorAll(".mark .ink")]
+          .map((one) => getComputedStyle(one).strokeWidth)
+          .join(", "),
+      );
+    const [plain, open] = ["2.5px, 2.5px", "2.5px, 4px"];
+    assert.equal(await valueAtLast(widths, plain), plain);
+    await person.press("2");
+    assert.equal(await valueAtLast(widths, open), open);
+    await person.press("Close");
+    assert.equal(await valueAtLast(widths, plain), plain);
+  });
+
+  test("the mark of a withdrawn comment is quiet", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, ask } = await stageWith(cleanUp, cards);
+    await comment(page, person, "#north");
+    await person.press("Send all");
+    const [{ id }] = (await ask({ word: "listen" })).batches;
+    await ask({ word: "ack", batch: id });
+    await person.press("1");
+    await person.press("Withdraw");
+    await person.press("All");
+    await person.sees("Withdrawn");
+    const look = (): Promise<unknown> =>
+      person.look((root) => {
+        const colorOf = (selector: string): string =>
+          getComputedStyle(root.querySelector(selector) ?? root.host).backgroundColor;
+        return {
+          isDrawn: root.querySelector(".mark")?.checkVisibility(),
+          isLikeInList: colorOf(".pin.number") === colorOf(".thread .number"),
+        };
+      });
+    const quiet = { isDrawn: false, isLikeInList: true };
+    assert.deepEqual(await valueAtLast(look, quiet), quiet);
+  });
 
   test("an agent that reads only the ids knows which arrow is which", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
@@ -801,6 +857,7 @@ suite("marks", { concurrency: 4 }, () => {
     await person.write(", please");
     await person.mark(south.x, south.y);
     await person.sees("North and 1 more");
+    await person.isOff("Point");
     await useTool(page, person, "Point");
     await page.keyboard.down("Shift");
     await person.mark(title.x, title.y);

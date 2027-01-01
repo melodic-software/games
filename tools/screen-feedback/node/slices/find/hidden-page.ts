@@ -6,7 +6,7 @@ import { goOnceReached } from "@melodic-software/browser-launcher/go-once-reache
 import type { PersonSession, PlaceState, Places } from "#core/contracts.ts";
 import type { LogEvent, Snapshot } from "#core/generated/feedback-log.ts";
 import { memoryStorage } from "#core/memory-storage.ts";
-import { openSettings } from "#core/open-settings.ts";
+import { openSettings, type SettingsPlace } from "#core/open-settings.ts";
 import { openSession } from "#core/session.ts";
 import type { NumberedComment } from "#core/stored.ts";
 
@@ -26,7 +26,12 @@ interface Wanted {
 const loadMilliseconds = 10_000;
 const placeMilliseconds = 3000;
 const scrollMilliseconds = 1000;
-const readyMade = { read: () => ({ given: {}, mistakes: [] }), keep: () => undefined };
+const nothingSet: SettingsPlace = {
+  read: () => ({ given: {}, themes: [], mistakes: [] }),
+  keep: () => undefined,
+  keepTheme: () => undefined,
+  dropTheme: () => undefined,
+};
 
 function giveStored({ origin, local, session }: StoredByPage): void {
   if (window === top && location.origin === origin) {
@@ -92,7 +97,7 @@ export async function openHiddenPage(
   }
   const closed = new AbortController();
   cleanUp.defer(() => closed.abort());
-  const tab = (await openSession(storage, openSettings(readyMade))).openTab(closed.signal);
+  const tab = (await openSession(storage, openSettings(nothingSet))).openTab(closed.signal);
   const places = hearPlaces();
   const person: PersonSession = {
     ...tab,

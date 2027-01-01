@@ -5,6 +5,7 @@ import type { Slice } from "../browser/slice.ts";
 import { callouts } from "../browser/slices/callouts/callouts.ts";
 import { files } from "../browser/slices/files/files.ts";
 import { presence } from "../browser/slices/presence/presence.ts";
+import { request } from "../browser/slices/request/request.ts";
 import { thread } from "../browser/slices/thread/thread.ts";
 import { version } from "../browser/slices/version/version.ts";
 import { allRules } from "../core/settings.ts";
@@ -21,10 +22,11 @@ const classes: readonly (readonly [Slice, string])[] = [
   [thread, ".threads"],
   [files, ".all-files"],
   [version, ".version"],
+  [request, ".request"],
   [callouts, ".callout"],
 ];
 
-suite("parts", inBrowser, () => {
+suite("parts", { skip: inBrowser.skip }, () => {
   const cleanUp = new AsyncDisposableStack();
   let loop: Loop;
   before(async () => {

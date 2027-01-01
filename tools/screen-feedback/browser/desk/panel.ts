@@ -3,16 +3,19 @@ import { make, unitOf } from "@melodic-software/design-system";
 import { corners, type Place, sides } from "../../core/docking.ts";
 import { hasNewReply } from "../../core/new-reply.ts";
 import { type Way, wayOfZones } from "../../core/zones.ts";
-import { openControls } from "../controls.ts";
+import { isAway, openControls } from "../controls.ts";
 import { openDock } from "../dock/dock.ts";
 import { placeKey } from "../dock/place-key.ts";
 import { quietKey } from "../keys.ts";
-import type { Contribution, View } from "../slice.ts";
+import type { Contribution, PanelPart, PanelWindow, SmallForm, View } from "../slice.ts";
 import { word } from "../strings.ts";
 import { boxOf } from "../surface/box-of.ts";
 import { openZones, type ZoneOffer } from "../zones/zones.ts";
+import { type Lettered, openLetters } from "./letters.ts";
 import { openLists } from "./lists.ts";
+import { offeredTools } from "./offered-tools.ts";
 import type { Home, KeepPlacement } from "./own-window.ts";
+import { openTabTitle } from "./tab-title.ts";
 import { toolRow } from "./tool-row.ts";
 import { windowKeys } from "./window-keys.ts";
 
@@ -24,14 +27,17 @@ interface Around {
   readonly root: ShadowRoot;
   readonly keepPlacement: KeepPlacement;
   readonly conversation: ZoneOffer;
+  readonly closeConversation: () => void;
 }
 
 export function openPanel(
   parts: readonly Contribution[],
-  { root, keepPlacement, conversation }: Around,
+  { root, keepPlacement, conversation, closeConversation }: Around,
 ) {
   let isHeldOpen = false;
   let newReplies = 0;
+  const tabTitle = openTabTitle();
+  let small: SmallForm | undefined;
   const windows = parts.filter((part) => part.place === "window");
   const { keys, openWindow } = windowKeys(
     windows.filter(({ atFirst }) => atFirst === "closed"),
@@ -41,6 +47,7 @@ export function openPanel(
     parts.filter(({ place }) => places.includes(place));
   const nodesAt = (...places: readonly Contribution["place"][]): HTMLElement[] =>
     at(...places).map(({ node }) => node);
+  const isTools = (part: Contribution): part is PanelPart => part.place === "tools";
   const fold = quietKey({ words: "", icon: "down", name: word("panel.fold") }, () =>
     dock.fold(!dock.isFolded()),
   );
@@ -53,7 +60,10 @@ export function openPanel(
   );
   const foldable = make("div", { class: "foldable" }, ...nodesAt("body", "window"));
   const row = toolRow(nodesAt("tools"));
+  const offered = offeredTools(parts.filter(isTools));
   const tools = make("footer", {}, row.node, ...nodesAt("footer"));
+  const windowKeysRow = make("div", { class: "keys" }, ...keys, place.key, fold);
+  const header = make("header", {}, handle, windowKeysRow);
   const node = make(
     "section",
     {
@@ -62,7 +72,8 @@ export function openPanel(
       "aria-label": word("panel.title"),
       "aria-description": word("panel.keys"),
     },
-    make("header", {}, handle, make("div", { class: "keys" }, ...keys, place.key, fold)),
+    header,
+    make("div", { class: "front" }, ...nodesAt("front")),
     foldable,
     tools,
   );
@@ -70,14 +81,13 @@ export function openPanel(
     const hasNews = isFolded && newReplies > 0;
     fold.ariaExpanded = String(!isFolded);
     fold.ariaLabel = word(isFolded ? "panel.unfold" : "panel.fold");
-    fold.title = hasNews
-      ? `${fold.ariaLabel}\n${word("panel.newReplies", { count: newReplies })}`
-      : fold.ariaLabel;
+    fold.title = hasNews ? word("panel.newReplies", { count: newReplies }) : fold.ariaLabel;
     fold.classList.toggle("has-news", hasNews);
   }
   function countReplies({ comments, seen }: View): void {
     newReplies = [...comments.values()].filter((one) => hasNewReply(one, seen)).length;
     nameKeys(dock.isFolded());
+    tabTitle.count(newReplies);
   }
   const dock = openDock({
     node,
@@ -87,6 +97,7 @@ export function openPanel(
     keep: (change) => keepPlacement(name, change),
     dressed({ place: at, isFolded, isAtFoot }) {
       nameKeys(isFolded);
+      foldable.hidden = isFolded;
       place.show(at);
       if (isAtFoot === (foldable.previousElementSibling === tools)) {
         foldable[isAtFoot ? "after" : "before"](tools);
@@ -99,15 +110,64 @@ export function openPanel(
     title,
     share,
   }));
-  const zones = openZones([...(first ? [first] : []), conversation, ...others], keepPlacement);
+  const zones = openZones([...(first ? [first] : []), conversation, ...others], {
+    keepPlacement,
+    keepOrder: (names) => keepPlacement(name, { zones: [...names] }),
+  });
   let way: Way | undefined;
   const home: Home = { root, zoneOf: zones.zoneOf, at: dock.at, box: () => boxOf(node) };
   const lists = openLists(openAtFirst, { home, keepPlacement });
   const controls = openControls(root);
-  foldable.prepend(lists.node, zones.node);
-  function arrange(): void {
+  foldable.prepend(...nodesAt("first"), lists.node, zones.node);
+
+  const isWindowOpen = (): boolean =>
+    windows.some(({ atFirst, node: content }) => atFirst === "closed" && !content.hidden);
+  const isCovered = (): boolean => (isHeldOpen && way === undefined) || isWindowOpen();
+  const isShown = (list: string): boolean =>
+    !(dock.isFolded() || isCovered()) &&
+    (way === undefined ? lists.isChosen(list) : zones.zoneOf(list).isOpen());
+  function showList(list: string): void {
+    openWindow();
+    if (isHeldOpen && way === undefined) {
+      closeConversation();
+    }
+    dock.fold(false);
+    lists.choose(list);
+    const zone = zones.zoneOf(list);
+    if (!zone.isOpen()) {
+      zone.setFolded(false);
+      zone.keep({ isFolded: false });
+    }
+  }
+  function toggleList({ name: list, node: content }: PanelWindow): void {
+    if (small || isAway(content) || lists.isOutside(list)) {
+      return;
+    }
+    if (isShown(list)) {
+      dock.fold(true);
+    } else {
+      showList(list);
+    }
+    if (!root.activeElement?.checkVisibility()) {
+      node.focus();
+    }
+  }
+  const ofTools = [...tools.querySelectorAll<HTMLElement>("[data-letter]")].map(
+    (key): Lettered => [key.dataset.letter ?? "", () => isAway(key) || key.click()],
+  );
+  const ofLists = windows.flatMap((window): Lettered[] =>
+    window.letter === undefined ? [] : [[window.letter, () => toggleList(window)]],
+  );
+  const letters = openLetters(root, [...ofTools, ...ofLists]);
+  function wayNow(): Way | undefined {
+    if (small) {
+      return undefined;
+    }
     const room = { width: node.offsetWidth, height: node.offsetHeight };
-    const next = dock.isFolded() ? way : wayOfZones(dock.form(), room, unitOf(node));
+    return dock.isFolded() ? way : wayOfZones(dock.form(), room, unitOf(node));
+  }
+  function arrange(): void {
+    const next = wayNow();
     if (next !== way) {
       way = next;
       if (next) {
@@ -117,6 +177,27 @@ export function openPanel(
       }
       zones.arrange(next);
       lists.arrange(next);
+    }
+  }
+  function standSmall(next: SmallForm | undefined): void {
+    if (next === small) {
+      return;
+    }
+    const hadFocus = node.contains(root.activeElement);
+    small = next;
+    fold.hidden = next !== undefined;
+    if (next === undefined) {
+      delete node.dataset.small;
+      header.append(windowKeysRow);
+    } else {
+      node.dataset.small = next;
+      if (windowKeysRow.parentNode !== foldable) {
+        foldable.prepend(windowKeysRow);
+      }
+    }
+    arrange();
+    if (hadFocus && !root.activeElement?.checkVisibility()) {
+      node.focus();
     }
   }
   function count(): void {
@@ -141,19 +222,25 @@ export function openPanel(
         if (isHeld) {
           openWindow();
         }
-        dock.unfoldForNow(isHeld);
+        dock.unfoldForNow(isHeld || isWindowOpen());
       }
     },
     openWindow,
     unfold: (): void => dock.unfoldForNow(true),
+    standSmall,
+    offerTools: offered.offer,
     startAt: dock.startAt,
+    form: dock.form,
+    resizeBy: dock.resizeBy,
     count,
     stop(): void {
       newSize.disconnect();
       lists.stop();
       dock.stop();
+      tabTitle.stop();
     },
     focus: () => node.focus(),
+    focusTools: () => row.focus() || node.focus(),
     show(view: View, isAside: boolean): void {
       dock.show(view.settings.windows[name]);
       dock.stepAside(isAside);
@@ -164,9 +251,11 @@ export function openPanel(
       count();
       countReplies(view);
       lists.show(view);
-      zones.show(view.settings.windows);
+      zones.show(view.settings.windows, view.settings.windows[name]?.zones);
       arrange();
+      offered.show(view.tool);
       row.show();
+      letters.show(view.settings.now.letters);
     },
   };
 }

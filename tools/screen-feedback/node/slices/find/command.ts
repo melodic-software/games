@@ -9,15 +9,16 @@ import { originOf } from "#core/compose.ts";
 import type { PlaceState } from "#core/contracts.ts";
 import { type NoScreenshot, snapshotsOf } from "#core/files.ts";
 import type { Comment, LogEvent, Snapshot, Target } from "#core/generated/feedback-log.ts";
-import { emptyState, merge } from "#core/log.ts";
+import { emptyState, isAboutRequest, merge } from "#core/log.ts";
 import { calloutsIn, ownKindOf } from "#core/own-targets.ts";
 import { Refused } from "#core/refused.ts";
 import { readSelectors, type Selectors, thingsOf } from "#core/selectors.ts";
 import { hasHiddenParts, withoutSecrets } from "#core/url.ts";
 
+import { callerFolder } from "../../caller-folder.ts";
 import { whyNoScreenshot } from "../../for-agent/for-agent.ts";
 import { nextOf } from "../../for-agent/hints.ts";
-import { callerFolder, keyOf } from "../../from-caller.ts";
+import { keyOf } from "../../from-caller.ts";
 import {
   done,
   type Failed,
@@ -115,10 +116,11 @@ async function find(
   { now, window }: SessionForCommand,
 ): Promise<Response> {
   const { events, numberedComments, tell } = await now();
-  const comment = merge(emptyState, events).threads.get(tell.idOf(key) ?? "")?.comment;
-  if (!comment) {
+  const thread = merge(emptyState, events).threads.get(tell.idOf(key) ?? "");
+  if (!thread || isAboutRequest(thread)) {
     return refusal(`No comment ${key} was sent.`, ["comments"]);
   }
+  const { comment } = thread;
   const seen: Seen = snapshotsOf(comment)[0]?.["sf:snapshot"] ?? {};
   const recorded = seen.url ?? pageOf(comment);
   const shown = window.url();
@@ -150,7 +152,7 @@ async function find(
       ...nextOf(tell),
     );
   } catch (error) {
-    const reason = reasonOf(error as Failed, url);
+    const reason = reasonOf(error as Failed);
     return refusal(
       `The view was not brought back: ${reason}`,
       undefined,

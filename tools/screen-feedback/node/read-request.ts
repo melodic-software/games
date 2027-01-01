@@ -4,7 +4,8 @@ import { parseArgs } from "node:util";
 import { slicesWithAgent } from "../browser/slices.ts";
 import type { Some } from "../core/annotation.ts";
 import { layers, readWritten } from "../core/settings.ts";
-import { callerFolder, isKey, keyOf, readFrom, required, urlOf } from "./from-caller.ts";
+import { callerFolder } from "./caller-folder.ts";
+import { isKey, keyOf, readFrom, required, urlOf } from "./from-caller.ts";
 import type { Request, Said, SessionRequest } from "./requests.ts";
 import { WrongRequest } from "./responses.ts";
 import { commandsWith } from "./slices.ts";
@@ -48,7 +49,10 @@ function saidOf(given: Readonly<Record<string, unknown>>): Said {
   if (!known) {
     throw new WrongRequest(`Say how it stands with ${comment}: ${statuses.join(", ")}.`);
   }
-  const said = typeof written === "string" ? written.trim() : "";
+  if (written !== undefined && typeof written !== "string") {
+    throw new WrongRequest(`The text for ${comment} is one text in quotes.`);
+  }
+  const said = written?.trim() ?? "";
   if (known === "in-progress" || known === "done") {
     return { comment, status: known, ...(said && { text: said }) };
   }

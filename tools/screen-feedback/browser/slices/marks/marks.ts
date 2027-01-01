@@ -2,6 +2,7 @@ import { make, setLatched } from "@melodic-software/design-system";
 
 import { hasMark } from "#core/compose.ts";
 
+import { calloutsHere } from "../../callouts-here.ts";
 import { asControl } from "../../controls.ts";
 import { quietKey } from "../../keys.ts";
 import type { PanelSlice } from "../../slice.ts";
@@ -10,7 +11,7 @@ import { word } from "../../strings.ts";
 
 const marksKey: PanelSlice<"set"> = ({ session }) => {
   let areShown = true;
-  let known: number | undefined;
+  let known: { readonly marked: number; readonly callouts: string } | undefined;
   const set = (next: boolean): void => void session.set("marks", next).catch(() => undefined);
   const node = quietKey(
     {
@@ -18,6 +19,7 @@ const marksKey: PanelSlice<"set"> = ({ session }) => {
       icon: seen,
       name: word("marks.show"),
       help: word("marks.showHelp"),
+      letter: "M",
       class: "at-end",
     },
     () => set(!areShown),
@@ -26,16 +28,20 @@ const marksKey: PanelSlice<"set"> = ({ session }) => {
   return {
     node: asControl("marks", node),
     place: "tools",
-    show({ comments, settings }) {
+    show(view) {
+      const { comments, settings } = view;
       areShown = settings.now.marks;
+      const pointed = calloutsHere(view);
+      const callouts = pointed.map(({ id }) => id).join();
       const marked = [...comments.values()].filter(
         ({ thread, comment }) => !thread && hasMark(comment),
       ).length;
-      if (!areShown && known !== undefined && marked > known) {
+      const isNews = known && (marked > known.marked || (callouts && callouts !== known.callouts));
+      if (!areShown && isNews) {
         set(true);
       }
-      known = marked;
-      node.disabled = comments.size === 0;
+      known = { marked, callouts };
+      node.disabled = comments.size + pointed.length === 0;
       setLatched(node, areShown);
     },
   };

@@ -1,93 +1,25 @@
-import {
-  existsSync,
-  type FSWatcher,
-  mkdirSync,
-  readFileSync,
-  realpathSync,
-  renameSync,
-  rmSync,
-  watch,
-  writeFileSync,
-} from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 
 import { NotSet, type SettingsPlace } from "../core/open-settings.ts";
-import { type Given, withValue } from "../core/settings.ts";
+import { type Given, isRecord, layers, withChanges } from "../core/settings.ts";
+import { themeFiles } from "./theme-files.ts";
+import { watchFolder } from "./watch-folder.ts";
+import { behindLinks, textIn, writeAside } from "./write-aside.ts";
 
-const pathInRepository = join(".screen-feedback", "settings.json");
-const fileOfUser = (): string =>
-  join(
-    process.env.XDG_CONFIG_HOME || join(homedir(), ".config"),
-    "screen-feedback",
-    "settings.json",
-  );
+export const folderInRepository = ".screen-feedback";
+export const folderOfUser = (): string =>
+  join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "screen-feedback");
+const settingsIn = (folder: string): string => behindLinks(join(folder, "settings.json"));
+const themesIn = (folder: string): ReturnType<typeof themeFiles> =>
+  themeFiles(join(folder, "themes"));
 
-function textOf(path: string): string {
-  try {
-    return readFileSync(path, "utf8");
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return "{}";
-    }
-    throw error;
-  }
-}
 function objectIn(text: string): Given | undefined {
   try {
     const found: unknown = JSON.parse(text);
-    return typeof found === "object" && found !== null && !Array.isArray(found)
-      ? (found as Given)
-      : undefined;
+    return isRecord(found) ? found : undefined;
   } catch {
     return undefined;
-  }
-}
-
-const behindLinks = (path: string): string => (existsSync(path) ? realpathSync(path) : path);
-
-function nearestFolder(path: string): string {
-  const folder = dirname(path);
-  return existsSync(folder) ? folder : nearestFolder(folder);
-}
-function watchFile(path: string, changed: () => void, cleanUp: AsyncDisposableStack): void {
-  let watcher: FSWatcher | undefined;
-  function follow(): void {
-    watcher?.close();
-    const folder = nearestFolder(path);
-    watcher = watch(folder, (_kind, name) => {
-      const isElsewhere = nearestFolder(path) !== folder || name === basename(folder);
-      if (isElsewhere) {
-        follow();
-      }
-      if (isElsewhere || name === basename(path)) {
-        changed();
-      }
-    });
-    if (nearestFolder(path) !== folder) {
-      follow();
-    }
-  }
-  follow();
-  cleanUp.defer(() => watcher?.close());
-}
-
-const waitMilliseconds = 10;
-const mostWaits = 200;
-function begin(written: string): void {
-  for (let waits = 0; ; waits += 1) {
-    try {
-      writeFileSync(written, "", { flag: "wx" });
-      return;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") {
-        throw error;
-      }
-      if (waits === mostWaits) {
-        throw new NotSet(`${written} is left from a program that was stopped. Delete it first.`);
-      }
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, waitMilliseconds);
-    }
   }
 }
 
@@ -96,14 +28,13 @@ interface SettingsFiles extends SettingsPlace {
 }
 
 export function settingsFiles(workingCopy: string): SettingsFiles {
-  const paths = {
-    repository: behindLinks(join(workingCopy, pathInRepository)),
-    user: behindLinks(fileOfUser()),
-  };
+  const [ofRepository, ofUser] = [join(workingCopy, folderInRepository), folderOfUser()];
+  const paths = { repository: settingsIn(ofRepository), user: settingsIn(ofUser) };
+  const themes = { repository: themesIn(ofRepository), user: themesIn(ofUser) };
   const lastGood = new Map<string, Given>();
 
   function read(path: string): { given: Given; mistakes: string[] } {
-    const found = objectIn(textOf(path));
+    const found = objectIn(textIn(path) ?? "{}");
     if (found) {
       lastGood.set(path, found);
       return { given: found, mistakes: [] };
@@ -116,32 +47,35 @@ export function settingsFiles(workingCopy: string): SettingsFiles {
   return {
     read() {
       const [repository, user] = [read(paths.repository), read(paths.user)];
+      const own = layers.map((from) => ({ from, ...themes[from].read() }));
       return {
         given: { repository: repository.given, user: user.given },
-        mistakes: [...repository.mistakes, ...user.mistakes],
+        themes: own.flatMap(({ from, themes: some }) => some.map((theme) => ({ ...theme, from }))),
+        mistakes: [
+          ...repository.mistakes,
+          ...user.mistakes,
+          ...own.flatMap(({ mistakes }) => mistakes),
+        ],
       };
     },
-    keep(layer, name, value) {
+    keep(layer, changes) {
       const path = paths[layer];
-      const written = `${path}.new`;
-      mkdirSync(dirname(path), { recursive: true });
-      begin(written);
-      try {
+      writeAside(path, () => {
         const { given, mistakes } = read(path);
         if (mistakes.length > 0) {
           throw new NotSet(`${path} is not an object in JSON. Correct it first.`);
         }
-        const next = JSON.stringify(withValue(given, name, value), undefined, 2);
-        writeFileSync(written, `${next}\n`);
-        renameSync(written, path);
-      } catch (error) {
-        rmSync(written, { force: true });
-        throw error;
-      }
+        return `${JSON.stringify(withChanges(given, changes), undefined, 2)}\n`;
+      });
     },
+    keepTheme: (layer, theme) => themes[layer].keep(theme),
+    dropTheme: (layer, name) => themes[layer].drop(name),
     watch(changed, cleanUp) {
-      for (const path of Object.values(paths)) {
-        watchFile(path, changed, cleanUp);
+      for (const layer of layers) {
+        const path = paths[layer];
+        const isWanted = (name: string): boolean => name === basename(path);
+        watchFolder({ folder: dirname(path), isWanted, changed }, cleanUp);
+        themes[layer].watch(changed, cleanUp);
       }
     },
   };

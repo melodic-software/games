@@ -2,7 +2,16 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { kites, paint } from "./fixtures/fixture-values.ts";
-import { digits, helpOf, shortUnit, type Values } from "./value.ts";
+import {
+  colorOf,
+  digits,
+  fitting,
+  helpOf,
+  readSetting,
+  shortUnit,
+  type Value,
+  type Values,
+} from "./value.ts";
 import { ValueBook } from "./value-store.ts";
 
 const at = (id: string) => ({ subject: "kites", id });
@@ -48,7 +57,7 @@ test("a user of the panel hears a whole values file, for every kind of value", (
     [12, 45, "rope", "nylon", false],
   );
   assert.equal(last?.format, "values");
-  assert.equal(color?.values["sail"]?.now, "#123456");
+  assert.equal(color?.values.sail?.now, "#123456");
   assert.equal(kites.values.windSpeed.now, 9, "the file that was given stays as it was");
 });
 
@@ -57,9 +66,9 @@ test("two sets stand beside each other, and one never changes the other", () => 
   book.set(wind, 15);
   book.settle();
   assert.ok(book.isDifferent(wind));
-  assert.equal(book.valuesOf("kites", "B").values["windSpeed"]?.now, 9);
+  assert.equal(book.valuesOf("kites", "B").values.windSpeed?.now, 9);
   book.copyToOther("kites");
-  assert.equal(book.valuesOf("kites", "B").values["windSpeed"]?.now, 15);
+  assert.equal(book.valuesOf("kites", "B").values.windSpeed?.now, 15);
   book.keepAs("kites", "Gale");
   assert.equal(book.isUnsaved("kites"), false);
   book.set(wind, 3);
@@ -117,6 +126,48 @@ test("taking one change back leaves the others, and all back is exactly the star
   assert.equal(book.history.last, "3 put back");
   book.goTo(book.history.place - 1);
   assert.equal(book.changed("kites").length, 3, "one step brings all three again");
+});
+
+test("values that changed elsewhere bring their starts, and nothing leads back over them", () => {
+  const book = new ValueBook([kites, paint]);
+  const sail = { subject: "paint", id: "sail" };
+  let heard = 0;
+  book.set(sail, "#123456");
+  book.set(wind, 12);
+  book.onChange(() => {
+    heard += 1;
+  });
+  const { windSpeed } = kites.values;
+  const values = { ...kites.values, windSpeed: { ...windSpeed, start: 14, now: 15 } };
+  book.follow({ ...kites, values });
+  assert.deepEqual([book.now(wind), heard, book.history.count], [15, 1, 1]);
+  book.reset(wind);
+  assert.equal(book.now(wind), 14);
+  book.goTo(0);
+  assert.notEqual(book.now(sail), "#123456", "the other subject keeps its history");
+  assert.equal(book.now(wind), 15, "back to what came from elsewhere, not before it");
+});
+
+test("what came from elsewhere brings the name of its set, and the other set keeps its own", () => {
+  const book = new ValueBook([kites]);
+  book.follow(kites, "Breeze");
+  book.copyToOther("kites");
+  const { windSpeed } = kites.values;
+  const values = { ...kites.values, windSpeed: { ...windSpeed, now: 15 } };
+  book.follow({ ...kites, values }, "Gale");
+  assert.deepEqual([book.nameOf("kites", "A"), book.nameOf("kites", "B")], ["Gale", "Breeze"]);
+  assert.deepEqual([book.isUnsaved("kites", "A"), book.isUnsaved("kites", "B")], [true, false]);
+});
+
+test("a color that is automatic shows the one it follows, and stays automatic", () => {
+  const { sail } = paint.values;
+  const value: Value = { ...sail, start: "auto", now: "auto", auto: "#0aa0aa" };
+  assert.deepEqual(
+    ["auto", "#123456"].map((setting) => colorOf(value, setting)),
+    ["#0aa0aa", "#123456"],
+  );
+  assert.deepEqual([fitting(value, "auto"), fitting(sail, "auto")], ["auto", undefined]);
+  assert.equal(readSetting(value, "auto"), "#0aa0aa");
 });
 
 test("after values are kept, back means back to them", () => {

@@ -13,8 +13,16 @@ import { heardBy } from "./fixtures/places.ts";
 import { groupsOfParts } from "./fixtures/private-parts.ts";
 import { handOverPicture } from "./fixtures/sample-adapter.ts";
 import type { SmallService } from "./fixtures/small-service.ts";
-import { valueAtLast } from "./fixtures/value-at-last.ts";
-import { cursorOn, dropPlan, pointAt, pointOn } from "./fixtures/work-on-page.ts";
+import { lastValue, valueAtLast } from "./fixtures/value-at-last.ts";
+import { byTouch, nowhere } from "./fixtures/ways.ts";
+import {
+  asksBeforeItCloses,
+  cursorOn,
+  dropPlan,
+  pointAt,
+  pointOn,
+} from "./fixtures/work-on-page.ts";
+import { testThemes } from "./themes-in-each-browser.ts";
 
 const toolStands = (page: Page): Promise<unknown> =>
   page.waitForFunction(() => {
@@ -42,7 +50,11 @@ async function openHosted(kind: Kind, cleanUp: AsyncDisposableStack, tag = goodT
     const { page, person } = await load(path);
     await person.press("Feedback");
     await toolStands(page);
-    await page.waitForTimeout(longestDoubleTapMilliseconds);
+    await page.evaluate((milliseconds) => {
+      const now = performance.now.bind(performance);
+      performance.now = () => now() + milliseconds;
+    }, longestDoubleTapMilliseconds);
+    await person.press("Unfold");
     return { page, person };
   }
   return { ...site, profile, load, open };
@@ -174,6 +186,31 @@ for (const kind of kinds) {
       await person.press("Try again");
       await person.seesNoLonger("Not arrived yet");
       assert.equal(service.entries.length, 1);
+    });
+
+    test("on a phone the sheet ends above the keyboard of the screen", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { open } = await openHosted(kind, cleanUp);
+      const { page, person } = await open("/page");
+      await page.setViewportSize(phone);
+      await person.press("Whole page");
+      const coverBy = (pixels: number): Promise<void> =>
+        page.evaluate((covered) => {
+          const height = { configurable: true, value: innerHeight - covered };
+          Object.defineProperty(visualViewport, "height", height);
+          visualViewport?.dispatchEvent(new Event("resize"));
+        }, pixels);
+      const ends = (): Promise<number[]> =>
+        person.look((root) => {
+          const { top = -1, bottom = -1 } =
+            root.querySelector(".desk")?.getBoundingClientRect() ?? {};
+          return [Math.min(0, Math.round(top)), Math.round(bottom)];
+        });
+      for (const covered of [0, 400, 0]) {
+        await coverBy(covered);
+        const wanted = [0, phone.height - covered];
+        assert.deepEqual(await valueAtLast(ends, wanted), wanted);
+      }
     });
 
     test("a folded panel says how a comment stands, and sends what is left", here, async () => {
@@ -450,7 +487,7 @@ for (const kind of kinds) {
         await person.sees("Waiting to go out");
         await page.close();
         const cutOffInFirefox = 1;
-        const arrived = await valueAtLast(async () => taken.length, all.length);
+        const arrived = await lastValue(async () => taken.length, all.length);
         assert.ok(arrived >= all.length - (kind === "firefox" ? cutOffInFirefox : 0));
 
         const { page: next, person: soon } = await load("/page");
@@ -531,6 +568,7 @@ for (const kind of kinds) {
         person.look((root) => root.querySelectorAll(".desk .writing-drop").length);
       assert.equal(await valueAtLast(pictures, 1), 1);
       await person.seesNoLonger("Saving file");
+      assert.equal(await valueAtLast(() => asksBeforeItCloses(page), false), false);
       await page.reload();
       await toolStands(page);
       await profile.route("**/v1/intake", (route) => route.abort());
@@ -586,6 +624,8 @@ for (const kind of kinds) {
         ["Look"],
       );
     });
+
+    testThemes(here, (cleanUp) => openHosted(kind, cleanUp));
 
     test("the page hears nothing, and words that are dictated may come late", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
@@ -693,11 +733,7 @@ for (const kind of kinds) {
   });
 }
 
-test("where nothing hovers, a key looks as before when its tap is over", {
-  skip: whyNot("chromium"),
-  timeout: 60_000,
-}, async () => {
-  await using cleanUp = new AsyncDisposableStack();
+async function openOnPhone(cleanUp: AsyncDisposableStack) {
   const { url } = await serveHosted(cleanUp);
   const browser = (await newProfile("chromium", cleanUp)).browser() ?? assert.fail("It is gone.");
   const profile = await browser.newContext({ viewport: phone, hasTouch: true, isMobile: true });
@@ -708,6 +744,38 @@ test("where nothing hovers, a key looks as before when its tap is over", {
   await person.press("Feedback");
   await toolStands(page);
   await page.waitForTimeout(longestDoubleTapMilliseconds);
+  return { page, person };
+}
+
+test("a finger marks, and the console of the page stays empty", {
+  skip: whyNot("chromium"),
+  timeout: 60_000,
+}, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { page, person } = await openOnPhone(cleanUp);
+  const warned: string[] = [];
+  page.on("console", (said) => warned.push(said.text()));
+  await person.press("Pen");
+  await person.mayMark();
+  await byTouch(
+    page,
+    [
+      { x: 60, y: 80 },
+      { x: 160, y: 120 },
+      { x: 120, y: 200 },
+    ],
+    nowhere,
+  );
+  await person.sees("Add");
+  assert.deepEqual(warned, []);
+});
+
+test("where nothing hovers, a key looks as before when its tap is over", {
+  skip: whyNot("chromium"),
+  timeout: 60_000,
+}, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { person } = await openOnPhone(cleanUp);
   const looks = (): Promise<string[]> =>
     person.look((root) =>
       [...root.querySelectorAll(".desk button")].map(

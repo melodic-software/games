@@ -36,21 +36,22 @@ export const safetyJourney: Journey = {
 
     const found = await place.document(page).evaluate(() => {
       const hosts = [...document.querySelectorAll("[data-screen-feedback]")];
-      const events = ["click", "pointerdown", "keydown", "input"].map((type) =>
-        hosts.map((host) => host.dispatchEvent(new Event(type, { bubbles: true, composed: true }))),
-      );
+      for (const type of ["click", "pointerdown", "keydown", "input"]) {
+        for (const host of hosts) {
+          host.dispatchEvent(new Event(type, { bubbles: true, composed: true }));
+        }
+      }
       const names = Object.getOwnPropertyNames(globalThis);
       const calls = names.filter((name) => /^f[0-9a-f]{32}$/.test(name));
       const handOver = Reflect.get(globalThis, "screenFeedback");
       return {
         hosts: hosts.length,
-        events: events.length,
         roots: hosts.filter((host) => host.shadowRoot).length,
         calls: calls.length,
         handOver: Object.keys(handOver ?? {}).join(),
       };
     });
-    assert.deepEqual(found, { hosts: 1, events: 4, roots: 0, calls: 0, handOver: "pause" });
+    assert.deepEqual(found, { hosts: 1, roots: 0, calls: 0, handOver: "pause" });
     const { answer } = await run(["comments"]);
     assert.deepEqual([answer.unsentCount, answer.comments], [1, []]);
   },

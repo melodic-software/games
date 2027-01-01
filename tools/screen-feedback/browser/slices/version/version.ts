@@ -27,7 +27,7 @@ const offerVersion: PanelSlice = ({ screen, drafts }) => {
   }
   return {
     node,
-    place: "body",
+    place: "front",
     show({ isOutdated, connection, settings, tool }) {
       node.hidden = !isOutdated || connection !== "connected";
       say(notice, node.hidden ? "" : word("version.ready"));

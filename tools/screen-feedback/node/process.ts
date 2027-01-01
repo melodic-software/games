@@ -1,5 +1,5 @@
 import { once } from "node:events";
-import { rmSync } from "node:fs";
+import { createReadStream, rmSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { json } from "node:stream/consumers";
 
@@ -18,8 +18,9 @@ import { folderStorage, StoreInUse } from "./folder-storage.ts";
 import { explain, whyNotOpen } from "./for-agent/explain.ts";
 import { forAgent } from "./for-agent/for-agent.ts";
 import { hints, nextOf } from "./for-agent/hints.ts";
-import { NotUsable, readLog, writeLog } from "./log-file.ts";
+import { filesOfLog, NotUsable, readLog, writeLog } from "./log-file.ts";
 import { ordinaryTabs } from "./ordinary-tabs.ts";
+import { NoPage } from "./places-on-page.ts";
 import { programHasChanged } from "./program.ts";
 import type { Request, Said } from "./requests.ts";
 import { done, type Failed, type Response, refusal } from "./responses.ts";
@@ -71,8 +72,7 @@ export async function runProcess(
   cleanUp.defer(() => window.close());
   await window.ready;
 
-  const { pathOf } = storage;
-  const handle = handlerOf({ agent, settings, window, ordinary, slices, ended, pathOf });
+  const handle = handlerOf({ agent, settings, window, ordinary, slices, ended, storage });
   const server = createServer((request, response) => void serve(handle, request, response));
   server.on("upgrade", ordinary.join);
   rmSync(socket, { force: true });
@@ -118,7 +118,7 @@ async function serve(
 interface Parts extends Pick<SessionForCommand, "agent" | "settings" | "window" | "ordinary"> {
   readonly slices: readonly Slice[];
   readonly ended: AbortController;
-  readonly pathOf: (file: string) => string | undefined;
+  readonly storage: Pick<ReturnType<typeof folderStorage>, "keepFile" | "pathOf">;
 }
 const whyEnded = {
   noPage: "No page was open any more.",
@@ -127,16 +127,19 @@ const whyEnded = {
 } as const;
 
 function handlerOf(parts: Parts): Handle {
-  const { agent, settings, window, ordinary, slices, ended, pathOf } = parts;
+  const { agent, settings, window, ordinary, slices, ended, storage } = parts;
+  const { pathOf } = storage;
   const urlNow = (): string | undefined => window.url() ?? ordinary.url();
   const now = async () => {
     const read = await agent.read();
-    return { ...read, tell: forAgent(read, pathOf) };
+    const { unsentCount, unsentSince } = read;
+    const notSent = { unsentCount, ...(unsentSince !== undefined && { unsentSince }) };
+    return { ...read, notSent, tell: forAgent(read, pathOf) };
   };
 
   async function open(url: string, attach?: string): Promise<Response> {
     agent.opens();
-    const { unsentCount, isEditorOpen, tell } = await now();
+    const { unsentCount, notSent, isEditorOpen, tell } = await now();
     const shown = window.url();
     if (attach !== undefined && !window.canAttach(attach)) {
       return refusal(
@@ -154,7 +157,7 @@ function handlerOf(parts: Parts): Handle {
     const note = wasOpen && { note: hints.openAlready };
     const page = withoutSecrets(url);
     const unfinished = tell.unfinished();
-    return done({ page, browser, unsentCount, unfinished, ...note, ...toolNow() }, ...nextOf(tell));
+    return done({ page, browser, ...notSent, unfinished, ...note, ...toolNow() }, ...nextOf(tell));
   }
   const toolNow = () => ({
     ...(window.problemOfTool() && { problem: window.problemOfTool() }),
@@ -174,19 +177,14 @@ function handlerOf(parts: Parts): Handle {
       const note = `${ended.signal.reason} ${hints.ended}`;
       return done({ ended: true, note });
     }
-    const { tell } = await now();
+    const { notSent, tell } = await now();
     if (heard.type === "stopped") {
       const unfinished = tell.unfinished();
-      return done({ waiting: true, unfinished, ...toolNow() }, ...nextOf(tell));
+      return done({ waiting: true, ...notSent, unfinished, ...toolNow() }, ...nextOf(tell));
     }
     const batches = tell.batches(heard.batches);
-    return {
-      ...done(
-        { batches, unfinished: tell.unfinished(), note: hints.texts, ...toolNow() },
-        "ack",
-        heard.batches[0].id,
-      ),
-    };
+    const unfinished = tell.unfinished();
+    return done({ batches, ...notSent, unfinished, ...toolNow() }, "ack", heard.batches[0].id);
   }
 
   async function acknowledge(batch: string): Promise<Response> {
@@ -206,7 +204,9 @@ function handlerOf(parts: Parts): Handle {
     const { idOf } = (await now()).tell;
     const unknown = said.find(({ comment }) => idOf(comment) === undefined);
     if (unknown) {
-      return refusal(`There is no comment ${unknown.comment}. Nothing was stored.`, ["comments"]);
+      return refusal(`There is no comment or request ${unknown.comment}. Nothing was stored.`, [
+        "comments",
+      ]);
     }
     const replies = said.map(
       (given): NewAgentReply => ({ ...given, comment: idOf(given.comment) ?? "" }),
@@ -225,31 +225,40 @@ function handlerOf(parts: Parts): Handle {
   }
 
   async function comments(key: string | undefined): Promise<Response> {
-    const { unsentCount, isEditorOpen, tell } = await now();
+    const { notSent, isEditorOpen, tell } = await now();
     if (key === undefined) {
       const page = urlNow();
+      const requests = tell.requests();
       return done({
         page: page === undefined ? null : withoutSecrets(page),
-        unsentCount,
+        ...notSent,
         isEditorOpen,
         comments: tell.comments(),
-        note: page === undefined ? `${hints.noPage} ${hints.texts}` : hints.texts,
+        ...(requests.length > 0 && { requests }),
+        ...(page === undefined && { note: hints.noPage }),
         ...toolNow(),
       });
     }
     const comment = tell.comment(key);
-    return comment
-      ? done({ comment, note: hints.texts })
-      : refusal(`No comment ${key} was sent.`, ["comments"]);
+    const request = tell.request(key);
+    if (!comment && !request) {
+      return refusal(`There is no comment or request ${key}.`, ["comments"]);
+    }
+    return done(comment ? { comment } : { request });
   }
 
   async function exportTo(folder: string): Promise<Response> {
     const { events, tell } = await now();
-    writeLog(folder, events);
+    writeLog(folder, events, pathOf);
     return done({ exported: folder, comments: tell.comments().length }, ...nextOf(tell));
   }
   async function importFrom(path: string): Promise<Response> {
     const events = readLog(path);
+    for (const { id, name, path: from } of filesOfLog(path, events)) {
+      if (pathOf(id) === undefined) {
+        await storage.keepFile({ id, name, content: createReadStream(from) });
+      }
+    }
     const added = await agent.import(events);
     const { tell } = await now();
     const known = events.length - added;
@@ -292,7 +301,7 @@ function handlerOf(parts: Parts): Handle {
       default:
         return (
           commandsWith(slices).get(request.word)?.run(request, session) ??
-          refusal(`There is no "${request.word}".`)
+          refusal(`"${request.word}" is not possible here. ${hints.partIsMissing}`, ["comments"])
         );
     }
   }
@@ -303,6 +312,9 @@ function handlerOf(parts: Parts): Handle {
     } catch (error) {
       if (error instanceof Refused) {
         return explain(error, (await now()).tell.keyOf);
+      }
+      if (error instanceof NoPage) {
+        return refusal("No page is open. Open it first, or name it with --page.", ["comments"]);
       }
       if (error instanceof NotUsable) {
         return refusal(error.message);

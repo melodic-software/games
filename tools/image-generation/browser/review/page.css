@@ -199,6 +199,8 @@
   position: absolute;
   inset: 0;
   box-shadow: inset 0 0 0 var(--space-tight) var(--best);
+  outline: var(--space-tight) solid transparent;
+  outline-offset: calc(-1 * var(--space-tight));
   pointer-events: none;
 }
 .pick-trouble {
@@ -490,4 +492,20 @@
   max-width: calc(26 * var(--u));
   font-size: var(--large);
   line-height: 1.35;
+}
+@media (forced-colors: active) {
+  .verdict[aria-pressed="true"]:is(.best, .usable, .no) {
+    background: Highlight;
+    color: HighlightText;
+  }
+  .dot {
+    border: 1px solid CanvasText;
+  }
+  .dot:not([data-verdict=""]) {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+  .dot[data-verdict="usable"] {
+    background: linear-gradient(90deg, CanvasText 50%, Canvas 50%);
+  }
 }

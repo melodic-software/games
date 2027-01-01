@@ -7,7 +7,7 @@
 }
 .thread > .has-news::before {
   top: calc(100% + 6px);
-  right: calc(50% - 4.5px);
+  right: calc(50% - var(--dot) / 2);
 }
 .threads {
   display: grid;
@@ -75,6 +75,7 @@
   overflow-wrap: anywhere;
 }
 .thread {
+  min-height: var(--target);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--space-near);
@@ -86,6 +87,12 @@
 }
 .thread[aria-current="true"] {
   background: var(--slot);
+}
+@media (forced-colors: active) {
+  .thread[aria-current="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
 .excerpt {
   display: -webkit-box;

@@ -1,195 +1,225 @@
 import schema from "../schemas/feedback-settings.schema.json" with { type: "json" };
+import { isAllowed, saysAllowed } from "./allowed.ts";
+import { controlIn, namedControls, rulesOfControls, withControl } from "./control-rules.ts";
 import type { ControlValues } from "./controls.ts";
-import type { FeedbackSettings, WindowPlacement } from "./generated/feedback-settings.ts";
+import type { FeedbackSettings } from "./generated/feedback-settings.ts";
+import {
+  isColor,
+  isLook,
+  type Look,
+  lookNames,
+  lookRules,
+  type Rule,
+  rulesOfLook,
+} from "./look-rules.ts";
+import { type LookValues, type OnlyNamed, readyMade, type Theme } from "./ready-made.ts";
+import {
+  type Given,
+  mistakeInPlacement,
+  namedPlacements,
+  type Placements,
+  placementsIn,
+  readPlacement,
+  windowIn,
+  windowsNamedIn,
+  withPlacement,
+} from "./window-placements.ts";
 
-type OwnValues = Required<Omit<FeedbackSettings, "$schema" | "controls" | "windows">>;
+export { isRecord } from "./window-placements.ts";
+
+import { readAs } from "./written-value.ts";
+
+export type { Given };
+
+type OwnValues = Required<Omit<OnlyNamed<FeedbackSettings>, "$schema" | "controls" | "windows">>;
 export type Values = Readonly<OwnValues & ControlValues>;
 export type SettingName = keyof Values;
 
 export const layers = ["repository", "user"] as const;
 export type Layer = (typeof layers)[number];
-export type Given = Readonly<Record<string, unknown>>;
 export type GivenBy = Readonly<Partial<Record<Layer, Given>>>;
+export interface OwnTheme extends Theme {
+  readonly from: Layer;
+}
+export interface ThemeOnShelf extends Theme {
+  readonly from: Layer | "tool";
+}
+export interface Said {
+  readonly given: GivenBy;
+  readonly themes: readonly OwnTheme[];
+}
 
 export interface Settings {
   readonly now: Values;
-  readonly from: Readonly<Record<SettingName, Layer | "default">>;
+  readonly from: Readonly<Record<SettingName, Layer | "default" | "theme">>;
   readonly without: Values;
-  readonly windows: Readonly<Record<string, WindowPlacement>>;
+  readonly themes: readonly ThemeOnShelf[];
+  readonly windows: Placements;
+  readonly windowsOfUser: readonly string[];
 }
 
-interface About {
-  readonly title: string;
-  readonly description: string;
-  readonly "x-group"?: string;
-}
-interface OneOf<Value> {
-  readonly oneOf: readonly { readonly const: Value; readonly title: string }[];
-}
-interface Range {
-  readonly minimum: number;
-  readonly maximum: number;
-  readonly multipleOf?: number;
-  readonly "x-unit": string;
-}
-type Allowed = OneOf<string | boolean> | Range;
-interface Choice extends About, OneOf<string | boolean> {
-  readonly default: string | boolean;
-}
-interface Amount extends About, Range {
-  readonly default: number;
-  readonly multipleOf: number;
-}
-export type Rule = Choice | Amount;
-const { $schema: _forEditors, controls, windows, ...settable } = schema.properties;
-const rulesOfControls = Object.fromEntries(
-  Object.entries(controls.properties).map(([control, { title, $ref }]): [string, Rule] => {
-    const states = $ref === "#/$defs/partState" ? schema.$defs.partState : schema.$defs.toolState;
-    const about = { title, "x-group": controls.title, default: "shown", ...states };
-    return [`controls.${control}`, about];
-  }),
-) as Readonly<Record<keyof ControlValues, Rule>>;
-const rules: Readonly<Record<SettingName, Rule>> = { ...settable, ...rulesOfControls };
-const placementRules: Readonly<Record<string, Allowed>> = windows.additionalProperties.properties;
+type Named = Pick<Theme, "name">;
+
+const {
+  $schema: _forEditors,
+  controls: _states,
+  windows: _placements,
+  ...ofTool
+} = schema.properties;
+const rules: Readonly<Record<SettingName, Rule>> = {
+  ...ofTool,
+  ...rulesOfControls,
+  ...rulesOfLook,
+};
 export const allRules = Object.entries(rules) as [SettingName, Rule][];
 
 const isKnown = (name: string): name is SettingName => Object.hasOwn(rules, name);
-export const allowedBy = (rule: Allowed): string =>
-  "oneOf" in rule
-    ? rule.oneOf.map((one) => one.const).join(", ")
-    : `${rule.minimum} to ${rule.maximum}${rule.multipleOf ? ` in steps of ${rule.multipleOf}` : ""}`;
 
-export const allowedPlaces = allowedBy(windows.additionalProperties.properties.place);
-
-function fits(rule: Allowed, value: unknown): boolean {
-  if ("oneOf" in rule) {
-    return rule.oneOf.some((one) => one.const === value);
-  }
-  const { minimum, maximum, multipleOf } = rule;
-  return (
-    typeof value === "number" &&
-    value >= minimum &&
-    value <= maximum &&
-    (multipleOf === undefined || value % multipleOf === 0)
-  );
-}
-
-const hasFields = (value: unknown): value is Given =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
-const windowIn = (name: string): string | undefined => /^windows\.([a-z][a-z-]*)$/.exec(name)?.[1];
-
-function mistakeInPlacement(name: string, value: unknown): string | undefined {
-  if (!hasFields(value)) {
-    return `"${name}" is an object with any of: ${Object.keys(placementRules).join(", ")}.`;
-  }
-  for (const [field, given] of Object.entries(value)) {
-    const rule = placementRules[field];
-    if (!rule) {
-      return `"${name}" has no "${field}". It has: ${Object.keys(placementRules).join(", ")}.`;
-    }
-    if (!fits(rule, given)) {
-      return `"${name}.${field}" cannot be ${JSON.stringify(given)}. It can be: ${allowedBy(rule)}.`;
+export function withChanges(given: Given, changes: Given): Given {
+  let next = given;
+  for (const [name, value] of Object.entries(changes)) {
+    const [window, control] = [windowIn(name), controlIn(name)];
+    if (window !== undefined) {
+      next = withPlacement(next, window, value);
+    } else if (control === undefined) {
+      next = { ...next, [name]: value };
+    } else {
+      next = withControl(next, control, value);
     }
   }
-  return undefined;
+  return Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined));
 }
 
-export function mistakeIn(name: string, value: unknown): string | undefined {
+export function allowedBy(rule: Rule, shelf: readonly Named[] = readyMade): string {
+  if ("oneOf" in rule || "minimum" in rule) {
+    return saysAllowed(rule);
+  }
+  return "anyOf" in rule
+    ? `${rule.default}, or a color in small letters such as #1a2b3c`
+    : shelf.map(({ name }) => name).join(", ");
+}
+
+function fits(rule: Rule, value: unknown, shelf: readonly Named[]): boolean {
+  if ("oneOf" in rule || "minimum" in rule) {
+    return isAllowed(rule, value);
+  }
+  return "anyOf" in rule
+    ? value === rule.default || isColor(value)
+    : shelf.some(({ name }) => name === value);
+}
+
+const mistakeUnder = (
+  rule: Rule,
+  { name, value, shelf }: { name: string; value: unknown; shelf: readonly Named[] },
+): string | undefined =>
+  fits(rule, value, shelf)
+    ? undefined
+    : `"${name}" cannot be ${JSON.stringify(value)}. It can be: ${allowedBy(rule, shelf)}.`;
+
+export function mistakeIn(
+  name: string,
+  value: unknown,
+  shelf: readonly Named[] = readyMade,
+): string | undefined {
   if (windowIn(name)) {
     return mistakeInPlacement(name, value);
   }
-  if (!isKnown(name)) {
-    return `There is no setting "${name}". There are: ${Object.keys(rules).join(", ")}.`;
-  }
-  const rule = rules[name];
-  return fits(rule, value)
-    ? undefined
-    : `"${name}" cannot be ${JSON.stringify(value)}. It can be: ${allowedBy(rule)}.`;
+  return isKnown(name)
+    ? mistakeUnder(rules[name], { name, value, shelf })
+    : `There is no setting "${name}". There are: ${Object.keys(rules).join(", ")}.`;
 }
-type Group = "controls" | "windows";
-const fieldsOf = (given: Given | undefined, group: Group): Given => {
-  const fields = given?.[group];
-  return hasFields(fields) ? fields : {};
-};
-function namedIn(given: Given, group: Group): [string, unknown][] {
-  const fields = given[group];
-  if (fields !== undefined && !hasFields(fields)) {
-    return [[group, fields]];
-  }
-  return Object.entries(fields ?? {}).map(([name, value]) => [`${group}.${name}`, value]);
-}
+
+export const mistakeInLook = (name: string, value: unknown): string | undefined =>
+  isLook(name)
+    ? mistakeUnder(rulesOfLook[name], { name, value, shelf: [] })
+    : `There is no value "${name}" in a theme. There are: ${lookNames.join(", ")}.`;
+
 function namedValues(given: Given): [string, unknown][] {
-  const { $schema: _forEditors, controls: _controls, windows: _windows, ...others } = given;
-  return [...Object.entries(others), ...namedIn(given, "controls"), ...namedIn(given, "windows")];
+  const { $schema: _forEditors, controls: _states, windows: _placements, ...others } = given;
+  return [...Object.entries(others), ...namedControls(given), ...namedPlacements(given)];
 }
-export const mistakesIn = (given: GivenBy): string[] =>
-  layers.flatMap((layer) =>
+export function mistakesIn({ given, themes }: Said): string[] {
+  const shelf = shelfOf(themes);
+  return layers.flatMap((layer) =>
     namedValues(given[layer] ?? {}).flatMap(([name, value]) => {
-      const mistake = mistakeIn(name, value);
+      const mistake = mistakeIn(name, value, shelf);
       return mistake ? [`${layer}: ${mistake}`] : [];
     }),
   );
-
-export function withValue(given: Given, name: string, value: unknown): Given {
-  const [, group, key = ""] = /^(controls|windows)\.(.+)$/.exec(name) ?? [];
-  if (group !== "controls" && group !== "windows") {
-    const { [name]: _before, ...others } = given;
-    return value === undefined ? others : { ...others, [name]: value };
-  }
-  const { [key]: before, ...others } = fieldsOf(given, group);
-  const next = hasFields(value) ? { ...(hasFields(before) && before), ...value } : value;
-  return { ...given, [group]: value === undefined ? others : { ...others, [key]: next } };
 }
 
-function placementsIn(given: GivenBy): Settings["windows"] {
-  const ofLayers = layers.map((layer) => fieldsOf(given[layer], "windows"));
-  const names = new Set(ofLayers.flatMap(Object.keys));
-  const placementOf = (window: string): WindowPlacement =>
-    Object.fromEntries(
-      ofLayers.flatMap(({ [window]: placement }) =>
-        Object.entries(hasFields(placement) ? placement : {}).filter(([field, value]) => {
-          const rule = placementRules[field];
-          return rule !== undefined && fits(rule, value);
-        }),
+function shelfOf(themes: readonly OwnTheme[]): readonly ThemeOnShelf[] {
+  const all: readonly ThemeOnShelf[] = [
+    ...readyMade.map((theme) => ({ ...theme, from: "tool" as const })),
+    ...layers.flatMap((layer) => themes.filter(({ from }) => from === layer)),
+  ];
+  return [...new Map(all.map((theme) => [theme.name, theme])).values()];
+}
+
+const defaultsOf = (some: typeof allRules): Given =>
+  Object.fromEntries(some.map(([name, rule]) => [name, rule.default]));
+const atStart = defaultsOf(allRules);
+const lookAtStart = defaultsOf(lookRules);
+
+interface Level {
+  readonly from: Settings["from"][SettingName];
+  readonly says: Given;
+}
+
+function levelsOf(given: GivenBy, shelf: readonly ThemeOnShelf[]): Level[] {
+  const beginWith = (theme: unknown): Level[] => [
+    { from: "default", says: lookAtStart },
+    { from: "theme", says: shelf.find(({ name }) => name === theme)?.values ?? {} },
+  ];
+  let { theme: holds } = atStart;
+  const levels: Level[] = [{ from: "default", says: atStart }, ...beginWith(holds)];
+  for (const layer of layers) {
+    const says = Object.fromEntries(
+      namedValues(given[layer] ?? {}).filter(
+        ([name, value]) => isKnown(name) && fits(rules[name], value, shelf),
       ),
     );
-  return Object.fromEntries([...names].map((name) => [name, placementOf(name)]));
+    const { theme = holds } = says;
+    if (theme !== holds) {
+      holds = theme;
+      levels.push(...beginWith(theme));
+    }
+    levels.push({ from: layer, says });
+  }
+  return levels;
 }
 
-const valuesIn = (given: Given = {}): ReadonlyMap<string, unknown> => new Map(namedValues(given));
-export function resolve(given: GivenBy): Settings {
-  const values = { repository: valuesIn(given.repository), user: valuesIn(given.user) };
-  const lastOf = (name: SettingName, asked: readonly Layer[]): Layer | undefined =>
-    asked.findLast((layer) => fits(rules[name], values[layer].get(name)));
-  const all = allRules.map(([name, rule]) => {
-    const saidBy = (layer: Layer | undefined): unknown =>
-      layer ? values[layer].get(name) : rule.default;
-    const from = lastOf(name, layers);
-    const without = lastOf(name, ["repository"]);
-    return { name, now: saidBy(from), from: from ?? "default", without: saidBy(without) };
-  });
-  const each = (pick: (one: (typeof all)[number]) => unknown): unknown =>
-    Object.fromEntries(all.map((one) => [one.name, pick(one)]));
+export function resolve({ given, themes }: Said): Settings {
+  const shelf = shelfOf(themes);
+  const levels = levelsOf(given, shelf);
+  const each = (levelsThatCount: readonly Level[], pick: (last: Level, name: string) => unknown) =>
+    Object.fromEntries(
+      allRules.map(([name]) => {
+        const last = levelsThatCount.findLast(({ says }) => Object.hasOwn(says, name));
+        return [name, last && pick(last, name)];
+      }),
+    ) as unknown;
+  const said = ({ says }: Level, name: string): unknown => says[name];
+  const withoutUser = levels.filter(({ from }) => from !== "user");
   return {
-    now: each(({ now }) => now) as Values,
-    from: each(({ from }) => from) as Settings["from"],
-    without: each(({ without }) => without) as Values,
-    windows: placementsIn(given),
+    now: each(levels, said) as Values,
+    from: each(levels, ({ from }) => from) as Settings["from"],
+    without: each(withoutUser, said) as Values,
+    themes: shelf,
+    windows: placementsIn(layers.map((layer) => given[layer])),
+    windowsOfUser: windowsNamedIn(given.user),
   };
 }
 
-export const valuesAtStart: Values = resolve({}).now;
+export const valuesAtStart: Values = resolve({ given: {}, themes: [] }).now;
 
-function readAs(rule: Allowed | undefined, text: string): unknown {
-  if (rule && "oneOf" in rule) {
-    return rule.oneOf.find((one) => String(one.const) === text)?.const ?? text;
-  }
-  const isNumber = rule !== undefined && text.trim() !== "" && !Number.isNaN(Number(text));
-  return isNumber ? Number(text) : text;
-}
-export function readWritten(name: string, text: string): { name: string; value: unknown } {
-  const [, window, field] = /^(windows\.[^.]+)\.([^.]+)$/.exec(name) ?? [];
-  return window && field
-    ? { name: window, value: { [field]: readAs(placementRules[field], text) } }
-    : { name, value: readAs(isKnown(name) ? rules[name] : undefined, text) };
-}
+export const differing = (now: Look): LookValues =>
+  Object.fromEntries(
+    lookNames.filter((name) => now[name] !== valuesAtStart[name]).map((name) => [name, now[name]]),
+  );
+
+export const readWritten = (name: string, text: string): { name: string; value: unknown } =>
+  readPlacement(name, text) ?? {
+    name,
+    value: readAs(isKnown(name) ? rules[name] : undefined, text),
+  };

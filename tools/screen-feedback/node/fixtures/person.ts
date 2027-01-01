@@ -2,6 +2,8 @@ import { setTimeout } from "node:timers/promises";
 
 import type { BrowserContext, Frame, Page } from "playwright-core";
 
+import { mostPixelsBetweenClicks } from "../../browser/desk/wall.ts";
+import { longestDoubleTapMilliseconds } from "../../browser/second-tap.ts";
 import type { Point } from "./places.ts";
 
 interface Node_ {
@@ -13,8 +15,10 @@ interface Node_ {
 }
 export interface Person {
   press(name: string): Promise<void>;
+  pressSlowly(name: string): Promise<void>;
   click(selector: string): Promise<void>;
   goToKey(name: string): Promise<void>;
+  pressByKeyboard(name: string): Promise<void>;
   focused(): Promise<string>;
   seesKey(name: string): Promise<void>;
   seesNoKey(name: string): Promise<void>;
@@ -35,7 +39,10 @@ export interface Person {
   isOff(name: string): Promise<void>;
   sees(words: string): Promise<void>;
   seesNoLonger(words: string): Promise<void>;
-  look<Result>(find: (root: ShadowRoot) => Result): Promise<Result>;
+  look<Result, Given = undefined>(
+    find: (root: ShadowRoot, given: Given) => Result,
+    given?: Given,
+  ): Promise<Result>;
 }
 const patienceMilliseconds = 10_000;
 
@@ -52,7 +59,7 @@ function hostIn(node: Node_): Node_ | undefined {
   return undefined;
 }
 
-type Key = HTMLButtonElement | HTMLTextAreaElement;
+type Key = HTMLElement & Pick<HTMLInputElement, "disabled" | "value">;
 interface Tool {
   readonly root: ShadowRoot;
   read(one: Element): string;
@@ -71,9 +78,9 @@ function toolIn(root: ShadowRoot): Tool {
     one.getAttribute("placeholder"),
   ];
   const find = (name: string): Key | undefined => {
-    const keys = [...root.querySelectorAll<Key>("button, textarea")].filter(
-      (one) => one.checkVisibility() && !one.disabled,
-    );
+    const keys = [
+      ...root.querySelectorAll<Key>("button, textarea, input, label, [role=slider]"),
+    ].filter((one) => one.checkVisibility() && !one.disabled);
     return (
       keys.find((one) => namesOf(one).includes(name)) ??
       keys.find((one) => namesOf(one).some((says) => says?.startsWith(name)))
@@ -85,8 +92,8 @@ function toolIn(root: ShadowRoot): Tool {
     hasKey: (name) => find(name) !== undefined,
     words() {
       const unseen = new CSSStyleSheet();
-      unseen.replaceSync("p.unseen { display: none !important }");
-      const sheets = root.adoptedStyleSheets;
+      unseen.replaceSync("p.unseen, .tip { display: none !important }");
+      const sheets = [...root.adoptedStyleSheets];
       root.adoptedStyleSheets = [...sheets, unseen];
       const seen = [...root.children]
         .filter((one) => one.checkVisibility())
@@ -232,16 +239,48 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
     }
   }
 
+  async function placeOf(name: string): Promise<Point> {
+    await person.seesKey(name);
+    return ask(async (tool, wanted) => {
+      const key = tool.key(wanted);
+      const place = await tool.middleOf(key);
+      if (key.contains(tool.root.elementFromPoint(place.x, place.y))) {
+        return place;
+      }
+      key.scrollIntoView({ block: "center" });
+      return tool.middleOf(key);
+    }, name);
+  }
+
+  const fieldHears = (): Promise<void> =>
+    settles(
+      "A field that hears the keys",
+      ({ root }) => root.activeElement?.matches("textarea, input") === true,
+      undefined,
+    );
+  let lastPress = { name: "", x: 0, y: 0, at: Number.NEGATIVE_INFINITY };
+  async function beNoDoubleTap(name: string, { x, y }: Point): Promise<void> {
+    const isSamePlace = Math.hypot(x - lastPress.x, y - lastPress.y) < mostPixelsBetweenClicks;
+    const left = lastPress.at + longestDoubleTapMilliseconds - performance.now();
+    if (isSamePlace && name !== lastPress.name && left > 0) {
+      await setTimeout(left);
+    }
+  }
+
   const person: Person = {
-    look: async <Result>(find: (root: ShadowRoot) => Result) =>
-      (await call(`function () { return (${find.toString()})(this); }`)) as Result,
+    look: async <Result, Given>(find: (root: ShadowRoot, given: Given) => Result, given?: Given) =>
+      (await call(
+        `function (given) { return (${find.toString()})(this, given); }`,
+        given,
+      )) as Result,
     sees: (words) => settles(words, (tool, wanted) => tool.words().includes(wanted), words),
     seesNoLonger: (words) =>
       settles(`No ${words}`, (tool, unwanted) => !tool.words().includes(unwanted), words),
     async press(name) {
-      await person.seesKey(name);
-      const { x, y } = await ask((tool, wanted) => tool.middleOf(tool.key(wanted)), name);
+      await beNoDoubleTap(name, await placeOf(name));
+      const { x, y } = await placeOf(name);
       await page.mouse.click(x, y);
+      lastPress = { name, x, y, at: performance.now() };
     },
     async click(selector) {
       const { x, y } = await ask((tool, wanted) => {
@@ -253,9 +292,21 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
       }, selector);
       await page.mouse.click(x, y);
     },
+    async pressSlowly(name) {
+      const { x, y } = await placeOf(name);
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.waitForTimeout(150);
+      await page.mouse.up();
+      await page.waitForTimeout(200);
+    },
     async goToKey(name) {
       await person.seesKey(name);
       await ask((tool, wanted) => tool.key(wanted).focus(), name);
+    },
+    async pressByKeyboard(name) {
+      await person.goToKey(name);
+      await page.keyboard.press("Enter");
     },
     focused: () =>
       ask(({ root, read }) => {
@@ -284,11 +335,7 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
       await page.mouse.move(x, y);
       await page.mouse.click(x, y);
       await person.sees("Add");
-      await settles(
-        "A field that hears the keys",
-        ({ root }) => root.activeElement?.matches("textarea") === true,
-        undefined,
-      );
+      await fieldHears();
     },
     hears: () =>
       person.look((root) =>
@@ -296,7 +343,10 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
           .map(({ textContent }) => textContent)
           .filter(Boolean),
       ),
-    write: (words) => page.keyboard.type(words),
+    async write(words) {
+      await fieldHears();
+      await page.keyboard.type(words);
+    },
     words: (field) => ask((tool, name) => tool.key(name).value, field),
     isEmpty: (field) =>
       settles(`${field} is empty`, (tool, name) => tool.key(name).value === "", field),

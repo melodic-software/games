@@ -10,11 +10,16 @@
     var(--inset)
   );
   --high: calc(max(var(--least-height), var(--height)) * var(--u));
-  --most-at-first: 31.5;
   position: absolute;
   width: var(--wide);
   height: var(--high, auto);
-  max-height: min(100% - 2 * var(--inset), max(var(--most-at-first), var(--height, 0)) * var(--u));
+  max-height: min(
+    100% -
+    2 *
+    var(--inset),
+    max(var(--first-height, 31.5), var(--height, 0)) *
+    var(--u)
+  );
 }
 .docked[data-place^="top-"] {
   top: var(--inset);
@@ -187,7 +192,7 @@
   .docked[data-place] {
     inset: auto 0 0;
     width: auto;
-    height: calc(max(var(--least-height), var(--sheet-height, 26)) * var(--u));
+    height: calc(max(var(--least-height), var(--sheet-height, var(--first-height, 26))) * var(--u));
     max-height: 85%;
   }
   .docked[data-folded] {
@@ -205,6 +210,10 @@
   .docked .editor footer .cap {
     min-height: 40px;
   }
+  .docked header .quiet {
+    justify-content: center;
+    min-width: 40px;
+  }
   .docked .tools button,
   .docked > footer .send .cap {
     min-height: 44px;
@@ -215,5 +224,9 @@
   }
   .docked .tools .tool-group {
     flex: 1.7;
+  }
+  .docked .tools .at-end {
+    justify-content: center;
+    min-width: 44px;
   }
 }

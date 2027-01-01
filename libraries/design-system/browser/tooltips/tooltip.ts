@@ -1,5 +1,6 @@
 import { make, say } from "../dom/element.ts";
-import { placeBesideKey } from "../placement/place-beside.ts";
+import { placeBesideKey, placeBesideRow } from "../placement/place-beside.ts";
+import { hearFirst } from "./hear-first.ts";
 import { followMouse } from "./hover.ts";
 import { openOnLongPress } from "./long-press.ts";
 import { controlAt, readLines, takeTitle } from "./tooltip-text.ts";
@@ -7,7 +8,7 @@ import { controlAt, readLines, takeTitle } from "./tooltip-text.ts";
 const waitMilliseconds = 350;
 const leaveMilliseconds = 400;
 const textSources = ["title", "aria-label", "aria-description"];
-const closingKinds = ["pointerdown", "keydown", "wheel"];
+const closingKinds = ["pointerdown", "keydown", "wheel"] as const;
 
 function makeCard() {
   const name = make("span");
@@ -38,7 +39,12 @@ function makeCard() {
     key.hidden = lines.key === "";
     second.hidden = lines.description === "";
     node.showPopover();
-    placeBesideKey(node, control, { isCentered: true });
+    const menu = control.closest<HTMLElement>("[role=menu]");
+    if (menu) {
+      placeBesideRow(node, control, menu);
+    } else {
+      placeBesideKey(node, control, { isCentered: true });
+    }
     return true;
   }
   return { node, show, hide };
@@ -117,16 +123,15 @@ export function openTips(root: ShadowRoot): () => void {
   const tooltip = makeTooltip();
   const over = new AbortController();
   const { signal } = over;
-  const early = { signal, passive: true, capture: true };
   let isPointing = false;
   root.append(tooltip.node);
 
   for (const kind of closingKinds) {
-    addEventListener(kind, tooltip.close, early);
+    hearFirst({ root, signal }, kind, tooltip.close);
   }
   root.addEventListener("focusout", tooltip.close, { signal });
-  addEventListener("pointerdown", () => (isPointing = true), early);
-  addEventListener("keydown", () => (isPointing = false), early);
+  hearFirst({ root, signal }, "pointerdown", () => (isPointing = true));
+  hearFirst({ root, signal }, "keydown", () => (isPointing = false));
   const mouse = followMouse({ root, tooltip, signal });
   const stopLongPress = openOnLongPress({
     root,

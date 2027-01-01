@@ -2,13 +2,11 @@ import { keepInside, make, placeBeside, say, windowBox } from "@melodic-software
 
 import { claimOf, letterOf, readCallout, sourcesIn } from "#core/callout.ts";
 import type { MovedMark, PlaceState, Places } from "#core/contracts.ts";
-import type { FramesAround } from "#core/frames.ts";
 import type { Callout } from "#core/generated/feedback-log.ts";
 import { answerTo as answerOf } from "#core/own-targets.ts";
-import { type Box, pathOf, sidesOf } from "#core/shapes.ts";
-import { pageAt } from "#core/url.ts";
+import { type Box, isTouching, pathOf, sidesOf } from "#core/shapes.ts";
 
-import { isHidden } from "../../controls.ts";
+import { calloutsHere } from "../../callouts-here.ts";
 import { quietKey } from "../../keys.ts";
 import type { Answering, AroundCallouts, CalloutSlice, CalloutsOnPage, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
@@ -22,7 +20,6 @@ import {
   type Content,
   isAround,
   isClearlyOver,
-  isTouching,
   moveCallouts,
   placeCallouts,
 } from "./place-callouts.ts";
@@ -61,13 +58,6 @@ const troubles: Readonly<Record<Exclude<PlaceState, "shown">, () => string>> = {
   hidden: () => word("place.hidden"),
 };
 
-const calloutsOf = (
-  { state, settings }: Pick<View, "settings" | "state">,
-  frames: FramesAround | undefined,
-): readonly Callout[] => {
-  const page = pageAt(frames?.at(-1)?.source ?? urlHere());
-  return isHidden(settings.now, "callouts") ? [] : (state.calloutsByPage.get(page)?.callouts ?? []);
-};
 const isSeen = (element: Element): boolean => element.checkVisibility({ visibilityProperty: true });
 const sizeNow = () => ({ width: innerWidth, height: innerHeight });
 const boxesOf = (at: CalloutPlace): Box[] => {
@@ -595,7 +585,8 @@ function openCallouts(around: AroundCallouts) {
     ...onPage,
     node,
     show(view: View, isNews: boolean): void {
-      const all = calloutsOf(view, undefined);
+      node.toggleAttribute("data-not-shown", !view.settings.now.marks);
+      const all = calloutsHere(view);
       const next = JSON.stringify(all.map(({ id }) => id));
       if (next === given) {
         return;
@@ -667,7 +658,7 @@ export const callouts: CalloutSlice = {
   settings: ["controls.callouts"],
   openCallouts,
   marksOf: (view, frames) =>
-    calloutsOf(view, frames).map(({ target: [target] }) => ({
+    calloutsHere(view, frames).map(({ target: [target] }) => ({
       target: { ...target, source: urlHere() },
       status: "followed",
       isFollowed: true,

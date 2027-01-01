@@ -26,6 +26,7 @@ const commentsWith =
         icon: "comment",
         title: word("comments.title"),
         help: word("comments.help"),
+        letter: "C",
         atFirst: "open",
         share: 32,
         atHead,

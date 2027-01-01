@@ -1,24 +1,20 @@
 import { isControl } from "../core/controls.ts";
 import { type DetailName, detailNames } from "../core/details.ts";
+import { lookNames } from "../core/look-rules.ts";
 import type { SettingName } from "../core/settings.ts";
 import type { PanelSlice, Slice } from "./slice.ts";
 
 const settingsOfKernel: readonly SettingName[] = [
-  "textSize",
   "theme",
+  ...lookNames,
   "enter",
   "shortcut",
+  "letters",
   "screenshots",
   "marks",
   "pause",
   "toolLock",
   "whileMarking",
-  "mainColor",
-  "pageColor",
-  "border",
-  "shadow",
-  "corners",
-  "font",
   "controls.screenshot",
   "controls.place",
   "controls.details",

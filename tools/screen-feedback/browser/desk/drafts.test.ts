@@ -4,7 +4,9 @@ import { setImmediate } from "node:timers/promises";
 
 import * as fc from "fast-check";
 
-import { filesOf, snapshotsOf } from "../../core/files.ts";
+import { hasBody } from "../../core/annotation.ts";
+import type { Edit } from "../../core/edit.ts";
+import { filesOf, type NoScreenshot, snapshotsOf } from "../../core/files.ts";
 import { comment, id, snapshot, target } from "../../core/fixtures/conversation.ts";
 import { openWithOneTab, windowIn } from "../../core/fixtures/window.ts";
 import type { Comment, Reply, Snapshot } from "../../core/generated/feedback-log.ts";
@@ -18,10 +20,15 @@ import { noPictures } from "./fixtures/pictures.ts";
 const runsThatFoundLostFiles = 500;
 const aFile = { name: "a.txt", type: "text/plain", content: new Blob(["a"]) };
 
+interface SessionOfDrafts extends Omit<Partial<DocumentSession>, "keep" | "drop"> {
+  keep(edit: Edit): Promise<void>;
+  drop?(edit: Edit): Promise<void>;
+}
 const draftsOver = (
-  session: Pick<DocumentSession, "keep" | "keepFile" | "send"> & Partial<DocumentSession>,
+  session: SessionOfDrafts & Pick<DocumentSession, "keepFile" | "send">,
   kept: (id: string) => Comment | Reply | undefined = () => undefined,
   pictures = noPictures,
+  isDisconnected = () => false,
 ) =>
   openDrafts({
     session: {
@@ -32,7 +39,7 @@ const draftsOver = (
     pictures,
     kept,
     sent: () => undefined,
-    connection: () => "connected",
+    connection: () => (isDisconnected() ? "lost" : "connected"),
     explain: String,
     changed: () => undefined,
   });
@@ -192,6 +199,77 @@ function storeOf() {
   return { stored, sent, session, kept: (one: string) => stored.get(one) };
 }
 
+const isShown = ({ now }: ReturnType<typeof draftsOver>, words: string): void => {
+  const { item = comment(1, "") } = now() ?? {};
+  assert.equal(textOf(item), words);
+};
+
+test("older words are not sent when the newer ones cannot be stored", async () => {
+  const { stored, sent, session, kept } = storeOf();
+  let isFull = false;
+  const keep: typeof session.keep = (edit) =>
+    isFull ? Promise.reject(new Error("The store is full.")) : session.keep(edit);
+  const drafts = draftsOver({ ...session, keep }, kept);
+  drafts.begin({ item: comment(1, "") });
+  drafts.write("Wide");
+  await settled();
+  isFull = true;
+  drafts.write("Wider");
+  await drafts.send();
+  await settled();
+  assert.deepEqual([[...stored.values()].map(textOf), sent], [["Wide"], []]);
+  isShown(drafts, "Wider");
+});
+
+test("older words are not sent either when the tool renews itself meanwhile", async () => {
+  const { stored, sent, session, kept } = storeOf();
+  const refuses = Promise.withResolvers<void>();
+  const old = draftsOver({ ...session, keep: () => refuses.promise }, kept);
+  stored.set(id(1), comment(1, "Wide"));
+  old.begin({ item: comment(1, "Wide") });
+  old.write("Wider");
+  const sending = old.send();
+  await settled();
+  const left = old.leftBehind();
+  assert.deepEqual(left.toSend, [id(1)]);
+  const isFull = new Error("The store is full.");
+  refuses.reject(isFull);
+  await sending;
+  const next = draftsOver({ ...session, keep: () => Promise.reject(isFull) }, kept);
+  next.adopt(left);
+  await settled();
+  assert.deepEqual(
+    sent.flatMap((item) => item ?? []),
+    [],
+  );
+  isShown(next, "Wider");
+});
+
+test("without a connection closing leaves the words where they are, and sends nothing later", async () => {
+  const { sent, session, kept } = storeOf();
+  const connection = Promise.withResolvers<void>();
+  let isLost = true;
+  const keep: typeof session.keep = async (edit) => {
+    await connection.promise;
+    await session.keep(edit);
+  };
+  const drafts = draftsOver({ ...session, keep }, kept, noPictures, () => isLost);
+  drafts.begin({ item: comment(1, "") });
+  drafts.write("Wider");
+  let answer: unknown = "none yet";
+  void drafts.close().then((given) => {
+    answer = given;
+  });
+  await settled();
+  assert.equal(answer, false);
+  isShown(drafts, "Wider");
+  isLost = false;
+  connection.resolve();
+  await settled();
+  assert.deepEqual(sent, []);
+  isShown(drafts, "Wider");
+});
+
 for (const next of ["is sent", "gives way to another"]) {
   test(`a picture belongs to the comment it was taken for, also when that one ${next}`, async () => {
     const { stored, sent, session, kept } = storeOf();
@@ -250,6 +328,30 @@ test("a page that goes before its picture is stored leaves the reason", async ()
   assert.deepEqual([state()?.["sf:noScreenshot"], state()?.["sf:unmarked"]], [undefined, id(4)]);
 });
 
+const reasonsOfCamera: Readonly<Record<Exclude<NoScreenshot, "failed" | "unfinished">, true>> = {
+  private: true,
+  "late-waiting": true,
+  "late-finding": true,
+  "late-hiding": true,
+  "late-capturing": true,
+  "late-showing": true,
+};
+for (const why of Object.keys(reasonsOfCamera)) {
+  test(`a screenshot that is missing because of "${why}" says so`, async () => {
+    const { stored, session, kept } = storeOf();
+    const arrives = Promise.withResolvers<Blob>();
+    draftsOver(session, kept).adopt({
+      unsaved: [{ item: withPicture("One") }],
+      unstored: new Map([[id(4), { name: "page.png", content: arrives.promise }]]),
+    });
+    await settled();
+    arrives.reject(new Refused("no-picture", why));
+    await settled();
+    const [told] = snapshotsOf(stored.get(id(1)) ?? comment(1, ""));
+    assert.equal(told?.["sf:noScreenshot"], why);
+  });
+}
+
 test("a tool that has handed over its comments saves nothing more, and two windows keep both", async () => {
   const storage = memoryStorage();
   const { openTab } = await openWithOneTab(storage);
@@ -257,7 +359,10 @@ test("a tool that has handed over its comments saves nothing more, and two windo
   function openWindow() {
     const tab = openTab();
     const shown = windowIn(tab);
-    const kept = (one: string) => shown().unsent.find((item) => item.id === one);
+    const kept = (one: string) =>
+      shown()
+        .unsent.filter(hasBody)
+        .find((item) => item.id === one);
     const hold = (held: unknown): unknown => told.push(held);
     return draftsOver(
       {
@@ -357,7 +462,7 @@ function waitingPictures() {
 }
 function withWaitingPictures(deletion = Promise.resolve()) {
   const { stored, session, kept } = storeOf();
-  const drop: DocumentSession["drop"] = async (edit) => {
+  const drop = async (edit: Edit): Promise<void> => {
     await deletion;
     await session.drop?.(edit);
   };
@@ -424,6 +529,20 @@ test("a mark that is undone while its screenshot is on the way leaves neither", 
   arrivals[0]?.resolve(new Blob(["a"]));
   await settled();
   assert.deepEqual([drafts.now(), stored.size, files], [undefined, 0, []]);
+});
+
+test("a mark that comes back by redo has its screenshot again, also one that was on the way", async () => {
+  const { drafts, files, arrivals, markOn, pictureNow } = withWaitingPictures();
+  markOn(2);
+  await settled();
+  await drafts.undo();
+  arrivals[0]?.resolve(new Blob(["a"]));
+  await settled();
+  assert.deepEqual(files, []);
+  await drafts.redo();
+  void drafts.add();
+  await settled();
+  assert.deepEqual([pictureNow(), files], [[id(41)], [id(41)]]);
 });
 
 test("the mark that stays keeps its screenshot when the next one is undone", async () => {

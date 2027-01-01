@@ -1,0 +1,10 @@
+{
+  "$schema": "../schemas/feedback-theme.schema.json",
+  "format": "feedback-theme",
+  "version": 1,
+  "name": "Light",
+  "values": {
+    "palette": "own",
+    "colorScheme": "light"
+  }
+}

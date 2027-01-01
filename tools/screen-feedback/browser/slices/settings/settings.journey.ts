@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 import { type Person, personAt } from "#node/fixtures/person.ts";
 import { heardBy } from "#node/fixtures/places.ts";
@@ -34,6 +34,8 @@ export const settingsJourney: Journey = {
     await person.write("Half");
     await person.seesKey("Send all");
     await person.press("Settings");
+    await person.press("Themes");
+    await person.pressByKeyboard("Edit look");
     await person.sees("Text size");
     await page.mouse.click(5, 5);
     await page.evaluate(
@@ -49,20 +51,28 @@ export const settingsJourney: Journey = {
     await Promise.all([person, other].map((one) => grows(one, normal, 0.8)));
     assert.deepEqual(await heardBy(page), before);
 
-    await person.press("Light");
-    await person.press("Adds");
-    await person.press("Off");
-    await person.press("Put Text size back");
+    await person.pressByKeyboard("Light or dark");
+    await person.pressByKeyboard("Light");
+    await person.pressByKeyboard("Put Text size back");
     await Promise.all([person, other].map((one) => grows(one, normal, 1)));
     const { textSize: _back, ...others } = example;
-    await keeps(personFile, { ...others, enter: "add", theme: "light", pause: false });
+    await keeps(personFile, { ...others, colorScheme: "light" });
+    await person.pressByKeyboard("Forget mine");
+    await person.sees("Neutral: ready-made");
+    const { enter, shortcut, screenshots } = example;
+    await keeps(personFile, { enter, shortcut, screenshots });
+    await person.pressByKeyboard("Settings");
+    await person.pressByKeyboard("Adds");
+    await person.pressByKeyboard("Off");
+    await keeps(personFile, { enter: "add", shortcut, screenshots, letters: false });
     await person.press("Reset all");
     await keeps(personFile, {});
+    assert.match(await person.focused(), /^Settings/);
+    assert.equal(existsSync(join(dirname(personFile), "themes")), false);
     await page.keyboard.press("Escape");
     assert.equal(await person.words("Comment"), "Half");
     assert.deepEqual(await heardBy(page), before);
 
-    const { enter, shortcut } = example;
     writeFileSync(personFile, JSON.stringify({ enter, shortcut, textSize: 110 }));
     await grows(person, normal, 1.1);
     const thing = await place.thing(page);

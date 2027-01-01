@@ -1,21 +1,11 @@
+import type { Item } from "../annotation.ts";
 import type { PersonSession, SessionState, Storage } from "../contracts.ts";
 import { contentOf } from "../edit.ts";
-import type { Comment, Reply } from "../generated/feedback-log.ts";
 import { emptyState, merge, newestSent } from "../log.ts";
-import { openSettings, type SettingsPlace } from "../open-settings.ts";
+import { openSettings } from "../open-settings.ts";
 import { openSession, type Reader } from "../session.ts";
 import { shownAfter } from "../session-state.ts";
-import { type Given, withValue } from "../settings.ts";
-
-function memorySettings(): SettingsPlace {
-  const given: Record<string, Given> = {};
-  return {
-    read: () => ({ given: { ...given }, mistakes: [] }),
-    keep(layer, name, value) {
-      given[layer] = withValue(given[layer] ?? {}, name, value);
-    },
-  };
-}
+import { memorySettings } from "./memory-settings.ts";
 
 export async function openWithOneTab(storage: Storage, reader?: Reader) {
   const settings = openSettings(memorySettings());
@@ -31,13 +21,13 @@ function whoSeesAll(tab: PersonSession) {
     end.abort();
     return now();
   }
-  const stored = (item: Comment | Reply): Comment | Reply | undefined => {
+  const stored = (item: Item): Item | undefined => {
     const { unsent, events } = shown();
     return unsent.find(({ id }) => id === item.id) ?? newestSent(merge(emptyState, events), item);
   };
   return {
     ...tab,
-    keep(item: Comment | Reply): Promise<void> {
+    keep(item: Item): Promise<void> {
       const basedOn = contentOf(stored(item));
       return tab.keep({ item, ...(basedOn !== undefined && { basedOn }) });
     },

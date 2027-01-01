@@ -1,6 +1,7 @@
 import { stripVTControlCharacters } from "node:util";
 
-import { withoutSecrets } from "../core/url.ts";
+import { withoutSecretsIn } from "../core/url.ts";
+import { hints } from "./for-agent/hints.ts";
 
 export class WrongRequest extends Error {}
 
@@ -16,14 +17,21 @@ export const refusal = (
   next?: readonly string[],
   exitCode: number = exitCodes.refused,
 ): Response => ({ exitCode, answer: { refused }, ...(next && { next }) });
-export const done = (answer: Response["answer"], ...next: readonly string[]): Response => ({
-  exitCode: exitCodes.done,
-  answer,
-  ...(next.length > 0 && { next }),
-});
+const isFromOutside = (told: unknown): boolean => typeof told === "object" && told !== null;
+export function done(answer: Response["answer"], ...next: readonly string[]): Response {
+  const { note, ...told } = answer;
+  const notes = [note, Object.values(told).flat().some(isFromOutside) && hints.texts].filter(
+    Boolean,
+  );
+  return {
+    exitCode: exitCodes.done,
+    answer: { ...told, ...(notes.length > 0 && { note: notes.join(" ") }) },
+    ...(next.length > 0 && { next }),
+  };
+}
 
 export type Failed = Error & { readonly exitCode?: number };
-export function reasonOf({ message }: Failed, url: string): string {
+export function reasonOf({ message }: Error): string {
   const [reason = ""] = stripVTControlCharacters(message).split("\n");
-  return reason.replaceAll(url, withoutSecrets(url));
+  return withoutSecretsIn(reason);
 }

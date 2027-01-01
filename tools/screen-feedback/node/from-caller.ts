@@ -3,9 +3,9 @@ import { resolve } from "node:path";
 import { text } from "node:stream/consumers";
 import { pathToFileURL } from "node:url";
 
+import { callerFolder } from "./caller-folder.ts";
+import { isIdOfRequest } from "./request-id.ts";
 import { WrongRequest } from "./responses.ts";
-
-export const callerFolder = process.env.INIT_CWD ?? process.cwd();
 
 export function urlOf(given: string): string {
   const file = resolve(callerFolder, given);
@@ -22,12 +22,12 @@ export function urlOf(given: string): string {
 export const isKey = (given: unknown): given is string =>
   typeof given === "string" && /^c[1-9]\d*$/.test(given);
 export function keyOf(given: unknown): string {
-  if (!isKey(given)) {
-    throw new WrongRequest(
-      `A comment is called by its key, such as c1, not "${String(given)}". It is "comment" in the answers of listen and comments.`,
-    );
+  if (isKey(given) || isIdOfRequest(given)) {
+    return given;
   }
-  return given;
+  throw new WrongRequest(
+    `A comment is called by its key, such as c1, not "${String(given)}". It is "comment" in the answers of listen and comments. A request is called by its id.`,
+  );
 }
 
 export function required(value: string | undefined, message: string): string {

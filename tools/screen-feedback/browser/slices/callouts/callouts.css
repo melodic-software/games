@@ -26,7 +26,8 @@
   align-items: start;
 }
 .callout-head .quiet {
-  min-height: calc(1.5 * var(--u));
+  min-width: calc(var(--target) - 0.25 * var(--u));
+  min-height: max(calc(var(--target) - 0.25 * var(--u)), calc(1.5 * var(--u) * var(--tall)));
   padding: 0 var(--space-tight);
 }
 .callout-said {
@@ -102,4 +103,12 @@
 }
 .callouts-more[hidden] {
   display: none;
+}
+[data-not-shown] {
+  visibility: hidden;
+}
+@media (forced-colors: active) {
+  :is(.callout-letter, .callout-badge) {
+    border: 1px solid CanvasText;
+  }
 }

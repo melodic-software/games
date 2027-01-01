@@ -14,6 +14,7 @@ import { rectAround, seenBoxOf } from "./things.ts";
 
 export interface Mark extends Marked {
   readonly numbered?: { readonly number: number; readonly comment: string };
+  readonly label?: string;
   readonly status: string;
   readonly isFollowed: boolean;
   readonly hasNews: boolean;
@@ -21,6 +22,7 @@ export interface Mark extends Marked {
   readonly isHidden: boolean;
   readonly isOnlyFollowed?: boolean;
 }
+export const askedMark = "asked";
 interface Given {
   readonly host: HTMLElement;
   readonly finder: Finder;
@@ -31,6 +33,10 @@ interface Given {
   readonly pageChanged: () => void;
   readonly numbered: (numbers: readonly Box[]) => void;
   readonly opened: (comment: string) => void;
+}
+interface Seeing {
+  readonly letSee: (box: Box | undefined) => void;
+  readonly withoutFlash?: boolean | undefined;
 }
 interface Drawn {
   readonly mark: Mark;
@@ -220,8 +226,12 @@ export function markLayer({
       handles.settle();
       frame = frameNow;
       drawn = marks.map((mark) => {
-        const { numbered, status, target } = mark;
-        const kind = `${status}${ownKindOf(target) ? " on-tool" : ""}`;
+        const { numbered, label, status, target } = mark;
+        const kind = [
+          status,
+          ...(ownKindOf(target) ? ["on-tool"] : []),
+          ...(mark.isFollowed ? ["is-open"] : []),
+        ].join(" ");
         return {
           mark,
           drawing: line(`mark ${kind}`),
@@ -235,6 +245,7 @@ export function markLayer({
               String(numbered.number),
             ),
           }),
+          ...(label !== undefined && { pin: make("b", { class: `pin tag ${kind}` }, label) }),
         };
       });
       node.replaceChildren(
@@ -248,7 +259,7 @@ export function markLayer({
       place();
     },
     placeAgain: place,
-    async goTo(id: string, withoutFlash = false): Promise<void> {
+    async goTo(id: string, { letSee, withoutFlash = false }: Seeing): Promise<void> {
       const one = drawn.find(({ mark }) => mark.target.id === id);
       const found = one && finder.place(one.mark.target);
       if (!one || !found) {
@@ -261,10 +272,13 @@ export function markLayer({
       }
       wanted = id;
       placeAnew();
+      const now = look(one);
+      letSee(now && whereIs(now).box);
       const { finished } = one.drawing.node.animate({ opacity: [1, 0.2, 1, 0.2, 1] }, flash);
       await finished.catch(() => undefined);
       if (wanted === id) {
         wanted = undefined;
+        letSee(undefined);
         placeAnew();
       }
     },

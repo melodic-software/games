@@ -56,7 +56,7 @@ function launch(tag: Tag, url: string, wasPassword: WasPassword): void {
   let wish: Asked = {};
 
   function takesShortcut(event: KeyboardEvent): boolean {
-    if (!isShortcut(event, resolve(localSettings(tag.settings).read().given).now)) {
+    if (!isShortcut(event, resolve(localSettings(tag.settings).read()).now)) {
       return false;
     }
     event.preventDefault();

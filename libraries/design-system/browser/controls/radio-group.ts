@@ -1,10 +1,12 @@
 import { make } from "../dom/element.ts";
+import { type IconName, icon } from "./icon.ts";
 import { stacking } from "./radio-group-layout.ts";
 
 interface Option<Value extends string> {
   readonly value: Value;
   readonly words: string;
   readonly help?: string;
+  readonly icon?: IconName;
 }
 interface Given<Value extends string> {
   readonly name: string;
@@ -37,10 +39,11 @@ export function lever<Value extends string>(given: Given<Value>): Lever<Value> {
   const placeOf = (value: Value): number => options.findIndex((option) => option.value === value);
   const cap = make("span", { class: "lever-cap" });
   const notes = options.map(() => make("small", { hidden: true }));
-  const stops = options.map(({ value, words, help }, index) =>
+  const stops = options.map(({ value, words, help, icon: picture }, index) =>
     make(
       "button",
       { type: "button", role: "radio", title: help, onclick: () => pick(value) },
+      picture && icon(picture),
       words,
       notes[index],
     ),
@@ -99,9 +102,9 @@ export function lever<Value extends string>(given: Given<Value>): Lever<Value> {
     mark(letter, value) {
       stops.forEach((stop, index) => {
         if (options[index]?.value === value) {
-          stop.dataset["other"] = letter;
+          stop.dataset.other = letter;
         } else {
-          delete stop.dataset["other"];
+          delete stop.dataset.other;
         }
       });
     },

@@ -5,6 +5,7 @@ import {
   filterAtStart,
   passes,
   type SortingName,
+  sortingAtStart,
   type Wanted,
 } from "#core/comment-list.ts";
 import type { KnownComment } from "#core/query.ts";
@@ -25,11 +26,12 @@ const sortPicture: OwnIcon = {
 interface Around {
   readonly changed: () => void;
   readonly filter: (filter: FilterName) => void;
+  readonly sort: (sorting: SortingName) => void;
   readonly markAllSeen: () => void;
 }
 
-export function openFind({ changed, filter, markAllSeen }: Around) {
-  let sorting: SortingName = "number";
+export function openFind({ changed, filter, sort: sortBy, markAllSeen }: Around) {
+  let used = sortingAtStart;
   const which = lever({
     name: word("find.which"),
     options: filters.map((value) => ({
@@ -62,11 +64,9 @@ export function openFind({ changed, filter, markAllSeen }: Around) {
       word("find.sort"),
       orders.map((order) => ({
         words: word(`find.${order}`),
-        ...(order === sorting && { note: word("find.isUsed") }),
-        choose() {
-          sorting = order;
-          changed();
-        },
+        help: word(`find.${order}Help`),
+        ...(order === used && { note: word("find.isUsed") }),
+        choose: () => sortBy(order),
       })),
     );
   });
@@ -74,21 +74,22 @@ export function openFind({ changed, filter, markAllSeen }: Around) {
   return {
     filters: make("div", { class: "filters" }, which.node, seeAll),
     keys: make("div", { class: "find" }, search, sort),
-    wanted: ({ filter, seen, settings }: View, opened: string | undefined): Wanted => ({
+    wanted: ({ filter, sorting, seen, settings }: View, opened: string | undefined): Wanted => ({
       filter,
       seen,
       opened,
       search: isUsable(settings.now, "search") ? search.value : "",
       sorting,
     }),
-    show({ filter, seen }: View, known: readonly KnownComment[]): void {
+    show({ filter, sorting, seen }: View, known: readonly KnownComment[]): void {
+      used = sorting;
       which.show(filter);
       for (const one of counted) {
         const count = known.filter((comment) => passes(one, comment, seen)).length;
         which.note(one, count > 0 ? String(count) : "");
       }
       seeAll.hidden = filter !== "new" || !known.some((one) => passes("new", one, seen));
-      sort.title = `${word("find.sort")}: ${word(`find.${sorting}`)}\n${word(`find.${sorting}Help`)}`;
+      sort.title = `${word(`find.${sorting}`)}: ${word(`find.${sorting}Help`)}`;
       for (const control of [search, sort]) {
         control.disabled = known.length === 0;
       }

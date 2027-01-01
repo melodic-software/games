@@ -9,6 +9,8 @@ const pictureForDenseScreen = /^[\w.-]+@\d{1,2}x\.(?:png|jpe?g|gif|webp|avif|svg
 const jsonWebToken = /\beyJ[\w-]+\.[\w-]+\.[\w-]*/g;
 const keyOfKnownMaker = /\b(?:sk|pk|rk|ghp|gho|ghu|ghs|github_pat|glpat|xox[abprs])[_-][\w-]{8,}/g;
 const amazonKey = /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g;
+const signInTicket = /\b(?:ST|PT|TGT)-\d+-[\w.-]+/g;
+const opensSomething = [jsonWebToken, keyOfKnownMaker, amazonKey, signInTicket];
 const uuid = /[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}/gi;
 const longHex = /\b(?=[a-f]*\d)(?=\d*[a-f])[\da-f]{32,}\b/gi;
 const cardNumber = /(?<![\d.])\d{4}([ -])\d{4,6}\1\d{4,5}(?:\1\d{1,4})?(?!\d)/g;
@@ -40,8 +42,11 @@ const withoutPeople = (text: string, veil: string): string =>
     packageWithVersion.test(one) || pictureForDenseScreen.test(one) ? whole : `${quote}${veil}`,
   );
 
+export const withoutKeys = (text: string, veil: string): string =>
+  without(text, opensSomething, veil);
+
 export function masked(text: string, veil = "…"): string {
-  const known = [jsonWebToken, keyOfKnownMaker, amazonKey, uuid, cardNumber];
+  const known = [...opensSomething, uuid, cardNumber];
   const rest = without(withoutPeople(text, veil), known, veil);
   const files = rest.match(fileWithHash) ?? [];
   return rest

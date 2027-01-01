@@ -1,4 +1,10 @@
-import { type FilterName, filterAtStart } from "./comment-list.ts";
+import type { Item } from "./annotation.ts";
+import {
+  type FilterName,
+  filterAtStart,
+  type SortingName,
+  sortingAtStart,
+} from "./comment-list.ts";
 import type { FrameMark, MovedMark, Passed, Places, Push, SessionState } from "./contracts.ts";
 import { contentOf, type Edit, marksOf } from "./edit.ts";
 import { type Happened, nothingRecent, withEvent } from "./recent.ts";
@@ -7,10 +13,11 @@ export function newTab() {
   const documents = new Set<(push: Push) => void>();
   let writing: Edit | undefined;
   let unsaved: readonly Edit[] = [];
-  const lastKept = new Map<string, Edit>();
+  const lastKept = new Map<string, Edit<Item>>();
   let tool: string | undefined;
   let hiddenComments: readonly string[] = [];
   let filter = filterAtStart;
+  let sorting = sortingAtStart;
   let places: Places = {};
   let recent = nothingRecent;
   let isOutdated = false;
@@ -46,7 +53,14 @@ export function newTab() {
       signal: AbortSignal,
       shared: Omit<
         SessionState,
-        "writing" | "unsaved" | "tool" | "hiddenComments" | "filter" | "isOutdated" | "recent"
+        | "writing"
+        | "unsaved"
+        | "tool"
+        | "hiddenComments"
+        | "filter"
+        | "sorting"
+        | "isOutdated"
+        | "recent"
       >,
     ): void {
       documents.add(hear);
@@ -56,13 +70,14 @@ export function newTab() {
         unsaved,
         hiddenComments,
         filter,
+        sorting,
         ...(writing && { writing }),
         ...(tool !== undefined && { tool }),
       };
       hear({ type: "session-state", sessionState: { ...shared, ...own } });
       whenEnded(signal, () => documents.delete(hear));
     },
-    kept(edit: Edit): void {
+    kept(edit: Edit<Item>): void {
       lastKept.set(edit.item.id, edit);
       writing &&= withOutcome(writing);
       unsaved = unsaved.map(withOutcome);
@@ -93,6 +108,10 @@ export function newTab() {
     filter(next: FilterName): void {
       filter = next;
       tell({ type: "filter", filter });
+    },
+    sort(next: SortingName): void {
+      sorting = next;
+      tell({ type: "sorting", sorting });
     },
     passMark: (made: FrameMark): void => tell({ type: "mark", made }),
     passMoved: (moved: MovedMark): void => tell({ type: "moved", moved }),

@@ -1,4 +1,4 @@
-import { newComment, newIdAlsoOnPlainHttp } from "./annotation.ts";
+import { type Item, isResponse, newComment, newIdAlsoOnPlainHttp } from "./annotation.ts";
 import { attachmentsOf } from "./files.ts";
 import type {
   Comment,
@@ -9,6 +9,7 @@ import type {
   Snapshot,
   Target,
 } from "./generated/feedback-log.ts";
+import { isResponseWorthSending } from "./response.ts";
 import { isRewording, rewordingsOf } from "./rewording.ts";
 import { readSelectors } from "./selectors.ts";
 import { textOf } from "./text.ts";
@@ -120,12 +121,15 @@ export function withoutStep(now: Comment, { before, after }: MarkStep): Comment 
   const fromBefore = [...marksBefore.values()].map((one) =>
     typeof one.state === "object" ? { ...one, state: one.state.id } : one,
   );
+  const idsBefore = [...marksBefore.keys()];
+  const placeOf = ({ id }: Target): number =>
+    marksBefore.has(id) ? idsBefore.indexOf(id) : idsBefore.length;
   const [first, ...others] = [
     ...fromBefore.filter(({ id }) => isRemoved(id)),
     ...[...marksNow.values()]
       .filter(({ id }) => !isAdded(id))
       .map((one) => (isChanged(one.id) ? fromBefore.find(({ id }) => id === one.id) : one) ?? one),
-  ];
+  ].toSorted((one, other) => placeOf(one) - placeOf(other));
   if (!first) {
     const page = [now, before].find((one) => one && !hasMark(one));
     const without = withoutMarks(now);
@@ -166,8 +170,10 @@ function withSnapshotsOnce(targets: readonly [Target, ...Target[]], ...known: Co
   return [held(first), ...others.map(held)] satisfies Comment["target"];
 }
 
-export const isWorthSending = (item: Comment | Reply): boolean =>
+export const isWorthSending = (item: Item): boolean =>
   item["sf:status"] === "withdrawn" ||
+  (isResponse(item) ? isResponseWorthSending(item) : hasPartWorthSending(item));
+const hasPartWorthSending = (item: Comment | Reply): boolean =>
   (item.motivation === "commenting" && hasMark(item)) ||
   item.body.some(
     (one) =>
