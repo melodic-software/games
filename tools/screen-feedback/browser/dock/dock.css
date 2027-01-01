@@ -219,9 +219,6 @@
     justify-content: center;
     min-width: 40px;
   }
-  .docked .tools {
-    margin-left: 0;
-  }
   .docked .tools :is(.tool-group, button:not(.others, .at-end)) {
     flex: 1;
     justify-content: center;
@@ -232,5 +229,17 @@
   .docked .tools .at-end {
     justify-content: center;
     min-width: 44px;
+  }
+}
+@media (width < 480px) and (forced-colors: none) {
+  .docked .tools > button:first-child,
+  .docked .tools > .tool-group:first-child > button:first-child {
+    --round-right: calc(var(--round) + var(--unseen));
+    --unseen: max(0px, 44px - var(--u) - 2 * var(--space-near));
+
+    flex: none;
+    border-right: var(--unseen) solid transparent;
+    border-radius: var(--round) var(--round-right) var(--round-right) var(--round) / var(--round);
+    background-clip: padding-box;
   }
 }

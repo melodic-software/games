@@ -12,6 +12,11 @@ export interface HeadedBrowser {
   readonly addressOf: (address: string) => string;
 }
 
+/**
+ * A visible browser that a person works in: its pages can take the real mouse. Its profile is
+ * temporary and goes away even after `kill -9`. A program that drives a page by itself uses
+ * browserNamed.
+ */
 export async function startHeadedBrowser(cleanUp: AsyncDisposableStack): Promise<HeadedBrowser> {
   if (isInWsl()) {
     const browser = await openOnWindows(cleanUp);
@@ -23,6 +28,7 @@ export async function startHeadedBrowser(cleanUp: AsyncDisposableStack): Promise
 
 const isInWsl = (): boolean => process.platform === "linux" && /microsoft/i.test(release());
 
+/** A browser that runs already, by its debugging address or its Playwright endpoint. It keeps its settings, and the clean-up only lets go of it. */
 export async function joinHeadedBrowser(
   address: string,
   cleanUp: AsyncDisposableStack,

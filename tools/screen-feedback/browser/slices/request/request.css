@@ -30,6 +30,9 @@
   align-items: center;
   gap: var(--space-near);
 }
+.request-head:has(.request-about:empty) {
+  align-items: baseline;
+}
 .request-head > div {
   flex: 1;
   min-width: 0;

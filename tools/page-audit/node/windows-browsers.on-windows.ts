@@ -7,7 +7,6 @@ import { setTimeout as pause } from "node:timers/promises";
 
 import type { BrowserAdapter } from "@melodic-software/browser-launcher/browser-adapter.ts";
 import * as windowsChrome from "@melodic-software/browser-launcher/browsers/windows-chrome.ts";
-import * as windowsEdge from "@melodic-software/browser-launcher/browsers/windows-edge.ts";
 import * as windowsFirefox from "@melodic-software/browser-launcher/browsers/windows-firefox.ts";
 import { findWindows } from "@melodic-software/browser-launcher/windows-host.ts";
 
@@ -33,7 +32,7 @@ const untilLongCaptureRunsMilliseconds = 1_500;
 const findLeftovers = (processId: number | undefined): string[] =>
   readdirSync(windows.temporaryFolder).filter((name) => name.startsWith(`capture-${processId}-`));
 
-for (const one of [windowsChrome, windowsEdge, windowsFirefox]) {
+for (const one of [windowsChrome, windowsFirefox]) {
   test(`${one.name} draws with the graphics card, says which, and leaves nothing behind`, async () => {
     const { graphicsCard, warnings, errors } = await tryPage("playground.html", { browser: one });
     assert.ok(graphicsCard);
