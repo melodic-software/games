@@ -60,15 +60,21 @@ export const files: PanelSlice<"goTo"> = ({ files: contents, openThread, session
         ),
       ),
       make(
-        "span",
-        { class: "keys" },
-        quietKey({ words: String(number), name, class: "file-of" }, () => openThread(comment.id)),
-        hasMark(comment)
-          ? quietKey({ words: "", icon: "spot", name: word("thread.showPlace") }, () =>
-              session.goTo(target.id),
-            )
-          : undefined,
+        "button",
+        {
+          type: "button",
+          class: "number",
+          title: name,
+          "aria-label": name,
+          onclick: () => openThread(comment.id),
+        },
+        String(number),
       ),
+      hasMark(comment)
+        ? quietKey({ words: "", icon: "spot", name: word("thread.showPlace") }, () =>
+            session.goTo(target.id),
+          )
+        : undefined,
     );
   }
   function redraw(): void {

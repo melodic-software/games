@@ -53,10 +53,10 @@ export const thread: PanelSlice<"filter" | "goTo" | "tellSeen"> = ({
   const find = openFind({
     changed: () => last && show(last),
     filter: session.filter,
-    markAllRead() {
+    markAllSeen() {
       const { comments, seen } = last ?? {};
       for (const one of comments?.values() ?? []) {
-        if (seen && passes("unread", one, seen)) {
+        if (seen && passes("new", one, seen)) {
           void session.tellSeen(one.comment.id, timeOfLastReply(one)).catch(() => undefined);
         }
       }

@@ -90,27 +90,31 @@ suite("finding a comment in the list", () => {
     },
   );
 
-  test("Unread has what nobody looked at, and one key marks all as read", inBrowser, async () => {
-    await using cleanUp = new AsyncDisposableStack();
-    const { page, person } = await stageWithAnswers(cleanUp);
-    await person.press("Question 1");
-    assert.deepEqual(await listAtLast(person, ["2"]), ["2"]);
-    await person.press("Unread 2");
-    assert.deepEqual(await listAtLast(person, ["1", "2"]), ["1", "2"]);
-    await person.press("1");
-    await person.sees("The title is wider");
-    await person.press("Close");
-    assert.deepEqual(await listAtLast(person, ["2"]), ["2"]);
-    await person.press("Mark all as read");
-    await person.sees("Nothing is unread.");
-    await person.seesNoKey("Mark all as read");
-    await page.reload();
-    const again = await personAt(page);
-    await again.seesKey("Question 1");
-    await again.seesNoKey("Unread 1");
-    await again.press("Files");
-    await again.seesNoKey("Sort");
-  });
+  test(
+    "New has the replies that nobody saw, and one key marks all as seen",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person } = await stageWithAnswers(cleanUp);
+      await person.press("Question 1");
+      assert.deepEqual(await listAtLast(person, ["2"]), ["2"]);
+      await person.press("New 2");
+      assert.deepEqual(await listAtLast(person, ["1", "2"]), ["1", "2"]);
+      await person.press("1");
+      await person.sees("The title is wider");
+      await person.press("Close");
+      assert.deepEqual(await listAtLast(person, ["2"]), ["2"]);
+      await person.press("Mark all as seen");
+      await person.sees("No new reply.");
+      await person.seesNoKey("Mark all as seen");
+      await page.reload();
+      const again = await personAt(page);
+      await again.seesKey("Question 1");
+      await again.seesNoKey("New 1");
+      await again.press("Files");
+      await again.seesNoKey("Sort");
+    },
+  );
 
   test("the list marks the comment that is open", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();

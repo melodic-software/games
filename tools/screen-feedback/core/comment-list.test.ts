@@ -123,12 +123,12 @@ const placesOf = (all: readonly Kind[], wanted: readonly Kind[]): number[] =>
 test("filter, sorting and groups lose no comment and show none twice", async () => {
   const kindsIn: Readonly<Record<FilterName, readonly Kind[]>> = {
     question: ["question"],
-    unread: ["question", "done", "declined"],
+    new: ["question", "done", "declined"],
     open: openKinds,
     done: finishedKinds,
     all: kinds,
   };
-  const filter = fc.constantFrom<FilterName[]>("question", "unread", "open", "done", "all");
+  const filter = fc.constantFrom<FilterName[]>("question", "new", "open", "done", "all");
   await fc.assert(
     fc.property(conversations, filter, sorting, ({ all, comments }, wanted, order) => {
       const shown = listed(comments, { filter: wanted, sorting: order });
@@ -138,11 +138,11 @@ test("filter, sorting and groups lose no comment and show none twice", async () 
   );
 });
 
-test("a seen reply is no longer unread, and the opened comment stays in its list", () => {
+test("a seen reply is no longer new, and the opened comment stays in its list", () => {
   const all = conversationsOf(["question", "done", "sent"]);
   const seen = { [id(2)]: all[1]?.thread?.messages.at(-1)?.item.created ?? "" };
-  assert.deepEqual(listed(all, { filter: "unread", seen }), [1]);
-  assert.deepEqual(listed(all, { filter: "unread", seen, opened: id(2) }), [1, 2]);
+  assert.deepEqual(listed(all, { filter: "new", seen }), [1]);
+  assert.deepEqual(listed(all, { filter: "new", seen, opened: id(2) }), [1, 2]);
 });
 
 test("a search for nothing that is there leaves none", async () => {

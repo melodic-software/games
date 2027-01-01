@@ -23,7 +23,7 @@ const groupOf: Readonly<Record<KnownComment["status"], GroupName>> = {
 
 const filters = {
   question: ({ status }) => status === "question",
-  unread: hasNewReply,
+  new: hasNewReply,
   open: ({ status }) => groupOf[status] !== "finished",
   done: ({ status }) => groupOf[status] === "finished",
   all: () => true,

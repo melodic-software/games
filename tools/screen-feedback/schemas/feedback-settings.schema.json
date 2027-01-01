@@ -97,7 +97,7 @@
     },
     "marks": {
       "title": "Marks",
-      "description": "The marks of the comments that the list shows. A new comment shows hidden ones again.",
+      "description": "Marks of the listed comments. A new comment shows hidden ones again.",
       "default": true,
       "oneOf": [{ "const": true, "title": "Shown" }, { "const": false, "title": "Hidden" }]
     },
