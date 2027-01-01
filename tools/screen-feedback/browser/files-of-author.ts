@@ -1,8 +1,7 @@
-import { readCallouts } from "#node/slices/callouts/read-callouts.ts";
-import { readRequest } from "#node/slices/request/read-request.ts";
-
 import type { NewCallout } from "../core/callout.ts";
 import type { Offered } from "../core/check-request.ts";
+import { readCallouts } from "../core/read-callouts.ts";
+import { readRequest } from "../core/read-request.ts";
 import { selectorsIn } from "../core/selectors.ts";
 import type { FromAuthor } from "./from-author.ts";
 

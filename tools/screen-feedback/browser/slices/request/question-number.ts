@@ -1,5 +1,5 @@
 import { make } from "@melodic-software/design-system";
-import { digits, withUnit } from "@melodic-software/tuning-panel";
+import { digits, withUnit } from "@melodic-software/tuning-values/value.ts";
 
 import { word } from "../../strings.ts";
 import type { ViewOfKind } from "./question-view.ts";

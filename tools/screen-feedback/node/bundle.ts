@@ -3,8 +3,8 @@ import { join } from "node:path";
 import standaloneCode from "ajv/dist/standalone/index.js";
 import { build, type InlineConfig, type PluginOption } from "vite";
 
+import { checker, fitsSchema } from "../core/check-request-schema.ts";
 import type { Names } from "../core/wire.ts";
-import { checker, fitsSchema } from "./slices/request/check-request-schema.ts";
 
 const browserFolder = join(import.meta.dirname, "..", "browser");
 
@@ -20,7 +20,7 @@ const nameOfLicenses = "licenses.md";
 const compiledAhead: PluginOption = {
   name: "compiled-ahead",
   load: (id) =>
-    id.endsWith("/node/slices/request/check-request-schema.ts")
+    id.endsWith("/core/check-request-schema.ts")
       ? `${standaloneCode(checker, fitsSchema)}\nexport const fitsSchema = validate;`
       : undefined,
 };

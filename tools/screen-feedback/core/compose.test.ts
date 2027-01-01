@@ -110,7 +110,7 @@ test("a mark that is changed keeps its place in the comment, and the others keep
   assert.deepEqual(withMarkChanged(two, first).target, [first, { ...second, state: snapshot }]);
 });
 
-test("words, a mark, a file, a goal or a value is worth sending; a choice alone is not", () => {
+test("words, a mark, a file or a value is worth sending; a choice alone is not", () => {
   const holding = (...body: Comment["body"]): boolean => isWorthSending(comment(1, "", { body }));
   assert.equal(isWorthSending(comment(1, " ")), false);
   assert.equal(

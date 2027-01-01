@@ -10,7 +10,6 @@ import type {
   Response as SentResponse,
 } from "../../core/generated/feedback-log.ts";
 import { threadIdOf } from "../../core/log.ts";
-import type { WaitingBatch } from "../../core/query.ts";
 import { suggestedEditsOf } from "../../core/suggested-edit.ts";
 import { textOf } from "../../core/text.ts";
 import { withoutValues } from "../../core/url.ts";
@@ -18,6 +17,7 @@ import { valueChangesOf } from "../../core/value-changes.ts";
 import type { Parted } from "../storage/on-the-way.ts";
 import type { Attach, Attached } from "./attach.ts";
 
+type Waiting = Parameters<Delivery["send"]>[0];
 interface Service {
   readonly endpoint: string;
   readonly repository: string;
@@ -74,56 +74,52 @@ export function intake(given: Intake, { attach, parted }: Pictures): Delivery {
     }
   }
 
-  async function sendText(
-    batch: WaitingBatch,
-    leftOut: number,
-    signal: AbortSignal,
-  ): Promise<Arrival> {
-    const arrival = await post(textIn(batch, missing(leftOut)), signal);
+  async function sendText(one: Waiting, leftOut: number, signal: AbortSignal): Promise<Arrival> {
+    const arrival = await post(textIn(one, missing(leftOut)), signal);
     return arrival.status === "accepted" ? { ...arrival, hasLeftOut: leftOut > 0 } : arrival;
   }
-  async function sendWhole(batch: WaitingBatch, signal: AbortSignal): Promise<Arrival> {
-    const [item] = batch.items;
+  async function sendWhole(one: Waiting, signal: AbortSignal): Promise<Arrival> {
+    const { item } = one;
     const { attachments, leftOut: tooMany } = await attach(item);
     const leftOut = tooMany + lostPicturesIn(item);
     if (attachments.length > 0) {
-      const arrival = await post({ ...textIn(batch, missing(leftOut)), attachments }, signal);
+      const arrival = await post({ ...textIn(one, missing(leftOut)), attachments }, signal);
       if (arrival.status !== "refused") {
         return arrival.status === "accepted" ? { ...arrival, hasLeftOut: leftOut > 0 } : arrival;
       }
     }
-    return sendText(batch, attachments.length + leftOut, signal);
+    return sendText(one, attachments.length + leftOut, signal);
   }
-  async function sendParted(batch: WaitingBatch, signal: AbortSignal): Promise<Arrival> {
-    const text = await post(textIn(batch, picturesFollow), signal);
+  async function sendParted(one: Waiting, signal: AbortSignal): Promise<Arrival> {
+    const text = await post(textIn(one, picturesFollow), signal);
     if (text.status !== "accepted") {
       return text;
     }
-    const [item] = batch.items;
+    const { item } = one;
     const { attachments, leftOut: tooMany } = await attach(item);
     const leftOut = tooMany + lostPicturesIn(item);
     const said = [`Pictures for ${nameOf(item)}`, ...missing(leftOut)];
-    const entry = { id: `${idOf(batch)}-pictures`, message: said.join("\n"), attachments };
+    const entry = { id: `${idOf(one)}-pictures`, message: said.join("\n"), attachments };
     const screenshots = attachments.length > 0 ? await post(entry, signal) : text;
     if (screenshots.status !== "accepted" && screenshots.status !== "refused") {
       return screenshots;
     }
-    parted.delete(batch.id);
+    parted.delete(one.id);
     return { status: "accepted", hasLeftOut: leftOut > 0 || screenshots.status === "refused" };
   }
 
   return {
-    outlivesPage: (batch) => fits(bodyOf(textIn(batch, picturesFollow))),
-    async send(batch, isLeaving) {
+    outlivesPage: (one) => fits(bodyOf(textIn(one, picturesFollow))),
+    async send(one, isLeaving) {
       const signal = AbortSignal.timeout(patienceMilliseconds);
-      const [item] = batch.items;
+      const { item } = one;
       if (picturesOf(item).length === 0) {
-        return sendText(batch, lostPicturesIn(item), signal);
+        return sendText(one, lostPicturesIn(item), signal);
       }
       if (isLeaving) {
-        parted.add(batch.id);
+        parted.add(one.id);
       }
-      return parted.has(batch.id) ? sendParted(batch, signal) : sendWhole(batch, signal);
+      return parted.has(one.id) ? sendParted(one, signal) : sendWhole(one, signal);
     },
   };
 }
@@ -131,10 +127,10 @@ export function intake(given: Intake, { attach, parted }: Pictures): Delivery {
 const picturesFollow = ["Its pictures follow in an entry of their own."];
 const missing = (count: number): readonly string[] =>
   count > 0 ? [`Pictures that are missing here: ${count}`] : [];
-const idOf = ({ id }: WaitingBatch): string => id.replace(/^urn:uuid:/, "");
-const textIn = (batch: WaitingBatch, notes: readonly string[] = []): Entry => ({
-  id: idOf(batch),
-  ...tell(batch.items[0], notes),
+const idOf = ({ id }: Waiting): string => id.replace(/^urn:uuid:/, "");
+const textIn = (one: Waiting, notes: readonly string[] = []): Entry => ({
+  id: idOf(one),
+  ...tell(one, notes),
 });
 
 async function arrivalOf(response: Response): Promise<Arrival> {
@@ -162,15 +158,20 @@ function timeToGoOn(said: string | null): string | undefined {
 const snapshotOf = ({ target: [{ state }] }: Comment) =>
   typeof state === "object" ? state["sf:snapshot"] : undefined;
 
-function tell(item: Item, notes: readonly string[]) {
-  return isResponse(item) ? tellResponse(item, notes) : tellWords(item, notes);
+function tell({ item, request: asked }: Waiting, notes: readonly string[]) {
+  const about = asked ?? shortId(threadIdOf(item));
+  return isResponse(item) ? tellResponse(item, about, notes) : tellWords(item, about, notes);
 }
-function tellResponse(item: SentResponse, notes: readonly string[]) {
-  const name = `Response ${shortId(item.id)} to request ${shortId(threadIdOf(item))}`;
-  const context = [name, ...changeOf(item), ...notes].join("\n");
-  return { message: [JSON.stringify(item["sf:response"]), context].join("\n\n") };
+function tellResponse(item: SentResponse, request: string, notes: readonly string[]) {
+  const context = [
+    `Response ${shortId(item.id)} to request ${request}`,
+    ...changeOf(item),
+    ...notes,
+  ];
+  const said = item["sf:status"] === "withdrawn" ? { withdrawn: true } : item["sf:response"];
+  return { message: [JSON.stringify({ request, ...said }), context.join("\n")].join("\n\n") };
 }
-function tellWords(item: Comment | Reply, notes: readonly string[]) {
+function tellWords(item: Comment | Reply, about: string, notes: readonly string[]) {
   const suggestedEdits = suggestedEditsOf(item).map(({ from, to }) =>
     to === "" ? `Suggested edit: remove "${from}"` : `Suggested edit: "${from}" to "${to}"`,
   );
@@ -178,7 +179,7 @@ function tellWords(item: Comment | Reply, notes: readonly string[]) {
     ({ label, from, to }) => `Change "${label}" from ${from} to ${to}`,
   );
   const text = [textOf(item).trim(), ...suggestedEdits, ...values].filter(Boolean).join("\n");
-  const context = [...contextOf(item), ...notes].join("\n");
+  const context = [...contextOf(item, about), ...notes].join("\n");
   const message = [text, context].filter(Boolean).join("\n\n");
   if (item.motivation === "replying") {
     return { message };
@@ -206,8 +207,7 @@ function changeOf(item: Item): string[] {
     ? []
     : ["This replaces what was sent before under the same name."];
 }
-function contextOf(item: Comment | Reply): string[] {
-  const name = shortId(threadIdOf(item));
+function contextOf(item: Comment | Reply, name: string): string[] {
   const change = changeOf(item);
   if (item.motivation === "replying") {
     const step = item["sf:step"];

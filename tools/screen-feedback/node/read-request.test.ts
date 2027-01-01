@@ -4,8 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 
+import { WrongRequest } from "../core/mistake.ts";
 import { type Options, requestOf } from "./read-request.ts";
-import { WrongRequest } from "./responses.ts";
 
 const folder = mkdtempSync(join(tmpdir(), "read-request-"));
 after(() => rmSync(folder, { recursive: true, force: true }));
