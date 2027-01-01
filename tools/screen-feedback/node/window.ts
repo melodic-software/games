@@ -3,6 +3,7 @@ import {
   startWindowForPerson,
   type WindowForPerson,
 } from "@melodic-software/browser-launcher";
+import { tellAll } from "@melodic-software/browser-launcher/command-error.ts";
 import { goOnceReached } from "@melodic-software/browser-launcher/go-once-reached.ts";
 import type { BrowserContext, Page } from "playwright-core";
 
@@ -21,12 +22,13 @@ interface Given {
   readonly openTab: (closed: AbortSignal) => PersonSession;
   readonly changed: (tabs: number) => void;
 }
-type AboutBrowser = Pick<WindowForPerson, "name" | "whyNotWindows">;
-interface OpenWindow extends AboutBrowser {
+interface OpenWindow {
+  readonly name: string;
   readonly context: BrowserContext;
   readonly cleanUp: AsyncDisposableStack;
 }
-export interface Shown extends AboutBrowser {
+export interface Shown {
+  readonly name: string;
   readonly wasOpen: boolean;
 }
 
@@ -73,19 +75,23 @@ export function windowOfPerson({ build, openTab, changed }: Given) {
   }
 
   async function openWindow(attach: string | undefined): Promise<OpenWindow> {
-    const cleanUp = new AsyncDisposableStack();
-    const { browser, ...about } = await (attach
-      ? attachWindow(attach, cleanUp)
-      : startWindowForPerson(cleanUp));
-    ({ addressOf } = about);
-    browser.once("disconnected", () => {
-      opened = undefined;
-    });
-    const context = browser.contexts()[0] ?? (await browser.newContext({ viewport: null }));
-    if (!attach) {
-      context.on("page", (page) => void take(page).catch(tellProblem));
+    try {
+      await using opening = new AsyncDisposableStack();
+      const { browser, name, ...about } = await (attach
+        ? attachWindow(attach, opening)
+        : startWindowForPerson(opening));
+      ({ addressOf } = about);
+      browser.once("disconnected", () => {
+        opened = undefined;
+      });
+      const context = browser.contexts()[0] ?? (await browser.newContext({ viewport: null }));
+      if (!attach) {
+        context.on("page", (page) => void take(page).catch(tellProblem));
+      }
+      return { name, context, cleanUp: opening.move() };
+    } catch (error) {
+      throw tellAll(error);
     }
-    return { ...about, context, cleanUp };
   }
 
   async function currentWindow(attach: string | undefined): Promise<OpenWindow> {
@@ -115,8 +121,7 @@ export function windowOfPerson({ build, openTab, changed }: Given) {
     isLate: (): boolean => lastUsed !== undefined && late.has(lastUsed),
     canAttach: (attach: string): boolean => opened === undefined || attachedTo === attach,
     async show(given: string, attach?: string): Promise<Shown> {
-      const { context, name, whyNotWindows } = await currentWindow(attach);
-      const about = { name, ...(whyNotWindows && { whyNotWindows }) };
+      const { context, name } = await currentWindow(attach);
       const url = addressOf(given);
       const shown = lastUsed ?? context.pages().find((page) => page.url() === url);
       const page =
@@ -128,7 +133,7 @@ export function windowOfPerson({ build, openTab, changed }: Given) {
         if (!isKnown) {
           late.add(page);
         }
-        return { ...about, wasOpen: true };
+        return { name, wasOpen: true };
       }
       late.delete(page);
       try {
@@ -140,7 +145,7 @@ export function windowOfPerson({ build, openTab, changed }: Given) {
         }
         throw error;
       }
-      return { ...about, wasOpen: false };
+      return { name, wasOpen: false };
     },
     async close(): Promise<void> {
       await scripts.catch(() => undefined);
