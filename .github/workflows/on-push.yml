@@ -20,7 +20,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: 3835a37614e40cc6182b627534218aed2535b264
+          ref: 4ec13b1dfc635bbb7d91358d2057f80b1c374d59
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -38,38 +38,38 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/pictures"
           if [ "$REPAIR" = without ]; then
-            git show 83720447:tools/screen-feedback/browser/desk/desk.css > browser/desk/desk.css
-            git show 83720447:tools/screen-feedback/browser/desk/details-list.ts > browser/desk/details-list.ts
+            for one in browser/desk/desk.css browser/desk/small-form.css browser/dock/dock.css browser/desk/details-list.ts browser/desk/editor.ts; do
+              git show "c6ebf27b:tools/screen-feedback/$one" > "$one"
+            done
             git diff --stat
           fi
           node - <<'EOF'
           const { readFileSync, writeFileSync } = require("node:fs");
-          const path = "node/ordinary-browsers.browser.test.ts";
-          const shot = (name) => `await page.screenshot({ path: process.env.RUNNER_TEMP + "/pictures/${name}-" + kind + "-" + size.width + ".png" });`;
-          const seen = (name) => `console.log("SEEN ${name}", kind, size.width, JSON.stringify(await shareSeen(person, [".writing-field", ".extras .fold", ".details li"])), await person.look((root) => JSON.stringify([".editor-body", ".writing", ".with-details", ".details"].map((one) => Math.round(root.querySelector(".editor " + one)?.getBoundingClientRect().height ?? 0)))));`;
-          const text = readFileSync(path, "utf8").replace(/        await person\.sees\("Last actions"\);\n\s*assert\.deepEqual\(\s*await shareSeen/, () => `        await person.sees("Last actions");
-            ${shot("two-lines")} ${seen("two-lines")}
-            await person.press("Technical details that go along");
-            ${shot("closed")}
-            await person.goToKey("Comment"); await person.write("The button is easy to miss. Make it wider, keep the green, and leave room for a longer word in another language. The label may take two lines, but the row below has to stay where it is now.");
-            await person.press("Technical details that go along");
-            ${shot("four-lines")} ${seen("four-lines")}
-            await person.press("Technical details that go along");
-            await person.goToKey("Comment");
-            await dropPicture(person);
-            await person.sees("small.png");
-            await person.press("Technical details that go along");
-            ${shot("with-file")} ${seen("with-file")}
-            await person.press("Technical details that go along");
-            await person.goToKey("Comment"); await person.write("The button is easy to miss. Make it wider, and keep the green.");
-            await person.press("Leave out small.png");
-            await person.press("Technical details that go along");
-            await person.sees("Last actions");
-            assert.deepEqual(await shareSeen`);
-          if (!text.includes("SEEN four-lines")) throw new Error("nothing was added");
+          const path = "node/opened-details.browser.test.ts";
+          const change = (text, [from, to]) => {
+            if (!text.includes(from)) throw new Error("not found: " + from);
+            return text.replace(from, () => to);
+          };
+          const parts = '[".foldable", ".editor-body", ".writing", ".extras", ".details"]';
+          const text = [
+            ["const rooms = [", `const rooms: { room: string; options: object; inSightWithFile: string[] }[] = [
+              { room: "on a desktop", options: { viewport: { width: 1280, height: 800 } }, inSightWithFile: alwaysInSight },
+              { room: "on a phone in forced colors", options: { viewport: { width: 390, height: 844 }, hasTouch: true, forcedColors: "active" }, inSightWithFile: inSightWithField },
+              { room: "on a dark phone", options: { viewport: { width: 390, height: 844 }, hasTouch: true, colorScheme: "dark" }, inSightWithFile: inSightWithField },`],
+            ["for (const content of contents) {", `const problems: string[] = [];
+              const shot = (name: string) => page.screenshot({ path: process.env.RUNNER_TEMP + "/pictures/" + [room, name, kind].join("-").replaceAll(/[ %]+/g, "_") + ".png" });
+              for (const content of contents) {`],
+            ["await person.press(details);", 'await shot(content + "-closed"); await person.press(details);'],
+            ["assert.deepEqual(await shareSeen(person, inSight), whole, content);", `await shot(content + "-open");
+              const shares = await shareSeen(person, inSightWithField);
+              console.log("SEEN", kind, "|", room, "|", content, JSON.stringify(Object.values(shares)), heightBefore, await person.look((root) => JSON.stringify(${parts}.map((one) => { const box = root.querySelector<HTMLElement>(".desk " + one); return box && [box.clientHeight, box.scrollHeight]; }))));
+              if (inSight.some((one) => shares[one] !== 100)) problems.push(content + JSON.stringify(shares)); void whole;`],
+            ["assert.equal(await isBarInsideAnother(person), false, content);", 'if (await isBarInsideAnother(person)) problems.push(content + " bar in bar");'],
+            ["assert.equal(await heightOfPanel(person), heightBefore, content);\n      }", "assert.equal(await heightOfPanel(person), heightBefore, content);\n      }\n      assert.deepEqual(problems, []);"],
+          ].reduce(change, readFileSync(path, "utf8"));
           writeFileSync(path, text);
           EOF
-          node --test --test-name-pattern="words above them are seen" node/ordinary-browsers.browser.test.ts
+          node --test node/opened-details.browser.test.ts
       - name: Keep the pictures
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7.0.2
