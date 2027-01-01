@@ -131,6 +131,17 @@ test("the camera rises quickly before a wall and sinks slowly after it", () => {
   assert.ok(heightAfter(lawn, 8) - low < 0.01);
 });
 
+test("a wall that comes back while the camera sinks makes it rise at once", () => {
+  const camera = new FollowCamera({
+    ...startingFollow,
+    damping: { positionRate: 1e6, targetRate: 1e6 },
+  });
+  camera.follow(cat, gardenWall, 0);
+  const sinking = camera.follow(cat, lawn, 0.1).position[1];
+  const rising = camera.follow(cat, gardenWall, 0.1).position[1];
+  assert.ok(rising > sinking, `fell from ${sinking} m to ${rising} m`);
+});
+
 test("uneven images do not shake the view of a tractor on a straight road", () => {
   const random = seededRandom(7);
   const parts = Array.from({ length: 80 }, () => 0.2 + random());
@@ -203,6 +214,17 @@ test("a subject that stands still or only trembles keeps the camera behind its l
     pose = camera.follow({ ...tractor(5)(0), velocity }, lawn, 1 / 60);
   }
   assert.ok(gapBetween(pose.position, east.position) < 0.1);
+});
+
+test("without a speed threshold the camera still rests behind a resting subject", () => {
+  const camera = new FollowCamera({
+    ...startingFollow,
+    heading: { ...startingFollow.heading, fullRateSpeed: 0 },
+  });
+  const moving = tractor(5)(0);
+  const east = camera.follow(moving, lawn, 0);
+  const resting = camera.follow({ ...moving, velocity: [0, 0, 0] }, lawn, 1);
+  assert.ok(gapBetween(resting.position, east.position) < 1e-9);
 });
 
 test("the camera swings out sideways in a sharp turn, but never beyond its limit", () => {

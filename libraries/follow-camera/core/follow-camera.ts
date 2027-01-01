@@ -53,7 +53,7 @@ type PointLag = readonly [x: LagState, y: LagState, z: LagState];
 
 interface Motion {
   readonly trail: PointLag;
-  readonly rise: LagState;
+  readonly rise: number;
   readonly position: PointLag;
   readonly target: PointLag;
 }
@@ -102,8 +102,8 @@ export class FollowCamera {
         sampleSpacingMeters,
       }),
     );
-    const rise = before ? this.#lagRise(before.rise, wantedRise, seconds) : settledAt(wantedRise);
-    const raised: Point = [x, y + rise.output, z];
+    const rise = before ? this.#easedRise(before.rise, wantedRise, seconds) : wantedRise;
+    const raised: Point = [x, y + rise, z];
     const position = before
       ? lagPoint(before.position, raised, damping.positionRate, seconds)
       : settledPoint(raised);
@@ -138,7 +138,7 @@ export class FollowCamera {
     const heading = this.#heading ?? (speed === 0 ? TOWARDS_MINUS_Z : course);
     const turn = course - heading;
     const shortestTurn = Math.atan2(Math.sin(turn), Math.cos(turn));
-    const effectiveRate = rate * Math.min(1, speed / fullRateSpeed);
+    const effectiveRate = speed === 0 ? 0 : rate * Math.min(1, speed / fullRateSpeed);
     return heading + shortestTurn * (1 - Math.exp(-effectiveRate * seconds));
   }
 
@@ -160,9 +160,10 @@ export class FollowCamera {
     return [x + forwardX * lead, y, z + forwardZ * lead];
   }
 
-  #lagRise(rise: LagState, wanted: number, seconds: number): LagState {
+  #easedRise(rise: number, wanted: number, seconds: number): number {
     const { riseRate, sinkRate } = this.#settings.lineOfSight;
-    return firstOrderLag(rise, wanted, wanted > rise.output ? riseRate : sinkRate, seconds);
+    const rate = wanted > rise ? riseRate : sinkRate;
+    return wanted + (rise - wanted) * Math.exp(-rate * seconds);
   }
 
   #liftOffGround([x, y, z]: PointLag, heightAt: HeightField): PointLag {
