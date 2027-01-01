@@ -139,3 +139,27 @@ test("a change that is refused does not stay on the screen", async () => {
   await setImmediate();
   assert.deepEqual([heard[0], heard.at(-1)], [true, true]);
 });
+
+test("choices that nobody answered are asked again in the next session", async () => {
+  const gone = sessionByAsking(() => new Promise(() => undefined));
+  gone.calls.filter("done");
+  gone.calls.hide(["1"]);
+  gone.calls.useTool("Point");
+  void gone.calls.set("marks", false);
+  const choices = gone.calls.unanswered();
+  assert.deepEqual(choices, [
+    { type: "filter", filter: "done" },
+    { type: "hide", comments: ["1"] },
+    { type: "set", name: "marks", value: false },
+  ]);
+
+  const asked: unknown[] = [];
+  const next = sessionByAsking(async (one) => {
+    asked.push(one);
+    return {};
+  });
+  next.calls.askAgain(choices);
+  assert.deepEqual(asked, choices);
+  await setImmediate();
+  assert.deepEqual(next.calls.unanswered(), []);
+});

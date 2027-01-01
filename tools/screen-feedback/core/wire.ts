@@ -49,6 +49,7 @@ export type Asked =
   | { readonly type: "send"; readonly ids: readonly string[] }
   | { readonly type: "withdraw"; readonly id: string }
   | { readonly type: "clear" };
+export type Choice = Extract<Asked, { readonly type: "filter" | "hide" | "set" | "sorting" }>;
 export interface FilePiece {
   readonly type: "file-piece";
   readonly id: string;
@@ -89,6 +90,8 @@ export interface DocumentSession
   tellTyped?(words: readonly string[]): void;
   passMark(made: MadeHere): void;
   used(): void;
+  unanswered(): readonly Choice[];
+  askAgain(choices: readonly Choice[]): void;
   passMoved(moved: MovedHere): Promise<void>;
   keepFile(id: string, file: UnstoredFile): Promise<void>;
   readFile(id: string): Promise<Blob | undefined>;
@@ -106,6 +109,7 @@ export interface LeftBehind {
   readonly writing?: Edit;
   readonly unstored: ReadonlyMap<string, UnstoredFile>;
   readonly toSend?: readonly string[];
+  readonly choices?: readonly Choice[];
 }
 export interface ToolInPage {
   leave(): LeftBehind | undefined;

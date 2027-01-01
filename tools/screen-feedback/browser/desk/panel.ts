@@ -1,4 +1,4 @@
-import { make, unitOf } from "@melodic-software/design-system";
+import { make, say, unitOf } from "@melodic-software/design-system";
 
 import { corners, type Place, sides } from "../../core/docking.ts";
 import { type Corner, freeCorner } from "../../core/free-corner.ts";
@@ -66,6 +66,7 @@ export function openPanel(
   const tools = make("footer", {}, row.node, ...nodesAt("footer"));
   const windowKeysRow = make("div", { class: "keys" }, ...keys, place.key, fold);
   const header = make("header", {}, handle, windowKeysRow);
+  const trouble = make("p", { class: "trouble", role: "alert" });
   const smallHeader = make("div", { class: "small-header" }, ...nodesAt("title"));
   const node = make(
     "section",
@@ -76,6 +77,7 @@ export function openPanel(
       "aria-description": word("panel.keys"),
     },
     header,
+    trouble,
     make("div", { class: "front" }, ...nodesAt("front")),
     foldable,
     tools,
@@ -236,6 +238,7 @@ export function openPanel(
       }
     },
     openWindow,
+    tellTrouble: (words: string): void => say(trouble, words),
     unfold: (): void => dock.unfoldForNow(true),
     standSmall,
     offerTools: offered.offer,

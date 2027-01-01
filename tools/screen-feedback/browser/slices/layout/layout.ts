@@ -10,13 +10,13 @@ const step = 3;
 const asWideAsTheWindow: readonly Form[] = ["bottom", "sheet"];
 const asHighAsTheWindow: readonly Form[] = ["left", "right"];
 
-export const layout: PanelSlice<"set"> = ({ session, panelForm, resizePanel }) => {
+export const layout: PanelSlice<never> = ({ keepSetting, panelForm, resizePanel }) => {
   let ofUser: readonly string[] = [];
   const reset = quietKey(
     { words: word("layout.reset"), icon: "undo", help: word("layout.resetHelp") },
     () => {
       for (const window of ofUser) {
-        void session.set(`windows.${window}`, undefined).catch(() => undefined);
+        keepSetting(`windows.${window}`, undefined);
       }
     },
   );

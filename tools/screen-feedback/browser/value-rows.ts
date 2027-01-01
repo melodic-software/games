@@ -95,7 +95,7 @@ export function valueRows(about: About) {
   });
   const { book } = editor.state;
   const back = quietKey(takeBack, () => void takeAllBack());
-  const trouble = make("p", { class: "settings-trouble", role: "alert" });
+  const trouble = make("p", { class: "trouble", role: "alert" });
   const list = make("div", { class: "settings-list" }, sets && editor.find.node, editor.list.node);
   const foot = make(
     "footer",

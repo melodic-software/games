@@ -152,7 +152,7 @@ test(
           { timeout: 5_000 },
         );
       }
-      writeFileSync(file, before);
+      await save(page, file, before);
       await problemIs(ask, /^undefined$/);
     }
     const heard = await heardBy(page);

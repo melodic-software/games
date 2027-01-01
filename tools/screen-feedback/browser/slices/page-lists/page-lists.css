@@ -1,30 +1,9 @@
-.foldable > .settings:has(> .page-lists) {
-  display: grid;
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
-}
-.settings > .page-lists,
-.page-lists + .told {
-  grid-area: 1 / 1;
+.page-lists,
+.foldable:has(> .settings > .page-lists) {
+  overflow-anchor: none;
 }
 .settings > .page-lists {
-  padding-bottom: calc(2 * var(--u));
-}
-.page-lists + .told {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  align-self: end;
-  margin: 0;
-  padding: var(--space-tight) var(--space-near);
-  outline: 1px solid transparent;
-  outline-offset: -1px;
-  border-radius: var(--round);
-  background: var(--glass);
-  color: var(--on-glass);
-  pointer-events: none;
-}
-.page-lists + .at-top {
-  align-self: start;
+  padding-bottom: calc(var(--ring) + var(--room-below, 0px));
 }
 .page-lists ul {
   display: grid;
@@ -34,5 +13,16 @@
   list-style: none;
 }
 .page-lists li {
+  display: grid;
   padding-left: var(--space);
+}
+.page-lists li > .keys {
+  order: 1;
+}
+.page-lists .answer {
+  order: 2;
+  margin: 0;
+}
+.page-lists .above {
+  order: 0;
 }

@@ -118,6 +118,7 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   viewFiles(files: readonly Attachment[], first: number): void;
   addPicture(kind: PictureKind, withMarks: boolean): Promise<void>;
   settings(): Values;
+  keepSetting(name: string, value: unknown): void;
   openThread(comment: string): void;
   listed(comments: readonly KnownComment[]): void;
   focusPanel(): void;

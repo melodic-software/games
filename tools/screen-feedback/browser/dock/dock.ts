@@ -299,7 +299,11 @@ export function openDock({
     },
   );
   for (const edge of edges) {
-    const grip = make("i", { class: "edge", "data-across": edge.across, "data-down": edge.down });
+    const grip = make("i", {
+      class: "resize-handle",
+      "data-across": edge.across,
+      "data-down": edge.down,
+    });
     letHold(
       grip,
       (held, hand) => pull(held, edge, hand),

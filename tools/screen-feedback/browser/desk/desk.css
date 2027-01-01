@@ -262,22 +262,6 @@
   padding: var(--around);
   overflow: hidden auto;
 }
-.with-details {
-  display: contents;
-}
-.editor-body > .with-details:has(> .details:not([hidden])) {
-  flex: 0 1 auto;
-  display: flex;
-  flex-direction: column;
-  gap: inherit;
-  min-height: 6em;
-  margin: calc(-1 * var(--around));
-  padding: var(--around);
-  overflow: hidden auto;
-}
-.with-details > * {
-  flex: none;
-}
 .desk {
   display: flex;
   flex-direction: column;
@@ -285,6 +269,14 @@
 }
 .desk > :not(.foldable) {
   flex: none;
+}
+.trouble {
+  margin: 0;
+  font-size: var(--small);
+  font-weight: 700;
+}
+.trouble:empty {
+  display: none;
 }
 .said,
 .editor h2,
@@ -442,9 +434,19 @@
   rotate: 180deg;
 }
 .details {
+  flex: 0 1 auto;
   display: grid;
   gap: var(--space-near);
+  min-height: 5em;
+  margin: calc(-1 * var(--around));
+  padding: var(--around);
   font-size: var(--small);
+  overflow: hidden auto;
+}
+@media (height < 32em) {
+  .details {
+    flex: none;
+  }
 }
 .details[hidden],
 .rewordings[hidden] {
@@ -600,6 +602,10 @@
   }
   .desk:has(.behind-key:not([hidden])) {
     max-height: calc(100vh - 24px);
+  }
+  .desk:has(.editor .details:not([hidden])) {
+    height: auto;
+    min-height: var(--sheet);
   }
 }
 .sure {
