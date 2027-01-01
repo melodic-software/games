@@ -19,10 +19,11 @@
 .page-lists li > .keys {
   order: 1;
 }
-.page-lists .answer {
+.page-lists li > .answer {
+  display: block;
   order: 2;
   margin: 0;
 }
-.page-lists .above {
+.page-lists li > .above {
   order: 0;
 }
