@@ -5,7 +5,7 @@ import { openInDefaultBrowser } from "./open-in-default-browser.ts";
 
 test("only an address that a local server made is opened", () => {
   for (const address of ["http://127.0.0.1:4640/", "http://rank-pictures.localhost:4640/"]) {
-    openInDefaultBrowser({ address }, assert.fail)[Symbol.dispose]();
+    openInDefaultBrowser({ address }, assert.fail, false)[Symbol.dispose]();
   }
   for (const address of [
     "https://127.0.0.1:4640/",

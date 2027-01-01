@@ -102,6 +102,7 @@ const isToldByHand = (said: readonly string[]): boolean =>
 export function testOpeningThePage({ start, runsInThisProcess }: ToolWithPage): void {
   const onLinux = {
     skip: process.platform !== "linux" && "The stand-in takes the place of xdg-open",
+    timeout: 60_000,
   };
 
   test(
