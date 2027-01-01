@@ -13,8 +13,8 @@ import { quietKey } from "../../keys.ts";
 import type { View } from "../../slice.ts";
 import { word } from "../../strings.ts";
 
-const filters = ["question", "unread", "open", "done", "all"] as const satisfies FilterName[];
-const counted = ["question", "unread"] as const satisfies FilterName[];
+const filters = ["question", "new", "open", "done", "all"] as const satisfies FilterName[];
+const counted = ["question", "new"] as const satisfies FilterName[];
 const orders = ["number", "newest", "agent"] as const satisfies readonly SortingName[];
 const sortPicture: OwnIcon = {
   name: "sort",
@@ -24,10 +24,10 @@ const sortPicture: OwnIcon = {
 interface Around {
   readonly changed: () => void;
   readonly filter: (filter: FilterName) => void;
-  readonly markAllRead: () => void;
+  readonly markAllSeen: () => void;
 }
 
-export function openFind({ changed, filter, markAllRead }: Around) {
+export function openFind({ changed, filter, markAllSeen }: Around) {
   let sorting: SortingName = "number";
   const which = lever({
     name: word("find.which"),
@@ -40,9 +40,9 @@ export function openFind({ changed, filter, markAllRead }: Around) {
     look: "small",
     choose: filter,
   });
-  const readAll = quietKey(
-    { words: word("find.readAll"), help: word("find.readAllHelp") },
-    markAllRead,
+  const seeAll = quietKey(
+    { words: word("find.seeAll"), help: word("find.seeAllHelp") },
+    markAllSeen,
   );
   const search = make("input", {
     type: "search",
@@ -68,7 +68,7 @@ export function openFind({ changed, filter, markAllRead }: Around) {
   });
   sort.ariaHasPopup = "menu";
   return {
-    filters: make("div", { class: "filters" }, which.node, readAll),
+    filters: make("div", { class: "filters" }, which.node, seeAll),
     keys: make("div", { class: "find" }, search, sort),
     wanted: ({ filter, seen }: View, opened: string | undefined): Wanted => ({
       filter,
@@ -83,7 +83,7 @@ export function openFind({ changed, filter, markAllRead }: Around) {
         const count = known.filter((comment) => passes(one, comment, seen)).length;
         which.note(one, count > 0 ? String(count) : "");
       }
-      readAll.hidden = filter !== "unread" || !known.some((one) => passes("unread", one, seen));
+      seeAll.hidden = filter !== "new" || !known.some((one) => passes("new", one, seen));
       sort.title = `${word("find.sort")}: ${word(`find.${sorting}`)}\n${word(`find.${sorting}Help`)}`;
       for (const control of [search, sort]) {
         control.disabled = known.length === 0;

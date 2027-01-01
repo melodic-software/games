@@ -2,7 +2,6 @@ import { once } from "node:events";
 import { rmSync } from "node:fs";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { json } from "node:stream/consumers";
-import { stripVTControlCharacters } from "node:util";
 
 import { minuteMilliseconds } from "../core/agent-now.ts";
 import type { NewAgentReply, Some } from "../core/annotation.ts";
@@ -17,7 +16,7 @@ import type { Described } from "../core/wire.ts";
 import { answerSettings } from "./answer-settings.ts";
 import { type Store, storeIn, workingCopyOf } from "./find-store.ts";
 import { folderStorage, StoreInUse } from "./folder-storage.ts";
-import { explain } from "./for-agent/explain.ts";
+import { explain, type Failed, whyNotOpen } from "./for-agent/explain.ts";
 import { forAgent } from "./for-agent/for-agent.ts";
 import { hints, nextOf } from "./for-agent/hints.ts";
 import { NotUsable, readLog, writeLog } from "./log-file.ts";
@@ -158,8 +157,7 @@ function handlerOf({ agent, settings, window, urlNow, ended, pathOf }: Parts): H
         ["listen"],
       );
     }
-    const { wasOpen, name, whyNotWindows } = await window.show(url, attach);
-    const browser = whyNotWindows ? `${name}. ${whyNotWindows} ${hints.notOnWindows}` : name;
+    const { wasOpen, name: browser } = await window.show(url, attach);
     const note = wasOpen && { note: hints.openAlready };
     const page = withoutSecrets(url);
     const unfinished = tell.unfinished();
@@ -398,11 +396,7 @@ function handlerOf({ agent, settings, window, urlNow, ended, pathOf }: Parts): H
         return refusal(error.message);
       }
       if (request.word === "open") {
-        const { message, exitCode } = error as Error & { exitCode?: number };
-        const [reason = ""] = stripVTControlCharacters(message).split("\n");
-        const { url } = request;
-        const said = reason.replaceAll(url, withoutSecrets(url));
-        return refusal(`The page is not open: ${said}`, undefined, exitCode);
+        return whyNotOpen(error as Failed, request);
       }
       throw error;
     }

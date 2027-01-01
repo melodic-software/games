@@ -1,4 +1,4 @@
-import { setLatched } from "@melodic-software/design-system";
+import { make, setLatched } from "@melodic-software/design-system";
 
 import { hasMark } from "#core/compose.ts";
 
@@ -21,6 +21,7 @@ export const marks: PanelSlice<"set"> = ({ session }) => {
     },
     () => set(!areShown),
   );
+  node.append(make("span", { class: "tool-words" }, word("marks.title")));
   return {
     node,
     place: "tools",

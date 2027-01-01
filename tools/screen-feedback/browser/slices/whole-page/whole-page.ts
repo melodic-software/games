@@ -1,4 +1,4 @@
-import type { OwnIcon } from "@melodic-software/design-system";
+import { make, type OwnIcon } from "@melodic-software/design-system";
 
 import { newComment, newIdAlsoOnPlainHttp } from "#core/annotation.ts";
 
@@ -12,8 +12,8 @@ const page: OwnIcon = {
   lines: "M3 1.8h10v12.4H3zM5.3 4.6h5.4v3.7H8.4l-1.6 1.5V8.3H5.3z",
 };
 
-export const wholePage: PanelSlice<"useTool"> = ({ drafts, session }) => ({
-  node: quietKey(
+export const wholePage: PanelSlice<"useTool"> = ({ drafts, session }) => {
+  const node = quietKey(
     { words: "", icon: page, name: word("wholePage.name"), help: word("wholePage.help") },
     () => {
       session.useTool(undefined);
@@ -24,7 +24,7 @@ export const wholePage: PanelSlice<"useTool"> = ({ drafts, session }) => ({
       } as const;
       drafts.begin({ item: newComment(about) });
     },
-  ),
-  place: "tools",
-  show: () => undefined,
-});
+  );
+  node.append(make("span", { class: "tool-words" }, word("wholePage.name")));
+  return { node, place: "tools", show: () => undefined };
+};

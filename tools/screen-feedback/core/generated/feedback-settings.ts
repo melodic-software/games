@@ -33,7 +33,7 @@ type Screenshots = Automatic | OnRequest;
 type Automatic = "auto";
 type OnRequest = "on-request";
 /**
- * The marks of the comments that the list shows. A new comment shows hidden ones again.
+ * Marks of the listed comments. A new comment shows hidden ones again.
  */
 type Marks = Shown | Hidden;
 type Shown = true;
