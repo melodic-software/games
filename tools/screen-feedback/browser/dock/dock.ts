@@ -7,6 +7,7 @@ import {
   type Edge,
   type Form,
   floatFrom,
+  gap,
   isBound,
   keptInside,
   landing,
@@ -183,7 +184,7 @@ export function openDock({
     if (position === "mark") {
       standAtMark?.();
     } else {
-      for (const name of ["left", "top", "max-height"]) {
+      for (const name of ["left", "top", "max-width", "max-height"]) {
         node.style.removeProperty(name);
       }
     }
@@ -205,7 +206,10 @@ export function openDock({
     const { x, y } = now();
     const at =
       x === undefined || y === undefined ? towardsMiddle(boxOf(node), roomNow()) : { x, y };
-    put(floatFrom(positionNow(), keptInside(at, boxOf(node), roomNow())));
+    const from = positionNow();
+    passing = floatFrom(from, at);
+    dress();
+    put(floatFrom(from, keptInside(at, boxOf(node), roomNow(), gap)));
   }
   function hint(to?: Goal): void {
     const goal = to?.position;

@@ -123,6 +123,7 @@ test("a window that floats without a drag moves toward the middle", () => {
 test("a window is held in the room, and one that is larger than it begins at its start", () => {
   assert.deepEqual(keptInside({ x: 1200, y: -20 }, middle, room), { x: 980, y: 0 });
   assert.deepEqual(keptInside({ x: 50, y: 50 }, { ...middle, width: 1400 }, room), { x: 0, y: 50 });
+  assert.deepEqual(keptInside({ x: 1200, y: -20 }, middle, room, 12), { x: 968, y: 12 });
 });
 
 test("a pulled edge moves, and the one across from it stays", () => {
