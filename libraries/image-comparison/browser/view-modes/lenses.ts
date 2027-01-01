@@ -8,7 +8,7 @@ export const placeFramed = (node: HTMLElement, { left, top, wide, high }: Framed
   Object.assign(node.style, {
     width: `${wide}px`,
     height: `${high}px`,
-    transform: `translate(${left}px, ${top}px)`,
+    transform: `translate(${Math.round(left)}px, ${Math.round(top)}px)`,
   });
 };
 

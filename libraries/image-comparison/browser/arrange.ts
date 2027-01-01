@@ -57,7 +57,7 @@ function inFullWindows({ room, aspects, gap }: Wanted): Place[] {
   return aspects.map((aspect, index) => {
     const tall = Math.min(height, width / aspect);
     const picture = { width: tall * aspect, height: tall };
-    return { left: index * (width + gap), top: 0, width, height, picture };
+    return { left: Math.round(index * (width + gap)), top: 0, width, height, picture };
   });
 }
 

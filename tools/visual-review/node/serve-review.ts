@@ -1,0 +1,97 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { extname, join, relative, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { wrongRequest } from "@melodic-software/browser-launcher/command-error.ts";
+import {
+  type Answers,
+  fileAt,
+  type LocalServer,
+  pagesFrom,
+  serveLocally,
+} from "@melodic-software/local-web-server";
+
+import type { Review } from "../core/review.ts";
+import { type Caption, planReview } from "./plan-review.ts";
+
+interface Given {
+  readonly before: string;
+  readonly after: string;
+  readonly title: string;
+  readonly captions: readonly Caption[];
+  readonly port: number;
+  readonly feedback: Answers;
+}
+
+const endings = [".png", ".jpg", ".jpeg", ".webp", ".avif", ".gif", ".svg"];
+const core = fileURLToPath(new URL(".", import.meta.resolve("../core/review.ts")));
+
+const sides = ["before", "after"] as const;
+type Side = (typeof sides)[number];
+
+function picturesIn(folder: string, side: Side): ReadonlyMap<string, string> {
+  const files = readdirSync(folder, { recursive: true, withFileTypes: true })
+    .filter((one) => one.isFile() && endings.includes(extname(one.name).toLowerCase()))
+    .map(({ parentPath, name }) => join(parentPath, name));
+  if (files.length === 0) {
+    throw wrongRequest(`There are no pictures in ${folder}.`);
+  }
+  return new Map(
+    files.flatMap((file) => {
+      const name = relative(folder, file).replaceAll(sep, "/");
+      const [, said] = /-(before|after)\.\w+$/.exec(name) ?? [];
+      return said && said !== side ? [] : [[name.replace(/-(?:before|after)(\.\w+)$/, "$1"), file]];
+    }),
+  );
+}
+const addressOf = (side: string, name: string): string =>
+  [side, ...name.split("/")].map(encodeURIComponent).join("/");
+
+/** Serves the page that shows each picture before and after, side by side. */
+export async function serveReview({
+  title,
+  captions,
+  port,
+  feedback,
+  ...folders
+}: Given): Promise<{ readonly server: LocalServer; readonly review: Review }> {
+  const files = {
+    before: picturesIn(folders.before, "before"),
+    after: picturesIn(folders.after, "after"),
+  };
+  const shown = new Map(
+    sides.flatMap((side) => [...files[side]].map(([name, file]) => [addressOf(side, name), file])),
+  );
+  const bytesOf = (side: Side, name: string) => readFileSync(files[side].get(name) ?? "");
+  const review: Review = {
+    title,
+    changes: planReview({
+      before: [...files.before.keys()],
+      after: [...files.after.keys()],
+      captions,
+      isSame: (name) => bytesOf("before", name).equals(bytesOf("after", name)),
+      addressOf: (side, name) => `pictures/${addressOf(side, name)}`,
+    }),
+  };
+  const server = await serveLocally({
+    port,
+    answers: {
+      ...feedback,
+      "GET /": pagesFrom({
+        folder: join(import.meta.dirname, "../browser"),
+        start: "index.html",
+        folders: { core },
+        packages: {
+          "@melodic-software/image-comparison": import.meta.resolve(
+            "@melodic-software/image-comparison",
+          ),
+          "@melodic-software/design-system": import.meta.resolve("@melodic-software/design-system"),
+          "@melodic-software/localization": import.meta.resolve("@melodic-software/localization"),
+        },
+      }),
+      "GET /review": () => review,
+      "GET /pictures/": ({ rest }) => fileAt(shown.get(rest)),
+    },
+  });
+  return { server, review };
+}

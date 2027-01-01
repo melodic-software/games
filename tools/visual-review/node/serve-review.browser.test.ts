@@ -1,0 +1,150 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { join } from "node:path";
+import test, { type TestContext } from "node:test";
+import { fileURLToPath } from "node:url";
+
+import { onScreen, type Page } from "@melodic-software/browser-fixtures";
+import { screenFeedback } from "@melodic-software/screen-feedback/http-handler.ts";
+
+import { makeFolders } from "./fixtures/two-folders.ts";
+import { serveReview } from "./serve-review.ts";
+
+const { inBrowser, openPage } = await onScreen(import.meta.dirname);
+const feedbackCommand = fileURLToPath(
+  new URL(
+    "../commands/screen-feedback.ts",
+    import.meta.resolve("@melodic-software/screen-feedback/http-handler.ts"),
+  ),
+);
+const area = { x: 930, y: 170, width: 60, height: 60 };
+const smallWindow = { width: 1280, height: 720 };
+
+async function openReview(t: TestContext, { width, height } = smallWindow) {
+  const { folder, ...folders } = makeFolders(t);
+  process.env["XDG_STATE_HOME"] = join(folder, "state");
+  process.env["XDG_CONFIG_HOME"] = join(folder, "config");
+  const { server } = await serveReview({
+    ...folders,
+    title: "Door with a bell",
+    captions: [{ picture: "door", title: "Front door", words: "The bell is brass.", area }],
+    port: 0,
+    feedback: screenFeedback(folder),
+  });
+  t.after(async () => {
+    execFileSync(process.execPath, [feedbackCommand, "close"], { cwd: folder, stdio: "ignore" });
+    await server[Symbol.asyncDispose]();
+  });
+  const page = await openPage(t, { width, height, page: server.address });
+  await showsPair(page, "Front door", 2);
+  return { page, size: folders.size };
+}
+async function showsPair(page: Page, title: string, count: number): Promise<void> {
+  await page.getByRole("heading", { name: title }).waitFor();
+  await page.waitForFunction(
+    (wanted) => document.querySelectorAll(".pane:not([data-loading]) img").length === wanted,
+    count,
+  );
+}
+const boxes = (page: Page, place: string): Promise<DOMRect[]> =>
+  page
+    .locator(place)
+    .evaluateAll((all) => all.map((one) => one.getBoundingClientRect().toJSON() as DOMRect));
+async function reaches(page: Page, width: number): Promise<void> {
+  await page.waitForFunction((wanted) => {
+    const all = [...document.querySelectorAll(".pane img")];
+    return all.every((one) => Math.abs(one.getBoundingClientRect().width - wanted) < 1);
+  }, width);
+}
+
+test(
+  "both pictures are whole and alike, and a click shows both dot for dot",
+  inBrowser,
+  async (t) => {
+    const { page, size } = await openReview(t);
+    const [before, after] = await boxes(page, ".pane img");
+    assert.ok(before && after);
+    assert.deepEqual([before.width, before.top], [after.width, after.top]);
+    assert.ok(before.left >= 0 && after.right <= smallWindow.width, "both are whole");
+    await page.mouse.click(before.left + before.width * 0.75, before.top + before.height * 0.25);
+    await reaches(page, size.width);
+    const near = await boxes(page, ".pane img");
+    for (const { left, top, height } of near) {
+      assert.deepEqual([height, left % 1, top % 1], [size.height, 0, 0]);
+    }
+    await page.mouse.click(before.left + 50, before.top + 50);
+    await reaches(page, before.width);
+  },
+);
+
+test("the wheel and the way to the change move both pictures alike", inBrowser, async (t) => {
+  const { page, size } = await openReview(t);
+  const [whole] = await boxes(page, ".pane img");
+  await page.locator(".pane").first().hover();
+  await page.mouse.wheel(0, -200);
+  const offsets = async (): Promise<number[][]> => {
+    const [panes, images] = [await boxes(page, ".pane"), await boxes(page, ".pane img")];
+    return images.map(({ left, top, width }, at) => [
+      Math.round(left - (panes[at]?.left ?? 0)),
+      Math.round(top),
+      Math.round(width),
+    ]);
+  };
+  const [one, other] = await offsets();
+  assert.ok((one?.[2] ?? 0) > (whole?.width ?? 0));
+  assert.deepEqual(one, other);
+  await page.keyboard.press("c");
+  await page.waitForFunction(
+    (wide) => (document.querySelector(".pane img")?.getBoundingClientRect().width ?? 0) > wide * 2,
+    size.width,
+  );
+  await page.keyboard.press("0");
+  await reaches(page, whole?.width ?? 0);
+});
+
+test(
+  "the colors of the computer choose the picture, and a new one stands alone",
+  inBrowser,
+  async (t) => {
+    const { page } = await openReview(t);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.getByRole("button", { name: "Next" }).click();
+    await showsPair(page, "lamp", 2);
+    const sources = (): Promise<(string | null)[]> =>
+      page.locator(".pane img").evaluateAll((all) => all.map((one) => one.getAttribute("src")));
+    assert.match(String(await sources()), /dark-lamp.*dark-lamp/);
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.waitForFunction(() =>
+      document.querySelector(".pane img")?.getAttribute("src")?.includes("light-lamp"),
+    );
+    await page.keyboard.press("ArrowRight");
+    await showsPair(page, "window", 1);
+    await page.getByRole("heading", { name: "It is new, so there is nothing before." }).waitFor();
+  },
+);
+
+for (const view of [smallWindow, { width: 1920, height: 1000 }, { width: 800, height: 900 }]) {
+  const size = `${view.width}x${view.height}`;
+  test(
+    `the feedback tool stands on the page and covers no picture, ${size}`,
+    inBrowser,
+    async (t) => {
+      const { page } = await openReview(t, view);
+      await page.waitForFunction(({ width, height }) => {
+        const corner = document.elementFromPoint(width - 40, height - 40);
+        return corner?.closest("[data-screen-feedback]");
+      }, view);
+      const covered = await page.evaluate(() => {
+        const steps = Array.from({ length: 40 }, (_, step) => (step + 0.5) / 40);
+        return [...document.querySelectorAll(".pane img")].map((image) => {
+          const { left, top, width, height } = image.getBoundingClientRect();
+          return steps
+            .flatMap((x) => steps.map((y) => [left + x * width, top + y * height] as const))
+            .filter(([x, y]) => document.elementFromPoint(x, y)?.closest("[data-screen-feedback]"))
+            .length;
+        });
+      });
+      assert.deepEqual(covered, [0, 0]);
+    },
+  );
+}

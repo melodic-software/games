@@ -15,6 +15,9 @@ function kept({ x, y, zoom }: Look, isLoose: boolean): Look {
   return { x: clamp(x, half, 1 - half), y: clamp(y, half, 1 - half), zoom: near };
 }
 
+/** What the pictures need of the screen around them: its host, and a way to wear their styles. */
+export type Surroundings = Pick<PartsScreen, "host" | "wear">;
+
 /** One look shared by all pictures, so that zooming one zooms every other at the same spot. */
 export class Looking {
   #goal = whole;
@@ -22,11 +25,11 @@ export class Looking {
   #isMoving = false;
   readonly #listeners: ((look: Look) => void)[] = [];
   /** Where these pictures are looked at. */
-  readonly screen: PartsScreen;
+  readonly screen: Surroundings;
   /** Things that turn may be dragged without coming closer first. */
   isLoose = false;
 
-  constructor(screen: PartsScreen) {
+  constructor(screen: Surroundings) {
     this.screen = screen;
   }
 
