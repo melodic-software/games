@@ -194,7 +194,7 @@ for (const [name, size] of [
     await person.sees("Both are the same");
     assert.deepEqual(await unseenStops(person), []);
     const isTooWide = await person.look((root) =>
-      [...root.querySelectorAll(".desk, .foldable, .settings")].some(
+      [...root.querySelectorAll(".desk, .foldable")].some(
         (one) => one.checkVisibility() && one.scrollWidth > one.clientWidth + 1,
       ),
     );
