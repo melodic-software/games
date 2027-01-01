@@ -37,7 +37,7 @@ const otherSettings = {
     "file-size": { maxMegabytes: 1 },
   },
 };
-const { accepts, refuses, good, workshop, inspectAfter } = tryRules((root) => {
+const { accepts, refuses, good, workshop, inspectAfter, reportAfter } = tryRules((root) => {
   addModule(root, shallow);
   addModule(root, deep);
   put(root, settingsFile, otherSettings);
@@ -117,6 +117,26 @@ accepts("what only a rule would refuse that the settings turn off", (root) =>
   put(root, `${shallow}/src/borrowed.ts`, 'import "../../boats/index.ts";\n'),
 );
 
+refuses(
+  "code without a license in a folder whose name has signs of a pattern",
+  /^a\/kites\/src\/c\+\+\/knot\.js was written by somebody else/m,
+  (root) => {
+    merge(root, settingsFile, { vendorDirectories: ["c++"] });
+    put(root, `${shallow}/src/c++/knot.js`, "export const knot = 1;\n");
+  },
+);
+test("a rule that is off is named among what was not checked", async () => {
+  const { gaps } = await reportAfter((root) =>
+    merge(root, settingsFile, { rules: { publishing: "off", "dead-code": "off" } }),
+  );
+  assert.deepEqual(
+    [...gaps.keys()].filter((why) => why.startsWith("The rule")),
+    ["publishing", "dead-code"].map(
+      (name) => `The rule ${name}. repository-linter.json turns it off`,
+    ),
+  );
+});
+
 const withRules = (rules: object) => (root: string) => merge(root, settingsFile, { rules });
 refuses(
   "a suffix, a word and a large file where the settings name no rule",
@@ -171,6 +191,14 @@ const wrongSettings: Record<string, [change: object, message: RegExp]> = {
   "a word for a rule that is not off": [
     { rules: { naming: "on" } },
     /^repository-linter\.json: "rules\/naming" is "on".*Fix: Write "off", or an object with any of: forbiddenWords, forbiddenSuffixes\.$/,
+  ],
+  "a word for all rules": [
+    { rules: "off" },
+    /^repository-linter\.json: "rules" is "off", and must be object\. Fix: Write an object with any of: /,
+  ],
+  "no source set": [
+    { sourceSets: [] },
+    /^repository-linter\.json: "sourceSets" is \[\], and must NOT have fewer than 1 items\. Fix: Follow/,
   ],
   "a wrong option": [
     { rules: { "file-size": { maxMegabytes: 0 } } },

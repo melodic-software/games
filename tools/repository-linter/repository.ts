@@ -54,7 +54,6 @@ export interface Repository {
 }
 
 export type CodeFiles = Pick<Repository, "root" | "files">;
-/** The files of a repository, and what it holds them to. */
 export type HeldFiles = CodeFiles & Pick<Repository, "settings">;
 
 export const readText = (root: string, path: string): string =>

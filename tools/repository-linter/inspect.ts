@@ -22,7 +22,7 @@ import { checkPublishing } from "./rules/publishing.ts";
 import { checkFormats } from "./rules/schemas.ts";
 import { checkStyleVariables } from "./rules/style-variables.ts";
 import { checkUses } from "./rules/uses.ts";
-import { type RuleName, readSettings, runs } from "./settings.ts";
+import { type RuleName, readSettings, runs, settingsFile } from "./settings.ts";
 
 type Check = (repository: Repository, report: Report) => void | Promise<void>;
 
@@ -66,6 +66,11 @@ export async function inspect(
   for (const [name, check] of rulesAfterLayout) {
     if (runs(settings, name)) {
       await check(repository, report);
+    }
+  }
+  for (const [name, options] of Object.entries(settings.rules)) {
+    if (options === "off") {
+      report.cannotCheck("Every file", `The rule ${name}. ${settingsFile} turns it off`);
     }
   }
   return repository;

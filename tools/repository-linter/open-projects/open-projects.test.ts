@@ -7,7 +7,7 @@ import { checkTypes } from "../check-types.ts";
 import { Report } from "../report.ts";
 import { house, openRepository } from "../repository.ts";
 import { askGit } from "../run.ts";
-import { parentFoldersOf, readSettings } from "../settings.ts";
+import { parentFoldersOf, readSettings, settingsFile } from "../settings.ts";
 import { addLibraryWithPicture, merge, put, useOwnSettings } from "../try-rules.ts";
 import { readTimes } from "./measured-times.ts";
 import { piecesOfShard, testTools } from "./open-projects.ts";
@@ -290,6 +290,13 @@ test("a change in anything that a clean copy holds tests the modules again", () 
   const paths = pathsOfFilter("code");
   for (const folder of parentFoldersOf(readSettings(house))) {
     assert.ok(paths.includes(`${folder}/**`), `${folder}/** is not in: ${paths.join(" ")}`);
+  }
+});
+
+test("a change in the settings of the linter tests the modules and the servers again", () => {
+  for (const filter of ["code", "servers"]) {
+    const paths = pathsOfFilter(filter);
+    assert.ok(paths.includes(settingsFile), `${filter} names only: ${paths.join(" ")}`);
   }
 });
 

@@ -20,7 +20,6 @@ import { foldersNamedIn, readSettings, settingsFile } from "./settings.ts";
 
 type Change = (root: string) => void | Promise<void>;
 
-/** Lays a repository out as this one, and holds it to the same. */
 export function useOwnSettings(root: string): void {
   cpSync(join(house, settingsFile), join(root, settingsFile));
   for (const folder of foldersNamedIn(readSettings(house))) {

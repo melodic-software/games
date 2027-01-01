@@ -78,9 +78,10 @@ const explanations: Readonly<Record<string, (error: ErrorObject) => string>> = {
 
 function explain(error: ErrorObject): string {
   const options = knownIn(error);
+  const canBeOff = error.parentSchema?.["pattern"] === "^off$";
   const fix =
     options.length > 0
-      ? `Write "off", or an object with any of: ${options.join(", ")}`
+      ? `Write ${canBeOff ? '"off", or ' : ""}an object with any of: ${options.join(", ")}`
       : "Follow the description of this setting in schemas/settings.schema.json of the linter";
   return (
     explanations[error.keyword]?.(error) ??
@@ -114,7 +115,6 @@ const namedFolders = (settings: Settings): (readonly [key: string, folder: strin
   ...settings.root.allowedDirectories.map((folder) => ["root/allowedDirectories", folder] as const),
 ];
 
-/** Every folder that a setting names, once. */
 export const foldersNamedIn = (settings: Settings): string[] => [
   ...new Set(namedFolders(settings).map(([, folder]) => folder)),
 ];
