@@ -188,6 +188,9 @@ for (const kind of kinds) {
       await page.emulateMedia({ reducedMotion: "no-preference" });
       await page.goto(`${url}page`);
       const person = await personAt(page);
+      for (const thing of ["li:first-child button", "li:last-child button", "#note", "#save"]) {
+        await page.click(thing);
+      }
       await pointAt(page, person, "#save");
       await person.press("Technical details that go along");
       await person.sees("Last actions");
