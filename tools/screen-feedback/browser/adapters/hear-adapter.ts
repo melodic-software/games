@@ -1,6 +1,7 @@
 import type { Setting, Values } from "@melodic-software/tuning-panel";
 
-import type { Adapter, DrawnObjects, Json, ListOfPage, StateNow } from "../adapter.ts";
+import type { PageState } from "../../core/details.ts";
+import type { Adapter, DrawnObjects, ListOfPage } from "../adapter.ts";
 import { checkedDrawing, checkedLists, checkedState, checkedValues } from "./check-handed-over.ts";
 
 type OfferedPart = "state" | "values" | "lists" | "screenshot";
@@ -8,8 +9,8 @@ export interface AdapterHere {
   pause(isHeld: boolean): void;
   readonly objects: DrawnObjects;
   offers(part: OfferedPart): boolean;
-  readState(): StateNow | undefined;
-  restoreState(now: Json): Promise<void>;
+  readState(): PageState | undefined;
+  restoreState(now: PageState["now"]): Promise<void>;
   values(): Values | undefined;
   setValue(id: string, to: Setting): void;
   lists(): readonly ListOfPage[];
@@ -93,7 +94,7 @@ export function hearAdapter(): AdapterHere {
     offers: (part) => adapter?.[part] !== undefined,
     readState: () => attempt(() => adapter?.state && checkedState(adapter.state.read())),
     async restoreState(now) {
-      await adapter?.state?.restore(now);
+      await adapter?.state?.restore(JSON.parse(now));
     },
     values: () =>
       askUntilFaulty("values", () => adapter?.values && checkedValues(adapter.values.read())),

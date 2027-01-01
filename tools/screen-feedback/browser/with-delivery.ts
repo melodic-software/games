@@ -97,7 +97,7 @@ export function openWithDelivery(given: Destination, around: Around): void {
     slices,
     hasReplies: false,
     marksFrames: true,
-    settingsOfNoUse: ["reload", "actions", "pageErrors", "failedRequests", "browser"],
+    settingsOfNoUse: ["reload", "actions", "pageErrors", "failedRequests"],
     ...(version !== undefined && { version }),
     files: { ...pictureLimits, most: ownPictures },
     takesOnePicture: true,

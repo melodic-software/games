@@ -41,7 +41,13 @@ const besideMark = 24;
 interface Given
   extends Pick<
     Desk,
-    "screen" | "toolsToMarkWith" | "hasReplies" | "settingsOfNoUse" | "pictureGaps" | "pointAt"
+    | "screen"
+    | "page"
+    | "toolsToMarkWith"
+    | "hasReplies"
+    | "settingsOfNoUse"
+    | "pictureGaps"
+    | "pointAt"
   > {
   readonly files: Desk["fileLimits"];
   readonly root: ShadowRoot;
@@ -57,6 +63,7 @@ interface Given
 export function openDesk({
   root,
   screen,
+  page,
   session,
   pictures,
   finder,
@@ -117,6 +124,7 @@ export function openDesk({
   let commentKinds: CommentKinds | undefined;
   const desk: Desk = {
     screen,
+    page,
     session,
     drafts,
     responses,

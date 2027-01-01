@@ -1,11 +1,5 @@
 import { make, say } from "@melodic-software/design-system";
-import {
-  type Row,
-  type Value,
-  ValueBook,
-  type Values,
-  valueRow,
-} from "@melodic-software/tuning-panel";
+import type { Value, Values } from "@melodic-software/tuning-panel";
 
 import { allRules, readWritten, type SettingName, type Settings } from "#core/settings.ts";
 
@@ -13,6 +7,7 @@ import { quietKey } from "../../keys.ts";
 import { partsInside } from "../../parts-inside.ts";
 import type { PanelSlice, PanelWindow } from "../../slice.ts";
 import { word } from "../../strings.ts";
+import { valueList } from "../../value-list.ts";
 
 const subject = "settings";
 
@@ -45,8 +40,13 @@ export const settings =
     const { screen, session, settingsOfNoUse, openWindow } = desk;
     const inside = partsInside(slices, desk);
     const rules = allRules.filter(([name]) => !settingsOfNoUse.includes(name));
-    const list = make("div", { class: "settings-list" });
     const help = make("p", { class: "settings-help", role: "status" });
+    const list = valueList({
+      screen,
+      explain: help,
+      set: (id, to) => set(id as SettingName, readWritten(id, String(to)).value),
+      reset: (id) => set(id as SettingName, undefined),
+    });
     const back = quietKey(
       { words: word("settings.reset"), icon: "undo", help: word("settings.resetHelp") },
       () => {
@@ -59,16 +59,11 @@ export const settings =
     const node = make(
       "section",
       { class: "settings", "aria-label": word("settings.open") },
-      list,
+      list.node,
       make("div", { class: "settings-acts" }, ...inside.nodes),
       make("footer", { class: "settings-foot" }, help, back),
     );
     let shown: Settings | undefined;
-    let start = "";
-    let rows: readonly Row[] = [];
-    let book = new ValueBook([]);
-    let isHearing = false;
-    const unfolded = new Set<string>();
 
     function set(name: SettingName, value: unknown): void {
       session.set(name, value).catch(() => {
@@ -76,68 +71,12 @@ export const settings =
         draw();
       });
     }
-    function change(): void {
-      for (const { spot, show } of rows) {
-        show();
-        const name = spot.id as SettingName;
-        const next = book.now(spot);
-        if (shown && !isHearing && next !== asOption(shown.now[name])) {
-          set(name, readWritten(name, String(next)).value);
-        }
-      }
-    }
-    function build(values: Values): void {
-      book = new ValueBook([values]);
-      book.reset = ({ id }) => set(id as SettingName, undefined);
-      book.isDifferent = () => false;
-      rows = rules.map(([id]) => valueRow(screen, { book, spot: { subject, id } }));
-      const groups = Map.groupBy(rows, ({ spot }) => book.valueOf(spot).group);
-      list.replaceChildren(
-        ...[...groups].flatMap(([group, ofGroup]) => {
-          const nodes = ofGroup.map((row) => row.node);
-          return group ? folded(group, nodes) : nodes;
-        }),
-      );
-      for (const { node: row, spot } of rows) {
-        const explain = (): void => say(help, book.valueOf(spot).help ?? "");
-        row.addEventListener("pointermove", explain);
-        row.addEventListener("focusin", explain);
-      }
-      book.onChange(change);
-    }
-    function folded(name: string, nodes: readonly HTMLElement[]): HTMLElement[] {
-      const inside = make("div", { class: "settings-folded" }, ...nodes);
-      const fold = quietKey(
-        { words: name, icon: "down", class: "fold settings-fold", help: word("settings.foldHelp") },
-        () => {
-          unfolded[unfolded.has(name) ? "delete" : "add"](name);
-          show();
-        },
-      );
-      function show(): void {
-        inside.hidden = !unfolded.has(name);
-        fold.ariaExpanded = String(!inside.hidden);
-      }
-      show();
-      return [fold, inside];
-    }
     function draw(): void {
       if (!shown || node.hidden) {
         return;
       }
-      const { now, without, from } = shown;
-      isHearing = true;
-      if (start !== JSON.stringify(without)) {
-        start = JSON.stringify(without);
-        build(valuesOf(shown, rules));
-      }
-      for (const { spot } of rows) {
-        book.set(spot, asOption(now[spot.id as SettingName]));
-        book.settle();
-      }
-      change();
-      isHearing = false;
-      back.disabled = !Object.values(from).includes("user");
+      list.show(valuesOf(shown, rules));
+      back.disabled = !Object.values(shown.from).includes("user");
     }
     const window: PanelWindow = {
       node,

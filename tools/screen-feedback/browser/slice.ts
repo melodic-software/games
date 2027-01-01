@@ -20,6 +20,7 @@ import type { SettingName, Values } from "../core/settings.ts";
 import type { Box } from "../core/shapes.ts";
 import type { Stroke } from "../core/sides.ts";
 import type { DocumentSession, UnstoredFile } from "../core/wire.ts";
+import type { AdapterHere } from "./adapters/hear-adapter.ts";
 import type { Files } from "./desk/files.ts";
 
 export interface ToolGroup {
@@ -92,9 +93,14 @@ export type CommentKinds = Readonly<Record<string, string>>;
 export interface Pointed extends WrittenPlace {
   readonly label?: string;
 }
+export type PageHere = Omit<
+  AdapterHere,
+  "pause" | "objects" | "readState" | "screenshot" | "onChange"
+>;
 export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   readonly screen: { wear(url: string): void };
   readonly session: Pick<PanelCalls, Call>;
+  readonly page: PageHere;
   readonly drafts: Drafts;
   readonly responses: ResponsesHere;
   areWordsAtRisk(): boolean;
@@ -140,6 +146,7 @@ export interface PanelWindow extends Shown {
   readonly share?: number;
   readonly atHead?: readonly HTMLElement[];
   readonly head?: { readonly handle: HTMLElement; readonly keys: HTMLElement };
+  isOffered?(): boolean;
   opened?(): void;
 }
 export type Contribution = PanelPart | PanelWindow;

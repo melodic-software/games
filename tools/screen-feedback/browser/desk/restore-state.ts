@@ -1,0 +1,43 @@
+import { make, say } from "@melodic-software/design-system";
+
+import { detailsOf, type PageState } from "../../core/details.ts";
+import { threadIdOf } from "../../core/log.ts";
+import { quietKey } from "../keys.ts";
+import type { Desk, Draft, View } from "../slice.ts";
+import { word } from "../strings.ts";
+
+export function restoreState({ page }: Pick<Desk, "page">) {
+  let state: PageState | undefined;
+  const told = make("p", { class: "told", role: "status" });
+  const key = quietKey(
+    { words: word("state.restore"), icon: "undo", name: word("state.restore") },
+    () => void restore(),
+  );
+  async function restore(): Promise<void> {
+    if (!state) {
+      return;
+    }
+    try {
+      await page.restoreState(state.now);
+      say(told, word("state.restored"));
+    } catch (error) {
+      const why = error instanceof Error ? error.message : String(error);
+      say(told, word("state.refused", { why }));
+    }
+  }
+  return {
+    key,
+    told,
+    show({ comments }: View, item: Draft["item"]): void {
+      const comment = comments.get(threadIdOf(item))?.comment;
+      const { pageState } = comment ? detailsOf(comment) : {};
+      if (pageState?.now !== state?.now) {
+        state = pageState;
+        say(told, "");
+        key.title = word("state.restoreHelp", { about: state?.about ?? "" });
+      }
+      key.hidden = !(state && page.offers("state"));
+      told.hidden = key.hidden || told.textContent === "";
+    },
+  };
+}

@@ -33,7 +33,7 @@ export function openPanel(
   let newReplies = 0;
   let small: SmallForm | undefined;
   const windows = parts.filter((part) => part.place === "window");
-  const { keys, openWindow } = windowKeys(
+  const { keys, openWindow, showOffered } = windowKeys(
     windows.filter(({ atFirst }) => atFirst === "closed"),
     (isOpen) => dock.unfoldForNow(isHeldOpen || isOpen),
   );
@@ -191,6 +191,7 @@ export function openPanel(
     show(view: View, isAside: boolean): void {
       dock.show(view.settings.windows[name]);
       dock.stepAside(isAside);
+      showOffered();
       for (const part of parts) {
         part.show(view);
       }

@@ -765,6 +765,21 @@
 .settings-foot > .quiet {
   margin-left: auto;
 }
+.page-lists ul {
+  display: grid;
+  gap: var(--space-near);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.suggested-values {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-near);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .settings-help {
   flex: 1 1 15em;
   height: 2.6em;

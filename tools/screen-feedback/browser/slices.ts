@@ -6,6 +6,8 @@ import { comments } from "./slices/comments/comments.ts";
 import { files } from "./slices/files/files.ts";
 import { history } from "./slices/history/history.ts";
 import { marks } from "./slices/marks/marks.ts";
+import { pageLists } from "./slices/page-lists/page-lists.ts";
+import { pageValues } from "./slices/page-values/page-values.ts";
 import { pen } from "./slices/pen/pen.ts";
 import { aboutTool, aboutToolKey } from "./slices/point/about-tool.ts";
 import { point } from "./slices/point/point.ts";
@@ -31,6 +33,8 @@ export const slicesWith = (
   pen,
   wholePage,
   marks,
+  pageValues,
+  pageLists,
   settings([aboutToolKey, undo, ...inMenu]),
   aboutTool,
   version,

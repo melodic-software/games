@@ -19,7 +19,9 @@ import { keysOfSent, keyToChange } from "./change-sent.ts";
 import { detailsList } from "./details-list.ts";
 import { hideMark } from "./hide-mark.ts";
 import { kindField } from "./kind-field.ts";
+import { restoreState } from "./restore-state.ts";
 import { rewordingFields } from "./rewording-fields.ts";
+import { suggestedValues } from "./suggested-values.ts";
 
 const gap = 8;
 const roomBesidePin = 10;
@@ -38,8 +40,10 @@ export function openEditor(
   const field = wordsField(desk, word("editor.comment"));
   const kind = kindField({ drafts, kindsNow });
   const rewordings = rewordingFields(drafts, field.enter);
+  const values = suggestedValues(drafts);
   const details = detailsList(drafts, field.send);
   const hiding = hideMark(desk);
+  const restoring = restoreState(desk);
   const oneMore = quietKey(
     { words: word("editor.oneMore"), icon: "spot", help: word("editor.oneMoreHelp") },
     () => {
@@ -76,7 +80,7 @@ export function openEditor(
   const status = make("span", { class: "status" });
   const answers = make("p", { class: "answers" });
   const said = make("ol", { class: "said" });
-  const extras = make("div", { class: "extras" }, rewordings.key, details.key);
+  const extras = make("div", { class: "extras" }, rewordings.key, restoring.key, details.key);
   const afterSaid = make("div", { class: "extras" });
   const talk = make(
     "div",
@@ -113,7 +117,9 @@ export function openEditor(
     kind.node,
     field.box.node,
     rewordings.node,
+    values.node,
     extras,
+    restoring.told,
     details.node,
     make(
       "footer",
@@ -271,8 +277,9 @@ export function openEditor(
       showComment(view, draft.item);
       hiding.show(view, draft.item);
       const row = draft.item.motivation === "replying" ? afterSaid : extras;
+      restoring.show(view, draft.item);
       if (hiding.keys.some(({ parentNode }) => parentNode !== row)) {
-        row.append(...hiding.keys);
+        row.append(restoring.key, ...hiding.keys);
       }
       talk.hidden = said.hidden;
       newSize.observe(node);
@@ -285,6 +292,7 @@ export function openEditor(
     kind.show();
     field.show();
     rewordings.show();
+    values.show();
     details.show();
     place();
   }

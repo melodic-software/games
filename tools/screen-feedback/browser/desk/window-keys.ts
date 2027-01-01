@@ -48,5 +48,13 @@ export function windowKeys(windows: readonly PanelWindow[], opens: (isAnyOpen: b
       set(one, one.window.name === name);
     }
   }
-  return { keys: all.map(({ key }) => key), openWindow };
+  function showOffered(): void {
+    for (const { window, key } of all) {
+      key.hidden = window.isOffered?.() === false;
+      if (key.hidden && !window.node.hidden) {
+        openWindow();
+      }
+    }
+  }
+  return { keys: all.map(({ key }) => key), openWindow, showOffered };
 }

@@ -1,5 +1,7 @@
 import { fitting, type Values } from "@melodic-software/tuning-panel";
 
+import type { PageState } from "../../core/details.ts";
+import { limits } from "../../core/limits.ts";
 import type { ListOfPage, ObjectOnCanvas, StateNow } from "../adapter.ts";
 
 const copied = <One>(one: One): One => JSON.parse(JSON.stringify(one));
@@ -16,11 +18,17 @@ export function checkedDrawing(given: ObjectOnCanvas | undefined): ObjectOnCanva
   }
   return { name: given.name, box: { x, y, width, height } };
 }
-export function checkedState({ about, now }: StateNow): StateNow {
-  if (!areTexts(about) || now === undefined) {
-    throw new TypeError('screenFeedback.state.read gives "about", a text, and "now".');
+export function checkedState({ about, now }: StateNow): PageState {
+  const text = JSON.stringify(now);
+  if (!areTexts(about, text)) {
+    throw new TypeError('screenFeedback.state.read gives "about", a text, and "now", as JSON.');
   }
-  return copied({ about, now });
+  if (text.length > limits.lettersOfState) {
+    throw new RangeError(
+      `"now" of screenFeedback.state has more than ${limits.lettersOfState} letters.`,
+    );
+  }
+  return { about, now: text };
 }
 export function checkedValues(given: Values): Values {
   const values = copied(given);

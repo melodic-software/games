@@ -159,6 +159,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
         ...host,
         slices: panelSlicesIn(ways.slices, { ofTool: toolKey, ofGroup: toolGroupKey }),
         toolsToMarkWith: tools,
+        page: adapter,
         session,
         pictures,
         finder,
@@ -247,7 +248,8 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     const recent = known?.sessionState.recent ?? nothingRecent;
     const noUse = Object.fromEntries(settingsOfNoUse.map((name) => [name, false]));
     const settings = { ...settingsNow(), ...noUse };
-    return detailsFor(joined, { settings, recent, browser: browserNow(zoom) });
+    const pageState = adapter.readState();
+    return detailsFor(joined, { settings, recent, browser: browserNow(zoom), pageState });
   }
   function openCalloutsBeside({ panel, editor, mark, placeEditor }: ReturnType<typeof openDesk>) {
     return calloutSliceIn(ways.slices)?.openCallouts({
@@ -438,11 +440,13 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
       addEventListener("resize", () => readZoom(), { signal });
     }
     hearOtherPage(() => show(), signal);
+    adapter.onChange(() => show());
   }
   function leave(): LeftBehind | undefined {
     const last = hasShown && desk ? desk.leftBehind() : left;
     Reflect.deleteProperty(globalThis, nameOfTool);
     adapter.pause(false);
+    adapter.onChange(() => undefined);
     if (view) {
       pointing.show({});
     }
