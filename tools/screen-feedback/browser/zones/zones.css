@@ -45,6 +45,9 @@
 [data-way] .zone:is([data-folded], [data-empty]) {
   flex: none;
 }
+[data-way="down"] .zone[data-empty] {
+  padding-top: var(--space-near);
+}
 .zone:not([data-empty]) > .zone-title,
 [data-way] .zone[data-folded] > :not(header, .editor, .files-window),
 [data-way] .zone[data-folded] > :is(.editor, .files-window) > :not(header),

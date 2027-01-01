@@ -928,6 +928,12 @@
 .file {
   width: calc(6 * var(--u));
 }
+.opens-file:has(canvas) .writing-name {
+  display: none;
+}
+.file > .opens-file:not(:has(canvas)) {
+  grid-template-rows: minmax(0, 1fr) auto 1.5em;
+}
 .file {
   position: relative;
   font-size: var(--small);
