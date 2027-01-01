@@ -1,18 +1,29 @@
-import type { Storage, Stored } from "./contracts.ts";
-import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
+import type { Storage } from "./contracts.ts";
+import { wholeOf } from "./files.ts";
+import type { Comment, LogEvent, Reply } from "./generated/feedback-log.ts";
+import type { SettingsPlace } from "./open-settings.ts";
+import { type Given, withValue } from "./settings.ts";
+import type { NumberedComment, Stored } from "./stored.ts";
 
 export function memoryStorage(): Storage {
-  const facts: Fact[] = [];
+  const events: LogEvent[] = [];
   const unsent = new Map<string, Comment | Reply>();
-  const numberedComments: string[] = [];
+  const numberedComments: NumberedComment[] = [];
+  const seen = new Map<string, string>();
+  const files = new Map<string, Uint8Array>();
   return {
     load: async (): Promise<Stored> => ({
-      facts: [...facts],
+      events: [...events],
       unsent: [...unsent.values()],
       numberedComments: [...numberedComments],
+      seen: Object.fromEntries(seen),
     }),
     async append(more) {
-      facts.push(...more);
+      events.push(...more);
+    },
+    async clearLog() {
+      events.length = 0;
+      seen.clear();
     },
     async keep(item) {
       unsent.set(item.id, item);
@@ -20,8 +31,30 @@ export function memoryStorage(): Storage {
     async drop(id) {
       unsent.delete(id);
     },
-    async giveNumber(comment) {
-      numberedComments.push(comment);
+    async giveNumber(given) {
+      numberedComments.push(given);
+    },
+    async keepSeen(comment, time) {
+      seen.set(comment, time);
+    },
+    async keepFile({ id, content }) {
+      files.set(id, await wholeOf(content));
+    },
+    readFile: async (id) => files.get(id),
+    async keepOnlyFiles(named) {
+      for (const id of [...files.keys()].filter((one) => !named.has(one))) {
+        files.delete(id);
+      }
+    },
+  };
+}
+
+export function memorySettings(): SettingsPlace {
+  const given: Record<string, Given> = {};
+  return {
+    read: () => ({ given: { ...given }, mistakes: [] }),
+    keep(layer, name, value) {
+      given[layer] = withValue(given[layer] ?? {}, name, value);
     },
   };
 }

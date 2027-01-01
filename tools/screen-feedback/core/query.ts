@@ -1,6 +1,8 @@
 import type { Some } from "./annotation.ts";
 import type { Comment, Reply } from "./generated/feedback-log.ts";
-import { isUnread, newestOf, type State, statusOf, type Thread } from "./log.ts";
+import { isUnread, type State, type Status, statusOf, type Thread, threadIdOf } from "./log.ts";
+import { type Name, namesOf } from "./names.ts";
+import type { Stored } from "./stored.ts";
 
 export interface WaitingBatch {
   readonly id: string;
@@ -19,17 +21,29 @@ export function waitingBatches({ threads, batches }: State): WaitingBatch[] {
   });
 }
 
-export const unfinishedThreads = ({ threads }: State): Thread[] =>
-  [...threads.values()].filter((thread) =>
-    ["read", "in-progress", "question"].includes(statusOf(thread)),
-  );
-
-export function threadsThatLeft({ threads, batches }: State): Thread[] {
-  const sentAt = (id: string): string => batches.get(id)?.created ?? "";
-  const lastSent = newestOf([...batches.values()].map(({ created }) => created));
-  return [...threads.values()].filter((thread) => {
-    const newest = thread.messages.at(-1);
-    const finishedAt = newest?.by === "agent" ? newest.item.created : sentAt(newest?.batch ?? "");
-    return ["done", "declined", "withdrawn"].includes(statusOf(thread)) && finishedAt < lastSent;
-  });
+export interface KnownComment extends Name {
+  readonly comment: Comment;
+  readonly status: Status | "unsent";
+  readonly thread?: Thread;
+  readonly unsent: readonly (Comment | Reply)[];
 }
+interface Known extends Pick<Stored, "unsent" | "numberedComments"> {
+  readonly state: State;
+}
+export function knownComments(known: Known): ReadonlyMap<string, KnownComment> {
+  const { state, unsent, numberedComments } = known;
+  const started = Map.groupBy(unsent, threadIdOf);
+  return new Map(
+    [...namesOf(numberedComments)].flatMap(([id, name]): [string, KnownComment][] => {
+      const thread = state.threads.get(id);
+      const own = started.get(id) ?? [];
+      const comment = own.find((item) => item.motivation === "commenting") ?? thread?.comment;
+      const status = own.length > 0 || !thread ? "unsent" : statusOf(thread);
+      const said = { ...(thread && { thread }), unsent: own };
+      return comment ? [[id, { ...name, comment, status, ...said }]] : [];
+    }),
+  );
+}
+
+export const isUnfinished = ({ status }: KnownComment): boolean =>
+  ["read", "in-progress", "question"].includes(status);

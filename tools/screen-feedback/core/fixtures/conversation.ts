@@ -1,6 +1,10 @@
-import { newAnswer, newBatch, newComment, type Some } from "../annotation.ts";
+import { newAgentReply, newBatch, newComment, type Some } from "../annotation.ts";
+import { type NewCallout, newCallout } from "../callout.ts";
 import type { Mark } from "../compose.ts";
-import type { Comment, Fact, Reply, Target } from "../generated/feedback-log.ts";
+import type { Details } from "../details.ts";
+import type { Comment, LogEvent, Reply, Snapshot, Target } from "../generated/feedback-log.ts";
+import type { Selectors } from "../selectors.ts";
+import type { NumberedComment } from "../stored.ts";
 
 export const page = "https://example.org/parcels";
 export const id = (number: number): string =>
@@ -8,12 +12,22 @@ export const id = (number: number): string =>
 export const at = (minute: number): string =>
   `2026-12-30T12:${String(minute).padStart(2, "0")}:00.000Z`;
 
+export const numbered = (...numbers: readonly number[]): NumberedComment[] =>
+  numbers.map((number) => ({ comment: id(number), page }));
+
 const wholePage: Target = { type: "SpecificResource", id: id(1000), source: page };
 export const target = (number: number): Mark["target"] => ({
   type: "SpecificResource",
   source: page,
   id: id(number),
   selector: [{ type: "CssSelector", value: `#target-${number}` }],
+});
+
+export const snapshot = (number: number, details: Details = {}): Snapshot => ({
+  type: "TimeState",
+  id: id(number),
+  sourceDate: at(0),
+  "sf:snapshot": { url: page, viewport: { width: 1280, height: 800, pixelRatio: 1 }, ...details },
 });
 
 export const comment = (number: number, words: string, more: Partial<Comment> = {}): Comment => ({
@@ -34,25 +48,45 @@ export const reply = (number: number, about: number, more: Partial<Reply> = {}):
 });
 export const withdrawn = { modified: at(9), "sf:status": "withdrawn" } as const;
 
-export const sent = (minute: number, ...items: Some<Comment | Reply>): Fact => ({
+export const sent = (minute: number, ...items: Some<Comment | Reply>): LogEvent => ({
   type: "sent",
   batch: { ...newBatch(items, at(minute)), id: id(minute) },
 });
-export const acknowledged = (minute: number): Fact => ({
+export const savePath: Selectors = [{ type: "CssSelector", value: "#save" }];
+export const claim = (words: string, more: Partial<NewCallout> = {}): NewCallout => ({
+  selectors: savePath,
+  text: words,
+  recommendation: {
+    verdict: "Make it larger.",
+    evidence: [{ label: "Measurement", text: "24 px", links: [] }],
+  },
+  ...more,
+});
+export const calloutsReplaced = (
+  minute: number,
+  where: string,
+  ...words: readonly string[]
+): LogEvent => ({
+  type: "callouts-replaced",
+  page: where,
+  at: at(minute),
+  callouts: words.map((one) => newCallout(claim(one), where, at(minute))),
+});
+export const acknowledged = (minute: number): LogEvent => ({
   type: "acknowledged",
   batch: id(minute),
   at: at(minute),
 });
-export const answered = (
+export const replied = (
   minute: number,
   about: { readonly comment: number; readonly batch: number },
   status: "in-progress" | "done" | "question" | "declined",
   words = "Moved.",
-): Fact => ({
-  type: "answered",
+): LogEvent => ({
+  type: "replied",
   batch: id(about.batch),
-  answer: {
-    ...newAnswer({ comment: id(about.comment), status, words }, at(minute)),
+  reply: {
+    ...newAgentReply({ comment: id(about.comment), status, text: words }, at(minute)),
     id: id(minute),
   },
 });

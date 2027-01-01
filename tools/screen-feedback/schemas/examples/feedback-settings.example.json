@@ -1,0 +1,13 @@
+{
+  "textSize": 80,
+  "theme": "dark",
+  "enter": "send",
+  "shortcut": "Alt+Shift+K",
+  "screenshots": "on-request",
+  "mainColor": "opposite",
+  "pageColor": 60,
+  "border": 100,
+  "shadow": 0,
+  "corners": "page",
+  "font": "page"
+}
