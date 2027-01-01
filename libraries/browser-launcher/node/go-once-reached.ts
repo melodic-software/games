@@ -6,13 +6,31 @@ const triedEveryMilliseconds = 50;
 const refused = /CONNECTION_REFUSED/;
 const interrupted = /interrupted by another navigation/;
 
+function placesOf(url: string): string[] {
+  const place = URL.parse(url);
+  if (!place?.hostname.endsWith(".localhost")) {
+    return [url];
+  }
+  place.hostname = "127.0.0.1";
+  return [url, place.href];
+}
+
 export async function answers(url: string, signal: AbortSignal): Promise<boolean> {
-  try {
-    const { body } = await fetch(url, { signal, redirect: "manual" });
+  const found = new AbortController();
+  const ask = async (place: string): Promise<void> => {
+    const { body } = await fetch(place, {
+      signal: AbortSignal.any([signal, found.signal]),
+      redirect: "manual",
+    });
     await body?.cancel();
+  };
+  try {
+    await Promise.any(placesOf(url).map(ask));
     return true;
   } catch {
     return false;
+  } finally {
+    found.abort();
   }
 }
 
