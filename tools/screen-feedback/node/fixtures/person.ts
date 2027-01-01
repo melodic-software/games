@@ -13,6 +13,7 @@ interface Node_ {
 }
 export interface Person {
   press(name: string): Promise<void>;
+  click(selector: string): Promise<void>;
   goToKey(name: string): Promise<void>;
   pressByKeyboard(name: string): Promise<void>;
   focused(): Promise<string>;
@@ -61,6 +62,7 @@ interface Tool {
   words(): string;
   hasKey(name: string): boolean;
   key(name: string): Key;
+  middleOf(one: Element): Promise<Point>;
 }
 
 function toolIn(root: ShadowRoot): Tool {
@@ -102,6 +104,20 @@ function toolIn(root: ShadowRoot): Tool {
         throw new Error(`There is no key ${name}`);
       }
       return found;
+    },
+    async middleOf(one) {
+      const middle = (): Point => {
+        const box = one.getBoundingClientRect();
+        return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+      };
+      for (let last = middle(); ; ) {
+        await new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen)));
+        const now = middle();
+        if (now.x === last.x && now.y === last.y) {
+          return now;
+        }
+        last = now;
+      }
     },
   };
 }
@@ -222,21 +238,17 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
       settles(`No ${words}`, (tool, unwanted) => !tool.words().includes(unwanted), words),
     async press(name) {
       await settles(`A key ${name}`, (tool, wanted) => tool.hasKey(wanted), name);
-      const { x, y } = await ask(async (tool, wanted) => {
-        const key = tool.key(wanted);
-        const middle = (): Point => {
-          const box = key.getBoundingClientRect();
-          return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-        };
-        for (let last = middle(); ; ) {
-          await new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen)));
-          const now = middle();
-          if (now.x === last.x && now.y === last.y) {
-            return now;
-          }
-          last = now;
+      const { x, y } = await ask((tool, wanted) => tool.middleOf(tool.key(wanted)), name);
+      await page.mouse.click(x, y);
+    },
+    async click(selector) {
+      const { x, y } = await ask((tool, wanted) => {
+        const found = tool.root.querySelector(wanted);
+        if (!found) {
+          throw new Error(`There is no ${wanted}`);
         }
-      }, name);
+        return tool.middleOf(found);
+      }, selector);
       await page.mouse.click(x, y);
     },
     async goToKey(name) {
