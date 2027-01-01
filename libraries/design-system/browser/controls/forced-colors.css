@@ -7,29 +7,23 @@
   :is(.cap, .lever, .count-badge, textarea, input:not([type="radio"], [type="checkbox"])) {
     border: 1px solid ButtonBorder;
   }
-  .cap:is([aria-pressed="true"], .down) {
+  .cap:is([aria-pressed="true"], .down),
+  .cap[aria-pressed="true"]:not([disabled]):hover,
+  .quiet[aria-pressed="true"],
+  .quiet[aria-pressed="true"]:not([disabled]):hover {
     forced-color-adjust: none;
-    --cap: Highlight;
-    --cap-down: Highlight;
-    --cap-lit: Highlight;
-    --on-sheet: HighlightText;
-  }
-  .quiet[aria-pressed="true"] {
-    forced-color-adjust: none;
-    --slot: Highlight;
-    --on-paint: HighlightText;
-    --on-paint-hover: Highlight;
+    background: Highlight;
+    color: HighlightText;
   }
   .lever-cap {
     forced-color-adjust: none;
-    --cap: Highlight;
+    background: Highlight;
   }
-  .lever:not(.unset) [aria-checked="true"] {
+  .lever:not(.unset) [aria-checked="true"],
+  .lever:not(.unset) [aria-checked="true"] small {
     forced-color-adjust: none;
-    --on-sheet: HighlightText;
-    --on-paint: HighlightText;
-    --on-paint-hover: transparent;
-    --on-cap-soft: HighlightText;
+    background: none;
+    color: HighlightText;
   }
   :focus-visible {
     outline-color: CanvasText;
@@ -37,15 +31,13 @@
   .fader-run::before {
     border: 1px solid CanvasText;
   }
-  .fader-cap {
+  :is(.fader, .fader:hover, .fader.held) .fader-cap {
     forced-color-adjust: none;
-    --cap: Highlight;
-    --cap-lit: Highlight;
-    --on-sheet: HighlightText;
+    background: linear-gradient(90deg, transparent 43%, HighlightText 43% 57%, transparent 57%)
+      Highlight;
   }
   :is(.fader-lit, .fader-start) {
     forced-color-adjust: none;
-    --changed: CanvasText;
-    --on-paint-soft: CanvasText;
+    background: CanvasText;
   }
 }

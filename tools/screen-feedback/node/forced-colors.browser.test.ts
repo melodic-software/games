@@ -22,13 +22,15 @@ test("with the colors of the system, edges and states are still seen", inBrowser
       edges: [".desk", ".request .cap", ".request .lever"].map(
         (selector) => styleOf(selector).borderTopStyle,
       ),
-      choiceIsLit: styleOf(".request .lever-cap").backgroundColor === highlight,
+      areLit: [".request .lever-cap", ".desk .quiet[aria-pressed='true']"].map(
+        (selector) => styleOf(selector).backgroundColor === highlight,
+      ),
     };
   });
   assert.deepEqual(seen, {
     panelIsFilled: true,
     edges: ["solid", "solid", "solid"],
-    choiceIsLit: true,
+    areLit: [true, true],
   });
   await commentOnRow(stage, "Too dark");
   const field = await person.look(

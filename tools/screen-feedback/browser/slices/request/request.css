@@ -293,17 +293,17 @@
   .options {
     border: 1px solid ButtonBorder;
   }
-  .option:has(:checked) {
-    forced-color-adjust: none;
-    --cap: Highlight;
-    --paint: Highlight;
-    --on-paint: HighlightText;
-    --on-paint-soft: HighlightText;
-    color: HighlightText;
-  }
+  .option:has(:checked),
   .choices .cap:has(:checked) {
     forced-color-adjust: none;
-    --on-paint: Highlight;
-    --paint: HighlightText;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .option:has(:checked) * {
+    color: inherit;
+  }
+  .option:has(:checked) kbd {
+    background: HighlightText;
+    color: Highlight;
   }
 }
