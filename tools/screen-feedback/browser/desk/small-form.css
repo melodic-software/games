@@ -21,7 +21,7 @@
   display: none;
 }
 .desk[data-small]:has(> .foldable + footer) {
-  & > :is(header, .front) {
+  & > :is(header, .trouble, .front) {
     order: 1;
   }
   & > footer {

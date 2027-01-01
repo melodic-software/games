@@ -3,13 +3,13 @@ import type { Push } from "../../core/contracts.ts";
 import type { Edit } from "../../core/edit.ts";
 import { shownAfter } from "../../core/session-state.ts";
 import { type Settings, withSetting } from "../../core/settings.ts";
-import type { DocumentSession } from "../../core/wire.ts";
+import type { Choice, DocumentSession } from "../../core/wire.ts";
 import { watchSilence } from "./watch-silence.ts";
 
 type OfFiles = "keepFile" | "readFile" | "takePicture";
 type Hear = (push: Push) => void;
-type Chosen = Extract<Push, { type: "filter" | "hidden" | "sorting" | "tool" }>;
-type ToldHere = Chosen | Extract<Push, { type: "editor" }>;
+type Shown = Exclude<Choice, { type: "set" }> | Extract<AskedOfPage, { type: "tool" }>;
+type ToldHere = Extract<Push, { type: "editor" | "filter" | "hidden" | "sorting" | "tool" }>;
 
 interface Asking {
   readonly calls: Omit<DocumentSession, "open" | OfFiles>;
@@ -28,6 +28,7 @@ export function sessionByAsking(
   let settingsAsked: readonly (readonly [name: string, value: unknown])[] = [];
   let settingsStored: Settings | undefined;
   let changesAsked = 0;
+  const unanswered = new Set<Choice>();
   let areSettingsOld = false;
   const act = async (asked: AskedOfPage): Promise<void> => void (await ask(asked));
   const say = (asked: AskedOfPage): void => void act(asked).catch(() => undefined);
@@ -72,21 +73,30 @@ export function sessionByAsking(
       settle();
     }
   }
-  function set(name: string, value: unknown): Promise<Found["theme"]> {
+  async function set(name: string, value: unknown): Promise<Found["theme"]> {
+    const asked = { type: "set", name, value } as const;
     settingsAsked = [...settingsAsked, [name, value]];
+    unanswered.add(asked);
     if (settingsStored) {
       queueMicrotask(showSettings);
     }
-    return change({ type: "set", name, value });
+    try {
+      return await change(asked);
+    } finally {
+      unanswered.delete(asked);
+    }
   }
-  function choose(chosen: Chosen, asked: AskedOfPage): void {
-    void untilAnswered(chosen, asked);
-    tellAll(chosen);
+  async function show(asked: Shown): Promise<void> {
+    const push = pushOf(asked);
+    const answered = untilAnswered(push, asked);
+    tellAll(push);
+    if (asked.type !== "tool") {
+      unanswered.add(asked);
+      await answered;
+      unanswered.delete(asked);
+    }
   }
-  function useTool(tool: string | undefined): void {
-    const chosen = { type: "tool", ...(tool !== undefined && { tool }) } as const;
-    choose(chosen, chosen);
-  }
+  const choose = (asked: Shown): void => void show(asked);
   function setWriting(writing: Edit | undefined): void {
     const given = writing && { writing };
     const push = { type: "editor", ...given } as const;
@@ -121,12 +131,21 @@ export function sessionByAsking(
       used: () => say({ type: "used" }),
       setWriting,
       setUnsaved: (unsaved) => say({ type: "unsaved", unsaved }),
-      useTool,
+      useTool: (tool) => choose({ type: "tool", ...(tool !== undefined && { tool }) }),
       tellAction: (action) => say({ type: "acted", action }),
-      hide: (comments) =>
-        choose({ type: "hidden", hiddenComments: comments }, { type: "hide", comments }),
-      filter: (filter) => choose({ type: "filter", filter }, { type: "filter", filter }),
-      sort: (sorting) => choose({ type: "sorting", sorting }, { type: "sorting", sorting }),
+      hide: (comments) => choose({ type: "hide", comments }),
+      filter: (filter) => choose({ type: "filter", filter }),
+      sort: (sorting) => choose({ type: "sorting", sorting }),
+      unanswered: () => [...unanswered],
+      askAgain(choices) {
+        for (const asked of choices) {
+          if (asked.type === "set") {
+            void set(asked.name, asked.value).catch(() => undefined);
+          } else {
+            choose(asked);
+          }
+        }
+      },
       tellSeen: (comment, time) => act({ type: "seen", comment, time }),
       passMark: (made) => say({ type: "mark", made }),
       passMoved: (moved) => act({ type: "moved", moved }),
@@ -142,3 +161,6 @@ export function sessionByAsking(
     },
   };
 }
+
+const pushOf = (asked: Shown): ToldHere =>
+  asked.type === "hide" ? { type: "hidden", hiddenComments: asked.comments } : asked;

@@ -122,6 +122,10 @@ export function openDesk({
   const areWordsAtRisk = (): boolean => drafts.areAtRisk() || responses.areAny();
   let listed: Parameters<Desk["listed"]>[0] = [];
   const settings = (): Values => view?.settings.now ?? valuesAtStart;
+  function keepSetting(name: string, value: unknown): void {
+    panel.tellTrouble("");
+    session.set(name, value).catch((error: unknown) => panel.tellTrouble(explain(error)));
+  }
   let commentKinds: CommentKinds | undefined;
   const desk: Desk = {
     screen,
@@ -135,6 +139,7 @@ export function openDesk({
     viewFiles: (all, first) => fileView.open(all, first),
     addPicture,
     settings,
+    keepSetting,
     openThread,
     listed(comments): void {
       listed = comments;
@@ -165,8 +170,7 @@ export function openDesk({
     fileLimits,
     ...(pictureGaps !== undefined && { pictureGaps }),
   };
-  const keepPlacement: KeepPlacement = (window, change) =>
-    void session.set(`windows.${window}`, change).catch(() => undefined);
+  const keepPlacement: KeepPlacement = (window, change) => keepSetting(`windows.${window}`, change);
   const panel = openPanel(
     slices.flatMap((slice) => slice(desk)),
     { root, keepPlacement, conversation, closeConversation: () => drafts.dismiss() },

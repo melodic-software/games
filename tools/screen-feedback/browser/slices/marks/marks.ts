@@ -9,10 +9,9 @@ import type { PanelSlice } from "../../slice.ts";
 import { seen } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
 
-const marksKey: PanelSlice<"set"> = ({ session }) => {
+const marksKey: PanelSlice<never> = ({ keepSetting }) => {
   let areShown = true;
   let known: { readonly marked: number; readonly callouts: string } | undefined;
-  const set = (next: boolean): void => void session.set("marks", next).catch(() => undefined);
   const node = quietKey(
     {
       words: "",
@@ -22,7 +21,7 @@ const marksKey: PanelSlice<"set"> = ({ session }) => {
       letter: "M",
       class: "at-end",
     },
-    () => set(!areShown),
+    () => keepSetting("marks", !areShown),
   );
   node.append(make("span", { class: "tool-words" }, word("marks.title")));
   return {
@@ -38,7 +37,7 @@ const marksKey: PanelSlice<"set"> = ({ session }) => {
       ).length;
       const isNews = known && (marked > known.marked || (callouts && callouts !== known.callouts));
       if (!areShown && isNews) {
-        set(true);
+        keepSetting("marks", true);
       }
       known = { marked, callouts };
       node.disabled = comments.size + pointed.length === 0;
@@ -47,6 +46,6 @@ const marksKey: PanelSlice<"set"> = ({ session }) => {
   };
 };
 
-export const marks: PanelSlice<"set"> = Object.assign(marksKey, {
+export const marks: PanelSlice<never> = Object.assign(marksKey, {
   settings: ["controls.marks"] as const,
 });

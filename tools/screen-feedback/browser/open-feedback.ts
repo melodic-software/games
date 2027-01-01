@@ -337,6 +337,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   function showFirst(first: View): void {
     ways.shown?.();
     desk?.resume(first, left);
+    session.askAgain(left?.choices ?? []);
     if (ways.takesFocus && before === undefined) {
       desk?.focus();
     }
@@ -501,6 +502,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   }
   function leave(): LeftBehind | undefined {
     const last = hasShown && desk ? desk.leftBehind() : left;
+    const choices = hasShown ? session.unanswered() : left?.choices;
     Reflect.deleteProperty(globalThis, nameOfTool);
     adapter.pause(false);
     adapter.onChange(() => undefined);
@@ -513,7 +515,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     callouts?.stop();
     host.close();
     over.abort();
-    return last;
+    return last && { ...last, ...(choices && { choices }) };
   }
 
   introduce({
