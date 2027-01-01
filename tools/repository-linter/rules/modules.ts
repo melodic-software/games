@@ -31,7 +31,7 @@ function checkContents(repository: Repository, name: string, report: Report): vo
       report.refuse(
         path,
         "lies loose in a module",
-        "Move it into the folder that uses it, such as commands, core, node, browser, or one named after a language",
+        `Move it into the folder that uses it, such as ${repository.settings.sourceSets.join(", ")}, or one named after a language`,
       );
     }
     if (first === "schemas" && !/\.(schema|example)\.json$/.test(path)) {

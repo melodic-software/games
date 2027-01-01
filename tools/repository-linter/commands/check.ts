@@ -23,7 +23,9 @@ const help = `Looks at every file, checks types and runs every test.
   npm run check -- --only servers                  only checks types, and builds and tests the servers
   npm run check -- --tool-shard 1/2                runs one shard of shared tool/library tests: a
                                                    share of each large one, and some small ones whole
-  npm run check -- --root <folder>                 checks another folder by its own repository-linter.json
+  npm run check -- --root <folder>                 checks another folder by its own repository-linter.json.
+                                                   Without --files-only, this also runs the test commands
+                                                   of that folder, so only use it on a folder you trust
   npm run check -- --root <folder> --dead-code     also runs the knip that is installed in that folder,
                                                    so only use it on a folder you trust
   npm run check -- --files-only --before-commit    for the commit hook

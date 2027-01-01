@@ -176,8 +176,8 @@
           "description": "A package offers others only what its package.json names."
         },
         "packages": {
-          "const": "off",
-          "description": "The package.json of a module agrees with what its code imports and with package-lock.json."
+          "not": {},
+          "description": "The package.json of a module agrees with what its code imports and with package-lock.json. This rule always runs, because a stranger's package could run its code on your computer."
         },
         "ports": {
           "const": "off",

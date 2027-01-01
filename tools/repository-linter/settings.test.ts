@@ -163,9 +163,9 @@ refuses(
     asksForSail(root);
   },
 );
-for (const workspace of ["./boats/*", "boats/sail/"]) {
-  accepts(`a folder and a package that only the workspace ${workspace} names`, (root) => {
-    put(root, "package.json", { workspaces: [workspace] });
+for (const workspaces of [["./boats/*"], ["boats/sail/"], { packages: ["boats/*"] }]) {
+  accepts(`a folder and a package that only ${JSON.stringify(workspaces)} names`, (root) => {
+    put(root, "package.json", { workspaces });
     put(root, "boats/sail/package.json", { name: "@melodic-software/sail" });
     asksForSail(root);
   });
@@ -220,6 +220,7 @@ const reasons = {
   history: "what is published cannot be taken back",
   "private-words": "what is published cannot be taken back",
   publishing: "what is published cannot be taken back",
+  packages: "a stranger's package could run its code on your computer",
 };
 for (const [name, reason] of Object.entries(reasons)) {
   wrongSettings[`${name} turned off`] = [
@@ -265,6 +266,11 @@ test("the real command runs the knip of another folder only when it is asked to"
   assert.equal(existsSync(join(root, "ran")), true);
 });
 
+refuses(
+  "a loose file in a module, and names the source sets of these settings",
+  /^b\/c\/lamps\/notes\.txt lies loose in a module\. Move it into .*, such as src, or one named/m,
+  (root) => put(root, `${deep}/notes.txt`, "Dim\n"),
+);
 refuses(
   "a file beside a nested folder of modules",
   /^b\/stray\.ts lies in no folder that this repository knows\. Known: a, b\/c\. /m,

@@ -182,9 +182,10 @@ function readPieces(held: HeldFiles): Piece[] {
 }
 
 function readWorkspaces(root: string): string[] {
-  const patterns: string[] = existsSync(join(root, "package.json"))
-    ? (readJson(root, "package.json").workspaces ?? [])
-    : [];
+  const { workspaces = [] } = existsSync(join(root, "package.json"))
+    ? readJson(root, "package.json")
+    : {};
+  const patterns: string[] = Array.isArray(workspaces) ? workspaces : (workspaces.packages ?? []);
   return patterns.map((pattern) => posix.normalize(pattern));
 }
 
