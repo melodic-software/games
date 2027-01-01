@@ -1,8 +1,8 @@
 import type { ErrorObject } from "ajv/dist/2020.js";
 
-import { type Fault, faultWithNames, type Mistake } from "#core/mistake.ts";
-import { colorInWords } from "#core/page-value.ts";
-import schema from "#schemas/feedback-request.schema.json" with { type: "json" };
+import schema from "../schemas/feedback-request.schema.json" with { type: "json" };
+import { type Fault, faultWithNames, type Mistake } from "./mistake.ts";
+import { colorInWords } from "./page-value.ts";
 
 const { $defs, properties } = schema;
 const colorOfValue = $defs.value.oneOf.find((one) => one.properties.kind.const === "color");

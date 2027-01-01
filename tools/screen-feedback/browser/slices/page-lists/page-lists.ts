@@ -2,25 +2,53 @@ import { make, say } from "@melodic-software/design-system";
 
 import type { ActionInList, ListOfPage } from "../../adapter.ts";
 import { quietKey } from "../../keys.ts";
+import { openRows } from "../../rows.ts";
 import type { PanelSlice } from "../../slice.ts";
 import { word } from "../../strings.ts";
+import { pressesIn } from "./press-under-way.ts";
 
 type Entry = ListOfPage["entries"][number];
+interface ActionInEntry extends ActionInList {
+  readonly titleOfEntry: string;
+}
 
 interface Answer {
   readonly words: string;
   readonly isAbove: boolean;
   readonly height: number;
 }
-interface Focused {
-  readonly action: string;
-  readonly entries: readonly string[];
+interface Part<Item> {
+  readonly node: HTMLElement;
+  show(item: Item): void;
 }
 const noAnswer: Answer = { words: "", isAbove: false, height: 0 };
 
 const nameOf = (...ids: readonly string[]): string => JSON.stringify(ids);
 const topOf = (element: Element): number => element.getBoundingClientRect().top;
 const heightOf = (element: Element): number => element.getBoundingClientRect().height;
+
+function openParts<Item extends { readonly id: string }>(
+  list: HTMLElement,
+  build: (id: string) => Part<Item>,
+) {
+  const rows = openRows(list);
+  let parts = new Map<string, Part<Item>>();
+  return (items: readonly Item[]): void => {
+    const before = parts;
+    const times = new Map<string, number>();
+    parts = new Map();
+    for (const item of items) {
+      const { id } = item;
+      const time = times.get(id) ?? 0;
+      times.set(id, time + 1);
+      const place = nameOf(id, String(time));
+      const part = before.get(place) ?? build(id);
+      part.show(item);
+      parts.set(place, part);
+    }
+    rows.show([...parts].map(([key, { node }]) => ({ key, content: "", draw: () => node })));
+  };
+}
 
 export const pageLists: PanelSlice = ({ page, screen }) => {
   screen.wear(new URL("../../value-rows.css", import.meta.url).href);
@@ -38,7 +66,7 @@ export const pageLists: PanelSlice = ({ page, screen }) => {
   let drawn = "";
   let keys = new Map<string, HTMLButtonElement>();
   let answerNodes = new Map<string, HTMLElement>();
-  const answers = new Map<string, Answer>();
+  const presses = pressesIn(lists, show);
 
   const entryOf = (name: string): HTMLElement | null | undefined =>
     answerNodes.get(name)?.parentElement;
@@ -79,82 +107,101 @@ export const pageLists: PanelSlice = ({ page, screen }) => {
     write(at, { words, isAbove, height });
     lists.style.setProperty("--room-below", `${Math.max(0, tooLow)}px`);
     scrollTo(key, top);
-    answers.set(entry, { words, isAbove, height });
   }
-  async function refusalOf(list: string, entry: Entry, action: ActionInList): Promise<string> {
+  const offeredNow = (list: string, entry: string, action: string): ActionInList | undefined =>
+    page
+      .lists()
+      .find(({ id }) => id === list)
+      ?.entries.find(({ id }) => id === entry)
+      ?.actions.find(({ id }) => id === action);
+  async function refusalOf(list: string, entry: string, action: string): Promise<string> {
     try {
-      await page.act(list, entry.id, action.id);
+      await page.act(list, entry, action);
       return "";
     } catch (error) {
       return error instanceof Error ? error.message : String(error);
     }
   }
-  async function act(list: string, entry: Entry, action: ActionInList): Promise<void> {
-    const name = nameOf(list, entry.id, action.id);
-    const refusal = action.disabledReason ?? (await refusalOf(list, entry, action));
+  async function act(list: string, entry: string, action: string): Promise<void> {
+    const offered = offeredNow(list, entry, action);
+    if (!offered) {
+      return;
+    }
+    const name = nameOf(list, entry, action);
+    const refusal = offered.disabledReason ?? (await refusalOf(list, entry, action));
+    await presses.ended();
     const key = keys.get(name);
     const top = key ? topOf(key) : 0;
     show();
-    answer(nameOf(list, entry.id), name, refusal, top);
+    answer(nameOf(list, entry), name, refusal, top);
   }
-  function drawAction(list: string, entry: Entry, action: ActionInList): HTMLElement {
-    const { title, disabledReason } = action;
-    const key = quietKey(
-      { words: title, name: `${title}: ${entry.title}` },
-      () => void act(list, entry, action),
-    );
-    if (disabledReason !== undefined) {
-      key.ariaDisabled = "true";
-      key.title = disabledReason;
-    }
-    keys.set(nameOf(list, entry.id, action.id), key);
-    return key;
-  }
-  function drawAnswer(entry: string): HTMLElement {
-    const at = make("p", { class: "told answer" });
-    write(at, answers.get(entry) ?? noAnswer);
-    answerNodes.set(entry, at);
-    return at;
-  }
-  const drawEntry = (list: string, entry: Entry): HTMLElement =>
-    make(
-      "li",
-      { tabindex: -1 },
-      make("span", {}, entry.title),
-      entry.description === undefined ? undefined : make("p", { class: "told" }, entry.description),
-      make("div", { class: "keys" }, ...entry.actions.map((one) => drawAction(list, entry, one))),
-      drawAnswer(nameOf(list, entry.id)),
-    );
-  function focusedNow(): Focused {
-    const names = [...answerNodes.keys()];
-    const at = names.findIndex((entry) => entryOf(entry)?.matches(":focus-within"));
+  function actionOf(list: string, entry: string, action: string): Part<ActionInEntry> {
+    const key = quietKey({ words: "", name: "" }, () => void act(list, entry, action));
+    let shown = "";
     return {
-      action: [...keys].find(([, key]) => key.matches(":focus"))?.[0] ?? "",
-      entries: at < 0 ? [] : [...names.slice(at), ...names.slice(0, at).toReversed()],
+      node: key,
+      show({ title, disabledReason, titleOfEntry }) {
+        keys.set(nameOf(list, entry, action), key);
+        const name = `${title}: ${titleOfEntry}`;
+        const next = JSON.stringify([name, disabledReason]);
+        if (next !== shown) {
+          shown = next;
+          say(key, title);
+          key.ariaLabel = name;
+          key.title = disabledReason ?? name;
+          key.ariaDisabled = disabledReason === undefined ? null : "true";
+        }
+      },
     };
   }
-  function focusAgain({ action, entries }: Focused): void {
-    const nearest = entries.find((entry) => answerNodes.has(entry)) ?? "";
-    (keys.get(action) ?? entryOf(nearest))?.focus();
+  function entryIn(list: string, entry: string): Part<Entry> {
+    const title = make("span");
+    const description = make("p", { class: "told" });
+    const actions = make("div", { class: "keys" });
+    const at = make("p", { class: "told answer" });
+    const showActions = openParts(actions, (action) => actionOf(list, entry, action));
+    return {
+      node: make("li", { tabindex: -1 }, title, description, actions, at),
+      show(now) {
+        answerNodes.set(nameOf(list, entry), at);
+        say(title, now.title);
+        say(description, now.description ?? "");
+        showActions(now.actions.map((one) => ({ ...one, titleOfEntry: now.title })));
+      },
+    };
+  }
+  function listOf(list: string): Part<ListOfPage> {
+    const title = make("h3");
+    const entries = make("ul");
+    const showEntries = openParts(entries, (entry) => entryIn(list, entry));
+    const section = make("section", {}, title, entries);
+    return {
+      node: section,
+      show(now) {
+        section.ariaLabel = now.title;
+        say(title, now.title);
+        showEntries(now.entries);
+      },
+    };
+  }
+  const showLists = openParts(lists, listOf);
+
+  function entriesFromFocused(): readonly string[] {
+    const names = [...answerNodes.keys()];
+    const at = names.findIndex((entry) => entryOf(entry)?.matches(":focus-within"));
+    return at < 0 ? [] : [...names.slice(at), ...names.slice(0, at).toReversed()];
   }
   function draw(all: readonly ListOfPage[]): void {
-    const focused = focusedNow();
+    const nearest = entriesFromFocused();
     keys = new Map();
     answerNodes = new Map();
-    lists.replaceChildren(
-      ...all.map(({ id, title, entries }) =>
-        make(
-          "section",
-          { "aria-label": title },
-          make("h3", {}, title),
-          make("ul", {}, ...entries.map((one) => drawEntry(id, one))),
-        ),
-      ),
-    );
-    focusAgain(focused);
+    showLists(all);
+    if (!lists.matches(":focus-within")) {
+      entryOf(nearest.find((entry) => answerNodes.has(entry)) ?? "")?.focus();
+    }
   }
   function show(): void {
-    if (node.hidden) {
+    if (node.hidden || presses.isUnderWay()) {
       return;
     }
     const all = page.lists();
@@ -176,7 +223,9 @@ export const pageLists: PanelSlice = ({ page, screen }) => {
     opened() {
       say(news, "");
       say(told, "");
-      answers.clear();
+      for (const at of answerNodes.values()) {
+        write(at, noAnswer);
+      }
       lists.style.removeProperty("--room-below");
       drawn = "";
       show();

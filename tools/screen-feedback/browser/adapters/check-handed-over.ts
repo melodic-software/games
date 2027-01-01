@@ -1,4 +1,4 @@
-import { fitting, type Values } from "@melodic-software/tuning-panel";
+import { fitting, type Values } from "@melodic-software/tuning-values/value.ts";
 
 import type { PageState } from "../../core/details.ts";
 import { limits } from "../../core/limits.ts";

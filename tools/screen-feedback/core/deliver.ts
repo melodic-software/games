@@ -1,4 +1,6 @@
+import type { Item } from "./annotation.ts";
 import type { AgentSession } from "./contracts.ts";
+import { threadIdOf } from "./log.ts";
 import type { WaitingBatch } from "./query.ts";
 
 export type Arrival =
@@ -11,10 +13,19 @@ type Trouble = Exclude<Arrival, { readonly status: "accepted" | "refused" }>;
 type RateLimited = Extract<Arrival, { readonly status: "rate-limited" }>;
 
 export const patienceMilliseconds = 30_000;
-/** "send" settles within the 30 seconds of patienceMilliseconds. After that the batch is sent again. */
+interface Waiting {
+  readonly id: string;
+  readonly item: Item;
+  readonly request?: string;
+}
+/**
+ * "send" settles within the 30 seconds of patienceMilliseconds. After that the same is sent again,
+ * with the same "id". What the person changes and sends later has another one. "request" is the id
+ * that the author gave the request that an answer or a question belongs to.
+ */
 export interface Delivery {
-  send(batch: WaitingBatch, isLeaving: boolean): Promise<Arrival>;
-  outlivesPage(batch: WaitingBatch): boolean;
+  send(one: Waiting, isLeaving: boolean): Promise<Arrival>;
+  outlivesPage(one: Waiting): boolean;
 }
 export interface Deliveries {
   readonly isSending: boolean;
@@ -39,6 +50,14 @@ interface Given {
 
 const longestTimer = 2 ** 31 - 1;
 
+function waitingIn({ id, items: [item, ...others], requests }: WaitingBatch): Waiting {
+  if (others.length > 0) {
+    throw new Error("A delivery needs a session that puts each item into a batch of its own.");
+  }
+  const request = requests.get(threadIdOf(item));
+  return { id, item, ...(request !== undefined && { request }) };
+}
+
 export function openDeliveries({ agent, delivery, onTheWay, alone, changed }: Given) {
   const refused = new Set<string>();
   const incomplete = new Set<string>();
@@ -50,10 +69,10 @@ export function openDeliveries({ agent, delivery, onTheWay, alone, changed }: Gi
 
   const isAskedToWait = (): boolean =>
     limited?.retryAfter !== undefined && Date.parse(limited.retryAfter) > Date.now();
-  const sentElsewhere = ({ id }: WaitingBatch): boolean =>
+  const sentElsewhere = ({ id }: Pick<Waiting, "id">): boolean =>
     !sentHere.has(id) && onTheWay.until(id) !== undefined;
 
-  async function settle({ id }: WaitingBatch, arriving: Promise<Arrival>) {
+  async function settle({ id }: Waiting, arriving: Promise<Arrival>) {
     try {
       const arrival = await arriving;
       if (arrival.status === "accepted") {
@@ -76,10 +95,10 @@ export function openDeliveries({ agent, delivery, onTheWay, alone, changed }: Gi
       sentHere.delete(id);
     }
   }
-  function send(batch: WaitingBatch, isLeaving = false): Promise<Trouble | undefined> {
-    onTheWay.begin(batch.id);
-    const settled = settle(batch, delivery.send(batch, isLeaving));
-    sentHere.set(batch.id, settled);
+  function send(one: Waiting, isLeaving = false): Promise<Trouble | undefined> {
+    onTheWay.begin(one.id);
+    const settled = settle(one, delivery.send(one, isLeaving));
+    sentHere.set(one.id, settled);
     changed({ isSending: true, refused: [...refused], incomplete: [...incomplete] });
     return settled;
   }
@@ -101,7 +120,7 @@ export function openDeliveries({ agent, delivery, onTheWay, alone, changed }: Gi
       if (isAskedToWait()) {
         return limited;
       }
-      const trouble = await (sentHere.get(batch.id) ?? send(batch));
+      const trouble = await (sentHere.get(batch.id) ?? send(waitingIn(batch)));
       if (trouble) {
         const others = await Promise.all(sentHere.values());
         return others.find((one) => one?.status === "rate-limited") ?? trouble;
@@ -146,10 +165,10 @@ export function openDeliveries({ agent, delivery, onTheWay, alone, changed }: Gi
       if (limited) {
         return;
       }
-      for (const batch of agent.waiting()) {
-        const isGoing = sentHere.has(batch.id) || sentElsewhere(batch);
-        if (!(isGoing || refused.has(batch.id)) && delivery.outlivesPage(batch)) {
-          void send(batch, true);
+      for (const one of agent.waiting().map(waitingIn)) {
+        const isGoing = sentHere.has(one.id) || sentElsewhere(one);
+        if (!(isGoing || refused.has(one.id)) && delivery.outlivesPage(one)) {
+          void send(one, true);
         }
       }
       if (sentHere.size > 0) {
