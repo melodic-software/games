@@ -25,7 +25,7 @@ const lay = (root: ShadowRoot, { left, top, width, height }: DOMRect): HTMLEleme
 const planted: Readonly<Record<string, readonly [plant: string, expected: RegExp]>> = {
   "weak letters": [
     `has(root, "Files").style.cssText = "color: #d0d0d0 !important; -webkit-text-fill-color: #d0d0d0"`,
-    /SEEN WORDS "Files": the letters have a contrast of 1/,
+    /SEEN WORDS "Files": the letters have a contrast of 1\./,
   ],
   "letters without their lower ends": [
     `const key = has(root, "Open"); const range = document.createRange(); range.selectNodeContents(key); const words = range.getBoundingClientRect(); const own = key.getBoundingClientRect(); key.style.clipPath = "inset(0 0 " + (own.bottom - words.bottom + words.height * 0.24) + "px 0)"`,

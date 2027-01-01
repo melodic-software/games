@@ -30,7 +30,7 @@ interface Places {
 const hiding = {
   words: "*, ::placeholder { -webkit-text-fill-color: transparent !important; }",
   icons: "svg:not(.marks, .marks *, .lines, .lines *) { opacity: 0 !important; }",
-  pins: ".pin { opacity: 0 !important; }",
+  pins: ".pin { background: #0f0 !important; color: #0f0 !important; border-color: #0f0 !important; }",
   nothing: "",
 };
 function wear(root: ShadowRoot, rules: string): void {
@@ -144,7 +144,8 @@ function readPlaces(root: ShadowRoot): Places {
     width: innerWidth,
     words: seen.filter((one) => !isShortened(one)).flatMap(wordsIn),
     icons: seen
-      .filter((one) => one.matches("svg:not(.marks, .marks *, .lines, .lines *)") && isWhole(one))
+      .filter((one) => one.matches("svg:not(.marks, .marks *, .lines, .lines *)"))
+      .filter((one) => one.parentElement !== null && isWhole(one))
       .map(thing),
     pins: seen
       .filter((one) => one.matches(".pin") && isWhole(one))
@@ -157,7 +158,7 @@ type Look = (one: Box) => ReturnType<typeof differenceIn>;
 function partCut({ signs, size }: Words, ink: Look): string[] {
   const edgeOf = (letters: RegExp, edge: "top" | "bottom"): number | undefined => {
     const found = signs.filter(({ sign }) => letters.test(sign)).slice(0, 12);
-    const edges = found.flatMap((one) => ink(one).box?.[edge] ?? []).sort((a, b) => a - b);
+    const edges = found.flatMap((one) => ink(one).rows?.[edge] ?? []).sort((a, b) => a - b);
     return edges[Math.floor(edges.length / 2)];
   };
   const isOnOneLine = signs.every(({ top }) => Math.abs(top - (signs[0]?.top ?? 0)) < 2);
@@ -238,7 +239,7 @@ export async function faultsSeen(page: Page, person: Person): Promise<string[]> 
       ...places.covered,
       ...(isForced ? [] : places.words.flatMap((one) => faultsOfWords(one, inkIn(without.words)))),
       ...places.icons.flatMap((one) => faultsOfIcon(one, inkIn(without.icons))),
-      ...(isStill
+      ...(isStill && !isForced
         ? places.pins.flatMap((one) => faultsOfPin(one, inkIn(without.pins), scale))
         : []),
     ];

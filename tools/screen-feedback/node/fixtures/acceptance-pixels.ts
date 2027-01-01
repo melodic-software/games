@@ -36,10 +36,22 @@ const contrast = (one: Color, other: Color): number => {
 export interface Difference {
   /** How many pixels differ. */
   readonly count: number;
-  /** Where they lie, in the pixels of the page. */
-  readonly box: Box | undefined;
+  /** Where the largest coherent part of them lies from top to bottom, in the pixels of the page. */
+  readonly rows: { readonly top: number; readonly bottom: number } | undefined;
   /** The contrast between the two pictures, where it is the strongest. */
   readonly contrast: number;
+}
+const seenApart = 8;
+function largestPart(rows: ReadonlySet<number>, scale: number): Difference["rows"] {
+  let best: [number, number] | undefined;
+  let start: number | undefined;
+  for (const row of [...rows].sort((a, b) => a - b)) {
+    start = start !== undefined && rows.has(row - 1) ? start : row;
+    if (!best || row - start > best[1] - best[0]) {
+      best = [start, row];
+    }
+  }
+  return best && { top: best[0] / scale, bottom: (best[1] + 1) / scale };
 }
 /** What differs between two pictures of one size inside a box of the page. */
 export function differenceIn(
@@ -51,29 +63,22 @@ export function differenceIn(
   const [first, upper] = [left, top].map((edge) => Math.max(0, Math.round(edge * scale)));
   const last = Math.min(one.width, Math.round(right * scale));
   const lower = Math.min(one.height, Math.round(bottom * scale));
-  const [columns, rows]: [number[], number[]] = [[], []];
+  const rows = new Set<number>();
   const strengths: number[] = [];
   for (let y = upper ?? 0; y < lower; y += 1) {
     for (let x = first ?? 0; x < last; x += 1) {
       const [now, before] = [colorAt(one, x, y), colorAt(other, x, y)];
-      if (apart(now, before) > 24) {
-        columns.push(x);
-        rows.push(y);
+      if (apart(now, before) > seenApart) {
+        rows.add(y);
         strengths.push(contrast(now, before));
       }
     }
   }
-  const count = columns.length;
   strengths.sort((a, b) => b - a);
-  const box = {
-    left: columns.reduce((a, b) => Math.min(a, b), Number.POSITIVE_INFINITY) / scale,
-    top: rows.reduce((a, b) => Math.min(a, b), Number.POSITIVE_INFINITY) / scale,
-    right: (columns.reduce((a, b) => Math.max(a, b), 0) + 1) / scale,
-    bottom: (rows.reduce((a, b) => Math.max(a, b), 0) + 1) / scale,
-  };
+  const count = strengths.length;
   return {
     count,
-    box: count > 0 ? box : undefined,
+    rows: largestPart(rows, scale),
     contrast: strengths[Math.min(2, count - 1)] ?? 1,
   };
 }

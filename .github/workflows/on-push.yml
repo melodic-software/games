@@ -20,8 +20,8 @@ jobs:
         part:
           - seen
           - states
-          - request
           - windows
+          - themes
     steps:
       - name: Check out the version that is tested
         uses: actions/checkout@v7

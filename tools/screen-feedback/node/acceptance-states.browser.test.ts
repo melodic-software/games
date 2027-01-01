@@ -76,7 +76,7 @@ async function enter(
     await page.mouse.down();
   }
   if (state === "focus") {
-    const focus = `(root) => root.querySelector('[data-acceptance="${at}"]')?.focus({ focusVisible: true, preventScroll: true })`;
+    const focus = `(root) => { root.activeElement?.blur(); root.querySelector('[data-acceptance="${at}"]')?.focus({ focusVisible: true, preventScroll: true }); }`;
     await person.look({ toString: () => focus } as never);
   }
   await page.waitForTimeout(260);
@@ -121,7 +121,9 @@ function measure(
   const faults = [
     ...faultsOfRing(ring),
     ...(change["hover"]?.share === 0 ? ["the pointer on it changes nothing"] : []),
-    ...(change["pressed"]?.share === 0 ? ["a press on it changes nothing"] : []),
+    ...(differenceIn(pressed, hover, box, scale).count === 0
+      ? ["a press on it looks like the pointer on it"]
+      : []),
   ];
   for (const fault of isOff ? [] : faults) {
     note(`STATE ${name}: ${fault}`);
