@@ -174,7 +174,17 @@ jobs:
         working-directory: tools/screen-feedback
         env:
           NEEDS_ALL_BROWSERS: "true"
-        run: node --test node/ordinary-browsers.browser.test.ts node/dev-server.browser.test.ts node/panel-stands-still.browser.test.ts
+        shell: bash
+        run: |
+          grep --recursive --files-with-matches --include='*.test.ts' --exclude-dir=node_modules 'fixtures/ordinary-browsers\.ts' . |
+            xargs --no-run-if-empty node --test \
+              --test-reporter=spec --test-reporter-destination=stdout \
+              --test-reporter=tap --test-reporter-destination="$RUNNER_TEMP/browsers.tap"
+          if ! grep --quiet --line-regexp '# skipped 0' "$RUNNER_TEMP/browsers.tap"; then
+            echo '::error::A test was skipped here, and no other job runs it in all browsers.'
+            grep '# SKIP' "$RUNNER_TEMP/browsers.tap" || true
+            exit 1
+          fi
 
   check-servers:
     name: Check Servers
