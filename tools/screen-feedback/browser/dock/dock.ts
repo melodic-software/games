@@ -106,7 +106,7 @@ export function openDock({
   const isFolded = (): boolean =>
     !(panel || isUnfoldedForNow) && (isAside || (now().isFolded ?? true));
   function unfoldForNow(isWanted: boolean): void {
-    if (isWanted !== isUnfoldedForNow) {
+    if (isWanted ? isFolded() : isUnfoldedForNow) {
       isUnfoldedForNow = isWanted;
       dress();
     }
@@ -115,7 +115,6 @@ export function openDock({
     if (isWanted !== wasAside) {
       wasAside = isWanted;
       isAside = isWanted;
-      isUnfoldedForNow &&= !isWanted;
       dress();
     }
   }

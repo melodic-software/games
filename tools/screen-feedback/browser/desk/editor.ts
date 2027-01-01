@@ -107,16 +107,12 @@ export function openEditor(
       windowKeys,
       quietKey({ words: "", icon: "close", name: word("editor.close") }, drafts.dismiss),
     ),
-    make(
-      "div",
-      { class: "editor-body" },
-      answers,
-      talk,
-      field.box.node,
-      rewordings.node,
-      extras,
-      details.node,
-    ),
+    answers,
+    talk,
+    field.box.node,
+    rewordings.node,
+    extras,
+    details.node,
     make(
       "footer",
       {},
@@ -202,8 +198,8 @@ export function openEditor(
       return;
     }
     drawn = next;
-    if (saidAbout !== item.id) {
-      saidAbout = item.id;
+    if (saidAbout !== threadIdOf(item)) {
+      saidAbout = threadIdOf(item);
       talk.scrollTop = 0;
     }
     said.hidden = messages.length + others.length === 0;

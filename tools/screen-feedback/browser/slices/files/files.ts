@@ -1,22 +1,19 @@
 import { lever, make, say } from "@melodic-software/design-system";
 
 import { allFilesOf, type FileOfComment, type KindOfFiles, kindsOfFiles } from "#core/all-files.ts";
-import type { Attachment } from "#core/files.ts";
+import { hasMark } from "#core/compose.ts";
 
 import { keyToFile } from "../../file-view/key-to-file.ts";
 import { quietKey } from "../../keys.ts";
-import { openRows } from "../../rows.ts";
 import type { PanelSlice, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
-import { hasPlaceHere } from "../../surface/describe.ts";
 
 const kinds = Object.keys(kindsOfFiles) as KindOfFiles[];
 
 export const files: PanelSlice<"goTo"> = ({ files: contents, openThread, session, viewFiles }) => {
   let kind: KindOfFiles = "all";
   let last: View | undefined;
-  let timesLoaded = 0;
-  let shown: readonly Attachment[] = [];
+  let drawn = "";
   const which = lever({
     name: word("files.which"),
     options: kinds.map((value) => ({
@@ -36,7 +33,6 @@ export const files: PanelSlice<"goTo"> = ({ files: contents, openThread, session
   const keys = make("div", { class: "keys" });
   const none = make("p", { class: "none" }, word("files.none"));
   const list = make("ul", { class: "all-files", "aria-label": word("files.title") });
-  const rows = openRows(list);
   const node = make(
     "section",
     { class: "files-window", "aria-label": word("files.title") },
@@ -46,7 +42,11 @@ export const files: PanelSlice<"goTo"> = ({ files: contents, openThread, session
     none,
   );
 
-  function draw({ attachment, known }: FileOfComment): HTMLElement {
+  function draw(
+    { attachment, known }: FileOfComment,
+    at: number,
+    all: readonly FileOfComment[],
+  ): HTMLElement {
     const { number, comment } = known;
     const [target] = comment.target;
     const name = word("files.open", { number });
@@ -55,8 +55,8 @@ export const files: PanelSlice<"goTo"> = ({ files: contents, openThread, session
       { class: "file" },
       keyToFile(contents.get(attachment, redraw), () =>
         viewFiles(
-          shown,
-          shown.findIndex(({ id }) => id === attachment.id),
+          all.map((one) => one.attachment),
+          at,
         ),
       ),
       make(
@@ -70,7 +70,7 @@ export const files: PanelSlice<"goTo"> = ({ files: contents, openThread, session
         },
         String(number),
       ),
-      hasPlaceHere(known)
+      hasMark(comment)
         ? quietKey({ words: "", icon: "spot", name: word("thread.showPlace") }, () =>
             session.goTo(target.id),
           )
@@ -78,21 +78,18 @@ export const files: PanelSlice<"goTo"> = ({ files: contents, openThread, session
     );
   }
   function redraw(): void {
-    timesLoaded += 1;
+    drawn = "";
     show();
   }
   function show(): void {
     const all = allFilesOf(last?.comments.values() ?? [], kind);
-    shown = all.map(({ attachment }) => attachment);
+    const next = JSON.stringify(all.map(({ attachment, known }) => [attachment.id, known.number]));
     say(title, word("files.count", { count: all.length }));
     none.hidden = all.length > 0;
-    rows.show(
-      all.map((one) => ({
-        key: one.attachment.id,
-        content: [one.known.number, hasPlaceHere(one.known), timesLoaded],
-        draw: () => draw(one),
-      })),
-    );
+    if (next !== drawn) {
+      drawn = next;
+      list.replaceChildren(...all.map(draw));
+    }
   }
   return {
     node,

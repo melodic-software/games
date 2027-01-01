@@ -81,12 +81,6 @@ export function controlAt(target: EventTarget | null | undefined): HTMLElement |
   return node instanceof HTMLElement ? node : undefined;
 }
 
-/** A region says how the keyboard moves it. A mouse is over it wherever it is over nothing else. */
-export function controlUnder(target: EventTarget | null | undefined): HTMLElement | undefined {
-  const control = controlAt(target);
-  return control?.getAttribute("role") === "region" ? undefined : control;
-}
-
 function withdrawLastTitle(control: HTMLElement): void {
   const last = becameOf.get(control);
   if (last && last !== "nothing" && control.getAttribute(last.attribute) === last.words) {

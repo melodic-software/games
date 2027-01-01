@@ -1,6 +1,3 @@
-import { heardPassively } from "../heard-passively.ts";
-import { longestDoubleTapMilliseconds } from "../second-tap.ts";
-
 const typed = [
   "keydown",
   "keypress",
@@ -35,8 +32,9 @@ const pointed = [
   "dragleave",
   "drop",
 ] as const;
+const scrolling: readonly string[] = ["wheel", "touchstart", "touchmove", "touchend"];
 const onlyStopped: readonly string[] = [
-  ...heardPassively,
+  ...scrolling,
   "textInput",
   "selectionchange",
   "pointerover",
@@ -78,14 +76,14 @@ export function openDoor(): Door {
     door.types.add(type);
     addEventListener(type, (event) => door.guard?.(event), {
       capture: true,
-      passive: heardPassively.includes(type),
+      passive: scrolling.includes(type),
     });
   }
   return door;
 }
 
 const isOfPointer = ({ type }: Event): boolean =>
-  (pointed as readonly string[]).includes(type) || heardPassively.includes(type);
+  (pointed as readonly string[]).includes(type) || scrolling.includes(type);
 
 function copyOf(event: Event): Event {
   const about = { bubbles: event.bubbles, cancelable: event.cancelable, composed: false };
@@ -123,6 +121,7 @@ const pressing: readonly string[] = [
   "click",
   "dblclick",
 ];
+const mostMillisecondsBetweenClicks = 500;
 export const mostPixelsBetweenClicks = 5;
 const noPress = {
   at: Number.NEGATIVE_INFINITY,
@@ -221,7 +220,7 @@ export function buildWall({
   function notePress(event: PointerEvent, isInside: boolean): void {
     const { timeStamp: at, clientX: x, clientY: y } = event;
     const isRepeated =
-      at - lastPress.at < longestDoubleTapMilliseconds &&
+      at - lastPress.at < mostMillisecondsBetweenClicks &&
       Math.hypot(x - lastPress.x, y - lastPress.y) < mostPixelsBetweenClicks;
     const pressedInTool = isInside ? controlAt(targetOf(event)) : null;
     firstPressedInTool = isRepeated ? firstPressedInTool : pressedInTool;

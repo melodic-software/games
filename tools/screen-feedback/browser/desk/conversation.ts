@@ -1,10 +1,10 @@
 import type { Neighbors } from "../../core/comment-list.ts";
+import { hasMark } from "../../core/compose.ts";
 import { threadIdOf } from "../../core/log.ts";
 import { timeOfLastReply } from "../../core/new-reply.ts";
 import { quietKey } from "../keys.ts";
 import type { CalloutsOnPage, Desk, View } from "../slice.ts";
 import { word } from "../strings.ts";
-import { hasPlaceHere } from "../surface/describe.ts";
 import { openEditor } from "./editor.ts";
 import { type Home, type KeepPlacement, ownWindow } from "./own-window.ts";
 
@@ -42,7 +42,7 @@ function keysBetween(
       const known = item && comments.get(threadIdOf(item));
       const isReply = item?.motivation === "replying";
       around = known ? neighborsOf(known.comment.id) : { next: undefined, previous: undefined };
-      target = known && hasPlaceHere(known) ? known.comment.target[0].id : undefined;
+      target = known && hasMark(known.comment) ? known.comment.target[0].id : undefined;
       previous.hidden = !isReply;
       next.hidden = !isReply;
       place.hidden = !isReply;

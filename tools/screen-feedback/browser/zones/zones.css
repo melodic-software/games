@@ -70,9 +70,6 @@
 [data-way] .all-files {
   flex: 0 1 auto;
 }
-[data-way] .editor-body {
-  gap: var(--space-near);
-}
 .zone-earlier {
   display: none;
 }

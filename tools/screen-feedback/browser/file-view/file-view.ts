@@ -101,7 +101,7 @@ export function openFileView({ whole }: Pick<Files, "whole">) {
     say(about, "");
     save.removeAttribute("href");
     for (const key of turnKeys) {
-      key.hidden = files.length < 2;
+      key.disabled = files.length < 2;
     }
     const file = await whole(attachment).catch(() => undefined);
     if (!isStill()) {

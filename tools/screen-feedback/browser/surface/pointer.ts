@@ -6,7 +6,6 @@ import type { Point } from "../../core/shapes.ts";
 import { isClick, type Stroke, withShift } from "../../core/sides.ts";
 import type { DocumentSession } from "../../core/wire.ts";
 import type { DrawnObjects } from "../adapter.ts";
-import { stopDefault } from "../heard-passively.ts";
 import type { OwnThings } from "../own-things.ts";
 import type { Tool, View } from "../slice.ts";
 import { line } from "./line.ts";
@@ -230,16 +229,16 @@ export function openPointer({
     }
   }
 
-  function pressByKey(isHolding: boolean): void {
+  function pressByKey(isWholeClick: boolean): void {
     if (stroke) {
       finish();
       return;
     }
     begin();
-    if (isHolding) {
-      isHeld = true;
-    } else {
+    if (isWholeClick) {
       finish();
+    } else {
+      isHeld = true;
     }
   }
 
@@ -277,7 +276,7 @@ export function openPointer({
       if (!tool) {
         const isTaken = isPressEnding && restOfPress.includes(event.type);
         if (isTaken) {
-          stopDefault(event);
+          event.preventDefault();
         }
         return isTaken;
       }
@@ -285,8 +284,8 @@ export function openPointer({
         followPointer(event);
       }
       dropSecondPress(event);
-      if (event.type !== "pointerdown") {
-        stopDefault(event);
+      if (event.type !== "pointerdown" && event.cancelable) {
+        event.preventDefault();
       }
       return true;
     },
@@ -294,10 +293,10 @@ export function openPointer({
       isPressEnding = false;
       noteShift(shiftKey);
     },
-    press({ key, shiftKey }: KeyboardEvent, isForArea: boolean): void {
+    press({ key, shiftKey }: KeyboardEvent): void {
       const [right, down] = arrows[key] ?? [0, 0];
       if (key === "Enter" || key === " ") {
-        pressByKey(key === " " && (isForArea || !tool?.takesClick));
+        pressByKey(key === "Enter");
       } else if (right !== 0 || down !== 0) {
         const far = shiftKey ? 1 : step;
         moveTo({ x: at.x + right * far, y: at.y + down * far });

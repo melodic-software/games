@@ -59,12 +59,8 @@ export const settings =
     const node = make(
       "section",
       { class: "settings", "aria-label": word("settings.open") },
-      make(
-        "div",
-        { class: "settings-body" },
-        list,
-        make("div", { class: "settings-acts" }, ...inside.nodes),
-      ),
+      list,
+      make("div", { class: "settings-acts" }, ...inside.nodes),
       make("footer", { class: "settings-foot" }, help, back),
     );
     let shown: Settings | undefined;

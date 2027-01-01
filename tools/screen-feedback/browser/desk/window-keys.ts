@@ -14,7 +14,7 @@ export function windowKeys(windows: readonly PanelWindow[], opens: (isAnyOpen: b
   function withKey(window: PanelWindow): Keyed {
     const { name, icon, title, help, node } = window;
     const key = quietKey({ words: "", icon, name: title, help, class: "opens-window" }, () =>
-      openWindow(node.checkVisibility() ? undefined : name),
+      openWindow(node.hidden ? name : undefined),
     );
     node.hidden = true;
     node.classList.add("behind-key");

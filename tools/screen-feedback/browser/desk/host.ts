@@ -18,7 +18,6 @@ export function openHost({ name, parts, own }: Look, signal: AbortSignal, remove
   const partSheets = parts.map(({ href }) => sheetOf(textOf(href)));
   const worn = new Map<string, CSSStyleSheet>();
   const lieAgain = endsAboveKeyboard(host);
-  let opened: readonly HTMLDialogElement[] = [];
 
   function wear(url: string): void {
     if (!worn.has(url)) {
@@ -41,17 +40,9 @@ export function openHost({ name, parts, own }: Look, signal: AbortSignal, remove
     host.showPopover();
     focused?.focus({ preventScroll: true });
   }
-  function topDialog(): Element | undefined {
-    const openedLast = opened.findLast((one) => one.matches(":modal"));
-    return openedLast ?? [...document.querySelectorAll("dialog:modal")].at(-1);
-  }
-  function noteDialog({ target }: Event): void {
-    if (target instanceof HTMLDialogElement) {
-      opened = [...opened.filter((one) => one !== target), ...(target.open ? [target] : [])];
-    }
-  }
   function raise(): void {
-    const holder: Element | null = topDialog() ?? document.documentElement;
+    const dialogs = document.querySelectorAll("dialog:modal");
+    const holder: Element | null = [...dialogs].at(-1) ?? document.documentElement;
     if (!holder) {
       return;
     }
@@ -81,7 +72,6 @@ export function openHost({ name, parts, own }: Look, signal: AbortSignal, remove
     open(): void {
       raise();
       removals.observe(document, { subtree: true, childList: true });
-      addEventListener("toggle", noteDialog, { capture: true, signal });
       addEventListener("toggle", (event) => isAbove(event) && raise(), { capture: true, signal });
       addEventListener("fullscreenchange", raise, { capture: true, signal });
     },

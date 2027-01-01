@@ -39,17 +39,9 @@ export function toolRow(nodes: readonly HTMLElement[]) {
   });
   return {
     node,
-    focus(): boolean {
-      stop?.focus();
-      return stop?.matches(":focus") ?? false;
-    },
     show(): void {
       if (!stop || !usable().includes(stop)) {
-        const hadFocus = stop?.matches(":focus") ?? false;
         stopAt(usable()[0]);
-        if (hadFocus) {
-          stop?.focus();
-        }
       }
     },
   };
