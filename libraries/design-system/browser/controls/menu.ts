@@ -130,14 +130,20 @@ export function openMenu(
   for (const scrollsIn of [root, window]) {
     scrollsIn.addEventListener("scroll", closeIfKeyMoved, { capture: true, passive: true, signal });
   }
-  root.addEventListener("pointerdown", (event) => closeUnlessAt(event, node, beside), {
-    capture: true,
-    signal,
-  });
-  addEventListener("pointerdown", (event) => closeUnlessAt(event, root.host), {
-    capture: true,
-    signal,
-  });
+  let lastInRoot: Event | undefined;
+  const leaveInRoot = (event: Event): void => {
+    lastInRoot = event;
+    closeUnlessAt(event, node, beside);
+  };
+  const leaveOnHost = (event: Event): void => {
+    if (event !== lastInRoot) {
+      close();
+    }
+  };
+  const leaveOutside = (event: Event): void => closeUnlessAt(event, root.host);
+  root.addEventListener("pointerdown", leaveInRoot, { capture: true, signal });
+  root.host.addEventListener("pointerdown", leaveOnHost, { signal });
+  addEventListener("pointerdown", leaveOutside, { capture: true, signal });
   addEventListener("resize", closeIfKeyMoved, { signal });
   addEventListener("blur", close, { signal });
   beside.setAttribute("aria-expanded", "true");
