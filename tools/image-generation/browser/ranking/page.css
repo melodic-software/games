@@ -95,6 +95,9 @@
   height: calc(1.5 * var(--u));
   margin-left: calc(0.25 * var(--u));
   border-radius: calc(0.25 * var(--u));
+  background: var(--slot);
+  box-shadow: none;
+  color: var(--on-paint);
   font-size: calc(0.9375 * var(--u));
 }
 .strip .quiet:hover {
@@ -319,6 +322,9 @@ button.key-row:hover {
   height: calc(1.625 * var(--u));
   padding: 0 calc(0.5 * var(--u));
   border-radius: calc(0.25 * var(--u));
+  background: var(--table-lit);
+  box-shadow: inset 0 calc(-0.125 * var(--u)) 0 var(--cap-side);
+  color: var(--on-glass);
   font-size: var(--u);
   font-weight: 680;
 }

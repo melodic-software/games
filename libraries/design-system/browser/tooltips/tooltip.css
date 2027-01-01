@@ -25,3 +25,7 @@
 .tip-description {
   font-weight: 500;
 }
+.tip kbd {
+  background: none;
+  color: inherit;
+}
