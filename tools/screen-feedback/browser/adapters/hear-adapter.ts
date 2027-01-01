@@ -1,14 +1,29 @@
 import type { Setting, Values } from "@melodic-software/tuning-values/value.ts";
 
 import type { PageState } from "../../core/details.ts";
-import type { DrawnObjects, Feedback, ListOfPage } from "../adapter.ts";
-import { checkedDrawing, checkedLists, checkedState, checkedValues } from "./check-handed-over.ts";
+import type { Point } from "../../core/shapes.ts";
+import type { Feedback, ListOfPage } from "../adapter.ts";
+import {
+  checkedDrawing,
+  checkedLists,
+  checkedState,
+  checkedValues,
+  type DrawnThing,
+} from "./check-handed-over.ts";
 import { handedOver } from "./handed-over.ts";
 
 type OfferedPart = "state" | "values" | "lists" | "screenshot";
+interface ObjectNamed {
+  readonly name: string;
+  readonly place: string | undefined;
+}
+export interface ObjectsHere {
+  hitTest(point: Point): DrawnThing | undefined;
+  getByName(object: ObjectNamed): DrawnThing | undefined;
+}
 export interface AdapterHere {
   pause(isHeld: boolean): void;
-  readonly objects: DrawnObjects;
+  readonly objects: ObjectsHere;
   offers(part: OfferedPart): boolean;
   readState(): PageState | undefined;
   restoreState(now: PageState["now"]): Promise<void>;
@@ -93,8 +108,12 @@ export function hearAdapter(): AdapterHere {
     objects: {
       hitTest: (point) =>
         askUntilFaulty("objects", () => checkedDrawing(adapter?.objects?.hitTest(point))),
-      getByName: (wanted) =>
-        askUntilFaulty("objects", () => checkedDrawing(adapter?.objects?.getByName(wanted))),
+      getByName: ({ name, place }) =>
+        askUntilFaulty("objects", () =>
+          checkedDrawing(
+            adapter?.objects?.getByName(name, ...(place === undefined ? [] : [JSON.parse(place)])),
+          ),
+        ),
     },
     offers: (part) => adapter?.[part] !== undefined,
     readState: () => attempt(() => adapter?.state && checkedState(adapter.state.read())),

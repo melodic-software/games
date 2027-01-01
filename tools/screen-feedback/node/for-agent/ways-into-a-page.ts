@@ -45,6 +45,9 @@ export const waysIntoPage = `How the tool gets into a page:
             hitTest: ({ x, y }) => ({ name: "Ship", box: { x: 200, y: 150, width: 120, height: 60 } }),
             getByName: (name) => undefined, // the same, or undefined when there is none
           },
+          // for a place on a 3D model, hitTest also gives place: { at: [x, y, z] }, in its coordinates.
+          // getByName(name, place) gets it back and gives { name, box, isHidden }: a box without a size
+          // is a point there, and isHidden says that it is on the far side
           subscribe: (changed) => { afterDrawing = changed; return () => { afterDrawing = undefined; }; },
           // call it after drawing a frame in which objects moved, and the marks follow
           pause: () => { stop(); return () => goOn(); },

@@ -3,7 +3,8 @@ import { drawnAround, drawnWithin, isAround } from "../../core/around.ts";
 import type { Target } from "../../core/generated/feedback-log.ts";
 import { coveredBy, readSelectors, type Selectors, thingsOf } from "../../core/selectors.ts";
 import type { Drawing, Shape } from "../../core/shapes.ts";
-import type { DrawnObjects } from "../adapter.ts";
+import type { DrawnThing } from "../adapters/check-handed-over.ts";
+import type { ObjectsHere } from "../adapters/hear-adapter.ts";
 import {
   describeWords,
   hasRow,
@@ -217,7 +218,7 @@ const asUnsure = (found: Found | undefined): Found | undefined =>
 
 const restPerSearch = 9;
 
-export function openFinder(findOwn: FindOwn, things: DrawnObjects) {
+export function openFinder(findOwn: FindOwn, things: ObjectsHere) {
   const known = new Map<string, Known>();
   const unsure = new Map<string, Found | undefined>();
   let text: PageText | undefined;
@@ -364,13 +365,10 @@ export function openFinder(findOwn: FindOwn, things: DrawnObjects) {
       if (!first) {
         return undefined;
       }
-      const [name] = coveredBy(marked).objects;
-      if (name !== undefined) {
-        const { shape: _, ...part } = first;
-        const thing = things.getByName(name);
-        return thing
-          ? { isSure: first.isSure, parts: [{ ...part, boxes: [DOMRect.fromRect(thing.box)] }] }
-          : { isSure: false, parts: [first] };
+      const [object] = coveredBy(marked).objects;
+      if (object) {
+        const thing = things.getByName(object);
+        return thing ? placeOfDrawn(first, thing) : { isSure: false, parts: [first] };
       }
       const parts = [first, ...others] as const;
       const drawing = drawnOn(parts);
@@ -383,6 +381,15 @@ export function openFinder(findOwn: FindOwn, things: DrawnObjects) {
   };
 }
 export type Finder = ReturnType<typeof openFinder>;
+
+function placeOfDrawn({ shape: _, ...part }: Part, { box, isHidden }: DrawnThing): Place {
+  const { x, y, width, height } = box;
+  return {
+    isSure: part.isSure,
+    parts: [{ ...part, boxes: isHidden ? [] : [DOMRect.fromRect(box)] }],
+    ...(width === 0 && height === 0 && { drawing: { kind: "point", points: [{ x, y }] } }),
+  };
+}
 
 function drawnOn(parts: Place["parts"]): Drawing | undefined {
   const [first, ...others] = parts.flatMap(({ shape, boxes: [now] }) =>

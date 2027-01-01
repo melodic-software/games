@@ -41,7 +41,7 @@ function markedOn(target: Place): string {
     return `${drawn} around ${things.map((one) => thingOf(one)).join(" and ")}${container}${time}`;
   }
   const { parts, objects } = coveredBy(target);
-  const inside = [...parts, ...objects];
+  const inside = [...parts, ...objects.map(({ name }) => name)];
   const on = inside.length > 0 ? ` on ${inside.join(" and ")}` : "";
   return `${drawn && `${drawn} in `}${thingOf(selector, inside.length === 0)}${on}${time}`;
 }

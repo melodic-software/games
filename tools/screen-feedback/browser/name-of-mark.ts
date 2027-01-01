@@ -47,7 +47,7 @@ export function nameOfMark(comment: Comment): string {
   const { quote, shape } = readSelectors(target.selector);
   const said = own === "callout" ? quote?.exact.split("\n", 1)[0] : undefined;
   const { objects } = coveredBy(target);
-  const names = objects.length > 0 ? objects : things.map(nameIn);
+  const names = objects.length > 0 ? objects.map((one) => one.name) : things.map(nameIn);
   const thing = shortened(said ?? names.join(", "));
   const isAroundIt = things.length > 1 || (shape !== undefined && isAround(shape));
   const isWhole = isAroundIt || objects.length > 0;

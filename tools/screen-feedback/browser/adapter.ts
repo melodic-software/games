@@ -3,11 +3,25 @@ import type { Setting, Values } from "@melodic-software/tuning-values/value.ts";
 import type { Box, Point } from "../core/shapes.ts";
 
 type Json = string | number | boolean | null | readonly Json[] | { readonly [name: string]: Json };
-export interface DrawnObjects {
-  hitTest(point: Point): { readonly name: string; readonly box: Box } | undefined;
-  getByName(name: string): { readonly name: string; readonly box: Box } | undefined;
+interface NamedBox {
+  readonly name: string;
+  readonly box: Box;
 }
-/** "description" says the state in one sentence of plain words. "now" is what "restore" needs. */
+/**
+ * "name" is what a person calls the object, and stands in the title of the comment. "place" is the
+ * page's own, such as the point in the coordinates of a model. It is kept with the comment, and
+ * "getByName" gets it back to say where that is now. A box without a size is a point there.
+ * "isHidden" says that the place is still there but not in sight, as on the far side of a model.
+ * When the place is gone, give undefined, also for one in an earlier version of the model.
+ */
+export interface DrawnObjects {
+  hitTest(point: Point): (NamedBox & { readonly place?: Json }) | undefined;
+  getByName(name: string, place?: Json): (NamedBox & { readonly isHidden?: boolean }) | undefined;
+}
+/**
+ * "description" says the state in one sentence of plain words, such as which version of a model is
+ * shown. Each comment keeps it. "now" is what "restore" needs.
+ */
 export interface StateNow {
   readonly description: string;
   readonly now: Json;

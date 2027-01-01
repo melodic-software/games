@@ -299,6 +299,10 @@ interface FragmentSelector {
   refinedBy?: SvgSelector;
   "sf:isAmbiguous"?: IsAmbiguous;
   "sf:isUniqueWithoutNumbers"?: IsUniqueWithoutNumbers;
+  /**
+   * For an object that the application draws: what the application itself stores to find the place again, as JSON text, such as the point in the coordinates of a model.
+   */
+  "sf:place"?: string;
 }
 export interface TextQuoteSelector {
   type: "TextQuoteSelector";
