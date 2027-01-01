@@ -4,6 +4,7 @@ import { test } from "node:test";
 import type { Page } from "playwright-core";
 
 import { type Person, personAt } from "./fixtures/person.ts";
+import { silentFilm } from "./fixtures/silent-film.ts";
 import { stageWith, useTool } from "./fixtures/stage.ts";
 
 const rows = ["Harbor", "Northgate", "Quarry", "Mill", "Foundry"]
@@ -433,6 +434,9 @@ test("the accepted page with its comments", { timeout: 300_000 }, async () => {
   ] as const) {
     await page.setViewportSize({ width, height });
     await shoot(page, `owner-${width}-open`);
+    await person.press("Unread");
+    await shoot(page, `owner-${width}-unread`);
+    await person.press("Open");
     await person.press("2");
     await shoot(page, `owner-${width}-conversation`);
     await person.press("Close");
@@ -447,4 +451,43 @@ test("the accepted page with its comments", { timeout: 300_000 }, async () => {
     await shoot(page, `owner-side-${place}`);
     await person.press("Close");
   }
+});
+test("the own controls of a film, inside the tool and outside", { timeout: 60_000 }, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { page, person } = await stageWith(cleanUp, "<h1>Film</h1>");
+  const film = silentFilm();
+  await page.evaluate((src) => {
+    const one = document.createElement("audio");
+    Object.assign(one, { src, controls: true, id: "outside" });
+    one.style.cssText = "position:fixed;left:20px;top:200px;width:300px;height:54px";
+    document.body.append(one);
+  }, film);
+  await person.look((root) => {
+    const one = document.createElement("audio");
+    Object.assign(one, { controls: true, id: "inside" });
+    one.style.cssText = "display:block;width:300px;height:54px;flex:none";
+    root.querySelector(".desk")?.prepend(one);
+  });
+  await page.evaluate(() => undefined);
+  const placeInside = await person.look((root) => {
+    const one = root.querySelector<HTMLAudioElement>("#inside");
+    if (one) {
+      one.src = document.querySelector<HTMLAudioElement>("#outside")?.src ?? "";
+    }
+    const { x = 0, y = 0 } = one?.getBoundingClientRect() ?? {};
+    return { x, y };
+  });
+  await page.waitForTimeout(500);
+  await page.mouse.click(40, 227);
+  await page.waitForTimeout(500);
+  const outside = await page.evaluate(
+    () => document.querySelector<HTMLAudioElement>("#outside")?.paused,
+  );
+  await shoot(page, "own-controls");
+  await page.mouse.click(placeInside.x + 20, placeInside.y + 27);
+  await page.waitForTimeout(500);
+  const inside = await person.look(
+    (root) => root.querySelector<HTMLAudioElement>("#inside")?.paused,
+  );
+  assert.deepEqual({ outside, inside }, { outside: false, inside: true });
 });
