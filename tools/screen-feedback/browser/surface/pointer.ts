@@ -195,7 +195,11 @@ export function openPointer({
     }
   }
   function release(event: PointerEvent): void {
-    if (isPressed && event.isPrimary && event.button === 0) {
+    if (event.isPrimary && event.button === 0) {
+      if (!stroke) {
+        begin();
+        stroke = stroke && [{ x: 700, y: 500 }, ...stroke];
+      }
       isPressed = false;
       isPressEnding = true;
       finish();
