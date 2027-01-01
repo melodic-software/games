@@ -47,7 +47,7 @@ jobs:
           const path = "node/ordinary-browsers.browser.test.ts";
           const shot = (name) => `await page.screenshot({ path: process.env.RUNNER_TEMP + "/pictures/${name}-" + kind + "-" + size.width + ".png" });`;
           const seen = (name) => `console.log("SEEN ${name}", kind, size.width, JSON.stringify(await shareSeen(person, [".writing-field", ".extras .fold", ".details li"])), await person.look((root) => JSON.stringify([".editor-body", ".writing", ".with-details", ".details"].map((one) => Math.round(root.querySelector(".editor " + one)?.getBoundingClientRect().height ?? 0)))));`;
-          const text = readFileSync(path, "utf8").replace('        await person.sees("Last actions");\n        assert.deepEqual(await shareSeen', `        await person.sees("Last actions");
+          const text = readFileSync(path, "utf8").replace(/        await person\.sees\("Last actions"\);\n\s*assert\.deepEqual\(\s*await shareSeen/, () => `        await person.sees("Last actions");
             ${shot("two-lines")} ${seen("two-lines")}
             await person.press("Technical details that go along");
             ${shot("closed")}
@@ -66,6 +66,7 @@ jobs:
             await person.press("Technical details that go along");
             await person.sees("Last actions");
             assert.deepEqual(await shareSeen`);
+          if (!text.includes("SEEN four-lines")) throw new Error("nothing was added");
           writeFileSync(path, text);
           EOF
           node --test --test-name-pattern="words above them are seen" node/ordinary-browsers.browser.test.ts
