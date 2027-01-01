@@ -27,6 +27,7 @@ function makeTables(database: DatabaseSync, path: string): void {
       CREATE TABLE events (event TEXT NOT NULL) STRICT;
       CREATE TABLE unsent (id TEXT PRIMARY KEY, item TEXT NOT NULL) STRICT;
       CREATE TABLE comments (comment TEXT NOT NULL UNIQUE, page TEXT NOT NULL) STRICT;
+      CREATE TABLE seen (comment TEXT PRIMARY KEY, time TEXT NOT NULL) STRICT;
       PRAGMA user_version = ${knownVersion};
     `);
   } else if (version !== knownVersion) {
@@ -84,6 +85,9 @@ export function folderStorage(path: string): FolderStorage {
   );
   const dropItem = database.prepare("DELETE FROM unsent WHERE id = ?");
   const number = database.prepare("INSERT INTO comments VALUES (?, ?)");
+  const keepTime = database.prepare(
+    "INSERT INTO seen VALUES (?, ?) ON CONFLICT (comment) DO UPDATE SET time = excluded.time",
+  );
   return {
     load: async () => ({
       events: texts("SELECT event AS text FROM events ORDER BY rowid").map((one) =>
@@ -94,6 +98,12 @@ export function folderStorage(path: string): FolderStorage {
         .prepare("SELECT comment, page FROM comments ORDER BY rowid")
         .all()
         .map(({ comment, page }) => ({ comment: String(comment), page: String(page) })),
+      seen: Object.fromEntries(
+        database
+          .prepare("SELECT comment, time FROM seen")
+          .all()
+          .map(({ comment, time }) => [String(comment), String(time)]),
+      ),
     }),
     async append(events) {
       database.exec("BEGIN");
@@ -108,7 +118,7 @@ export function folderStorage(path: string): FolderStorage {
       }
     },
     async clearLog() {
-      database.exec("DELETE FROM events");
+      database.exec("BEGIN; DELETE FROM events; DELETE FROM seen; COMMIT");
     },
     async keep(item) {
       keepItem.run(item.id, JSON.stringify(item));
@@ -118,6 +128,9 @@ export function folderStorage(path: string): FolderStorage {
     },
     async giveNumber({ comment, page }) {
       number.run(comment, page);
+    },
+    async keepSeen(comment, time) {
+      keepTime.run(comment, time);
     },
     async keepFile({ id, name, content }) {
       const folder = folderOf(id);

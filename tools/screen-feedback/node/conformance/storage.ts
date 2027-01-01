@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import type { Storage } from "../../core/contracts.ts";
-import { comment, id, numbered } from "../../core/fixtures/conversation.ts";
+import { at, comment, id, numbered } from "../../core/fixtures/conversation.ts";
 import { openWithOneTab } from "../../core/fixtures/window.ts";
 
 export type Opens = () => Promise<Storage & Disposable>;
@@ -27,9 +27,11 @@ export function storageSuite(place: string, newPlace: () => Opens): void {
     }
     await person.send([id(1), id(2)]);
     await person.keep(comment(3, "Other words"));
+    await person.tellSeen(id(1), at(5));
     const before = {
       events: (await agent.read()).events,
       unsent: [comment(3, "Other words"), comment(4, "Words 4")],
+      seen: { [id(1)]: at(5) },
     };
     first[Symbol.dispose]();
 

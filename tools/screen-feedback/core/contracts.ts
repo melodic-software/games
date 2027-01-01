@@ -24,6 +24,7 @@ export interface Storage {
   keep(item: Comment | Reply): Promise<void>;
   drop(id: string): Promise<void>;
   giveNumber(given: NumberedComment): Promise<void>;
+  keepSeen(comment: string, time: string): Promise<void>;
   keepFile(file: FileToKeep): Promise<void>;
   readFile(id: string, mostBytes: number): Promise<Uint8Array | undefined>;
   keepOnlyFiles(named: ReadonlySet<string>): Promise<void>;
@@ -83,6 +84,7 @@ export type Push =
   | { readonly type: "kept"; readonly item: Comment | Reply }
   | { readonly type: "dropped"; readonly id: string }
   | { readonly type: "numbered"; readonly numbered: NumberedComment }
+  | { readonly type: "seen"; readonly comment: string; readonly time: string }
   | { readonly type: "presence"; readonly presence: Presence }
   | { readonly type: "editor"; readonly writing?: Edit }
   | { readonly type: "places"; readonly places: Places }
@@ -118,6 +120,7 @@ export interface ViewCalls {
   useTool(tool: string | undefined): void;
   goTo(target: string): void;
   hide(comments: readonly string[]): void;
+  tellSeen(comment: string, time: string): Promise<void>;
   set(name: string, value: unknown): Promise<string | undefined>;
   changeThemes(change: ThemeChange): Promise<string | undefined>;
 }
@@ -139,7 +142,7 @@ export type Heard =
 export interface AgentSession {
   opens(): void;
   read(): Promise<
-    Omit<Stored, "unsent"> & {
+    Omit<Stored, "unsent" | "seen"> & {
       readonly unsentCount: number;
       readonly isEditorOpen: boolean;
       readonly places: Places;

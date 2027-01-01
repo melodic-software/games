@@ -71,8 +71,8 @@ func run(args []string, rt runtimeEnv) int {
 		idPath := identity.ConfigPath(rt.getenv, rt.homeDir)
 		idInfo = identity.Load(idPath, rt.getenv("ANTHROPIC_API_KEY") != "")
 	}
-	if snap.RateLimits != nil {
-		saveUsage(snap, idInfo.Email, cfg.StateDirectory, rt)
+	if snap.RateLimits != nil || !cfg.Identity.Enabled {
+		saveUsage(snap, idInfo.Email, cfg, rt)
 	}
 
 	cols := parseColumns(rt.getenv("COLUMNS"))
@@ -94,9 +94,9 @@ func run(args []string, rt runtimeEnv) int {
 	return 0
 }
 
-func saveUsage(snap payload.Snapshot, email, configured string, rt runtimeEnv) {
+func saveUsage(snap payload.Snapshot, email string, cfg config.Config, rt runtimeEnv) {
 	places := statedir.Places{GOOS: runtime.GOOS, Home: rt.homeDir, Getenv: rt.getenv}
-	stateDirectory, configDirectory := places.Resolve(configured), places.ConfigDirectory()
+	stateDirectory, configDirectory := places.Resolve(cfg.StateDirectory), places.ConfigDirectory()
 	if stateDirectory == "" || configDirectory == "" {
 		return
 	}
@@ -104,8 +104,12 @@ func saveUsage(snap payload.Snapshot, email, configured string, rt runtimeEnv) {
 	if err != nil {
 		return
 	}
+	instance := places.Instance(stateDirectory, configDirectory)
+	if !cfg.Identity.Enabled {
+		_ = usagestore.ForgetAccount(instance)
+	}
 	if record, ok := usage.NewRecord(snap, email, configDirectory, rt.now); ok {
-		_ = usagestore.Save(places.Instance(stateDirectory, configDirectory), record)
+		_ = usagestore.Save(instance, record)
 	}
 }
 

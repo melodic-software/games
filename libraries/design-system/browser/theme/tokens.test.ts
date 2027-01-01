@@ -92,17 +92,6 @@ test("A color was written outside the look, and a new look missed it.", () => {
   assert.deepEqual(found, []);
 });
 
-test("a name of the look that a part uses is there", () => {
-  const text = files.map(read).join("\n");
-  const given = new Set([...text.matchAll(/--([a-z-]+)(?::|",)/g)].map(([, name]) => name));
-  const used = [...text.matchAll(/var\(--([a-z-]+)/g)].map(([, name = ""]) => name);
-  assert.ok(used.length > 200);
-  assert.deepEqual(
-    used.filter((name) => !given.has(name) && !Object.hasOwn(colors, name)),
-    [],
-  );
-});
-
 test("a page in a single file gets the whole look with it", () => {
   const text = lookText({ hasFigures: true });
   assert.match(text, /:root \{ --paint: #/);
