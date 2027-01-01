@@ -248,20 +248,25 @@ test(
     await page.emulateMedia({ reducedMotion: "no-preference" });
     const key = page.getByRole("button", { name: "Open places" });
     const menu = page.getByRole("menu");
+    const topAtRest = (): Promise<number> =>
+      key.evaluate(async (node) => {
+        await Promise.all(node.getAnimations().map(({ finished }) => finished));
+        return node.getBoundingClientRect().y;
+      });
     await key.hover();
-    const top = (await key.boundingBox())?.y;
+    const top = await topAtRest();
     await page.mouse.down();
-    await page.waitForTimeout(150);
-    assert.notEqual((await key.boundingBox())?.y, top, "the key goes down");
+    assert.notEqual(await topAtRest(), top, "the key goes down");
     await page.mouse.up();
     await menu.waitFor();
-    await page.waitForTimeout(200);
-    assert.equal((await key.boundingBox())?.y, top, "the key is up again");
+    assert.equal(await topAtRest(), top, "the key is up again");
     await menu.hover();
+    await menu.evaluate((node) => {
+      const tell = (): void => node.setAttribute("data-scrolled", "");
+      node.addEventListener("scroll", () => requestAnimationFrame(tell), { once: true });
+    });
     await page.mouse.wheel(0, 200);
-    await page.waitForTimeout(150);
-    assert.equal(await menu.count(), 1);
-    assert.ok((await menu.evaluate((node) => node.scrollTop)) > 0);
+    await menu.and(page.locator("[data-scrolled]")).waitFor();
   },
 );
 
