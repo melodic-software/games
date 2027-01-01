@@ -53,12 +53,12 @@ suite("parts", inBrowser, () => {
         assert.equal(batch.comments[0].text, "Too narrow");
         await loop.ask({ word: "ack", batch: batch.id });
         const { comment, number } = batch.comments[0];
-        const reply = { comment, status: "done", text: "Made it wider" } as const;
+        const reply = { comment, status: "in-progress", text: "Measuring" } as const;
         await loop.ask({ word: "reply", replies: [reply] });
         await person.shows([String(number)]);
         const pin = await person.pinAt(String(number));
         await page.mouse.click(pin.x, pin.y);
-        await person.sees("Made it wider");
+        await person.sees("Measuring");
 
         const worn = await person.look((root) =>
           root.adoptedStyleSheets.flatMap(({ cssRules }) =>
