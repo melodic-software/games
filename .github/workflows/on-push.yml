@@ -18,6 +18,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -30,3 +31,5 @@ jobs:
         run: bash scripts/measure/consumer.sh
       - name: Comment on the pages
         run: xvfb-run -a npm run measure -- "$APP"
+      - name: Show that the test failed before
+        run: bash scripts/measure/before.sh
