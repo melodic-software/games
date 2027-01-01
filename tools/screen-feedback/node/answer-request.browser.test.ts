@@ -114,6 +114,18 @@ suite("answers to a request", { concurrency: 4 }, () => {
     assert.equal(await isDark(), false);
     await person.pressSlowly("Keep 12 px");
     assert.equal(await valueAtLast(isDark, true), true);
+
+    await page.emulateMedia({ forcedColors: "active" });
+    const isLit = (): Promise<boolean> =>
+      person.look((root) => {
+        const probe = root.appendChild(document.createElement("i"));
+        probe.style.cssText = "forced-color-adjust: none; background: Highlight";
+        const highlight = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        const keep = root.querySelector(".tune > .cap");
+        return keep !== null && getComputedStyle(keep).backgroundColor === highlight;
+      });
+    assert.equal(await valueAtLast(isLit, true), true);
   });
 
   test("a tuned number and a tuned choice show at once and go out", inBrowser, async () => {

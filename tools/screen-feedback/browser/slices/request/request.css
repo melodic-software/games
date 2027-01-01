@@ -336,7 +336,9 @@
     border: 1px solid ButtonBorder;
   }
   .option:has(:checked),
-  .choices .cap:has(:checked) {
+  .choices .cap:has(:checked),
+  .tune > .cap[aria-pressed="true"],
+  .tune > .cap[aria-pressed="true"]:not([disabled]):hover {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
