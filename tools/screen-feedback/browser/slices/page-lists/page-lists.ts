@@ -12,6 +12,10 @@ interface Answer {
   readonly isAbove: boolean;
   readonly height: number;
 }
+interface Focused {
+  readonly action: string;
+  readonly entries: readonly string[];
+}
 const noAnswer: Answer = { words: "", isAbove: false, height: 0 };
 
 const nameOf = (...ids: readonly string[]): string => JSON.stringify(ids);
@@ -36,6 +40,8 @@ export const pageLists: PanelSlice = ({ page, screen }) => {
   let answerNodes = new Map<string, HTMLElement>();
   const answers = new Map<string, Answer>();
 
+  const entryOf = (name: string): HTMLElement | null | undefined =>
+    answerNodes.get(name)?.parentElement;
   const scrollers = (): Element[] => [lists, ...(node.parentElement ? [node.parentElement] : [])];
   function isSeenWhole(element: Element): boolean {
     const { top, bottom } = element.getBoundingClientRect();
@@ -113,14 +119,26 @@ export const pageLists: PanelSlice = ({ page, screen }) => {
   const drawEntry = (list: string, entry: Entry): HTMLElement =>
     make(
       "li",
-      {},
+      { tabindex: -1 },
       make("span", {}, entry.title),
       entry.description === undefined ? undefined : make("p", { class: "told" }, entry.description),
       make("div", { class: "keys" }, ...entry.actions.map((one) => drawAction(list, entry, one))),
       drawAnswer(nameOf(list, entry.id)),
     );
+  function focusedNow(): Focused {
+    const names = [...answerNodes.keys()];
+    const at = names.findIndex((entry) => entryOf(entry)?.matches(":focus-within"));
+    return {
+      action: [...keys].find(([, key]) => key.matches(":focus"))?.[0] ?? "",
+      entries: at < 0 ? [] : [...names.slice(at), ...names.slice(0, at).toReversed()],
+    };
+  }
+  function focusAgain({ action, entries }: Focused): void {
+    const nearest = entries.find((entry) => answerNodes.has(entry)) ?? "";
+    (keys.get(action) ?? entryOf(nearest))?.focus();
+  }
   function draw(all: readonly ListOfPage[]): void {
-    const focused = [...keys].find(([, key]) => key.matches(":focus"))?.[0];
+    const focused = focusedNow();
     keys = new Map();
     answerNodes = new Map();
     lists.replaceChildren(
@@ -133,7 +151,7 @@ export const pageLists: PanelSlice = ({ page, screen }) => {
         ),
       ),
     );
-    keys.get(focused ?? "")?.focus();
+    focusAgain(focused);
   }
   function show(): void {
     if (node.hidden) {
