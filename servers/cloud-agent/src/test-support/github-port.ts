@@ -45,6 +45,10 @@ export function createFakeGitHub(
         ? undefined
         : Array.from({ length: activeRuns }, (_, index) => ({ id: index, status: "queued" }));
     },
+    async listOpenPullRequests(req) {
+      calls.push(`gh.openPullRequests:${req.repository}`);
+      return { total: 0, pullRequests: [], graphqlPoints: 1 };
+    },
     async dispatchWorkflow(req) {
       calls.push(
         `gh.dispatch:${req.repository}:${req.workflow}@${req.ref}:${JSON.stringify(req.inputs)}`,

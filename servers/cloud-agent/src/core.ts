@@ -41,6 +41,7 @@ import {
 } from "./errors.ts";
 import { createGhGitHubPort } from "./github-port.ts";
 import { createKeyedQueue } from "./keyed-queue.ts";
+import { findOverlappingWork } from "./overlapping-work.ts";
 import { createPlacementGate } from "./placement-gate.ts";
 import type {
   CloudAgentTransport,
@@ -224,22 +225,40 @@ export function createCloudAgentService(
         assertRepositoryAllowed(config, contextRepository);
       }
       const queueKey = config.maxActiveTotal === undefined ? repository : ORG_START_QUEUE_KEY;
-      const runId = await runInTurn(queueKey, async () => {
-        const { workflow, capability, verifyMode } = await gate.authorizeBoundedRun(kind, {
+      const { runId, buildingWork } = await runInTurn(queueKey, async () => {
+        const { settings, activeRuns } = await gate.authorizeBoundedRun(kind, {
           repository,
           usesContextRepositories: context.contextRepositories.length > 0,
         });
+        const { workflow, capability, verifyMode } = settings;
         const inputs = await resolveContextDispatchInputs(context, github);
-        return dispatchBoundedRun(kind, {
+        const buildingWork =
+          kind === "draftPrRun"
+            ? {
+                otherActiveDraftPrRuns: activeRuns,
+                lookup: findOverlappingWork(github, { repository, task: input.task }),
+              }
+            : undefined;
+        const runId = await dispatchBoundedRun(kind, {
           repository,
           workflow,
           ref: DEFAULT_REF,
           inputs: applyBoundedRunMode({ kind, capability, inputs, verifyMode }),
         });
+        return { runId, buildingWork };
       });
-      return runId === undefined
-        ? { repository, note: UNKNOWN_RUN_NOTE }
-        : { repository, runId, url: buildGitHubResourceUrl(repository, "run", runId) };
+      return {
+        repository,
+        ...(runId === undefined
+          ? { note: UNKNOWN_RUN_NOTE }
+          : { runId, url: buildGitHubResourceUrl(repository, "run", runId) }),
+        ...(buildingWork === undefined
+          ? {}
+          : {
+              otherActiveDraftPrRuns: buildingWork.otherActiveDraftPrRuns,
+              overlappingWork: await buildingWork.lookup,
+            }),
+      };
     },
 
     async dispatchWorkflow(input) {

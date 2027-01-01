@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import { HELP_TEXT, runCli } from "./cli.ts";
 import type { ResolvedCloudAgentConfig } from "./config.ts";
 import {
+  STARTED_DRAFT_PR_RUN,
   STARTED_RUN,
   TEST_CONFIG,
   TEST_CONTEXT_REPOSITORY,
@@ -267,7 +268,7 @@ describe("accepted starts over MCP and the CLI", () => {
       const overCli = await callOverCli(scenario);
       assert.deepEqual(overCli, overMcp);
       assert.equal(overCli.failed, false);
-      assert.deepEqual(overCli.answer, STARTED_RUN);
+      assert.deepEqual(overCli.answer, mode === "draft-pr" ? STARTED_DRAFT_PR_RUN : STARTED_RUN);
       const branchInput = branch === undefined ? "" : `"base_branch":"${branch}",`;
       assert.equal(
         overCli.calls.at(-1),

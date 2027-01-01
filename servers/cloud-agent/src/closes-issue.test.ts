@@ -5,7 +5,7 @@ import { HELP_TEXT, runCli } from "./cli.ts";
 import type { ResolvedCloudAgentConfig } from "./config.ts";
 import { createCloudAgentService } from "./core.ts";
 import {
-  STARTED_RUN,
+  STARTED_DRAFT_PR_RUN,
   TEST_CONFIG,
   TEST_REF,
   TEST_REPOSITORY,
@@ -78,8 +78,8 @@ describe("naming the issue that a draft pull request run completes", () => {
     it(`${name}, over MCP and the CLI`, async () => {
       const overMcp = await callTool("start_draft_pr_cloud_run", { closesIssue });
       const overCli = await callCli("start-draft-pr", ...argv);
-      assert.deepEqual(parseToolJson(overMcp.result), STARTED_RUN);
-      assert.deepEqual(JSON.parse(overCli.stdout), STARTED_RUN);
+      assert.deepEqual(parseToolJson(overMcp.result), STARTED_DRAFT_PR_RUN);
+      assert.deepEqual(JSON.parse(overCli.stdout), STARTED_DRAFT_PR_RUN);
       for (const { calls } of [overMcp, overCli]) {
         assert.ok(calls.includes(`${DISPATCH}${JSON.stringify(inputs)}`), JSON.stringify(calls));
       }
