@@ -82,6 +82,6 @@ export async function askForPicks({
   console.error(
     `Open ${server.address} and pick. Every round is saved in ${given.picks} once it is judged, so you can stop and go on later.`,
   );
-  await openInDefaultBrowser(server, console.error, openBrowser);
+  using _opening = openInDefaultBrowser(server, console.error, openBrowser);
   return await finished.promise;
 }

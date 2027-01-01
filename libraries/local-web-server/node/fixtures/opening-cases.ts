@@ -156,6 +156,15 @@ export function testOpeningThePage({ start, runsInThisProcess }: ToolWithPage): 
     assert.equal(process.kill(asked()[0]?.pid ?? 0, 0), true);
   });
 
+  test("an opener that hangs does not hold up the end of the tool", onLinux, async (context) => {
+    const asked = standInOpener(context, "hangs");
+    changeEnvironmentForOneTest(context, forAPerson);
+    const { said, finish } = await start(context);
+    await until(() => asked().length > 0 && addressIn(said()) !== undefined);
+    await finish();
+    assert.equal(isToldByHand(said()), false);
+  });
+
   for (const [why, openBrowser, environment] of [
     ["openBrowser is false", false, forAPerson],
     ["it runs in CI", undefined, { ...forAPerson, CI: "true" }],

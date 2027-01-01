@@ -56,6 +56,6 @@ export async function run({
   console.error(
     `Open ${server.address} and rank. Every key is saved in ${given.rankings}, so you can stop and go on later.`,
   );
-  await openInDefaultBrowser(server, console.error, openBrowser);
+  using _opening = openInDefaultBrowser(server, console.error, openBrowser);
   return await finished.promise;
 }

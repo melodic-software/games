@@ -3,9 +3,9 @@ import test from "node:test";
 
 import { openInDefaultBrowser } from "./open-in-default-browser.ts";
 
-test("only an address that a local server made is opened", async () => {
+test("only an address that a local server made is opened", () => {
   for (const address of ["http://127.0.0.1:4640/", "http://rank-pictures.localhost:4640/"]) {
-    await openInDefaultBrowser({ address }, assert.fail);
+    openInDefaultBrowser({ address }, assert.fail)[Symbol.dispose]();
   }
   for (const address of [
     "https://127.0.0.1:4640/",
@@ -18,8 +18,8 @@ test("only an address that a local server made is opened", async () => {
     "file:///etc/passwd",
     "--help",
   ]) {
-    await assert.rejects(
-      openInDefaultBrowser({ address }, () => undefined),
+    assert.throws(
+      () => openInDefaultBrowser({ address }, () => undefined),
       /local server/,
       address,
     );

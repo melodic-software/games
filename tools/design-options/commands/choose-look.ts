@@ -80,7 +80,7 @@ export async function run(given: Given, { tell }: Doors): Promise<ToolEvent> {
     await using server = await serveRound({ plan, shows, answers, copies, game, port });
     const kind = isPractice ? "Practice, the real answers are not touched" : plan.title;
     console.error(`Open ${server.address} (${kind}). Ctrl+C ends it.`);
-    await openInDefaultBrowser(server, console.error, openBrowser);
+    using _opening = openInDefaultBrowser(server, console.error, openBrowser);
     await stopped;
   }
   return events.close();
