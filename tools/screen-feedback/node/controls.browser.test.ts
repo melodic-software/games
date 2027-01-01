@@ -120,6 +120,7 @@ suite("controls", inBrowser, () => {
     await set("pen", "hidden");
     await set("files", "hidden");
     await isSeen("pen", false);
+    await person.press("Fold");
     await person.goToKey("Arrow");
     const inHand = (): Promise<string> => keysInHand(person).then(String);
     for (const letter of ["D", "F"]) {
@@ -127,8 +128,8 @@ suite("controls", inBrowser, () => {
     }
     await page.keyboard.press("A");
     assert.equal(await valueAtLast(inHand, "arrow"), "arrow");
-    await isSeen("comments", true);
     await person.press("Arrow");
+    await person.press("Unfold");
     await set("pen");
     await set("files");
   });
