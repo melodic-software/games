@@ -4,6 +4,7 @@
   "useWhen": [
     "A program or a test has to look at a page in a real browser",
     "A browser of Windows should be started from WSL",
+    "A program needs a browser on any computer, and nobody named one",
     "A page that is tested must not take hold of the real mouse",
     "A person should work in a browser window that a program opens or joins"
   ],
