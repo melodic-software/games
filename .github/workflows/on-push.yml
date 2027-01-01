@@ -13,14 +13,26 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [hang, without, with, pictures-without, pictures-with]
+        part:
+          [
+            hang,
+            ring,
+            without,
+            with,
+            others,
+            sizes-editor,
+            sizes-callouts,
+            sizes-own,
+            pictures-without,
+            pictures-with,
+          ]
     steps:
       - name: Check out Repair
         uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: 8f03e3d0519aaa49b189e29bc928b6fd6a79aaef
+          ref: 3d51bbbd31d2b38733b47b9a80a9ecdb76e17754
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -36,7 +48,12 @@ jobs:
           PART: ${{ matrix.part }}
         run: |
           mkdir -p "$RUNNER_TEMP/pictures"
-          case "$PART" in *without) git checkout -q 5fc9fc6729ccc82e2d48eb02ad1acfe25a42f39a -- browser ;; esac
+          case "$PART" in
+            hang|*without) git checkout -q 5fc9fc6729ccc82e2d48eb02ad1acfe25a42f39a -- browser/desk/conversation.ts browser/desk/desk.ts browser/desk/editor.ts browser/desk/own-window.ts browser/desk/panel.ts browser/desk/desk.css browser/open-feedback.ts browser/panes/panes.css browser/slice.ts browser/slices/callouts/callouts.ts node/documents.ts ../../libraries/design-system/browser/placement/place-beside.ts ../../libraries/design-system/browser/controls/zoom-view.ts ../../libraries/design-system/browser/index.ts ;;
+            sizes-editor) sed -i 's/watchSizes(() =>/new ResizeObserver(() =>/' browser/desk/editor.ts; grep -n 'new ResizeObserver' browser/desk/editor.ts ;;
+            sizes-callouts) sed -i 's/watchSizes(follow)/new ResizeObserver((all) => follow(all.map(({ target }) => target)))/' browser/slices/callouts/callouts.ts; grep -n 'new ResizeObserver' browser/slices/callouts/callouts.ts ;;
+            sizes-own) sed -i 's/watchSizes(() =>/new ResizeObserver(() =>/' browser/desk/own-window.ts; grep -n 'new ResizeObserver' browser/desk/own-window.ts ;;
+          esac
           cat > node/hang.browser.test.ts <<'EOF'
           import { test } from "node:test";
           import { openLoop } from "./fixtures/loop.ts";
@@ -67,7 +84,7 @@ jobs:
               if (kind === "at-hide") for (const host of document.querySelectorAll("[data-screen-feedback]")) new MutationObserver(() => { if (globalThis.told.hangsAt) return; globalThis.told.hangsAt = now(); for (const end = performance.now() + 5000; performance.now() < end; ); }).observe(host, { attributeFilter: ["style"] });
             }, [kind, busy]);
             const postedAt = Date.now();
-            if (kind === "busy") await page.evaluate(() => window.frames[0].postMessage("", "*"));
+            await page.evaluate((after) => addEventListener("pointerup", () => setTimeout(() => window.frames[0].postMessage("", "*"), after), { capture: true, once: true }), busy);
             await page.mouse.click(60, 60);
             const markedAt = Date.now();
             await person.sees("Add"); await person.write("Look"); await person.press("Send now");
@@ -79,20 +96,45 @@ jobs:
             console.log("HANG", JSON.stringify({ kind, busy, why: screenshots[0]?.noScreenshot ?? "has a picture", markedAfter: markedAt - postedAt, busyAfter: told.busyAt - postedAt, hangsAfter: told.hangsAt - postedAt, toolOfPage: seen.map(([at, value]) => [at - postedAt, value]) }));
           }
           test("when the frame hangs", { timeout: 900000 }, async () => {
-            for (const [kind, busy] of [["at-hide", 0], ["busy", 0], ["busy", 300], ["busy", 1000], ["busy", 2000]]) for (const _ of [1, 2, 3]) await round(kind, busy).catch((error) => console.log("HANG FAILED", kind, busy, String(error).slice(0, 300)));
+            for (const busy of [0, 5, 10, 15, 20, 30, 40, 60, 80, 120, 200]) for (const kind of ["late", "late"]) await round(kind, busy).catch((error) => console.log("HANG FAILED", kind, busy, String(error).slice(0, 300)));
+          });
+          EOF
+          cat > node/ring.browser.test.ts <<'EOF'
+          import { test } from "node:test";
+          import { stageAt } from "./fixtures/callouts.ts";
+          import { pointAt } from "./fixtures/work-on-page.ts";
+          test("ring", { timeout: 200000 }, async () => {
+            await using cleanUp = new AsyncDisposableStack();
+            const { page, person, ask } = await stageAt(cleanUp, "/page", { width: 1280, height: 800 });
+            await pointAt(page, person, "#save"); await person.write("Wider"); await page.keyboard.press("Control+Enter"); await person.seesNoLonger("Send now");
+            for (const { id } of (await ask({ word: "listen" })).batches) await ask({ word: "ack", batch: id });
+            await ask({ word: "reply", replies: [{ comment: "c1", status: "question", text: "How wide?" }] });
+            await person.sees("How wide?"); await person.press("1");
+            for (const size of [100, 160]) for (const position of ["bottom-right", "right", "bottom"]) {
+              await ask({ word: "set", scope: "user", name: "textSize", value: size });
+              await ask({ word: "set", scope: "user", name: "windows.panel", value: { position, isCollapsed: false } });
+              await page.waitForTimeout(1200);
+              console.log("RING", size, position, JSON.stringify(await person.look((root) => {
+                const field = root.activeElement; const box = field.getBoundingClientRect(); const { outlineWidth, outlineOffset } = getComputedStyle(field);
+                const reach = parseFloat(outlineWidth) + parseFloat(outlineOffset); const all = [];
+                for (let one = field.parentElement; one; one = one.parentElement) if (getComputedStyle(one).overflowY !== "visible") { const e = one.getBoundingClientRect(); const x = e.left + one.clientLeft, y = e.top + one.clientTop;
+                  all.push([one.className, ...[x - box.left + reach, y - box.top + reach, box.right + reach - x - one.clientWidth, box.bottom + reach - y - one.clientHeight].map((n) => Math.round(n * 100) / 100), one.scrollTop, one.scrollHeight - one.clientHeight]); }
+                return { name: field.tagName, outlineWidth, outlineOffset, all };
+              })));
+            }
           });
           EOF
           cat > node/shots.browser.test.ts <<'EOF'
           import { test } from "node:test";
           import { about, stageAt } from "./fixtures/callouts.ts";
+          import { personAt } from "./fixtures/person.ts";
           import { pointAt } from "./fixtures/work-on-page.ts";
           const out = process.env.RUNNER_TEMP + "/pictures/";
-          for (const [look, size, media, textSize] of [["1280-light", [1280, 800], {}, 160], ["1280-dark", [1280, 800], { colorScheme: "dark" }, 160], ["forced", [1280, 800], { forcedColors: "active", colorScheme: "dark" }, 160], ["390", [390, 800], {}, 100], ["zoom-200", [640, 400], {}, 100]]) test(look, { timeout: 120000 }, async () => {
+          for (const [look, size, media, textSize] of [["1280-light", [1280, 800], {}, 100], ["1280-dark", [1280, 800], { colorScheme: "dark" }, 100], ["forced", [1280, 800], { forcedColors: "active", colorScheme: "dark" }, 100], ["large", [1280, 800], {}, 160], ["390", [390, 800], {}, 100], ["zoom-200", [640, 400], {}, 100], ["zoom-200-dark", [640, 400], { colorScheme: "dark" }, 100]]) test(look, { timeout: 120000 }, async () => {
             await using cleanUp = new AsyncDisposableStack();
             const { page, person, ask, showCallouts } = await stageAt(cleanUp, "/page", { width: size[0], height: size[1] });
             await page.emulateMedia(media);
-            const paint = () => { const sheet = new CSSStyleSheet(); sheet.replaceSync(":root { color-scheme: dark; background: #131a15 } body { background: #131a15; color: #e6efe7 }"); document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]; };
-            if (look === "1280-dark") await page.evaluate(paint);
+            if (media.colorScheme === "dark" && !media.forcedColors) await page.evaluate(() => { const sheet = new CSSStyleSheet(); sheet.replaceSync(":root { color-scheme: dark; background: #131a15 } body { background: #131a15; color: #e6efe7 }"); document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet]; });
             if (look === "390") await person.press("Expand");
             const set = (name, value) => ask({ word: "set", scope: "user", name, value });
             await set("textSize", textSize);
@@ -100,18 +142,23 @@ jobs:
             for (const { id } of (await ask({ word: "listen" })).batches) await ask({ word: "ack", batch: id });
             await ask({ word: "reply", replies: [{ comment: "c1", status: "question", text: "How wide?" }] });
             await person.sees("How wide?"); await person.press("1");
-            await set("windows.panel", { position: "right", isCollapsed: false }); await page.waitForTimeout(600);
-            await page.screenshot({ path: out + look + "-in-panel.png" });
+            await set("windows.panel", { position: "right", isCollapsed: false }); await page.waitForTimeout(900);
+            await page.screenshot({ path: out + look + "-1-in-panel.png" });
             await set("windows.panel", { position: "bottom-right", isCollapsed: false }); await set("windows.files", { position: "bottom-left" }); await set("windows.conversation", { position: "mark" });
-            await showCallouts(about("#save", "This button is wider now")); await page.waitForTimeout(900);
-            await page.screenshot({ path: out + look + "-lower.png" });
+            await page.waitForTimeout(900);
+            await page.screenshot({ path: out + look + "-2-windows.png" });
+            await showCallouts(about("#save", "This button is wider now"), about("#nowhere", "This one is gone")); await page.waitForTimeout(900);
+            await page.screenshot({ path: out + look + "-3-callouts.png" });
+            await set("windows.files", { position: "panel" }); await set("windows.conversation", { position: "bottom-left" }); await page.waitForTimeout(900);
+            await page.screenshot({ path: out + look + "-4-conversation-low.png" });
           });
           EOF
           case "$PART" in
-            hang) node --test node/hang.browser.test.ts ;;
+            hang|ring) node --test "node/$PART.browser.test.ts" ;;
             pictures*) node --test node/shots.browser.test.ts ;;
-            without) node --test node/own-windows.browser.test.ts ;;
-            with) node --test --test-concurrency=2 node/own-windows.browser.test.ts node/conversation.browser.test.ts node/details.browser.test.ts node/opened-details.browser.test.ts node/small-form.browser.test.ts node/room-in-panel.browser.test.ts ;;
+            sizes*) node --test --test-name-pattern 'gives the page no error' node/own-windows.browser.test.ts ;;
+            with*) node --test --test-concurrency=2 node/own-windows.browser.test.ts node/pictures.browser.test.ts node/panes.browser.test.ts ;;
+            others) node --test --test-concurrency=2 node/callouts.browser.test.ts node/conversation.browser.test.ts node/opened-details.browser.test.ts node/small-form.browser.test.ts node/room-in-panel.browser.test.ts ;;
           esac
       - name: Keep the pictures
         if: ${{ !cancelled() }}
