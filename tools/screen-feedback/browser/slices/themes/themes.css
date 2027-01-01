@@ -54,7 +54,6 @@
   }
 }
 .theme-card {
-  --name-row: max(var(--target), calc(1.4 * var(--small)));
   position: relative;
   min-width: 0;
 }
@@ -79,17 +78,15 @@
   }
 }
 .theme-name {
-  min-height: var(--name-row);
+  min-height: max(var(--target), 1.4em);
   padding-right: calc(var(--target) + var(--space-near));
   align-content: center;
   overflow-wrap: anywhere;
 }
 .theme-card > .quiet {
   position: absolute;
-  right: var(--space-near);
-  bottom: var(--space-near);
-  min-height: 0;
-  height: var(--name-row);
+  right: var(--space-tight);
+  bottom: var(--space-tight);
 }
 .theme-sample {
   display: grid;
