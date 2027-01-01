@@ -180,6 +180,33 @@ for (const kind of kinds) {
       assert.doesNotMatch(said, /Mozilla/);
     });
 
+    test("details that are opened on a phone take the room there is", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { url } = await serveWithTool(cleanUp);
+      const page = await (await newProfile(kind, cleanUp)).newPage();
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await page.goto(`${url}page`);
+      const person = await personAt(page);
+      await pointAt(page, person, "#save");
+      await person.press("Technical details that go along");
+      await person.sees("Last actions");
+      const { above, below } = await person.look((root) => {
+        const sides = (selector: string): DOMRect =>
+          (root.querySelector(selector) ?? root.host).getBoundingClientRect();
+        const room = sides(".editor-body");
+        return {
+          above: sides(".editor-body .fold").top - room.top,
+          below: sides(".editor-body .details").bottom - room.bottom,
+        };
+      });
+      assert.ok(above >= 0, `The key is ${-above} px above the room.`);
+      assert.ok(
+        Math.min(above, below) < 8,
+        `${below} px are hidden below, ${above} px are free above.`,
+      );
+    });
+
     test("no part that scrolls is a stop for Tab", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const { open } = await openHosted(kind, cleanUp);
