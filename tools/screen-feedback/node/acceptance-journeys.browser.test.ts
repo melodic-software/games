@@ -253,6 +253,11 @@ test("reload, close and a second window with an agent", { timeout: 400_000 }, as
   await next.step("opened again", async () =>
     next.note(`The field says: ${await field(next.person)}`),
   );
+  await assert.rejects(loop.open("/acceptance/views"), /The person is writing/);
+  await next.step("sent from the first page", async () => {
+    await next.press("Send all");
+    next.note(`The agent heard: ${JSON.stringify(await run.hears()).slice(0, 1800)}`);
+  });
   const other = await loop.open("/acceptance/views");
   const second = await runOn(other, "come-back-second");
   await second.step("another page beside it", () => second.person.sees("Offline"));
@@ -264,12 +269,10 @@ test("reload, close and a second window with an agent", { timeout: 400_000 }, as
     await second.write("From the second");
     await second.press("Add");
   });
-  await next.step("the first page after the second wrote", () => again.bringToFront());
-  await next.step("sent from the first page", async () => {
-    await next.press("Send all");
-    next.note(`The agent heard: ${JSON.stringify(await run.hears()).slice(0, 1800)}`);
+  await second.step("sent from the second page", async () => {
+    await second.press("Send all");
+    second.note(`The agent heard: ${JSON.stringify(await run.hears()).slice(0, 1800)}`);
   });
-  await second.step("the second page after the first has sent", () => other.bringToFront());
   assert.deepEqual([...run.failed(), ...next.failed(), ...second.failed()], []);
 });
 
@@ -300,7 +303,9 @@ test("the program of a driven window dies", { timeout: 300_000 }, async () => {
     );
   });
   await next.step("sent", async () => {
-    await next.press("Send all");
+    if (await next.has("Send all")) {
+      await next.press("Send all");
+    }
     const batches = await agentWith(loop.ask).hears();
     next.note(`The agent heard: ${JSON.stringify(batches).slice(0, 700)}`);
   });

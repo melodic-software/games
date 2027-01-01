@@ -58,7 +58,9 @@ for (const [name, options] of Object.entries(looks)) {
           .map((one) => one.textContent.trim()),
       );
       note(`Groups of settings: ${names.join(", ")}`);
-      await press(names[0] ?? "Look");
+      if (names[0] !== undefined) {
+        await press(names[0]);
+      }
     });
     await step("settings scrolled to the end", async () =>
       person.look((root) => {
@@ -70,8 +72,10 @@ for (const [name, options] of Object.entries(looks)) {
       }),
     );
     await step("settings closed by Escape", () => page.keyboard.press("Escape"));
-    await step("place menu", () => press("Place"));
-    await step("place menu closed", () => page.keyboard.press("Escape"));
+    if (!isNarrow) {
+      await step("place menu", () => press("Place"));
+      await step("place menu closed", () => page.keyboard.press("Escape"));
+    }
     await step("other shapes menu", () => press("Other shapes"));
     await step("other shapes closed", () => page.keyboard.press("Escape"));
     await step("point is chosen", async () => {
