@@ -160,6 +160,20 @@ test("after a cut the camera is at once where a new camera would be", () => {
   assert.ok(gapBetween(glided.position, fresh.position) > 1);
 });
 
+test("a cut to a resting subject forgets the last shot and starts behind the way it faces", () => {
+  const resting: Subject = { aimPoint: [500, 1, 0], velocity: [0, 0, 0] };
+  const trembling: Subject = { ...resting, velocity: [0, 0, 0.01] };
+  const camera = new FollowCamera(startingFollow);
+  track(tractor(12), evenly(60, 1), camera);
+  camera.cut();
+  const fresh = new FollowCamera(startingFollow).follow(resting, lawn, 0);
+  assertSamePose(camera.follow(resting, lawn, 0), fresh, 1e-9);
+  camera.cut([-3, 0, 0]);
+  const { position, target } = camera.follow(trembling, lawn, 1 / 60);
+  assert.ok(gapBetween(position, [507.5, 6.4, 0]) < 0.01);
+  assert.ok(target[0] < 500);
+});
+
 test("the camera comes around behind a subject that turns, with a delay and the short way", () => {
   const camera = new FollowCamera(startingFollow);
   const heading = (degrees: number): Subject => {

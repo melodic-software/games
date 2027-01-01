@@ -48,6 +48,7 @@ export const startingFollow: FollowSettings = {
   },
 };
 
+type Direction = readonly [x: number, z: number];
 type PointLag = readonly [x: LagState, y: LagState, z: LagState];
 
 interface Motion {
@@ -72,7 +73,7 @@ const TOWARDS_MINUS_Z = Math.PI;
 
 export class FollowCamera {
   readonly #settings: FollowSettings;
-  #heading = TOWARDS_MINUS_Z;
+  #heading: number | undefined;
   #motion: Motion | undefined;
 
   constructor(settings: FollowSettings) {
@@ -84,12 +85,13 @@ export class FollowCamera {
     const { clearanceMeters, sampleSpacingMeters, maximumRiseMeters } = lineOfSight;
     const { aimPoint } = subject;
     const before = this.#motion;
-    this.#turn(subject.velocity, seconds);
+    const heading = this.#turnedHeading(subject.velocity, seconds);
+    const forward: Direction = [Math.sin(heading), Math.cos(heading)];
 
     const trail = before
       ? lagPoint(before.trail, aimPoint, this.#settings.lateralLag.rate, seconds)
       : settledPoint(aimPoint);
-    const [x, y, z] = this.#positionBehind(aimPoint, outputOf(trail));
+    const [x, y, z] = this.#positionBehind(aimPoint, forward, outputOf(trail));
     const wantedRise = Math.min(
       maximumRiseMeters,
       riseToClear({
@@ -106,11 +108,12 @@ export class FollowCamera {
       ? lagPoint(before.position, raised, damping.positionRate, seconds)
       : settledPoint(raised);
     const aboveGround = this.#liftOffGround(position, heightAt);
-    const targetAhead = this.#targetAhead(subject);
+    const targetAhead = this.#targetAhead(subject, forward);
     const target = before
       ? lagPoint(before.target, targetAhead, damping.targetRate, seconds)
       : settledPoint(targetAhead);
 
+    this.#heading = heading;
     this.#motion = { trail, rise, position: aboveGround, target };
     const from = outputOf(aboveGround);
     const missingRise = riseToClear({
@@ -123,26 +126,24 @@ export class FollowCamera {
     return { position: from, target: outputOf(target), isOccluded: missingRise > 0 };
   }
 
-  cut(): void {
+  cut(facing?: Point): void {
+    this.#heading = facing && Math.atan2(facing[0], facing[2]);
     this.#motion = undefined;
   }
 
-  #turn([vx, , vz]: Point, seconds: number): void {
+  #turnedHeading([vx, , vz]: Point, seconds: number): number {
     const { rate, fullRateSpeed } = this.#settings.heading;
     const speed = Math.hypot(vx, vz);
-    if (speed === 0) {
-      return;
-    }
-    const turn = Math.atan2(vx, vz) - this.#heading;
+    const course = Math.atan2(vx, vz);
+    const heading = this.#heading ?? (speed === 0 ? TOWARDS_MINUS_Z : course);
+    const turn = course - heading;
     const shortestTurn = Math.atan2(Math.sin(turn), Math.cos(turn));
     const effectiveRate = rate * Math.min(1, speed / fullRateSpeed);
-    const share = this.#motion ? 1 - Math.exp(-effectiveRate * seconds) : 1;
-    this.#heading += shortestTurn * share;
+    return heading + shortestTurn * (1 - Math.exp(-effectiveRate * seconds));
   }
 
-  #positionBehind([x, y, z]: Point, trail: Point): Point {
+  #positionBehind([x, y, z]: Point, [forwardX, forwardZ]: Direction, trail: Point): Point {
     const { distanceMeters, heightMeters, lateralLag } = this.#settings;
-    const [forwardX, forwardZ] = [Math.sin(this.#heading), Math.cos(this.#heading)];
     const lateral = (trail[2] - z) * forwardX - (trail[0] - x) * forwardZ;
     const lag = softLimit(lateral, lateralLag.limitMeters);
     return [
@@ -152,11 +153,11 @@ export class FollowCamera {
     ];
   }
 
-  #targetAhead({ aimPoint: [x, y, z], velocity }: Subject): Point {
+  #targetAhead({ aimPoint: [x, y, z], velocity }: Subject, [forwardX, forwardZ]: Direction): Point {
     const { minimumMeters, seconds, maximumMeters } = this.#settings.lookAhead;
     const speed = Math.hypot(velocity[0], velocity[2]);
     const lead = Math.min(maximumMeters, minimumMeters + speed * seconds);
-    return [x + Math.sin(this.#heading) * lead, y, z + Math.cos(this.#heading) * lead];
+    return [x + forwardX * lead, y, z + forwardZ * lead];
   }
 
   #lagRise(rise: LagState, wanted: number, seconds: number): LagState {
