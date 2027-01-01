@@ -638,28 +638,26 @@
   color: var(--on-paint-soft);
   font-size: var(--small);
 }
-.files canvas {
-  max-width: 9em;
-  max-height: 6em;
-  border-radius: var(--round);
-}
-@media (width < 480px) {
-  .files canvas {
-    max-height: 3.2em;
-  }
-}
 .said {
   display: grid;
   gap: var(--space-near);
   padding: 0;
   list-style: none;
   font-size: var(--body);
-  overflow: auto;
   overflow-wrap: anywhere;
 }
-.editor > .said {
+.editor > .talk {
   flex: 0 1 auto;
+  display: flex;
+  flex-direction: column-reverse;
+  min-height: 2em;
+  overflow: auto;
+}
+.editor > .talk:has(> div > .said:not([hidden])) {
   min-height: 4.5em;
+}
+.talk > div {
+  flex: none;
 }
 .said small {
   display: block;
@@ -882,22 +880,41 @@
   min-height: 0;
   overflow: auto;
 }
+.opens-file {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  justify-items: center;
+  align-items: center;
+  gap: var(--space-tight);
+  width: 100%;
+  height: calc(5.2 * var(--u));
+  padding: 4px;
+  border-radius: var(--round);
+  background: var(--slot);
+  box-shadow: var(--edge-line);
+}
+.opens-file canvas {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  border-radius: 3px;
+  object-fit: cover;
+}
+.opens-file > svg {
+  font-size: 1.5em;
+}
+.opens-file .writing-name {
+  max-width: 100%;
+}
+.said .opens-file,
+.file {
+  width: calc(6 * var(--u));
+}
 .file {
   display: grid;
   align-content: space-between;
   gap: var(--space-tight);
-  width: calc(7 * var(--u));
-  padding: var(--space-tight);
-  border-radius: var(--round);
-  box-shadow: var(--edge-line);
   font-size: var(--small);
-  overflow-wrap: anywhere;
-}
-.file canvas {
-  width: 100%;
-  height: calc(3.6 * var(--u));
-  border-radius: var(--round);
-  object-fit: cover;
 }
 .file .keys {
   margin: 0;

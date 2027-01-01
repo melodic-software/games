@@ -108,6 +108,10 @@ function toolIn(root: ShadowRoot): Tool {
         const box = one.getBoundingClientRect();
         return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
       };
+      const { x: across, y: down } = middle();
+      if (!one.contains(root.elementFromPoint(across, down))) {
+        one.scrollIntoView({ block: "center" });
+      }
       for (let last = middle(); ; ) {
         await new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen)));
         const now = middle();

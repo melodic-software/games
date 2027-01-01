@@ -115,7 +115,7 @@ test("without a drag, keys take it out, to a corner and back", inBrowser, async 
   const { page, person } = await openAt(cleanUp);
   await mark(page, person, "#north");
   await person.write("One");
-  await person.press("In a window of its own");
+  await person.press("Conversation in a window of its own");
   await person.isAt("Comment", await middle(page, "#north"), 700);
   assert.equal((await seen(person)).place, "mark");
   await person.look((root) => root.querySelector<HTMLElement>(".editor .place-key")?.click());
@@ -140,7 +140,7 @@ test("a narrow window has one sheet for everything", inBrowser, async () => {
   await comment(page, person, "#north");
   await mark(page, person, "#south");
   assert.deepEqual(await seen(person), inPanel);
-  await person.seesNoKey("In a window of its own");
+  await person.seesNoKey("Conversation in a window of its own");
 });
 
 test(

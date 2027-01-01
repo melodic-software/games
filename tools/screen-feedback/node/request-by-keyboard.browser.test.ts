@@ -62,7 +62,7 @@ suite("a request with the keyboard alone", { concurrency: 3 }, () => {
   test("the space bar chooses an option that is shown as a key", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { person, page } = await asked(cleanUp, "approve", atRow);
-    await person.goToKey("Details");
+    await person.goToKey("Point");
     await page.keyboard.press("Shift+Tab");
     await page.keyboard.press("Space");
     await person.sees('"Request changes" needs');
