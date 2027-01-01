@@ -40,19 +40,15 @@ jobs:
           path: ${{ runner.temp }}/pictures
           retention-days: 3
   time-files:
-    name: Time ${{ matrix.round }}
+    name: Control
     if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
     runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        round: [1, 2]
+    timeout-minutes: 10
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
         with:
-          ref: ac1c0b6802712f41b4d2e9485155bc51d3c6b515
+          ref: 4256a1af61ac4c6f52864fabbe278ba11f4eaf4c
           persist-credentials: false
       - name: Set up Node
         uses: actions/setup-node@v7
@@ -61,17 +57,10 @@ jobs:
           cache: npm
       - name: Install packages
         run: npm ci --ignore-scripts
-      - name: Install the browser
-        run: npx playwright-core install --no-shell chromium
-      - name: Time shard 3 and each long file
+      - name: Test with and without the repair
         working-directory: tools/screen-feedback
         run: |
-          start=$(date +%s)
-          timeout 300 node --test --test-shard=3/12 > together.txt 2>&1 || true
-          echo "TIME together $(( $(date +%s) - start )) s"
-          grep -E "✖" together.txt | sort -u | sed 's/^/BAD /' || true
-          git ls-files 'node/*.browser.test.ts' | while read -r file; do
-            start=$(date +%s%N)
-            timeout 200 node --test "$file" > /dev/null 2>&1 < /dev/null && ended=0 || ended=$?
-            echo "TIME $(( ($(date +%s%N) - start) / 1000000 )) ms, exit $ended, $file"
-          done
+          node --test browser/sessions/by-asking.test.ts | grep -E "✔|✖|ℹ (pass|fail)" | sort -u | sed 's/^/WITH /'
+          sed -i 's|changeThemes: (one) => change(.*|changeThemes: async (one) => (await ask({ type: "themes", change: one })).theme,|' browser/sessions/by-asking.ts
+          git diff --stat
+          (node --test browser/sessions/by-asking.test.ts || true) | grep -E "✔|✖|ℹ (pass|fail)" | sort -u | sed 's/^/WITHOUT /'
