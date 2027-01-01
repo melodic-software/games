@@ -42,7 +42,7 @@ export function choiceControl(book: ValueBook, spot: Spot): Control {
   }
 
   let compared: Parameters<Control["show"]>[1];
-  const openList = (): void =>
+  const openList = (): unknown =>
     openMenu(
       key,
       value.label,

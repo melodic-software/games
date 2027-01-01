@@ -65,8 +65,10 @@
     var(--raised-small),
     0 calc(0.25 * var(--u)) calc(0.375 * var(--u)) var(--shade);
 }
-.fader:hover .fader-cap {
-  background-color: var(--cap-lit);
+@media (hover: hover) {
+  .fader:hover .fader-cap {
+    background-color: var(--cap-lit);
+  }
 }
 .fader.held .fader-cap {
   cursor: grabbing;

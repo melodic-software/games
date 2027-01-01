@@ -4,9 +4,11 @@
   "private": true,
   "type": "module",
   "license": "MIT",
+  "sideEffects": false,
   "exports": {
     ".": "./browser/index.ts",
     "./colors.json": "./browser/theme/colors.json",
+    "./light-colors.json": "./browser/theme/light-colors.json",
     "./look-text.ts": "./node/css-bundle.ts"
   },
   "imports": {

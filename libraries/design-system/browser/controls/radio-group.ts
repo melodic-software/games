@@ -4,6 +4,7 @@ import { stacking } from "./radio-group-layout.ts";
 interface Option<Value extends string> {
   readonly value: Value;
   readonly words: string;
+  readonly help?: string;
 }
 interface Given<Value extends string> {
   readonly name: string;
@@ -36,10 +37,10 @@ export function lever<Value extends string>(given: Given<Value>): Lever<Value> {
   const placeOf = (value: Value): number => options.findIndex((option) => option.value === value);
   const cap = make("span", { class: "lever-cap" });
   const notes = options.map(() => make("small", { hidden: true }));
-  const stops = options.map(({ value, words }, index) =>
+  const stops = options.map(({ value, words, help }, index) =>
     make(
       "button",
-      { type: "button", role: "radio", onclick: () => pick(value) },
+      { type: "button", role: "radio", title: help, onclick: () => pick(value) },
       words,
       notes[index],
     ),

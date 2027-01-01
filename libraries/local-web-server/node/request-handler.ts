@@ -1,6 +1,6 @@
-import type { IncomingMessage, ServerResponse } from "node:http";
+import { type IncomingMessage, type ServerResponse, STATUS_CODES } from "node:http";
 import { constants as http } from "node:http2";
-import { Readable } from "node:stream";
+import { Duplex, Readable } from "node:stream";
 import type { ReadableStream } from "node:stream/web";
 import { inspect } from "node:util";
 
@@ -20,16 +20,24 @@ export interface Asked {
   readonly sent: unknown;
 }
 
-/** Gives a Response, a file from fileAt(), or anything else, which is sent as JSON. Undefined says that nothing is there. */
+/**
+ * Gives a Response, a file from fileAt(), or anything else, which is sent as JSON. Undefined says that
+ * nothing is there. At an address for sockets it gives an open connection to the program that answers
+ * them, such as connect("/run/tool.sock").
+ */
 export type Answer = (asked: Asked) => unknown;
 
 export const methods = ["GET", "POST", "PUT"] as const;
+export const forSockets = "SOCKET";
 
 /**
  * An address that ends in a slash takes all that lies below it, and the longest one wins. A GET must
- * change nothing, because a link on any site can ask for it. It answers HEAD as well.
+ * change nothing, because a link on any site can ask for it. It answers HEAD as well. "SOCKET /…" is for
+ * the web sockets that a page opens.
  */
-export type Answers = Readonly<Record<`${(typeof methods)[number]} /${string}`, Answer>>;
+export type Answers = Readonly<
+  Record<`${(typeof methods)[number] | typeof forSockets} /${string}`, Answer>
+>;
 
 export interface Given {
   readonly answers: Answers;
@@ -57,10 +65,53 @@ export async function sendAnswer(
 ): Promise<void> {
   try {
     response.setHeaders(runningNothing);
-    await send(await answerTo(given, request, response), request, response);
+    if (isOpenToAll(given, request)) {
+      response.setHeader("access-control-allow-origin", "*");
+      response.setHeader("cross-origin-resource-policy", "cross-origin");
+    }
+    const method = isReading(request) ? "GET" : (request.method ?? "");
+    await send(await answerTo(given, request, method), request, response);
   } catch (error) {
     tellProblem(error, request, response);
   }
+}
+
+/** One web socket of a page, joined under the same rules to the program that answers it. */
+export async function joinSocket(
+  given: Given,
+  request: IncomingMessage,
+  page: Duplex,
+  head: Buffer,
+): Promise<void> {
+  page.on("error", () => page.destroy());
+  try {
+    const program = await answerTo(given, request, forSockets);
+    if (!(program instanceof Duplex)) {
+      throw new Refusal(words.nothingHere, http.HTTP_STATUS_NOT_FOUND);
+    }
+    program.on("error", () => page.destroy());
+    program.once("close", () => page.destroy());
+    page.once("close", () => program.destroy());
+    if (page.destroyed) {
+      program.destroy();
+      return;
+    }
+    program.write(headOf(request), "latin1");
+    program.write(head);
+    page.pipe(program).pipe(page);
+  } catch (error) {
+    const status = error instanceof Refusal ? error.status : http.HTTP_STATUS_INTERNAL_SERVER_ERROR;
+    if (!(error instanceof Refusal)) {
+      process.emitWarning(inspect(error));
+    }
+    page.end(`HTTP/1.1 ${status} ${STATUS_CODES[status]}\r\nconnection: close\r\n\r\n`);
+  }
+}
+function headOf({ method, url, rawHeaders }: IncomingMessage): string {
+  const lines = rawHeaders.flatMap((name, at) =>
+    at % 2 === 0 ? [`${name}: ${rawHeaders[at + 1]}`] : [],
+  );
+  return [`${method} ${url} HTTP/1.1`, ...lines, "", ""].join("\r\n");
 }
 
 /** The answer that belongs to an address, and what is left of the address behind it. */
@@ -75,25 +126,18 @@ export function findAnswer(
   return answer && { answer, rest: asked.slice(address.length) };
 }
 
-async function answerTo(
-  { answers, openToAll = [], largestBytes = 2_000_000 }: Given,
-  request: IncomingMessage,
-  response: ServerResponse,
-): Promise<unknown> {
+const isOpenToAll = ({ openToAll = [] }: Given, { url = "" }: IncomingMessage): boolean =>
+  openToAll.includes(placeIn(url).path);
+
+async function answerTo(given: Given, request: IncomingMessage, method: string): Promise<unknown> {
+  const { answers, largestBytes = 2_000_000 } = given;
   const { path, query, isPlace } = placeIn(request.url ?? "");
-  const isToRead = isReading(request);
-  const isOpen = openToAll.includes(path);
-  refuseStrangers(request, isOpen);
-  if (isOpen) {
-    response.setHeader("access-control-allow-origin", "*");
-    response.setHeader("cross-origin-resource-policy", "cross-origin");
-  }
-  const method = isToRead ? "GET" : request.method;
+  refuseStrangers(request, isOpenToAll(given, request));
   const found = isPlace ? findAnswer(answers, `${method} ${path}`) : undefined;
   return found?.answer({
     rest: found.rest,
     query,
-    sent: isToRead ? undefined : await readSent(request, largestBytes),
+    sent: isReading(request) ? undefined : await readSent(request, largestBytes),
   });
 }
 
