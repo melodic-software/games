@@ -20,7 +20,7 @@ wait
 shopt -s nullglob
 passed=("$out"/*.passed) failed=("$out"/*.failed) empty=("$out"/*.empty)
 echo "RESULT $file | $pattern | failed ${#failed[@]} of $((${#failed[@]} + ${#passed[@]})) | without a test ${#empty[@]} | cores $(nproc) copies $copies"
-cat "${passed[@]}" /dev/null | grep '^SEEN' | sort | uniq -c | sort -rn | head -12 | cut -c1-900
+cat "${passed[@]}" "${failed[@]}" /dev/null | grep -E '^SEEN (load|folds)' | sort | uniq -c | sort -rn | head -12 | cut -c1-900
 for log in "${failed[@]:0:6}"; do
   grep -E 'pw:protocol' "$log" | grep -vE 'dispatchMouse|Runtime.callFunctionOn' | tail -60 | cut -c1-420
   echo "FAILED $log"

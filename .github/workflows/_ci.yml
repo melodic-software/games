@@ -66,26 +66,11 @@ jobs:
             file: node/webkit-goto.browser.test.ts
             pattern: "."
             copies: 6
-          - name: frame-1
+          - name: older-settings
             folder: tools/screen-feedback
-            file: node/writing.browser.test.ts
-            pattern: "a click into a frame leaves the tool"
-            copies: 6
-          - name: frame-2
-            folder: tools/screen-feedback
-            file: node/writing.browser.test.ts
-            pattern: "a click into a frame leaves the tool"
-            copies: 12
-          - name: overlap-1
-            folder: tools/screen-feedback
-            file: node/no-overlap.browser.test.ts
-            pattern: "no text of the tool lies on another control"
-            copies: 12
-          - name: overlap-2
-            folder: tools/screen-feedback
-            file: node/no-overlap.browser.test.ts
-            pattern: "no text of the tool lies on another control"
-            copies: 4
+            file: browser/sessions/by-asking.test.ts
+            pattern: "folded itself again"
+            copies: 2
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -108,5 +93,4 @@ jobs:
           PATTERN: ${{ matrix.pattern }}
           COPIES: ${{ matrix.copies }}
         run: |
-          case "$FILE" in *goto*) export DEBUG=pw:protocol ;; esac
           bash tools/screen-feedback/node/repeat-test.sh "$FOLDER" "$FILE" "$PATTERN" "$COPIES" 480
