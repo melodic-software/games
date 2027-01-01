@@ -12,13 +12,16 @@
   height: calc(1.75 * var(--u));
   border: calc(0.1875 * var(--u)) solid var(--focus-edge);
   border-radius: 50%;
-  background: var(--cap-lit);
-  color: var(--on-cap);
-  box-shadow: 0 0 0 calc(0.125 * var(--u)) var(--cap-lit);
+  background: var(--on-glass);
+  color: var(--glass);
+  box-shadow: 0 0 0 calc(0.125 * var(--u)) var(--on-glass);
   font-size: calc(0.9375 * var(--u));
   font-weight: 800;
   line-height: 1;
   text-align: center;
+}
+.pin:is([data-means="keep"], [data-means="change"]) {
+  color: var(--on-mark);
 }
 .pin[data-means="keep"] {
   background: var(--best);
@@ -50,7 +53,7 @@
   height: calc(1.75 * var(--u));
   border-radius: 50%;
   background: var(--changed);
-  color: var(--on-cap);
+  color: var(--on-mark);
   font-size: calc(1.0625 * var(--u));
   font-weight: 800;
 }

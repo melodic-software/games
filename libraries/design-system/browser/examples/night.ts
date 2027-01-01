@@ -67,7 +67,7 @@ export function paintNight(canvas: HTMLCanvasElement, lamp: Lamp, { color, unit 
   fill(lamp.isLit ? "changed" : "glass-lit", [x - lampSize / 2, y - lampSize, lampSize, lampSize]);
 
   const ship = shipBox(canvas, unit);
-  pen.fillStyle = color("cap");
+  pen.fillStyle = color("on-glass");
   pen.beginPath();
   pen.moveTo(ship.left, ship.bottom - unit);
   pen.lineTo(ship.right, ship.bottom - unit);

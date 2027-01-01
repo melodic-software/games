@@ -4,7 +4,7 @@
   border: 0;
   border-radius: var(--round);
   resize: none;
-  background: var(--cap-lit);
+  background: var(--sheet);
   color: var(--on-sheet);
   box-shadow:
     var(--edge-line),
@@ -16,13 +16,13 @@
 }
 @media (hover: hover) {
   .field:hover {
-    background: var(--cap-lit);
+    background: var(--sheet);
   }
 }
 .field:focus {
   outline: calc(0.1875 * var(--u)) solid var(--other);
   outline-offset: 0;
-  background: var(--cap-lit);
+  background: var(--sheet);
 }
 .field[data-draft] {
   field-sizing: content;
@@ -31,7 +31,7 @@
   overflow-y: auto;
 }
 .field::placeholder {
-  color: var(--on-cap-soft);
+  color: var(--on-sheet-soft);
   opacity: 1;
 }
 .field[disabled] {
@@ -83,7 +83,7 @@
 
 .sheet .field {
   box-shadow: inset 0 0 0 1px var(--sheet-edge);
-  background: var(--cap-lit);
+  background: var(--sheet);
 }
 .sheet .field:focus {
   outline-color: var(--on-sheet);

@@ -1,10 +1,11 @@
 .ranking {
-  --first: var(--usable);
-  --second: light-dark(#5c6a70, #dfe5e4);
-  --third: light-dark(#94480f, #dc9a68);
-  --no-contest: light-dark(#666666, #9a9a9a);
+  --first: #f5bf45;
+  --second: light-dark(#b3bfc2, #dfe5e4);
+  --third: #dc9a68;
+  --no-contest: #9a9a9a;
+  --on-mark: #0c2630;
   --heart: light-dark(#b3260d, #ff7a5e);
-  --heart-on-place: light-dark(#ffd9cf, #b3260d);
+  --heart-on-place: #8f1d08;
 
   position: absolute;
   inset: 0;
@@ -94,7 +95,7 @@
   height: calc(1.5 * var(--u));
   margin-left: calc(0.25 * var(--u));
   border-radius: calc(0.25 * var(--u));
-  background: var(--slot);
+  background: var(--table-lit);
   box-shadow: none;
   color: var(--on-paint);
   font-size: calc(0.9375 * var(--u));
@@ -321,7 +322,7 @@ button.key-row:hover {
   height: calc(1.625 * var(--u));
   padding: 0 calc(0.5 * var(--u));
   border-radius: calc(0.25 * var(--u));
-  background: var(--slot);
+  background: var(--table-lit);
   box-shadow: inset 0 calc(-0.125 * var(--u)) 0 var(--cap-side);
   color: var(--on-glass);
   font-size: var(--u);
@@ -409,7 +410,7 @@ h1 {
   border-radius: 0 var(--round) var(--round) 0;
 }
 .parts [data-place="0"] {
-  background: var(--slot);
+  background: var(--table-lit);
   color: var(--on-glass);
 }
 .bar-key {
@@ -422,7 +423,7 @@ h1 {
   list-style: none;
 }
 .bar-key [data-place="0"]::before {
-  background: var(--slot);
+  background: var(--table-lit);
 }
 .favorites {
   display: flex;
@@ -532,7 +533,7 @@ figcaption .place-name {
   font-weight: 820;
 }
 .revealed .refused figcaption {
-  background: var(--slot);
+  background: var(--table-lit);
   color: var(--on-glass);
 }
 .result .order-note {
