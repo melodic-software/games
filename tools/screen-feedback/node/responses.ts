@@ -3,8 +3,6 @@ import { stripVTControlCharacters } from "node:util";
 import { withoutSecretsIn } from "../core/url.ts";
 import { hints } from "./for-agent/hints.ts";
 
-export class WrongRequest extends Error {}
-
 export const exitCodes = { done: 0, refused: 1, wrongRequest: 2, missingHere: 3 } as const;
 
 export interface Response {

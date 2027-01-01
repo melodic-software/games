@@ -4,11 +4,11 @@ import { parseArgs } from "node:util";
 import { slicesWithAgent } from "../browser/slices.ts";
 import { toolNamesIn } from "../browser/tools-in.ts";
 import type { Some } from "../core/annotation.ts";
+import { WrongRequest } from "../core/mistake.ts";
 import { layers, readWritten } from "../core/settings.ts";
 import { callerFolder } from "./caller-folder.ts";
 import { isKey, keyOf, readFrom, required, urlOf } from "./from-caller.ts";
 import type { Request, Said, SessionRequest } from "./requests.ts";
-import { WrongRequest } from "./responses.ts";
 import { commandsWith } from "./slices.ts";
 
 const statuses = ["in-progress", "done", "declined", "question"] as const;

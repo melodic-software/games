@@ -1,5 +1,12 @@
 import { letterOf, type NewCallout } from "#core/callout.ts";
 import { stateOfControl } from "#core/controls.ts";
+import {
+  aboutFinding,
+  exampleOfCallout,
+  exampleOfNote,
+  readCallouts,
+  type WrittenCallout,
+} from "#core/read-callouts.ts";
 import { selectorsIn } from "#core/selectors.ts";
 import { withoutSecrets } from "#core/url.ts";
 
@@ -8,13 +15,6 @@ import { readFrom, required, urlOf } from "../../from-caller.ts";
 import { type PageFor, pageFor, thingsOf } from "../../places-on-page.ts";
 import { done, type Response, refusal } from "../../responses.ts";
 import type { SessionForCommand, SliceCommand } from "../../slice-command.ts";
-import {
-  aboutFinding,
-  exampleOfCallout,
-  exampleOfNote,
-  readCallouts,
-  type WrittenCallout,
-} from "./read-callouts.ts";
 
 export interface CalloutsRequest {
   readonly word: "callouts";

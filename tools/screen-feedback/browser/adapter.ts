@@ -1,4 +1,4 @@
-import type { Setting, Values } from "@melodic-software/tuning-panel";
+import type { Setting, Values } from "@melodic-software/tuning-values/value.ts";
 
 import type { Box, Point } from "../core/shapes.ts";
 
