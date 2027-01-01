@@ -62,14 +62,24 @@ function closestMoment(
   { lookAheadSeconds, stepSeconds }: PredictionSettings,
 ): Moment {
   const steps = Math.ceil(lookAheadSeconds / stepSeconds);
-  let sampled = momentAt(0);
-  for (let step = 1; step <= steps && !isContact(sampled); step += 1) {
-    sampled = closerOf(sampled, momentAt(Math.min(step * stepSeconds, lookAheadSeconds)));
+  const sampleAt = (step: number): Moment =>
+    momentAt(Math.min(step * stepSeconds, lookAheadSeconds));
+  let before: Moment = { seconds: 0, separation: Number.POSITIVE_INFINITY };
+  let sampled = sampleAt(0);
+  let closest = sampled;
+  for (let step = 0; step <= steps && !isContact(closest); step += 1) {
+    const after = step < steps ? sampleAt(step + 1) : sampled;
+    const isLocalMinimum =
+      sampled.separation < before.separation && sampled.separation <= after.separation;
+    if (isLocalMinimum || isContact(sampled)) {
+      const lowest = minimumBetween(momentAt, sampled, before.seconds, after.seconds);
+      closest = isContact(lowest)
+        ? firstContact(momentAt, before.seconds, lowest)
+        : closerOf(closest, lowest);
+    }
+    [before, sampled] = [sampled, after];
   }
-  const from = Math.max(0, sampled.seconds - stepSeconds);
-  const to = Math.min(lookAheadSeconds, sampled.seconds + stepSeconds);
-  const closest = isContact(sampled) ? sampled : minimumBetween(momentAt, sampled, from, to);
-  return isContact(closest) ? firstContact(momentAt, from, closest) : closest;
+  return closest;
 }
 
 function minimumBetween(momentAt: MomentAt, sampled: Moment, from: number, to: number): Moment {

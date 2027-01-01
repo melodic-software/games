@@ -113,6 +113,27 @@ test("a body that passes between two samples is still found", () => {
   assert.ok(isNear(seconds, (50.5 - Math.sqrt(1.1 ** 2 - 1)) / 100, 1e-4), `${seconds} s`);
 });
 
+test("a short collision is not lost to a later near miss that the samples show closer", () => {
+  const separations: RelativeMotion<string> = {
+    separationAt: (_, seconds) =>
+      Math.min(30 * Math.abs(seconds - 0.51) - 0.1, Math.abs(seconds - 1.2) + 0.15),
+    bearingAt: () => 0,
+  };
+  const { seconds, separation } = only(predictClosestApproaches(["pendulum"], separations));
+  assert.equal(separation, 0);
+  assert.ok(isNear(seconds, 0.51 - 0.1 / 30, 1e-4), `${seconds} s`);
+});
+
+test("of two near misses the closer one is reported, even when it is the earlier one", () => {
+  const swing: RelativeMotion<string> = {
+    separationAt: (_, seconds) =>
+      Math.min(Math.abs(seconds - 0.5) + 0.2, Math.abs(seconds - 1.2) + 0.4),
+    bearingAt: () => 0,
+  };
+  const { seconds, separation } = only(predictClosestApproaches(["pendulum"], swing));
+  assert.ok(isNear(seconds, 0.5, 1e-4) && isNear(separation, 0.2, 1e-4), `${seconds} s`);
+});
+
 test("a model train on a circular track arrives along the track, and its bearing is read before that", () => {
   const radius = 5;
   const speed = 4;
