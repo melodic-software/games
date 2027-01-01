@@ -25,7 +25,7 @@ async function pageThatKeeps(cleanUp: AsyncDisposableStack) {
     await page.goto(`${site}/next`);
     await page.addScriptTag({ content: script, type: "module" });
     const person = await personAt(page);
-    await person.seesKey("Expand");
+    await page.locator("#picture[title=Ready]").waitFor();
     return person;
   }
   const kept = (): Promise<KeptSpot[]> =>
@@ -70,7 +70,6 @@ suite("a page that keeps the comments itself", () => {
     ]) {
       await page.mouse.click(first.x, first.y);
       await person.seesKey("Add");
-      await person.shows(["1"]);
       await undo();
       await person.seesNoKey("Add");
       await person.shows([]);
@@ -85,11 +84,11 @@ suite("a page that keeps the comments itself", () => {
     await page.mouse.click(first.x, first.y);
     await person.seesKey("Add");
     await page.mouse.click(second.x, second.y);
-    await person.shows(["1"]);
     await person.press("Keep this");
+    await person.shows(["1"]);
     await page.mouse.click(first.x, first.y);
-    await person.shows(["1", "2"]);
     await person.write("More of it");
+    await person.shows(["1", "2"]);
     await page.keyboard.press("Control+Enter");
     await person.seesNoKey("Add");
     await keeps([
@@ -98,16 +97,23 @@ suite("a page that keeps the comments itself", () => {
     ]);
   });
 
-  test("it offers no way to send", inBrowser, async () => {
+  test("only the open comment is on the page, without what nobody takes", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
-    const { page, open } = await pageThatKeeps(cleanUp);
+    const { page, open, keeps } = await pageThatKeeps(cleanUp);
     const person = await open();
+    const hasWindow = (): Promise<boolean> =>
+      person.look((root) =>
+        [...root.querySelectorAll(".desk, .editor")].some((one) => one.checkVisibility()),
+      );
+    assert.equal(await hasWindow(), false);
     await page.mouse.click(first.x, first.y);
     await person.write("Wider");
-    await person.seesNoKey("Send");
-    await person.press("Add");
-    await person.press("Expand");
-    await person.sees("Wider");
-    await person.seesNoKey("Send all");
+    for (const name of ["Send", "Point", "Hide this mark", "Details", "Settings"]) {
+      await person.seesNoKey(name);
+    }
+    await page.evaluate(() => Reflect.get(globalThis, "closeComment")());
+    await person.seesNoKey("Add");
+    assert.equal(await hasWindow(), false);
+    await keeps([{ place: first, text: "Wider" }]);
   });
 });

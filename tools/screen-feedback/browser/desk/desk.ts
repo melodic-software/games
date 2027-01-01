@@ -50,7 +50,7 @@ interface Given
     | "settingsInUse"
     | "pictureGaps"
   > {
-  readonly files: Desk["fileLimits"];
+  readonly files?: NonNullable<Desk["fileLimits"]>;
   readonly root: ShadowRoot;
   readonly pictures: Pictures;
   readonly session: Desk["session"] & Pick<DocumentSession, keyof WriteCalls | "readFile">;
@@ -177,7 +177,7 @@ export function openDesk({
     hasReceiver,
     hasRepository,
     settingsInUse,
-    fileLimits,
+    ...(fileLimits && { fileLimits }),
     ...(pictureGaps !== undefined && { pictureGaps }),
   };
   const keepPlacement: KeepPlacement = (window, change) => keepSetting(`windows.${window}`, change);
@@ -207,12 +207,14 @@ export function openDesk({
   }, returnFocus);
   let written: Draft | undefined;
   let opened = "";
-  takeFilesOn(root, (given) => {
-    if (!drafts.now()) {
-      drafts.begin({ item: commentOnPage() });
-    }
-    editor.takeFiles(given);
-  });
+  if (fileLimits) {
+    takeFilesOn(root, (given) => {
+      if (!drafts.now()) {
+        drafts.begin({ item: commentOnPage() });
+      }
+      editor.takeFiles(given);
+    });
+  }
 
   function placeOf(comment: Comment): Pick<Draft, "target" | "where"> {
     const [target] = comment.target;
@@ -297,6 +299,7 @@ export function openDesk({
     const { isOver } = followWriting();
     panel.show(now, isMarkingBeside(now));
     panel.holdOpen(isWritingInPanel());
+    panel.node.hidden = !(hasReceiver || isWritingInPanel());
     panel.node.toggleAttribute("data-aside", drafts.waitsFor() === "area");
     editor.show(now);
     if (isOver && returnFocus.isLost()) {

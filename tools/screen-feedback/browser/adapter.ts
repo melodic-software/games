@@ -46,6 +46,7 @@ export interface ListOfPage {
 /**
  * What an application may do with the tool, or with its button as long as the tool is not loaded.
  * "keepClear" only chooses the corner at the start: a place that the person has chosen stays.
+ * In a page that keeps the comments itself, "close" closes the comment that is open.
  * "startComment" opens a new comment on an object, which may also lie in an element that is no canvas,
  * and closes the comment that is open. "getByName" must know the object. Call it for a click, not for
  * the press before it, or the page takes the focus back.

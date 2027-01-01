@@ -2,12 +2,11 @@ import { keyHelp, make, type PartsScreen } from "@melodic-software/design-system
 
 import { isSamePlace, type Place } from "../core/answer.ts";
 import { openPlaces } from "../core/navigation.ts";
-import { hasMoments, showsAt } from "../core/plan.ts";
+import { hasMoments } from "../core/plan.ts";
 import { openAnswering } from "./answer/answer-actions.ts";
 import type { AnswerSaving } from "./answer/save-answer.ts";
 import { openSession } from "./answer/session.ts";
 import { settleDrafts } from "./answer/settle-drafts.ts";
-import type { PlaceOfSpot } from "./answer/spots.ts";
 import { keyTable, otherKeys } from "./keyboard-shortcuts.ts";
 import { openWhereabouts } from "./navigation/whereabouts.ts";
 import { openFinishing } from "./summary/finishing.ts";
@@ -36,7 +35,6 @@ export async function openRound({ screen, saver, trouble }: Given): Promise<void
     at,
     moves: {
       go,
-      goToSpot,
       goToQuestion,
       goOn,
       goBack,
@@ -71,23 +69,6 @@ export async function openRound({ screen, saver, trouble }: Given): Promise<void
       playing.change(option);
       views.draw();
     }
-  }
-  function goToSpot({ file, seconds = 0, ...place }: PlaceOfSpot): void {
-    const { option } = places.at(place);
-    const show = option.shows.find((one) => one.file === file);
-    const isHere = views.now === "answering" && !finishing.isShown && isSamePlace(place, at.place);
-    if (!(isHere && show && showsAt(option, at.moment).includes(show))) {
-      if (views.now === "playing") {
-        playing.stop();
-      }
-      finishing.leave();
-      at.enter(place);
-      if (show?.moment !== undefined) {
-        at.showMoment(show.moment);
-      }
-      views.show("answering");
-    }
-    wall.goTo(file, seconds);
   }
   function goToQuestion(question: string): void {
     if (views.now !== "playing") {

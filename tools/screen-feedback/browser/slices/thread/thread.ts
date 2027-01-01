@@ -1,6 +1,5 @@
 import { type IconName, icon, make, say } from "@melodic-software/design-system";
 
-import { kindOf } from "#core/comment-kind.ts";
 import { groupsOf, passes, type Wanted } from "#core/comment-list.ts";
 import type { PlaceState } from "#core/contracts.ts";
 import { attachmentsOf, type NoScreenshot, snapshotsOf } from "#core/files.ts";
@@ -29,7 +28,6 @@ interface Row {
   readonly name: string;
   readonly text: string;
   readonly status: ShownStatus;
-  readonly kind: string | undefined;
   readonly reply?: NewestReply;
   readonly targetToShow?: string;
   readonly trouble?: "gone" | "unsure";
@@ -57,7 +55,6 @@ const threadList: PanelSlice<"filter" | "sort" | "pass" | "markRead"> = ({
   drafts,
   hasAgent,
   hasReplies,
-  hasReceiver,
 }) => {
   screen.wear(styles);
   const list = make("ul", { class: "threads", "aria-label": word("thread.list") });
@@ -102,13 +99,7 @@ const threadList: PanelSlice<"filter" | "sort" | "pass" | "markRead"> = ({
   const drawRow = (row: Row): HTMLElement =>
     draw(
       { ...row, status: statusShown(row.status, { hasAgent }) },
-      {
-        open: () => openThread(row.id),
-        goTo: (target) => session.pass({ type: "go-to", target }),
-        ...(!hasReceiver && {
-          inPlaceOfStatus: last?.settings.commentKinds?.[row.kind ?? ""] ?? "",
-        }),
-      },
+      { open: () => openThread(row.id), goTo: (target) => session.pass({ type: "go-to", target }) },
     );
   function show(view: View): void {
     last = view;
@@ -175,7 +166,6 @@ const aboutTrouble = { gone: () => word("place.gone"), unsure: () => word("place
 interface Acts {
   readonly open: () => void;
   readonly goTo: (target: string) => void;
-  readonly inPlaceOfStatus?: string;
 }
 const amount = (picture: IconName, count: number, title: string): HTMLElement =>
   make("span", { class: "amount", title }, icon(picture), String(count));
@@ -186,7 +176,6 @@ const drawReply = ({ by, words }: NewestReply): HTMLElement =>
 const draw = (row: Row, acts: Acts): HTMLElement => {
   const { id, number, name, text, status, reply, trouble, lacks, messages, files } = row;
   const { targetToShow, isUnread, isOpened } = row;
-  const { inPlaceOfStatus } = acts;
   return make(
     "li",
     { class: "thread-row" },
@@ -210,14 +199,10 @@ const draw = (row: Row, acts: Acts): HTMLElement => {
         make(
           "span",
           { class: "status" },
-          inPlaceOfStatus === undefined ? iconOfComment(status) : undefined,
-          [
-            inPlaceOfStatus ?? word(`status.${status}`),
-            ...(trouble ? [aboutTrouble[trouble]()] : []),
-            ...lacks,
-          ]
-            .filter(Boolean)
-            .join(" · "),
+          iconOfComment(status),
+          [word(`status.${status}`), ...(trouble ? [aboutTrouble[trouble]()] : []), ...lacks].join(
+            " · ",
+          ),
           messages > 1 ? amount("comment", messages, word("thread.messages")) : undefined,
           files > 0 ? amount("clip", files, word("thread.files")) : undefined,
         ),
@@ -252,7 +237,6 @@ const rowOf =
       name: nameOfMark(comment),
       text: shownOf(comment),
       status: drafts.some(({ id }) => isBeingSent(id)) ? "sending" : status,
-      kind: kindOf(comment),
       ...(reply && { reply }),
       ...(toShow !== undefined && isHere(page) && { targetToShow: toShow }),
       ...(unsure !== undefined && { trouble: "unsure" }),

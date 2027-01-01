@@ -48,7 +48,11 @@ test(
     assert.deepEqual(await heardAfter(page, "y", "Escape"), ["y", "Escape"]);
     const written = await page.evaluate(() => Reflect.get(globalThis, "field").value);
     assert.equal(written, "y");
-    await page.evaluate(() => Reflect.get(globalThis, "field").blur());
+    await page.evaluate(() => {
+      const field: HTMLElement = Reflect.get(globalThis, "field");
+      field.addEventListener("keydown", () => field.blur());
+    });
+    assert.ok((await heardAfter(page, "y")).includes("screen"), "the other part lets the key go");
     assert.deepEqual(await heardAfter(page, "y"), ["screen"]);
   },
 );

@@ -41,9 +41,11 @@ export function openWithSession(
     hasRepository: false,
     marksFrames: true,
     details: ["browser"],
-    files: { ...pictureLimits, most: ownPictures },
-    takesOnePicture: true,
-    pictureGaps: word("picture.gaps"),
+    ...(own.hasReceiver && {
+      files: { ...pictureLimits, most: ownPictures },
+      takesOnePicture: true,
+      pictureGaps: word("picture.gaps"),
+    }),
     takesFocus: isAsked && !isPointing,
   });
 }

@@ -142,7 +142,7 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   readonly hasReceiver: boolean;
   readonly hasRepository: boolean;
   readonly settingsInUse: readonly SettingName[];
-  readonly fileLimits: FileLimits | PictureLimits;
+  readonly fileLimits?: FileLimits | PictureLimits;
   readonly pictureGaps?: string;
 }
 interface Shown {
