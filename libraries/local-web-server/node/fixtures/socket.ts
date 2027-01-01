@@ -38,6 +38,8 @@ export async function openEcho(cleanUp: AsyncDisposableStack) {
   };
 }
 
+const patienceMilliseconds = 10_000;
+
 /** What a page gets that asks for a socket: the socket, or the status of the refusal. */
 export function askForSocket(
   address: string,
@@ -48,12 +50,14 @@ export function askForSocket(
   const headers = { host, connection: "upgrade", upgrade: "echo", origin };
   const at = hostname.endsWith(".localhost") ? "127.0.0.1" : hostname;
   return new Promise((resolve, reject) => {
-    request({ hostname: at, port, path, headers })
+    const asked = request({ hostname: at, port, path, headers, timeout: patienceMilliseconds });
+    asked
       .once("upgrade", (_response, socket, head) => {
         socket.unshift(head);
         resolve(socket);
       })
       .once("response", ({ statusCode }) => resolve(statusCode))
+      .once("timeout", () => asked.destroy(new Error(`${path} was not answered.`)))
       .once("error", reject)
       .end();
   });
