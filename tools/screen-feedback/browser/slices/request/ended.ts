@@ -2,7 +2,7 @@ import { make, say } from "@melodic-software/design-system";
 
 import { contentOf } from "#core/edit.ts";
 import type { Response } from "#core/generated/feedback-log.ts";
-import { type RequestNow, requestOn, requestsOverOn } from "#core/request-now.ts";
+import { type RequestNow, requestsOpenOn, requestsOverOn } from "#core/request-now.ts";
 import { whyNotSent } from "#core/sendable.ts";
 
 import { decision } from "../../decision.ts";
@@ -28,7 +28,7 @@ export function endedRequests({
 }: Pick<Desk<"drop">, "session" | "drafts" | "explain" | "focusPanel" | "hasReplies">) {
   let view: View | undefined;
   let ended: Ended | undefined;
-  let lastOpen: string | undefined;
+  const wasOpen = new Set<string>();
   let isAside = false;
   const news = make("p", { class: "unseen", role: "status" });
   const answers = make("div", {});
@@ -47,11 +47,7 @@ export function endedRequests({
   );
   const close = cap(
     { words: word("request.close"), help: word("request.closeHelp") },
-    () => {
-      lastOpen = undefined;
-      redraw();
-      focusPanel();
-    },
+    dismiss,
     "small",
   );
   const { node, about, failed } = decision({
@@ -60,15 +56,18 @@ export function endedRequests({
     keys: [send, drop, close],
   });
 
+  function dismiss(): void {
+    wasOpen.clear();
+    redraw();
+    focusPanel();
+  }
   async function act(how: (draft: Response) => Promise<void>): Promise<void> {
     if (!ended?.draft) {
       return;
     }
     try {
       await how(ended.draft);
-      lastOpen = undefined;
-      redraw();
-      focusPanel();
+      dismiss();
     } catch (error) {
       say(failed, explain(error));
     }
@@ -102,9 +101,13 @@ export function endedRequests({
       );
       return { now, lines, draft: lines.length > 0 ? response : undefined };
     });
+    const asking = requestsOpenOn(state, urlHere()).map(({ agent }) => agent);
     return (
       all.findLast(({ draft }) => draft !== undefined) ??
-      all.findLast(({ now }) => now.isWithdrawn && now.request.id === lastOpen)
+      all.findLast(
+        ({ now: { isWithdrawn, request, agent } }) =>
+          isWithdrawn && wasOpen.has(request.id) && !asking.includes(agent),
+      )
     );
   }
   function redraw(): void {
@@ -139,7 +142,9 @@ export function endedRequests({
     },
     show(next: View, isOtherAsked: boolean): void {
       view = next;
-      lastOpen = requestOn(next.state, urlHere())?.request.id ?? lastOpen;
+      for (const { request } of requestsOpenOn(next.state, urlHere())) {
+        wasOpen.add(request.id);
+      }
       if (isAside !== isOtherAsked) {
         isAside = isOtherAsked;
         seats[isAside ? "aside" : "front"].append(node);

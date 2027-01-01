@@ -48,6 +48,7 @@
   unicode-bidi: plaintext;
 }
 .request-about,
+.request-who,
 .request-place,
 .request .suggested,
 .request-lines dt,
@@ -59,6 +60,23 @@
 .request-place {
   padding-top: 0.25em;
   font-weight: 640;
+}
+.request-others {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-near);
+}
+.request-others[hidden] {
+  display: none;
+}
+.request-who {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+}
+.request-others > .quiet {
+  flex: none;
 }
 .request-core {
   display: flex;

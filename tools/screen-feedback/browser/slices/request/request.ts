@@ -20,7 +20,7 @@ import { hasMark } from "#core/compose.ts";
 import type { Reply } from "#core/generated/feedback-log.ts";
 import type { FeedbackRequest, Step } from "#core/generated/feedback-request.ts";
 import { isAboutRequest, type RequestThread } from "#core/log.ts";
-import { type RequestNow, requestOn, responsesThatCount } from "#core/request-now.ts";
+import { type RequestNow, requestsOpenOn, responsesThatCount } from "#core/request-now.ts";
 import { whyNotSent } from "#core/sendable.ts";
 import { textOf } from "#core/text.ts";
 
@@ -34,6 +34,7 @@ import { type Line, linesOf, whatGoesOut } from "./in-words.ts";
 import { type KeptAnswers, keepAnswers } from "./kept-answers.ts";
 import { hearKeyboard, isTextField } from "./keyboard.ts";
 import { lineList } from "./line-list.ts";
+import { otherRequests } from "./other-requests.ts";
 import { valuesOnPage } from "./page-settings.ts";
 import { requestsPutAway } from "./put-away.ts";
 import { seatsOf } from "./seats.ts";
@@ -72,7 +73,8 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
   let isEarlierTold = true;
   const ended = endedRequests(desk);
   const onPage = valuesOnPage();
-  const past = requestsPutAway(session, () => view && show(view));
+  const past = requestsPutAway(session, { redraw: () => view && show(view), turnTo });
+  const others = otherRequests(turnTo);
 
   const title = make("h2", { class: "request-title", tabindex: -1 });
   const about = make("p", { class: "request-about" });
@@ -152,7 +154,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     label: window,
     name,
     head: make("div", { class: "request-head" }, make("div", {}, title, about), place),
-    front: [news, talk.newest, core, told],
+    front: [news, others.node, talk.newest, core, told],
     rest,
     foot,
   });
@@ -621,15 +623,29 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     seats.show(false);
   }
 
+  const openNow = (next: View): RequestNow[] =>
+    past.without(requestsOpenOn(next.state, urlHere()), next);
+  function turnTo(request: string): void {
+    const now = view && openNow(view).find((one) => one.request.id === request);
+    if (view && now) {
+      follow(now, view);
+      show(view);
+    }
+  }
   function show(next: View): void {
     view = next;
-    const now = requestOn(next.state, urlHere());
-    if (past.isAway(now, next) || !now) {
+    const open = openNow(next);
+    const now =
+      open.find(({ agent }) => asked !== undefined && agent === asked.now.agent) ??
+      open.find(({ isFinished }) => !isFinished) ??
+      open.at(-1);
+    if (!now) {
       ended.show(next, false);
       leave();
       return;
     }
     follow(now, next);
+    others.show(open, now);
     if (asked) {
       takeComments(asked);
     }
