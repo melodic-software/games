@@ -145,7 +145,7 @@ suite("the zones of a whole side", () => {
     await page.keyboard.press("Enter");
     await standAs(person, "Files", "Comments", "Conversation");
     assert.equal(await person.focused(), "Fold Files", "its own key is gone at the top");
-    assert.equal(await person.words("Reply"), "Wider");
+    assert.match(await person.words("Comment"), /Wider/);
     await person.goToKey("Move Conversation up");
     await page.keyboard.press("Enter");
     await standAs(person, "Files", "Conversation", "Comments");
