@@ -97,8 +97,10 @@ export function openWithDelivery(given: Destination, around: Around): void {
     shownDelivery.slice(() => void delivering.then(({ tryAgain }) => tryAgain())),
     destinationOf(destination),
   );
-  void Promise.all([opened, around.fromAuthor({ tools: toolNamesIn(slices) })])
-    .then(([{ agent }, given]) => showFromAuthor(agent, urlHere(), given))
+  void Promise.all([storing, opened, around.fromAuthor({ tools: toolNamesIn(slices) })])
+    .then(([{ sharing }, { agent }, given]) =>
+      inOneTab("author", sharing, () => showFromAuthor(agent, urlHere(), given)),
+    )
     .catch(reportError);
   const takePicture = pictureFrom(loadCamera, { wasPassword });
   const tab = opened.then(({ openTab }) => openTab(untilThePageEnds));
