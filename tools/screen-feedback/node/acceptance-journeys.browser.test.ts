@@ -3,8 +3,9 @@ import { test } from "node:test";
 
 import type { BrowserContext, BrowserContextOptions } from "playwright-core";
 
-import { agentWith, drivenAt, runOn } from "./fixtures/acceptance.ts";
+import { agentWith, drivenAt, type Run, runOn } from "./fixtures/acceptance.ts";
 import { serveHosted } from "./fixtures/hosted-site.ts";
+import { openWholeLoop } from "./fixtures/loop.ts";
 import { newProfile } from "./fixtures/ordinary-browsers.ts";
 import { serveWithTool } from "./fixtures/served-site.ts";
 
@@ -27,19 +28,13 @@ test("off the planned path", { timeout: 900_000 }, async () => {
   const { page, person, step, press, on, hit, draw, write, note, has } = run;
   const { keyboard, mouse } = page;
   const mark = async (selector: string): Promise<void> => {
+    await page.evaluate(() => scrollTo(0, 0));
     await press("Point");
     await person.mayMark();
     await hit(await on(selector));
     await person.sees("Add");
   };
-  const listed = async (when: string): Promise<void> => {
-    const rows = await person.look((root) =>
-      [...root.querySelectorAll<HTMLElement>(".threads > li")].map((one) =>
-        one.textContent.replaceAll("\n", " | "),
-      ),
-    );
-    note(`List ${when}: ${JSON.stringify(rows).slice(0, 1200)}`);
-  };
+  const listed = run.rows;
   await step("Add without words", async () => {
     await mark("#new");
     await press("Add");
@@ -55,6 +50,7 @@ test("off the planned path", { timeout: 900_000 }, async () => {
     await listed("after only spaces");
   });
   await step("closed without words", async () => {
+    await mark("#about");
     await press("Close");
     await listed("after Close without words");
   });
@@ -70,6 +66,13 @@ test("off the planned path", { timeout: 900_000 }, async () => {
     await press("Add");
     await listed("with one long word");
   });
+  await step("a long address pasted", async () => {
+    await mark("#bed-7");
+    await keyboard.insertText(
+      "See https://example.com/greenhouse/beds/lavender/history?from=2026-01-01&to=2026-12-31&view=table&columns=name,place,last-water,given-by#row-27",
+    );
+  });
+  await step("a long address added", () => press("Add"));
   await step("many words pasted", async () => {
     await mark("#bed-2");
     await keyboard.insertText(many);
@@ -195,6 +198,7 @@ test("off the planned path", { timeout: 900_000 }, async () => {
     } as never);
   });
   await step("a comment on a callout", async () => {
+    await page.evaluate(() => scrollTo(0, 0));
     await press("Comment on callout A");
     await write("Agreed");
   });
@@ -328,6 +332,193 @@ test("two tabs of a dev server", { timeout: 400_000 }, async () => {
   assert.deepEqual([...first.failed(), ...second.failed()], []);
 });
 
+type Away = { isAwayDuring(act: () => Promise<void>): Promise<void> };
+const marked = async ({ press, person, hit, on }: Run, selector: string): Promise<void> => {
+  await press("Point");
+  await person.mayMark();
+  await hit(await on(selector));
+  await person.sees("Add");
+};
+const asksToStay = ({ page }: Run): Promise<boolean> =>
+  page.evaluate(() => !dispatchEvent(new Event("beforeunload", { cancelable: true })));
+
+test("the connection is lost and comes back", { timeout: 600_000 }, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const site = await serveWithTool(cleanUp);
+  const { isAwayDuring } = site as typeof site & Away;
+  const profile = await profileWith(cleanUp);
+  const page = await profile.newPage();
+  await page.goto(`${site.url}acceptance/plants`);
+  const run = await runOn(page, "connection");
+  const agent = agentWith(site.ask as never);
+  const { step, write, press, person, note } = run;
+  const heard = async (): Promise<void> => {
+    const batches = (await agent.hears()) as unknown as { comments: { text: string }[] }[];
+    note(
+      `The agent heard: ${JSON.stringify(batches.map(({ comments }) => comments.map(({ text }) => text)))}`,
+    );
+  };
+  for (const [at, away] of [400, 1500, 6000].entries()) {
+    await step(`written before ${away} ms away`, async () => {
+      await marked(run, `#bed-${at + 1}`);
+      await write(`Before ${away}`);
+    });
+    await step(`away for ${away} ms`, () =>
+      isAwayDuring(async () => {
+        await write(" during");
+        await page.waitForTimeout(away);
+        await run.shot(`while it is away for ${away} ms`);
+        note(`While away it asks to stay: ${await asksToStay(run)}`);
+      }),
+    );
+    await step(`back after ${away} ms`, async () => {
+      await person.seesNoLonger("Disconnected");
+      await write(" after");
+      await press("Send now");
+      await page.waitForTimeout(1500);
+      await heard();
+      await run.rows(`after ${away} ms`);
+    });
+  }
+  await step("a reply while the server is away", () =>
+    isAwayDuring(async () => {
+      await agent.replies(["c1", "question", "Did you see this?"]);
+      await page.waitForTimeout(1200);
+    }),
+  );
+  await step("the reply after the server is back", () => person.sees("Did you see this?"));
+  await step("sent while the server is away", async () => {
+    await marked(run, "#bed-4");
+    await write("Sent into the void");
+    await isAwayDuring(async () => {
+      await page.waitForTimeout(300);
+      await press("Send now");
+      await page.waitForTimeout(3500);
+      await run.shot("sent and still away");
+    });
+  });
+  await step("what was sent has arrived", async () => {
+    await person.seesNoLonger("Disconnected");
+    await page.waitForTimeout(1500);
+    await heard();
+    await run.rows("after sending while away");
+  });
+  await step("the program hangs", async () => {
+    await marked(run, "#title");
+    await write("Hang");
+    site.signal("SIGSTOP");
+    cleanUp.defer(() => site.signal("SIGCONT"));
+    await write("ing words");
+    await press("Send now");
+    await page.waitForTimeout(6500);
+  });
+  await step("the program goes on", async () => {
+    site.signal("SIGCONT");
+    await person.seesNoLonger("Disconnected");
+    await page.waitForTimeout(1500);
+    await heard();
+  });
+  await step("loaded again while the program is killed", async () => {
+    await marked(run, "#new");
+    await write("Kept over a kill");
+    site.signal("SIGKILL");
+    await write(" and a reload");
+    await page.waitForTimeout(200);
+    await page.reload();
+    await page.waitForTimeout(2500);
+    await run.rows("after the kill and the reload");
+  });
+  assert.deepEqual(run.failed(), []);
+});
+
+test("the program of a driven window dies", { timeout: 300_000 }, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const loop = await openWholeLoop(cleanUp);
+  await loop.browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await loop.open("/acceptance/plants");
+  const run = await runOn(page, "driven-dies");
+  await run.step("written", async () => {
+    await marked(run, "#new");
+    await run.write("Before");
+  });
+  await run.step("the program is dead", async () => {
+    await loop.kill();
+    await run.write(" and after");
+    await page.waitForTimeout(6000);
+    run.note(`It asks to stay: ${await asksToStay(run)}`);
+  });
+  await run.step("sent without a program", () => run.press("Send now"));
+  const again = await loop.open("/acceptance/plants");
+  const next = await runOn(again, "driven-dies-again");
+  await next.step("opened again", async () => {
+    await again.waitForTimeout(1500);
+    await next.rows("after it was opened again");
+    next.note(
+      `The field says: ${await next.person.words("Comment").catch((error: Error) => error.message.slice(0, 200))}`,
+    );
+  });
+  await next.step("sent", async () => {
+    await next.press("Send all");
+    const batches = await agentWith(loop.ask).hears();
+    next.note(`The agent heard: ${JSON.stringify(batches).slice(0, 700)}`);
+  });
+  assert.deepEqual([...run.failed(), ...next.failed()], []);
+});
+
+test("seven tabs of one dev server", { timeout: 600_000 }, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { url, ask } = await serveWithTool(cleanUp);
+  const profile = await profileWith(cleanUp);
+  const agent = agentWith(ask as never);
+  const tabs: Run[] = [];
+  for (let at = 1; at <= 7; at += 1) {
+    const page = await profile.newPage();
+    await page.goto(`${url}acceptance/plants`);
+    tabs.push(await runOn(page, `seven-tabs-${at}`, { looks: false }));
+  }
+  for (const [at, tab] of tabs.entries()) {
+    await tab.page.bringToFront();
+    await tab.step("written", async () => {
+      await marked(tab, `#bed-${at + 1}`);
+      await tab.write(`From tab ${at + 1}`);
+      tab.note(`Words at risk: ${await asksToStay(tab)}`);
+      await tab.press("Add");
+    });
+  }
+  const first = tabs[0] ?? assert.fail("There is no tab.");
+  await first.page.bringToFront();
+  await first.step("all of them in the first", async () => {
+    await first.page.waitForTimeout(800);
+    await first.rows("in the first tab");
+  });
+  await first.step("sent from the first", async () => {
+    await first.press("Send all");
+    const batches = (await agent.hears()) as unknown as { comments: { text: string }[] }[];
+    first.note(
+      `The agent heard: ${JSON.stringify(batches.map(({ comments }) => comments.map(({ text }) => text)))}`,
+    );
+    await agent.replies(["c3", "question", "Which bed is this?"]);
+  });
+  for (const tab of tabs.slice(1)) {
+    await tab.page.bringToFront();
+    await tab.step("afterwards", async () => {
+      await tab.page.waitForTimeout(500);
+      await tab.rows("afterwards");
+    });
+  }
+  await first.step("one tab loaded again", async () => {
+    await first.page.bringToFront();
+    const begun = Date.now();
+    await first.page.reload();
+    await first.person.sees("Which bed is this?");
+    first.note(`Loaded again after ${Date.now() - begun} ms`);
+  });
+  assert.deepEqual(
+    tabs.flatMap((tab) => tab.failed()),
+    [],
+  );
+});
+
 const devices: Readonly<Record<string, BrowserContextOptions>> = {
   "hosted-desktop": {},
   "hosted-dark": { colorScheme: "dark" },
@@ -415,18 +606,31 @@ for (const [name, options] of Object.entries(devices)) {
       await page.waitForTimeout(2500);
       note(`The service has ${site.service.entries.length} now.`);
     });
-    await step("half written and loaded again", async () => {
-      await press("Point");
-      await person.mayMark();
-      await hit(await on("#about"));
-      await person.sees("Add");
-      await write("Half a sent");
-      await page.reload();
-      await page.waitForTimeout(1500);
-      note(
-        `After the reload: ${await person.words("Comment").catch((error: Error) => error.message.slice(0, 300))}`,
-      );
-    });
+    for (const [words, pause, selector] of [
+      ["Typed as a person types", 90, "#about"],
+      ["Typed very fast", 0, "#bed-1"],
+    ] as const) {
+      await step(`${words} and loaded again at once`, async () => {
+        await press("Point");
+        await person.mayMark();
+        await hit(await on(selector));
+        await person.sees("Add");
+        await write(words, pause);
+        await page.reload();
+        await page.waitForTimeout(1500);
+        note(`After the reload the tool is ${(await has("Feedback")) ? "closed" : "open"}`);
+      });
+      await step(`${words} and opened again`, async () => {
+        if (await has("Feedback")) {
+          await press("Feedback");
+          await page.waitForTimeout(900);
+        }
+        if (await has("Unfold")) {
+          await press("Unfold");
+        }
+        await run.rows(words);
+      });
+    }
     await step("a second tab", async () => {
       const other = await profile.newPage();
       await other.goto(page.url());

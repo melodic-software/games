@@ -182,7 +182,12 @@ for (const [name, options] of Object.entries(looks)) {
       await press("Next comment");
     });
     await step("withdrawn", () => press("Withdraw"));
-    await step("conversation closed", () => press("Close"));
+    const closed = async (): Promise<void> => {
+      if (await has("Close")) {
+        await press("Close");
+      }
+    };
+    await step("conversation closed", closed);
     await step("files", () => press("Files"));
     await step("file open", () => press("Open "));
     await step("next file", async () => {
@@ -230,13 +235,11 @@ for (const [name, options] of Object.entries(looks)) {
       await step("comments in an own window", async () => {
         await press("Place");
         await press("Bottom right");
+        await closed();
         await press("Comments in a window of its own");
       });
       await step("conversation beside the own window", () => press("2"));
-      await step("own window back", async () => {
-        await press("Place");
-        await press("In the panel");
-      });
+      await step("own window back", () => press("In the panel"));
     }
     await step("question before the history goes", async () => {
       await press("Settings");

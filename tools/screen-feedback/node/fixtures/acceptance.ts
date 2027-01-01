@@ -238,7 +238,8 @@ export interface Run {
   hit(at: Point): Promise<void>;
   on(selector: string, across?: number): Promise<Point>;
   draw(tool: string, from: Point, to: Point): Promise<void>;
-  write(words: string): Promise<void>;
+  write(words: string, pause?: number): Promise<void>;
+  rows(when: string): Promise<void>;
 }
 const slug = (words: string): string =>
   words
@@ -264,6 +265,10 @@ export async function runOn(
       note(`CONSOLE ${said.type()} after ${count}: ${said.text().slice(0, 300)}`);
     }
   });
+  page.on("dialog", async (dialog) => {
+    note(`ASKED after ${count}: ${dialog.type()} ${dialog.message()}`);
+    await dialog.accept();
+  });
   const lookWith = <Result>(source: string): Promise<Result> =>
     person.look({ toString: () => source } as unknown as (root: ShadowRoot) => Result);
   const keyAt = (name: string): Promise<Point | undefined> =>
@@ -275,7 +280,7 @@ export async function runOn(
       if (!key) return undefined;
       const middle = () => { const { x, y, width, height } = key.getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 }; };
       const first = middle();
-      if (!key.contains(root.elementFromPoint(first.x, first.y))) key.scrollIntoView({ block: "nearest" });
+      if (!key.contains(root.elementFromPoint(first.x, first.y))) key.scrollIntoView({ block: "center" });
       for (let last = middle(), tries = 0; tries < 90; tries += 1) {
         await new Promise((seen) => requestAnimationFrame(seen));
         const now = middle();
@@ -380,8 +385,16 @@ export async function runOn(
       }
       await person.sees("Add");
     },
-    async write(words) {
-      await page.keyboard.type(words);
+    async write(words, pause = 0) {
+      await page.keyboard.type(words, { delay: pause });
+    },
+    async rows(when) {
+      const rows = await person.look((root) =>
+        [...root.querySelectorAll<HTMLElement>(".threads > li")].map((one) =>
+          one.textContent.replaceAll("\n", " | "),
+        ),
+      );
+      note(`List ${when}: ${JSON.stringify(rows).slice(0, 1200)}`);
     },
   };
   return run;

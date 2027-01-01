@@ -16,10 +16,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [fc1921b346042e7be2ede023838efbede4106bec]
+        target: [ece1b12e532d12d439c8775232e97e010323a997]
         part: [looks-1, looks-2, states, keys, pages, journeys]
         include:
-          - target: 537d2ebdad17653c43ce24a7f5b5495098996bf9
+          - target: 0778eacfe668311893a865c012dcba3f9da5c7cd
             part: request
     steps:
       - name: Check out the version that is tested

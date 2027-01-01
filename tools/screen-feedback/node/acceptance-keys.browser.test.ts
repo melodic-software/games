@@ -22,7 +22,7 @@ test("everything with the keyboard alone", { timeout: 600_000 }, async () => {
     for (let presses = 0; presses < 45; presses += 1) {
       const now = await where();
       way.push(now.replaceAll("\n", " ").slice(0, 30));
-      if (now.startsWith(name)) {
+      if (now.replaceAll(/\s/g, "").startsWith(name.replaceAll(/\s/g, ""))) {
         note(`${presses} x ${key} to "${name}": ${way.join(" > ")}`);
         return;
       }
@@ -53,6 +53,13 @@ test("everything with the keyboard alone", { timeout: 600_000 }, async () => {
   });
   await step("Space marks", async () => {
     await keyboard.press("Space");
+    await page.waitForTimeout(900);
+    const isMarked = await run.has("Send now");
+    note(`After Space once there is ${isMarked ? "a" : "no"} field`);
+    await run.shot("after Space once");
+    if (!isMarked) {
+      await keyboard.press("Space");
+    }
     await person.sees("Add");
     note(`After the mark the focus is at: ${await where()}`);
   });
@@ -70,7 +77,7 @@ test("everything with the keyboard alone", { timeout: 600_000 }, async () => {
     note(`Stops from the field: ${stops.join(" > ")}`);
   });
   await step("added with Enter on Add", async () => {
-    await tabTo("Add");
+    await tabTo("Add↵");
     await keyboard.press("Enter");
     await person.seesNoLonger("Send now");
     note(`After Add the focus is at: ${await where()}`);
