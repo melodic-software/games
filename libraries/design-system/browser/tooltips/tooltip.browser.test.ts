@@ -23,6 +23,7 @@ type Point = typeof save;
 
 async function putControls(page: Page): Promise<Page> {
   await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.evaluate(() => new Promise(requestAnimationFrame));
   await page.clock.install({ time: 0 });
   await page.evaluate(async (description) => {
     const parts: typeof import("../index.ts") = await import(`${location.origin}/index.ts`);
@@ -198,6 +199,66 @@ test("the description stands under the name, in lighter letters", inBrowser, asy
   assert.ok(description.top >= name.bottom);
   assert.ok(description.weight < name.weight);
 });
+
+for (const size of [window, { width: 320, height: 568 }, { width: 700, height: 200 }]) {
+  const { width, height } = size;
+  const title = `At ${width} x ${height} a tooltip ran out of the window, or covered its button.`;
+  test(title, inBrowser, async (t) => {
+    const page = await putControls(await openExample(t, size));
+    const openAt = async (x: number, y: number) => {
+      const button = page.locator("#save");
+      await button.evaluate(
+        (node, [left, top]) => {
+          node.ariaDescription = "Keeps every value on this computer until you clear it. ".repeat(
+            3,
+          );
+          Object.assign(node.style, {
+            left: `${left}%`,
+            top: `${top}%`,
+            translate: `-${left}% -${top}%`,
+          });
+        },
+        [x, y],
+      );
+      const under = await button.boundingBox();
+      assert.ok(under);
+      await restOn(page, { x: under.x + under.width / 2, y: under.y + under.height / 2 });
+      const seen = await page.locator(".tip").evaluate((node, key) => {
+        const box = node.getBoundingClientRect();
+        const isBeside = box.right <= key.x || box.left >= key.x + key.width;
+        const isAboveIt = box.bottom <= key.y;
+        const isBelowIt = box.top >= key.y + key.height;
+        const isInWindow =
+          Math.min(box.left, box.top, innerWidth - box.right, innerHeight - box.bottom) >= 0;
+        const isWhole = node.scrollHeight <= node.clientHeight;
+        return {
+          width: box.width,
+          isGood: (isBeside || isAboveIt || isBelowIt) && isInWindow && isWhole,
+        };
+      }, under);
+      await page.keyboard.press("Escape");
+      await moveTo(page, { x: 0, y: y > 50 ? 0 : height - 1 });
+      return seen;
+    };
+    const places = [
+      [0, 0],
+      [100, 0],
+      [50, 50],
+      [0, 100],
+      [100, 100],
+      [0, 0],
+    ] as const;
+    const seen: Awaited<ReturnType<typeof openAt>>[] = [];
+    for (const [x, y] of places) {
+      seen.push(await openAt(x, y));
+    }
+    assert.deepEqual(
+      places.filter((_, at) => !seen[at]?.isGood),
+      [],
+    );
+    assert.equal(seen.at(-1)?.width, seen[0]?.width, "the last place leaves no width behind");
+  });
+}
 
 test("a button with words shows only what it does", inBrowser, async (t) => {
   const page = await openWithMouse(t);

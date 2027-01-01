@@ -48,12 +48,7 @@ function spokenWords(node: Element): string {
 function labelOf(control: HTMLElement): string {
   const labels = "labels" in control ? (control.labels as NodeListOf<HTMLElement> | null) : null;
   const saidBy = (nodes: Iterable<Element>): string => [...nodes].map(spokenWords).join(" ");
-  const names = [
-    saidBy(control.ariaLabelledByElements ?? []),
-    control.ariaLabel ?? "",
-    saidBy(labels ?? []),
-    control.getAttribute("alt") ?? "",
-  ];
+  const names = [control.ariaLabel ?? "", saidBy(labels ?? []), control.getAttribute("alt") ?? ""];
   return names.map(plain).find((name) => name !== "") ?? "";
 }
 

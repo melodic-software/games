@@ -39,14 +39,7 @@ export function openOnLongPress({ root, signal, hasTooltip, open }: LongPress): 
         forget();
       }
     }, holdMilliseconds);
-    press = {
-      finger: pointerId,
-      x: clientX,
-      y: clientY,
-      opening,
-      isReading: false,
-      isDown: true,
-    };
+    press = { finger: pointerId, x: clientX, y: clientY, opening, isReading: false, isDown: true };
   }
   function lift({ pointerId }: PointerEvent): void {
     if (press?.finger !== pointerId) {

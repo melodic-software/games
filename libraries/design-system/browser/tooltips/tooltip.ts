@@ -1,23 +1,13 @@
 import { make, say } from "../dom/element.ts";
-import { clamp } from "../scale.ts";
+import { placeBesideKey } from "../placement/place-beside.ts";
 import { followMouse } from "./hover.ts";
 import { openOnLongPress } from "./long-press.ts";
 import { controlAt, readLines, takeTitle } from "./tooltip-text.ts";
 
 const waitMilliseconds = 350;
 const leaveMilliseconds = 400;
-const pixelsApart = 6;
 const textSources = ["title", "aria-label", "aria-description"];
 const closingKinds = ["pointerdown", "keydown", "wheel"];
-
-function placeAt(node: HTMLElement, control: HTMLElement): void {
-  const { left, right, top, bottom } = control.getBoundingClientRect();
-  const { offsetWidth: wide, offsetHeight: high } = node;
-  const isBelow = bottom + pixelsApart + high <= innerHeight;
-  const across = clamp((left + right - wide) / 2, pixelsApart, innerWidth - wide - pixelsApart);
-  node.style.left = `${Math.round(across)}px`;
-  node.style.top = `${Math.round(isBelow ? bottom + pixelsApart : top - high - pixelsApart)}px`;
-}
 
 function makeCard() {
   const name = make("span");
@@ -48,7 +38,7 @@ function makeCard() {
     key.hidden = lines.key === "";
     second.hidden = lines.description === "";
     node.showPopover();
-    placeAt(node, control);
+    placeBesideKey(node, control, { isCentered: true });
     return true;
   }
   return { node, show, hide };

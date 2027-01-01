@@ -56,17 +56,12 @@ export function followMouse({ root, tooltip, signal }: Hover) {
         act(event);
       }
     };
-    node.addEventListener(kind, actForMouse, {
-      signal,
-      capture: kind === "pointerdown",
-    });
+    node.addEventListener(kind, actForMouse, { signal, capture: kind === "pointerdown" });
   }
   hear(root, "pointerover", ({ target }) => moveTo(target instanceof Element ? target : undefined));
   hear(root.host, "pointerleave", () => moveTo(undefined));
   hear(root, "pointerdown", () => {
     pressed = under;
   });
-  return {
-    isStillOnPressed: (control: HTMLElement): boolean => control === pressed,
-  };
+  return { isStillOnPressed: (control: HTMLElement): boolean => control === pressed };
 }
