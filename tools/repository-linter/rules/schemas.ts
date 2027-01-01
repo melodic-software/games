@@ -89,11 +89,16 @@ function checkFormatName(root: string, schema: string, report: Report): void {
   }
 }
 
+const isReadForOthers = (path: string): boolean =>
+  /^(?:module|package)\.json$/.test(basename(path)) || isSchema(path);
+
 export function checkFormats(held: HeldFiles, report: Report): void {
   const { files, root, selection, settings } = held;
+  const isWanted = (path: string): boolean => selection.includes(path) || isReadForOthers(path);
   const readable = files
-    .filter((path) => path.endsWith(".json") && isBelowParentFolder(settings, path))
-    .filter((path) => !selection.includes(path) || parses(root, report, path));
+    .filter((path) => path.endsWith(".json"))
+    .filter((path) => path === "package.json" || isBelowParentFolder(settings, path))
+    .filter((path) => !isWanted(path) || parses(root, report, path));
   const ajv = new Ajv2020({ allErrors: true, verbose: true, strict: false });
   const place = { ajv, root };
   const schema = readJson(house, schemaOfModules);

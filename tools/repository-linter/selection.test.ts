@@ -142,6 +142,7 @@ test("a selection holds what it names and the record beside it, and nothing else
 function plantCommit() {
   const root = mkdtempSync(join(workshop, "staged-"));
   cpSync(good, root, { recursive: true });
+  put(root, "package.json", { name: "@melodic-software/try" });
   commit(root);
   return {
     root,
@@ -149,8 +150,8 @@ function plantCommit() {
     look: () => {
       const command = join(house, "tools/repository-linter/commands/check.ts");
       const words = [command, "--files-only", "--before-commit", "--root", root];
-      const { status, output } = run("node", words, { cwd: house });
-      return { status, output };
+      const { status, output, errors } = run("node", words, { cwd: house });
+      return { status, output: `${output}${errors}` };
     },
   };
 }
@@ -229,3 +230,43 @@ test("changed settings are held against every file", () => {
   assert.doesNotMatch(output, notTouched);
   assert.equal(status, 1);
 });
+
+const settingsOnDisk = /^ {2}What the staged settings say\..*\n {4}repository-linter\.json$/m;
+
+test("settings that are not staged are named, because they decided every rule", () => {
+  const { root, stage, look } = plantCommit();
+  merge(root, settingsFile, { rules: { naming: { forbiddenWords: ["storm"] } } });
+  put(root, fault, "export {};\n");
+  stage(fault);
+  const { status, output } = look();
+  assert.match(output, settingsOnDisk);
+  assert.equal(status, 0);
+});
+
+test("settings that Git does not hold are named", () => {
+  const { root, look } = plantCommit();
+  askGit(root, "rm", "--cached", "--quiet", "--", settingsFile);
+  assert.match(look().output, settingsOnDisk);
+});
+
+test("a record whose picture is not staged is refused", () => {
+  const { root, stage, look } = plantCommit();
+  put(root, `${kites}/browser/art/dark.svg`, "<svg />\n");
+  put(root, `${kites}/browser/art/dark.svg.license`, "madeWith: a pen\n");
+  stage(`${kites}/browser/art/dark.svg.license`);
+  const { status, output } = look();
+  assert.match(output, /dark\.svg\.license\n {2}describes a file that is gone/);
+  assert.equal(status, 1);
+});
+
+for (const path of ["package.json", `${kites}/package.json`, `${waving}/module.json`]) {
+  test(`an untouched ${path} that is broken on disk is named`, () => {
+    const { root, stage, look } = plantCommit();
+    put(root, path, "{");
+    put(root, `${kites}/browser/second.ts`, "export const second = 2;\n");
+    stage(`${kites}/browser/second.ts`);
+    const { status, output } = look();
+    assert.match(output, new RegExp(`^${RegExp.escape(path)}\\n {2}is not valid JSON`, "m"));
+    assert.equal(status, 1);
+  });
+}
