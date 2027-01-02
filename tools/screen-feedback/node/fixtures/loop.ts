@@ -12,7 +12,7 @@ import type { Browser, BrowserContext, Page } from "playwright-core";
 
 import type { Reply } from "../../core/generated/feedback-log.ts";
 import { callProcess } from "../call-process.ts";
-import { findStore, makeStore, type Store } from "../find-store.ts";
+import { environmentForGit, findStore, makeStore, type Store } from "../find-store.ts";
 import { folderStorage } from "../folder-storage.ts";
 import { runProcess } from "../process.ts";
 import type { Request } from "../requests.ts";
@@ -123,7 +123,7 @@ async function openLoopWith(
   const site = await servePages(cleanUp);
   const folder = mkdtempSync(join(temporary, "feedback-"));
   allWindows.defer(() => rmSync(folder, { recursive: true, force: true, maxRetries: 10 }));
-  mkdirSync(join(folder, ".git"));
+  execFileSync("git", ["init", "--quiet"], { cwd: folder, env: environmentForGit() });
   const [state, config] = [join(folder, "state"), join(folder, "config")];
   const personFile = join(config, "screen-feedback", "settings.json");
   if (!isNew) {

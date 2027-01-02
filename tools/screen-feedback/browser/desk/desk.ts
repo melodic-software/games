@@ -42,6 +42,7 @@ interface Given
     | "toolsToMarkWith"
     | "pointAt"
     | "pageSeen"
+    | "pageTrial"
     | "tryOn"
     | "hasReplies"
     | "hasRepository"
@@ -72,6 +73,7 @@ export function openDesk({
   pointAt,
   toolsToMarkWith,
   pageSeen,
+  pageTrial,
   tryOn,
   hasReplies: isAnswered,
   hasRepository,
@@ -169,6 +171,7 @@ export function openDesk({
     explain,
     toolsToMarkWith,
     pageSeen,
+    pageTrial,
     tryOn,
     hasReplies: isAnswered,
     hasRepository,

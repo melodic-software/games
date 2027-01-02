@@ -35,7 +35,6 @@ import { type KeptAnswers, keepAnswers } from "./kept-answers.ts";
 import { hearKeyboard, isTextField } from "./keyboard.ts";
 import { lineList } from "./line-list.ts";
 import { otherRequests } from "./other-requests.ts";
-import { valuesOnPage } from "./page-settings.ts";
 import { requestsPutAway } from "./put-away.ts";
 import { seatsOf } from "./seats.ts";
 import { type StepActs, type StepView, stepView } from "./step-view.ts";
@@ -71,7 +70,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
   let trouble = "";
   let isEarlierTold = true;
   const ended = endedRequests(desk);
-  const onPage = valuesOnPage();
+  const onPage = desk.pageTrial;
   const past = requestsPutAway(session, { redraw: () => view && show(view), turnTo });
   const others = otherRequests(turnTo);
 
@@ -148,11 +147,12 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     () => void close(),
   );
   const foot = make("div", { class: "request-foot" }, details, nextKey);
+  const head = make("div", { class: "request-head" }, make("div", {}, title, about), place);
   const window = word(hasReplies ? "request.window" : "request.windowOfMakers");
   const seats = seatsOf({
     label: window,
     name,
-    head: make("div", { class: "request-head" }, make("div", {}, title, about), place),
+    head,
     front: [news, others.node, talk.newest, core, told],
     rest,
     foot,
@@ -402,7 +402,12 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     const isSent = phase === "sent";
     nextKey.disabled = phase !== "step";
     sendKey.disabled = isSent;
-    foot.replaceChildren(details, isShort() ? sendKey : nextKey);
+    if (isSent) {
+      head.append(details);
+      foot.replaceChildren();
+    } else {
+      foot.replaceChildren(details, isShort() ? sendKey : nextKey);
+    }
     foot.toggleAttribute("data-sent", isSent);
     back.disabled = !(phase === "check" || (phase === "step" && stepNow() > 0));
     back.hidden = isSent;

@@ -5,19 +5,26 @@ import { offMiddle } from "@melodic-software/browser-fixtures/ink.ts";
 
 import { inBrowser, openRoundPage, press } from "../node/fixtures/open-round.ts";
 
-const views = { overview: "", question: "2", answer: "PageDown 2", result: "r" };
+const views = [
+  { view: "start", keys: "", words: "1. " },
+  { view: "answering", keys: "2", words: "Question 1 of 2" },
+  { view: "answering", keys: "PageDown 2", words: "Question 2 of 2" },
+  { view: "result", keys: "r", words: "" },
+];
 
 for (const scale of [1, 1.25, 1.5, 2]) {
   test(`letters stand in the middle of what carries them at ${scale}`, inBrowser, async (t) => {
     const { page } = await openRoundPage(t, undefined, scale);
-    for (const [view, keys] of Object.entries(views)) {
+    for (const { view, keys, words } of views) {
       if (keys) {
         await press(page, keys);
       }
+      const shown = page.locator(`.round[data-view="${view}"]`);
+      await shown.getByText(words).filter({ visible: true }).first().waitFor();
       await page.waitForTimeout(300);
       for (const colorScheme of ["light", "dark"] as const) {
         await page.emulateMedia({ colorScheme });
-        assert.deepEqual(await offMiddle(page), [], `${view}, ${colorScheme}`);
+        assert.deepEqual(await offMiddle(page), [], `${view} ${words}, ${colorScheme}`);
       }
     }
   });
