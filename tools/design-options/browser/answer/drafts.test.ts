@@ -8,9 +8,11 @@ import {
   optionIn,
   type Spot,
 } from "../../core/answer.ts";
-import { smallRound } from "../../node/fixtures/small-round.ts";
+import { changedRound, smallRound } from "../../node/fixtures/small-round.ts";
 import { openDrafts, passingShelf, sortDrafts } from "./drafts.ts";
+import { inOption } from "./edits.ts";
 import { takeDraft, unsavedIn } from "./merge-draft.ts";
+import { openSession } from "./session.ts";
 
 const place = { question: "water", option: "ripples" };
 const ripples = (answer: DesignAnswer): AnsweredOption => optionIn(answer, place) as AnsweredOption;
@@ -94,4 +96,83 @@ test("A spot that only says to keep something is not lost with the window", () =
   const spot = { id: 1, file: "a.png", shows: "Drawn A", point: [20, 50] } as const;
   const draft = said(900, { spots: [{ ...spot, point: [20, 50], means: "keep", words: "" }] });
   assert.equal(unsavedIn(draft, said(500)).length, 1);
+});
+
+test("Words for an option that was added after the draft was written vanished.", () => {
+  const added = { question: "water", option: "foam" };
+  const round = changedRound("today", "ripples", "glints", "foam");
+  const saved = answerTo(round, "owner", said(500));
+  const draft = { place: "a", knows: [500], answer: said(600, { words: "Too white." }) };
+  const { goesOn } = sortDrafts([draft], saved);
+  assert.ok(goesOn);
+  const session = openSession(goesOn.answer, () => undefined);
+  session.write(inOption(added, (own) => Object.assign(own, { words: "Softer foam." })));
+  assert.equal(optionIn(session.now, added)?.words, "Softer foam.");
+  assert.equal(ripples(session.now).words, "Too white.");
+});
+
+test("Taken words for an option that the saved answer lacks were thrown away", () => {
+  const spot: Spot = {
+    id: 1,
+    file: "a.png",
+    shows: "Drawn A",
+    point: [20, 50],
+    means: null,
+    words: "This ring.",
+  };
+  const draft = said(900, { verdict: "almost", words: "Too white.", spots: [spot] });
+  const saved = answerTo(changedRound("today", "glints"), "owner", null);
+  const glints = optionIn(saved, { question: "water", option: "glints" });
+  Object.assign(glints as AnsweredOption, { spots: [{ ...spot, words: "Too bright." }] });
+  const taken = takeDraft(draft, saved);
+  const { verdict, words, spots } = ripples(taken);
+  assert.deepEqual(
+    [verdict, words, spots.map((one) => [one.id, one.words])],
+    ["almost", "Too white.", [[2, "This ring."]]],
+  );
+  assert.equal(unsavedIn(draft, taken).length, 0);
+});
+
+test("Words for an option that no longer exists are shown, and can be taken", () => {
+  const round = changedRound("today", "glints");
+  const gone = { ...round, questions: round.questions.slice(1) };
+  const saved = answerTo(gone, "owner", null);
+  const draft = { place: "a", knows: [500], answer: said(900, { keep: "The outer ring." }) };
+  const { toAsk, done } = sortDrafts([draft], saved);
+  assert.deepEqual([toAsk, done], [[draft], []]);
+  assert.deepEqual(
+    unsavedIn(draft.answer, saved).map(({ said: words }) => words),
+    ["The outer ring."],
+  );
+  const taken = takeDraft(draft.answer, saved);
+  assert.equal(ripples(answerTo(gone, "owner", taken)).keep, "The outer ring.");
+  assert.equal(
+    taken.questions.find(({ id }) => id === "water")?.options.length,
+    1,
+    "What the draft says nothing about does not come back",
+  );
+});
+
+test("Words counted as saved when they only stood inside another word.", () => {
+  const draft = said(900, { words: "red", keep: "The ring." });
+  const saved = said(500, { words: "bored", keep: "Not this. The ring." });
+  assert.deepEqual(
+    unsavedIn(draft, saved).map(({ said: words }) => words),
+    ["red"],
+  );
+  assert.equal(ripples(takeDraft(draft, saved)).words, "bored\nred");
+  assert.equal(ripples(takeDraft(saved, draft)).words, "red\nbored");
+  assert.equal(ripples(takeDraft(draft, saved)).keep, "Not this. The ring.");
+});
+
+test("Sentences in another order counted as saved.", () => {
+  const draft = said(900, { words: "Move left. Then right. Move left." });
+  const saved = said(500, { words: "Then right. Move left." });
+  assert.equal(unsavedIn(draft, saved).length, 1);
+  assert.equal(ripples(takeDraft(draft, saved)).words, "Move left. Then right. Move left.");
+  const turned = said(500, { words: "Move left. Now. Then right." });
+  assert.equal(
+    ripples(takeDraft(saved, turned)).words,
+    "Move left. Now. Then right.\nThen right. Move left.",
+  );
 });

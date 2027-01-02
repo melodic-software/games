@@ -1,6 +1,13 @@
 import { basename, dirname, join } from "node:path/posix";
 
-import { filesIn, matches, type Repository, readText, selectedPieces } from "./repository.ts";
+import {
+  filesIn,
+  matches,
+  type Repository,
+  readJson,
+  readText,
+  selectedPieces,
+} from "./repository.ts";
 import { moduleOf } from "./settings.ts";
 
 const marker = "// @generated from";
@@ -85,6 +92,12 @@ export function selectedTypes(
   return new Map([...wanted].filter(isSelected));
 }
 
+function requireValidSchemas({ files, root }: Repository): void {
+  for (const schema of files.filter(isSchema)) {
+    readJson(root, schema);
+  }
+}
+
 export async function contractTypes(
   repository: Repository,
   wanted: ReadonlyMap<string, WantedType> = wantedTypes(repository),
@@ -113,7 +126,12 @@ export async function contractTypes(
         ),
       ] as const,
   );
-  return new Map(await Promise.all(types));
+  try {
+    return new Map(await Promise.all(types));
+  } catch (error) {
+    requireValidSchemas(repository);
+    throw error;
+  }
 }
 
 /** Types that were made once, and that nobody imports any more or whose format is gone. */

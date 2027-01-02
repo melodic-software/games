@@ -36,7 +36,7 @@ jobs:
       contents: read
     steps:
       - name: Aggregate lane results
-        uses: melodic-software/ci-workflows/.github/actions/pr-require-checks/report-ci-status@main
+        uses: melodic-software/ci-workflows/.github/actions/pr-require-checks/report-ci-status@v1
         with:
           options-json: |
             {
