@@ -8,8 +8,8 @@ concurrency:
   group: measure-waiting-drafts-${{ github.sha }}
   cancel-in-progress: false
 jobs:
-  take-pictures:
-    name: Take Pictures (${{ matrix.number }})
+  compare-pictures:
+    name: Compare Pictures (${{ matrix.number }})
     if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
     runs-on: ${{ vars.RUNNER_ROLE_HOSTED_BUILD || 'ubuntu-24.04' }}
     timeout-minutes: 20
