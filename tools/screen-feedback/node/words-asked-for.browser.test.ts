@@ -188,6 +188,31 @@ suite("an answer that asks for words", { concurrency: 3 }, () => {
     },
   );
 
+  test(
+    "no help stands over the question until the person comes to the field",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { person, page } = await asked(cleanUp, "approve", atRow);
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      const help = () =>
+        person.look(
+          (root) => root.querySelector(".tip:popover-open .tip-description")?.textContent ?? "",
+        );
+      await person.goToKey("Details");
+      await page.keyboard.press("2");
+      await person.seesKey(field);
+      assert.equal(await person.focused(), field);
+      await page.waitForTimeout(600);
+      assert.equal(await help(), "");
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Shift+Tab");
+      assert.equal(await person.focused(), field);
+      const says = "Say it in your own words. Enter goes on.";
+      assert.equal(await valueAtLast(help, says), says);
+    },
+  );
+
   test("a question for words has the focus in its field", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { person, page } = await asked(cleanUp, "approve", {
