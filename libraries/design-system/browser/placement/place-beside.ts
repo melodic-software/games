@@ -21,6 +21,8 @@ export interface Surroundings {
   readonly grips?: readonly Box[];
   /** What the card gets smaller for. The first comes first: where it cannot stay clear, nothing changes. */
   readonly clear?: readonly Box[];
+  /** Keys of others. They stay in reach also where what they belong to cannot stay clear. */
+  readonly keys?: readonly Box[];
   /** The card gets smaller to leave them clear, but not smaller than this. */
   readonly least?: Card;
 }
@@ -102,22 +104,26 @@ function largestRoomsWithout(rooms: readonly Box[], thing: Box, least: Card): re
 
 /** Where a card hides as little as possible, and stands near what it is about. */
 export function besidePlace(card: Card, around: Surroundings): Placed {
-  const { clear = [], least = card, room, gap } = around;
+  const { clear = [], keys = [], least = card, room, gap } = around;
   const usual = placeIn(card, around);
-  const isClear = clear.every((thing) => hiddenOf(thing, boxOf(usual)) === 0);
-  if (isClear) {
+  const isClearOf = (things: readonly Box[]): boolean =>
+    things.every((thing) => hiddenOf(thing, boxOf(usual)) === 0);
+  if (isClearOf([...keys, ...clear])) {
     return usual;
   }
   const leastRoom = { width: least.width + 2 * gap, height: least.height + 2 * gap };
+  const roomsBeside = (things: readonly Box[], rooms: readonly Box[]): readonly Box[] =>
+    things.reduce((all, thing) => {
+      const without = largestRoomsWithout(all, thing, leastRoom);
+      return without.length > 0 ? without : all;
+    }, rooms);
+  const besideKeys = roomsBeside(keys, [room]);
   const [first, ...others] = clear;
-  const besideFirst = first ? largestRoomsWithout([room], first, leastRoom) : [];
-  if (besideFirst.length === 0) {
+  const besideFirst = first ? largestRoomsWithout(besideKeys, first, leastRoom) : [];
+  if (besideFirst.length === 0 && isClearOf(keys)) {
     return usual;
   }
-  const rooms = others.reduce((all, thing) => {
-    const without = largestRoomsWithout(all, thing, leastRoom);
-    return without.length > 0 ? without : all;
-  }, besideFirst);
+  const rooms = besideFirst.length === 0 ? besideKeys : roomsBeside(others, besideFirst);
   const costOf = ({ width, height, cost }: Found): number =>
     cost + card.width * card.height - width * height;
   return rooms
@@ -214,7 +220,6 @@ export function keepInside(node: HTMLElement, { room, gap }: Omit<Surroundings, 
   node.style.top = `${Math.round(fitIn(node.offsetTop, node.offsetHeight, stretch))}px`;
 }
 
-/** Outside of the whole list, so that no other row is covered. */
 export function placeBesideRow(node: HTMLElement, row: HTMLElement, list: HTMLElement): void {
   sizeWithAllRoom(node);
   const { left, right, top, bottom } = list.getBoundingClientRect();

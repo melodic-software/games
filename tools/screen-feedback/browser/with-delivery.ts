@@ -2,7 +2,6 @@ import type { Offered } from "../core/check-request.ts";
 import type { Sharing } from "../core/contracts.ts";
 import { type Delivery, openDeliveries, patienceMilliseconds } from "../core/deliver.ts";
 import { readDeliveredReply } from "../core/delivered-reply.ts";
-import { limits } from "../core/limits.ts";
 import { memoryStorage } from "../core/memory-storage.ts";
 import { openSettings } from "../core/open-settings.ts";
 import { openSession } from "../core/session.ts";
@@ -63,9 +62,7 @@ export function openWithDelivery(given: Destination, around: Around): void {
   const opened = storing.then((storage) =>
     openSession(storage, settings, { itemsInBatch: 1, keepsFiles: "until-taken" }),
   );
-  const ownDelivery = given.delivery((id) =>
-    storing.then(({ readFile }) => readFile(id, limits.fileBytes)),
-  );
+  const ownDelivery = given.delivery((id) => storing.then(({ readFile }) => readFile(id)));
   ownDelivery.onReply?.((reply) => {
     const known = readDeliveredReply({ ...reply });
     void opened.then(({ agent }) => agent.takeReply(known)).catch(reportError);

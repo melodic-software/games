@@ -75,9 +75,9 @@ test("a file opens large, and the keys go from one to the next", inBrowser, asyn
   await person.press("Next file");
   const about = `${Math.round(picture.length / 1000)} kB · 3 of 4`;
   await isSeen(person, { isOpen: true, name: "page.png", about, kind: "zoom-place" });
-  await person.press("Larger");
+  await person.press("Zoom in");
   await person.press("Next file");
-  await person.sees("No preview for this kind of file.");
+  await person.sees("No preview of this file.");
   const saved = page.waitForEvent("download");
   await person.look((root) => root.querySelector<HTMLElement>(".file-view a")?.click());
   assert.equal((await saved).suggestedFilename(), "plan.bin");

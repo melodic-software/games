@@ -13,7 +13,7 @@ export interface DesignRoundEvent {
    */
   question?: string;
   /**
-   * Id of the option.
+   * Id of the option. The round may no longer have it: then the text says so.
    */
   option?: string;
   verdict?: "yes" | "almost" | "no" | null;

@@ -189,3 +189,22 @@ test("a browser that was joined keeps its settings and stays open", {
   await wait(CLOSING_MS);
   assert.ok(own.isConnected());
 });
+
+test("a browser of a Playwright session was joined, and stays open with its page", {
+  skip: whyNoChromium(),
+}, async () => {
+  await using person = new AsyncDisposableStack();
+  const own = await startLocalChromium({}, person);
+  const page = await own.newPage();
+  await page.setContent("<title>Kites</title>");
+  const { endpoint } = await own.bind("kites");
+
+  const cleanUp = new AsyncDisposableStack();
+  const joined = await joinHeadedBrowser(endpoint, cleanUp);
+  assert.equal(await joined.contexts()[0]?.pages()[0]?.title(), "Kites");
+  await cleanUp.disposeAsync();
+
+  assert.ok(!joined.isConnected());
+  await wait(CLOSING_MS);
+  assert.equal(await page.title(), "Kites");
+});

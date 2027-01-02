@@ -94,6 +94,12 @@ const answersOf = (person: Person) =>
       });
   });
 
+const startsOf = (person: Person): Promise<number[]> =>
+  person.look((root) =>
+    [...root.querySelectorAll(".page-lists :is(h3, .entry-text > *:not(:empty))")].map(
+      (one) => one.getBoundingClientRect().x,
+    ),
+  );
 const rowsOf = (person: Person) =>
   person.look((root) =>
     [...root.querySelectorAll(".page-lists li")].map((entry) => {
@@ -373,6 +379,8 @@ for (const kind of kinds) {
               await rowsOf(person),
               entries.map(({ isBeside }) => ({ isBeside, isAtEnd: true, isApart: true })),
             );
+            const starts = new Set(await startsOf(person));
+            assert.equal(starts.size, 1, `one left edge: ${[...starts].join()}`);
           });
         });
       }

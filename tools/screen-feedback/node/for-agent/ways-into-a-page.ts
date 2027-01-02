@@ -29,7 +29,9 @@ export const waysIntoPage = `How the tool gets into a page:
          "targetNumber":12,"attachments":[{"filename":"picture-1.png","mimeType":"image/png","bytesBase64":"..."}],
          "pageState":{"level":3}}
       "id", "repository" and "message" are always there, "targetNumber" with data-issue-number="12",
-      "pageState" when the page hands over its state (browser/adapter.ts), and at most ${pictureLimits.most} pictures of ${pictureLimits.mostBytes / 1000} kB each. The same "id" can come again: store it once. Any JSON with
+      "pageState" when the page hands over its state (browser/adapter.ts),
+      and at most ${pictureLimits.most} pictures of ${pictureLimits.mostBytes / 1024 / 1024} MB each, as PNG or WebP. What a
+      camera wrote into a photo, such as the place, is gone. The same "id" can come again: store it once. Any JSON with
       a status of 200 to 299 accepts it; 400, 413 or 422 refuses it, and everything else is tried again.
       "pageState" leads back to the moment of the comment: open the page at "pagePath" and run
         globalThis.screenFeedback.state.restore(pageState)

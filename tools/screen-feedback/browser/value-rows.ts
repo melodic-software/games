@@ -221,6 +221,7 @@ export function valueRows(about: About) {
   return {
     list,
     foot,
+    attempt,
     opened: (): void => say(trouble, ""),
     joinIn(node: HTMLElement): void {
       const isReadyHere = (key: KeyAction): boolean =>
@@ -234,6 +235,9 @@ export function valueRows(about: About) {
           event.preventDefault();
         }
       });
+      for (const release of ["pointerup", "pointercancel", "keyup"]) {
+        node.addEventListener(release, showRows);
+      }
     },
     edit(isOpen: boolean): void {
       list.hidden = !isOpen;

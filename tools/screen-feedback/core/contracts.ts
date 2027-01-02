@@ -27,7 +27,7 @@ export interface Storage {
   giveNumber(given: NumberedComment): Promise<void>;
   keepLastRead(comment: string, time: string): Promise<void>;
   keepFile(file: FileToKeep): Promise<void>;
-  readFile(id: string, mostBytes: number): Promise<Uint8Array | undefined>;
+  readFile(id: string, mostBytes?: number): Promise<Uint8Array | undefined>;
   keepOnlyFiles(named: ReadonlySet<string>): Promise<void>;
 }
 export interface FileToKeep {

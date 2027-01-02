@@ -30,6 +30,7 @@ const unauthorizedHere: readonly number[] = [401, 403];
 const latestTimeOfADate = 8.64e15;
 // https://fetch.spec.whatwg.org/#http-network-or-cache-fetch
 const mostBytesToOutlive = 60_000;
+const slowestBytesPerMillisecond = 66;
 
 const sizeOf = (body: string): number => new TextEncoder().encode(body).length;
 
@@ -67,8 +68,11 @@ export function intake(given: Intake, { attach, parted }: Pictures): Delivery {
     }
   }
 
-  async function postOnce(entry: Entry, signal: AbortSignal): Promise<Arrival> {
+  async function postOnce(entry: Entry): Promise<Arrival> {
     const body = bodyOf(entry);
+    const signal = AbortSignal.timeout(
+      Math.max(patienceMilliseconds, Math.ceil(body.length / slowestBytesPerMillisecond)),
+    );
     const keepalive = fits(body);
     const counted = keepalive ? sizeOf(body) : 0;
     bytesOnTheWay += counted;
@@ -95,41 +99,41 @@ export function intake(given: Intake, { attach, parted }: Pictures): Delivery {
     }
   }
 
-  async function post(one: Waiting, more: More, signal: AbortSignal): Promise<Arrival> {
+  async function post(one: Waiting, more: More): Promise<Arrival> {
     const { notes, ...others } = more;
     const state = stateIn(one);
     if (!("pageState" in state)) {
-      return postOnce({ ...wordsIn(one, notes), ...others }, signal);
+      return postOnce({ ...wordsIn(one, notes), ...others });
     }
     const arrival: Arrival = keepsState
-      ? await postOnce({ ...wordsIn(one, [...notes, stateIsHere]), ...others, ...state }, signal)
+      ? await postOnce({ ...wordsIn(one, [...notes, stateIsHere]), ...others, ...state })
       : { status: "refused" };
     return arrival.status === "refused"
-      ? postOnce({ ...wordsIn(one, [...notes, stateIsMissing]), ...others }, signal)
+      ? postOnce({ ...wordsIn(one, [...notes, stateIsMissing]), ...others })
       : arrival;
   }
 
-  async function sendText(one: Waiting, leftOut: number, signal: AbortSignal): Promise<Arrival> {
-    const arrival = await post(one, { notes: missing(leftOut) }, signal);
+  async function sendText(one: Waiting, leftOut: number): Promise<Arrival> {
+    const arrival = await post(one, { notes: missing(leftOut) });
     return arrival.status === "accepted" ? { ...arrival, hasLeftOut: leftOut > 0 } : arrival;
   }
-  async function sendWhole(one: Waiting, signal: AbortSignal): Promise<Arrival> {
+  async function sendWhole(one: Waiting): Promise<Arrival> {
     const { item } = one;
     const { attachments, leftOut: tooMany } = await attach(item);
     const leftOut = tooMany + lostPicturesIn(item);
     if (attachments.length > 0) {
-      const arrival = await post(one, { notes: missing(leftOut), attachments }, signal);
+      const arrival = await post(one, { notes: missing(leftOut), attachments });
       if (arrival.status !== "refused") {
         return arrival.status === "accepted" ? { ...arrival, hasLeftOut: leftOut > 0 } : arrival;
       }
     }
-    return sendText(one, attachments.length + leftOut, signal);
+    return sendText(one, attachments.length + leftOut);
   }
-  async function sendParted(one: Waiting, signal: AbortSignal): Promise<Arrival> {
+  async function sendParted(one: Waiting): Promise<Arrival> {
     const isStateLater = keepsState && !isSmall(one);
     const text = isStateLater
-      ? await postOnce(wordsIn(one, [...picturesLater(one), stateFollows]), signal)
-      : await post(one, { notes: picturesLater(one) }, signal);
+      ? await postOnce(wordsIn(one, [...picturesLater(one), stateFollows]))
+      : await post(one, { notes: picturesLater(one) });
     if (text.status !== "accepted") {
       return text;
     }
@@ -138,14 +142,13 @@ export function intake(given: Intake, { attach, parted }: Pictures): Delivery {
     const leftOut = tooMany + lostPicturesIn(item);
     const said = [`Pictures for ${nameOf(item)}`, ...missing(leftOut)];
     const entry = { id: `${idOf(one)}-pictures`, message: said.join("\n"), attachments };
-    const screenshots = attachments.length > 0 ? await postOnce(entry, signal) : text;
+    const screenshots = attachments.length > 0 ? await postOnce(entry) : text;
     const state = {
       ...stateIn(one),
       id: `${idOf(one)}-state`,
       message: [`State for ${nameOf(item)}`, stateIsHere].join("\n"),
     };
-    const last =
-      isSettled(screenshots) && isStateLater ? await postOnce(state, signal) : screenshots;
+    const last = isSettled(screenshots) && isStateLater ? await postOnce(state) : screenshots;
     if (!isSettled(last)) {
       return last;
     }
@@ -159,16 +162,15 @@ export function intake(given: Intake, { attach, parted }: Pictures): Delivery {
   return {
     outlivesPage: (one) => fits(bodyOf(isSmall(one) ? firstPart(one) : wordsIn(one))),
     async send(one, isLeaving) {
-      const signal = AbortSignal.timeout(patienceMilliseconds);
       const { item } = one;
       const hasPictures = picturesOf(item).length > 0;
       if (isLeaving && (hasPictures || !isSmall(one))) {
         parted.add(one.id);
       }
       if (parted.has(one.id)) {
-        return sendParted(one, signal);
+        return sendParted(one);
       }
-      return hasPictures ? sendWhole(one, signal) : sendText(one, lostPicturesIn(item), signal);
+      return hasPictures ? sendWhole(one) : sendText(one, lostPicturesIn(item));
     },
   };
 }

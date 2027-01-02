@@ -201,7 +201,7 @@ interface ShownCallouts extends CalloutsOnPage {
 export interface AroundCallouts extends Pick<Desk, "screen"> {
   readonly host: HTMLElement;
   readonly panel: HTMLElement;
-  readonly editor: HTMLElement;
+  readonly windows: () => readonly HTMLElement[];
   readonly comment: (answering: Required<Answering>) => void;
   readonly goTo: (target: string) => void;
   readonly moved: () => void;
