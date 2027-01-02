@@ -1,3 +1,5 @@
+import { nativeControls } from "../dom/native-controls.ts";
+
 interface Seen {
   readonly name: string;
   readonly words: string;
@@ -13,7 +15,7 @@ interface Given {
 
 const withExplanation = ":is([title], [aria-description]):not(iframe)";
 const valueHolders = "select, textarea";
-const controls = "a[href], button, input, select, summary, textarea, [role]";
+const controls = `${nativeControls}, [role]`;
 const becameOf = new WeakMap<Element, Given | "nothing">();
 
 const plain = (words: string): string => words.replaceAll(/\s+/g, " ").trim();

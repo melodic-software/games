@@ -111,6 +111,20 @@ describe("a WebSocket connection", withNetwork, () => {
     assert.match(message, /ENOENT/);
   });
 
+  test("A page was cut off without a word when its program ended at once.", async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const program = createServer((socket) => socket.end("HTTP/1.1")).listen(0, "127.0.0.1");
+    cleanUp.defer(() => void program.close());
+    await once(program, "listening");
+    const { port } = program.address() as AddressInfo;
+    const answers = { "WEBSOCKET /talk": () => connect(port, "127.0.0.1") };
+    const { address } = cleanUp.use(await serveLocally({ port: 0, answers }));
+    const warned = once(process, "warning");
+    assert.equal(await askForSocket(address, "/talk"), 500);
+    const [{ message }] = await warned;
+    assert.match(message, /ended before it answered/);
+  });
+
   test("A server without sockets refused a request that offered another protocol.", async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { address } = cleanUp.use(

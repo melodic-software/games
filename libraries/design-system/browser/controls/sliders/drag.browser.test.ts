@@ -34,7 +34,7 @@ test("After a wheel was turned, the game under it heard no key.", inBrowser, asy
   );
 });
 
-test("A button in what can be dragged was never pressed.", inBrowser, async (t) => {
+test("A control in what can be dragged was never pressed.", inBrowser, async (t) => {
   const page = await openExample(t);
   const at = await page.evaluate(async () => {
     const { button, followDrag, make, openScreen }: typeof import("../../index.ts") = Reflect.get(
@@ -46,7 +46,10 @@ test("A button in what can be dragged was never pressed.", inBrowser, async (t) 
     const heard: string[] = [];
     const key = button({ words: "Open" }, () => heard.push("pressed"));
     const style = "position: absolute; inset: 0 auto auto 0; z-index: 9; padding: 20px";
-    const handle = make("div", { style, class: "takes-hands" }, key);
+    const choice = make("select", {}, make("option", {}, "Calm"));
+    choice.addEventListener("mousedown", (event) => event.preventDefault());
+    choice.addEventListener("click", () => heard.push("chosen"));
+    const handle = make("div", { style, class: "takes-hands" }, key, choice);
     followDrag(handle, {
       take: () => heard.push("taken"),
       move: () => undefined,
@@ -54,10 +57,13 @@ test("A button in what can be dragged was never pressed.", inBrowser, async (t) 
     });
     screen.add(handle);
     Object.assign(globalThis, { heard });
-    const { left, top, width, height } = key.getBoundingClientRect();
-    return { x: left + width / 2, y: top + height / 2 };
+    return [key, choice].map((one) => {
+      const { left, top, width, height } = one.getBoundingClientRect();
+      return { x: left + width / 2, y: top + height / 2 };
+    });
   });
-  await page.mouse.click(at.x, at.y);
-  await page.mouse.click(5, 5);
-  assert.deepEqual(await page.evaluate("heard"), ["pressed", "taken"]);
+  for (const { x, y } of [...at, { x: 5, y: 5 }]) {
+    await page.mouse.click(x, y);
+  }
+  assert.deepEqual(await page.evaluate("heard"), ["pressed", "chosen", "taken"]);
 });
