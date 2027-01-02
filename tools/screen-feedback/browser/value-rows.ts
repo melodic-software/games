@@ -122,7 +122,7 @@ export function valueRows(about: About) {
     return Object.fromEntries(own);
   }
   const themeOf = (values: Values): Theme => ({
-    name: book.nameOf(subject, book.activeOf(subject)) || (shown?.now.theme ?? ""),
+    name: book.nameOf(subject, book.shownOf(subject)) || (shown?.now.theme ?? ""),
     values: lookIn(values),
   });
   function tryOn(values: Values | undefined): void {

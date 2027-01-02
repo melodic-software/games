@@ -114,7 +114,7 @@ export function valueRow(
     show() {
       showStart();
       const isDifferent = book.isDifferent(spot);
-      const letter = otherSlot[book.activeOf(spot.subject)];
+      const letter = otherSlot[book.shownOf(spot.subject)];
       node.classList.toggle("changed", book.isChanged(spot));
       control.show(book.now(spot), isDifferent ? { letter, setting: book.other(spot) } : undefined);
     },

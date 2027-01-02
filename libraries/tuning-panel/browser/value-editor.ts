@@ -108,7 +108,7 @@ export function valueEditor(screen: Pick<PartsScreen, "wear">, given: Given): Va
       words.push(word("values.itWas", { setting: readShort(value, value.start) }));
     }
     if (isComparing && book.isDifferent(pointed)) {
-      const other = otherSlot[book.activeOf(pointed.subject)];
+      const other = otherSlot[book.shownOf(pointed.subject)];
       words.push(
         word("values.otherHas", { slot: other, setting: readShort(value, book.other(pointed)) }),
       );
@@ -150,11 +150,11 @@ export function valueEditor(screen: Pick<PartsScreen, "wear">, given: Given): Va
   explain();
   book.onChange((subject) => {
     const values = book.valuesOf(subject);
-    if (peeked && tray.peekedSubject === subject) {
+    if (peeked && book.peekedSubject === subject) {
       hasPeeked = true;
       peeked(values);
     } else {
-      if (hasPeeked && !tray.peekedSubject) {
+      if (hasPeeked && !book.peekedSubject) {
         hasPeeked = false;
         peeked?.(undefined);
       }
