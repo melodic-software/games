@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { heldFaults } from "@melodic-software/browser-fixtures/forced-colors.ts";
+import { fullFieldFaults } from "@melodic-software/browser-fixtures/full-field.ts";
 import { offMiddle } from "@melodic-software/browser-fixtures/ink.ts";
 
 import { inBrowser, openRoundPage, press } from "../node/fixtures/open-round.ts";
@@ -29,3 +31,14 @@ for (const scale of [1, 1.25, 1.5, 2]) {
     }
   });
 }
+
+test("Words ran to the edge of a field, and went on a held key.", inBrowser, async (t) => {
+  const { page } = await openRoundPage(t);
+  for (const { view, keys } of views.slice(1)) {
+    await press(page, keys);
+    await page.locator(`.round[data-view="${view}"]`).waitFor();
+    assert.deepEqual(await fullFieldFaults(page), [], view);
+    assert.deepEqual(await heldFaults(page), [], view);
+    await page.emulateMedia({ forcedColors: "none" });
+  }
+});

@@ -3,7 +3,7 @@
     border: 1px solid CanvasText;
     background-color: Canvas;
   }
-  :is(.button, .radio-group, .count-badge, textarea, input:not([type="radio"], [type="checkbox"])) {
+  :is(.button, .radio-group, .count-badge, input:not([type="radio"], [type="checkbox"])) {
     border: 1px solid ButtonBorder;
   }
   .field[aria-invalid="true"] {
@@ -17,10 +17,40 @@
     color: Highlight;
     border-color: currentColor;
   }
+  /* biome-ignore-start lint/complexity/noImportantStyles: false-positive: the two colors of a pressed key have to win over every color that a part of it has */
   button:not([disabled], [aria-disabled="true"], [aria-checked="true"]):active {
     forced-color-adjust: none;
-    background: Highlight;
-    color: HighlightText;
+    background: Highlight !important;
+    color: HighlightText !important;
+    transition: none;
+  }
+  :is(
+      button:not([disabled], [aria-disabled="true"]):active,
+      :is(.button, .quiet-button):is([aria-pressed="true"], .down),
+      .radio-group:not(.unset) [aria-checked="true"]
+    )
+    :not(.sample, .sample *) {
+    background-color: transparent !important;
+    color: inherit !important;
+  }
+  /* biome-ignore-end lint/complexity/noImportantStyles: false-positive: the two colors of a pressed key have to win over every color that a part of it has */
+  .sample {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+  }
+  textarea.field {
+    forced-color-adjust: none;
+    border-color: Field;
+    background: Field;
+    color: FieldText;
+    box-shadow: 0 0 0 1px ButtonBorder;
+  }
+  textarea.field::placeholder {
+    color: GrayText;
+  }
+  textarea.field[disabled] {
+    box-shadow: 0 0 0 1px GrayText;
+    color: GrayText;
   }
   .button:is([aria-pressed="true"], .down),
   .button:is([aria-pressed="true"], .down):not([disabled]):hover,
@@ -50,9 +80,9 @@
   .radio-group-thumb {
     forced-color-adjust: none;
     background: Highlight;
+    box-shadow: none;
   }
-  .radio-group:not(.unset) [aria-checked="true"],
-  .radio-group:not(.unset) [aria-checked="true"] small {
+  .radio-group:not(.unset) [aria-checked="true"] {
     forced-color-adjust: none;
     background: none;
     color: HighlightText;

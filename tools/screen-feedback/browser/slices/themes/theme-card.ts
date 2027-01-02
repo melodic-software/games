@@ -11,7 +11,7 @@ function sampleOf({ values }: ThemeOnShelf, page: PageSeen): HTMLElement {
   const { "--larger": _sameSizeForAll, ...lines } = lookOn(page, { ...valuesAtStart, ...values });
   const sample = make(
     "span",
-    { class: "theme-sample wears-theme", "aria-hidden": "true" },
+    { class: "theme-sample sample wears-theme", "aria-hidden": "true" },
     make(
       "span",
       { class: "theme-sample-line" },

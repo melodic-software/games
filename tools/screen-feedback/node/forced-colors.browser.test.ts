@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { heldFaults } from "@melodic-software/browser-fixtures/forced-colors.ts";
+import { fullFieldFaults } from "@melodic-software/browser-fixtures/full-field.ts";
+
 import { allRules } from "../core/settings.ts";
 import { asked, commentOnRow } from "./fixtures/asked.ts";
 import { inBrowser } from "./fixtures/callouts.ts";
-import { stageWith, useTool } from "./fixtures/stage.ts";
+import { cards, comment, stageWith, useTool } from "./fixtures/stage.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 test("with the colors of the system, edges and states are still seen", inBrowser, async () => {
@@ -34,6 +37,33 @@ test("with the colors of the system, edges and states are still seen", inBrowser
     (root) => root.activeElement && getComputedStyle(root.activeElement).borderTopStyle,
   );
   assert.equal(field, "solid");
+});
+
+test("In the colors of the system a held key could hardly be read.", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const stage = await asked(cleanUp, "choose");
+  const { person, page } = stage;
+  await commentOnRow(stage, "Too dark");
+  assert.deepEqual(await fullFieldFaults(page, person.look), []);
+  assert.deepEqual(await heldFaults(page, person.look), []);
+});
+
+test("In the colors of the system a held row could hardly be read.", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { person, page, ask } = await stageWith(cleanUp, cards);
+  await comment(page, person, "#north");
+  await person.press("Send all");
+  const [{ id }] = (await ask({ word: "listen" })).batches;
+  await ask({ word: "ack", batch: id });
+  const reply = { comment: "c1", status: "question", text: "How wide?" } as const;
+  await ask({ word: "reply", replies: [reply] });
+  await person.sees("How wide?");
+  for (const step of ["", "Settings", "Themes"]) {
+    if (step) {
+      await person.press(step);
+    }
+    assert.deepEqual(await heldFaults(page, person.look), [], `after "${step}"`);
+  }
 });
 
 test(
