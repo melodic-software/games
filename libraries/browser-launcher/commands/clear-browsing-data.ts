@@ -17,7 +17,6 @@ function hostNamed(site: string): string {
   return host;
 }
 
-/** It never says what was kept, since an agent may read the answer. */
 export async function run({ site, all }: Given) {
   if (all === (site !== undefined)) {
     throw wrongRequest("Say which site to clear, or all of them.");

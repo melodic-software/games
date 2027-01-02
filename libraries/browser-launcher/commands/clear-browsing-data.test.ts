@@ -5,6 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { after } from "node:test";
 
+import { openToolbox } from "@melodic-software/command-runtime";
+import { withoutShellOnlyArguments } from "@melodic-software/command-runtime/mcp-server.ts";
+
 import { environmentWithoutWindows, pretendToBeOn } from "../node/fixtures/other-computer.ts";
 import { run } from "./clear-browsing-data.ts";
 
@@ -70,6 +73,16 @@ test("Clearing wrote every sign-in into the log of Playwright.", () => {
     DEBUG: "pw:protocol",
   });
   assert.match(stderr, /Clear without DEBUG/);
+});
+
+test("An agent could delete the whole profile.", async () => {
+  const root = join(import.meta.dirname, "..", "..", "..");
+  const { tools } = await openToolbox(root, { only: "clear-browsing-data" });
+  const tool = tools.get("clear-browsing-data");
+  assert.ok(tool);
+  const { site, all } = withoutShellOnlyArguments(tool).properties;
+  assert.ok(site);
+  assert.equal(all, undefined);
 });
 
 test("nothing is cleared without a clear request", async () => {
