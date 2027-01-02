@@ -56,38 +56,9 @@ after(async () => {
   rmSync(scratch, { recursive: true, force: true, maxRetries: 50 });
 });
 
-const tell = (text: string): boolean => process.stderr.write(`WITNESS ${text}\n`);
-function isSettingSaved({ folder }: PersistentProfile): string {
-  return ["Preferences", "Secure Preferences"]
-    .map((file) => {
-      try {
-        const text = readFileSync(join(folder, "Toolbox", file), "utf8");
-        return String(JSON.parse(text).session?.restore_on_startup);
-      } catch {
-        return "missing";
-      }
-    })
-    .join("/");
-}
-async function pagesOf({ folder }: PersistentProfile): Promise<string> {
-  try {
-    const [port] = readFileSync(join(folder, "DevToolsActivePort"), "utf8").split("\n");
-    const answer = await fetch(`http://127.0.0.1:${port}/json/list`, {
-      signal: AbortSignal.timeout(3000),
-    });
-    const pages = (await answer.json()) as { type: string; url: string }[];
-    return pages.map(({ type, url }) => `${type} ${url}`).join(" | ") || "answers, no page";
-  } catch (error) {
-    return `no answer: ${error} ${(error as Error).cause ?? ""}`;
-  }
-}
-
 async function open(profile: PersistentProfile) {
   const cleanUp = everyWindow.use(new AsyncDisposableStack());
-  const window = await openPersistentWindow(profile, cleanUp).catch(async (error) => {
-    tell(`not opened: ${String(error).slice(0, 90)}; ${await pagesOf(profile)}`);
-    throw error;
-  });
+  const window = await openPersistentWindow(profile, cleanUp);
   const [context] = window.contexts();
   const [page] = context?.pages() ?? [];
   assert.ok(context && page);
@@ -100,12 +71,9 @@ const isRunning = ({ folder }: PersistentProfile): boolean =>
   );
 
 async function untilEnded(profile: PersistentProfile): Promise<void> {
-  const deadline = Date.now() + 20_000;
+  const deadline = Date.now() + patienceMs;
   while (isRunning(profile) && Date.now() < deadline) {
     await pause(50);
-  }
-  if (isRunning(profile)) {
-    tell(`stays: ${await pagesOf(profile)}`);
   }
   assert.ok(!isRunning(profile), "The browser stayed open");
 }
@@ -144,7 +112,6 @@ describe(`the persistent profile of ${browser}`, { skip: noBrowser }, () => {
     await second.end();
     await untilEnded(profile);
 
-    tell(`preference ${isSettingSaved(profile)}`);
     const later = await open(profile);
     assert.equal(later.context.pages().length, 1);
     assert.equal(await keptAt(later.page), all);

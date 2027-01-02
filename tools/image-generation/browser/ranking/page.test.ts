@@ -34,9 +34,9 @@ test("the last picture falls into place, whatever the number of pictures", () =>
   assert.deepEqual(places(["a"], "a"), ["done", "a"]);
 });
 
-test("X refuses only what is left", () => {
-  const { state, ranked, refused } = outcomeOf(["a", "b", "c"], answer(["b"], "none-left"));
-  assert.deepEqual([state, ranked, refused], ["done", pressing("b"), ["a", "c"]]);
+test("X rejects only what is left", () => {
+  const { state, ranked, rejected } = outcomeOf(["a", "b", "c"], answer(["b"], "none-left"));
+  assert.deepEqual([state, ranked, rejected], ["done", pressing("b"), ["a", "c"]]);
 });
 
 test("a saved ranking turns back into the keys that made it", () => {
@@ -73,20 +73,20 @@ test("a key pressed by habit after a set is finished never touches the next set"
   assert.equal(fallenNumber(["a"], pressing("a")), undefined, "a picture alone leaves none");
   const fallen = { set: 0, number: 3, at: 1000 };
   const third = { does: "press", number: 3 } as const;
-  const refusing = { does: "none-left" } as const;
+  const rejecting = { does: "none-left" } as const;
   assert.equal(lateMeaning(third, fallen, 1300), "confirms");
-  assert.equal(lateMeaning(refusing, fallen, 1300), "refuses");
+  assert.equal(lateMeaning(rejecting, fallen, 1300), "rejects");
   assert.equal(lateMeaning({ does: "press", number: 1 }, fallen, 1300), "not-late");
   assert.equal(lateMeaning(third, fallen, 1700), "not-late", "time enough to judge the next set");
   assert.equal(lateMeaning(third, undefined, 1300), "not-late");
 });
 
-test("a late X refuses the last picture, and one undo goes back to choosing", () => {
+test("a late X rejects the last picture, and one undo goes back to choosing", () => {
   const session = openSession([unanswered("a", "b", "c"), unanswered("d", "e")]);
   session.press({ picture: "b", favorite: false });
   session.press({ picture: "a", favorite: false });
-  assert.deepEqual([session.refuseFallen(0), session.current()], [0, 1]);
-  assert.deepEqual(outcomeOf(["a", "b", "c"], session.answerOf(0)).refused, ["c"]);
+  assert.deepEqual([session.rejectFallen(0), session.current()], [0, 1]);
+  assert.deepEqual(outcomeOf(["a", "b", "c"], session.answerOf(0)).rejected, ["c"]);
   assert.deepEqual([session.undo(), session.current()], [0, 0]);
   assert.deepEqual(session.answerOf(0), answer(["b"]));
 });
@@ -137,11 +137,11 @@ test("pictures are as large as the screen allows, and never leave it", () => {
 const revealed = (places: Record<string, number>, favorite = ""): RevealedSet => ({
   name: "any-1",
   state: "done",
-  pictures: Object.entries(places).map(([maker, place]) => ({
-    id: maker,
-    maker,
+  pictures: Object.entries(places).map(([generator, place]) => ({
+    id: generator,
+    generator,
     place,
-    favorite: maker === favorite,
+    favorite: generator === favorite,
   })),
 });
 
@@ -158,17 +158,17 @@ test("A lead that was only luck was taken for skill.", () => {
   assert.match(proof, /almost every time. So this says almost nothing/);
   assert.equal(rest, "Nothing was good enough in 1 set.");
   const tied = verdictOn([once, revealed({ "pen-plotter": 1, ink: 2 })]);
-  assert.equal(tied.headline, "No maker leads.");
+  assert.equal(tied.headline, "No generator leads.");
   assert.equal(tied.proof, "Ink and Pen plotter each came first in 1 of 2 sets.");
-  assert.equal(verdictOn([nothing]).headline, "No maker came first.");
+  assert.equal(verdictOn([nothing]).headline, "No generator came first.");
   const apart = [revealed({ ink: 1 }), revealed({ chalk: 1 })];
-  assert.equal(verdictOn(apart).headline, "No set had pictures by two makers.");
+  assert.equal(verdictOn(apart).headline, "No set had pictures by two generators.");
 });
 
-test("A maker won against itself.", () => {
+test("A generator won against itself.", () => {
   const pictures = [1, 2, 3].map((place) => ({
     id: `${place}`,
-    maker: "claude-drawing",
+    generator: "claude-drawing",
     place,
     favorite: false,
   }));
@@ -188,14 +188,14 @@ test("A skipped set counted as a win.", () => {
   const { headline, rest } = verdictOn([skipped, revealed({ chalk: 1, ink: 2 }), skipped]);
   assert.equal(headline, "Chalk came first in 1 of 1 set.");
   assert.equal(rest, "You skipped 2 sets.");
-  assert.equal(verdictOn([skipped]).headline, "No maker came first.");
+  assert.equal(verdictOn([skipped]).headline, "No generator came first.");
 });
 
 test("sets are grouped by what the keys said, not by a made-up score", () => {
   assert.equal(likingOf(revealed({ ink: 1, chalk: 2 }, "chalk")), "favorite");
   assert.equal(likingOf(revealed({ ink: 1, chalk: 2 })), "kept");
   assert.equal(likingOf(revealed({ ink: 1, chalk: 0 })), "partly");
-  assert.equal(likingOf(revealed({ ink: 0, chalk: 0 })), "refused");
+  assert.equal(likingOf(revealed({ ink: 0, chalk: 0 })), "rejected");
   assert.equal(likingOf({ ...revealed({ ink: 1, chalk: 0 }), state: "skipped" }), "skipped");
 });
 

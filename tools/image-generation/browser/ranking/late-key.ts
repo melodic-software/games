@@ -25,12 +25,12 @@ export function lateMeaning(
   command: Command,
   fallen: Fallen | undefined,
   at: number,
-): "confirms" | "refuses" | "not-late" {
+): "confirms" | "rejects" | "not-late" {
   if (!fallen || at - fallen.at > millisecondsForLateKey) {
     return "not-late";
   }
   if (command.does === "press" && command.number === fallen.number) {
     return "confirms";
   }
-  return command.does === "none-left" ? "refuses" : "not-late";
+  return command.does === "none-left" ? "rejects" : "not-late";
 }

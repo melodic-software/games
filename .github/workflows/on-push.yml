@@ -8,16 +8,11 @@ concurrency:
   group: measure-sign-ins-on-windows
   cancel-in-progress: true
 jobs:
-  test-windows:
-    name: Test Windows ${{ matrix.version }} ${{ matrix.part }}
+  try-windows:
+    name: Try Windows
     if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
     runs-on: windows-2025
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1, 2, 3, 4]
-        version: [new, unrepaired]
+    timeout-minutes: 30
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -31,23 +26,18 @@ jobs:
           cache: npm
       - name: Install packages
         run: npm ci --ignore-scripts
-      - name: Run many rounds with Chrome on Windows
+      - name: Try with Chrome on Windows
         shell: bash
         working-directory: libraries/browser-launcher
-        timeout-minutes: 40
+        timeout-minutes: 15
         env:
-          VERSION: ${{ matrix.version }}
-        run: node/many-rounds.sh "$VERSION" 2 on-windows
-  test-linux-before:
-    name: Test Linux ${{ matrix.version }} ${{ matrix.part }}
+          PERSISTENT_BROWSER: windows-chrome
+        run: node node/persistent-profile/trial.ts
+  try-linux:
+    name: Try Linux
     if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
     runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1, 2, 3, 4]
-        version: [new, unrepaired]
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -63,8 +53,7 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Install Chromium
         run: npx playwright-core install --with-deps chromium
-      - name: Run many rounds
+      - name: Try with Chromium
         working-directory: libraries/browser-launcher
-        env:
-          VERSION: ${{ matrix.version }}
-        run: node/many-rounds.sh "$VERSION" 3 test
+        timeout-minutes: 15
+        run: node node/persistent-profile/trial.ts
