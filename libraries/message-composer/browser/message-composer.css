@@ -19,17 +19,22 @@
   gap: var(--apart);
 }
 .writing-field {
+  --edge-outside: 1px;
+  --room: calc((var(--key) - 1lh) / 2 - 1px);
+  --room-in-pixels: round(down, var(--room), 1px);
   field-sizing: content;
-  width: 100%;
+  width: calc(100% - 2px);
   min-width: 0;
-  min-height: var(--key);
-  max-height: calc(4lh + 20px);
-  padding: calc((var(--key) - 1lh) / 2) calc(0.625 * var(--u));
-  border: 0;
-  border-radius: var(--round);
+  min-height: calc(var(--key) - 2px);
+  max-height: calc(3lh + var(--key) - 2px);
+  margin: 1px;
+  padding: calc(var(--room) - var(--room-in-pixels)) calc(0.625 * var(--u) - 1px);
+  border: 0 solid transparent;
+  border-block-width: var(--room-in-pixels);
+  border-radius: calc(var(--round) - 1px);
   background: var(--sheet);
   color: var(--on-sheet);
-  box-shadow: var(--edge-line);
+  box-shadow: 0 0 0 1px var(--field-edge, var(--paint-edge));
   overflow: hidden auto;
   resize: none;
   scrollbar-width: none;
@@ -37,6 +42,19 @@
 .writing-field::placeholder {
   color: var(--on-sheet-soft);
   opacity: 1;
+}
+@media (forced-colors: active) {
+  textarea.writing-field {
+    forced-color-adjust: none;
+    border: 0 solid Field;
+    border-block-width: var(--room-in-pixels);
+    background: Field;
+    color: FieldText;
+    box-shadow: 0 0 0 1px ButtonBorder;
+  }
+  .writing-field::placeholder {
+    color: GrayText;
+  }
 }
 .writing-add .icon {
   width: 1.4em;

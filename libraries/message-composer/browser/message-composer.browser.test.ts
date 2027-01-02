@@ -181,9 +181,36 @@ test("the person hears that a moving picture stands still", inBrowser, async (t)
   }
   assert.equal(await picturesOf(page).count(), 2);
   await page.evaluate("box.putPictures([])");
-  await takePicture(page, "still.gif", "image/gif", redIn("gif"));
-  await picturesOf(page).waitFor();
-  assert.equal((await seenOf(page)).told, "");
+  await page.evaluate((base64) => {
+    const { takeFiles }: WritingBox = Reflect.get(globalThis, "box");
+    const bytes = Uint8Array.from(atob(base64), (letter) => letter.charCodeAt(0));
+    const still = new File([bytes], "still.gif", { type: "image/gif" });
+    takeFiles([still, new File(["a"], "note.txt", { type: "text/plain" })]);
+  }, redIn("gif"));
+  await page.getByText("Only pictures can go with it.").waitFor();
+  assert.equal((await seenOf(page)).told, "Only pictures can go with it.");
+  assert.equal(await picturesOf(page).count(), 1);
+});
+
+test("Every picture that could be opened was called by its type.", inBrowser, async (t) => {
+  const page = await openBox(t);
+  await page.evaluate(async () => {
+    const { openWritingBox }: typeof import("./index.ts") = await import(
+      `${location.origin}/index.ts`
+    );
+    const box = openWritingBox({
+      name: "Your note",
+      letters: 40,
+      pictures: { most: 2, mostBytes: 300_000, longestSide: 100 },
+      openPicture: () => undefined,
+    });
+    document.body.append(box.node);
+    Object.assign(globalThis, { box });
+  });
+  await takePicture(page, "lamp.gif", "image/gif", redIn("gif"));
+  const key = page.locator(".writing-open");
+  await key.waitFor();
+  assert.equal(await key.getAttribute("aria-label"), "Open lamp.gif");
 });
 
 test("a box for files without limits takes many and large ones", inBrowser, async (t) => {
@@ -383,13 +410,33 @@ test("The paper clip had a row of its own with nothing in it.", inBrowser, async
     return [node, field, clip].map((one) => one?.getBoundingClientRect().height);
   });
   const [box, field, clip] = heights;
-  assert.ok(clip, "it can be seen");
-  assert.equal(box, field);
+  assert.ok(clip && field, "both can be seen");
+  assert.equal(box, clip);
+});
+
+test("The words of a full field touched its edge.", inBrowser, async (t) => {
+  const page = await openNote(t);
+  const { space, inFull, scrolls } = await page.evaluate(() => {
+    const { field }: WritingBox = Reflect.get(globalThis, "box");
+    const heightOf = (lines: number): number => {
+      field.value = Array(lines).fill("One more line").join("\n");
+      return field.getBoundingClientRect().height;
+    };
+    const lineHeight = heightOf(4) - heightOf(3);
+    const space = (heightOf(1) - lineHeight) / 2;
+    heightOf(12);
+    const inFull = [field.clientTop, field.offsetHeight - field.clientTop - field.clientHeight];
+    return { space, inFull, scrolls: field.scrollHeight > field.clientHeight + lineHeight };
+  });
+  assert.ok(scrolls && space > 2, `${space}`);
+  assert.ok(Math.min(...inFull) > space - 1.5, `${inFull} instead of ${space}`);
 });
 
 for (const scale of [1, 1.25, 1.5, 2]) {
   test(`the word Send is in the middle of its key at ${scale}`, inBrowser, async (t) => {
-    assert.deepEqual(await offMiddle(await openBox(t, scale)), []);
+    const page = await openBox(t, scale);
+    await keyOf(page).waitFor();
+    assert.deepEqual(await offMiddle(page), []);
   });
 }
 test("the field and its key have the same ring", inBrowser, async (t) => {

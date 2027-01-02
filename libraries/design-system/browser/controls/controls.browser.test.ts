@@ -59,6 +59,33 @@ for (const forcedColors of ["none", "active"] as const) {
   );
 }
 
+test("In forced colors a wrong field looked like every other.", inBrowser, async (t) => {
+  const page = await openControls(t, { set: "light" });
+  await page.emulateMedia({ forcedColors: "active" });
+  const [wrong, right] = await Promise.all(
+    ["Wrong", "Name"].map((name) =>
+      page
+        .getByRole("textbox", { name })
+        .first()
+        .evaluate((one) => getComputedStyle(one).borderStyle),
+    ),
+  );
+  assert.notEqual(wrong, right);
+});
+
+test("The ring went while the keyboard held a button down.", inBrowser, async (t) => {
+  const page = await openControls(t);
+  const save = page.getByRole("button", { name: "Save" }).first();
+  await page.keyboard.press("Shift");
+  await save.focus();
+  await page.keyboard.down(" ");
+  const held = await save.evaluate((one) => [
+    one.matches(":active"),
+    getComputedStyle(one).clipPath,
+  ]);
+  assert.deepEqual(held, [true, "none"]);
+});
+
 test("a search is cleared by a sign in the color of its words", inBrowser, async (t) => {
   const page = await openControls(t, { set: "light" });
   const search = page.getByRole("searchbox").first();

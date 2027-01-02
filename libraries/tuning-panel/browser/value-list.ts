@@ -96,6 +96,8 @@ export function valueList(
     subjectsHere()
       .flatMap(groups)
       .flatMap(({ rows }) => rows);
+  const groupOf = (row: Row): Group | undefined =>
+    groups(row.spot.subject).find(({ rows }) => rows.includes(row));
   const subjectsHere = (): readonly string[] =>
     find.isNarrowed && !state.part
       ? [state.subject, ...book.subjects.filter((one) => one !== state.subject)]
@@ -170,13 +172,23 @@ export function valueList(
     show,
     goToFirst() {
       const row = rowsHere().find((one) => kept?.has(one) ?? true);
-      row?.node.querySelector<HTMLElement>(rowStop)?.focus();
+      const group = row && groupOf(row);
+      const isFolded = kept === undefined && group?.isOpen === false;
+      (isFolded
+        ? group.node.querySelector<HTMLElement>(".group-head")
+        : row?.node.querySelector<HTMLElement>(rowStop)
+      )?.focus();
     },
     get held() {
       return rowAt(node.querySelector(":focus"))?.spot;
     },
     hold({ subject, id }) {
       const row = rowsHere().find(({ spot }) => spot.subject === subject && spot.id === id);
+      const group = row && groupOf(row);
+      if (group && !group.isOpen) {
+        group.isOpen = true;
+        group.show(kept);
+      }
       row?.node.querySelector<HTMLElement>(rowStop)?.focus({ preventScroll: true });
       row?.node.scrollIntoView({ block: "center" });
     },

@@ -4,6 +4,7 @@ import {
   savedPresets,
   ValueBook,
   type Values,
+  valueEditor,
   valueRow,
 } from "@melodic-software/tuning-panel";
 
@@ -28,13 +29,35 @@ if (asked.get("set") === "light") {
   screen.root.adoptedStyleSheets.push(colors);
 }
 const happened: string[] = [];
-const panel = openValuePanel(screen, {
-  lists: [listOf("Stapler", labels), listOf("Toaster", [...labels, "Crumbs"])],
-  changed: ({ subject }) => happened.push(subject),
-  arranged: () => happened.push("arranged"),
-  store: savedPresets,
-});
-screen.listen(panel.keys);
+const lists = [listOf("Stapler", labels), listOf("Toaster", [...labels, "Crumbs"])];
+const changed = ({ subject }: Values): void => void happened.push(subject);
+
+function editorAlone(): () => void {
+  const editor = valueEditor(screen, {
+    lists,
+    changed,
+    peeked: (values) => happened.push(values ? "peeked" : "back"),
+    wish: () => editor.show(),
+    startsOpen: () => false,
+  });
+  const { find, list, tray, compare } = editor;
+  screen.root.append(find.node, list.node, compare, tray.node);
+  Object.assign(globalThis, { editor });
+  return editor.show;
+}
+function wholePanel(): () => void {
+  const panel = openValuePanel(screen, {
+    lists,
+    changed,
+    arranged: () => happened.push("arranged"),
+    store: savedPresets,
+  });
+  screen.listen(panel.keys);
+  Object.assign(globalThis, { panel });
+  return panel.open;
+}
+
+const open = asked.has("alone") ? editorAlone() : wholePanel();
 await screen.ready;
-panel.open();
-Object.assign(globalThis, { happened, panel, parts: { screen, ValueBook, valueRow } });
+open();
+Object.assign(globalThis, { happened, parts: { screen, ValueBook, valueRow } });

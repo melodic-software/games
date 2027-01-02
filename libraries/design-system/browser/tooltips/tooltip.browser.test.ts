@@ -596,11 +596,60 @@ test("The tooltip covered the field that a press had opened.", inBrowser, async 
   assert.equal(await isOpen(page), false);
 });
 
+test("A tooltip stood over the page while its button scrolled away.", inBrowser, async (t) => {
+  const page = await openWithMouse(t);
+  await page.evaluate(() => {
+    const root = Reflect.get(globalThis, "root") as ShadowRoot;
+    const area = document.createElement("div");
+    area.style.cssText =
+      "position: absolute; left: 320px; top: 200px; width: 90px; height: 120px; overflow: auto";
+    const row = document.createElement("div");
+    row.style.cssText = "position: relative; height: 900px";
+    const save = root.getElementById("save");
+    save?.style.setProperty("left", "0");
+    save?.style.setProperty("top", "0");
+    row.append(save ?? "");
+    area.append(row);
+    root.getElementById("copy")?.before(area);
+    Object.assign(globalThis, { area });
+  });
+  const scrollTo = (top: number) =>
+    page.evaluate(async (to) => {
+      Reflect.get(globalThis, "area").scrollTop = to;
+      await new Promise((done) => {
+        Reflect.get(globalThis, "area").addEventListener("scroll", done, { once: true });
+      });
+    }, top);
+  await restOn(page, save);
+  const before = await page.locator(".tip").boundingBox();
+  await scrollTo(10);
+  const after = await page.locator(".tip").boundingBox();
+  assert.equal(Math.round((before?.y ?? 0) - (after?.y ?? 0)), 10, "it goes along in view");
+  await scrollTo(80);
+  assert.equal(await isOpen(page), false, "out of view");
+  await scrollTo(0);
+  await moveTo(page, nowhere);
+  await moveTo(page, save);
+  await scrollTo(80);
+  await page.clock.runFor(wait);
+  assert.equal(await isOpen(page), false, "gone while it waited");
+});
+
 test("the keyboard finds the tooltip of the button it comes to", inBrowser, async (t) => {
   const page = await openWithMouse(t);
   await page.keyboard.press("Tab");
   await page.clock.runFor(wait);
   assert.deepEqual(await seenIn(page), [howItSaves]);
+});
+
+test("Fast typing after Tab opened the tooltip over the field.", inBrowser, async (t) => {
+  const page = await openWithMouse(t);
+  await page.locator("#copy").focus();
+  await page.keyboard.down("Tab");
+  await page.keyboard.press("w");
+  await page.keyboard.up("Tab");
+  await page.clock.runFor(longAfter);
+  assert.equal(await isOpen(page), false);
 });
 
 test("The tooltip opened where a script had moved the focus.", inBrowser, async (t) => {
