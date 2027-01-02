@@ -117,7 +117,7 @@ for (const kind of kinds) {
     await step("control: stored", async () => {
       await say("before");
       await hide("Hide this mark");
-      await choose("Resolved", "Newest first");
+      await choose("Resolved", "Last updated");
       await page.waitForTimeout(800);
       await say("control");
       await page.reload();
@@ -168,7 +168,7 @@ for (const kind of kinds) {
         await page.waitForTimeout(600);
         await say("away, before");
         await hide("Hide this mark");
-        await choose("Resolved", "Newest first");
+        await choose("Resolved", "Last updated");
         await page.waitForTimeout(3000);
         await say("away, 3 s later");
         await run.shot("still away");
@@ -206,7 +206,7 @@ for (const kind of kinds) {
     await step("chosen after the program was killed", async () => {
       site.signal("SIGKILL");
       await page.waitForTimeout(300);
-      await choose("Resolved", "Newest first");
+      await choose("Resolved", "Last updated");
       await page.waitForTimeout(9000);
       await say("killed, 9 s later");
       await page.reload();
@@ -229,7 +229,7 @@ test("driven: choices after the program has died", { timeout: 400_000 }, async (
     await say("driven, before");
     await loop.kill();
     await hide("Hide this mark");
-    await choose("All", "Newest first");
+    await choose("All", "Last updated");
     await page.waitForTimeout(6000);
     await say("driven, 6 s later");
   });

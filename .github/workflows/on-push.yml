@@ -16,9 +16,40 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [075a0c11625a8b07c6f87816bf06b0c967d1cf1a]
+        target: [a2f717417d82f939312d4fbfaf56b54900525e09]
         part:
+          - seen
+          - words
           - phone
+          - arrows
+          - themes
+          - journeys
+          - looks-1
+          - looks-2
+          - states
+          - controls
+          - keys
+          - pages
+          - request
+          - chromium
+          - webkit
+          - firefox
+          - handover
+          - open-points
+          - answers
+          - quick
+          - again
+          - details
+          - list-answers
+          - list-entries
+          - choices
+          - trouble
+          - second-press
+          - windows
+          - redrawn
+          - alignment-chromium
+          - alignment-firefox
+          - alignment-webkit
     steps:
       - name: Check out the version that is tested
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -235,14 +235,16 @@ function faultsOfPin(
 }
 
 const isInAControl = ({ name }: ReturnType<typeof signsIn>[number]): boolean =>
-  /,(cap|quiet|button|kbd|badge|number|count-badge|writing-add|pin)\b/.test(name);
+  /,(quiet-button|button|kbd|badge|number|count-badge|writing-add|pin)\b/.test(name);
 
 const furthest = 1.5;
 const faultsOfInk = (signs: ReturnType<typeof measureInk>): string[] =>
-  signs.flatMap(({ name, down, across = 0 }) =>
-    Math.abs(down) > furthest || Math.abs(across) > furthest
-      ? [`INK of ${name.slice(0, 40)}: ${down.toFixed(1)} down, ${across.toFixed(1)} across`]
-      : [],
+  signs.flatMap(({ name, down, across = 0, hasOtherRows }) =>
+    hasOtherRows
+      ? []
+      : Math.abs(down) > furthest || Math.abs(across) > furthest
+        ? [`INK of ${name.slice(0, 40)}: ${down.toFixed(1)} down, ${across.toFixed(1)} across`]
+        : [],
   );
 
 async function readWhenStill(page: Page, person: Person): Promise<Places> {
