@@ -245,16 +245,23 @@
 .editor-body > * {
   flex: none;
 }
-.editor > .editor-body {
+.editor {
   --around: max(6px, calc(0.3125 * var(--u)));
+}
+.editor > .editor-body,
+.editor-body > .talk {
+  margin: calc(-1 * var(--around));
+  margin-left: calc(-1 * (var(--around) + var(--space-near)));
+  padding: var(--around);
+  padding-left: calc(var(--around) + var(--space-near));
+  scroll-padding-block: var(--around);
+}
+.editor > .editor-body {
   flex: 0 1 auto;
   display: flex;
   flex-direction: column;
   gap: var(--space);
   min-height: 0;
-  margin: calc(-1 * var(--around));
-  padding: var(--around);
-  scroll-padding-block: var(--around);
   overflow: hidden auto;
 }
 .desk {
@@ -571,11 +578,11 @@
   flex: 0 1 auto;
   display: flex;
   flex-direction: column-reverse;
-  min-height: 2em;
+  min-height: calc(2em + 2 * var(--around));
   overflow: auto;
 }
 .editor-body > .talk:has(> div > .said:not([hidden])) {
-  min-height: 4.5em;
+  min-height: calc(4.5em + 2 * var(--around));
 }
 .talk > div {
   flex: none;
