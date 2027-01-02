@@ -1,5 +1,6 @@
 import {
   cap,
+  colorRule,
   countBadge,
   lever,
   make,
@@ -53,58 +54,75 @@ function wrong(field: HTMLElement): HTMLElement {
 const field = (name: string, type = "text", value = "Harbor"): HTMLInputElement =>
   make("input", { class: "field", "aria-label": name, type, value });
 
-const rows = (): HTMLElement[][] => [
-  [
-    cap({ words: "Save" }, nothing),
-    cap({ words: "Save", shortcut: "Ctrl S", icon: "best" }, nothing),
-    cap({ words: "Save", shortcut: "X" }, nothing, "small"),
-    cap({ words: "Send", shortcut: "Z" }, nothing, "go"),
-    cap({ words: "Send" }, nothing, "small", "go"),
-    cap({ words: "", icon: "reset", name: "Reset" }, nothing, "square"),
-  ],
-  [
-    cap({ words: "Hold", shortcut: "B" }, nothing, "latch"),
-    pressed(cap({ words: "Hold", shortcut: "B" }, nothing, "latch")),
-    off(cap({ words: "Save", shortcut: "X" }, nothing)),
-    off(cap({ words: "Send" }, nothing, "go")),
-  ],
-  [
-    quietKey({ words: "Undo", shortcut: "Z", icon: "undo" }, nothing),
-    pressed(quietKey({ words: "Keys", shortcut: "K" }, nothing)),
-    off(quietKey({ words: "Redo", icon: "redo" }, nothing)),
-    quietKey({ words: "", icon: "close", name: "Close" }, nothing),
-    usualKey({ name: "Usual", words: "Reset", back: nothing }).node,
-    counted(),
-    make("b", { class: "badge" }, "A"),
-  ],
-  [choice(), choice("small")],
-  [choice("roomy")],
-  [field("Name"), field("Count", "number", "12"), field("Find", "search"), wrong(field("Wrong"))],
-  [
-    make("textarea", { class: "field", "aria-label": "Words", rows: 1 }, "Harbor"),
-    slider({
-      name: "Strength",
-      scale: { min: 0, max: 9, step: 1 },
-      now: 4,
-      usual: 2,
-      read: String,
-      backName: "Usual",
-      change: nothing,
-    }).node,
-    turned(),
-  ],
+const keys = (): HTMLElement[] => [
+  cap({ words: "Save" }, nothing),
+  cap({ words: "Save", shortcut: "Ctrl S", icon: "best" }, nothing),
+  cap({ words: "Save", shortcut: "X" }, nothing, "small"),
+  cap({ words: "Send", shortcut: "Z" }, nothing, "go"),
+  cap({ words: "Send" }, nothing, "small", "go"),
+  cap({ words: "", icon: "reset", name: "Reset" }, nothing, "square"),
+];
+const keysInStates = (): HTMLElement[] => [
+  cap({ words: "Hold", shortcut: "B" }, nothing, "latch"),
+  pressed(cap({ words: "Hold", shortcut: "B" }, nothing, "latch")),
+  off(cap({ words: "Save", shortcut: "X" }, nothing)),
+  off(cap({ words: "Send" }, nothing, "go")),
+  counted(),
+  make("b", { class: "badge" }, "A"),
+];
+const quietKeys = (): HTMLElement[] => [
+  quietKey({ words: "Undo", shortcut: "Z", icon: "undo" }, nothing),
+  pressed(quietKey({ words: "Keys", shortcut: "K" }, nothing)),
+  off(quietKey({ words: "Redo", icon: "redo" }, nothing)),
+  quietKey({ words: "", icon: "close", name: "Close" }, nothing),
+  usualKey({ name: "Usual", words: "Reset", back: nothing }).node,
+];
+const choices = (): HTMLElement[] => [choice(), choice("small"), choice("roomy")];
+const fields = (): HTMLElement[] => [
+  field("Name"),
+  field("Count", "number", "12"),
+  field("Find", "search"),
+  wrong(field("Wrong")),
+  make("textarea", { class: "field", "aria-label": "Words", rows: 1 }, "Harbor"),
+];
+const sliders = (): HTMLElement[] => [
+  slider({
+    name: "Strength",
+    scale: { min: 0, max: 9, step: 1 },
+    now: 4,
+    usual: 2,
+    read: String,
+    backName: "Usual",
+    change: nothing,
+  }).node,
+  turned(),
 ];
 
 const screen = openScreen({ name: "controls", styles: [] });
-const groupOn = (ground: string): HTMLElement =>
+if (new URLSearchParams(location.search).get("set") === "light") {
+  const colors = new CSSStyleSheet();
+  colors.replaceSync(colorRule(":host", "light"));
+  screen.root.adoptedStyleSheets.push(colors);
+}
+const groupOn = (ground: string, rows: readonly HTMLElement[][]): HTMLElement =>
   make(
     "div",
     { class: `${ground} takes-hands`, style: "display: grid; gap: 14px; padding: 16px" },
-    ...rows().map((row) =>
-      make("div", { style: "display: flex; align-items: center; gap: 14px" }, ...row),
+    ...rows.map((row) =>
+      make(
+        "div",
+        { style: "display: grid; grid-auto-flow: column; align-items: center; gap: 14px" },
+        ...row,
+      ),
     ),
   );
+const onBoth = (): HTMLElement[][] => [keys(), keysInStates(), choices(), fields()];
 screen.add(
-  make("div", { class: "controls", style: "display: grid" }, groupOn("panel"), groupOn("sheet")),
+  make(
+    "div",
+    { class: "controls", style: "display: grid; width: 900px" },
+    groupOn("panel", [...onBoth(), quietKeys(), sliders()]),
+    groupOn("sheet", onBoth()),
+  ),
 );
 await screen.ready;

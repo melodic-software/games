@@ -24,13 +24,13 @@ export async function openExample(
 
 export async function openControls(
   t: TestContext,
-  given: { readonly scale?: number; readonly colorScheme?: "light" | "dark" } = {},
+  { scale = 1, set = "dark" }: { readonly scale?: number; readonly set?: "light" | "dark" } = {},
 ): Promise<Page> {
   const page = await openPage(t, {
     width: 1366,
     height: 1000,
-    page: "fixtures/controls.html",
-    ...given,
+    page: `fixtures/controls.html?set=${set}`,
+    scale,
   });
   await page.locator(".controls").waitFor();
   return page;

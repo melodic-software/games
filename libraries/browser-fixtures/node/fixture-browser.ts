@@ -16,7 +16,6 @@ interface Given {
   readonly height: number;
   readonly page?: string;
   readonly scale?: number;
-  readonly colorScheme?: "light" | "dark";
 }
 interface Abilities {
   readonly webGpu?: boolean;
@@ -68,7 +67,7 @@ export async function onScreen(folder: string, { webGpu = false }: Abilities = {
   }
   async function openPage(
     test: OneTest,
-    { width, height, page = "examples/", scale = 1, colorScheme = "light" }: Given,
+    { width, height, page = "examples/", scale = 1 }: Given,
   ): Promise<Page> {
     if (!browser) {
       browser = chromium.launch({
@@ -82,7 +81,6 @@ export async function onScreen(folder: string, { webGpu = false }: Abilities = {
     const tab = await (await browser).newPage({
       viewport,
       deviceScaleFactor: scale,
-      colorScheme,
       reducedMotion: "reduce",
     });
     const errors: Error[] = [];
