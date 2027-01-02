@@ -43,3 +43,33 @@ test(
     assert.ok(card.top >= 0 && card.right - card.left < 400, JSON.stringify(card));
   },
 );
+
+test("A card that was placed again went back to its first lines.", inBrowser, async (t) => {
+  const page = await openExample(t);
+  const { before, after, highest } = await page.evaluate(async () => {
+    const { make, openScreen, placeBeside }: typeof import("../index.ts") = Reflect.get(
+      globalThis,
+      "parts",
+    );
+    const screen = openScreen({ name: "test" });
+    await screen.ready;
+    const node = make("div", {}, "The lamp stands beside the door. ".repeat(60));
+    node.style.cssText = "position: absolute; width: 400px; overflow: auto";
+    screen.add(node);
+    const place = (): number =>
+      placeBeside(node, {
+        things: [{ left: 20, right: 60, top: 20, bottom: 60 }],
+        room: { left: 0, right: 800, top: 0, bottom: 500 },
+        gap: 10,
+        clear: [{ left: 0, right: 800, top: 200, bottom: 500 }],
+        least: { width: 200, height: 100 },
+      });
+    place();
+    node.scrollTop = node.scrollHeight;
+    const before = node.scrollTop;
+    place();
+    return { before, after: node.scrollTop, highest: node.scrollHeight - 480 };
+  });
+  assert.ok(before > highest, `${before} of ${highest}`);
+  assert.equal(after, before);
+});

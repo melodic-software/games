@@ -46,6 +46,8 @@ for (const [name, { answers, keys }] of Object.entries(pages)) {
       assert.deepEqual(await fullFieldFaults(page), []);
       assert.deepEqual(await fieldFaults(page), []);
     }
+    await page.keyboard.press(keys[0] ?? "");
+    await page.locator('button[aria-pressed="true"]').first().waitFor();
     assert.deepEqual(await heldFaults(page), []);
   });
   for (const scale of [1, 1.25, 1.5, 2]) {
@@ -59,7 +61,9 @@ for (const [name, { answers, keys }] of Object.entries(pages)) {
         if (key) {
           const before = await seen();
           await page.keyboard.press(key);
+          const end = Date.now() + 10_000;
           while ((await seen()) === before) {
+            assert.ok(Date.now() < end, `"${key}" changed nothing on the ${name}`);
             await page.waitForTimeout(20);
           }
         }
