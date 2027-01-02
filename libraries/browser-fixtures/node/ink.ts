@@ -295,8 +295,12 @@ export function measureInk(picture: Uint8Array, scale: number, signs: readonly S
 const signsOn = (page: Page): Promise<Sign[]> => page.evaluate<Sign[]>(`(${signsIn})()`);
 
 export async function inkOn(page: Page, signs?: readonly Sign[]): Promise<Measured[]> {
-  const scale = await page.evaluate(() => devicePixelRatio);
-  return measureInk(await page.screenshot(), scale, signs ?? (await signsOn(page)));
+  const scale = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return devicePixelRatio;
+  });
+  const places = signs ?? (await signsOn(page));
+  return measureInk(await page.screenshot(), scale, places);
 }
 
 const most = { stray: 1.5, mean: 0.75 };

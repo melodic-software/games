@@ -47,9 +47,9 @@
 .line.words .edge {
   stroke-width: 3px;
 }
-.mark.done,
-.mark.declined,
-.mark.withdrawn {
+.mark[data-status="done"],
+.mark[data-status="declined"],
+.mark[data-status="withdrawn"] {
   display: none;
 }
 .cross {
@@ -72,12 +72,12 @@
   font-size: var(--small);
   font-weight: 760;
 }
-.number.draft {
+.number[data-status="draft"] {
   background: none;
   box-shadow: inset 0 0 0 2px var(--count);
   color: inherit;
 }
-.number.done {
+.number[data-status="done"] {
   background: var(--best);
   color: var(--on-mark);
 }
@@ -111,11 +111,11 @@
 .marking .pin {
   touch-action: none;
 }
-.pin.number.done {
+.pin.number[data-status="done"] {
   background: var(--best);
   color: var(--on-mark);
 }
-.pin.number.withdrawn {
+.pin.number[data-status="withdrawn"] {
   background: var(--count);
   color: var(--on-count);
 }

@@ -34,6 +34,7 @@
   --ring-gap: calc(0.125 * var(--u));
   --ring-room: max(5px, calc(0.3125 * var(--u)));
   --frame-width: calc(0.125 * var(--u));
+  --on-paint-pressed: color-mix(in srgb, var(--on-paint) 24%, transparent);
   --slot-focus: var(--focus);
 
   --lever-rim: calc(0.1875 * var(--u));

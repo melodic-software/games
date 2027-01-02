@@ -40,14 +40,19 @@ for (const forcedColors of ["none", "active"] as const) {
     async (t) => {
       const page = await openControls(t, { set: "light" });
       await page.emulateMedia({ forcedColors });
-      for (const name of ["Save", "Send", "Undo Z"]) {
-        const key = page.getByRole("button", { name, exact: true }).first();
+      for (const name of ["Save", "Send", "Undo Z", "Large"]) {
+        const [button, choice] = (["button", "radio"] as const).map((role) =>
+          page.getByRole(role, { name, exact: true }),
+        );
+        assert.ok(button && choice);
+        const key = button.or(choice).first();
         const looks = [await key.screenshot()];
         await key.hover();
         looks.push(await key.screenshot());
         await page.mouse.down();
         looks.push(await key.screenshot());
         await page.mouse.up();
+        await page.mouse.move(0, 0);
         assert.equal(new Set(looks.map((look) => look.toString("base64"))).size, 3, name);
       }
     },

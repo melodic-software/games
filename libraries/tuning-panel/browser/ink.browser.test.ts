@@ -17,7 +17,9 @@ for (const scale of [1, 1.25, 1.5, 2]) {
     }
   });
 }
-test("every field has the same ring", inBrowser, async (t) => {
-  const page = await openPanel(t, { count: 2 });
-  assert.deepEqual(await ringFaults(page, fields), []);
-});
+for (const scale of [1, 2]) {
+  test(`every field has the same ring at ${scale}`, inBrowser, async (t) => {
+    const page = await openPanel(t, { count: 2, scale });
+    assert.deepEqual(await ringFaults(page, fields), []);
+  });
+}

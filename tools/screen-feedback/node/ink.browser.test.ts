@@ -73,7 +73,7 @@ for (const kind of kinds) {
     await person.seesKey("Undo");
     await page.waitForTimeout(400);
     const numbers = (await person.look(signsIn)).filter(({ name }) => /^1,.*number/.test(name));
-    assert.ok(numbers.some(({ name }) => name.includes("draft")));
+    assert.ok(numbers.some(({ name }) => name === "1,badge number"));
     assert.deepEqual(await offMiddle(page, numbers), []);
   });
 }
