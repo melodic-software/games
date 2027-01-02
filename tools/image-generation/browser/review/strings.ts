@@ -6,11 +6,11 @@ import en from "./review.en.json" with { type: "json" };
 
 export const word = wordsFrom({ en }, { folder: "browser/review" });
 
-export const verdictIcons: Readonly<Record<Verdict, IconName>> = {
+export const verdictIcons = {
   best: "best",
   usable: "usable",
   rejected: "no",
-};
+} as const satisfies Readonly<Record<Verdict, IconName>>;
 export const verdictWords: Readonly<Record<Verdict, string>> = {
   best: word("verdict.best"),
   usable: word("verdict.usable"),

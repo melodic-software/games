@@ -55,7 +55,7 @@ test("the way on leads through every round, and to the generators only when a be
   goOn();
   judging.judge("rejected");
   goOn();
-  assert.equal(judging.next, undefined, "one of them could use, and none is the best");
+  assert.equal(judging.next, undefined, "one of them is usable, and none is the best");
   judging.judge("best", "A");
   goOn();
   assert.deepEqual(judging.step, { round: 1, letter: "A" });
