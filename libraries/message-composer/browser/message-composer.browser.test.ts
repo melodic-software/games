@@ -266,6 +266,39 @@ test("a box for files without limits takes many and large ones", inBrowser, asyn
   assert.equal((await seenOf(page)).told, "");
 });
 
+test("Many photos were all decoded at the same time.", inBrowser, async (t) => {
+  const page = await openBox(t);
+  await page.evaluate(async () => {
+    const { openWritingBox }: typeof import("./index.ts") = await import(
+      `${location.origin}/index.ts`
+    );
+    const decode = globalThis.createImageBitmap;
+    const seen = { open: 0, most: 0, done: 0 };
+    globalThis.createImageBitmap = async (image: ImageBitmapSource) => {
+      seen.open += 1;
+      seen.most = Math.max(seen.most, seen.open);
+      try {
+        const drawn = await decode(image);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        return drawn;
+      } finally {
+        seen.open -= 1;
+        seen.done += 1;
+      }
+    };
+    const canvas = new OffscreenCanvas(20, 20);
+    canvas.getContext("2d")?.fillRect(0, 0, 20, 20);
+    const photo = await canvas.convertToBlob();
+    const box = openWritingBox({ name: "Your note", letters: 40, pictures: {} });
+    Object.assign(globalThis, { seen });
+    box.takeFiles(
+      Array.from({ length: 6 }, (_, at) => new File([photo], `${at}.png`, { type: "image/png" })),
+    );
+  });
+  await page.waitForFunction("seen.done === 6");
+  assert.equal(await page.evaluate("seen.most"), 1);
+});
+
 test("a page gives the keys for pictures its own words and mark", inBrowser, async (t) => {
   const page = await openBox(t);
   await page.evaluate(async () => {

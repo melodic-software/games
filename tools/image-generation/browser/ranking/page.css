@@ -240,12 +240,14 @@
   animation: seat 200ms var(--press);
   --edge: max(4px, calc(var(--number) * 0.075));
 }
-.ranked .button.number {
+.ranked .button.number,
+.ranked .button.number:not([disabled]):hover {
   background: var(--place);
   color: var(--on-mark);
 }
 @media (forced-colors: active) {
-  .ranked .button.number {
+  .ranked .button.number,
+  .ranked .button.number:not([disabled]):hover {
     background: Highlight;
     color: HighlightText;
   }
@@ -310,8 +312,10 @@
   word-spacing: 0.06em;
   white-space: nowrap;
 }
-button.key-row:hover {
-  color: var(--on-glass);
+@media (hover: hover) {
+  button.key-row:hover {
+    color: var(--on-glass);
+  }
 }
 .lesser .key-row {
   color: var(--on-glass-soft);

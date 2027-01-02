@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync } from "node:fs";
-import { findPackageJSON } from "node:module";
-import { tmpdir } from "node:os";
+import { findPackageJSON, syncBuiltinESMExports } from "node:module";
+import os, { tmpdir } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
-import { after } from "node:test";
+import { after, mock } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { BrowserAdapter } from "@melodic-software/browser-launcher/browser-adapter.ts";
@@ -16,6 +16,9 @@ import type { Captured } from "../generated/captured.ts";
 import type { PageSteps } from "../generated/page-steps.ts";
 import type { Step } from "../steps.ts";
 import { serveFixtures } from "./serve.ts";
+
+mock.method(os, "networkInterfaces", () => ({ wire: [{ internal: false }] }));
+syncBuiltinESMExports();
 
 /** Everything that one test file makes, deleted at its end. */
 export const scratch = mkdtempSync(join(tmpdir(), "capture-test-"));

@@ -43,6 +43,14 @@ async function answerAs(page: Page, answers: Readonly<Record<string, unknown>>):
   );
 }
 
+async function lookOf(key: ReturnType<Page["locator"]>): Promise<string> {
+  await key.page().waitForTimeout(300);
+  return await key.evaluate((one) => {
+    const { backgroundColor, color } = getComputedStyle(one);
+    return `${color} on ${backgroundColor}`;
+  });
+}
+
 for (const [name, { answers, keys }] of Object.entries(pages)) {
   const { inBrowser, openPage } = await onScreen(`${import.meta.dirname}/${name}`);
   test(`Words on a held key of the ${name} went.`, inBrowser, async (t) => {
@@ -59,6 +67,21 @@ for (const [name, { answers, keys }] of Object.entries(pages)) {
     assert.deepEqual(await heldFaults(page), []);
   });
   if (name === "review") {
+    test("A chosen verdict lost its color under the mouse.", inBrowser, async (t) => {
+      const page = await openPage(t, { width: 1280, height: 720, page: "page.css" });
+      await answerAs(page, answers);
+      await page.goto(new URL("/", page.url()).href);
+      await page.getByRole("button").first().waitFor();
+      for (const [at, verdict] of verdicts.entries()) {
+        await page.mouse.move(1, 1);
+        await page.keyboard.press(`${at + 1}`);
+        const key = page.locator(`.verdict.${verdict}[aria-pressed="true"]`);
+        await key.waitFor();
+        const before = await lookOf(key);
+        await key.hover();
+        assert.equal(await lookOf(key), before, verdict);
+      }
+    });
     test("A rejected picture kept its colors in forced colors.", inBrowser, async (t) => {
       const page = await openPage(t, { width: 1280, height: 720, page: "page.css" });
       await answerAs(page, answers);
@@ -69,14 +92,23 @@ for (const [name, { answers, keys }] of Object.entries(pages)) {
         await page.keyboard.press(`${at + 1}`);
         const key = page.locator(`.verdict.${verdict}[aria-pressed="true"]`);
         await key.waitFor();
-        await page.waitForTimeout(300);
-        const look = await key.evaluate((one) => {
-          const { backgroundColor, color } = getComputedStyle(one);
-          return `${color} on ${backgroundColor}`;
-        });
-        looks.add(look);
+        looks.add(await lookOf(key));
       }
       assert.equal(looks.size, 1, [...looks].join());
+    });
+  } else {
+    test("A ranked number lost the color of its place under the mouse.", inBrowser, async (t) => {
+      const page = await openPage(t, { width: 1280, height: 720, page: "page.css" });
+      await answerAs(page, answers);
+      await page.goto(new URL("/", page.url()).href);
+      await page.getByRole("button").first().waitFor();
+      await page.mouse.move(1, 1);
+      await page.keyboard.press("1");
+      const number = page.locator(".ranked .button.number").first();
+      await number.waitFor();
+      const before = await lookOf(number);
+      await number.hover();
+      assert.equal(await lookOf(number), before);
     });
   }
   for (const scale of [1, 1.25, 1.5, 2]) {

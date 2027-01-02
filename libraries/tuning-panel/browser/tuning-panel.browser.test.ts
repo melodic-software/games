@@ -332,6 +332,42 @@ test("A row of its own showed the start from before startHere.", inBrowser, asyn
   assert.deepEqual(seen, ["Reset Value 1 to 8", "8", "80%"]);
 });
 
+test("a color on auto shows the one it follows, and stays on auto", inBrowser, async (t) => {
+  const page = await openPanel(t, { count: 1 });
+  await page.evaluate(() => {
+    const { screen, ValueBook, valueRow }: typeof import("./index.ts") & { screen: PartsScreen } =
+      Reflect.get(globalThis, "parts");
+    const color = { kind: "color", label: "Paint", group: "All", auto: "#0aa0aa" } as const;
+    const paint = { ...color, start: "auto", now: "auto" };
+    const book = new ValueBook([
+      { format: "values", version: 1, subject: "Kite", values: { paint } },
+    ]);
+    const spot = { subject: "Kite", id: "paint" };
+    const { node, show } = valueRow(screen, { book, spot });
+    book.onChange(show);
+    show();
+    screen.root.append(node);
+    Object.assign(globalThis, { paintNow: () => book.now(spot) });
+  });
+  const written = page.getByLabel("Paint as a written color");
+  const seen = async (): Promise<unknown[]> => [
+    await written.inputValue(),
+    await page.evaluate("paintNow()"),
+  ];
+  assert.deepEqual(await seen(), ["#0aa0aa", "auto"]);
+  await written.focus();
+  await page.keyboard.press("Enter");
+  assert.deepEqual(await seen(), ["#0aa0aa", "auto"]);
+  for (const [words, setting] of [
+    ["#ff0000", "#ff0000"],
+    ["auto", "auto"],
+  ] as const) {
+    await written.fill(words);
+    await page.keyboard.press("Enter");
+    assert.deepEqual(await seen(), [setting === "auto" ? "#0aa0aa" : setting, setting]);
+  }
+});
+
 test("a game can turn the panel, and hears where it stands", inBrowser, async (t) => {
   const page = await openPanel(t, { count: 2 });
   const [box] = await boxes(page, ".value-panel");

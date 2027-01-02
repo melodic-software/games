@@ -18,15 +18,22 @@ test("a layer ends above the keyboard of a phone until it is let go of", inBrows
       seen.dispatchEvent(new Event("resize"));
       return layer.style.getPropertyValue("--screen-inset");
     };
+    const insetWhenMoved = (offsetTop: number): string => {
+      Object.defineProperty(seen, "offsetTop", { value: offsetTop, configurable: true });
+      seen.dispatchEvent(new Event("scroll"));
+      return layer.style.getPropertyValue("--screen-inset");
+    };
     const letGo = endsAboveKeyboard(layer);
     const whileHeld = [
       insetWhen(innerHeight, 1),
       insetWhen(innerHeight - 200, 1),
+      insetWhenMoved(50),
+      insetWhenMoved(0),
       insetWhen(innerHeight / 2, 2),
       insetWhen(innerHeight - 200, 1),
     ];
     letGo();
     return [...whileHeld, insetWhen(innerHeight - 300, 1)];
   });
-  assert.deepEqual(insets, ["", "0 0 200px", "", "0 0 200px", ""]);
+  assert.deepEqual(insets, ["", "0 0 200px", "0 0 150px", "0 0 200px", "", "0 0 200px", ""]);
 });
