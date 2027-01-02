@@ -12,6 +12,7 @@ import { button, quietButton } from "../../keys.ts";
 import type { PanelSlice, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
 import { commentOnPage } from "../../surface/describe.ts";
+import { actionToSendAll } from "./action-to-send-all.ts";
 
 type Item = Comment | Reply;
 
@@ -111,7 +112,10 @@ const sendAllKey: PanelSlice = ({ screen, drafts, explain, focusPanel, openThrea
       focusPanel();
     }
   }
+  type Waiting = (typeof waiting)[number];
+  const notOnItsWay = ({ item }: Waiting): boolean => !drafts.isBeingSent(item.id);
   return [
+    actionToSendAll({ drafts, sendAll: () => void sendAll() }),
     {
       node: wayOut,
       place: "body",
@@ -129,9 +133,9 @@ const sendAllKey: PanelSlice = ({ screen, drafts, explain, focusPanel, openThrea
       node: row,
       place: "footer",
       show() {
-        const isToSend = ({ reason }: (typeof waiting)[number]): boolean =>
+        const isToSend = ({ reason }: Waiting): boolean =>
           reason === undefined || reason === "too-long";
-        const all = waiting.filter((one) => isToSend(one) && !drafts.isBeingSent(one.item.id));
+        const all = waiting.filter((one) => isToSend(one) && notOnItsWay(one));
         const { length } = all;
         toSend = [...new Set(all.map(({ item }) => threadIdOf(item)))];
         count.show(length);

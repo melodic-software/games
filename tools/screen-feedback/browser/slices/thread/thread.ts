@@ -9,14 +9,17 @@ import type { KnownComment } from "#core/query.ts";
 import { textOf } from "#core/text.ts";
 import { hasUnreadReply, isStep, timeOfLastReply } from "#core/unread-reply.ts";
 
+import { contextMenuOf } from "../../context-menu-of.ts";
 import { quietButton } from "../../keys.ts";
 import { nameOfMark, nameOfPage } from "../../name-of-mark.ts";
+import { placeToShow } from "../../place-to-show.ts";
 import { openRows } from "../../rows.ts";
 import { saidIn } from "../../said-in.ts";
 import type { Drafts, PanelSlice, View } from "../../slice.ts";
 import { iconOfComment } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
 import { isHere } from "../../surface/describe.ts";
+import { actionsOnComment } from "./actions-on-comment.ts";
 import { openFind } from "./find.ts";
 
 const styles = new URL("./thread.css", import.meta.url).href;
@@ -46,14 +49,10 @@ interface Section {
   readonly rows: readonly Row[];
 }
 
-const threadList: PanelSlice<"filter" | "sort" | "pass" | "markRead"> = ({
-  screen,
-  openThread,
-  listed,
-  session,
-  drafts,
-  hasReplies,
-}) => {
+type Calls = "filter" | "sort" | "pass" | "markRead" | "withdraw";
+
+const threadList: PanelSlice<Calls> = (desk) => {
+  const { screen, openThread, listed, session, drafts, hasReplies } = desk;
   screen.wear(styles);
   const list = make("ul", { class: "threads", "aria-label": word("thread.list") });
   const shownRows = openRows(list);
@@ -128,6 +127,7 @@ const threadList: PanelSlice<"filter" | "sort" | "pass" | "markRead"> = ({
         tellNews(view);
       },
     },
+    ...actionsOnComment(desk),
   ];
 };
 
@@ -136,10 +136,9 @@ const headOf = (key: string, words: string | HTMLElement) => ({
   content: typeof words === "string" ? words : words.textContent,
   draw: () => make("li", { class: "page" }, words),
 });
-export const thread: PanelSlice<"filter" | "sort" | "pass" | "markRead"> = Object.assign(
-  threadList,
-  { settings: ["controls.search"] as const },
-);
+export const thread: PanelSlice<Calls> = Object.assign(threadList, {
+  settings: ["controls.search"] as const,
+});
 
 const sectionsOf = (
   known: readonly KnownComment[],
@@ -183,7 +182,7 @@ const draw = (row: Row, acts: Acts): HTMLElement => {
   const { targetToShow, isUnread, isOpened } = row;
   return make(
     "li",
-    { class: "thread-row" },
+    { class: "thread-row", ...contextMenuOf("comment", id) },
     make(
       "button",
       {
@@ -231,14 +230,14 @@ const rowOf =
     { latest, now, isBeingSent }: Pick<Drafts, "latest" | "now" | "isBeingSent">,
   ): ((known: KnownComment) => Row) =>
   (known) => {
-    const { number, comment, page, status, thread: sent, drafts } = known;
+    const { number, comment, status, thread: sent, drafts } = known;
     const opened = now()?.item;
     const items = [...(sent?.messages.map(({ item }) => item) ?? []), ...drafts];
     const reply = newestReply(known);
     const targetThatIs = (state: PlaceState): string | undefined =>
       comment.target.find(({ id }) => places[id] === state)?.id;
     const unsure = targetThatIs("unsure");
-    const toShow = unsure ?? targetThatIs("hidden") ?? targetThatIs("shown");
+    const toShow = placeToShow(known, places);
     const isGone = toShow === undefined && targetThatIs("gone") !== undefined;
     return {
       id: comment.id,
@@ -247,7 +246,7 @@ const rowOf =
       text: shownOf(comment),
       status: drafts.some(({ id }) => isBeingSent(id)) ? "sending" : status,
       ...(reply && { reply }),
-      ...(toShow !== undefined && isHere(page) && { targetToShow: toShow }),
+      ...(toShow !== undefined && { targetToShow: toShow }),
       ...(unsure !== undefined && { trouble: "unsure" }),
       ...(isGone && { trouble: "gone" }),
       lacks: lacking(saidByPerson(known).map(latest), drafts),

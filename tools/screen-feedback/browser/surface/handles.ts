@@ -2,6 +2,7 @@ import { icon, make } from "@melodic-software/design-system";
 
 import { boxAround, type Drawing, distance, type Point } from "../../core/shapes.ts";
 import { changedBox, type Grip, grips } from "../../core/sides.ts";
+import { contextMenuOf } from "../context-menu-of.ts";
 import { arrows } from "../keys.ts";
 import { word } from "../strings.ts";
 import { type Line, line } from "./line.ts";
@@ -70,7 +71,12 @@ export function openHandles({ drawn, changed }: Given) {
     for (const [grip, key] of keys) {
       key.dataset.grip = grip;
     }
-    const group = make("div", { role: "group" }, outline.node, ...keys.values());
+    const group = make(
+      "div",
+      { role: "group", ...contextMenuOf("mark", "", id) },
+      outline.node,
+      ...keys.values(),
+    );
     group.dataset.mark = id;
     node.append(group);
     return { node: group, outline, keys };
@@ -170,10 +176,11 @@ export function openHandles({ drawn, changed }: Given) {
     nowOf: (id: string): Drawing | undefined =>
       carried?.id === id || passed?.id === id ? nowOf(id) : undefined,
     has: (id: string): boolean => all.has(id),
+    letGo: (): void => void letGo(false),
     settle(): void {
       passed = undefined;
     },
-    show(marks: readonly (Handled & { readonly path: string })[]): void {
+    show(marks: readonly (Handled & { readonly comment: string; readonly path: string })[]): void {
       known = marks;
       if (carried && !marks.some(({ id }) => id === carried?.id)) {
         letGo(false);
@@ -184,8 +191,10 @@ export function openHandles({ drawn, changed }: Given) {
           all.delete(id);
         }
       }
-      for (const { id, drawing, path } of marks) {
-        put(all.getOrInsertComputed(id, open), nowOf(id) ?? drawing, path);
+      for (const { id, comment, drawing, path } of marks) {
+        const one = all.getOrInsertComputed(id, open);
+        one.node.dataset.contextId = comment;
+        put(one, nowOf(id) ?? drawing, path);
       }
     },
     noteKey({ shiftKey, key, type }: KeyboardEvent): boolean {

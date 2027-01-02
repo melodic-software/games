@@ -7,6 +7,10 @@ export interface Box {
   readonly top: number;
   readonly bottom: number;
 }
+export interface PointInWindow {
+  readonly x: number;
+  readonly y: number;
+}
 interface Card {
   readonly width: number;
   readonly height: number;
@@ -251,6 +255,7 @@ export function placeBesideRow(node: HTMLElement, row: HTMLElement, list: HTMLEl
 interface BesideKey {
   readonly firstRow?: HTMLElement | undefined;
   readonly isCentered?: boolean;
+  readonly isWhole?: boolean;
 }
 const pixelsFromTheKey = 6;
 const pixelsFromTheEdge = 8;
@@ -262,40 +267,65 @@ function sizeWithAllRoom(node: HTMLElement): DOMRect {
   return node.getBoundingClientRect();
 }
 
+type Side = "below" | "above" | "left" | "right";
+type Rooms = Readonly<Record<Side, number>>;
+
+function roomsAround({ left, right, top, bottom }: DOMRect): Rooms {
+  const room = windowBox();
+  const apart = pixelsFromTheKey + pixelsFromTheEdge;
+  return {
+    below: room.bottom - bottom - apart,
+    above: top - apart,
+    left: left - apart,
+    right: room.right - right - apart,
+  };
+}
+function sideFor(
+  { below, above, left, right }: Rooms,
+  { whole, least, isWhole }: { whole: Card; least: number; isWhole: boolean },
+): Side {
+  const [most, widest] = [Math.max(below, above), Math.max(left, right)];
+  const isOnlyWholeAside = isWhole && most < whole.height && widest >= whole.width;
+  if (isOnlyWholeAside) {
+    return right >= whole.width ? "right" : "left";
+  }
+  if (most < least && widest >= least) {
+    return right >= left ? "right" : "left";
+  }
+  return whole.height <= below || below >= above ? "below" : "above";
+}
+
 export function placeBesideButton(
   node: HTMLElement,
-  beside: HTMLElement,
-  { firstRow, isCentered = false }: BesideKey,
+  beside: Pick<Element, "getBoundingClientRect">,
+  { firstRow, isCentered = false, isWhole = false }: BesideKey,
 ): void {
   const { right: windowWidth, bottom: windowHeight } = windowBox();
   const key = beside.getBoundingClientRect();
   const whole = sizeWithAllRoom(node);
   const row = firstRow?.getBoundingClientRect();
   const least = row ? Math.min(whole.height, row.top - whole.top + 1.5 * row.height) : whole.height;
-  const apart = pixelsFromTheKey + pixelsFromTheEdge;
-  const below = windowHeight - key.bottom - apart;
-  const above = key.top - apart;
-  const left = key.left - apart;
-  const right = windowWidth - key.right - apart;
-  const isAside = Math.max(below, above) < least && Math.max(left, right) >= least;
-  const isBelow = whole.height <= below || below >= above;
-  let room = isBelow ? below : above;
+  const rooms = roomsAround(key);
+  const side = sideFor(rooms, { whole, least, isWhole });
+  const isAside = side === "left" || side === "right";
+  const room = isAside ? windowHeight - 2 * pixelsFromTheEdge : rooms[side];
   if (isAside) {
-    room = windowHeight - 2 * pixelsFromTheEdge;
+    const widest = Math.max(rooms.left, rooms.right);
     node.style.minWidth = "0";
-    node.style.maxWidth = `${Math.min(Math.ceil(whole.width), Math.max(left, right))}px`;
+    node.style.maxWidth = `${Math.min(Math.ceil(whole.width), widest)}px`;
   }
   if (firstRow) {
-    const most = isAside ? room : Math.max(shareOfTheWindow * windowHeight, least);
-    node.style.maxHeight = `${Math.min(room, most)}px`;
+    const highest = isAside || isWhole ? room : Math.max(shareOfTheWindow * windowHeight, least);
+    node.style.maxHeight = `${Math.min(room, highest)}px`;
   }
   const { width, height } = node.getBoundingClientRect();
-  let x = isCentered ? (key.left + key.right - width) / 2 : key.left;
-  let y = isBelow ? key.bottom + pixelsFromTheKey : key.top - pixelsFromTheKey - height;
-  if (isAside) {
-    x = right >= left ? key.right + pixelsFromTheKey : key.left - pixelsFromTheKey - width;
-    y = key.top;
-  }
+  const across = isCentered ? (key.left + key.right - width) / 2 : key.left;
+  const { x, y } = {
+    below: { x: across, y: key.bottom + pixelsFromTheKey },
+    above: { x: across, y: key.top - pixelsFromTheKey - height },
+    left: { x: key.left - pixelsFromTheKey - width, y: key.top },
+    right: { x: key.right + pixelsFromTheKey, y: key.top },
+  }[side];
   const inWindow = { from: 0, gap: pixelsFromTheEdge };
   node.style.left = `${fitIn(x, width, { ...inWindow, to: windowWidth })}px`;
   node.style.top = `${fitIn(y, height, { ...inWindow, to: windowHeight })}px`;

@@ -13,12 +13,14 @@ import {
 } from "#core/copy-of-log.ts";
 import { attachmentsOf } from "#core/files.ts";
 import type { LogEvent } from "#core/generated/feedback-log.ts";
+import type { KnownComment } from "#core/query.ts";
 import { Refused } from "#core/refused.ts";
 
 import { quietButton } from "../../keys.ts";
 import type { PanelSlice, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
 import { commentsAsText } from "./as-text.ts";
+import { actionToCopy, copyComment } from "./copy-comment.ts";
 
 const saving: OwnIcon = {
   name: "save",
@@ -42,7 +44,7 @@ function download(content: Uint8Array<ArrayBuffer>, name: string): void {
   setTimeout(() => URL.revokeObjectURL(address), patienceMilliseconds);
 }
 
-export const copy: PanelSlice<never> = ({ drafts, files, explain }) => {
+export const copy: PanelSlice<never> = ({ drafts, files, explain, tellDone }) => {
   let last: View | undefined;
   const told = make("p", { class: "told", role: "status" });
 
@@ -96,6 +98,12 @@ export const copy: PanelSlice<never> = ({ drafts, files, explain }) => {
       say(told, word("copy.notCopied"));
     }
   }
+  const copyOne = copyComment({ drafts, tellDone });
+  let opened: KnownComment | undefined;
+  const openedKey = quietButton(
+    { words: "", icon: sheets, name: word("copy.text"), help: word("copy.oneHelp") },
+    () => opened && void copyOne(opened, openedKey),
+  );
   const run = (act: () => Promise<void>) => (): void => {
     say(told, "");
     act().catch((error: unknown) => say(told, explain(error)));
@@ -110,14 +118,25 @@ export const copy: PanelSlice<never> = ({ drafts, files, explain }) => {
       run(copyText),
     ),
   ];
-  return {
-    node: make("div", { class: "extras copy" }, ...keys, told),
-    place: "body",
-    show(view) {
-      last = view;
-      for (const key of keys) {
-        key.disabled = view.comments.size === 0;
-      }
+  return [
+    {
+      node: make("div", { class: "extras copy" }, ...keys, told),
+      place: "body",
+      show(view) {
+        last = view;
+        for (const key of keys) {
+          key.disabled = view.comments.size === 0;
+        }
+      },
     },
-  };
+    {
+      node: openedKey,
+      place: "conversation",
+      show(comment, view) {
+        opened = view.comments.get(comment);
+        openedKey.disabled = !opened;
+      },
+    },
+    actionToCopy({ drafts, tellDone }),
+  ];
 };

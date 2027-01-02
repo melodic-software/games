@@ -364,6 +364,24 @@ kbd {
   padding-inline: var(--space-tight);
 }
 
+.notice.sheet {
+  position: fixed;
+  z-index: 40;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space);
+  max-width: calc(100% - 16px);
+  padding: var(--space);
+  font-size: calc(0.875 * var(--u));
+  font-weight: 620;
+}
+.notice > span {
+  text-box: trim-both cap alphabetic;
+}
+.notice.sheet:not(:has(button)) {
+  pointer-events: none;
+}
+
 .menu {
   position: fixed;
   z-index: 40;
@@ -404,6 +422,12 @@ kbd {
 }
 .menu-row[aria-checked="false"]::after {
   visibility: hidden;
+}
+.menu hr {
+  margin: var(--space-near) var(--space);
+  border: 0;
+  border-top: 1px solid var(--sheet-edge);
+  opacity: 0.5;
 }
 .menu-note {
   color: var(--on-cap-soft);

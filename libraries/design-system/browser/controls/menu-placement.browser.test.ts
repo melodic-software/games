@@ -116,6 +116,44 @@ test(
   },
 );
 
+test("A low window hid the last rows of a context menu.", inBrowser, async (t) => {
+  const page = await openExample(t);
+  const size = { width: 640, height: 317 };
+  await page.setViewportSize(size);
+  const hidden = await page.evaluate(async ({ width, height }) => {
+    const { make, openMenu, openScreen }: typeof import("../index.ts") = Reflect.get(
+      globalThis,
+      "parts",
+    );
+    const screen = openScreen({ name: "test" });
+    await screen.ready;
+    const thing = make("span", {});
+    screen.add(thing);
+    const rows = Array.from({ length: 7 }, (_, at) => ({
+      words: `Row ${at + 1}`,
+      isApart: at === 6,
+      choose: () => undefined,
+    }));
+    const faults: string[] = [];
+    for (let x = 0; x <= width; x += 40) {
+      for (let y = 0; y <= height; y += 20) {
+        const close = openMenu(thing, "Thing", rows, { context: { at: { x, y } } });
+        const menu = screen.root.querySelector(".menu") as HTMLElement;
+        const { left, right, top, bottom } = menu.getBoundingClientRect();
+        const isWhole = menu.scrollHeight <= menu.clientHeight;
+        const isInWindow = left >= 0 && top >= 0 && right <= width && bottom <= height;
+        const isOverPoint = left < x && x < right && top < y && y < bottom;
+        if (!(isWhole && isInWindow) || isOverPoint) {
+          faults.push(`${x}, ${y}`);
+        }
+        close();
+      }
+    }
+    return faults;
+  }, size);
+  assert.deepEqual(hidden, []);
+});
+
 test("Beside a name that wraps, a short note broke inside its word.", inBrowser, async (t) => {
   const page = await openExample(t);
   await page.setViewportSize({ width: 320, height: 568 });

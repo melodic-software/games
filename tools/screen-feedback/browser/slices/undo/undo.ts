@@ -1,9 +1,11 @@
 import { quietButton } from "../../keys.ts";
 import type { PanelPart, PanelSlice } from "../../slice.ts";
 import { word } from "../../strings.ts";
+import { actionsToUndo } from "./actions-to-undo.ts";
 
 export const undo: PanelSlice = ({ drafts, openWindow }) => {
-  const keyTo = (act: "undo" | "redo", isPossible: () => boolean): PanelPart => {
+  const isPossible = { undo: drafts.canUndo, redo: drafts.canRedo };
+  const keyTo = (act: "undo" | "redo"): PanelPart => {
     const face = { words: word(`marks.${act}`), icon: act, help: word(`${act}.help`) };
     const key = quietButton(face, () => {
       openWindow();
@@ -13,9 +15,9 @@ export const undo: PanelSlice = ({ drafts, openWindow }) => {
       node: key,
       place: "body",
       show() {
-        key.disabled = !isPossible();
+        key.disabled = !isPossible[act]();
       },
     };
   };
-  return [keyTo("undo", drafts.canUndo), keyTo("redo", drafts.canRedo)];
+  return [keyTo("undo"), keyTo("redo"), ...actionsToUndo({ drafts })];
 };

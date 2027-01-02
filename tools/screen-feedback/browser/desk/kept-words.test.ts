@@ -346,6 +346,7 @@ test("a change of a sent comment that is deleted comes back as a change", async 
   drafts.write("Wider, please");
   await drafts.areKept();
   drafts.deleteDraft();
+  await new Promise(setImmediate);
   await drafts.undo();
   assert.equal(wordsNow(drafts), "Wider, please");
   await drafts.close();

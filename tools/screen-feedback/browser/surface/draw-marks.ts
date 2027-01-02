@@ -4,6 +4,8 @@ import { movedApart } from "../../core/apart.ts";
 import type { MovedMark, Places } from "../../core/contracts.ts";
 import { ownKindOf } from "../../core/own-targets.ts";
 import { type Box, type Point, pathOfDrawing } from "../../core/shapes.ts";
+import { type ContextThing, contextMenuOf } from "../context-menu-of.ts";
+import { boxOf } from "./box-of.ts";
 import { follow } from "./follow.ts";
 import { goTo } from "./go-to.ts";
 import { type Handled, openHandles } from "./handles.ts";
@@ -13,7 +15,8 @@ import type { Finder } from "./resolve.ts";
 import { rectAround, seenBoxOf } from "./things.ts";
 
 export interface Mark extends Marked {
-  readonly numbered?: { readonly number: number; readonly comment: string };
+  readonly comment?: string;
+  readonly number?: number;
   readonly label?: string;
   readonly status: string;
   readonly isFollowed: boolean;
@@ -67,6 +70,15 @@ function boxOfPin(pin: HTMLElement, { x, y }: Point, isBesideHandle: boolean): B
   return { x: inWindow(x, width, innerWidth), y: inWindow(y, height, innerHeight), width, height };
 }
 
+const stepsAcross = 8;
+const pointsIn = ({ x, y, width, height }: Box): readonly Point[] =>
+  Array.from({ length: (stepsAcross + 1) ** 2 }, (_, at) => ({
+    x: x + ((at % (stepsAcross + 1)) / stepsAcross) * width,
+    y: y + (Math.floor(at / (stepsAcross + 1)) / stepsAcross) * height,
+  }));
+const thingOfMark = ({ comment, target }: Mark): ContextThing | undefined =>
+  comment === undefined ? undefined : { about: "mark", id: comment, target: target.id };
+
 export function markLayer({
   host,
   finder,
@@ -111,7 +123,7 @@ export function markLayer({
       : [];
   }
   function putPins(all: readonly Pinned[]): ReadonlyMap<Drawn, Box> {
-    const numberOf = ({ one }: Pinned): number => one.mark.numbered?.number ?? 0;
+    const numberOf = ({ one }: Pinned): number => one.mark.number ?? 0;
     const inOrder = all.toSorted((one, other) => numberOf(one) - numberOf(other));
     const room = { width: innerWidth - fromEdge, height: innerHeight - fromEdge };
     return new Map(
@@ -128,8 +140,10 @@ export function markLayer({
         const { state, drawing } = now ?? {};
         const isBox = drawing?.kind === "rectangle" || drawing?.kind === "ellipse";
         const { id } = mark.target;
-        return now && mark.isBeingWritten && !mark.isHidden && state === "shown" && isBox
-          ? [{ id, drawing, path: pathShown(now, handles.nowOf(id)) }]
+        const { comment } = mark;
+        const isSeen = comment !== undefined && !mark.isHidden && state === "shown";
+        return now && mark.isBeingWritten && isSeen && isBox
+          ? [{ id, drawing, comment, path: pathShown(now, handles.nowOf(id)) }]
           : [];
       }),
     );
@@ -180,6 +194,11 @@ export function markLayer({
     finder.pageChanged();
     place();
   }
+  function numberAt({ x, y }: Point): Drawn | undefined {
+    const root = node.getRootNode();
+    const first = root instanceof ShadowRoot ? root.elementFromPoint(x, y) : null;
+    return drawn.find(({ pin }) => pin && pin === first);
+  }
   function place(): void {
     if (following.takeNews()) {
       finder.pageChanged();
@@ -212,10 +231,25 @@ export function markLayer({
   return {
     node,
     handles,
-    commentAt({ x, y }: Point): string | undefined {
-      const root = node.getRootNode();
-      const first = root instanceof ShadowRoot ? root.elementFromPoint(x, y) : null;
-      return drawn.find(({ pin }) => pin && pin === first)?.mark.numbered?.comment;
+    commentAt: (point: Point): string | undefined => numberAt(point)?.mark.comment,
+    thingsAt(point: Point): readonly ContextThing[] {
+      const { pin } = numberAt(point) ?? {};
+      const points = pin ? pointsIn(boxOf(pin)) : [point];
+      const isHit = ({ mark, drawing }: Drawn): boolean =>
+        points.some(drawing.isNear) ||
+        ((mark.isBeingWritten || drawing.node.classList.contains("words")) &&
+          drawing.isAround(point));
+      return drawn
+        .toReversed()
+        .filter(isHit)
+        .toSorted(
+          (one, other) => Number(other.mark.isBeingWritten) - Number(one.mark.isBeingWritten),
+        )
+        .flatMap(({ mark }) => thingOfMark(mark) ?? []);
+    },
+    beingWritten(target: string): ContextThing | undefined {
+      const one = drawn.find(({ mark }) => mark.isBeingWritten && mark.target.id === target);
+      return one && thingOfMark(one.mark);
     },
     show(marks: readonly Mark[], frameNow: Element | undefined): void {
       const next = JSON.stringify(marks);
@@ -226,7 +260,7 @@ export function markLayer({
       handles.settle();
       frame = frameNow;
       drawn = marks.map((mark) => {
-        const { numbered, label, status, target } = mark;
+        const { comment, number, label, status, target } = mark;
         const kind = [
           ...(ownKindOf(target) ? [" on-tool"] : []),
           ...(mark.isFollowed ? [" is-open"] : []),
@@ -236,17 +270,19 @@ export function markLayer({
         return {
           mark,
           drawing,
-          ...(numbered && {
-            pin: make(
-              "b",
-              {
-                class: `badge pin number${kind}${mark.hasUnread ? " has-unread" : ""}`,
-                "data-status": status,
-                onclick: () => opened(numbered.comment),
-              },
-              String(numbered.number),
-            ),
-          }),
+          ...(comment !== undefined &&
+            number !== undefined && {
+              pin: make(
+                "b",
+                {
+                  class: `badge pin number${kind}${mark.hasUnread ? " has-unread" : ""}`,
+                  "data-status": status,
+                  ...contextMenuOf("mark", comment, target.id),
+                  onclick: () => opened(comment),
+                },
+                String(number),
+              ),
+            }),
           ...(label !== undefined && {
             pin: make("b", { class: `badge pin tag${kind}`, "data-status": status }, label),
           }),

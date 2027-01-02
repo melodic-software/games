@@ -1,11 +1,18 @@
-import { make } from "@melodic-software/design-system";
+import {
+  followLongPress,
+  isMenuKey,
+  type MenuRow,
+  make,
+  pixelsOfRest,
+} from "@melodic-software/design-system";
 
 import type { Mark } from "../../core/compose.ts";
 import type { Where } from "../../core/contracts.ts";
-import type { Point } from "../../core/shapes.ts";
+import { distance, type Point } from "../../core/shapes.ts";
 import { isClick, type Stroke, withShift } from "../../core/sides.ts";
 import type { DocumentSession } from "../../core/wire.ts";
 import type { DrawnObjects } from "../adapter.ts";
+import type { ContextThing } from "../context-menu-of.ts";
 import { arrows } from "../keys.ts";
 import type { OwnThings } from "../own-things.ts";
 import { stopDefault } from "../passive-events.ts";
@@ -25,6 +32,14 @@ const restOfPress: readonly string[] = [
   "contextmenu",
   "touchend",
 ];
+const rightPress: readonly string[] = [
+  "pointerdown",
+  "mousedown",
+  "pointerup",
+  "mouseup",
+  "auxclick",
+  "contextmenu",
+];
 const inWindow = ({ x, y }: Point): Point => ({
   x: Math.min(innerWidth - 1, Math.max(0, x)),
   y: Math.min(innerHeight - 1, Math.max(0, y)),
@@ -32,6 +47,7 @@ const inWindow = ({ x, y }: Point): Point => ({
 
 interface Given {
   readonly host: HTMLElement;
+  readonly root: ShadowRoot;
   readonly finder: Finder;
   readonly own: OwnThings;
   readonly things: DrawnObjects;
@@ -39,11 +55,16 @@ interface Given {
   readonly tools: readonly Tool[];
   readonly marksFrames: boolean;
   readonly commentAt: (point: Point) => string | undefined;
+  readonly markBeingWritten: (target: string) => ContextThing | undefined;
+  readonly contextMenus:
+    | { openAt(point: Point): boolean; isOnThing(point: Point): boolean; closes(): boolean }
+    | undefined;
   readonly signal: AbortSignal;
 }
 
 export function openPointer({
   host,
+  root,
   finder,
   own,
   things,
@@ -51,6 +72,8 @@ export function openPointer({
   tools,
   marksFrames,
   commentAt,
+  markBeingWritten,
+  contextMenus,
   signal,
 }: Given) {
   const aim = line("aim");
@@ -67,9 +90,11 @@ export function openPointer({
   let start: { readonly thing: Element; readonly corner: Point } | undefined;
   let isPressed = false;
   let isPressEnding = false;
+  let isRightPressOnThing = false;
   let isHeld = false;
   let isShiftHeld = false;
   let at: Point = { x: innerWidth / 2, y: innerHeight / 2 };
+  let rested: { readonly at: Point; readonly target: string } | undefined;
 
   const thingHere = (point: Point): Element | undefined =>
     own.at(point, tool) ?? thingAt(point, host);
@@ -146,17 +171,24 @@ export function openPointer({
       thing.pause();
     }
   }
-  function pass(mark: Mark | undefined, isJoining: boolean, known?: Where): void {
+  function pass(mark: Mark | undefined, isJoining: boolean, known?: Where): string | undefined {
     if (mark && passMark({ host, finder, session }, mark, { isJoining }, known)) {
       rest();
+      return mark.target.id;
     }
+    return undefined;
   }
-  function passWith(used: Tool, done: Stroke, first: Element, isJoining: boolean): void {
+  function passWith(
+    used: Tool,
+    done: Stroke,
+    first: Element,
+    isJoining: boolean,
+  ): string | undefined {
     const said = isClick(done) ? own.describe(first) : undefined;
     const plain = said ? undefined : used.mark(done, first, host);
     const thing = isClick(done) ? thingDrawnAt(things, first, done[0]) : undefined;
     const mark = plain && thing ? withThing(plain, thing) : plain;
-    pass(
+    const marked = pass(
       said ? { target: said.target } : mark && own.withCovered(mark, done),
       isJoining,
       said?.where,
@@ -164,8 +196,9 @@ export function openPointer({
     if (used.takesTool) {
       session.useTool(undefined);
     }
+    return marked;
   }
-  function finish(): void {
+  function finish(): string | undefined {
     keepOnThing();
     const [done, first] = [stroke, start?.thing];
     const isOnlyClick = done !== undefined && isClick(done);
@@ -173,17 +206,18 @@ export function openPointer({
     if (pressed !== undefined) {
       endStroke();
       session.pass({ type: "open-comment", comment: pressed });
-      return;
+      return undefined;
     }
     if (tool && isOnlyClick && !tool.takesClick && !isHeld) {
       isHeld = true;
-      return;
+      return undefined;
     }
     endStroke();
     if (tool && done && first && (tool.takesClick || !isOnlyClick)) {
       const { stroke: drawn, isJoining } = shifted(done);
-      passWith(tool, drawn, first, isJoining);
+      return passWith(tool, drawn, first, isJoining);
     }
+    return undefined;
   }
 
   function press({ isPrimary, button }: PointerEvent): void {
@@ -198,8 +232,24 @@ export function openPointer({
     if (isPressed && event.isPrimary && event.button === 0) {
       isPressed = false;
       isPressEnding = true;
-      finish();
+      const target = finish();
+      rested = target !== undefined && event.pointerType !== "touch" ? { at, target } : undefined;
     }
+  }
+  function noteRest(event: Event): void {
+    const isMoved =
+      event.type === "pointermove" &&
+      event instanceof PointerEvent &&
+      rested !== undefined &&
+      distance(rested.at, { x: event.clientX, y: event.clientY }) > pixelsOfRest;
+    const isPressedAgain =
+      event.type === "pointerdown" && event instanceof PointerEvent && event.button !== 2;
+    if (isMoved || isPressedAgain || event.type === "wheel") {
+      rested = undefined;
+    }
+  }
+  for (const type of ["pointermove", "pointerdown"]) {
+    root.addEventListener(type, noteRest, { capture: true, signal });
   }
   function followPointer(event: PointerEvent): void {
     noteShift(event.shiftKey);
@@ -225,6 +275,24 @@ export function openPointer({
     }
   }
 
+  function openMenuAt(point: Point): boolean {
+    isPressed = false;
+    endStroke();
+    rest();
+    return contextMenus?.openAt(point) ?? false;
+  }
+  const longPress = followLongPress<Point>({
+    find: (_, point) => (tool || contextMenus?.isOnThing(point) ? point : undefined),
+    open: openMenuAt,
+  });
+  signal.addEventListener("abort", longPress.forget);
+  function markAt(used: Tool, point: Point): void {
+    at = point;
+    const thing = thingHere(point);
+    if (thing) {
+      passWith(used, [point], thing, false);
+    }
+  }
   function pressByKey(isHolding: boolean): void {
     if (stroke) {
       finish();
@@ -236,6 +304,36 @@ export function openPointer({
     } else {
       finish();
     }
+  }
+
+  function takeWhileMarking(event: Event): void {
+    if (event.type === "pointerdown" && contextMenus?.closes()) {
+      return;
+    }
+    if (event.type === "contextmenu" && event instanceof MouseEvent) {
+      openMenuAt(cross.hidden ? { x: event.clientX, y: event.clientY } : at);
+    } else if (event instanceof PointerEvent && /^pointer/.test(event.type)) {
+      followPointer(event);
+    }
+    dropSecondPress(event);
+    if (event.type !== "pointerdown") {
+      stopDefault(event);
+    }
+  }
+
+  function takesRightPress(event: Event): boolean {
+    if (!(event instanceof MouseEvent && rightPress.includes(event.type))) {
+      return false;
+    }
+    const { type, button, clientX: x, clientY: y } = event;
+    if (type === "pointerdown") {
+      isRightPressOnThing = button === 2 && contextMenus?.isOnThing({ x, y }) === true;
+    }
+    if (isRightPressOnThing && type === "contextmenu") {
+      contextMenus?.closes();
+      contextMenus?.openAt({ x, y });
+    }
+    return isRightPressOnThing;
   }
 
   const isFrame = (target: EventTarget | null): boolean => target instanceof HTMLIFrameElement;
@@ -267,31 +365,44 @@ export function openPointer({
       tool !== undefined &&
       event instanceof MouseEvent &&
       (isPressed || isOverOwn({ x: event.clientX, y: event.clientY })),
+    restedOn: (point: Point): ContextThing | undefined =>
+      rested && distance(rested.at, point) <= pixelsOfRest
+        ? markBeingWritten(rested.target)
+        : undefined,
     takesPointer(event: Event): boolean {
+      noteRest(event);
+      if (longPress.takes(event)) {
+        stopDefault(event);
+        return true;
+      }
       isPressEnding &&= event.type !== "pointerdown";
       if (!tool) {
-        const isTaken = isPressEnding && restOfPress.includes(event.type);
-        if (isTaken) {
+        const isEnd = isPressEnding && restOfPress.includes(event.type);
+        const isTaken = isEnd || takesRightPress(event);
+        if (isTaken && event.type !== "pointerdown") {
           stopDefault(event);
         }
         return isTaken;
       }
-      if (event instanceof PointerEvent && /^pointer/.test(event.type)) {
-        followPointer(event);
-      }
-      dropSecondPress(event);
-      if (event.type !== "pointerdown") {
-        stopDefault(event);
-      }
+      takeWhileMarking(event);
       return true;
     },
     noteKey({ shiftKey }: KeyboardEvent): void {
       isPressEnding = false;
       noteShift(shiftKey);
     },
-    press({ key, shiftKey }: KeyboardEvent, isForArea: boolean): void {
+    rowsAt: (point: Point): readonly MenuRow[] =>
+      tools.flatMap((one) =>
+        one.inPageMenu && thingHere(point)
+          ? [{ ...one.inPageMenu, choose: () => markAt(one, point) }]
+          : [],
+      ),
+    press(event: KeyboardEvent, isForArea: boolean): void {
+      const { key, shiftKey } = event;
       const [right, down] = arrows[key] ?? [0, 0];
-      if (key === "Enter" || key === " ") {
+      if (isMenuKey(event)) {
+        openMenuAt(at);
+      } else if (key === "Enter" || key === " ") {
         pressByKey(key === " " && (isForArea || !tool?.takesClick));
       } else if (right !== 0 || down !== 0) {
         const far = shiftKey ? 1 : step;

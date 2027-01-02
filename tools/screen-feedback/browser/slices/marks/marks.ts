@@ -5,11 +5,12 @@ import { hasMark } from "#core/compose.ts";
 import { calloutsHere } from "../../callouts-here.ts";
 import { asControl } from "../../controls.ts";
 import { quietButton } from "../../keys.ts";
-import type { PanelSlice } from "../../slice.ts";
+import type { PanelPart, PanelSlice } from "../../slice.ts";
 import { seen } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
+import { actionsOnMarks } from "./actions-on-marks.ts";
 
-const marksKey: PanelSlice<never> = ({ keepSetting }) => {
+const marksKey: PanelSlice<"hide"> = ({ drafts, keepSetting, session }) => {
   let areShown = true;
   let known: { readonly marked: number; readonly callouts: string } | undefined;
   const node = quietButton(
@@ -24,7 +25,7 @@ const marksKey: PanelSlice<never> = ({ keepSetting }) => {
     () => keepSetting("marks", !areShown),
   );
   node.append(make("span", { class: "tool-words" }, word("marks.title")));
-  return {
+  const key: PanelPart = {
     node: asControl("marks", node),
     place: "tools",
     show(view) {
@@ -44,8 +45,9 @@ const marksKey: PanelSlice<never> = ({ keepSetting }) => {
       setLatched(node, areShown);
     },
   };
+  return [key, ...actionsOnMarks({ drafts, keepSetting, session })];
 };
 
-export const marks: PanelSlice<never> = Object.assign(marksKey, {
+export const marks: PanelSlice<"hide"> = Object.assign(marksKey, {
   settings: ["controls.marks"] as const,
 });

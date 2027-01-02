@@ -1,3 +1,5 @@
+import { openNotices } from "@melodic-software/design-system";
+
 import { pageOf } from "../../core/about.ts";
 import { newIdAlsoOnPlainHttp, newReply } from "../../core/annotation.ts";
 import type { CommentKinds } from "../../core/comment-kinds.ts";
@@ -15,11 +17,20 @@ import { scrollThatUncovers } from "../../core/uncover.ts";
 import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
 import { openFileView } from "../file-view/file-view.ts";
 import { whyNotSaved, wordsForPerson } from "../refused-words.ts";
-import type { CalloutsOnPage, Desk, Draft, PanelSlice, PictureKind, View } from "../slice.ts";
+import type {
+  CalloutsOnPage,
+  ContextAction,
+  Desk,
+  Draft,
+  PanelSlice,
+  PictureKind,
+  View,
+} from "../slice.ts";
 import { commentOnPage, isHere } from "../surface/describe.ts";
 import { lookAt, whereIs } from "../surface/look-at.ts";
 import type { Finder } from "../surface/resolve.ts";
 import { warnOfLoss } from "../warn-of-loss.ts";
+import { type OnPage, openContextMenus } from "./context-menus.ts";
 import { conversation, openConversation } from "./conversation.ts";
 import { openDrafts } from "./drafts.ts";
 import { openFiles, takeFilesOn } from "./files.ts";
@@ -58,6 +69,9 @@ interface Given
   readonly boxesOfCallouts: CalloutsOnPage["boxes"];
   readonly left: LeftBehind | undefined;
   readonly keptFocus: () => KeptFocus;
+  readonly onPage: OnPage;
+  readonly actionsOnCallouts: () => readonly ContextAction[];
+  readonly signal: AbortSignal;
 }
 
 export function openDesk({
@@ -81,6 +95,9 @@ export function openDesk({
   pictureGaps,
   left: leftBefore,
   keptFocus,
+  onPage,
+  actionsOnCallouts,
+  signal,
 }: Given) {
   let view: View | undefined;
   let choosing:
@@ -146,7 +163,9 @@ export function openDesk({
     settings,
     keepSetting,
     tellTrouble: (words, at) => panel.tellTrouble(words, at),
+    tellDone: (words, anchor, action) => notices.tell(words, anchor, action),
     openThread,
+    edit: editComment,
     listed(comments): void {
       listed = comments;
       panel.count();
@@ -178,8 +197,18 @@ export function openDesk({
     ...(pictureGaps !== undefined && { pictureGaps }),
   };
   const keepPlacement: KeepPlacement = (window, change) => keepSetting(`windows.${window}`, change);
+  const parts = slices.flatMap((slice) => slice(desk));
+  const notices = openNotices({ root, signal });
+  const contextActions = parts.filter((part) => part.place === "context-menu");
+  const contextMenus = openContextMenus({
+    root,
+    actions: () => [...contextActions, ...actionsOnCallouts()],
+    onPage,
+    view: () => view,
+    signal,
+  });
   const panel = openPanel(
-    slices.flatMap((slice) => slice(desk)),
+    parts.filter((part) => part.place !== "context-menu" && part.place !== "conversation"),
     {
       root,
       keepPlacement,
@@ -189,6 +218,7 @@ export function openDesk({
     },
   );
   const editor = openConversation(desk, {
+    keys: parts.filter((part) => part.place === "conversation"),
     home: panel.home,
     boxesOfCallouts,
     keepPlacement,
@@ -275,6 +305,18 @@ export function openDesk({
       drafts.begin({ item: known.drafts.at(-1) ?? newReply(id), ...placeOf(known.comment) });
     }
   }
+  function editComment(id: string): void {
+    const { comment } = view?.comments.get(id) ?? {};
+    if (comment) {
+      drafts.begin({ item: comment, ...placeOf(comment) });
+    }
+  }
+  function showMarksOf(comment: string | undefined): void {
+    const { hiddenComments = [] } = view ?? {};
+    if (hiddenComments.some((id) => id === comment)) {
+      session.hide(hiddenComments.filter((id) => id !== comment));
+    }
+  }
   function followWriting(): { readonly isOver: boolean } {
     const last = written;
     written = drafts.now();
@@ -300,6 +342,7 @@ export function openDesk({
       returnFocus.go();
     }
     followOpened();
+    notices.check();
   }
   function followOpened(): void {
     const next = JSON.stringify([written?.item.id, drafts.timesBegun()]);
@@ -343,7 +386,7 @@ export function openDesk({
     show(next: View): void {
       if (!view) {
         panel.enter();
-        root.append(late.node, fileView.node);
+        root.append(late.node, fileView.node, notices.node);
         editor.enter();
       }
       const { connection: before = "connected", tool: toolBefore } = view ?? {};
@@ -390,6 +433,7 @@ export function openDesk({
       }
       drafts.mark(made);
       if (!("isChange" in made.gesture)) {
+        showMarksOf(drafts.now()?.item.id);
         editor.focus();
         if (!(made.gesture.isJoining || settings().toolLock)) {
           session.useTool(undefined);
@@ -403,6 +447,13 @@ export function openDesk({
       }
     },
     openThread,
+    contextMenus: {
+      ...contextMenus,
+      closes(): boolean {
+        notices.close();
+        return contextMenus.closes();
+      },
+    },
     letSee,
     drafts,
     focus: panel.focus,
@@ -413,7 +464,7 @@ export function openDesk({
     placeEditor: editor.place,
     expand: panel.expand,
     letsGo: late.letsGo,
-    undoesByKey: undoByKey(root, drafts),
+    undo: undoByKey(root, drafts),
     leftBehind: (): LeftBehind => ({ ...drafts.leftBehind(), responses: responses.all() }),
     stop(): void {
       warn(false);

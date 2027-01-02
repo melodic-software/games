@@ -1,4 +1,10 @@
-import type { IconName, OwnIcon } from "@melodic-software/design-system";
+import type {
+  Anchor,
+  IconName,
+  MenuRow,
+  NoticeAction,
+  OwnIcon,
+} from "@melodic-software/design-system";
 import type { FileLimits, PictureLimits } from "@melodic-software/message-composer";
 
 import type { LookValues } from "../core/built-in.ts";
@@ -26,6 +32,7 @@ import type { Stroke } from "../core/sides.ts";
 import type { PageSeen } from "../core/theme-colors.ts";
 import type { DocumentSession, UnstoredFile } from "../core/wire.ts";
 import type { AdapterHere } from "./adapters/hear-adapter.ts";
+import type { ContextThing } from "./context-menu-of.ts";
 import type { Files } from "./desk/files.ts";
 import type { Mark as MarkOnPage } from "./surface/draw-marks.ts";
 import type { PageTrial } from "./surface/page-trial.ts";
@@ -45,6 +52,7 @@ export interface Tool {
   readonly takesClick: boolean;
   readonly makesBox: boolean;
   readonly takesTool?: true;
+  readonly inPageMenu?: Pick<MenuRow, "words" | "help">;
   draw(stroke: Stroke): string;
   mark(stroke: Stroke, first: Element, host: Element): Mark | undefined;
   begin?(): Mark | undefined;
@@ -78,7 +86,10 @@ export interface Drafts {
   canRedo(): boolean;
   redo(): Promise<void>;
   clearMarks(): void;
-  deleteDraft(): void;
+  deleteMark(id: string, target: string): void;
+  deleteDraft(id?: string): void;
+  /** The deletion that Undo takes back next, if it is one. */
+  lastDeletion(): object | undefined;
   write(words: string): void;
   revise(item: Comment | Reply): void;
   attach(id: string, file: UnstoredFile & { readonly type: string }): void;
@@ -88,7 +99,7 @@ export interface Drafts {
   add(): Promise<boolean>;
   areKept(id?: string): Promise<boolean>;
   discard(id: string): Promise<void>;
-  send(): Promise<string | undefined>;
+  send(id?: string): Promise<string | undefined>;
   sendAll(sendable: () => readonly string[]): Promise<void>;
   latest<One extends Comment | Reply>(item: One): One;
 }
@@ -122,7 +133,9 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   settings(): Values;
   keepSetting(name: string, value: unknown): void;
   tellTrouble(words: string, at?: HTMLElement): void;
+  tellDone(words: string, anchor: Anchor, action?: NoticeAction): void;
   openThread(comment: string): void;
+  edit(comment: string): void;
   listed(comments: readonly KnownComment[]): void;
   focusPanel(): void;
   letFocusGo(): void;
@@ -172,8 +185,22 @@ export interface PanelWindow extends Shown {
   opened?(): void;
 }
 export type Contribution = PanelPart | PanelWindow;
+/** One action. It alone decides where it applies: no row where it would change nothing now. */
+export interface ContextAction {
+  readonly place: "context-menu";
+  readonly about: readonly ContextThing["about"][];
+  readonly section: "open" | "change" | "remove";
+  nameOf?(thing: ContextThing, view: View): string | undefined;
+  rowsOn(thing: ContextThing, view: View, anchor: Anchor): readonly MenuRow[];
+}
+export interface ConversationKey {
+  readonly place: "conversation";
+  readonly node: HTMLElement;
+  show(comment: string, view: View): void;
+}
+export type Part = Contribution | ContextAction | ConversationKey;
 export interface PanelSlice<Call extends keyof PanelCalls = keyof PanelCalls> {
-  (desk: Desk<Call>): Contribution | readonly Contribution[];
+  (desk: Desk<Call>): Contribution | readonly Part[];
   readonly settings?: readonly SettingName[];
   readonly inside?: readonly PanelSlice[];
 }
@@ -192,6 +219,7 @@ export interface CalloutsOnPage {
 }
 interface ShownCallouts extends CalloutsOnPage {
   readonly node: HTMLElement;
+  readonly contextActions: readonly ContextAction[];
   show(view: View, isNews: boolean): void;
   heard(places: Places): void;
   moved(all: readonly MovedMark[]): void;

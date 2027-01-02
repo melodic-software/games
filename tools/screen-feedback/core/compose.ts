@@ -150,6 +150,12 @@ export function withoutStep(now: Comment, { before, after }: MarkStep): Comment 
   };
 }
 
+export function withoutMark(now: Comment, id: string): Comment {
+  const [first, ...others] = now.target.filter((one) => one.id !== id);
+  const before = first && { ...now, target: [first, ...others] satisfies Comment["target"] };
+  return withoutStep(now, { before, after: now });
+}
+
 function withSnapshotsOnce(targets: readonly [Target, ...Target[]], ...known: Comment[]) {
   const snapshots = new Map(
     [...known.flatMap(({ target }) => target), ...targets].flatMap(({ state }) =>

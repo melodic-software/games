@@ -11,6 +11,7 @@ export const point: Tool = {
   title: word("tool.point"),
   help: word("tool.pointHelp"),
   letter: "P",
+  inPageMenu: { words: word("menu.commentHere"), help: word("menu.commentHereHelp") },
   takesClick: true,
   makesBox: true,
   draw: (stroke) => (isClick(stroke) ? "" : pathOfDrawing(drawingAcross("rectangle", stroke))),

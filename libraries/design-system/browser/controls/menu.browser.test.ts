@@ -148,3 +148,53 @@ test("In a closed root a menu went away before its row was chosen.", inBrowser, 
     assert.equal(await page.evaluate("hasMenu()"), false, `on the host: ${isOnHost}`);
   }
 });
+
+test(
+  "A context menu took the focus from a field, and stayed open over its own thing.",
+  inBrowser,
+  async (t) => {
+    const page = await openExample(t);
+    const seen = await page.evaluate(async () => {
+      const { make, openMenu, openScreen }: typeof import("../index.ts") = Reflect.get(
+        globalThis,
+        "parts",
+      );
+      const screen = openScreen({ name: "test" });
+      await screen.ready;
+      const [field, thing] = [make("textarea", {}), make("button", {}, "Thing")];
+      screen.add(make("div", {}, field, thing));
+      const { root } = screen;
+      const row = (): HTMLElement | null => root.querySelector("[role=menuitem]");
+      const open = () =>
+        openMenu(thing, "Thing", [{ words: "Hide", choose: () => undefined }], { context: {} });
+      const focusAfter = (leave: () => void): string | undefined => {
+        field.focus();
+        open();
+        leave();
+        return root.activeElement?.localName;
+      };
+      const press = (kind: string, detail = 1) => new MouseEvent(kind, { bubbles: true, detail });
+      const focused = [
+        focusAfter(() => row()?.dispatchEvent(press("click"))),
+        focusAfter(() => row()?.dispatchEvent(press("click", 0))),
+        focusAfter(() => {
+          const init = { key: "Escape", bubbles: true };
+          row()?.dispatchEvent(new KeyboardEvent("keydown", init));
+        }),
+        focusAfter(() => dispatchEvent(new Event("blur"))),
+      ];
+      open();
+      open();
+      const [menus] = [root.querySelectorAll("[role=menu]").length];
+      const isToldOnThing = thing.hasAttribute("aria-expanded");
+      thing.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, composed: true }));
+      return { focused, menus, isToldOnThing, isClosed: row() === null };
+    });
+    assert.deepEqual(seen, {
+      focused: ["textarea", "textarea", "textarea", "textarea"],
+      menus: 1,
+      isToldOnThing: false,
+      isClosed: true,
+    });
+  },
+);
