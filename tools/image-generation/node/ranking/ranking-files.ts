@@ -1,8 +1,7 @@
 import { openAnswerFiles } from "../answer-files.ts";
-import { type AnyRanking, rankingOfToday } from "../candidates/upgrade-formats.ts";
 import type { ImageRanking } from "../generated/image-ranking.ts";
 
-const known: readonly unknown[] = [1, 2, 3] satisfies AnyRanking["version"][];
+const known: ImageRanking["version"] = 3;
 
 function withPaths(ranking: ImageRanking, move: (path: string) => string): ImageRanking {
   const moved = <Picture extends { file: string }>(picture: Picture): Picture => ({
@@ -19,6 +18,6 @@ export const openRankingFiles = (folder: string, by: string) =>
     by,
     format: "image-ranking",
     understand: (kept) =>
-      known.includes(kept["version"]) ? rankingOfToday(kept as unknown as AnyRanking) : undefined,
+      kept["version"] === known ? (kept as unknown as ImageRanking) : undefined,
     withPaths,
   });

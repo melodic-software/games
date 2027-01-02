@@ -10,7 +10,7 @@
         "minItems": 1,
         "items": {
           "type": "string",
-          "reads": ["image-round/3", "image-round/2", "image-round/1"]
+          "reads": "image-round/3"
         },
         "description": "The rounds to show, in this order. Repeat for each round.json."
       },

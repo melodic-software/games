@@ -1,8 +1,7 @@
 import { openAnswerFiles } from "../answer-files.ts";
-import { type AnyPick, pickOfToday } from "../candidates/upgrade-formats.ts";
 import type { ImagePick } from "../generated/image-pick.ts";
 
-const known: readonly unknown[] = [1, 2] satisfies AnyPick["version"][];
+const known: ImagePick["version"] = 2;
 
 const withPaths = (pick: ImagePick, move: (path: string) => string): ImagePick => ({
   ...pick,
@@ -21,7 +20,6 @@ export const openPickFiles = (folder: string, by: string) =>
     folder,
     by,
     format: "image-pick",
-    understand: (kept) =>
-      known.includes(kept["version"]) ? pickOfToday(kept as unknown as AnyPick) : undefined,
+    understand: (kept) => (kept["version"] === known ? (kept as unknown as ImagePick) : undefined),
     withPaths,
   });

@@ -10,7 +10,7 @@
         "minItems": 1,
         "items": {
           "type": "string",
-          "reads": ["image-pick/2", "image-pick/1"]
+          "reads": "image-pick/2"
         },
         "description": "Repeat for each pick."
       },

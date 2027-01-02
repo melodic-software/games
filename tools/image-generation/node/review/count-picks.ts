@@ -1,14 +1,14 @@
 import type { ImagePick } from "../generated/image-pick.ts";
 import type { ImagePickTally } from "../generated/image-pick-tally.ts";
 
-interface Given {
+export interface PicksToCount {
   readonly picks: readonly ImagePick[];
   readonly by: string;
 }
 type Row = ImagePickTally["rows"][number];
 
 /** Adds up what one person picked. */
-export function tallyPicks({ picks, by }: Given): ImagePickTally {
+export function tallyPicks({ picks, by }: PicksToCount): ImagePickTally {
   const rows = new Map<string, Row>();
   function rowOf(kind: string, generator: string): Row {
     const key = JSON.stringify([kind, generator]);

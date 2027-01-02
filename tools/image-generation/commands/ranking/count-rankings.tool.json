@@ -10,7 +10,7 @@
         "minItems": 1,
         "items": {
           "type": "string",
-          "reads": ["image-ranking/3", "image-ranking/2", "image-ranking/1"]
+          "reads": "image-ranking/3"
         },
         "description": "Repeat for each ranking."
       },

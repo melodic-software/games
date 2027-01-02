@@ -7,11 +7,11 @@
     "properties": {
       "round": {
         "description": "The round that the pick is about.",
-        "reads": ["image-round/3", "image-round/2", "image-round/1"]
+        "reads": "image-round/3"
       },
       "pick": {
         "description": "Which pictures to join, and what to keep from each.",
-        "reads": ["image-pick/2", "image-pick/1"]
+        "reads": "image-pick/2"
       },
       "folder": {
         "type": "string",
