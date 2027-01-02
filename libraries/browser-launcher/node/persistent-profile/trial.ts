@@ -139,11 +139,10 @@ async function variantOf(variant: Variant): Promise<PersistentProfile> {
 }
 
 const shoot = (name: string): void => {
-  const { stderr } = spawnSync(
-    "import",
-    ["-window", "root", `${process.env["TRIAL_SCREEN"]}/${name}.png`],
-    { encoding: "utf8" },
-  );
+  const path = join(process.env["TRIAL_SCREEN"] ?? "", `${name}.png`);
+  const { stderr } = spawnSync("sh", ["-c", 'import -window root "$0"', path], {
+    encoding: "utf8",
+  });
   tell("picture", name, stderr);
 };
 
