@@ -56,7 +56,7 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
     await person.sees("Sent. Thank you.");
     await commentOnRow(stage, "Wider");
     await person.seesKey("Send now");
-    const { details, title, inFoot } = await person.look((root) => {
+    const { details, title, sign, inFoot } = await person.look((root) => {
       const middlesOf = (selector: string): number[] =>
         [...root.querySelectorAll(selector)]
           .filter((one) => one.checkVisibility({ visibilityProperty: true }))
@@ -67,11 +67,13 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
       return {
         details: middlesOf(".request .collapse"),
         title: middlesOf(".request-title"),
+        sign: middlesOf(".desk .presence svg"),
         inFoot: middlesOf(".desk > footer button"),
       };
     });
     assert.equal(details.length, 1);
-    assert.ok(Math.abs((details[0] ?? 0) - (title[0] ?? 0)) <= 3, "beside its title");
+    assert.ok(Math.abs((details[0] ?? 0) - (title[0] ?? 0)) <= 1, "beside its title");
+    assert.ok(Math.abs((details[0] ?? 0) - (sign[0] ?? 0)) <= 1, "on one line with the sign");
     assert.ok(Math.max(...inFoot) - Math.min(...inFoot) <= 1, inFoot.join());
     await person.click(".request .collapse");
     await person.seesKey("Ask a question");
