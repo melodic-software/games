@@ -9,7 +9,7 @@ interface HeldFault {
   readonly ground: string;
 }
 interface Keys {
-  readonly middles: readonly (readonly [x: number, y: number])[];
+  readonly middles: readonly (readonly [x: number, y: number, isPressed: boolean])[];
   readonly held: number;
   readonly faults: readonly HeldFault[];
   readonly pressed: readonly HeldFault[];
@@ -33,7 +33,8 @@ export function keysIn(start: Document | ShadowRoot = document): Keys {
     const { left, top, width, height } = key.getBoundingClientRect();
     const [x, y] = [left + width / 2, top + height / 2] as const;
     const front = (key.getRootNode() as Document | ShadowRoot).elementFromPoint(x, y);
-    return front && key.contains(front) ? [[x, y] as const] : [];
+    const isPressed = key.ariaPressed === "true";
+    return front && key.contains(front) ? [[x, y, isPressed] as const] : [];
   });
   const colorsOf = (one: Element) => {
     const { color: words, backgroundColor: ground } = getComputedStyle(one);
@@ -127,18 +128,28 @@ export async function fieldFaults(
   );
 }
 
-/** What a person can hardly read in forced colors on a key that is held down or stays pressed. */
+/**
+ * What a person can hardly read in forced colors on a key that is held down or stays pressed, also
+ * while the mouse is on it.
+ */
 export async function heldFaults(
   page: Page,
   look: (find: typeof keysIn) => Promise<Keys> = (find) => page.evaluate<Keys>(`(${find})()`),
 ): Promise<HeldFault[]> {
   await page.emulateMedia({ forcedColors: "active" });
-  await page.waitForTimeout(300);
-  const { middles, pressed } = await look(keysIn);
-  const faults = pressed.filter(({ words, ground }) => !canBeRead(words, ground));
+  const unreadable = async (): Promise<HeldFault[]> => {
+    await page.waitForTimeout(300);
+    const { pressed } = await look(keysIn);
+    return pressed.filter(({ words, ground }) => !canBeRead(words, ground));
+  };
+  const faults = await unreadable();
+  const { middles } = await look(keysIn);
   let count = 0;
-  for (const [x, y] of middles) {
+  for (const [x, y, isPressed] of middles) {
     await page.mouse.move(x, y);
+    if (isPressed) {
+      faults.push(...(await unreadable()));
+    }
     await page.mouse.down();
     const now = await look(keysIn);
     count += now.held;
