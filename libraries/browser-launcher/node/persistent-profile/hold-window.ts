@@ -27,8 +27,8 @@ async function passOn(): Promise<void> {
 
 const tooLate = setTimeout(() => {
   process.stderr.write(`The browser did not answer within ${OPENING_LIMIT_MS / 1000} seconds.`);
-  browser.kill();
-  process.exit(0);
+  browser.stdin.end();
+  setTimeout(() => process.exit(0), CLOSING_LIMIT_MS);
 }, OPENING_LIMIT_MS);
 process.stdout.on("error", () => undefined);
 browser.stdin.on("error", () => undefined);

@@ -9,11 +9,12 @@ interface Given {
 }
 
 function hostNamed(site: string): string {
-  const address = site.includes("://") ? site : `https://${site}`;
-  if (!URL.canParse(address)) {
+  const address = site.includes("://") ? site : `https://${site.replace(/^\*?\./, "")}`;
+  const host = URL.canParse(address) ? new URL(address).hostname.replace(/\.$/, "") : "";
+  if (host.split(".").some((label) => label === "" || label.includes("*"))) {
     throw wrongRequest(`"${site}" is not the name of a site, such as example.com.`);
   }
-  return new URL(address).hostname;
+  return host;
 }
 
 /** It never says what was kept, since an agent may read the answer. */
@@ -23,7 +24,10 @@ export async function run({ site, all }: Given) {
   }
   const host = site === undefined ? undefined : hostNamed(site);
   await clearPersistentProfiles(host);
-  const what = host === undefined ? "for any site" : `for ${host} or a name below it`;
+  const what =
+    host === undefined
+      ? "Nothing is kept for any site."
+      : `No cookies and no site storage are kept for ${host} or a name below it. History and saved passwords stay until all is cleared.`;
   return {
     format: "tool-event",
     version: 1,
@@ -31,6 +35,6 @@ export async function run({ site, all }: Given) {
     name: "browsing-data.cleared",
     at: Date.now(),
     from: "clear-browsing-data",
-    text: `Nothing is kept ${what}. To end the sessions as well, sign out on the site.`,
+    text: `${what} To end the sessions as well, sign out on the site.`,
   };
 }

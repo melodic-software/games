@@ -37,7 +37,11 @@ await using cleanUp = new AsyncDisposableStack();
 await ${start}.catch(() => undefined);`;
     // https://github.com/microsoft/playwright/blob/v1.66.1/packages/playwright-core/src/server/registry/index.ts#L397-L400
     const { stderr } = spawnSync(process.execPath, ["--input-type=module", "--eval", script], {
-      env: { ...environmentWithoutWindows, PLAYWRIGHT_BROWSERS_PATH: folder },
+      env: {
+        ...environmentWithoutWindows,
+        PLAYWRIGHT_BROWSERS_PATH: folder,
+        XDG_CONFIG_HOME: folder,
+      },
       encoding: "utf8",
     });
     assert.ok(existsSync(options), stderr);

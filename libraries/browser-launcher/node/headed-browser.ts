@@ -3,12 +3,13 @@ import { type Browser, type BrowserContext, chromium } from "playwright-core";
 import type { BrowserAdapter, HeadedBrowserAdapter } from "./browser-adapter.ts";
 import * as localChromium from "./browsers/local-chromium.ts";
 import { adapterNamed, browserNames } from "./browsers.ts";
-import { missingHere, wrongRequest } from "./command-error.ts";
+import { Failure, missingHere, wrongRequest } from "./command-error.ts";
 import {
   type HeadedBrowserSettings,
   readHeadedBrowserSettings,
 } from "./headed-browser-settings.ts";
 import { clearEverything, clearSite } from "./persistent-profile/clear.ts";
+import { persistentProfile as localProfile } from "./persistent-profile/local-chromium.ts";
 import { openPersistentWindow } from "./persistent-profile/open-window.ts";
 
 export interface HeadedBrowser {
@@ -24,7 +25,8 @@ export interface HeadedBrowser {
 export interface WishesForWindow {
   /**
    * Opens the window in the persistent profile, where what a person signs in to stays. The program
-   * can then read every sign-in there. Only a command that a person starts should ask for it.
+   * can then read every sign-in there, and so can every program that reaches this computer by its
+   * loopback address while a window is open. Only a command that a person starts should ask for it.
    */
   readonly persistentProfile?: boolean;
 }
@@ -33,7 +35,7 @@ const headedChromium: HeadedBrowserAdapter = {
   name: "Chromium on this computer",
   open: (cleanUp) =>
     localChromium.startLocalProfile({ headless: false, chromiumSandbox: true }, cleanUp),
-  persistentProfile: localChromium.persistentProfile,
+  persistentProfile: localProfile,
   addressOf: (address) => address,
 };
 
@@ -64,8 +66,10 @@ export async function startHeadedBrowser(
   return { browser, context, name, addressOf };
 }
 
+const isPlaywrightLogging = (): boolean => /\*|pw/.test(process.env["DEBUG"] ?? "");
+
 function makesPlaywrightLog(): boolean {
-  const isLogging = /\*|pw/.test(process.env["DEBUG"] ?? "");
+  const isLogging = isPlaywrightLogging();
   if (isLogging) {
     process.emitWarning(
       "DEBUG makes Playwright write down what it does, so this window has no sign-ins.",
@@ -124,9 +128,22 @@ async function chosenHeadedBrowsers({
 
 /** Clears one host with the names below it, or everything, in each browser that a person can choose. */
 export async function clearPersistentProfiles(host?: string): Promise<void> {
+  if (isPlaywrightLogging()) {
+    throw wrongRequest(
+      "DEBUG makes Playwright write down what it does, and with it every sign-in. Clear without DEBUG.",
+    );
+  }
+  const reasons: string[] = [];
   for (const browser of (await knownHeadedBrowsers()).values()) {
-    const profile = browser.persistentProfile();
-    await (host === undefined ? clearEverything(profile) : clearSite(profile, host));
+    try {
+      const profile = browser.persistentProfile();
+      await (host === undefined ? clearEverything(profile) : clearSite(profile, host));
+    } catch (error) {
+      reasons.push(`${browser.name} is not cleared. ${(error as Error).message}`);
+    }
+  }
+  if (reasons.length > 0) {
+    throw new Failure(1, reasons.join("\n"));
   }
 }
 

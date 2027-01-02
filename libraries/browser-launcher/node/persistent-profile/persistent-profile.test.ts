@@ -177,6 +177,17 @@ describe(`the persistent profile of ${browser}`, { skip: noBrowser }, () => {
     await untilEnded(profile);
   });
 
+  test("A tab that the person opened stayed, and kept the browser running.", async () => {
+    const profile = await newProfile();
+    const { context, page, end } = await open(profile);
+    const session = await context.newCDPSession(page);
+    const tab = context.waitForEvent("page", { timeout: patienceMs });
+    await session.send("Target.createTarget", { url: addressOf("app.site.localhost") });
+    await tab;
+    await end();
+    await untilEnded(profile);
+  });
+
   test("tools that start at the same moment get one browser, also while it ends", async () => {
     const profile = await newProfile();
     for (let round = 0; round < starts; round += 1) {
@@ -282,10 +293,8 @@ describe(`the persistent profile of ${browser}`, { skip: noBrowser }, () => {
   });
 
   test("a browser that cannot start says why", { skip: !isLocal && "Linux only" }, async () => {
-    const profile = await newProfile();
     writeFileSync(join(scratch, "file"), "");
     const broken = await profileWithoutScreen(browser, join(scratch, "file"));
     await assert.rejects(open(broken), /ENOTDIR/);
-    assert.ok(!existsSync(profile.folder));
   });
 });

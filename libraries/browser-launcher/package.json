@@ -21,7 +21,7 @@
   },
   "scripts": {
     "test": "node --test --test-concurrency=4",
-    "test:windows": "PERSISTENT_BROWSER=windows-chrome node --test node/persistent-profile/persistent-profile.test.ts"
+    "test:windows": "node --test node/persistent-profile/persistent-profile.on-windows.ts"
   },
   "dependencies": {
     "@melodic-software/command-runtime": "*",
