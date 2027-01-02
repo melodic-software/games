@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [70427929c37923b133cc151ae7c9f690c860ef10]
+        target: [f60bd26c2cd854e557e73971013ac0a638fe2b64]
         part:
           - seen
           - states
@@ -27,6 +27,9 @@ jobs:
           - journeys
           - details
           - alignment-firefox
+          - looks-1
+          - windows
+          - open-points
     steps:
       - name: Check out the version that is tested
         uses: actions/checkout@v7
