@@ -23,8 +23,8 @@ export function shownAfter(
       return { ...shown, numberedComments: [...shown.numberedComments, push.numbered] };
     case "read":
       return { ...shown, lastRead: { ...shown.lastRead, [push.comment]: push.time } };
-    case "presence":
-      return { ...shown, presence: push.presence };
+    case "presences":
+      return { ...shown, presences: push.presences };
     case "editor": {
       const { writing: _before, ...others } = shown;
       return push.writing === undefined ? others : { ...others, writing: push.writing };

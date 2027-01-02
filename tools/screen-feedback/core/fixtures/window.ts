@@ -11,7 +11,7 @@ export async function openWithOneTab(storage: Storage, reader?: Reader) {
   const settings = openSettings(memorySettings());
   const session = await openSession(storage, settings, reader);
   const openTab = (closed = new AbortController().signal): PersonSession => session.openTab(closed);
-  return { openTab, agent: session.agent, settings, person: whoSeesAll(openTab()) };
+  return { ...session, openTab, settings, person: whoSeesAll(openTab()) };
 }
 
 function whoSeesAll(tab: PersonSession) {

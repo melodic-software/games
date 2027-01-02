@@ -61,6 +61,12 @@ const mistakes: [string, unknown][] = [
       request.creator = { type: "Person" };
     }),
   ],
+  ...["", " ", " Planner", "Plan\nner", "x".repeat(41)].map((name): [string, unknown] => [
+    `an agent that is called ${JSON.stringify(name)}`,
+    requestWith("events.0.request.creator", (agent) => {
+      agent.name = name;
+    }),
+  ]),
   [
     "a request about two pages",
     requestWith("events.0.request", (request) => {
@@ -162,6 +168,10 @@ const mistakes: [string, unknown][] = [
 test("the schema refuses what the types refuse, also in a file that somebody else wrote", () => {
   assert.ok(fits(example), JSON.stringify(fits.errors));
   assert.ok(fits(logOfRequest), JSON.stringify(fits.errors));
+  const named = requestWith("events.0.request.creator", (agent) => {
+    agent.name = "P 2";
+  });
+  assert.ok(fits(named), JSON.stringify(fits.errors));
   const other = requestWith(response, (said) => Object.assign(said, responseExample));
   assert.ok(fits(other), JSON.stringify(fits.errors));
   for (const [what, log] of mistakes) {
@@ -170,7 +180,8 @@ test("the schema refuses what the types refuse, also in a file that somebody els
 });
 
 test("what a session writes fits the schema", async () => {
-  const { person, agent } = await openWithOneTab(memoryStorage());
+  const { person, agentNamed } = await openWithOneTab(memoryStorage());
+  const agent = agentNamed("Planner");
   const item = comment(1, "Wider");
   await person.keep(item);
   await person.send([item.id]);

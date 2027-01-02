@@ -90,6 +90,10 @@ export type ContextOfRequests = [
  * @minItems 1
  */
 type CommentsForQuestion = [string, ...string[]];
+/**
+ * What an agent calls itself when several work on one page. Left out, it is the one without a name.
+ */
+type AgentName = string;
 export type AgentReply = Progress | Objection;
 /**
  * Only explains or asks, so it has no evidence that would make it look like a checked claim. Its links are for whoever wants to read more.
@@ -639,6 +643,7 @@ export interface Acknowledged {
   type: "acknowledged";
   batch: Iri;
   at: Time;
+  agent?: AgentName;
 }
 export interface Replied {
   type: "replied";
@@ -751,7 +756,7 @@ interface Link {
   "sf:target"?: string;
 }
 /**
- * The newest request about a page replaces the one before.
+ * The newest request of an agent about a page replaces its previous one. Those of other agents stay.
  */
 export interface Requested {
   type: "requested";
@@ -765,7 +770,7 @@ export interface Request {
   id: Iri;
   type: "Annotation";
   motivation: "questioning";
-  creator: { type: "Software" };
+  creator: { type: "Software"; name?: AgentName };
   created: Time;
   /**
    * @minItems 1

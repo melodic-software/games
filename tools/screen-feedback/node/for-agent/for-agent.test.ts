@@ -117,6 +117,32 @@ test("the agent calls the newest request by its own id", () => {
   assert.deepEqual([keyOf(id(1)), keyOf(id(21))], ["cards-1", "c1"]);
 });
 
+test("each agent calls its own request by its id, and finds only its own work", () => {
+  const events = [
+    requested(1, "cards-1", page, "Planner"),
+    requested(2, "cards-1", page, "Painter"),
+    sent(10, reply(3, 1)),
+    acknowledged(10, "Planner"),
+    sent(11, comment(21, "Wider")),
+    acknowledged(11, "Painter"),
+  ];
+  const as = (agent?: string) =>
+    forAgent({ events, numberedComments: numbered(21), places: {} }, () => undefined, agent);
+  assert.deepEqual(
+    ["Planner", "Painter"].map((agent) => as(agent).idOf("cards-1")),
+    [id(1), id(2)],
+  );
+  const own = as("Planner").request("cards-1");
+  assert.ok(own);
+  assert.equal(own.agent, "Planner");
+  const workOf = (agent?: string) =>
+    as(agent)
+      .unfinished()
+      .map((one) => ("request" in one ? one.request : one.comment));
+  assert.deepEqual([workOf("Planner"), workOf("Painter"), workOf()], [["cards-1"], ["c1"], []]);
+  assert.deepEqual(nextOf(as("Painter")), ["reply", "c1", "in-progress"]);
+});
+
 test("a request is no comment", () => {
   const events = [asked, sent(10, reply(2, 1), comment(21, "Wider")), acknowledged(10)];
   const told = tell(...events);
