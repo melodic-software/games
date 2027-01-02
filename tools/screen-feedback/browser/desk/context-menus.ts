@@ -1,5 +1,4 @@
 import {
-  focusedNow,
   hearContextMenus,
   type MenuRow,
   make,
@@ -16,6 +15,10 @@ export interface OnPage {
   rowsAt(point: PointInWindow): readonly MenuRow[];
   /** The marks at a point, also where no number stands. The likeliest one is the first. */
   thingsAt(point: PointInWindow): readonly ContextThing[];
+  /** The mark just put down at this point, while the pointer rests there. */
+  restedOn(point: PointInWindow): ContextThing | undefined;
+  /** Ends what a finger began to move. */
+  letGo(): void;
 }
 interface Given {
   readonly root: ShadowRoot;
@@ -30,14 +33,7 @@ export function openContextMenus({ root, actions, onPage, view, signal }: Given)
   root.append(pagePlace);
   let close = (): void => undefined;
   let menu: Element | null = null;
-  let focusBefore: HTMLElement | undefined;
 
-  let findAgain = (): HTMLElement | undefined => undefined;
-
-  function giveFocusBack(): void {
-    const before = focusBefore?.isConnected ? focusBefore : findAgain();
-    before?.focus({ preventScroll: true });
-  }
   function keyOfThing({ about, id }: ContextThing): HTMLElement | undefined {
     const place = `[data-context-menu="${about}"][data-context-id="${CSS.escape(id)}"]`;
     const element = root.querySelector<HTMLElement>(place);
@@ -60,16 +56,9 @@ export function openContextMenus({ root, actions, onPage, view, signal }: Given)
     const names = actions().map(
       (one) => one.about.includes(thing.about) && one.nameOf?.(thing, now),
     );
-    focusBefore = focusedNow(root);
-    findAgain = () => keyOfThing(thing);
-    const withFocus = rows.map((row) => ({
-      ...row,
-      choose(): void {
-        giveFocusBack();
-        row.choose();
-      },
-    }));
-    close = openMenu(beside, names.find(Boolean) || "", withFocus, { at, findAgain });
+    onPage.letGo();
+    const context = { at, findAgain: () => keyOfThing(thing) };
+    close = openMenu(beside, names.find(Boolean) || "", rows, { context });
     menu = root.querySelector("[role=menu]");
     return true;
   }
@@ -77,8 +66,17 @@ export function openContextMenus({ root, actions, onPage, view, signal }: Given)
     const others = new Set(marks.map(({ id }) => id).filter((id) => id !== thing.id));
     return { ...thing, others: [...others] };
   }
-  function openOn(element: HTMLElement, at?: PointInWindow): boolean {
-    return open(withOthers(thingOf(element), at ? onPage.thingsAt(at) : []), keyOf(element), at);
+  function openOn(element: HTMLElement | undefined, at?: PointInWindow): boolean {
+    const rested = at && onPage.restedOn(at);
+    if (rested) {
+      return open(rested, pagePlace, at);
+    }
+    if (!element) {
+      return false;
+    }
+    const thing = thingOf(element);
+    const marks = at && thing.about === "mark" ? onPage.thingsAt(at) : [];
+    return open(withOthers(thing, marks), keyOf(element), at);
   }
   function keyOf(element: HTMLElement): HTMLElement {
     const { activeElement } = root;
@@ -88,25 +86,22 @@ export function openContextMenus({ root, actions, onPage, view, signal }: Given)
   const stopLongPress = hearContextMenus({ root, signal, open: openOn });
   signal.addEventListener("abort", stopLongPress);
   return {
-    isOnThing: (point: PointInWindow): boolean => onPage.thingsAt(point).length > 0,
-    openAt(point: PointInWindow): void {
+    isOnThing: (point: PointInWindow): boolean =>
+      onPage.restedOn(point) !== undefined || onPage.thingsAt(point).length > 0,
+    openAt(point: PointInWindow): boolean {
       const element = root
         .elementFromPoint(point.x, point.y)
         ?.closest<HTMLElement>("[data-context-menu]");
-      if (element) {
-        openOn(element, point);
-        return;
+      if (element || onPage.restedOn(point)) {
+        return openOn(element ?? undefined, point);
       }
       const marks = onPage.thingsAt(point);
       const [first = { about: "page", id: "" } as const] = marks;
-      open(withOthers(first, marks), pagePlace, point);
+      return open(withOthers(first, marks), pagePlace, point);
     },
     closes(): boolean {
       const isOpen = menu?.isConnected === true;
-      if (isOpen) {
-        close();
-        giveFocusBack();
-      }
+      close();
       return isOpen;
     },
   };

@@ -1,9 +1,8 @@
 import { make } from "../dom/element.ts";
 import { focusedNow } from "../dom/shadow-root.ts";
-import { placeBesideButton } from "../placement/place-beside.ts";
+import { type PointInWindow, placeBesideButton } from "../placement/place-beside.ts";
 import { hearFirst } from "../tooltips/hear-first.ts";
 import { button } from "./button.ts";
-import type { PointInWindow } from "./context-menu.ts";
 
 export type Anchor = Pick<Element, "getBoundingClientRect">;
 export interface NoticeAction {

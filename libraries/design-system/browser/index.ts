@@ -1,7 +1,7 @@
 export { type Saving, saving } from "./autosave/autosave.ts";
 export { saveQueue } from "./autosave/save-queue.ts";
 export { button, quietButton, setLatched, setWords } from "./controls/button.ts";
-export { hearContextMenus, isMenuKey, type PointInWindow } from "./controls/context-menu.ts";
+export { hearContextMenus, isMenuKey } from "./controls/context-menu.ts";
 export { type CountBadge, countBadge } from "./controls/count-badge.ts";
 export { type IconName, icon, type OwnIcon } from "./controls/icon.ts";
 export { type MenuRow, openMenu } from "./controls/menu.ts";
@@ -24,13 +24,20 @@ export { listenWithin } from "./keyboard-shortcuts/listen-for-keys.ts";
 export { openScreen, type PartsScreen } from "./overlay/overlay.ts";
 export { partStyles } from "./overlay/styles.ts";
 export { bestOf, equalPart, oneUpTo, withoutGaps } from "./placement/packing.ts";
-export { type Box, keepInside, placeBeside, windowBox } from "./placement/place-beside.ts";
+export {
+  type Box,
+  keepInside,
+  type PointInWindow,
+  placeBeside,
+  windowBox,
+} from "./placement/place-beside.ts";
 export { clamp } from "./scale.ts";
 export { softEnd } from "./scroll-fade.ts";
 export { colorRule } from "./theme/colors.ts";
 export { isStill, tokenOf, unitOf } from "./theme/computed-style.ts";
 export { letterRules, loadLetters } from "./theme/fonts.ts";
 export { withinTime } from "./timeout.ts";
+export { followLongPress, pixelsOfRest } from "./tooltips/long-press.ts";
 export { openTips } from "./tooltips/tooltip.ts";
 export { endsAboveKeyboard, seeWholeAgain, staysInView } from "./visual-viewport.ts";
 export { watchSizes } from "./watch-sizes.ts";

@@ -19,11 +19,14 @@ import type { DocumentSession } from "../../core/wire.ts";
 import type { ContextThing } from "../context-menu-of.ts";
 import { openDrafts } from "../desk/drafts.ts";
 import { picturesAtOnce } from "../desk/fixtures/pictures.ts";
+import { marksIn } from "../marks-here.ts";
 import { rowsFor } from "../rows-for.ts";
 import type { Connection, View } from "../slice.ts";
 import { actionToCopy } from "./copy/copy-comment.ts";
 import { actionsOnMarks } from "./marks/actions-on-marks.ts";
+import { actionToSendAll } from "./send/action-to-send-all.ts";
 import { actionsOnComment } from "./thread/actions-on-comment.ts";
+import { actionsToUndo } from "./undo/actions-to-undo.ts";
 
 Object.defineProperty(globalThis, "location", { value: new URL(page) });
 const copied: string[] = [];
@@ -49,6 +52,16 @@ const placeOf = (one: string): PlaceState => {
   const states = { 1: "hidden", 2: "gone" } as const;
   return number % 10 === 1 || number % 10 === 2 ? states[(number % 10) as 1 | 2] : "shown";
 };
+
+const onPage = { about: "page", id: "" } as const;
+const sendableIn = ({ drafts, comments }: Pick<View, "drafts" | "comments">): string[] =>
+  drafts
+    .filter(
+      (one) =>
+        one.motivation === "commenting" ||
+        (textOf(one) !== "" && comments.get(threadIdOf(one))?.status !== "withdrawn"),
+    )
+    .map(({ id }) => id);
 
 async function openStage() {
   const { openTab, agent } = await openWithOneTab(memoryStorage());
@@ -138,20 +151,29 @@ async function openStage() {
     tellTrouble: (words: string) => void (words && trouble.push(words)),
     tellDone: () => undefined,
     explain: String,
+    sendAll: (): void => void drafts.sendAll(() => sendableIn(view())),
   };
-  const actions = [...actionsOnMarks(desk), actionToCopy(desk), ...actionsOnComment(desk)];
+  const actions = [
+    ...actionsOnMarks(desk),
+    actionToCopy(desk),
+    ...actionsOnComment(desk),
+    ...actionsToUndo(desk),
+    actionToSendAll(desk),
+  ];
   const rowsOn = (thing: ContextThing) => rowsFor(actions, thing, view(), anchor);
   const things = (): ContextThing[] => {
     const { item } = drafts.now() ?? {};
     const comments = [...view().comments.values()].map(({ comment }) => comment);
     const own = item?.motivation === "commenting" ? [item] : [];
     const all = new Map([...comments, ...own].map((one) => [one.id, one]));
+    const othersThan = (id: string): string[] => [...all.keys()].filter((one) => one !== id);
     return [
+      onPage,
       ...comments.map((one) => ({ about: "comment", id: one.id }) as const),
-      ...[...all.values()].flatMap((one) =>
-        one.target
+      ...[...all.values()].flatMap(({ id, target }) =>
+        target
           .filter(({ selector }) => selector)
-          .map((mark) => ({ about: "mark", id: one.id, target: mark.id }) as const),
+          .map((mark) => ({ about: "mark", id, target: mark.id, others: othersThan(id) }) as const),
       ),
     ];
   };
@@ -167,6 +189,7 @@ async function openStage() {
     seen: () =>
       JSON.stringify([
         drafts.now()?.item,
+        drafts.areAtRisk(),
         stateNow().drafts,
         stateNow().events,
         stateNow().hiddenComments,
@@ -222,6 +245,7 @@ const close = async ({ drafts }: Stage): Promise<void> => {
   await drafts.close();
   await settled();
 };
+const deleteFirst: Step = ({ drafts, view }) => drafts.deleteDraft([...view().drafts][0]?.id);
 const openFirst = async ({ desk, view }: Stage): Promise<void> => {
   desk.openThread([...view().comments.keys()][0] ?? assert.fail("No comment"));
   await settled();
@@ -362,6 +386,103 @@ for (const [state, steps, onMark, inList] of table) {
   });
 }
 
+type PageState = readonly [state: string, steps: readonly Step[], rows: readonly string[]];
+const undoIt: Step = ({ drafts }) => drafts.undo();
+const pageStates: readonly PageState[] = [
+  ["that has no comment", [], []],
+  ["that has a draft", [commentWithMarks(5), close], ["Send all", "Hide marks", "Undo"]],
+  ["that has a draft that is open", [commentWithMarks(5)], ["Send all", "Undo"]],
+  [
+    "that has a draft without words",
+    [({ drafts }) => drafts.mark(markAt(5, false)), ({ drafts }) => void drafts.add()],
+    ["Send all", "Hide marks", "Undo"],
+  ],
+  ["that has a sent comment", [commentWithMarks(5), send], ["Hide marks"]],
+  [
+    "whose marks are hidden",
+    [commentWithMarks(5), send, ({ desk }) => void desk.keepSetting("marks", false)],
+    ["Show marks"],
+  ],
+  [
+    "whose only comment hides its marks",
+    [commentWithMarks(5), send, ({ desk, view }) => desk.session.hide([...view().comments.keys()])],
+    [],
+  ],
+  ["whose only mark is out of view", [commentWithMarks(11), send], []],
+  ["whose only mark has lost its place", [commentWithMarks(12), send], []],
+  [
+    "without a connection",
+    [commentWithMarks(5), close, ({ lose }) => lose()],
+    ["Hide marks", "Undo"],
+  ],
+  [
+    "whose draft is on its way",
+    [commentWithMarks(5), ({ sendForEver }) => sendForEver()],
+    ["Hide marks", "Undo"],
+  ],
+  [
+    "whose draft was deleted",
+    [commentWithMarks(5), ({ drafts }) => drafts.deleteDraft()],
+    ["Undo"],
+  ],
+  [
+    "whose draft came back",
+    [commentWithMarks(5), close, deleteFirst, undoIt],
+    ["Send all", "Hide marks", "Undo", "Redo"],
+  ],
+];
+for (const [state, steps, rows] of pageStates) {
+  test(`the menu of a page ${state}`, async () => {
+    const stage = await openStage();
+    for (const step of steps) {
+      await step(stage);
+      await settled();
+    }
+    assert.deepEqual(stage.words(onPage), rows);
+  });
+}
+
+const atOnePoint: readonly (readonly [
+  other: string,
+  steps: readonly Step[],
+  rows: readonly string[],
+])[] = [
+  ["a draft", [], ["Open", "Open comment 2"]],
+  ["open", [({ desk, view }) => desk.openThread([...view().comments.keys()][1] ?? "")], ["Open"]],
+  [
+    "withdrawn",
+    [
+      ({ desk, view }) => desk.openThread([...view().comments.keys()][1] ?? ""),
+      send,
+      seeAll,
+      ({ desk, view }) => desk.session.withdraw([...view().comments.keys()][1] ?? ""),
+    ],
+    ["Open"],
+  ],
+];
+for (const [other, steps, rows] of atOnePoint) {
+  test(`a mark over another one, whose comment is ${other}`, async () => {
+    const stage = await openStage();
+    for (const step of [commentWithMarks(5), close, commentWithMarks(6), close, ...steps]) {
+      await step(stage);
+      await settled();
+    }
+    const mark = stage.things().find(({ about }) => about === "mark") ?? assert.fail("No mark");
+    const menu = stage.rowsOn(mark);
+    assert.deepEqual(
+      menu.map((row) => row.words).filter((words) => words.startsWith("Open")),
+      rows,
+    );
+    const second = menu.find(({ words }) => words === "Open comment 2");
+    if (second) {
+      second.choose();
+      await settled();
+      const opened = stage.drafts.now()?.item;
+      assert.equal(opened && threadIdOf(opened), mark.others?.[0]);
+    }
+  });
+}
+
 const rowsByState = {
   new: [hide, "Delete"],
   draft: [open, "Send now", show, hide, copy, "Delete"],
@@ -399,7 +520,7 @@ function factsOf(thing: ContextThing, { view, drafts }: Stage) {
     isLost: connection !== "connected",
     isStored: known !== undefined,
     isEmpty: draft !== undefined && textOf(draft) === "",
-    hasPlace: places.some((one) => one !== "gone"),
+    hasPlace: known?.comment.target.some(({ id, selector }) => selector && placeOf(id) !== "gone"),
     drawn: isListed || own ? places.filter((one) => one === "shown").length : 0,
     isOneOfSeveral:
       thing.about === "mark" &&
@@ -425,14 +546,48 @@ const exceptions: readonly (readonly [
     ({ isOneOfSeveral, isLost, isOpen }) => !isOneOfSeveral || (isLost && !isOpen),
   ],
 ];
+function drawnIf(marks: boolean, { view }: Stage): string {
+  const now = view();
+  const settings = { ...now.settings, now: { ...now.settings.now, marks } };
+  return marksIn(undefined, { ...now, settings })
+    .filter(({ isHidden, target: { id } }) => !isHidden && now.places[id] === "shown")
+    .map(({ target: { id } }) => id)
+    .join();
+}
+function rowsOfPage(stage: Stage): string[] {
+  const { connection, settings, drafts } = stage.view();
+  const isFree = (id: string): boolean => !stage.drafts.isBeingSent(id);
+  const canSend = connection === "connected" && sendableIn(stage.view()).some(isFree);
+  return [
+    ...(canSend && drafts.length > 0 ? ["Send all"] : []),
+    ...(drawnIf(true, stage) === drawnIf(false, stage)
+      ? []
+      : [settings.now.marks ? "Hide marks" : "Show marks"]),
+    ...(stage.drafts.canUndo() ? ["Undo"] : []),
+    ...(stage.drafts.canRedo() ? ["Redo"] : []),
+  ];
+}
+function rowsOfOthers({ others = [] }: ContextThing, { view, drafts }: Stage): string[] {
+  const { item } = drafts.now() ?? {};
+  return others.flatMap((id) => {
+    const { number, status } = view().comments.get(id) ?? {};
+    const isOpen = item !== undefined && threadIdOf(item) === id;
+    return status === undefined || status === "withdrawn" || isOpen
+      ? []
+      : [`Open comment ${number}`];
+  });
+}
 function rowsInTable(thing: ContextThing, stage: Stage): string[] {
+  if (thing.about === "page") {
+    return rowsOfPage(stage);
+  }
   const facts = factsOf(thing, stage);
   const turned = stage.view().hiddenComments.includes(thing.id) ? "Show" : "Hide";
   const inWords = new Map([
     [hide, `${turned} ${facts.drawn === 1 ? "this mark" : "these marks"}`],
     ["Delete", facts.isOneOfSeveral ? "Delete comment" : "Delete"],
   ]);
-  return rowsByState[stateOf(thing, stage)]
+  const rows = rowsByState[stateOf(thing, stage)]
     .flatMap((row) => (row.startsWith("Delete") ? ["Delete this mark", row] : [row]))
     .filter(
       (row) =>
@@ -441,6 +596,8 @@ function rowsInTable(thing: ContextThing, stage: Stage): string[] {
         ),
     )
     .map((row) => inWords.get(row) ?? row);
+  const first = rows.filter((row) => row === open || row === "Reply");
+  return [...first, ...rowsOfOthers(thing, stage), ...rows.slice(first.length)];
 }
 
 const nth = ({ view }: Stage, number: number): string | undefined => {
@@ -541,7 +698,7 @@ test("whatever happened before, a menu has the rows of the table, and is never e
           rows.filter(({ isApart }) => isApart).map((row) => row.words),
           words.filter((one) => /^(Delete|Withdraw)/.test(one)).slice(0, 1),
         );
-        assert.notEqual(words.length, 0);
+        assert.ok(words.length > 0 || thing.about === "page");
       }
     }),
     { numRuns: runs },

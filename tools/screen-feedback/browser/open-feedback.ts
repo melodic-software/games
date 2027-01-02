@@ -186,6 +186,8 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
         onPage: {
           rowsAt: (point) => pointing.rowsAt(point),
           thingsAt: (point) => marks.thingsAt(point),
+          restedOn: (point) => pointing.restedOn(point),
+          letGo: () => marks.handles.letGo(),
         },
         actionsOnCallouts,
         signal,
@@ -212,6 +214,8 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     tools,
     marksFrames,
     commentAt: (point) => marks.commentAt(point),
+    markBeingWritten: (target) => marks.beingWritten(target),
+    root: host.root,
     contextMenus: desk?.contextMenus,
     signal,
   });

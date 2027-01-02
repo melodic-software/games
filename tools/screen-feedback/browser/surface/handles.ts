@@ -176,6 +176,7 @@ export function openHandles({ drawn, changed }: Given) {
     nowOf: (id: string): Drawing | undefined =>
       carried?.id === id || passed?.id === id ? nowOf(id) : undefined,
     has: (id: string): boolean => all.has(id),
+    letGo: (): void => void letGo(false),
     settle(): void {
       passed = undefined;
     },

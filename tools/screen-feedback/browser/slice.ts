@@ -88,7 +88,7 @@ export interface Drafts {
   clearMarks(): void;
   deleteMark(id: string, target: string): void;
   deleteDraft(id?: string): void;
-  /** What was deleted last, as long as Undo brings back just this. */
+  /** The deletion that Undo takes back next, if it is one. */
   lastDeletion(): object | undefined;
   write(words: string): void;
   revise(item: Comment | Reply): void;

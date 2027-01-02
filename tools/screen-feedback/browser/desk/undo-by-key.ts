@@ -15,8 +15,15 @@ function actOf({ ctrlKey, metaKey, altKey, shiftKey, key }: KeyboardEvent): Act 
   return letter === "z" ? (shiftKey ? "redo" : "undo") : undefined;
 }
 
+/**
+ * Ctrl+Z also takes back a deletion where the key belongs to a text field or to the page, as long as
+ * the deletion was the last act in the tool. Pressed again, it takes back the deletion before it,
+ * but none that is older than words typed since.
+ */
 export function undoByKey(root: ShadowRoot, drafts: Desk["drafts"]) {
-  let deletionBeforeLastAct: object | undefined;
+  let lastAtAct: object | undefined;
+  let lastAtTyping: object | undefined;
+  let isInRow = false;
   const isPossible = { undo: drafts.canUndo, redo: drafts.canRedo };
   function takes(event: KeyboardEvent): boolean {
     const act = actOf(event);
@@ -24,36 +31,52 @@ export function undoByKey(root: ShadowRoot, drafts: Desk["drafts"]) {
       return false;
     }
     event.preventDefault();
+    isInRow = true;
     void drafts[act]();
     return true;
   }
-  let isAfterDeletion = false;
-  function noteAct(): void {
+  function takesBackDeletion(event: KeyboardEvent): boolean {
     const deletion = drafts.lastDeletion();
-    isAfterDeletion = deletion !== undefined && deletion !== deletionBeforeLastAct;
-    deletionBeforeLastAct = deletion;
+    return (
+      actOf(event) === "undo" &&
+      deletion !== undefined &&
+      deletion !== lastAtTyping &&
+      (isInRow || deletion !== lastAtAct)
+    );
+  }
+  function noteAct(): void {
+    lastAtAct = drafts.lastDeletion();
+    isInRow = false;
   }
   root.addEventListener("pointerdown", noteAct, true);
   root.addEventListener(
+    "input",
+    () => {
+      lastAtTyping = drafts.lastDeletion();
+    },
+    true,
+  );
+  root.addEventListener(
     "keydown",
     (event) => {
-      if (!modifier.test((event as KeyboardEvent).key)) {
+      const isOther = event instanceof KeyboardEvent && !(modifier.test(event.key) || actOf(event));
+      if (isOther) {
         noteAct();
       }
     },
     true,
   );
   root.addEventListener("keydown", (event) => {
-    if (isAfterDeletion || !(event.target instanceof HTMLTextAreaElement)) {
-      takes(event as KeyboardEvent);
+    if (!(event instanceof KeyboardEvent)) {
+      return;
+    }
+    if (takesBackDeletion(event) || !(event.target instanceof HTMLTextAreaElement)) {
+      takes(event);
     }
   });
   return {
     takes,
-    takesAfterDeletion(event: KeyboardEvent): boolean {
-      const deletion = drafts.lastDeletion();
-      const isLastAct = deletion !== undefined && deletion !== deletionBeforeLastAct;
-      return isLastAct && !writtenOn(event.composedPath()) && takes(event);
-    },
+    takesAfterDeletion: (event: KeyboardEvent): boolean =>
+      takesBackDeletion(event) && !writtenOn(event.composedPath()) && takes(event),
   };
 }

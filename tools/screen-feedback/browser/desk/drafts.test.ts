@@ -560,6 +560,41 @@ test("one mark of a comment that is not open is deleted, and comes back, while a
   assert.equal(drafts.now()?.item.id, openNow);
 });
 
+test("deletions are taken back one after another, and a mark that is dismissed is none", async () => {
+  const { drafts, stored, markOn } = withWaitingPictures();
+  for (const words of ["One", "Two"]) {
+    markOn(words === "One" ? 2 : 3);
+    drafts.write(words);
+    void drafts.add();
+    await settled();
+  }
+  const wordsNow = (): string[] => [...stored.values()].map(textOf).toSorted();
+  const [one, two] = stored.values();
+  assert.ok(one && two);
+  for (const { id: deleted } of [one, two]) {
+    drafts.deleteDraft(deleted);
+    await settled();
+  }
+  assert.deepEqual(wordsNow(), []);
+  const last = drafts.lastDeletion();
+  await drafts.undo();
+  await settled();
+  assert.deepEqual(wordsNow(), ["Two"]);
+  assert.ok(drafts.lastDeletion());
+  assert.notEqual(drafts.lastDeletion(), last);
+  await drafts.undo();
+  await settled();
+  assert.deepEqual(wordsNow(), ["One", "Two"]);
+  assert.equal(drafts.lastDeletion(), undefined);
+
+  markOn(4);
+  await settled();
+  drafts.dismiss();
+  await settled();
+  assert.ok(drafts.canUndo());
+  assert.equal(drafts.lastDeletion(), undefined);
+});
+
 test("a comment that is deleted while it is not open comes back closed", async () => {
   const { drafts, stored, markOn } = withWaitingPictures();
   markOn(2);

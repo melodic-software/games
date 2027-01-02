@@ -73,6 +73,7 @@ interface Step {
   readonly after: Comment | undefined;
   readonly sentThen: string | undefined;
   readonly wasClosed: boolean;
+  readonly isDeletion: boolean;
 }
 
 export function openDrafts(given: Given): OwnDrafts {
@@ -111,7 +112,6 @@ export function openDrafts(given: Given): OwnDrafts {
   const filesOfUndone = new Map<string, UnstoredFile>();
   let lastTurned: string | undefined;
   let timesBegun = 0;
-  let lastDeletion: Step | undefined;
   let openedByItself: string | undefined;
 
   const isWanted = (item: Comment | Reply): boolean =>
@@ -497,11 +497,16 @@ export function openDrafts(given: Given): OwnDrafts {
     }
   }
 
-  function noteStep(before: Comment | Reply | undefined, after?: Comment): void {
+  function noteStep(
+    before: Comment | Reply | undefined,
+    after?: Comment,
+    { isDeletion = false } = {},
+  ): void {
     const item = after ?? before;
     if (item) {
       const wasClosed = before !== undefined && draft?.item.id !== item.id;
-      steps = [...steps, { item, before, after, sentThen: contentOf(sent(item)), wasClosed }];
+      const sentThen = contentOf(sent(item));
+      steps = [...steps, { item, before, after, sentThen, wasClosed, isDeletion }];
       undone = [];
       filesOfUndone.clear();
     }
@@ -720,10 +725,10 @@ export function openDrafts(given: Given): OwnDrafts {
     return undefined;
   }
 
-  function deleteOne(id = draft?.item.id): void {
+  function deleteOne(id = draft?.item.id, { isDeletion = true } = {}): void {
     const item = id === undefined ? undefined : current(id);
     if (item) {
-      noteStep(item);
+      noteStep(item, undefined, { isDeletion });
       deleteDraft(item);
     }
   }
@@ -854,8 +859,7 @@ export function openDrafts(given: Given): OwnDrafts {
       const now = current(id);
       if (now?.motivation === "commenting" && now.target.some((one) => one.id === target)) {
         const after = withoutMark(now, target);
-        noteStep(now, after);
-        lastDeletion = steps.at(-1);
+        noteStep(now, after, { isDeletion: true });
         if (draft?.item.id === id) {
           setMarks(after);
         } else {
@@ -864,13 +868,11 @@ export function openDrafts(given: Given): OwnDrafts {
         }
       }
     },
-    deleteDraft(id) {
-      const stepBefore = steps.at(-1);
-      deleteOne(id);
-      const step = steps.at(-1);
-      lastDeletion = step === stepBefore ? undefined : step;
+    deleteDraft: (id) => deleteOne(id),
+    lastDeletion() {
+      const step = lastStep();
+      return step?.isDeletion ? step : undefined;
     },
-    lastDeletion: () => (lastStep() === lastDeletion ? lastDeletion : undefined),
     mark(made) {
       const editing = draft?.item.motivation === "commenting" ? draft.item : undefined;
       if (!("isChange" in made.gesture)) {
@@ -890,7 +892,7 @@ export function openDrafts(given: Given): OwnDrafts {
     close,
     dismiss() {
       if (draft && isOnlyMarked(draft.item)) {
-        deleteOne();
+        deleteOne(undefined, { isDeletion: false });
       } else {
         void close();
       }

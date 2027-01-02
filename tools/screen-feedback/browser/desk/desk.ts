@@ -311,6 +311,12 @@ export function openDesk({
       drafts.begin({ item: comment, ...placeOf(comment) });
     }
   }
+  function showMarksOf(comment: string | undefined): void {
+    const { hiddenComments = [] } = view ?? {};
+    if (hiddenComments.some((id) => id === comment)) {
+      session.hide(hiddenComments.filter((id) => id !== comment));
+    }
+  }
   function followWriting(): { readonly isOver: boolean } {
     const last = written;
     written = drafts.now();
@@ -427,6 +433,7 @@ export function openDesk({
       }
       drafts.mark(made);
       if (!("isChange" in made.gesture)) {
+        showMarksOf(drafts.now()?.item.id);
         editor.focus();
         if (!(made.gesture.isJoining || settings().toolLock)) {
           session.useTool(undefined);

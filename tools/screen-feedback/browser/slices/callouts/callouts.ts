@@ -1,6 +1,5 @@
 import {
   keepInside,
-  type MenuRow,
   make,
   placeBeside,
   say,
@@ -17,18 +16,12 @@ import { type Box, isTouching, pathOf, sidesOf } from "#core/shapes.ts";
 import { calloutsHere } from "../../callouts-here.ts";
 import { contextMenuOf } from "../../context-menu-of.ts";
 import { quietButton } from "../../keys.ts";
-import type {
-  Answering,
-  AroundCallouts,
-  CalloutSlice,
-  CalloutsOnPage,
-  ContextAction,
-  View,
-} from "../../slice.ts";
+import type { Answering, AroundCallouts, CalloutSlice, CalloutsOnPage, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
 import { boxOf } from "../../surface/box-of.ts";
 import { urlHere } from "../../surface/describe.ts";
 import { type Line, line } from "../../surface/line.ts";
+import { actionsOnCallout } from "./actions-on-callout.ts";
 import { contentInWindow } from "./content-in-window.ts";
 import {
   badgeSize,
@@ -597,37 +590,31 @@ function openCallouts(around: AroundCallouts) {
     telling = setTimeout(() => say(news, words), restMilliseconds);
   }
 
-  const nameOfShown = ({ card }: Shown): string => card.ariaLabel ?? "";
-  const actionOn = (rowOn: (one: Shown, view: View) => MenuRow | undefined): ContextAction => ({
-    place: "context-menu",
-    about: ["callout"],
-    section: "open",
-    nameOf({ id }) {
+  const withShown =
+    (act: (one: Shown) => void) =>
+    (id: string): void => {
       const one = shownWith(id);
-      return one && nameOfShown(one);
-    },
-    rowsOn({ id }, view) {
+      if (one) {
+        act(one);
+      }
+    };
+  const contextActions = actionsOnCallout({
+    calloutNow(id) {
       const one = shownWith(id);
-      const row = one && rowOn(one, view);
-      return row ? [row] : [];
+      return (
+        one && {
+          name: one.card.ariaLabel ?? "",
+          letter: one.letter,
+          isExpanded: isSeen(one.card),
+          place: places.get(one.target),
+        }
+      );
     },
+    expand: open,
+    collapse: close,
+    comment: withShown(({ callout }) => comment(answerTo(callout))),
+    showPlace: withShown(({ target }) => goTo(target)),
   });
-  const contextActions = [
-    actionOn(({ callout: { id }, card }) =>
-      isSeen(card)
-        ? { words: word("panel.collapse"), choose: () => close(id) }
-        : { words: word("menu.open"), choose: () => open(id) },
-    ),
-    actionOn(({ callout, letter }) => ({
-      words: word("callout.comment", { letter }),
-      choose: () => comment(answerTo(callout)),
-    })),
-    actionOn(({ target }, { connection }) =>
-      places.get(target) === "hidden" && connection === "connected"
-        ? { words: word("thread.showPlace"), choose: () => goTo(target) }
-        : undefined,
-    ),
-  ];
 
   const onPage: CalloutsOnPage = {
     calloutAt: (element) =>

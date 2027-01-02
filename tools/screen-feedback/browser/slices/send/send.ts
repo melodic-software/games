@@ -12,6 +12,7 @@ import { button, quietButton } from "../../keys.ts";
 import type { PanelSlice, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
 import { commentOnPage } from "../../surface/describe.ts";
+import { actionToSendAll } from "./action-to-send-all.ts";
 
 type Item = Comment | Reply;
 
@@ -114,15 +115,7 @@ const sendAllKey: PanelSlice = ({ screen, drafts, explain, focusPanel, openThrea
   type Waiting = (typeof waiting)[number];
   const notOnItsWay = ({ item }: Waiting): boolean => !drafts.isBeingSent(item.id);
   return [
-    {
-      place: "context-menu",
-      about: ["page"],
-      section: "open",
-      rowsOn: (_, { connection }) =>
-        connection === "connected" && waiting.some((one) => !one.reason && notOnItsWay(one))
-          ? [{ words: word("send.all"), help: word("send.allHelp"), choose: () => void sendAll() }]
-          : [],
-    },
+    actionToSendAll({ drafts, sendAll: () => void sendAll() }),
     {
       node: wayOut,
       place: "body",
