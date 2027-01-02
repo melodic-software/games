@@ -40,7 +40,7 @@ export const waysIntoPage = `How the tool gets into a page:
       For each question the newest answer counts. {"request":"first-visit","withdrawn":true}
       withdraws what was answered.
   A page that draws on a canvas is one thing to the tool, until it says what it draws and how it stops.
-      Each part may be left out, points and boxes are in pixels of the window:
+      Each part may be left out, points and boxes are in pixels of the viewport:
         globalThis.screenFeedback = {
           objects: {
             hitTest: ({ x, y }) => ({ name: "Ship", box: { x: 200, y: 150, width: 120, height: 60 } }),
@@ -49,6 +49,6 @@ export const waysIntoPage = `How the tool gets into a page:
           subscribe: (changed) => { afterDrawing = changed; return () => { afterDrawing = undefined; }; },
           // call it after drawing a frame in which objects moved, and the marks follow
           pause: () => { stop(); return () => goOn(); },
-          screenshot: async () => pngBlob, // the whole window, without what is private
+          screenshot: async () => pngBlob, // the whole viewport, without what is private
         };
       A page can also hand over its state, its values and its lists: browser/adapter.ts says how.`;

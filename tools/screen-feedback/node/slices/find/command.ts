@@ -46,7 +46,7 @@ function whatIsMissing(url: string, { viewport, browser }: Seen, signIn: SignIn 
           `Browser: the person had ${browser.name} on ${browser.platform}, this is Chromium here, so letters can look different.`,
         ]
       : ["Colors and language of the browser: not recorded with this comment."]),
-    ...(viewport ? [] : ["Size of the window: not recorded with this comment."]),
+    ...(viewport ? [] : ["Size of the viewport: not recorded with this comment."]),
     ...(signIn ? [] : ["Sign-in: no window of this tool is open to copy it from."]),
     ...(hasHiddenParts(url) ? ["Secrets in the URL: not recorded."] : []),
   ];
