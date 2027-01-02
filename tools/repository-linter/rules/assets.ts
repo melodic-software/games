@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { extname, join } from "node:path/posix";
 
 import records from "../asset-policy.json" with { type: "json" };
@@ -56,7 +56,7 @@ export function checkAssets(repository: Repository, report: Report): void {
       }
     } else if (
       path.endsWith(".license") &&
-      !existsSync(join(repository.root, path.slice(0, -".license".length)))
+      !repository.files.includes(path.slice(0, -".license".length))
     ) {
       report.refuse(
         path,
