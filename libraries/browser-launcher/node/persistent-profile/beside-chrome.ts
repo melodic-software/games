@@ -2,6 +2,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { readFileSync, statSync, watch } from "node:fs";
 import { createServer } from "node:http";
+import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 
@@ -262,7 +263,35 @@ async function repeatTests(isBeside: boolean): Promise<void> {
   say(`FAILED ${failed} of ${results.length}`);
 }
 
-await (order.startsWith("repeat") ? repeatTests(order === "repeat-beside") : compareArms());
+async function runFirstRounds(isLoaded: boolean): Promise<void> {
+  for (const warmUpMs of [180_000, 60_000]) {
+    openChrome();
+    await pause(warmUpMs);
+    say(`WARM-UP ${await closeChrome()}`);
+  }
+  const burners = isLoaded
+    ? Array.from({ length: 2 * availableParallelism() }, () =>
+        spawn(process.execPath, ["--eval", "while (true) {}"], { stdio: "ignore" }),
+      )
+    : [];
+  for (const round of isLoaded ? [1, 2, 3, 4] : [1, 2]) {
+    openChrome();
+    await pause(settleMs);
+    say(`FIRST ROUND ${round} ${await runSignInTests(() => undefined)}, loaded: ${isLoaded}`);
+    say(`CLOSED ${await closeChrome()}`);
+  }
+  for (const burner of burners) {
+    burner.kill();
+  }
+}
+
+const ways: Readonly<Record<string, () => Promise<void>>> = {
+  "repeat-beside": () => repeatTests(true),
+  "repeat-alone": () => repeatTests(false),
+  first: () => runFirstRounds(false),
+  "first-loaded": () => runFirstRounds(true),
+};
+await (ways[order] ?? compareArms)();
 page.close();
 page.closeAllConnections();
 process.exit();
