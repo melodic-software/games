@@ -7,12 +7,14 @@ export interface Outgoing {
   readonly tips: readonly string[];
 }
 
+export const onlyTheBranch = (root: string): Outgoing => ({
+  branches: [askGit(root, "branch", "--show-current").trim()],
+  tips: [],
+});
+
 export function whatIsCheckedOut(root: string): Outgoing {
   const { status } = run("git", ["rev-parse", "--verify", "--quiet", "HEAD"], { cwd: root });
-  return {
-    branches: [askGit(root, "branch", "--show-current").trim()],
-    tips: status === 0 ? ["HEAD"] : [],
-  };
+  return { ...onlyTheBranch(root), tips: status === 0 ? ["HEAD"] : [] };
 }
 
 /** Git tells its hook, for each branch: its name here, its commit here, its name there, its commit there. */

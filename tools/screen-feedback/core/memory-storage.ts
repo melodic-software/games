@@ -1,27 +1,49 @@
-import type { Storage, Stored } from "./contracts.ts";
-import type { Comment, Fact, Reply } from "./generated/feedback-log.ts";
+import type { Item } from "./annotation.ts";
+import type { Storage } from "./contracts.ts";
+import { wholeOf } from "./files.ts";
+import type { LogEvent } from "./generated/feedback-log.ts";
+import type { NumberedComment, Stored } from "./stored.ts";
 
 export function memoryStorage(): Storage {
-  const facts: Fact[] = [];
-  const unsent = new Map<string, Comment | Reply>();
-  const numberedComments: string[] = [];
+  const events: LogEvent[] = [];
+  const drafts = new Map<string, Item>();
+  const numberedComments: NumberedComment[] = [];
+  const lastRead = new Map<string, string>();
+  const files = new Map<string, Uint8Array>();
   return {
     load: async (): Promise<Stored> => ({
-      facts: [...facts],
-      unsent: [...unsent.values()],
+      events: [...events],
+      drafts: [...drafts.values()],
       numberedComments: [...numberedComments],
+      lastRead: Object.fromEntries(lastRead),
     }),
     async append(more) {
-      facts.push(...more);
+      events.push(...more);
+    },
+    async clearLog() {
+      events.length = 0;
+      lastRead.clear();
     },
     async keep(item) {
-      unsent.set(item.id, item);
+      drafts.set(item.id, item);
     },
     async drop(id) {
-      unsent.delete(id);
+      drafts.delete(id);
     },
-    async giveNumber(comment) {
-      numberedComments.push(comment);
+    async giveNumber(given) {
+      numberedComments.push(given);
+    },
+    async keepLastRead(comment, time) {
+      lastRead.set(comment, time);
+    },
+    async keepFile({ id, content }) {
+      files.set(id, await wholeOf(content));
+    },
+    readFile: async (id) => files.get(id),
+    async keepOnlyFiles(named) {
+      for (const id of [...files.keys()].filter((one) => !named.has(one))) {
+        files.delete(id);
+      }
     },
   };
 }

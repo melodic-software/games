@@ -36,5 +36,8 @@ for (const look of ["dark", "light", "forced"] as const) {
     await page.keyboard.press("Escape");
     await page.keyboard.press("b");
     await shoot(page, `${look}-tuning-panel-4-compare`);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("?");
+    await shoot(page, `${look}-tuning-panel-5-help`);
   });
 }

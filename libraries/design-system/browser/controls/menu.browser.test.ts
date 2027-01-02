@@ -9,7 +9,7 @@ for (const { width, height } of [window, { width: 320, height: 568 }]) {
   test(title, inBrowser, async (t) => {
     const page = await openExample(t, { width, height });
     await page.evaluate(async () => {
-      const { cap, make, openMenu, openScreen }: typeof import("../index.ts") = Reflect.get(
+      const { button, make, openMenu, openScreen }: typeof import("../index.ts") = Reflect.get(
         globalThis,
         "parts",
       );
@@ -20,7 +20,7 @@ for (const { width, height } of [window, { width: 320, height: 568 }]) {
         help: `${words}: in this order the comments stand below each other`,
         choose: () => undefined,
       }));
-      const key = cap({ words: "Sort" }, () => openMenu(key, "Sort", rows));
+      const key = button({ words: "Sort" }, () => openMenu(key, "Sort", rows));
       const middle = "position: absolute; left: 50%; top: 50%; translate: -50% -50%";
       screen.add(make("div", { style: middle }, key));
     });
@@ -53,7 +53,7 @@ test("A long menu began above the window, and was wider than a phone.", inBrowse
   ] as const) {
     await page.setViewportSize({ width, height });
     const free = await page.evaluate(async () => {
-      const { cap, make, openMenu, openScreen }: typeof import("../index.ts") = Reflect.get(
+      const { button, make, openMenu, openScreen }: typeof import("../index.ts") = Reflect.get(
         globalThis,
         "parts",
       );
@@ -64,7 +64,7 @@ test("A long menu began above the window, and was wider than a phone.", inBrowse
         words: `Place ${at + 1}`,
         choose: () => undefined,
       }));
-      const key = cap({ words: "Place" }, () => openMenu(key, "Places", rows));
+      const key = button({ words: "Place" }, () => openMenu(key, "Places", rows));
       const middle = "position: absolute; left: 50%; top: 50%; translate: -50% -50%";
       const place = make("div", { style: middle }, key);
       screen.add(place);
@@ -76,5 +76,48 @@ test("A long menu began above the window, and was wider than a phone.", inBrowse
     });
     const least = Math.min(...free);
     assert.ok(least >= 8, `${width} x ${height}: ${free.join(", ")} px to the edges`);
+  }
+});
+
+test("In a closed root a menu went away before its row was chosen.", inBrowser, async (t) => {
+  const page = await openExample(t);
+  const row = await page.evaluate(async () => {
+    const { button, make, openMenu, partStyles }: typeof import("../index.ts") = Reflect.get(
+      globalThis,
+      "parts",
+    );
+    const host = make("div");
+    const root = host.attachShadow({ mode: "closed" });
+    root.adoptedStyleSheets = await Promise.all(
+      partStyles.map(async ({ href }) => {
+        const answer = await fetch(href, { headers: { accept: "text/css" } });
+        return new CSSStyleSheet().replace(await answer.text());
+      }),
+    );
+    const choose = (): void => {
+      document.title = "chosen";
+    };
+    const key = button({ words: "Sort" }, () =>
+      openMenu(key, "Sort", [{ words: "Newest", choose }]),
+    );
+    root.append(key);
+    document.body.append(host);
+    const takePresses = (takes: boolean): void =>
+      host.style.setProperty("--screen-hands", takes ? "auto" : "none");
+    const hasMenu = (): boolean => root.querySelector(".menu") !== null;
+    Object.assign(globalThis, { key, hasMenu, takePresses });
+    key.click();
+    const { left, top, width, height } = (
+      root.querySelector(".menu-row") as Element
+    ).getBoundingClientRect();
+    return { x: left + width / 2, y: top + height / 2 };
+  });
+  await page.mouse.click(row.x, row.y);
+  assert.equal(await page.title(), "chosen");
+  for (const isOnHost of [true, false]) {
+    await page.evaluate(`takePresses(${isOnHost}); key.click()`);
+    assert.equal(await page.evaluate("hasMenu()"), true);
+    await page.mouse.click(1300, 740);
+    assert.equal(await page.evaluate("hasMenu()"), false, `on the host: ${isOnHost}`);
   }
 });

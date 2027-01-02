@@ -19,7 +19,7 @@ jobs:
         state: [before, after]
     steps:
       - name: Check out repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -27,7 +27,7 @@ jobs:
         if: ${{ matrix.state == 'before' }}
         run: git checkout origin/main -- libraries tools/design-options tools/image-generation tools/page-audit tools/command-runner package.json package-lock.json
       - name: Set up Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: package.json
           cache: npm
@@ -35,14 +35,6 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Install the browser
         run: npx playwright-core install --with-deps --no-shell chromium
-      - name: Test the grip of the slider without and with the repair
-        if: ${{ matrix.state == 'after' }}
-        run: |
-          sed -i '58s/height: calc(1.375 \* var(--u));$/height: calc(1.25 * var(--u));/' libraries/design-system/browser/controls/sliders/sliders.css
-          git diff --stat
-          node --test --test-force-exit libraries/design-system/browser/controls/sliders/slider-with-reset.browser.test.ts || echo "FAILS WITHOUT THE REPAIR"
-          git checkout -- libraries/design-system/browser/controls/sliders/sliders.css
-          node --test --test-force-exit libraries/design-system/browser/controls/sliders/slider-with-reset.browser.test.ts
       - name: Write the light colors as a page would
         run: >-
           node -e 'const colors = Object.entries(JSON.parse(require("fs").readFileSync("libraries/design-system/browser/theme/light-colors.json", "utf8")));
@@ -55,7 +47,7 @@ jobs:
         run: node --test --test-force-exit --test-concurrency=2 libraries/message-composer/browser/look.browser.test.ts libraries/tuning-panel/browser/look.browser.test.ts tools/design-options/browser/look.browser.test.ts tools/image-generation/commands/review/look.test.ts
       - name: Keep the pictures
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pictures-${{ matrix.state }}
           path: ${{ runner.temp }}/pictures

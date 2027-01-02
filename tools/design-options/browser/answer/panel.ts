@@ -1,4 +1,4 @@
-import { cap, make, say, setLatched, setWords } from "@melodic-software/design-system";
+import { button, make, say, setLatched, setWords } from "@melodic-software/design-system";
 
 import { type AnsweredOption, type Verdict, verdicts } from "../../core/answer.ts";
 import { markOf, pageKey } from "../../core/marks.ts";
@@ -37,15 +37,15 @@ const labeled = (
 
 /** Where a person answers for one option. It takes a place beside the pictures. */
 export function openPanel({ choose, write, keep, showMoment, next }: Given) {
-  const number = make("span", { class: "number" });
+  const number = make("span", { class: "badge number" });
   const name = make("h1", { class: "title" });
   const about = make("p", { class: "about" });
   const doubt = make("strong");
   const moments = openMoments(showMoment);
   const asks = make("h2");
-  const verdictCaps = verdicts.map((verdict) => {
+  const verdictButtons = verdicts.map((verdict) => {
     const { key, icon } = markOf[verdict];
-    const node = cap({ words: word(`verdict.${verdict}`), shortcut: key, icon }, () =>
+    const node = button({ words: word(`verdict.${verdict}`), shortcut: key, icon }, () =>
       choose(verdict),
     );
     node.classList.add("verdict");
@@ -55,7 +55,7 @@ export function openPanel({ choose, write, keep, showMoment, next }: Given) {
   const row = make(
     "div",
     { class: "verdicts", role: "group" },
-    ...verdictCaps.map(({ node }) => node),
+    ...verdictButtons.map(({ node }) => node),
   );
   const asked = make("div", { class: "asked" }, asks, row);
   const field = wordsField({ "aria-label": word("answer.words") }, write);
@@ -66,7 +66,7 @@ export function openPanel({ choose, write, keep, showMoment, next }: Given) {
   const hint = make("small");
   const spots = make("p", { class: "places" });
   const preparing = make("p", { class: "preparing", role: "status" });
-  const nextKey = cap({ words: "", shortcut: word("key.enter") }, next, "go");
+  const nextKey = button({ words: "", shortcut: word("key.enter") }, next, "go");
   const node = make(
     "section",
     { class: "answer panel takes-hands", "aria-label": word("answer.yours") },
@@ -110,7 +110,7 @@ export function openPanel({ choose, write, keep, showMoment, next }: Given) {
       asked.hidden = isToday;
       say(asks, question.asks);
       row.setAttribute("aria-label", question.asks);
-      for (const { verdict, node: one } of verdictCaps) {
+      for (const { verdict, node: one } of verdictButtons) {
         setLatched(one, own?.verdict === verdict);
       }
       field.placeholder = word(

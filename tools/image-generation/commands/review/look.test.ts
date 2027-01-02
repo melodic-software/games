@@ -40,5 +40,7 @@ for (const look of ["dark", "light", "forced"] as const) {
     await shoot(page, `${look}-image-generation-1-first`);
     await page.keyboard.press("1");
     await shoot(page, `${look}-image-generation-2-chosen`);
+    await page.keyboard.press("?");
+    await shoot(page, `${look}-image-generation-3-help`);
   });
 }

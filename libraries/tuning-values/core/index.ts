@@ -1,4 +1,3 @@
-export { changesOf } from "./changes-file.ts";
 export {
   asHex,
   digits,
@@ -20,6 +19,6 @@ export {
   type Slot,
   type Spot,
   settingsIn,
-  titleOfSet,
+  titleOfPreset,
   ValueBook,
 } from "./value-store.ts";

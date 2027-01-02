@@ -1,0 +1,56 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { onScreen, type Page } from "@melodic-software/browser-fixtures";
+import { offMiddle } from "@melodic-software/browser-fixtures/ink.ts";
+
+const ids = ["a", "b", "c", "d"];
+const pictures = ids.map((id) => ({ id, shape: 1.5 }));
+const subject = { subject: "Orchard", number: 1, kind: "place", kindInWords: "Place" };
+const verdicts = ["best", "usable", "no"];
+const judged = ids.map((mark, at) => ({ mark, shape: 1.5, note: "", verdict: verdicts[at] }));
+const round = { ...subject, name: "orchard", words: "", missing: 0, remark: "", pictures: judged };
+const drawing = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="#4d7ea8"/></svg>`;
+const pages = {
+  ranking: {
+    answers: {
+      "/visits": {
+        visit: "one",
+        sets: [{ pictures, at: 0, answer: { presses: [], ending: null } }],
+      },
+    },
+    keys: ["1", "2"],
+  },
+  review: { answers: { "/rounds": { rounds: [round] } }, keys: ["1", "2"] },
+};
+
+async function answerAs(page: Page, answers: Readonly<Record<string, unknown>>): Promise<void> {
+  await page.route(/\/(?:visits|rankings|rounds|picks\/.*)$/, (route) =>
+    route.fulfill({ json: answers[new URL(route.request().url()).pathname] ?? {} }),
+  );
+  await page.route(/\/pictures\//, (route) =>
+    route.fulfill({ contentType: "image/svg+xml", body: drawing }),
+  );
+}
+
+for (const [name, { answers, keys }] of Object.entries(pages)) {
+  const { inBrowser, openPage } = await onScreen(`${import.meta.dirname}/${name}`);
+  for (const scale of [1, 1.25, 1.5, 2]) {
+    test(`letters of the ${name} stand in the middle at ${scale}`, inBrowser, async (t) => {
+      const page = await openPage(t, { width: 1280, height: 720, page: "page.css", scale });
+      await answerAs(page, answers);
+      await page.goto(new URL("/", page.url()).href);
+      await page.getByRole("button").first().waitFor();
+      for (const key of ["", ...keys]) {
+        if (key) {
+          await page.keyboard.press(key);
+        }
+        await page.waitForTimeout(300);
+        for (const colorScheme of ["light", "dark"] as const) {
+          await page.emulateMedia({ colorScheme });
+          assert.deepEqual(await offMiddle(page), [], `after "${key}", ${colorScheme}`);
+        }
+      }
+    });
+  }
+}

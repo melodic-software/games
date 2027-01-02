@@ -2,7 +2,7 @@ import { statSync } from "node:fs";
 import { join } from "node:path/posix";
 
 import type { Report } from "../report.ts";
-import type { HeldFiles } from "../repository.ts";
+import { type HeldFiles, selectedFiles } from "../repository.ts";
 import { optionsOf, type Settings } from "../settings.ts";
 
 const bytesPerMegabyte = 1_000_000;
@@ -15,9 +15,9 @@ export function whatIsTooLarge(settings: Settings, bytes: number): string | unde
     : undefined;
 }
 
-export function checkFileSize({ root, files, settings }: HeldFiles, report: Report): void {
-  for (const path of files) {
-    const what = whatIsTooLarge(settings, statSync(join(root, path)).size);
+export function checkFileSize(held: HeldFiles, report: Report): void {
+  for (const path of selectedFiles(held)) {
+    const what = whatIsTooLarge(held.settings, statSync(join(held.root, path)).size);
     if (what) {
       report.refuse(path, `${what}. Git keeps every version of it for good`, "Make it smaller");
     }

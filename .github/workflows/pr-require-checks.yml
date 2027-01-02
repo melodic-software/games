@@ -36,7 +36,7 @@ jobs:
       contents: read
     steps:
       - name: Aggregate lane results
-        uses: melodic-software/ci-workflows/.github/actions/pr-require-checks/report-ci-status@main
+        uses: melodic-software/ci-workflows/.github/actions/pr-require-checks/report-ci-status@v1
         with:
           options-json: |
             {
@@ -44,7 +44,9 @@ jobs:
               "scope-job": "detect-changes",
               "scope-outputs": ${{ needs.ci.outputs.results || '{}' }},
               "scope-map": {
+                "check-edge": "code",
                 "check-modules": "code",
+                "check-browsers": "code",
                 "check-servers": "servers"
               }
             }

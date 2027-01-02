@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+
+import type { Person } from "#node/fixtures/person.ts";
+import type { Journey } from "#node/journey.ts";
+
+const iconIn = (person: Person): Promise<{ name: string | undefined; isMoving: boolean }> =>
+  person.look((root) => {
+    const icon = [...root.querySelectorAll(".presence svg")].find((one) => one.checkVisibility());
+    return {
+      name: [...(icon?.classList ?? [])].find((one) => one.startsWith("icon-")),
+      isMoving: icon?.getAnimations().some(({ playState }) => playState === "running") ?? false,
+    };
+  });
+
+export const presenceJourney: Journey = {
+  name: "the person sees what the agent does, and when it was last active",
+  isSameEverywhere: true,
+  async go({ page, person, run }) {
+    await person.sees("Offline\nLast active just now");
+    const older = run(["listen"]);
+    await person.sees("Available");
+    assert.deepEqual(await iconIn(person), { name: "icon-available", isMoving: false });
+    const newer = run(["listen", "--timeout", "1"]);
+    assert.match((await older).answer.note, /taken over/);
+    await newer;
+    await person.sees("Offline");
+    assert.deepEqual(await person.hears(), [], "nobody is told of each round");
+
+    await person.press("Whole page");
+    await person.write("It is too slow");
+    await page.keyboard.press("Control+Enter");
+    await person.sees("Sent");
+    const { batches } = (await run(["listen"])).answer;
+    const { answer: read } = await run(["ack", batches[0].id]);
+    assert.match(read.note, /say each step/);
+    assert.match(read.next, / reply c1 in-progress /);
+    await person.sees("Read");
+    assert.equal((await iconIn(person)).name, "icon-read");
+    assert.deepEqual(await person.hears(), ["Comments: Read"]);
+
+    const { answer: begun } = await run(["reply", "c1", "in-progress", "Reading the styles"]);
+    assert.match(begun.next, / reply c1 done /, "listening now would leave the work undone");
+    await person.sees("Working\nComment 1 · Reading the styles");
+    assert.deepEqual(await iconIn(person), { name: "icon-working", isMoving: true });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    assert.deepEqual(await iconIn(person), { name: "icon-working", isMoving: false });
+    const { answer: running } = await run(["progress", "Running all tests"]);
+    assert.match(running.next, / reply c1 done /);
+    await person.sees("Working\nRunning all tests");
+    assert.deepEqual(
+      await person.hears(),
+      ["Agent: Working. Comment 1 · Reading the styles"],
+      "only that the work began is said aloud",
+    );
+
+    assert.match((await run(["reply", "c1", "done"])).answer.next, / listen /);
+    await person.sees("Offline");
+    assert.deepEqual(await person.hears(), ["Reply to comment 1: Done"]);
+  },
+};

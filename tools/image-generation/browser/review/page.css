@@ -27,7 +27,7 @@
   font-size: var(--small);
   font-weight: 620;
   line-height: 1.2;
-  outline-offset: calc(-0.125 * var(--u));
+  --ring-gap: calc(-1 * var(--ring-width));
 }
 .rail-stop:hover {
   background: var(--on-paint-hover);
@@ -131,19 +131,19 @@
   align-items: center;
   gap: var(--space-near);
 }
-.looking .cap {
+.looking .button {
   min-height: calc(1.75 * var(--u));
 }
-.looking .lever button {
+.looking .radio-group button {
   min-height: calc(1.5 * var(--u));
-  padding: 0 calc(0.625 * var(--u));
+  padding-inline: calc(0.625 * var(--u));
 }
 .zoom {
   display: flex;
   align-items: center;
   gap: var(--space-near);
 }
-.zoom .wheel {
+.zoom .thumbwheel {
   width: calc(9 * var(--u));
   height: calc(1.375 * var(--u));
 }
@@ -249,15 +249,13 @@
   max-width: calc(17 * var(--u));
 }
 .judge-letter {
-  flex: none;
   width: calc(2.5 * var(--u));
+  height: calc(2.5 * var(--u));
   border-radius: var(--round);
   background: var(--cap-lit);
   color: var(--on-cap);
   font-size: calc(1.5 * var(--u));
   font-weight: 780;
-  line-height: calc(2.5 * var(--u));
-  text-align: center;
 }
 .judge-question {
   font-weight: 640;
@@ -272,7 +270,7 @@
   flex: none;
   gap: var(--space-near);
 }
-.judge .cap {
+.judge .button {
   min-height: calc(2.625 * var(--u));
 }
 .judge .judge-none {
@@ -334,8 +332,8 @@
   margin-right: auto;
 }
 .names-scroll {
+  --ring-gap: calc(-1 * var(--ring-width));
   overflow: auto;
-  outline: none;
 }
 .names table {
   width: 100%;

@@ -26,11 +26,11 @@ export const importsIn = (code: string): Import[] =>
   }));
 
 /** Which of these files each one loads by its path, or by a name such as "#rules.ts" from the "imports" of its package. */
-export function linksBetween(
+export function linksFrom(
   files: readonly string[],
   read: (path: string) => string,
   packages: readonly Package[],
-): Map<string, string[]> {
+): (path: string) => string[] {
   const known = new Set(files);
   const targetOf = (from: string, address: string): string | undefined => {
     if (address.startsWith(".")) {
@@ -44,12 +44,8 @@ export function linksBetween(
     const target = targetOf(from, address);
     return endings.map((ending) => target + ending).filter((path) => known.has(path));
   };
-  return new Map(
-    files.map((path) => [
-      path,
-      importsIn(read(path)).flatMap(({ address, isTypeOnly }) =>
-        /^[.#]/.test(address) && !isTypeOnly ? find(path, address).slice(0, 1) : [],
-      ),
-    ]),
-  );
+  return (path) =>
+    importsIn(read(path)).flatMap(({ address, isTypeOnly }) =>
+      /^[.#]/.test(address) && !isTypeOnly ? find(path, address).slice(0, 1) : [],
+    );
 }
