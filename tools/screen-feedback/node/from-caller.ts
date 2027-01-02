@@ -18,7 +18,7 @@ export function urlOf(given: string): string {
   if (url && ["http:", "https:", "file:"].includes(url.protocol)) {
     return url.href;
   }
-  throw new WrongRequest(`"${given}" is no file, and no URL such as ${exampleUrl}.`);
+  throw new WrongRequest(`"${given}" is not a file, and not a URL such as ${exampleUrl}.`);
 }
 
 export const isKey = (given: unknown): given is string =>
@@ -28,7 +28,7 @@ export function keyOf(given: unknown): string {
     return given;
   }
   throw new WrongRequest(
-    `A comment is called by its key, such as c1, not "${String(given)}". It is "comment" in the answers of listen and comments. A request is called by its id.`,
+    `A comment is called by its id, such as c1, not "${String(given)}". It is "comment" in the output of listen and comments. A request is called by its id.`,
   );
 }
 

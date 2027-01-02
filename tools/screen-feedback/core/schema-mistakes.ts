@@ -11,13 +11,13 @@ export const wordsForPatterns: Readonly<Record<string, string>> = {
   [properties.title.pattern]: "one line that is not empty",
   [properties.purpose.pattern]: "a text that is not empty",
   [$defs.id.pattern]:
-    "1 to 40 small letters from a to z, digits and hyphens, with no hyphen in front",
+    "1 to 40 lowercase letters from a to z, digits and hyphens, with no hyphen in front",
   [$defs.requestId.pattern]:
-    "1 to 40 small letters from a to z, digits and hyphens, with a letter in front, and not c with a number, which is the key of a comment",
+    "1 to 40 lowercase letters from a to z, digits and hyphens, with a letter in front, and not c with a number, which is the id of a comment",
   [$defs.valueId.pattern]:
-    "1 to 40 letters from a to z, small or large, digits and hyphens, with a letter in front",
+    "1 to 40 letters from a to z, lowercase or uppercase, digits and hyphens, with a letter in front",
   [$defs.css.pattern]:
-    "a custom property such as --card-gap, or an attribute that begins with data-control-, in small letters, digits and hyphens",
+    "a custom property such as --card-gap, or an attribute that begins with data-control-, in lowercase letters, digits and hyphens",
   [$defs.step.properties.page.pattern]:
     "a URL on the same site without spaces, which begins with one slash, a question mark or a number sign",
   [colorOfValue?.properties.start.pattern ?? ""]: colorInWords,
@@ -38,12 +38,12 @@ const explanations: Readonly<Record<string, (error: ErrorObject) => Fault>> = {
   additionalProperties: ({ parentSchema }) =>
     faultWithNames("There is no such field here.", Object.keys(parentSchema?.properties)),
   const: ({ params }) => ({
-    reason: "It has another value than the format.",
+    reason: "It does not have the value that the format requires.",
     allowed: JSON.stringify(params.allowedValue),
   }),
   enum: ({ params }) => faultWithNames("It is not one of the names here.", params.allowedValues),
   pattern: ({ params }) => ({
-    reason: "It is not written as it has to be.",
+    reason: "It does not have the required format.",
     allowed: wordsForPatterns[params.pattern] ?? "what the schema describes",
   }),
   anyOf: ({ schema: ways }) =>

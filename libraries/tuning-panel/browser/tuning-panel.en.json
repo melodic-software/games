@@ -71,7 +71,7 @@
   "presets.saved": "Saved",
   "presets.notRead": "The saved presets could not be read",
   "presets.cannotSave": "The server cannot save.",
-  "presets.unknown": "This is no preset.",
+  "presets.unknown": "This is not a preset.",
 
   "save.save": "Save",
   "save.cancel": "Cancel",

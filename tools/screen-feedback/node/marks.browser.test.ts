@@ -336,7 +336,7 @@ suite("marks", { concurrency: 4 }, () => {
       }, names);
     };
     await show(["West", "East", "Top"]);
-    await person.sees("Its place is not sure");
+    await person.sees("Its place is uncertain");
     await person.shows([]);
     await show(["South", "East", "Top"]);
     await person.shows(["1"]);
@@ -369,10 +369,10 @@ suite("marks", { concurrency: 4 }, () => {
     ];
     const { page, person, ask } = await stageWith(cleanUp, "");
     const isUnsure = async (what: string): Promise<void> => {
-      await person.sees("Its place is not sure");
+      await person.sees("Its place is uncertain");
       assert.deepEqual(await person.numbers(), [], what);
       const { comments } = await ask({ word: "comments" });
-      assert.match(comments.at(-1).place, /not sure/, what);
+      assert.match(comments.at(-1).place, /uncertain/, what);
     };
     const sendMarkOn = async (selector: string): Promise<void> => {
       await comment(page, person, selector);
@@ -391,7 +391,7 @@ suite("marks", { concurrency: 4 }, () => {
       await show(next);
       await isUnsure(what);
       await show("");
-      await person.seesNoLonger("Its place is not sure");
+      await person.seesNoLonger("Its place is uncertain");
     }
 
     await show(`<p>${picture("North")}${picture("South")}</p>`);
@@ -399,7 +399,7 @@ suite("marks", { concurrency: 4 }, () => {
     await page.locator("img").evaluateAll((all) => all.at(-1)?.setAttribute("alt", "West"));
     await isUnsure("the same picture shows something else");
     await show("");
-    await person.seesNoLonger("Its place is not sure");
+    await person.seesNoLonger("Its place is uncertain");
 
     await show("<ul><li>Bay 1 <time>10:00</time> <button>Free</button></li><li>Bay 2</li></ul>");
     await sendMarkOn("button");
@@ -531,7 +531,7 @@ suite("marks", { concurrency: 4 }, () => {
     await person.shows(["1", "2"]);
     const first = page.locator("x-card >> nth=1 >> span");
     await first.evaluate((one) => one.replaceChildren("West"));
-    await person.sees("Its place is not sure");
+    await person.sees("Its place is uncertain");
     await person.shows(["1"]);
   });
 

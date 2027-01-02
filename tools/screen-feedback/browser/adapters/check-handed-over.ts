@@ -28,7 +28,7 @@ export function checkedState({ description, now }: StateNow): PageState {
   }
   if (text.length > limits.lettersOfState) {
     throw new RangeError(
-      `"now" of screenFeedback.state has more than ${limits.lettersOfState} letters.`,
+      `"now" of screenFeedback.state has more than ${limits.lettersOfState} characters.`,
     );
   }
   return { description, now: text };

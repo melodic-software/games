@@ -12,7 +12,7 @@
     },
     "theme": {
       "title": "Theme",
-      "description": "Values with a name. What you set below lies on top of them.",
+      "description": "Values with a name. Your settings below override them.",
       "default": "Neutral",
       "$ref": "feedback-theme.schema.json#/$defs/name"
     },
@@ -24,7 +24,7 @@
     },
     "shortcut": {
       "title": "Shortcut",
-      "description": "Starts and ends pointing. For a page that needs these keys itself.",
+      "description": "Starts and ends pointing. Change it if the page uses the same keys.",
       "default": "Alt+Shift+F",
       "oneOf": [
         { "const": "Alt+Shift+F", "title": "Alt+Shift+F" },
@@ -148,7 +148,7 @@
     },
     "windows": {
       "title": "Windows",
-      "description": "Where each window of the tool stands. Sizes are in text sizes, so a window grows with its text.",
+      "description": "Where each window of the tool stands. Sizes are multiples of the text size, so a window scales with its text.",
       "type": "object",
       "propertyNames": { "pattern": "^[a-z][a-z-]*$" },
       "additionalProperties": {
@@ -269,7 +269,7 @@
   },
   "$defs": {
     "toolState": {
-      "description": "Off: it stays where it is, but cannot be used. Hidden: it is away.",
+      "description": "Off: shown, but not available. Hidden: not shown.",
       "oneOf": [
         { "const": "shown", "title": "Shown" },
         { "const": "off", "title": "Off" },
@@ -277,7 +277,7 @@
       ]
     },
     "partState": {
-      "description": "Hidden: it is away.",
+      "description": "Hidden: not shown.",
       "oneOf": [{ "const": "shown", "title": "Shown" }, { "const": "hidden", "title": "Hidden" }]
     }
   }

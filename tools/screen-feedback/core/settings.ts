@@ -106,7 +106,7 @@ export function allowedBy(rule: Rule, shelf: readonly Named[] = builtIn): string
     return saysAllowed(rule);
   }
   return "anyOf" in rule
-    ? `${rule.default}, or a color in small letters such as #1a2b3c`
+    ? `${rule.default}, or a color in lowercase letters such as #1a2b3c`
     : shelf.map(({ name }) => name).join(", ");
 }
 

@@ -41,7 +41,7 @@ export function answerSettings(
     request.word === "set" && request.value !== undefined && from[name] !== request.scope;
   if (wanted.some(isCovered)) {
     notes.push(
-      "It is kept, but does not show here: the person has set something else, and that wins.",
+      "It is kept, but does not show here: the person has set something else, and that overrides it.",
     );
   }
   return {

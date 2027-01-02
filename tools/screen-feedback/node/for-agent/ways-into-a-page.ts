@@ -18,8 +18,8 @@ export const waysIntoPage = `How the tool gets into a page:
       "paths". A whole checkout does as well. It needs Node 24, and its packages once:
         npm ci --prefix .shared-files/tools --workspace tools/screen-feedback --omit=dev --ignore-scripts
       What is said is kept in the folder of this user, not in the repository.
-  A page that is online loads one script, and a service gets what is sent. No agent hears it, and the
-      person sees no answer in the page:
+  A hosted page loads one script, and a service gets what is sent. No agent hears it, and the
+      person sees no reply in the page:
         node .shared-files/tools/tools/screen-feedback/node/build-hosted.ts public/screen-feedback.js
         <script src="/screen-feedback.js" data-repository="example/app"></script>
       The other files that it writes belong beside that one. Each comment is one POST in JSON to
@@ -29,7 +29,7 @@ export const waysIntoPage = `How the tool gets into a page:
          "targetNumber":12,"attachments":[{"filename":"picture-1.png","mimeType":"image/png","bytesBase64":"..."}]}
       "id", "repository" and "message" are always there, "targetNumber" with data-issue-number="12",
       and at most ${pictureLimits.most} pictures of ${pictureLimits.mostBytes / 1024 / 1024} MB each, as PNG or WebP. What a
-      camera wrote into a photo, such as the place, is gone. The same "id" can come again: store it once. Any JSON with
+      camera wrote into a photo, such as its location data, is gone. The same "id" can come again: store it once. Any JSON with
       a status of 200 to 299 accepts it; 400, 413 or 422 refuses it, and everything else is tried again.
       The person should know who can read it: data-notice="Everybody can read this."
       data-request="/visit.json" and data-callouts="/hints.json" name files of the same site, written as
@@ -37,8 +37,8 @@ export const waysIntoPage = `How the tool gets into a page:
       An answer comes as a message too. Its first line is JSON with the id that the request has in
       your file, and below it stands for people what it is:
         {"request":"first-visit","isFinished":true,"answers":[{"question":"join","answer":"done"}]}
-      For each question the newest answer counts. {"request":"first-visit","withdrawn":true} takes
-      back what was answered.
+      For each question the newest answer counts. {"request":"first-visit","withdrawn":true}
+      withdraws what was answered.
   A page that draws on a canvas is one thing to the tool, until it says what it draws and how it stops.
       Each part may be left out, points and boxes are in pixels of the window:
         globalThis.screenFeedback = {

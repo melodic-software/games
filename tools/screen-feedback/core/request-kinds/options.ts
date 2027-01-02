@@ -16,7 +16,10 @@ export const repeatedOptions = (options: Options): Mistake[] =>
 export const whyNoOption = (options: Options, answer: unknown): Fault | undefined =>
   options.some(({ id }) => id === answer)
     ? undefined
-    : faultWithNames(`${JSON.stringify(answer)} is no option of this question.`, idsOf(options));
+    : faultWithNames(
+        `${JSON.stringify(answer)} is not an option of this question.`,
+        idsOf(options),
+      );
 
 export const nothingChosen = (options: Options): Fault =>
   faultWithNames("An option or own words are missing.", idsOf(options));

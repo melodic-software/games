@@ -184,7 +184,7 @@
           "required": ["type"],
           "properties": { "type": { "const": "Person" } }
         },
-        "sf:status": { "const": "withdrawn", "description": "The person took it back." },
+        "sf:status": { "const": "withdrawn", "description": "The person withdrew it." },
         "sf:missingFiles": {
           "type": "array",
           "minItems": 1,
@@ -234,7 +234,7 @@
           "required": ["type"],
           "properties": { "type": { "const": "Person" } }
         },
-        "sf:status": { "const": "withdrawn", "description": "The person took it back." },
+        "sf:status": { "const": "withdrawn", "description": "The person withdrew it." },
         "sf:missingFiles": {
           "type": "array",
           "minItems": 1,
@@ -329,7 +329,7 @@
         },
         "sf:status": {
           "const": "withdrawn",
-          "description": "The person took it back, so it counts for nothing."
+          "description": "The person withdrew it, so it counts for nothing."
         },
         "target": {
           "type": "array",

@@ -29,7 +29,7 @@ export interface ListOfPage {
 }
 /**
  * What an application may do with the tool, or with its button as long as the tool is not loaded.
- * "keepClear" only chooses the corner at the start: a place that the person has chosen stays.
+ * "keepClear" only chooses the corner at the start: a position that the person has chosen stays.
  */
 export interface Feedback {
   open(): void;
@@ -44,7 +44,7 @@ export interface Feedback {
  * "screenshot" is the whole window as it is now, without what is private. "subscribe" says when
  * values, lists or places of objects are no longer what they were: call "changed" after drawing, also
  * in each frame, and the marks on objects follow. "onReady" comes again with another Feedback when
- * the tool takes the place of its button: keep only the newest.
+ * the tool replaces its button: keep only the newest.
  */
 export interface Adapter {
   pause?(): () => void;

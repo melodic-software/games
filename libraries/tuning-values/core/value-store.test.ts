@@ -11,6 +11,7 @@ import {
   shortUnit,
   type Value,
   type Values,
+  withUnit,
 } from "./value.ts";
 import { ValueBook } from "./value-store.ts";
 
@@ -87,8 +88,12 @@ test("numbers and units are written as a person reads them", () => {
     "cm",
     "",
   ]);
+  assert.deepEqual(
+    ["%", "% of height", "°", "cm", ""].map((unit) => withUnit("125", unit)),
+    ["125%", "125% of height", "125°", "125 cm", "125"],
+  );
   const { billow, tails } = kites.values;
-  assert.equal(helpOf(billow), "How far the cloth fills and ripples. From 0 to 100 %.");
+  assert.equal(helpOf(billow), "How far the cloth fills and ripples. From 0 to 100%.");
   assert.equal(helpOf(tails), "It takes effect the next time this starts.");
 });
 

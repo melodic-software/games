@@ -251,7 +251,7 @@ test("of several marks the one that the person must be asked about is told", () 
     },
     () => undefined,
   );
-  assert.match(told.comment("c1")?.place ?? "", /^Its place is not sure/);
+  assert.match(told.comment("c1")?.place ?? "", /^Its place is uncertain/);
 });
 
 test("a history with drafts names each comment that has them", () => {

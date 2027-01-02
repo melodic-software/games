@@ -545,6 +545,7 @@ test("the service gets what the page and the browser say about themselves", asyn
         platform: "Linux",
         language: "en",
         colorScheme: "dark",
+        zoom: 125,
         reducedMotion: true,
         graphics: "Card 2",
       },
@@ -562,7 +563,7 @@ test("the service gets what the page and the browser say about themselves", asyn
       'Wider\nChange "Gap" from 4 to 8\n\nComment 000000000001\nKind: fix\nAbout: #target-31',
       "Scrolled: 0, 300",
       "State: Step 2 of 3",
-      "Browser: Browser 1, Linux, en, dark, reduced motion, Card 2",
+      "Browser: Browser 1, Linux, en, dark, zoom 125%, reduced motion, Card 2",
     ].join("\n"),
   );
 });

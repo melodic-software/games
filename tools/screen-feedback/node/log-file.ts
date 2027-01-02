@@ -106,7 +106,7 @@ export function readLog(path: string): readonly LogEvent[] {
     }
     const { instancePath, message } = checker.errors?.[0] ?? {};
     throw new NotUsable(
-      `"${file}" is no feedback log of version ${known.version}: ${instancePath || "it"} ${message}.`,
+      `"${file}" is not a feedback log of version ${known.version}: ${instancePath || "it"} ${message}.`,
     );
   }
   return log.events;

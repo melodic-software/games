@@ -236,7 +236,7 @@ function contextOf(item: Comment | Reply, name: string): string[] {
 const browserInText = ({ colorScheme, zoom, reducedMotion, graphics, ...one }: Browser): string =>
   [
     ...[one.name, one.platform, one.language, colorScheme],
-    ...(zoom === undefined ? [] : [`zoom ${zoom} %`]),
+    ...(zoom === undefined ? [] : [`zoom ${zoom}%`]),
     ...(reducedMotion ? ["reduced motion"] : []),
     ...(graphics === undefined ? [] : [graphics]),
   ].join(", ");

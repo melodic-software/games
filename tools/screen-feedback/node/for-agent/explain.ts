@@ -26,7 +26,7 @@ export function explain(
     case "batch-unknown":
       return refusal(`There is no batch ${about}.`, ["listen"]);
     case "comment-withdrawn":
-      return refusal(`The person took comment ${keyOf(about)} back. Nothing was stored.`, [
+      return refusal(`The person withdrew comment ${keyOf(about)}. Nothing was stored.`, [
         "listen",
       ]);
     case "request-withdrawn":
@@ -35,7 +35,7 @@ export function explain(
       return refusal(`Say why for comment ${keyOf(about)}. Nothing was stored.`);
     case "comment-unknown":
       return refusal(
-        `Comment ${keyOf(about)} is not in the log: it is still a draft, or the history was cleared. Nothing was stored.`,
+        `Comment ${keyOf(about)} is not in the history: it is still a draft, or the history was cleared. Nothing was stored.`,
         ["listen"],
       );
     case "has-draft":

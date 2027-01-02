@@ -25,7 +25,7 @@ const mostLettersToTell = 2000;
 function tellPageState({ description, now }: PageState) {
   return {
     description,
-    now: now.length > mostLettersToTell ? `${now.length} letters. "export" writes them.` : now,
+    now: now.length > mostLettersToTell ? `${now.length} characters. "export" writes them.` : now,
   };
 }
 

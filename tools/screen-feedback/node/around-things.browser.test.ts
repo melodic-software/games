@@ -194,7 +194,7 @@ suite("a shape belongs to what it surrounds", { concurrency: 2 }, () => {
     await page.keyboard.press("Enter");
     await person.shows(["1"]);
     await page.evaluate(() => document.querySelector("tr:nth-child(2)")?.remove());
-    await person.sees("Its place is not sure");
+    await person.sees("Its place is uncertain");
     assert.deepEqual(await valueAtLast(person.numbers, []), []);
   });
 });

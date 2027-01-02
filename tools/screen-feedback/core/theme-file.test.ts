@@ -50,7 +50,7 @@ test("a mistake names the place, the value and what is allowed", () => {
     ],
     [
       { ...right, values: { surface: "#FF0000" } },
-      '"surface" cannot be "#FF0000". It can be: auto, or a color in small letters such as #1a2b3c.',
+      '"surface" cannot be "#FF0000". It can be: auto, or a color in lowercase letters such as #1a2b3c.',
     ],
     [
       { ...right, values: { palette: "blue" } },

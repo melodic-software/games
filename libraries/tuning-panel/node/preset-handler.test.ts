@@ -38,7 +38,7 @@ test("a preset is kept as a file, and a name can never be a path", async (contex
   for (const sent of [null, {}, { values }, { name: "Low light" }, { ...low, values: { a: 1 } }]) {
     const refused = await ask("/presets/lamp", sent);
     assert.equal(refused.status, 400);
-    assert.equal(await refused.text(), "This is no preset.");
+    assert.equal(await refused.text(), "This is not a preset.");
   }
   assert.deepEqual(await readdir(folder), ["lamp"]);
   assert.deepEqual(await readdir(join(folder, "lamp")), ["Low light.json"]);

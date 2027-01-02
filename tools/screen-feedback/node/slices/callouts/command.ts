@@ -101,7 +101,7 @@ export const calloutsCommand: SliceCommand<CalloutsRequest> = {
       said, use "comments".
       [${exampleOfCallout},
        ${exampleOfNote}]
-      They replace all callouts that the page had; [] takes them away. Each points to one
+      They replace all callouts that the page had; [] removes them. Each points to one
       thing: by a CSS "selector" that fits nothing else, by a "quote" of words that stand there
       once, or by both when the quote is all that the thing says. "frame" is the selector of the
       frame that it is in. The page is asked what stands there, so the callout stays with that thing
@@ -110,7 +110,7 @@ export const calloutsCommand: SliceCommand<CalloutsRequest> = {
       and can have "links": [{"name":"WCAG 2.2","url":"https://…"}], like a note.
       ${aboutFinding.join("\n      ")}
       Evidence without a finding is refused.
-      The answer gives each one its letter, which the person sees too, and its kind, and names those
+      The output gives each one its letter, which the person sees too, and its kind, and names those
       in "notFound" whose thing was not found. The person can comment on a callout.`,
   async parse([source], { page }) {
     const from = required(

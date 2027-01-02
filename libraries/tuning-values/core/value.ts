@@ -9,7 +9,7 @@ const automatic = "auto";
 export const colorOf = ({ auto = "" }: Value, setting: Setting): string =>
   (setting === automatic ? asHex(auto) : undefined) ?? String(setting);
 
-/** How a setting is written out: 25 % of leg, On, #1f3f8f. */
+/** How a setting is written out: 25% of leg, On, #1f3f8f. */
 export function readSetting(value: Value, setting: Setting): string {
   if (typeof setting === "boolean") {
     return word(setting ? "value.on" : "value.off");
@@ -65,7 +65,7 @@ export function fitting(
 }
 
 export const withUnit = (number: string, unit = ""): string =>
-  unit === "" || unit.startsWith("°") ? `${number}${unit}` : `${number} ${unit}`;
+  /^(?:$|[°%])/.test(unit) ? `${number}${unit}` : `${number} ${unit}`;
 
 const mostPlaces = 2;
 const placesIn = (number: number): number => String(number).split(".")[1]?.length ?? 0;
@@ -88,7 +88,7 @@ export const shortUnit = (unit: string): string =>
   signs[unit] ?? (shareOf.test(unit) ? unit.replace(/ ?of .*/, "") : unit);
 export const signOf = ({ unit = "", sign }: Value): string => sign ?? shortUnit(unit);
 
-/** The same, as short as in a row: 25 % instead of 25 % of height. */
+/** The same, as short as in a row: 25% instead of 25% of height. */
 export const readShort = (value: Value, setting: Setting): string =>
   readSetting({ ...value, unit: signOf(value) }, setting);
 

@@ -25,7 +25,7 @@ const cases: readonly {
   readonly selector: string;
   readonly body: string;
   readonly next: string;
-  readonly found: "sure" | "not sure" | "gone";
+  readonly found: "sure" | "uncertain" | "gone";
   readonly at?: string;
 }[] = [
   {
@@ -33,14 +33,14 @@ const cases: readonly {
     selector: "button >> nth=0",
     body: rows(["Invoice", "Invoice"]),
     next: rows(["Invoice"]),
-    found: "not sure",
+    found: "uncertain",
   },
   {
     what: "of two rows that say the same, only the first one is left",
     selector: "button >> nth=1",
     body: rows(["Invoice", "Invoice"]),
     next: rows(["Invoice"]),
-    found: "not sure",
+    found: "uncertain",
   },
   {
     what: "a long row is gone, and the next one has the same key",
@@ -62,14 +62,14 @@ const cases: readonly {
     selector: "#del-0",
     body: byPlace(["Alpha", "Bravo"]),
     next: byPlace(["Bravo", "Alpha"]),
-    found: "not sure",
+    found: "uncertain",
   },
   {
     what: "an id belongs to the place, and the keys have only pictures",
     selector: "button >> nth=0",
     body: byPlace(["", ""], long).replaceAll(">Delete ", ' aria-label="Delete">'),
     next: byPlace(["", ""], `Other ${long}`).replaceAll(">Delete ", ' aria-label="Delete">'),
-    found: "not sure",
+    found: "uncertain",
   },
   {
     what: "a thing with an id counts, and another one says what it said before",
@@ -100,14 +100,14 @@ const cases: readonly {
     selector: "#keep",
     body: `<b id="keep">12</b>`,
     next: `<b id="keep">13 days left</b>`,
-    found: "not sure",
+    found: "uncertain",
   },
   {
     what: "an id is given to another thing that has a number too",
     selector: "#keep",
     body: `<b id="keep">Ann 12</b>`,
     next: `<b id="keep">Bob 13</b>`,
-    found: "not sure",
+    found: "uncertain",
   },
   {
     what: "the numbers of a row count, and the rows have another order",
@@ -162,7 +162,7 @@ for (const isLoadedAnew of [true, false]) {
     const positionNow = async (): Promise<string> => {
       const { comments } = await ask({ word: "comments" });
       const { place = "" } = comments.at(-1);
-      const [said = "sure"] = /not sure|gone/.exec(place) ?? [];
+      const [said = "sure"] = /uncertain|gone/.exec(place) ?? [];
       return said;
     };
     for (const { what, selector, body, next, found, at } of cases) {

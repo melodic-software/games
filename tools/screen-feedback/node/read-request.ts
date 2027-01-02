@@ -127,7 +127,7 @@ const commands: Readonly<Record<SessionRequest["word"], Command>> = {
     most: 1,
     parse: ([batch]) => ({
       word: "ack",
-      batch: required(batch, "Say which batch. Its id is in the answer of listen."),
+      batch: required(batch, "Say which batch. Its id is in the output of listen."),
     }),
   },
   progress: {
