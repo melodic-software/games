@@ -125,11 +125,17 @@ function showReview({ title, isCompared, changes }: Review): void {
         scheme: wordsOf(now.scheme),
         percent: viewer.percent,
       }),
-      now: { picture: now.picture, scheme: now.scheme, look: viewer.looking.goal },
+      now: {
+        picture: now.picture,
+        scheme: now.scheme,
+        showing: viewer.showing,
+        look: viewer.looking.goal,
+      },
     }),
-    async restore({ look, picture, scheme }) {
+    async restore({ look, picture, scheme, showing }) {
       wanted = scheme;
       await open(picture);
+      bar.showOnly(showing);
       viewer.looking.put(look);
     },
   });

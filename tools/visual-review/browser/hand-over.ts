@@ -1,6 +1,7 @@
 import type { Look } from "@melodic-software/image-comparison";
 
 import type { Scheme } from "../core/review.ts";
+import type { Showing } from "./viewer.ts";
 
 interface Box {
   readonly x: number;
@@ -11,6 +12,7 @@ interface Box {
 export interface Seen {
   readonly picture: string;
   readonly scheme?: Scheme | undefined;
+  readonly showing: Showing;
   readonly look: Look;
 }
 interface Given {

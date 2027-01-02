@@ -34,6 +34,9 @@ footer {
   background: var(--glass);
   color: var(--on-glass);
 }
+.controls > [hidden] {
+  display: none;
+}
 .sides:empty {
   block-size: 0;
 }

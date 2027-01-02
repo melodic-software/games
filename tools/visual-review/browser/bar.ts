@@ -9,7 +9,7 @@ import {
 
 import type { Change, Scheme } from "../core/review.ts";
 import { word } from "./strings.ts";
-import type { Viewer } from "./viewer.ts";
+import type { Showing, Viewer } from "./viewer.ts";
 
 interface Given {
   readonly viewer: Viewer;
@@ -36,6 +36,11 @@ const schemeWords: Readonly<Record<Scheme, string>> = {
   light: word("scheme.light"),
   forced: word("scheme.forced"),
 };
+const showingWords: Readonly<Record<Showing, string>> = {
+  both: word("showing.both"),
+  before: word("side.before"),
+  after: word("side.after"),
+};
 export const wordsOf = (scheme: Scheme | undefined): string => (scheme ? schemeWords[scheme] : "");
 
 /** What is compared, and the keys that move from one change to the next and closer to the pictures. */
@@ -46,6 +51,20 @@ export function openBar({ viewer, count, step, chooseScheme }: Given) {
   const place = make("span", { class: "figures", role: "status" });
   const percent = make("span", { class: "percent figures" });
   const schemes = make("div");
+  const views = lever<Showing>({
+    name: word("showing.title"),
+    now: viewer.showing,
+    options: (["both", "before", "after"] as const).map((value) => ({
+      value,
+      words: showingWords[value],
+      help: word(value === "both" ? "showing.bothHelp" : "showing.switchHelp"),
+    })),
+    choose: viewer.showOnly,
+  });
+  function showOnly(next: Showing): void {
+    viewer.showOnly(next);
+    views.show(next);
+  }
   const back = cap(
     { words: word("change.previous"), icon: "back", shortcut: "←" },
     () => step(-1),
@@ -76,6 +95,22 @@ export function openBar({ viewer, count, step, chooseScheme }: Given) {
       group: word("keys.changes"),
       isReady: isStepping,
       press: () => step(1),
+    },
+    {
+      keys: ["t"],
+      shown: "T",
+      does: word("showing.switch"),
+      group: pictures,
+      isReady: () => viewer.isPaired,
+      press: () => showOnly(viewer.showing === "after" ? "before" : "after"),
+    },
+    {
+      keys: ["s"],
+      shown: "S",
+      does: word("showing.both"),
+      group: pictures,
+      isReady: () => viewer.isPaired,
+      press: () => showOnly("both"),
     },
     {
       keys: ["c"],
@@ -151,6 +186,7 @@ export function openBar({ viewer, count, step, chooseScheme }: Given) {
       cap({ words: word("zoom.fullSize"), shortcut: "1" }, viewer.showFullSize, "small"),
       cap({ words: word("zoom.fit"), shortcut: "0" }, () => looking.showWhole(), "small"),
     ),
+    views.node,
     schemes,
   );
   const node = make("footer", { class: "panel takes-hands" }, content);
@@ -159,6 +195,7 @@ export function openBar({ viewer, count, step, chooseScheme }: Given) {
     node,
     content,
     keys,
+    showOnly,
     showSteps(isWanted: boolean): void {
       steps.hidden = !isWanted;
     },
@@ -172,6 +209,7 @@ export function openBar({ viewer, count, step, chooseScheme }: Given) {
       back.disabled = number === 1;
       on.disabled = number === count;
       change.hidden = !viewer.hasArea;
+      views.node.hidden = !viewer.isPaired;
       const offered = pairs.flatMap((pair) => pair.scheme ?? []);
       schemes.replaceChildren(
         ...(scheme && offered.length > 1

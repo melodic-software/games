@@ -125,6 +125,35 @@ test("the wheel and the way to the change move both pictures alike", inBrowser, 
   await reaches(page, whole?.width ?? 0);
 });
 
+test("one key switches between before and after in the same place", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { page, size } = await openReview(cleanUp);
+  const seen = async () => {
+    const [box, ...others] = await boxes(page, ".pane img");
+    const source = await page.locator(".pane img").first().getAttribute("src");
+    return { source, count: others.length + 1, place: [box?.left, box?.top, box?.width] };
+  };
+  await page.keyboard.press("1");
+  await reaches(page, size.width);
+  await page.keyboard.press("t");
+  await showsPair(page, "Front door", 1);
+  await reaches(page, size.width);
+  const after = await seen();
+  await page.keyboard.press("t");
+  await page.waitForFunction(() =>
+    document.querySelector(".pane img")?.getAttribute("src")?.includes("before"),
+  );
+  const before = await seen();
+  assert.deepEqual(
+    [after.source, before.source],
+    ["pictures/after/door.svg", "pictures/before/door.svg"],
+  );
+  assert.deepEqual([before.count, before.place], [1, after.place]);
+  await page.keyboard.press("s");
+  await showsPair(page, "Front door", 2);
+  await reaches(page, size.width);
+});
+
 test(
   "the colors of the computer choose the picture, and a new one stands alone",
   inBrowser,

@@ -25,13 +25,12 @@ const stepsToClosest = [1, 2, 4];
 const clearlyCloser = 1.25;
 const areaInWindow = 0.6;
 const sides = ["before", "after"] as const;
+export type Showing = "both" | (typeof sides)[number];
 const sideWords = { before: word("side.before"), after: word("side.after") };
 const onlyOne: Readonly<Record<string, string>> = {
   [sideWords.before]: word("side.onlyBefore"),
   [sideWords.after]: word("side.onlyAfter"),
 };
-const headingsOf = (names: readonly string[]): readonly string[] =>
-  names.length > 1 ? names : names.flatMap((name) => onlyOne[name] ?? []);
 
 const isWorn = (href: string): boolean =>
   [...document.styleSheets].some((sheet) => sheet.href === href);
@@ -63,6 +62,7 @@ export function openViewer({ screen, changed }: Given) {
   });
   const names = make("div", { class: "sides" });
   let shown: readonly ComparedPicture[] = [];
+  let showing: Showing = "both";
   let area: Area | undefined;
   let newest = "";
   for (const { href } of partStyles) {
@@ -71,13 +71,23 @@ export function openViewer({ screen, changed }: Given) {
   table.node.slot = "pictures";
   screen.host.append(table.node);
 
-  const full = (): number => table.fullSizeOf(shown[0]?.name ?? "");
+  const isPaired = (): boolean => shown.length > 1;
+  const namesNow = (): readonly string[] =>
+    isPaired() && showing !== "both" ? [sideWords[showing]] : shown.map(({ name }) => name);
+  const full = (): number => table.fullSizeOf(namesNow()[0] ?? "");
   const percentNow = (): number => Math.round((looking.goal.zoom / full()) * percent);
   const tell = (): void => changed(percentNow());
   looking.onChange(tell);
   const size = new ResizeObserver(tell);
   size.observe(table.node);
 
+  function lay(): void {
+    const all = namesNow();
+    const headings = isPaired() ? all : all.flatMap((name) => onlyOne[name] ?? []);
+    table.show({ names: all, marks: new Map() });
+    names.replaceChildren(...headings.map((heading) => make("h2", {}, heading)));
+    tell();
+  }
   function goTo(zoom: number, { x, y } = { x: 0.5, y: 0.5 }): void {
     looking.moveTo({ x, y, zoom });
   }
@@ -103,6 +113,21 @@ export function openViewer({ screen, changed }: Given) {
     get hasArea(): boolean {
       return area !== undefined;
     },
+    get isPaired(): boolean {
+      return isPaired();
+    },
+    get showing(): Showing {
+      return showing;
+    },
+    showOnly(next: Showing): void {
+      const { isWhole, goal } = looking;
+      const scale = goal.zoom / full();
+      showing = next;
+      lay();
+      if (!isWhole) {
+        looking.put({ ...goal, zoom: scale * full() });
+      }
+    },
     showFullSize: (): void => goTo(full(), looking.goal),
     showChange(): void {
       const [picture] = shown;
@@ -124,13 +149,10 @@ export function openViewer({ screen, changed }: Given) {
         }),
       );
       if (newest === key) {
-        const all = pictures.map(({ name }) => name);
         shown = pictures;
         ({ area } = about);
         table.hang(key, pictures);
-        table.show({ names: all, marks: new Map() });
-        names.replaceChildren(...headingsOf(all).map((heading) => make("h2", {}, heading)));
-        tell();
+        lay();
       }
     },
   };
