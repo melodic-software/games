@@ -85,9 +85,13 @@ function whileCopied<Result>(wasPassword: WasPassword, copyPage: () => Result): 
     ...[...root.querySelectorAll("input")]
       .filter(wasPassword)
       .map((one) => [one, callPrivate] as const),
+    ...[...root.querySelectorAll("*")]
+      .filter(isOrdinaryHost)
+      .map((one) => [one, openRoot] as const),
   ]);
   for (const [one, change] of changed) {
-    one.cloneNode = () => change(Element.prototype.cloneNode.call(one) as Element);
+    const { cloneNode } = one;
+    one.cloneNode = () => change(cloneNode.call(one) as Element);
   }
   try {
     return copyPage();
@@ -106,6 +110,13 @@ function takeLife(copy: Element): Element {
 function callPrivate(copy: Element): Element {
   copy.setAttribute("data-private", "");
   return takeLife(copy);
+}
+const isOrdinaryHost = (one: Element): boolean =>
+  one.shadowRoot !== null && !one.localName.includes("-");
+function openRoot(copy: Element): Element {
+  const root = copy.shadowRoot ?? copy.attachShadow({ mode: "open" });
+  root.replaceChildren();
+  return copy;
 }
 
 function nonceHere(): { readonly cspNonce?: string } {

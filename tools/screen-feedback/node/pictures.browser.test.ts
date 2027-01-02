@@ -53,6 +53,36 @@ test("each mark brings the page as it was then, without the tool", inBrowser, as
 });
 
 test(
+  "a part of a page in a shadow root is in the screenshot as it is seen",
+  inBrowser,
+  async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { open, ask, browser } = await openLoop(cleanUp);
+    const page = await open("/game");
+    await page.evaluate(() => {
+      const host = document.createElement("div");
+      host.innerHTML = '<b slot="picture"></b>';
+      host.attachShadow({ mode: "open" }).innerHTML = `<style>
+      :host { --own: #00aaff }
+      main { position: fixed; left: 40px; top: 40px; width: 200px; padding: 30px; background: var(--own) }
+      ::slotted(b) { display: block; height: 40px; background: #ff00aa }
+    </style><main><slot name="picture"></slot></main>`;
+      document.body.append(host);
+    });
+    const person = await personAt(page);
+    await person.press("Point");
+    await person.mark(400, 300);
+    await person.write("Look");
+    await person.press("Send now");
+    await person.sees("Sent");
+    const [{ unmarked }] = (await ask({ word: "comments", comment: "c1" })).comment.screenshots;
+    const picture = await seePicture(browser, unmarked);
+    const [own, slotted] = ["#00aaff", "#ff00aa"].map((color) => picture.count(color));
+    assert.deepEqual({ own, slotted }, { own: 260 * 100 - 200 * 40, slotted: 200 * 40 });
+  },
+);
+
+test(
   "the choices of a screenshot leave the tools where they are, and Escape closes only them",
   inBrowser,
   async () => {
