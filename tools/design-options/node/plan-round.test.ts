@@ -105,6 +105,19 @@ test("A crop or a close-up of a page was left out without a word.", () => {
   assert.equal(about(ofPictures), "");
 });
 
+test("After a change of the round file, an old address led to another show.", async () => {
+  const option = { about: "One.", shows: [{ name: "Drawn", file }] };
+  const roundOf = (...ids: readonly string[]) => {
+    const options = ids.map((id) => ({ ...option, id, name: id }));
+    return smallRound({ questions: [{ id: "q", question: "Which?", asks: "This?", options }] });
+  };
+  const addresses = async (...ids: readonly string[]): Promise<string[]> =>
+    (await planOf(roundOf(...ids), given)).shows.map(({ address }) => address);
+  const first = await addresses("a", "b");
+  assert.deepEqual(await addresses("a", "b"), first, "the same round keeps its addresses");
+  assert.ok((await addresses("b", "a")).every((address) => !first.includes(address)));
+});
+
 test("In a round with a game, a page moved its frame to the address of the game.", () => {
   const mistakes = (more?: object): string => mistakesIn(roundOfPages(more)).join("\n");
   assert.match(mistakes(withGame), /^A round with a game cannot show a page\./);

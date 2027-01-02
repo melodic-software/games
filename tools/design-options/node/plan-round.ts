@@ -1,3 +1,4 @@
+import { hash } from "node:crypto";
 import { relative } from "node:path";
 
 import type { PictureCopies, Size } from "@melodic-software/image-resizing";
@@ -20,17 +21,16 @@ interface Given {
   readonly copies: PictureCopies;
 }
 /** The file behind one show, for the program only. */
-export interface ShowFile {
+export interface ShowFile extends Pick<PlannedShow, "address" | "kind" | "piece"> {
   readonly file: string;
-  readonly kind: PlannedShow["kind"];
   /** Known for pictures only, and not without the program that makes copies. */
   readonly size?: Size;
-  readonly piece: Piece;
   readonly closeUp?: Piece;
 }
 
 const whole: Piece = { left: 0, top: 0, width: 1, height: 1 };
 const usualShape = 16 / 9;
+const digest = (content: unknown): string => hash("sha256", JSON.stringify(content), "base64url");
 
 /** The round as the page gets it, with an address for every picture. */
 export async function planOf(round: DesignRound, { by, folder, isPractice, copies }: Given) {
@@ -48,15 +48,15 @@ export async function planOf(round: DesignRound, { by, folder, isPractice, copie
   async function planShow(show: Show, closeUp?: Piece): Promise<PlannedShow> {
     const { name, file, moment, isLive = false, hasSound = false } = show;
     const kind = kindOf(file);
-    const number = files.push({ file, kind, piece: whole }) - 1;
+    const address = `${showsAddress}${digest([round, show, closeUp])}`;
     const size = kind === "picture" && canMake ? await copies.sizeOf(file) : undefined;
     const piece = size ? (show.crop ?? round.crop ?? whole) : whole;
-    files[number] = { file, kind, piece, ...(size && { size }), ...(closeUp && { closeUp }) };
+    files.push({ address, file, kind, piece, ...(size && { size }), ...(closeUp && { closeUp }) });
     return {
       name,
       kind,
       file: relative(folder, file),
-      address: `${showsAddress}${number}`,
+      address,
       widths: size ? copies.widthsUpTo(Math.round(size.width * piece.width)) : [],
       shape: size ? (size.width * piece.width) / (size.height * piece.height) : usualShape,
       piece,
@@ -104,5 +104,5 @@ export async function planOf(round: DesignRound, { by, folder, isPractice, copie
     }),
     questions: await Promise.all(round.questions.map(planQuestion)),
   };
-  return { plan, shows: files };
+  return { plan, edition: digest(round), shows: files };
 }

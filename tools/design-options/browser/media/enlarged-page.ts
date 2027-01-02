@@ -19,11 +19,9 @@ export function openEnlarged() {
     make("header", { class: "panel" }, back, name),
     place,
   );
-  let frame: HTMLIFrameElement | undefined;
   function leave(): void {
     node.close();
-    frame?.remove();
-    window.focus();
+    place.replaceChildren();
   }
   node.addEventListener("cancel", (event) => {
     event.preventDefault();
@@ -46,8 +44,7 @@ export function openEnlarged() {
       }
       say(name, show.name);
       node.setAttribute("aria-label", show.name);
-      frame = pageFrame(show);
-      place.replaceChildren(frame);
+      place.replaceChildren(pageFrame(show));
       node.showModal();
     },
   };

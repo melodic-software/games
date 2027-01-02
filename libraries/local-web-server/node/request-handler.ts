@@ -40,8 +40,8 @@ export interface Given {
    * Addresses of whole pages that somebody else wrote, for a frame of ours with sandbox="allow-scripts".
    * They run, and reach neither our pages nor, as far as the browser can shut it, the network. Let
    * "frame-src" of pagesFrom() name these addresses and nothing wider, or Firefox lets a page move its
-   * frame elsewhere. Under the other name of this computer, a page that hangs does not stop ours,
-   * and serveLocally() then holds [::1] as well.
+   * frame elsewhere. Only our page under the other name of this computer can frame them, so one that
+   * hangs does not stop ours. serveLocally() then holds [::1] as well.
    */
   readonly onlyInFrames?: readonly string[];
   /** The most that a page can send at once. */

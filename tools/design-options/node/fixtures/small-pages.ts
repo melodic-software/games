@@ -36,8 +36,17 @@ export const reloadingPage = `<!doctype html><title>Again</title><h1>Once</h1><s
   else { setTimeout(() => location.reload(), 300); }
 </script>`;
 
-export const pageWithLinks = `<!doctype html><title>Links</title><a href="https://harmless.example/">A link</a>
-<script>const note = "https://code.example/";</script><img alt="" src="https://picture.example/ship.png">`;
+/** Goes to an address as soon as it is shown, and tells where it is. */
+export const movingPage = (
+  to: string,
+): string => `<!doctype html><title>Moving</title><h1>Moving</h1><script>
+  parent.postMessage("At: " + location.hostname, "*");
+  setTimeout(() => { location.href = ${to}; }, 300);
+</script>`;
+
+export const tellingPage = `<!doctype html><title>Harbor</title><script>parent.postMessage("Harbor", "*");</script>`;
+
+export const pageWithPicture = `<!doctype html><title>Ship</title><img alt="" src="https://picture.example/ship.png">`;
 
 const ways = {
   fetch: "fetch(to, { mode: 'no-cors' }).catch(() => {})",

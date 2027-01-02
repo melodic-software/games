@@ -64,18 +64,21 @@ export interface Plan {
 /** What the page gets when it opens. Only the newest opening may save. */
 export interface Opening {
   readonly visit: number;
+  /** The same only while the round file says the same. */
+  readonly edition: string;
   readonly plan: Plan;
   readonly answer: DesignAnswer | null;
 }
 /** What the page sends after each change. */
-export interface Sent {
-  readonly visit: number;
+export interface Sent extends Pick<Opening, "visit" | "edition"> {
   /** The states of the file that the page has seen or written, by the time of their last change. */
   readonly knows: readonly number[];
   readonly answer: DesignAnswer;
 }
-/** Where a show is fetched, by its number in the round. */
+/** Where a show is fetched. What follows is made from the whole round file, so other options get other addresses, and no page can guess that of its neighbor. */
 export const showsAddress = "/shows/";
+/** Says whether a page is still one of the running round. */
+export const hereAddress = "/here/";
 export const inGameAddress = "/in-game.ts";
 /** How it goes with the server of the game. */
 export interface GameState {

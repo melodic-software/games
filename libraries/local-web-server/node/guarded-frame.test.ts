@@ -24,10 +24,19 @@ describe("a page that somebody else wrote", withNetwork, async () => {
       for (const rule of ["default-src 'none'", "sandbox allow-scripts"]) {
         assert.ok(rules.includes(rule), rule);
       }
-      assert.match(
-        rules.join("; "),
-        new RegExp(`frame-ancestors http://localhost:${port} http://127`),
-      );
+    }
+  });
+
+  test("It was framed under the name of the page around it, where it can stop that page.", async () => {
+    const { port } = new URL(address);
+    for (const [own, other] of [
+      ["localhost", "127.0.0.1"],
+      ["127.0.0.1", "localhost"],
+    ]) {
+      const headers = { ...inFrame, "sec-fetch-site": "cross-site", host: `${own}:${port}` };
+      const { headers: got } = await ask(address, "/pages/1", { headers });
+      const rules = String(got["content-security-policy"]).split("; ");
+      assert.ok(rules.includes(`frame-ancestors http://${other}:${port}`), rules.join("; "));
     }
   });
 

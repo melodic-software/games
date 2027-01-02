@@ -5,16 +5,13 @@ import {
   optionIn,
   type Spot,
 } from "../../core/answer.ts";
+import type { Sent } from "../../core/plan.ts";
 import { word } from "../strings.ts";
 import { spokenAt } from "./answer-text.ts";
 import { lastSpotIn } from "./session.ts";
 
 /** An answer that this browser kept, because the file did not get it. */
-export interface Draft {
-  /** The states of the file that this draft was written on, by the time of their last change. */
-  readonly knows: readonly number[];
-  readonly answer: DesignAnswer;
-}
+export type Draft = Pick<Sent, "knows" | "answer">;
 /** One thing in a draft that the file does not have. */
 export interface Unsaved {
   readonly where: string;

@@ -10,7 +10,7 @@ import {
   serveLocally,
 } from "@melodic-software/local-web-server";
 
-import { inGameAddress, type Opening, type Plan, showsAddress } from "../core/plan.ts";
+import { hereAddress, inGameAddress, type Opening, type Plan, showsAddress } from "../core/plan.ts";
 import { withTwin } from "../core/twin-host.ts";
 import type { Answers } from "./answer-files.ts";
 import type { ShowFile } from "./plan-round.ts";
@@ -27,20 +27,12 @@ interface Given {
 
 const core = fileURLToPath(new URL(".", import.meta.resolve("../core/plan.ts")));
 
-export function serveRound({
-  plan,
-  shows,
-  answers,
-  copies,
-  game,
-  port,
-}: Given): Promise<LocalServer> {
+export function serveRound(given: Given): Promise<LocalServer> {
+  const { plan, shows, answers, copies, game, port } = given;
   const itsPlan: Plan =
     plan.game && game ? { ...plan, game: { ...plan.game, address: game.address } } : plan;
   const ofGame = game ? withTwin(game.address).map((address) => new URL(address).origin) : [];
-  const pages = shows.flatMap(({ kind }, number) =>
-    kind === "page" ? [`${showsAddress}${number}`] : [],
-  );
+  const pages = shows.flatMap(({ kind, address }) => (kind === "page" ? [address] : []));
   const ofPages = pages.flatMap((page) => withTwin(`http://127.0.0.1:${port}${page}`));
 
   async function fileOf(show: ShowFile | undefined, asked: URLSearchParams) {
@@ -71,9 +63,10 @@ export function serveRound({
         allows: { "frame-src": [...ofGame, ...ofPages], "connect-src": ofGame },
       }),
       [`GET ${showsAddress}`]: async ({ rest, query }) => {
-        const show = shows[Number(rest)];
+        const show = shows.find(({ address }) => address === `${showsAddress}${rest}`);
         return show?.kind === "page" ? pageAt(show.file) : fileAt(await fileOf(show, query));
       },
+      [`GET ${hereAddress}`]: ({ rest }) => ({ isHere: pages.includes(`${showsAddress}${rest}`) }),
       "GET /game": () => game?.state(),
       "POST /opening": async (): Promise<Opening> => ({ ...(await answers.open()), plan: itsPlan }),
       "POST /answer": async ({ sent }) => {

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { utimesSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { type AddressInfo, createServer as createTarget } from "node:net";
 import { join } from "node:path";
@@ -21,10 +22,12 @@ import {
   endlessPage,
   grabbingPage,
   harborPage,
-  pageWithLinks,
+  movingPage,
+  pageWithPicture,
   reloadingPage,
   roundOfPages,
   swallowingPage,
+  tellingPage,
   thiefPage,
   type Way,
 } from "../../node/fixtures/small-pages.ts";
@@ -33,6 +36,7 @@ import { freePort, openPracticeRound } from "../../node/fixtures/temporary-round
 
 type Engine = keyof typeof engines;
 const usualWindow = 1280;
+const titled = (title: string): string => `<!doctype html><title>${title}</title><h1>${title}</h1>`;
 
 async function serve(t: TestContext, content: (url: string) => string): Promise<string> {
   const server = createServer(({ url = "" }, response) => {
@@ -56,7 +60,7 @@ async function openPages(t: TestContext, other: string, engine?: Engine) {
   const tool = `http://127.0.0.1:${port}/`;
   await round.start("--port", port);
   page = await openPage(t, tool, engine && engines[engine]);
-  return { page, round, tool };
+  return { page, round, tool, port };
 }
 async function openUnguarded(t: TestContext, content: string, engine: Engine): Promise<Page> {
   const address = await serve(t, (url) =>
@@ -208,6 +212,102 @@ for (const engine of ["chromium", "firefoxApart"] as const) {
   });
 }
 
+for (const engine of ["chromium", "firefox"] as const) {
+  const inEngine = { ...engines[engine].inBrowser, timeout: 60_000 };
+
+  test(
+    `${engine}: After the program was started again with other options, an old window showed the wrong page or saved an answer for it.`,
+    inEngine,
+    async (t) => {
+      const { page, round, port } = await openPages(t, titled("Other"), engine);
+      const heading = page.frameLocator(".enlarged iframe").locator("h1");
+      const gone = page.frameLocator(".enlarged iframe").getByText("This page is no longer shown");
+      await round.stop();
+      await round.start("--port", port);
+      await press(page, "2 e");
+      await heading.getByText("Other").waitFor();
+      await press(page, "Escape");
+
+      await round.stop();
+      const [question] = roundOfPages().questions;
+      const [harbor, other] = question.options;
+      const options = [
+        { ...harbor, shows: other?.shows ?? [] },
+        { ...other, shows: harbor.shows },
+      ];
+      const swapped = roundOfPages({ questions: [{ ...question, options }] });
+      writeFileSync(join(round.folder, "round.json"), JSON.stringify(swapped));
+      await round.start("--port", port);
+      await page.keyboard.press("e");
+      await gone.waitFor();
+      await press(page, "Escape y");
+      const told = page.getByRole("alert");
+      await told.getByText("The options have changed since this page was opened.").waitFor();
+      assert.deepEqual(round.verdicts(), {});
+
+      await told.getByRole("button", { name: "Go on here" }).click();
+      await page.getByText("These answers were not saved").waitFor();
+      assert.deepEqual(round.verdicts(), {}, "only the person may take it over");
+      await press(page, "Escape 2 e");
+      await heading.getByText("Harbor at").waitFor();
+      await press(page, "Escape");
+
+      await round.stop();
+      for (const host of ["127.0.0.1", "::1"]) {
+        const another = createServer((_, response) => {
+          response.setHeader("content-type", "text/html").end("<h1>Another program</h1>");
+        }).listen(Number(port), host);
+        await once(another, "listening");
+        t.after(() => {
+          another.closeAllConnections();
+          another.close();
+        });
+      }
+      await page.keyboard.press("e");
+      await gone.waitFor();
+    },
+  );
+
+  for (const [where, to] of [
+    ["to the page of another option", '"0"'],
+    ["under the name of the tool", 'location.href.replace("localhost", "127.0.0.1")'],
+  ] as const) {
+    test(`${engine}: A page moved its frame ${where}.`, inEngine, async (t) => {
+      const { page, round } = await openPages(t, movingPage(to), engine);
+      await page.waitForTimeout(1000);
+      round.put(join(round.folder, "pages/harbor.html"), tellingPage);
+      const told = await hearPages(page);
+      await press(page, "2 e");
+      await told(/At: localhost/);
+      await page.waitForTimeout(1500);
+      const heard = await page.evaluate(() => document.documentElement.dataset["told"] ?? "");
+      assert.doesNotMatch(heard, /At: 127|Harbor/);
+      await page.getByRole("button", { name: "Back" }).click();
+      await page.locator(".enlarged").waitFor({ state: "hidden" });
+    });
+  }
+
+  test(
+    `${engine}: An edited page with the same size and time was shown in its old form.`,
+    inEngine,
+    async (t) => {
+      const { page, round } = await openPages(t, titled("Old"), engine);
+      const file = join(round.folder, "pages/other.html");
+      utimesSync(file, 1, 1);
+      const heading = page.frameLocator(".enlarged iframe").locator("h1");
+      await press(page, "2 e");
+      assert.equal(await heading.textContent(), "Old");
+      await press(page, "Escape e");
+      assert.equal(await heading.textContent(), "Old");
+      await press(page, "Escape");
+      round.put(file, titled("New"));
+      utimesSync(file, 1, 1);
+      await page.keyboard.press("e");
+      assert.equal(await heading.textContent(), "New");
+    },
+  );
+}
+
 const inTime = { ...inBrowser, timeout: 60_000 };
 
 test("Another program at [::1] was shown in place of a page.", async (t) => {
@@ -232,26 +332,23 @@ test(
   inTime,
   async (t) => {
     const { page, tool } = await openPages(t, harborPage);
-    const opened = await page.goto(`${tool}shows/1`);
+    await page.keyboard.press("2");
+    const inside = page.locator(".page-view:visible iframe[src]");
+    const opened = await page.goto((await inside.getAttribute("src")) ?? tool);
     assert.equal(opened?.status(), 403);
     assert.match((await opened?.text()) ?? "", /^This is only shown inside/);
   },
 );
 
-test(
-  "What a page asks for from outside is named by the browser, and nothing else is",
-  inTime,
-  async (t) => {
-    const { page } = await openPages(t, pageWithLinks);
-    const told: string[] = [];
-    page.on("console", (message) => told.push(message.text()));
-    await press(page, "2 e");
-    await enlargedFrame(page);
-    await page.waitForTimeout(500);
-    assert.match(told.join("\n"), /https:\/\/picture\.example\/ship\.png/);
-    assert.doesNotMatch(told.join("\n"), /harmless\.example|code\.example/);
-  },
-);
+test("The browser did not name what a page asked for from outside.", inTime, async (t) => {
+  const { page } = await openPages(t, pageWithPicture);
+  const told: string[] = [];
+  page.on("console", (message) => told.push(message.text()));
+  await press(page, "2 e");
+  await enlargedFrame(page);
+  await page.waitForTimeout(500);
+  assert.match(told.join("\n"), /https:\/\/picture\.example\/ship\.png/);
+});
 
 test(
   "Two pages of one option could not be told apart by the names of their buttons.",

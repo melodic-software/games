@@ -8,7 +8,8 @@ import { type KeptDraft, openDrafts, passingShelf, sortDrafts } from "./drafts.t
 const pauseMilliseconds = 300;
 
 export type Trouble =
-  { readonly kind: "unreachable"; readonly error: unknown } | { readonly kind: "taken over" };
+  | { readonly kind: "unreachable"; readonly error: unknown }
+  | { readonly kind: "taken over"; readonly reason: string };
 
 const post = (address: string, content: unknown, signal?: AbortSignal): Promise<Response> =>
   fetch(address, {
@@ -44,9 +45,9 @@ export async function openAnswerSaving(
   tell: (trouble: Trouble | undefined) => void,
 ): Promise<AnswerSaving> {
   const opened = await refuseTrouble(await post("/opening", {}));
-  const { visit, plan, answer: found }: Opening = await opened.json();
+  const { visit, edition, plan, answer: found }: Opening = await opened.json();
   const answer = answerTo(plan, plan.by, found);
-  const drafts = openDrafts(plan.isPractice ? passingShelf() : localStorage, plan.id);
+  const drafts = openDrafts(plan.isPractice ? passingShelf() : localStorage, plan.id, edition);
   const place = drafts.placeOf(visit);
   const knows = new Set([answer.changedAt]);
   let newest = answer.changedAt;
@@ -56,13 +57,13 @@ export async function openAnswerSaving(
   const saver: Saving<DesignAnswer> = saving({
     async send(content, signal) {
       knows.add(content.changedAt);
-      const sent: Sent = { visit, knows: [...knows], answer: content };
+      const sent: Sent = { visit, edition, knows: [...knows], answer: content };
       try {
         const response = await post("/answer", sent, signal);
         if (response.status === takenOver) {
           isTakenOver = true;
           saver.node.hidden = true;
-          tell({ kind: "taken over" });
+          tell({ kind: "taken over", reason: await response.text() });
           return;
         }
         await refuseTrouble(response);

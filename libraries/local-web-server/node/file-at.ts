@@ -78,9 +78,9 @@ export function fileAt(path: string | undefined): LocalFile | undefined {
   return new LocalFile(path, { "content-type": /^text|json$/.test(type) ? text : type });
 }
 
-/** A whole page that runs, just as it lies on the disk, for an address in "onlyInFrames". Anywhere else nothing in it runs. */
+/** A whole page that runs, just as it lies on the disk now, for an address in "onlyInFrames". Anywhere else nothing in it runs. */
 export const pageAt = (path: string): LocalFile =>
-  new LocalFile(path, { "content-type": typeOfFile(path) });
+  new LocalFile(path, { "content-type": typeOfFile(path), "cache-control": "no-store" });
 
 export async function sendFile(
   { path, headers }: LocalFile,
@@ -94,7 +94,7 @@ export async function sendFile(
   const { size, mtimeMs } = found;
   const mark = `"${size}-${mtimeMs}"`;
   const known = { "accept-ranges": "bytes", "cache-control": "private, no-cache", etag: mark };
-  response.setHeaders(new Map(Object.entries({ ...headers, ...known })));
+  response.setHeaders(new Map(Object.entries({ ...known, ...headers })));
   if (request.headers["if-none-match"] === mark) {
     response.writeHead(http.HTTP_STATUS_NOT_MODIFIED).end();
     return;
