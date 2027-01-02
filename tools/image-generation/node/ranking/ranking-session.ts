@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { Refusal } from "@melodic-software/local-web-server";
+import { inRandomOrder } from "@melodic-software/random-order";
 
 import { type Answer, answerFrom, outcomeOf } from "../../browser/ranking/answer.ts";
 import type {
@@ -16,7 +17,6 @@ import { roundsToShow } from "../candidates/shown-rounds.ts";
 import type { ImageRanking } from "../generated/image-ranking.ts";
 import type { ImageRankingTally } from "../generated/image-ranking-tally.ts";
 import type { ImageRound } from "../generated/image-round.ts";
-import { inRandomOrder } from "../random-order.ts";
 import { openRankingFiles } from "./ranking-files.ts";
 import { tallyOf } from "./tally.ts";
 

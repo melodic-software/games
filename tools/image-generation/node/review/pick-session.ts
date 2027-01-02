@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 
 import { Refusal } from "@melodic-software/local-web-server";
+import { inRandomOrder } from "@melodic-software/random-order";
 
 import { nameOf } from "../../browser/ranking/strings.ts";
 import {
@@ -20,7 +21,6 @@ import { roundsToShow } from "../candidates/shown-rounds.ts";
 import type { ImagePick } from "../generated/image-pick.ts";
 import type { ImagePickTally } from "../generated/image-pick-tally.ts";
 import type { ImageRound } from "../generated/image-round.ts";
-import { inRandomOrder } from "../random-order.ts";
 import { tallyPicks } from "./count-picks.ts";
 import { openPickFiles } from "./pick-files.ts";
 

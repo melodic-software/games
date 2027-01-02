@@ -24,9 +24,26 @@
     "changedAt": { "type": "integer", "minimum": 0, "description": "Milliseconds since 1970." },
     "isFinished": {
       "type": "boolean",
-      "description": "The person said that this is all. Every later change turns it back."
+      "description": "The person said that this is all. Every later change turns it back, except in a blind round, where only words can change after it."
     },
-    "questions": { "type": "array", "items": { "$ref": "#/$defs/question" } },
+    "questions": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/question" },
+      "description": "Empty in a blind round, which has comparisons."
+    },
+    "edition": {
+      "type": "string",
+      "description": "Only in a blind round: names the order that was drawn. What a page with another edition sent is only in the history."
+    },
+    "fingerprint": {
+      "type": "string",
+      "description": "Only in a blind round: a SHA-256 digest of all that the person sees of the questions and their options, with the content of their files. If it changes after something was answered and before the end, the round needs another id."
+    },
+    "comparisons": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/comparison" },
+      "description": "What was said in a blind round, one for each question. It is here from the first opening, because it holds the order that was drawn. Until isFinished, do not tell the person which letter is which option."
+    },
     "words": { "type": "string", "description": "About the whole round." },
     "notes": { "description": "Anything for the people and agents who build it. Never shown." }
   },
@@ -40,6 +57,62 @@
         "question": { "type": "string" },
         "options": { "type": "array", "items": { "$ref": "#/$defs/option" } }
       }
+    },
+    "comparison": {
+      "title": "Comparison",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "question", "options", "preference", "words"],
+      "properties": {
+        "id": { "type": "string" },
+        "question": { "type": "string" },
+        "options": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/comparedOption" },
+          "description": "In the order that was drawn, as the person saw them."
+        },
+        "preference": {
+          "description": "null: no answer yet.",
+          "oneOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/prefersOne" },
+            { "$ref": "#/$defs/seesNoDifference" }
+          ]
+        },
+        "words": { "type": "string" }
+      }
+    },
+    "comparedOption": {
+      "title": "ComparedOption",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["letter", "id", "name"],
+      "properties": {
+        "letter": {
+          "type": "string",
+          "pattern": "^[A-I]$",
+          "description": "What the page called it."
+        },
+        "id": { "type": "string" },
+        "name": { "type": "string" }
+      }
+    },
+    "prefersOne": {
+      "title": "PrefersOne",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["says", "option"],
+      "properties": {
+        "says": { "const": "prefers" },
+        "option": { "type": "string", "description": "Id of the option." }
+      }
+    },
+    "seesNoDifference": {
+      "title": "SeesNoDifference",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["says"],
+      "properties": { "says": { "const": "no-difference" } }
     },
     "option": {
       "type": "object",

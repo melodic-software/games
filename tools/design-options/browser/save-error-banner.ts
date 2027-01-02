@@ -1,7 +1,29 @@
 import { cap, make, reasonOf, say, setWords } from "@melodic-software/design-system";
 
-import type { Trouble } from "./answer/save-answer.ts";
+import type { Trouble } from "./answer/send-answers.ts";
 import { word } from "./strings.ts";
+
+interface Kind {
+  readonly isPractice: boolean;
+  readonly isBlind?: boolean;
+  readonly isKept?: boolean;
+}
+
+function wordsFor(trouble: Trouble, { isPractice, isBlind = false, isKept = true }: Kind): string {
+  if (trouble.kind === "unreachable") {
+    return word("trouble.notSaved", { reason: reasonOf(trouble.error) });
+  }
+  if (trouble.kind === "blocked") {
+    return trouble.reason;
+  }
+  if (isPractice) {
+    return word("trouble.takenOver.practice", trouble);
+  }
+  if (isBlind) {
+    return word("trouble.takenOver.blind", trouble);
+  }
+  return word(isKept ? "trouble.takenOver" : "trouble.takenOver.noRoom", trouble);
+}
 
 /** A line over the page that says why what was said is not saved, and what a person can do. */
 export function openTroubleLine() {
@@ -15,16 +37,12 @@ export function openTroubleLine() {
   );
   return {
     node,
-    show(trouble: Trouble | undefined, isPractice: boolean): void {
+    show(trouble: Trouble | undefined, kind: Kind): void {
       node.hidden = trouble === undefined;
       goOn.hidden = trouble?.kind !== "taken over";
-      if (trouble?.kind === "taken over") {
-        const { reason, isKept } = trouble;
-        const real = isKept ? "trouble.takenOver" : "trouble.takenOver.noRoom";
-        say(words, word(isPractice ? "trouble.takenOver.practice" : real, { reason }));
-        setWords(goOn, word(isPractice ? "trouble.goOnHere.practice" : "trouble.goOnHere"));
-      } else if (trouble) {
-        say(words, word("trouble.notSaved", { reason: reasonOf(trouble.error) }));
+      setWords(goOn, word(kind.isPractice ? "trouble.goOnHere.practice" : "trouble.goOnHere"));
+      if (trouble) {
+        say(words, wordsFor(trouble, kind));
       }
     },
   };

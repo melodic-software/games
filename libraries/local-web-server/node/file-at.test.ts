@@ -6,7 +6,7 @@ import { join } from "node:path";
 import test, { describe } from "node:test";
 
 import { ask, newFolder, serve, withNetwork } from "./fixtures/ask.ts";
-import { fileAt } from "./index.ts";
+import { fileAt, pageAt } from "./index.ts";
 
 const plain = "text/plain; charset=utf-8";
 const folder = newFolder();
@@ -47,6 +47,23 @@ describe("one file", withNetwork, async () => {
     assert.deepEqual([headers["accept-ranges"], headers["content-type"]], ["bytes", "video/webm"]);
   });
 
+  test("A long film held its line until all of it was sent.", async () => {
+    const film = put("long.webm", "");
+    truncateSync(film, 2_500_000);
+    const ranges: string[] = [];
+    for (const range of ["bytes=0-", "bytes=1000000-", "bytes=2000000-", "bytes=5-1999999"]) {
+      const { status, headers, text } = await ask(address, "/long.webm", { headers: { range } });
+      assert.deepEqual([status, Number(headers["content-length"])], [206, text.length]);
+      ranges.push(String(headers["content-range"]));
+    }
+    assert.deepEqual(ranges, [
+      "bytes 0-999999/2500000",
+      "bytes 1000000-1999999/2500000",
+      "bytes 2000000-2499999/2500000",
+      "bytes 5-1999999/2500000",
+    ]);
+  });
+
   test("a file that did not change is not sent again, and one that did is", async () => {
     put("map.png", "old");
     const { headers } = await ask(address, "/map.png");
@@ -61,6 +78,53 @@ describe("one file", withNetwork, async () => {
     utimesSync(changed, 1, 1);
     assert.equal((await ask(address, "/map.png", { headers: mark })).text, "new");
     assert.equal((await ask(address, "/map.png", { headers: goesOn })).text, "new");
+  });
+
+  test("An anonymous file told its size or its date, and so which of two it is.", async () => {
+    const content = "0123456789";
+    const path = put("old.png", content);
+    const own = await serve({ "GET /": () => fileAt(path, { isAnonymous: true }) });
+    const asks = [{}, { method: "HEAD" }, { headers: { range: "bytes=2-5" } }];
+    for (const given of asks) {
+      const { status, text, headers } = await ask(own.address, "/", given);
+      assert.deepEqual([status, text], [200, "method" in given ? "" : content]);
+      assert.equal(headers["content-type"], "image/png");
+      const { date: _now, ...others } = headers;
+      assert.deepEqual(
+        Object.keys(others).filter((name) => /etag|modified|length|range/.test(name)),
+        [],
+      );
+    }
+  });
+
+  test("An anonymous page told its size or its date, or a browser kept it.", async () => {
+    const path = put("old.html", "0123456789");
+    const own = await serve({ "GET /": () => pageAt(path, { isAnonymous: true }) });
+    const { text, headers } = await ask(own.address, "/");
+    assert.deepEqual(
+      [text, headers["content-type"], headers["cache-control"]],
+      ["0123456789", "text/html; charset=utf-8", "no-store"],
+    );
+    const names = Object.keys(headers).filter((name) => /etag|modified|length|range/.test(name));
+    assert.deepEqual(names, []);
+  });
+
+  test("An anonymous film told its date, or nobody could jump to a place in it.", async () => {
+    const path = put("old.webm", "0123456789");
+    const own = await serve({ "GET /": () => fileAt(path, { isAnonymous: true }) });
+    const headers = { range: "bytes=2-5", "if-none-match": "x" };
+    const part = await ask(own.address, "/", { headers });
+    assert.deepEqual(
+      [part.status, part.text, part.headers["content-range"]],
+      [206, "2345", "bytes 2-5/10"],
+    );
+    for (const given of [{}, { method: "HEAD" }, { headers }]) {
+      const names = Object.keys((await ask(own.address, "/", given)).headers);
+      assert.deepEqual(
+        names.filter((name) => /etag|modified/.test(name)),
+        [],
+      );
+    }
   });
 
   test("A page inside somebody's folder ran as if it were ours.", async () => {
@@ -100,8 +164,9 @@ describe("one file", withNetwork, async () => {
   });
 
   test("A file that may not be opened ended the line without a word.", async (context) => {
-    chmodSync(put("closed.png", "1"), 0);
-    if (await readFile(files.get("closed.png") as string).then(Boolean, () => false)) {
+    const closing = put("closed.png", "1");
+    chmodSync(closing, 0);
+    if (await readFile(closing).then(Boolean, () => false)) {
       context.skip("Whoever runs this may open every file");
       return;
     }
@@ -109,7 +174,17 @@ describe("one file", withNetwork, async () => {
     const closed = await ask(address, "/closed.png");
     assert.deepEqual([closed.status, closed.headers["content-type"]], [500, plain]);
     assert.match(closed.text, /did not work/);
-    assert.match(String(warned.mock.calls[0]?.arguments[0]), /EACCES/);
+    assert.match(String(warned.mock.calls[0]?.arguments[0]), /EACCES.*closed\.png/);
+
+    for (const name of ["hidden.png", "hidden.webm"]) {
+      const path = put(name, "1");
+      chmodSync(path, 0);
+      const own = await serve({ "GET /": () => fileAt(path, { isAnonymous: true }) });
+      assert.equal((await ask(own.address, "/")).status, 500);
+      const told = String(warned.mock.calls.at(-1)?.arguments[0]);
+      assert.match(told, /EACCES/);
+      assert.doesNotMatch(told, /hidden\.|local-server-/, "an anonymous file is not named");
+    }
   });
 
   test("an empty file, a folder and a missing file", async () => {

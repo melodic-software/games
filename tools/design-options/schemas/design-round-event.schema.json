@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "DesignRoundEvent",
-  "description": "What a design round puts into the data of tool-event/1. The names are design-round.answered, design-round.finished, and design-round.closed when the page is no longer served.",
+  "description": "What a design round puts into the data of tool-event/1. The names are design-round.answered, design-round.finished, design-round.blocked when a round cannot go on and the text says why, and design-round.closed when the page is no longer served.",
   "type": "object",
   "additionalProperties": false,
   "required": ["round", "answered", "of", "isFinished", "file"],
@@ -16,10 +16,19 @@
     "answered": {
       "type": "integer",
       "minimum": 0,
-      "description": "Options with a verdict, in the whole round."
+      "description": "Options with a verdict, in the whole round. In a blind round: questions with an answer."
     },
-    "of": { "type": "integer", "minimum": 0, "description": "Options that ask for one." },
+    "of": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Options that ask for one. In a blind round: all questions."
+    },
     "isFinished": { "type": "boolean" },
+    "comparisons": {
+      "type": "array",
+      "items": { "$ref": "design-answer.schema.json#/$defs/comparison" },
+      "description": "Only in a blind round that is finished: each choice, and which letter each option had. Before that, an event has only the count, because the person can see the terminal."
+    },
     "file": {
       "type": "string",
       "description": "The design-answer, which has everything that was said."

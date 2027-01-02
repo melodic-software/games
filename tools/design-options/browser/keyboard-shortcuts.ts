@@ -40,8 +40,8 @@ export interface Now {
 }
 type Row = Omit<KeyAction, "group"> & { readonly isOfUse?: boolean };
 
-const letter = (key: string) => ({ keys: [key.toLowerCase()], shown: key });
-const inGroup = (group: string, rows: readonly Row[]): KeyAction[] =>
+export const letter = (key: string) => ({ keys: [key.toLowerCase()], shown: key });
+export const inGroup = (group: string, rows: readonly Row[]): KeyAction[] =>
   rows.filter(({ isOfUse = true }) => isOfUse).map((row) => ({ group, ...row }));
 
 /** Every key of the page. What this round has no use for is left out, so no key in the list is dead. */

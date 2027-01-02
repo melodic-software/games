@@ -3,9 +3,14 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { openPictureCopies } from "@melodic-software/image-resizing";
+
+import { answerTo, optionsOf } from "../core/answer.ts";
 import { openRound, post, sendAnswer } from "./fixtures/fake-page.ts";
 import { roundOfPages } from "./fixtures/small-pages.ts";
-import { openPracticeRound } from "./fixtures/temporary-round.ts";
+import { smallRound } from "./fixtures/small-round.ts";
+import { freePort, openPracticeRound } from "./fixtures/temporary-round.ts";
+import { serveRound } from "./serve-round.ts";
 
 const round = openPracticeRound();
 const home = await round.start();
@@ -54,6 +59,44 @@ test("Only the page, its pictures and the file for the game can be fetched", asy
   );
 });
 
+test("A picture was shown whole when the copy of its piece could not be made.", async () => {
+  const address = "/shows/one";
+  const show = {
+    file: join(round.folder, "pictures/today.png"),
+    kind: "picture",
+    piece: { left: 0, top: 0, width: 1, height: 0.5 },
+    size: { width: 64, height: 36 },
+  } as const;
+  const shows = new Map([[address, show]]);
+  const unused = () => assert.fail("Only the picture is asked for.");
+  for (const copyOf of [async () => undefined, () => Promise.reject(new Error("No room."))]) {
+    let told = 0;
+    const statusOf = async (isBlind: boolean): Promise<number> => {
+      await using server = await serveRound({
+        round: {
+          isBlind,
+          shows,
+          notShown: () => {
+            told += 1;
+          },
+          open: unused,
+          save: unused,
+          close: unused,
+        },
+        hasPages: false,
+        copies: { ...openPictureCopies(round.folder), copyOf },
+        game: undefined,
+        port: await freePort(),
+      });
+      assert.equal((await fetch(new URL("/shows/other", server.address))).status, 404);
+      return (await fetch(new URL(address, server.address))).status;
+    };
+    assert.equal(await statusOf(true), 404);
+    assert.equal(told, 1, "the round hears of its own file, and not of an unknown address");
+    assert.equal(await statusOf(false), 200, "a round with names sends the file");
+  }
+});
+
 test("A second page at the same port ended without a reason.", async () => {
   const other = openPracticeRound();
   const { port } = new URL(home);
@@ -83,4 +126,18 @@ test("A page was changed on its way to the browser, or its missing file was a fa
   assert.deepEqual(Buffer.from(await got.arrayBuffer()), noDoctypeNorText);
   rmSync(file);
   assert.equal((await fetch(address, inFrame)).status, 404);
+});
+
+test("The terminal said that a finished round with names is not finished when nobody opened it.", async () => {
+  const own = openPracticeRound();
+  const address = await own.start();
+  const { visit, edition } = await openRound(address);
+  const answer = { ...answerTo(smallRound(), "owner", null), changedAt: 1, isFinished: true };
+  Object.assign(optionsOf(answer)[1] ?? {}, { verdict: "yes" });
+  assert.equal((await sendAnswer(address, { visit, edition, knows: [0], answer })).status, 200);
+  await own.stop();
+  await own.start();
+  await own.stop();
+  const last = own.events().at(-1);
+  assert.equal(last?.text, "Frog Hop, round 1 is closed, finished, 1 of 4 answered.");
 });

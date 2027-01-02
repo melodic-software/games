@@ -76,6 +76,7 @@ export class Pane {
       this.#trouble,
     );
     this.#image.addEventListener("load", () => {
+      this.#trouble.hidden = true;
       delete this.node.dataset["loading"];
       void this.wear(this.#lens);
     });

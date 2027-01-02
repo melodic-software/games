@@ -14,12 +14,14 @@ import words from "./design-options.en.json" with { type: "json" };
 interface Given {
   readonly folder: string;
   readonly round: string;
-  readonly edition: string;
+  readonly edition?: string;
   readonly everyOpeningStartsWith?: DesignAnswer | null;
+  readonly refuseFound?: (before: DesignAnswer | null) => void;
+  readonly prepared?: (before: DesignAnswer | null) => Promise<DesignAnswer>;
+  readonly checked?: (answer: DesignAnswer) => void;
   readonly opened?: (answer: DesignAnswer | null) => void;
   readonly saved?: (answer: DesignAnswer) => void;
 }
-export type Answers = ReturnType<typeof keepAnswers>;
 
 const { HTTP_STATUS_INTERNAL_SERVER_ERROR: ownFault } = constants;
 const contract = join(import.meta.dirname, "../schemas/design-answer.schema.json");
@@ -45,15 +47,26 @@ function openedSent(sent: unknown): Sent {
  * older window sent is only there, marked as refused.
  */
 export function keepAnswers(given: Given) {
-  const { folder, round, edition, everyOpeningStartsWith, opened, saved } = given;
+  const { folder, round, edition, everyOpeningStartsWith } = given;
+  const { refuseFound, prepared, checked, opened, saved } = given;
   const kept = jsonFolder(folder);
   let visit = 0;
+  const waiting = new Map<() => void, number>();
+  let lastRefused = "";
   let turn: Promise<unknown> = Promise.resolve();
 
   function inTurn<Done>(work: () => Promise<Done>): Promise<Done> {
     const mine = turn.then(work);
     turn = mine.catch(() => undefined);
     return mine;
+  }
+  function tellReplaced(): void {
+    for (const [tell, own] of waiting) {
+      if (own < visit) {
+        waiting.delete(tell);
+        tell();
+      }
+    }
   }
   async function read(): Promise<DesignAnswer | null> {
     const answer = withTodaysNames(await kept.read(round).catch(() => "unreadable"));
@@ -63,18 +76,55 @@ export function keepAnswers(given: Given) {
     const file = join(folder, `${round}.json`);
     throw new Refusal(words.unreadable.replace("{file}", file), ownFault);
   }
-  async function note(answer: DesignAnswer, isRefused: boolean): Promise<void> {
+  async function note(what: object): Promise<void> {
     await mkdir(folder, { recursive: true });
-    const savedAt = new Date().toISOString();
-    const state = { savedAt, ...(isRefused && { refused: true }), answer };
+    const state = { savedAt: new Date().toISOString(), ...what };
     await appendFile(join(folder, `${round}.history.jsonl`), `${JSON.stringify(state)}\n`);
   }
   async function write(answer: DesignAnswer): Promise<void> {
-    await note(answer, false);
+    await note({ answer });
     await kept.write(round, answer);
   }
 
+  async function noteIfRefused(before: DesignAnswer | null, answer: DesignAnswer): Promise<void> {
+    try {
+      refuseFound?.(before);
+    } catch (refusal) {
+      await note({ refused: true, answer });
+      throw refusal;
+    }
+  }
+
+  async function prepare(): Promise<DesignAnswer | null> {
+    const before = await read();
+    refuseFound?.(before);
+    const answer = (await prepared?.(before)) ?? before;
+    if (answer && answer !== before) {
+      await write(answer);
+    }
+    return answer;
+  }
+
   return {
+    now: () => inTurn(read),
+    prepare: () => inTurn(prepare),
+    noteRefusedOnce: (what: object) =>
+      inTurn(async () => {
+        const refused = JSON.stringify(what);
+        if (refused !== lastRefused) {
+          await note({ refused: true, ...what });
+          lastRefused = refused;
+        }
+      }),
+    whenNewer(own: number, tell: () => void): () => void {
+      if (own < visit) {
+        tell();
+      } else {
+        waiting.set(tell, own);
+      }
+      return () => waiting.delete(tell);
+    },
+
     open: () =>
       inTurn(async () => {
         if (everyOpeningStartsWith !== undefined) {
@@ -83,10 +133,11 @@ export function keepAnswers(given: Given) {
         if (everyOpeningStartsWith) {
           await write(everyOpeningStartsWith);
         }
-        const answer = await read();
+        const answer = await prepare();
         visit = Math.max(Date.now(), visit + 1);
+        tellReplaced();
         opened?.(answer);
-        return { visit, edition, answer };
+        return { visit, answer };
       }),
 
     save: (sent: unknown) =>
@@ -96,11 +147,13 @@ export function keepAnswers(given: Given) {
           throw new Refusal(words.anotherRound);
         }
         const before = await read();
-        const isOutdated = shown !== edition;
+        await noteIfRefused(before, answer);
+        const isOutdated = edition !== undefined && shown !== edition;
         if (isOutdated || from < visit || (before && !knows.includes(before.changedAt))) {
-          await note(answer, true);
+          await note({ refused: true, answer });
           throw new Refusal(isOutdated ? words.otherOptions : words.openedElsewhere, takenOver);
         }
+        checked?.(answer);
         await write(answer);
         visit = Math.max(visit, from);
         saved?.(answer);

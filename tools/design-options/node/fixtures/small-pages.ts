@@ -1,5 +1,5 @@
-import type { Option } from "../../core/generated/design-round.ts";
-import { smallRound } from "./small-round.ts";
+import type { DesignRound, Option } from "../../core/generated/design-round.ts";
+import { blindRound, smallRound } from "./small-round.ts";
 
 /** A page that its scripts change, with something to press, to write in and to scroll to. */
 export const harborPage = `<!doctype html><html lang="en"><title>Harbor</title>
@@ -103,3 +103,19 @@ export const roundOfPages = (more: object = {}) =>
     ],
     ...more,
   });
+
+/** What lies in the files of the blind round below. Nothing in it says which option it is. */
+export const blindPages = {
+  "pages/lighthouse.html": harborPage,
+  "pages/buttercup.html": harborPage.replace("Ring the bell", "Sound the horn"),
+};
+/** One question about two pages. All that tells them apart is among the hidden words. */
+export function blindRoundOfPages(): DesignRound {
+  const [, frog] = blindRound().questions;
+  const files = Object.keys(blindPages);
+  const options = frog?.options.map(({ shows: [show], ...one }, index) => ({
+    ...one,
+    shows: [{ name: show.name, file: files[index] }],
+  }));
+  return blindRound({ questions: [{ ...frog, options }] });
+}

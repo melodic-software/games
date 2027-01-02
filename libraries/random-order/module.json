@@ -1,0 +1,8 @@
+{
+  "$schema": "../../tools/repository-linter/schemas/module.schema.json",
+  "summary": "Put things in an order that nobody can foresee",
+  "useWhen": ["Somebody compares options, and their place must not say which is which"],
+  "pieces": {
+    "typescript": { "test": ["node", "--test"] }
+  }
+}

@@ -16,6 +16,8 @@ import type { DesignRoundEvent } from "../../core/generated/design-round-event.t
 import type { ToolEvent } from "../../core/generated/tool-event.ts";
 import { type Color, paintPicture } from "./paint-image.ts";
 import { smallRound } from "./small-round.ts";
+import { pathWithMagick } from "./stand-in-magick.ts";
+import { toneOf } from "./tone.ts";
 
 const repository = searchForWorkspaceRoot(import.meta.dirname);
 const toolbox = fileURLToPath(import.meta.resolve("@melodic-software/command-runner/toolbox.ts"));
@@ -27,7 +29,14 @@ const colors: Readonly<Record<string, Color>> = {
   glints: [180, 180, 190],
   orange: [230, 120, 40],
   spotted: [220, 200, 60],
+  thundercloud: [60, 60, 90],
+  gingerbread: [150, 90, 40],
+  lighthouse: [250, 250, 240],
+  buttercup: [250, 220, 30],
 };
+
+const pictureSize = { width: 64, height: 36 };
+const tones = { marimba: 220, didgeridoo: 110 };
 
 export type HeardEvent = ToolEvent & { readonly data: DesignRoundEvent };
 
@@ -62,8 +71,11 @@ export function openPracticeRound(round: DesignRound = smallRound()) {
     const file = join(folder, "pictures", `${name}.png`);
     writeFileSync(
       file,
-      paintPicture({ width: 64, height: 36 }, () => color),
+      paintPicture(pictureSize, () => color),
     );
+  }
+  for (const [name, hertz] of Object.entries(tones)) {
+    writeFileSync(join(folder, "pictures", `${name}.wav`), toneOf({ hertz, seconds: 4 }));
   }
   writeFileSync(roundFile, JSON.stringify(round));
 
@@ -78,7 +90,11 @@ export function openPracticeRound(round: DesignRound = smallRound()) {
     const words = ["open-design-round", "--round", roundFile, "--port", port, "--json", ...more];
     const started = spawn(process.execPath, [toolbox, "--root", repository, ...words], {
       cwd: folder,
-      env: { ...process.env, XDG_CONFIG_HOME: join(folder, "no-settings") },
+      env: {
+        ...process.env,
+        ...(round.isBlind && { PATH: pathWithMagick(folder, pictureSize) }),
+        XDG_CONFIG_HOME: join(folder, "no-settings"),
+      },
       stdio: ["ignore", "pipe", "pipe"],
     });
     program = started;
@@ -110,9 +126,10 @@ export function openPracticeRound(round: DesignRound = smallRound()) {
   });
   const events = (): HeardEvent[] =>
     said
-      .split("\n")
+      .trim()
+      .split(/\n(?=\{)/)
       .filter(Boolean)
-      .map((line) => JSON.parse(line));
+      .map((event) => JSON.parse(event));
   const answer = (): DesignAnswer | undefined => {
     try {
       return JSON.parse(readFileSync(answerFile, "utf8"));
@@ -124,6 +141,12 @@ export function openPracticeRound(round: DesignRound = smallRound()) {
     folder,
     roundFile,
     answerFile,
+    change: (next: DesignRound) => writeFileSync(roundFile, JSON.stringify(next)),
+    history: () =>
+      readFileSync(answerFile.replace(/json$/, "history.jsonl"), "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line)),
     start,
     stop,
     said: (): string => trouble,
@@ -153,6 +176,14 @@ export function openPracticeRound(round: DesignRound = smallRound()) {
         () => `${place} is saved. The file has ${JSON.stringify(own())}`,
       );
     },
+    kept: (isRight: (now: DesignAnswer) => boolean): Promise<void> =>
+      until(
+        () => {
+          const now = answer();
+          return now !== undefined && isRight(now);
+        },
+        () => `this answer is kept. The file has ${JSON.stringify(answer())}`,
+      ),
     heard: (isRight: (one: HeardEvent) => boolean): Promise<void> =>
       until(
         () => events().some(isRight),

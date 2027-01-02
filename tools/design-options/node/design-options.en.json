@@ -1,7 +1,11 @@
 {
   "noAnswer": "This is no answer to a round.",
   "anotherRound": "This answer belongs to another round.",
+  "choicesAreFixed": "The choices are fixed since this round was finished. Only words can be added.",
+  "stillOpen": "Not every question has an answer yet, so this round cannot be finished.",
   "otherOptions": "The options have changed since this page was opened.",
+  "blocked": "This round cannot go on, because {reason}. The earlier answers are saved. You can close this page.",
+  "fileMissing": "{title} cannot go on, because a file of it is missing, cannot be read or cannot be copied. Its name is not told here, because the person may see this. Look at every file that the round names. It goes on by itself once the file can be shown. The answer: {file}",
   "openedElsewhere": "This page is open in a newer window.",
   "unreadable": "{file} cannot be read. Move it away, then load this page again."
 }
