@@ -65,7 +65,7 @@ async function openWindow(
       if (error instanceof LateWindow) {
         leave(holder);
         left.resolve();
-        await own.disposeAsync();
+        await own.disposeAsync().catch(() => undefined);
         throw missingHere(`The browser did not answer within ${openingLimitMs / 1000} seconds.`);
       }
       await own.disposeAsync();

@@ -9,14 +9,15 @@ concurrency:
   cancel-in-progress: true
 jobs:
   test-linux-before:
-    name: Test Linux Before ${{ matrix.part }}
+    name: Test Linux ${{ matrix.version }} ${{ matrix.part }}
     if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
     runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: [1, 2, 3, 4]
+        version: [new, 8c88e6b9, 4f992575]
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -32,10 +33,8 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Install Chromium
         run: npx playwright-core install --with-deps chromium
-      - name: Run the tests of 8c88e6b9
+      - name: Run many rounds
         working-directory: libraries/browser-launcher
-        run: |
-          git checkout 8c88e6b9 -- .
-          export NODE_OPTIONS="--import $PWD/node/what-is-open.ts"
-          timeout 150 node --test --test-timeout=60000 node/persistent-profile/*.test.ts commands/*.test.ts || true
-          cat /tmp/open.txt || true
+        env:
+          VERSION: ${{ matrix.version }}
+        run: node/many-rounds.sh "$VERSION"
