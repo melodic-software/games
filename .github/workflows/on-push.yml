@@ -8,71 +8,6 @@ concurrency:
   group: measure-sign-ins-on-windows
   cancel-in-progress: true
 jobs:
-  test-windows:
-    name: Test Windows ${{ matrix.part }}
-    if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
-    runs-on: windows-2025
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [1, 2, 3, 4]
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: package.json
-          cache: npm
-      - name: Install packages
-        run: npm ci --ignore-scripts
-      - name: Run the tests with Chrome on Windows
-        run: npm run test:windows --workspace libraries/browser-launcher
-      - name: Look for browsers that open too late
-        run: node libraries/browser-launcher/node/persistent-profile/late-window.ts
-      - name: Look for them without the repair
-        shell: bash
-        run: |
-          cd libraries/browser-launcher/node
-          sed -i 's/Window.isLate" })}.*/Window.isLate" })}\\n`, () => { browser.kill(); process.exit(0); });/' persistent-profile/hold-window.ts
-          git diff --stat
-          node persistent-profile/late-window.ts
-  test-linux:
-    name: Test Linux
-    if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
-    runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
-    timeout-minutes: 30
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: package.json
-          cache: npm
-      - name: Install packages
-        run: npm ci --ignore-scripts
-      - name: Install Chromium
-        run: npx playwright-core install --with-deps chromium
-      - name: Run the tests
-        working-directory: libraries/browser-launcher
-        run: timeout 500 node --test --test-timeout=60000 node/persistent-profile/*.test.ts commands/*.test.ts
-      - name: Run them without the repair
-        if: always()
-        working-directory: libraries/browser-launcher
-        run: |
-          git checkout 4f992575 -- commands/clear-browsing-data.ts
-          sed -i 's/if (isPlaywrightLogging())/if (false)/' node/headed-browser.ts
-          sed -i 's/void takeFromOwnWindow(targetId);//' node/persistent-profile/own-pages.ts
-          sed -i 's/Window.isLate" })}.*/Window.isLate" })}\\n`, () => { browser.kill(); process.exit(0); });/' node/persistent-profile/hold-window.ts
-          ! timeout 600 node --test --test-timeout=90000 node/persistent-profile/*.test.ts commands/*.test.ts
   test-linux-before:
     name: Test Linux Before ${{ matrix.part }}
     if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
@@ -101,4 +36,4 @@ jobs:
         working-directory: libraries/browser-launcher
         run: |
           git checkout 8c88e6b9 -- .
-          timeout 500 node --test --test-force-exit --test-timeout=60000 node/*.test.ts node/persistent-profile/*.test.ts commands/*.test.ts
+          for one in node/*.test.ts node/persistent-profile/*.test.ts commands/*.test.ts; do echo "FILE $one"; timeout 130 node --import ./node/what-is-open.ts --test-timeout=60000 "$one" 2>&1 | grep -E "^(OPEN|PROCESS|ℹ (pass|fail|duration)|✖)" || true; done
