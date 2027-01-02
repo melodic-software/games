@@ -1,0 +1,31 @@
+{
+  "format": "design-round",
+  "version": 1,
+  "id": "frog-hop-2",
+  "title": "Frog Hop, round 2",
+  "answers": "answers",
+  "purpose": "Compare two kinds of water.",
+  "isBlind": true,
+  "questions": [
+    {
+      "id": "water",
+      "question": "Which water do you like more?",
+      "asks": "Should the water look like this?",
+      "moment": "Look at the water around the frog.",
+      "options": [
+        {
+          "id": "ripples",
+          "name": "Ripples",
+          "about": "Pale rings run out from every leaf.",
+          "shows": [{ "name": "Drawn", "file": "pictures/ripples.png" }]
+        },
+        {
+          "id": "glints",
+          "name": "Glints",
+          "about": "It glitters in the sun.",
+          "shows": [{ "name": "Drawn", "file": "pictures/glints.png" }]
+        }
+      ]
+    }
+  ]
+}

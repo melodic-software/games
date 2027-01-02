@@ -64,7 +64,7 @@ export interface Plan {
 /** What the page gets when it opens. Only the newest opening may save. */
 export interface Opening {
   readonly visit: number;
-  /** The same only while the round file says the same. */
+  /** Names what this page shows. With another one, the options or their letters are other ones. */
   readonly edition: string;
   readonly plan: Plan;
   readonly answer: DesignAnswer | null;

@@ -34,7 +34,7 @@ function openMore(lines: readonly string[]): HTMLElement {
   return more;
 }
 
-function wordsBefore({ title, purpose, before, more }: Plan, only?: PlannedQuestion) {
+export function wordsBefore({ title, purpose, before, more }: Plan, only?: PlannedQuestion) {
   const words = make(
     "div",
     { class: "before-words" },

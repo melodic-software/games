@@ -16,10 +16,19 @@
     "answered": {
       "type": "integer",
       "minimum": 0,
-      "description": "Options with a verdict, in the whole round."
+      "description": "Options with a verdict, in the whole round. In a blind round: questions with an answer."
     },
-    "of": { "type": "integer", "minimum": 0, "description": "Options that ask for one." },
+    "of": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Options that ask for one. In a blind round: all questions."
+    },
     "isFinished": { "type": "boolean" },
+    "comparisons": {
+      "type": "array",
+      "items": { "$ref": "design-answer.schema.json#/$defs/comparison" },
+      "description": "Only in a blind round that is finished: each choice, and which letter each option had. Before that, an event has only the count, because the person can see the terminal."
+    },
     "file": {
       "type": "string",
       "description": "The design-answer, which has everything that was said."

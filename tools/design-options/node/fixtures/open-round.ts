@@ -43,10 +43,14 @@ export async function openRoundPage(t: TestContext, content?: DesignRound) {
   return { round, page };
 }
 
-/** One key after another, as they are written here with a space between them. */
+/** One key after another, as they are written here with a space between them. Each waits for what is still loading. */
 export async function press(page: Page, keys: string): Promise<void> {
+  const loaded = (): Promise<void> =>
+    page.locator("[aria-busy=true]").filter({ visible: true }).waitFor({ state: "hidden" });
+  await loaded();
   for (const key of keys.split(" ")) {
     await page.keyboard.press(key);
+    await loaded();
   }
 }
 

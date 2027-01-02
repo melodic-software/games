@@ -133,6 +133,7 @@ export function openPictureCopies(
       const copy =
         made.get(key) ?? inTurn(() => make([...shrink, "-quality", `${quality}`], file, name));
       made.set(key, copy);
+      copy.catch(() => made.delete(key));
       return copy;
     },
 

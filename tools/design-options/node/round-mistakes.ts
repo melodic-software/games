@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { closeSync, existsSync, openSync, statSync } from "node:fs";
 import { extname } from "node:path";
 
 import type { DesignRound, Option, Question, Show } from "../core/generated/design-round.ts";
@@ -21,7 +21,7 @@ const isPage = ({ file }: Show): boolean => kindOf(file) === "page";
 const hasPage = ({ options }: Question): boolean => options.some(({ shows }) => shows.some(isPage));
 
 /** What a contract cannot say: names that are given twice, moments and files that are not there. */
-export function mistakesIn({ game, crop, questions }: DesignRound): string[] {
+export function mistakesIn({ game, crop, isBlind, questions }: DesignRound): string[] {
   return [
     ...(game && game.address.includes(portWord) !== (game.serve !== undefined)
       ? [`The address of the game has ${portWord} exactly when serve names a command that gets it.`]
@@ -34,6 +34,27 @@ export function mistakesIn({ game, crop, questions }: DesignRound): string[] {
       : []),
     ...twiceIn(questions, "as the id of a question"),
     ...questions.flatMap(mistakesInQuestion),
+    ...(isBlind && game
+      ? ["A blind round cannot have a game, because the running game shows which option it is."]
+      : []),
+    ...(isBlind && questions.some(hasPage)
+      ? ["A blind round cannot show a page. Ask about the pages in a round that shows its names."]
+      : []),
+    ...(isBlind ? questions.flatMap(whatIsNotBlindIn) : []),
+  ];
+}
+
+function whatIsNotBlindIn({ id, options }: Question): string[] {
+  return [
+    ...(options.length < 2
+      ? [`Question ${id} needs at least two options, because a blind round compares them.`]
+      : []),
+    ...options
+      .filter(({ isToday }) => isToday)
+      .map(
+        (option) =>
+          `Option ${option.id} of question ${id} is marked with isToday. A blind round cannot have that, because it shows which option it is.`,
+      ),
   ];
 }
 
@@ -68,6 +89,9 @@ function mistakesInOption({ id, moments }: Question, option: Option): string[] {
     ...shows
       .filter((show) => show.crop && isPage(show))
       .map(({ file }) => `A page is always shown whole, so ${file} cannot have a crop ${where}.`),
+    ...shows
+      .filter(({ file }) => existsSync(file) && !canBeRead(file))
+      .map(({ file }) => `${file} cannot be read. It is named ${where}.`),
     ...Object.keys(aboutAt)
       .filter(isUnknown)
       .map((moment) => `The question has no moment “${moment}”, but words ${where} name it.`),
@@ -81,6 +105,15 @@ function mistakesInOption({ id, moments }: Question, option: Option): string[] {
         : [`Nothing is seen at the moment “${moment}” ${where}.`];
     }),
   ];
+}
+
+function canBeRead(file: string): boolean {
+  try {
+    closeSync(openSync(file, "r"));
+    return statSync(file).isFile();
+  } catch {
+    return false;
+  }
 }
 
 function twiceIn(all: readonly { readonly id: string }[], where: string): string[] {

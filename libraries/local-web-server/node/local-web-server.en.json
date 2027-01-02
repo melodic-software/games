@@ -11,6 +11,7 @@
   "badAddress": "The name of a local page starts with a small letter, has only small letters, digits and hyphens, does not end in a hyphen, and has at most 63 characters, unlike {name}.",
   "longName": "This name is too long. Use at most {most} characters.",
   "failed": "This did not work. The reason stands where this was started.",
+  "unnamedFile": "A file could not be sent ({code}). Nobody may know yet which one, so it is not named here.",
   "noError": "An answer threw something that is no error.",
   "noRefusal": "A refusal has a status from 400 to 599, not {status}.",
   "startBelow": "The start page has to lie directly in the folder of the page, not at {start}.",

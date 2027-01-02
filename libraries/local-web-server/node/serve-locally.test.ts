@@ -307,6 +307,35 @@ describe("beginning and end", withNetwork, () => {
     assert.equal(isLeft(), true);
   });
 
+  test("The program ended a second later, because a page listened for news.", async () => {
+    const isAsked = Promise.withResolvers<void>();
+    const server = await serveLocally({
+      port: 0,
+      answers: {
+        "GET /news": () =>
+          new Response(openNews().news, {
+            headers: { "content-type": "text/event-stream; charset=utf-8" },
+          }),
+        "POST /finish": async () => {
+          isAsked.resolve();
+          await setTimeout(50);
+          return "kept";
+        },
+      },
+    });
+    const { address } = server;
+    const listening = ask(address, "/news").catch(() => "ended");
+    await setTimeout(50);
+    const last = ask(address, "/finish", { method: "POST", headers: ownPage(address) });
+    await isAsked.promise;
+    const before = performance.now();
+    await server[Symbol.asyncDispose]();
+    const took = performance.now() - before;
+    assert.ok(took < 500, `It took ${took} ms.`);
+    assert.equal((await last).text, '"kept"', "what was on its way still arrives");
+    assert.equal(await listening, "ended");
+  });
+
   test("Somebody who left early was reported as a fault.", async (context) => {
     const warned = context.mock.method(process, "emitWarning", () => undefined);
     const visits = new EventEmitter();

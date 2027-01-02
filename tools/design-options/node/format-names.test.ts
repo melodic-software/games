@@ -42,9 +42,9 @@ test("a kept answer and a sent one of before are read as today", async () => {
   const answer = exampleOf("design-answer");
   const readBack = async (format: string) => {
     const folder = join(home, format);
-    const answers = keepAnswers({ folder, round: answer.round, edition: "first" });
-    const { visit, edition } = await answers.open();
-    await answers.save({ visit, edition, knows: [], answer: { ...answer, format } });
+    const answers = keepAnswers({ folder, round: answer.round });
+    const { visit } = await answers.open();
+    await answers.save({ visit, knows: [], answer: { ...answer, format } });
     const sent = JSON.parse(readFileSync(join(folder, `${answer.round}.json`), "utf8"));
     writeFileSync(join(folder, `${answer.round}.json`), JSON.stringify({ ...answer, format }));
     return { sent, kept: (await answers.open()).answer };
