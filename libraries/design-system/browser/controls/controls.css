@@ -426,7 +426,7 @@ kbd {
 .menu hr {
   margin: var(--space-near) var(--space);
   border: 0;
-  border-top: 1px solid var(--sheet-edge);
+  border-top: 1px solid var(--sheet-line);
 }
 .menu-note {
   color: var(--on-cap-soft);
