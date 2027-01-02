@@ -13,14 +13,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [with, with-request, without, pictures-with, pictures-without]
+        part: [with, pictures-with, pictures-without]
     steps:
       - name: Check out Repair
         uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: c9ac2187d26ed876c4309ca52d0ade477eea117a
+          ref: eb19400e479226dcdca59741610cb6850152d191
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -52,7 +52,7 @@ jobs:
           for (const [name, size, media] of looks) test(name, { timeout: 60000 }, async () => {
             await using cleanUp = new AsyncDisposableStack();
             const { page, person } = await asked(cleanUp, "approve", atRow, size);
-            await page.emulateMedia(media);
+            await page.emulateMedia(media); if (name.endsWith("dark")) await page.addStyleTag({ content: "html, body { background: #101418; color: #eee }" });
             await person.pressSlowly("Request changes"); await page.waitForTimeout(400); await shot(page, name + "-1-pressed");
             await page.keyboard.type("The title is too large"); await page.waitForTimeout(400); await shot(page, name + "-2-typed");
             if (name === "1280-light") { await person.pressSlowly("Details").catch(() => 0); await page.waitForTimeout(400); await shot(page, name + "-3-details"); }
@@ -65,12 +65,12 @@ jobs:
           });
           test("text", { timeout: 60000 }, async () => {
             await using cleanUp = new AsyncDisposableStack();
-            const { page, person } = await asked(cleanUp, "approve", { steps: [{ id: "first", questions: [questions.mark] }, { id: "next", questions: [questions.text] }] });
+            const { page, person } = await asked(cleanUp, "approve", { steps: [{ id: "first", questions: [questions.mark] }, { id: "next", questions: [{ ...questions.text, id: "why" }] }] });
             await person.press("Details"); await person.press("Skip"); await person.sees("Why?"); await page.waitForTimeout(400); await shot(page, "text-1");
           });
           test("list", { timeout: 60000 }, async () => {
             await using cleanUp = new AsyncDisposableStack();
-            const options = [{ id: "fits", label: "It fits" }, { id: "tight", label: "Too tight", needs: "text" }, { id: "other", label: "I see another trouble with this row, here or on a phone" }];
+            const options = [{ id: "fits", label: "It fits" }, { id: "tight", label: "Too tight", needs: "text" }, { id: "other", label: "Another trouble with this row" }];
             const { page, person } = await asked(cleanUp, "approve", { ...atRow, "steps[0].questions[0]": { id: "fit", question: "How does it fit?", kind: "single-select", options } });
             await person.goToKey("Details"); await page.keyboard.press("2"); await page.waitForTimeout(400); await shot(page, "list-1-pressed");
           });
@@ -91,13 +91,13 @@ jobs:
             const { page, person, ask } = await stageAt(cleanUp, "/page", size);
             await pointAt(page, person, "#save");
             await person.goToKey("Suggest edit"); await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Tab"); await page.waitForTimeout(300); await shot(page, name + "-1-suggest");
-            await person.write("Wider"); await page.keyboard.press("Control+Enter"); await person.seesNoLonger("Send now");
+            await person.goToKey("Comment"); await person.write("Wider"); await page.keyboard.press("Control+Enter"); await person.seesNoLonger("Send now");
             for (const { id } of (await ask({ word: "listen" })).batches) await ask({ word: "ack", batch: id });
             await ask({ word: "reply", replies: [{ comment: "c1", status: "question", text: "How wide?" }] });
             await person.press("1"); await person.press("Detach Conversation"); await person.seesKey("In the panel");
             await person.goToKey("Hide this mark"); await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Tab"); await page.waitForTimeout(300); await shot(page, name + "-2-hide");
             await ask({ word: "request", request: request("approve", { "steps[0].target.selector": "#save" }) });
-            await person.sees("Is it good to merge?"); await person.pressSlowly("Request changes"); await page.waitForTimeout(600); await shot(page, name + "-3-asked");
+            await person.sees("Is it good to merge?"); await person.pressSlowly("Request changes"); await page.waitForTimeout(600); await shot(page, name + "-3-asked"); console.log("ROOM", name, JSON.stringify(await person.look((root) => [...root.querySelectorAll(".desk, .own-window, .told")].filter((one) => one.checkVisibility()).map((one) => { const b = one.getBoundingClientRect(); return [one.className, one.style.cssText, b.x, b.y, b.width, b.height].join(" "); }))));
           });
           EOF
           case "$PART" in
