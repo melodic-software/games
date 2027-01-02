@@ -13,14 +13,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [with, pictures-with, tap-with, tap-without]
+        part: [with, without, pictures-with, pictures-without]
     steps:
       - name: Check out Repair
         uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: e229de88ca3c20e74bc82033a8f46a06f44c2bbb
+          ref: 1008cfd09e798cd7b862b964391a71e1afbc7cfb
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -38,7 +38,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/pictures"
           case "$PART" in
-            *without) git checkout -q 3ab36defcba7ac60b4df127226076906cd3fc09c -- browser ;;
+            *without) git checkout -q 1188e8d2 -- browser ;;
           esac
           cat > node/shots.browser.test.ts <<'EOF'
           import { test } from "node:test";
