@@ -1,0 +1,52 @@
+{
+  "format": "feedback-request",
+  "version": 1,
+  "id": "first-visit-1",
+  "title": "Try the first visit",
+  "purpose": "Three small tasks. We test the page, not you.",
+  "tools": ["point"],
+  "send": "together",
+  "steps": [
+    {
+      "id": "join",
+      "title": "Join a table",
+      "text": "You got a link from a friend. Join their table.",
+      "page": "/",
+      "questions": [
+        {
+          "id": "join",
+          "question": "Did it work?",
+          "kind": "single-select",
+          "options": [
+            { "id": "done", "label": "Done" },
+            { "id": "could-not", "label": "Could not", "needs": "text" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "color",
+      "title": "Take another color",
+      "text": "Your color is hard to see. Take another one.",
+      "questions": [
+        {
+          "id": "color",
+          "question": "Did it work?",
+          "kind": "single-select",
+          "options": [
+            { "id": "done", "label": "Done" },
+            { "id": "could-not", "label": "Could not", "needs": "text" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "end",
+      "title": "To finish",
+      "questions": [
+        { "id": "where", "question": "Where did you hesitate? Point at it.", "kind": "mark" },
+        { "id": "again", "question": "What would make you come back?", "kind": "text" }
+      ]
+    }
+  ]
+}
