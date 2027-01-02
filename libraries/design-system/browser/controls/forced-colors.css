@@ -6,6 +6,9 @@
   :is(.button, .radio-group, .count-badge, textarea, input:not([type="radio"], [type="checkbox"])) {
     border: 1px solid ButtonBorder;
   }
+  .field[aria-invalid="true"] {
+    border: 2px dashed CanvasText;
+  }
   :is(.button, .radio-group, kbd) {
     --lift: 0px;
     --lift-small: 1px;

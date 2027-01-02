@@ -43,7 +43,9 @@ for (const [name, { answers, keys }] of Object.entries(pages)) {
       await page.getByRole("button").first().waitFor();
       for (const key of ["", ...keys]) {
         if (key) {
+          const before = await page.locator("body").innerHTML();
           await page.keyboard.press(key);
+          await page.waitForFunction((was) => document.body.innerHTML !== was, before);
         }
         await page.waitForTimeout(300);
         for (const colorScheme of ["light", "dark"] as const) {

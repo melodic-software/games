@@ -47,6 +47,37 @@ const countsIn = ({ person }: Person) =>
   );
 
 suite("the panel while a request is open", { concurrency: 3 }, () => {
+  test(
+    "The Details of a finished request took a row below Send all, beside nothing of its own.",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const stage = await asked(cleanUp, "approve", atRow);
+      const { person } = stage;
+      await person.press("Approve");
+      await person.press("Send");
+      await person.sees("Sent. Thank you.");
+      await commentOnRow(stage, "Wider");
+      await person.seesKey("Send now");
+      const { ofRequest, inFoot } = await person.look((root) => {
+        const middlesOf = (selector: string): number[] =>
+          [...root.querySelectorAll(selector)]
+            .filter((one) => one.checkVisibility({ visibilityProperty: true }))
+            .map((one) => {
+              const { top, bottom } = one.getBoundingClientRect();
+              return Math.round((top + bottom) / 2);
+            });
+        return {
+          ofRequest: middlesOf(".request button"),
+          inFoot: middlesOf(".desk > footer button"),
+        };
+      });
+      assert.equal(ofRequest.length, 3, "withdraw, close and details");
+      assert.equal(new Set(ofRequest).size, 1, ofRequest.join());
+      assert.ok(Math.max(...inFoot) - Math.min(...inFoot) <= 1, inFoot.join());
+    },
+  );
+
   test("it is as high as the question, and a hint moves nothing in it", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const stage = await asked(cleanUp, "approve", atRow);

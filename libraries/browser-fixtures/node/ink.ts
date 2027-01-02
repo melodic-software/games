@@ -334,6 +334,9 @@ function rowsOffMiddle(signs: readonly Measured[]): OffMiddle[] {
 
 export async function offMiddle(page: Page, given?: readonly Sign[]): Promise<OffMiddle[]> {
   const all = await inkOn(page, given);
+  if (all.length === 0) {
+    throw new Error("Nothing was measured: no letter or drawing is seen.");
+  }
   const signs = all.filter(({ hasOtherRows }) => !hasOtherRows);
   const far = signs.flatMap(({ name, down, across = 0 }) =>
     Math.max(Math.abs(down), Math.abs(across)) > most.stray

@@ -42,6 +42,7 @@ function editorAlone(): () => void {
   });
   const { find, list, tray, compare } = editor;
   screen.root.append(find.node, list.node, compare, tray.node);
+  Object.assign(globalThis, { editor });
   return editor.show;
 }
 function wholePanel(): () => void {

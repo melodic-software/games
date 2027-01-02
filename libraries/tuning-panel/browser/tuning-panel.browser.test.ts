@@ -70,6 +70,8 @@ test("The editor alone found a value and lost it again.", inBrowser, async (t) =
     );
   assert.equal(await page.locator(".value-list .row").first().isVisible(), false, "folded");
   const search = page.locator(".finder input");
+  await search.press("Tab");
+  await page.locator(".group-head:focus").first().waitFor({ timeout: 5000 });
   await search.fill("value 2");
   await search.press("Enter");
   await hasFocus("Value 2");
@@ -82,13 +84,19 @@ test("The editor alone found a value and lost it again.", inBrowser, async (t) =
 test("the editor alone tells a look at the other slot from a change", inBrowser, async (t) => {
   const page = await openEditor(t);
   const happened = () => page.evaluate(() => Reflect.get(globalThis, "happened") as string[]);
+  const set = (subject: string) =>
+    page.evaluate((subject) => {
+      const { state }: import("./value-editor.ts").ValueEditor = Reflect.get(globalThis, "editor");
+      const [id = ""] = state.book.idsOf(subject);
+      state.book.set({ subject, id }, 7);
+    }, subject);
+  await set("Stapler");
   await page.getByRole("button", { name: "Compare" }).click();
-  const look = page.getByRole("button", { name: "Hold to see B" });
-  await look.hover();
+  await page.getByRole("button", { name: "Hold to see B" }).hover();
   await page.mouse.down();
-  assert.deepEqual(await happened(), ["peeked"]);
+  await set("Toaster");
   await page.mouse.up();
-  assert.deepEqual(await happened(), ["peeked", "back", "Stapler"]);
+  assert.deepEqual(await happened(), ["Stapler", "peeked", "Toaster", "back", "Stapler"]);
 });
 
 test(

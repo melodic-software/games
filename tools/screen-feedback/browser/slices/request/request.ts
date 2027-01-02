@@ -34,7 +34,6 @@ import { type Line, linesOf, whatGoesOut } from "./in-words.ts";
 import { type KeptAnswers, keepAnswers } from "./kept-answers.ts";
 import { hearKeyboard, isTextField } from "./keyboard.ts";
 import { lineList } from "./line-list.ts";
-import { valuesOnPage } from "./page-settings.ts";
 import { requestsPutAway } from "./put-away.ts";
 import { seatsOf } from "./seats.ts";
 import { type StepActs, type StepView, stepView } from "./step-view.ts";
@@ -70,7 +69,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
   let trouble = "";
   let isEarlierTold = true;
   const ended = endedRequests(desk);
-  const onPage = valuesOnPage();
+  const onPage = desk.pageTrial;
   const past = requestsPutAway(session, () => view && show(view));
 
   const title = make("h2", { class: "request-title", tabindex: -1 });
@@ -400,7 +399,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     const isSent = phase === "sent";
     nextKey.disabled = phase !== "step";
     sendKey.disabled = isSent;
-    foot.replaceChildren(details, isShort() ? sendKey : nextKey);
+    foot.replaceChildren(...(isSent ? [] : [details, isShort() ? sendKey : nextKey]));
     foot.toggleAttribute("data-sent", isSent);
     back.disabled = !(phase === "check" || (phase === "step" && stepNow() > 0));
     back.hidden = isSent;
@@ -419,7 +418,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
       core.replaceChildren(list, sendKey);
     } else {
       say(title, word("request.sent"));
-      core.replaceChildren(withdrawKey, closeKey);
+      core.replaceChildren(withdrawKey, closeKey, details);
     }
     offerTools(phase === "sent" ? undefined : now.request.tools);
     seats.show(true);
