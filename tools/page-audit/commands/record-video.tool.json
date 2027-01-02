@@ -1,0 +1,90 @@
+{
+  "$schema": "https://raw.githubusercontent.com/melodic-software/tools/main/libraries/command-runtime/schemas/tool.schema.json",
+  "summary": "Save what a web page shows and plays as a video with sound, and measure the file",
+  "input": {
+    "type": "object",
+    "required": ["url", "file"],
+    "properties": {
+      "url": {
+        "type": "string",
+        "pattern": "^https?://",
+        "description": "The page. Browsers record only pages with https:// or on localhost."
+      },
+      "serve": {
+        "type": "string",
+        "shellOnly": true,
+        "description": "The command that serves the page, if nothing serves it yet, as for capture: \"node serve.ts --port {port}\" with --url http://localhost:{port}/."
+      },
+      "file": {
+        "type": "string",
+        "path": true,
+        "pattern": "\\.mp4$",
+        "description": "The video to write. Its folder is made if missing, and an older file is replaced."
+      },
+      "seconds": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 600,
+        "description": "Length of the video.",
+        "default": 30
+      },
+      "size": {
+        "type": "string",
+        "pattern": "^[1-9][0-9]*x[1-9][0-9]*$",
+        "description": "Width x height of the page and the video, at least 1920x1080.",
+        "default": "1920x1080"
+      },
+      "steps": {
+        "description": "What to do on the page before the recording, as for capture, without picture steps. Most pages play sound only after a click or a key.",
+        "reads": "page-steps/1"
+      },
+      "hide": {
+        "type": "array",
+        "minItems": 1,
+        "items": { "type": "string", "minLength": 1 },
+        "description": "A CSS selector of parts that must not appear, such as names, codes and links. They keep their space. Give each its own --hide. One that matches nothing when the recording starts is an error, and so are parts inside a shadow root."
+      },
+      "minFps": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "The fewest frames per second that are good enough."
+      },
+      "maxGap": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "The longest time between two frames, in milliseconds, that is good enough."
+      },
+      "needSound": {
+        "type": "boolean",
+        "description": "A silent video is not good enough.",
+        "default": false
+      },
+      "wait": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "Milliseconds between loading and the first step.",
+        "default": 1500
+      },
+      "patience": {
+        "type": "integer",
+        "minimum": 1,
+        "description": "Seconds to wait for a server that is still starting, for the page to load, and for each step to become possible.",
+        "default": 10
+      }
+    }
+  },
+  "settings": {
+    "browser": {
+      "description": "local-chromium runs on this computer and draws in software, so a large or busy page is not smooth. windows-chrome is started from WSL and draws with the graphics card. The others cannot record.",
+      "adapters": "@melodic-software/browser-launcher/browsers",
+      "default": "local-chromium"
+    }
+  },
+  "saysNo": {
+    "anyOf": [
+      { "properties": { "missed": { "minItems": 1 } } },
+      { "properties": { "errors": { "minItems": 1 } } }
+    ]
+  },
+  "writes": "recorded-video/1"
+}

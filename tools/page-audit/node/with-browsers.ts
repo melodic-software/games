@@ -2,6 +2,7 @@ import type { BrowserAdapter } from "@melodic-software/browser-launcher/browser-
 import {
   cleanUpWarnings,
   failWhenInterrupted,
+  missingHere,
   tellAll,
 } from "@melodic-software/browser-launcher/command-error.ts";
 import { keepRealMouseFree } from "@melodic-software/browser-launcher/fake-pointer-lock.ts";
@@ -28,6 +29,17 @@ async function openBrowsers(
   const unused = [browser];
   const openBrowser = async () => (graphicsCard ? browser : (unused.pop() ?? (await openOne())));
   return { graphicsCard, openBrowser, cleanUp };
+}
+
+export function refuseMissingCard(
+  { name, needsGraphicsCard }: BrowserAdapter,
+  graphicsCard: string | null,
+): void {
+  if (needsGraphicsCard && !graphicsCard) {
+    throw missingHere(
+      `${name} is drawing in software, so its pictures and speed would mislead. Make the graphics card available, or choose another --browser if software is good enough.`,
+    );
+  }
 }
 
 /** Closes every browser at the end, whatever ends it. If only that fails, the answer gets a warning. */

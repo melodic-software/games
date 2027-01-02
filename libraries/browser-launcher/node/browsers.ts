@@ -24,7 +24,16 @@ export async function browserNamed(name: string): Promise<BrowserAdapter> {
     throw new Error(`There is no browser ${name}. Choose from: ${browserNames().join(", ")}.`);
   }
   const adapter = await adapterNamed(name);
-  return { ...adapter, open: async (cleanUp) => keepRealMouseFree(await adapter.open(cleanUp)) };
+  const { open, openForTabCapture } = adapter;
+  const withFreeMouse =
+    (start: BrowserAdapter["open"]): BrowserAdapter["open"] =>
+    async (cleanUp) =>
+      keepRealMouseFree(await start(cleanUp));
+  return {
+    ...adapter,
+    open: withFreeMouse(open),
+    ...(openForTabCapture && { openForTabCapture: withFreeMouse(openForTabCapture) }),
+  };
 }
 
 export async function browserForThisComputer(): Promise<string> {

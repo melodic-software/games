@@ -1,4 +1,4 @@
-param([string]$File, [string]$Title, [string]$Program)
+param([string]$File, [string]$Title, [string]$Program, [string]$Option)
 
 $profilePrefix = 'Agents'
 
@@ -33,6 +33,7 @@ try {
         '--disable-component-update'
         '--disable-background-networking'
         '--mute-audio'
+        if ($Option) { $Option }
         'about:blank'
     )
     Wait-End $browser

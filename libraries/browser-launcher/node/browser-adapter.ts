@@ -7,6 +7,8 @@ export interface BrowserAdapter {
   readonly needsGraphicsCard: boolean;
   /** Hand over each clean-up before waiting for anything. It runs after success, failure and interruption alike. */
   readonly open: (cleanUp: AsyncDisposableStack) => Promise<Browser>;
+  /** Its pages can record their own tab without asking anybody. Left out where the browser cannot. */
+  readonly openForTabCapture?: BrowserAdapter["open"];
   /** Null when the browser draws in software, or when it cannot be known. */
   readonly findGraphicsCard: (browser: Browser) => Promise<string | null>;
   readonly whyNotHere?: () => string | undefined;
