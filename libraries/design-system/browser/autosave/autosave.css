@@ -32,11 +32,13 @@ input.field {
 textarea.field {
   --edge-outside: 1px;
   --field-room: round(down, var(--field-above) - 1px, 1px);
+  --field-spare: 0px;
   width: calc(100% - 2px);
   margin: 1px;
   padding: calc(var(--field-above) - 1px - var(--field-room)) calc(var(--field-beside) - 1px);
   border: 0 solid transparent;
-  border-block-width: var(--field-room);
+  border-block-width: var(--field-room)
+    calc(var(--field-room) + round(down, var(--field-spare), 1px));
   border-radius: calc(var(--round) - 1px);
   background:
     linear-gradient(var(--field-depth), transparent) top / 100% calc(0.25 * var(--u)) no-repeat
@@ -47,7 +49,7 @@ textarea.field {
     0 -1px 0 var(--field-depth),
     0 0 0 1px var(--field-fill);
 }
-textarea.field[data-draft] {
+textarea.field:is([data-draft], .growing) {
   field-sizing: content;
   min-height: calc(var(--rows, 1) * 1lh + 2 * var(--field-above) - 2px);
   max-height: calc(round(down, 40vh - 2 * var(--field-above), 1lh) + 2 * var(--field-above) - 2px);
