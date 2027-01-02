@@ -590,7 +590,6 @@
   flex-direction: column-reverse;
   min-height: var(--least);
   overflow: auto;
-  overflow-anchor: none;
 }
 .editor-body > .talk:has(> div > .said:not([hidden])) {
   --least: calc(4.5em + 2 * var(--around));

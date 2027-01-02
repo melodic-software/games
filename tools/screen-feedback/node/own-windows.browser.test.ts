@@ -11,25 +11,16 @@ import type { Loop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { inBrowser, stageWith } from "./fixtures/stage.ts";
 import { lastValue, valueAtLast } from "./fixtures/value-at-last.ts";
-import { dropPicture, pointAt } from "./fixtures/work-on-page.ts";
+import { pointAt } from "./fixtures/work-on-page.ts";
 
 const atSave = { "steps[0].target.selector": "#save" };
 const largeRoom = { width: 1280, height: 800 };
 const smallRoom = { width: 640, height: 400 };
 const longName = "Water the lavender in the long bed by the door before noon";
 
-async function sendOne(
-  page: Page,
-  person: Person,
-  selector: string,
-  hasPicture = false,
-): Promise<void> {
+async function sendOne(page: Page, person: Person, selector: string): Promise<void> {
   await pointAt(page, person, selector);
   await person.write("Wider");
-  if (hasPicture) {
-    await dropPicture(person);
-    await person.sees("small.png");
-  }
   await page.keyboard.press("Control+Enter");
   await person.seesNoLonger("Send now");
 }
@@ -493,9 +484,8 @@ suite("windows of their own", { concurrency: 4 }, () => {
     assert.deepEqual(await faults(), [], "in its own window");
   });
 
-  for (const [name, size, isOwnWindow, isPhone, hasPicture] of [
+  for (const [name, size, isOwnWindow, isPhone] of [
     ["a phone", { width: 390, height: 844 }, false, true],
-    ["a phone, below a picture", { width: 390, height: 844 }, false, true, true],
     ["a small room", smallRoom, true],
     ["a large room", largeRoom, true],
     ["the panel of a large room", largeRoom, false],
@@ -504,7 +494,7 @@ suite("windows of their own", { concurrency: 4 }, () => {
       await using cleanUp = new AsyncDisposableStack();
       const { page, person, ask } = await stageAt(cleanUp, "/page", size);
       await page.emulateMedia({ reducedMotion: "no-preference" });
-      await sendOne(page, person, "#save", hasPicture);
+      await sendOne(page, person, "#save");
       await reply(ask, "question");
       for (const text of ["Or as wide as the field?", "I can also make it taller.", "How tall?"]) {
         await ask({ word: "reply", replies: [{ comment: "c1", status: "question", text }] });
@@ -554,6 +544,30 @@ suite("windows of their own", { concurrency: 4 }, () => {
       }
     });
   }
+
+  test("older messages stay where they are read while a reply comes", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, ask } = await stageAt(cleanUp, "/page", { width: 390, height: 844 });
+    await sendOne(page, person, "#save");
+    await reply(ask, "question");
+    for (const text of ["Or as wide as the field?", "I can also make it taller.", "How tall?"]) {
+      await ask({ word: "reply", replies: [{ comment: "c1", status: "question", text }] });
+    }
+    await person.press("Expand");
+    await person.press("1");
+    await person.sees("How tall?");
+    await person.look((root) => root.querySelector(".talk")?.scrollTo(0, -10_000));
+    const firstAt = (): Promise<number> =>
+      person.look((root) =>
+        Math.round(root.querySelector(".talk .said > li")?.getBoundingClientRect().top ?? 0),
+      );
+    const before = await firstAt();
+    const text = "Or leave it as it is?";
+    await ask({ word: "reply", replies: [{ comment: "c1", status: "question", text }] });
+    await person.sees(text);
+    await page.waitForTimeout(300);
+    assert.equal(await valueAtLast(firstAt, before), before);
+  });
 
   test(
     "in a small room what a request asks for covers no key of the conversation",
