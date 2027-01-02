@@ -16,12 +16,11 @@ const countIn = (folder: string): number =>
     .filter((line) => line.includes(folder) && !line.includes("--type=")).length;
 
 for (const limit of ["300", "900", "1500"]) {
-  process.env["OPENING_LIMIT_MS"] = limit;
   const scratch = mkdtempSync(join(windows.temporaryFolder, "persistent-late-"));
   const parent = convertPath("-w", scratch);
   const profile = await profileWithoutScreen("windows-chrome", parent);
   await using cleanUp = new AsyncDisposableStack();
-  const said = await openPersistentWindow(profile, cleanUp).then(
+  const said = await openPersistentWindow(profile, cleanUp, Number(limit)).then(
     () => "opened",
     ({ message }: Error) => message,
   );

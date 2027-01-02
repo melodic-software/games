@@ -2,10 +2,10 @@ import { spawn } from "node:child_process";
 
 import { linesOf } from "./lines-of.ts";
 
-const OPENING_LIMIT_MS = Number(process.env["OPENING_LIMIT_MS"] ?? 20_000);
+const LATE_WINDOW_LIMIT_MS = 120_000;
 const CLOSING_LIMIT_MS = 3000;
 
-const [url = "", program = "", ...given] = process.argv.slice(2);
+const [url = "", openingLimit = "", program = "", ...given] = process.argv.slice(2);
 const browser = spawn(program, given, { stdio: ["pipe", "pipe", "inherit"], windowsHide: true });
 const own = new Set<string>();
 const opened = Promise.withResolvers<void>();
@@ -20,16 +20,19 @@ async function passOn(): Promise<void> {
     if (window?.url === url) {
       own.add(window.targetId);
       clearTimeout(tooLate);
+      clearTimeout(never);
       opened.resolve();
     }
   }
 }
 
 const tooLate = setTimeout(() => {
-  process.stderr.write(`The browser did not answer within ${OPENING_LIMIT_MS / 1000} seconds.`);
-  browser.stdin.end();
-  setTimeout(() => process.exit(0), CLOSING_LIMIT_MS);
-}, OPENING_LIMIT_MS);
+  process.stdout.write(`${JSON.stringify({ method: "Window.isLate" })}\n`);
+}, Number(openingLimit));
+const never = setTimeout(() => {
+  browser.kill();
+  process.exit(0);
+}, LATE_WINDOW_LIMIT_MS);
 process.stdout.on("error", () => undefined);
 browser.stdin.on("error", () => undefined);
 browser.once("close", (code) => process.exit(own.size === 0 ? (code ?? 1) : 0));

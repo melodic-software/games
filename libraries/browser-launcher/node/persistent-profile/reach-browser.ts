@@ -25,23 +25,8 @@ function connect(): Promise<WebSocket> {
   });
 }
 
-const waiting: string[] = [];
-let started = startBrowser();
-let pass = (line: string): void => void waiting.push(line);
-let leave = (): void => {
-  started.kill();
-  process.exit(0);
-};
-
-async function passInput(): Promise<void> {
-  for await (const line of linesOf(process.stdin)) {
-    pass(line);
-  }
-  leave();
-}
-
 async function reachBrowser(): Promise<WebSocket> {
-  for (; ; await pause(ASKED_EVERY_MS)) {
+  for (let started = startBrowser(); ; await pause(ASKED_EVERY_MS)) {
     try {
       return await connect();
     } catch {
@@ -55,13 +40,11 @@ async function reachBrowser(): Promise<WebSocket> {
   }
 }
 
-void passInput();
 const socket = await reachBrowser();
 socket.onclose = () => process.exit(1);
 socket.onmessage = ({ data }) => process.stdout.write(`${data}\n`);
-pass = (line) => socket.send(line);
-leave = () => {
-  socket.onclose = () => process.exit(0);
-  socket.close();
-};
-waiting.forEach((line) => void pass(line));
+for await (const line of linesOf(process.stdin)) {
+  socket.send(line);
+}
+socket.onclose = () => process.exit(0);
+socket.close();
