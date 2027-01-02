@@ -454,7 +454,6 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   function removed(): void {
     if (isStanding(door)) {
       host.raise();
-      focus.regain();
     } else {
       start(ways, leave());
     }
