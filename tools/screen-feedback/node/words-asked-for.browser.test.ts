@@ -7,6 +7,7 @@ import { inBrowser } from "./fixtures/callouts.ts";
 import { kinds, newProfile, whyNot } from "./fixtures/ordinary-browsers.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { serveWithTool } from "./fixtures/served-site.ts";
+import { longerThanAnyWait } from "./fixtures/tooltip.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 const field = "In your own words";
@@ -199,7 +200,7 @@ suite("an answer that asks for words", { concurrency: 3 }, () => {
       await page.keyboard.press("2");
       await person.seesKey(field);
       assert.equal(await person.focused(), field);
-      await page.waitForTimeout(600);
+      await page.waitForTimeout(longerThanAnyWait);
       assert.equal(await help(), "");
       await page.keyboard.press("Tab");
       await page.keyboard.press("Shift+Tab");
