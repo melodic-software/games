@@ -3,7 +3,6 @@ import { request } from "node:http";
 import { type AddressInfo, connect, createServer, type Socket } from "node:net";
 import type { Duplex } from "node:stream";
 
-/** A program that answers each page that reaches it with what it was sent, and counts who is there. */
 export async function openEcho(cleanUp: AsyncDisposableStack) {
   const joined = new Set<Socket>();
   const heard: string[] = [];
@@ -40,14 +39,13 @@ export async function openEcho(cleanUp: AsyncDisposableStack) {
 
 const patienceMilliseconds = 10_000;
 
-/** What a page gets that asks for a socket: the socket, or the status of the refusal. */
 export function askForSocket(
   address: string,
   path: string,
   origin = new URL(address).origin,
 ): Promise<Duplex | number | undefined> {
   const { hostname, host, port } = new URL(address);
-  const headers = { host, connection: "upgrade", upgrade: "echo", origin };
+  const headers = { host, connection: "upgrade", upgrade: "websocket", origin };
   const at = hostname.endsWith(".localhost") ? "127.0.0.1" : hostname;
   return new Promise((resolve, reject) => {
     const asked = request({ hostname: at, port, path, headers, timeout: patienceMilliseconds });

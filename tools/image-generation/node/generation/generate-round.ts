@@ -4,11 +4,17 @@ import { join } from "node:path";
 import { claimFolder, openRound, refuseTooMany } from "../candidates/round-file.ts";
 import type { ImageBrief } from "../generated/image-brief.ts";
 import type { ImageRound } from "../generated/image-round.ts";
-import { type Doors, type Maker, type MakerSettings, MissingHere, OutOfUsage } from "./provider.ts";
-import { askMaker, headlineFor, refuseUnreadable } from "./request-image.ts";
+import {
+  type Doors,
+  type GeneratorSettings,
+  type ImageGenerator,
+  MissingHere,
+  OutOfUsage,
+} from "./provider.ts";
+import { askGenerator, headlineFor, refuseUnreadable } from "./request-image.ts";
 
-export interface RoundSettings extends MakerSettings {
-  readonly makers: readonly Maker[];
+export interface RoundSettings extends GeneratorSettings {
+  readonly generators: readonly ImageGenerator[];
   readonly picturesEach: number;
   readonly patience: number;
 }
@@ -19,49 +25,53 @@ interface Wanted extends RoundSettings {
   readonly combines?: ImageRound["combines"];
 }
 interface Ask {
-  readonly maker: Maker;
+  readonly generator: ImageGenerator;
   readonly pathWithoutEnding: string;
 }
 
-/** Asks every maker for the same picture at once, and keeps what they give as a new round. */
+/** Asks every generator for the same picture at once, and keeps what they give as a new round. */
 export async function askRound(wanted: Wanted, doors: Doors): Promise<ImageRound> {
-  const { brief, folder, references = [], combines, makers, picturesEach, patience } = wanted;
-  refuseTooMany(brief.name, makers.length * picturesEach);
+  const { brief, folder, references = [], combines, generators, picturesEach, patience } = wanted;
+  refuseTooMany(brief.name, generators.length * picturesEach);
   await refuseUnreadable(references);
   const name = await claimFolder(folder, brief.name);
   const roundFolder = join(folder, name);
   const round = openRound(roundFolder, {
     format: "image-round",
-    version: 2,
+    version: 3,
     name,
     brief,
     ...(combines && { combines }),
     ...(references.length > 0 && { references: [...references] }),
   });
   const words = combines?.words ?? brief.words;
-  const asks = makers.flatMap((maker) =>
+  const asks = generators.flatMap((generator) =>
     Array.from({ length: picturesEach }, (_none, index): Ask => {
-      const file = index === 0 ? maker.name : `${maker.name}-${index + 1}`;
-      return { maker, pathWithoutEnding: join(roundFolder, file) };
+      const file = index === 0 ? generator.name : `${generator.name}-${index + 1}`;
+      return { generator, pathWithoutEnding: join(roundFolder, file) };
     }),
   );
-  const names = makers.map((maker) => maker.name).join(", ");
+  const names = generators.map((generator) => generator.name).join(", ");
   console.error(`Asking ${names} for ${name}. This takes a few minutes.`);
   const errors: Error[] = [];
 
-  async function askFor({ maker, pathWithoutEnding }: Ask, place: number): Promise<void> {
+  async function askFor({ generator, pathWithoutEnding }: Ask, place: number): Promise<void> {
     const claimPlace = () => Promise.resolve(pathWithoutEnding);
     const { shape } = brief;
-    const ask = { maker, words, shape, references, settings: wanted, patience, claimPlace };
+    const ask = { generator, words, shape, references, settings: wanted, patience, claimPlace };
     try {
-      round.add(place, (await askMaker(ask, doors)).picture);
+      round.add(place, (await askGenerator(ask, doors)).picture);
     } catch (thrown) {
       const error = thrown as Error;
       errors.push(error);
       const outOfUsage = error instanceof OutOfUsage;
-      const isNew = round.miss(place, { maker: maker.name, why: error.message, outOfUsage });
+      const isNew = round.miss(place, {
+        generator: generator.name,
+        why: error.message,
+        outOfUsage,
+      });
       if (isNew) {
-        console.error(`\n${headlineFor(maker.name, error)} ${error.message}\n`);
+        console.error(`\n${headlineFor(generator.name, error)} ${error.message}\n`);
       }
     }
   }
@@ -70,9 +80,9 @@ export async function askRound(wanted: Wanted, doors: Doors): Promise<ImageRound
   const { pictures, missing } = made;
   if (pictures.length === 0) {
     await rm(roundFolder, { recursive: true });
-    const reasons = missing.map(({ maker, why }) => `${maker}: ${why}`).join("\n");
+    const reasons = missing.map(({ generator, why }) => `${generator}: ${why}`).join("\n");
     const isAllMissing = errors.every((error) => error instanceof MissingHere);
-    throw new (isAllMissing ? MissingHere : Error)(`No maker gave a picture.\n${reasons}`);
+    throw new (isAllMissing ? MissingHere : Error)(`No generator gave a picture.\n${reasons}`);
   }
   return made;
 }

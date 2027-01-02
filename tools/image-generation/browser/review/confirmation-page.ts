@@ -2,7 +2,7 @@ import { icon, make } from "@melodic-software/design-system";
 
 import { pictureAddress } from "./api-client.ts";
 import type { NamedPicture, NamedRound } from "./messages.ts";
-import { letterOf, roundWords, word } from "./strings.ts";
+import { letterOf, roundWords, verdictIcons, word } from "./strings.ts";
 import { bestOf, headlineOf, whatIsNext } from "./summary.ts";
 
 const sumOf = (numbers: readonly number[]): number => numbers.reduce((sum, one) => sum + one, 0);
@@ -19,11 +19,11 @@ function drawRound(round: NamedRound): HTMLElement {
   const pictures = best
     ? [draw(best, word("end.best", { round: roundWords(round) }))]
     : round.pictures.map((one, index) =>
-        draw(one, word("end.refused", { letter: letterOf(index) })),
+        draw(one, word("end.rejected", { letter: letterOf(index) })),
       );
   const said = best
-    ? make("b", {}, icon("best"), best.maker)
-    : make("b", {}, icon("no"), word("judge.noneGoodEnough"));
+    ? make("b", {}, icon("best"), best.generator)
+    : make("b", {}, icon(verdictIcons.rejected), word("judge.noneGoodEnough"));
   const node = make(
     "figure",
     { class: best ? "outcome" : "outcome nobody" },

@@ -8,7 +8,7 @@
   overflow: visible;
 }
 .docked[data-small][data-position] {
-  --sheet: auto;
+  --panel-height: auto;
   height: auto;
   max-height: calc(100% - 2 * var(--inset) - var(--room-for-hint));
 }
@@ -46,9 +46,6 @@
 .desk[data-small] > .collapsible:has(+ footer) {
   padding-bottom: var(--space-near);
   border-bottom: 1px solid var(--groove-dark);
-}
-.desk[data-small][data-collapsed] > .collapsible {
-  display: grid;
 }
 .small-header {
   flex: none;

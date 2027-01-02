@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/melodic-software/tools/main/libraries/command-runtime/schemas/tool.schema.json",
-  "summary": "Count how often each maker was picked, by kind of picture",
+  "summary": "Count how often each generator was picked, by kind of picture",
   "input": {
     "type": "object",
     "required": ["picks"],
@@ -10,7 +10,7 @@
         "minItems": 1,
         "items": {
           "type": "string",
-          "reads": "image-pick/1"
+          "reads": "image-pick/2"
         },
         "description": "Repeat for each pick."
       },
@@ -22,5 +22,5 @@
       }
     }
   },
-  "writes": "image-pick-tally/1"
+  "writes": "image-pick-tally/2"
 }

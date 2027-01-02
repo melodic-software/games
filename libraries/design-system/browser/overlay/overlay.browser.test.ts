@@ -304,6 +304,20 @@ test("A key in a closed root of another page had no way to its styles.", inBrows
   assert.deepEqual(seen, ["inline-flex", "0px"]);
 });
 
+test("The ring around a title was square.", inBrowser, async (t) => {
+  const page = await openExample(t);
+  const corner = await page.evaluate(async () => {
+    const { make, openScreen }: typeof import("../index.ts") = Reflect.get(globalThis, "parts");
+    const screen = openScreen({ name: "test" });
+    await screen.ready;
+    const title = make("h2", { tabindex: -1 }, "Which one?");
+    screen.add(title);
+    title.focus({ focusVisible: true } as FocusOptions);
+    return Number.parseFloat(getComputedStyle(title).borderTopLeftRadius);
+  });
+  assert.ok(corner > 2, `${corner}`);
+});
+
 test("a canvas can paint with every color of the light set", inBrowser, async (t) => {
   const page = await openExample(t);
   const refused = await page.evaluate(async () => {
@@ -342,13 +356,19 @@ test(
       const screen = openScreen({ name: "test" });
       const held = button({ words: "Hold" }, () => undefined);
       held.classList.add("down");
+      const other = button({ words: "Leave" }, () => undefined);
       const middle = "position: absolute; left: 50%; top: 50%";
-      screen.add(make("div", { style: middle }, held));
+      screen.add(make("div", { style: middle }, held, other));
       await screen.ready;
       return held;
     });
     const faceOf = () => key.evaluate((one) => getComputedStyle(one).backgroundColor);
     const face = await faceOf();
+    const atRest = await key.evaluate((one) => {
+      const other = one.nextElementSibling;
+      return other && getComputedStyle(other).backgroundColor;
+    });
+    assert.notEqual(face, atRest);
     await key.hover();
     await key.evaluate((one) => Promise.all(one.getAnimations().map(({ finished }) => finished)));
     assert.ok(await key.evaluate((one) => one.matches(":hover")));

@@ -62,7 +62,7 @@ export function openRankingTable({ rounds, rankings, by }: Given) {
     return answerFrom({
       state: saved.state,
       ranked: saved.ranked.map(({ file, favorite }) => ({ picture: idOf(file), favorite })),
-      refused: saved.refused.map(({ file }) => idOf(file)),
+      rejected: saved.rejected.map(({ file }) => idOf(file)),
     });
   }
   for (const set of sets) {
@@ -78,21 +78,21 @@ export function openRankingTable({ rounds, rankings, by }: Given) {
     if (!round || !isSound) {
       throw new Refusal(word("refusal.strangePicture"));
     }
-    const { state, ranked, refused } = outcomeOf(ids, answer);
+    const { state, ranked, rejected } = outcomeOf(ids, answer);
     const nameOf = (id: string) => {
-      const { maker = "", file = "" } = pictureById.get(id) ?? {};
-      return { maker, file };
+      const { generator = "", file = "" } = pictureById.get(id) ?? {};
+      return { generator, file };
     };
     return {
       format: "image-ranking",
-      version: 2,
+      version: 3,
       round: round.name,
       kind: round.brief.kind,
       by,
       at: new Date(at).toISOString(),
       state,
       ranked: ranked.map(({ picture, favorite }) => ({ ...nameOf(picture), favorite })),
-      refused: refused.map(nameOf),
+      rejected: rejected.map(nameOf),
     };
   }
 
@@ -102,9 +102,9 @@ export function openRankingTable({ rounds, rankings, by }: Given) {
       name: round.name,
       state: saved?.state ?? "begun",
       pictures: pictures
-        .map(({ id, maker, file }) => {
+        .map(({ id, generator, file }) => {
           const index = ranked.findIndex((one) => one.file === file);
-          return { id, maker, place: index + 1, favorite: ranked[index]?.favorite ?? false };
+          return { id, generator, place: index + 1, favorite: ranked[index]?.favorite ?? false };
         })
         .sort((a, b) => (a.place || afterAllPlaces) - (b.place || afterAllPlaces)),
     };
@@ -157,10 +157,10 @@ export function openRankingTable({ rounds, rankings, by }: Given) {
       }
       return {
         sets: revealed,
-        makers: tallyOf(
+        generators: tallyOf(
           saved.flatMap((one) => one ?? []),
           by,
-        ).makers,
+        ).generators,
       };
     },
   };

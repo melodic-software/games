@@ -57,7 +57,7 @@ export function suggestedEditFields(drafts: Drafts, enter: (isToSend: boolean) =
     }
   }
   function build(target: string, from: string): Row {
-    const field = make("textarea", { class: "writing-field", rows: 1 });
+    const field = make("textarea", { class: "field writing-field", rows: 1 });
     field.ariaLabel = word("suggestedEdit.new");
     field.value = from;
     field.addEventListener("input", () => {

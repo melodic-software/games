@@ -5,7 +5,7 @@ import type { Spot, ValueBook } from "@melodic-software/tuning-values/value-stor
 import type { Control } from "./control.ts";
 
 const titled = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
-const lettersInOneRadioGroup = 24;
+const lettersInOneRadioGroup = 25;
 
 /** A radio group for a switch or a few short words, and a list for more. */
 export function choiceControl(book: ValueBook, spot: Spot): Control {
