@@ -195,6 +195,7 @@ test("no status moves the number of a comment in its circle", inBrowser, async (
   const page = await loop.open("/page");
   const person = await personAt(page);
   await sendOne(loop, page, person);
+  await person.press("All");
   for (const status of ["in-progress", "question", "declined", "done"] as const) {
     await answer(loop, status, `Now ${status}`);
     await person.sees(`Now ${status}`);
