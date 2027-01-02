@@ -96,11 +96,9 @@ export const replacing = <Word = string>(
   },
 });
 
-const noteName = /^x-[\w$:-]*$/;
-
 function letNotesStand(ajv: Ajv2020, schema: Schema): void {
   JSON.stringify(schema, (keyword, part) => {
-    if (noteName.test(keyword) && !ajv.getKeyword(keyword)) {
+    if (keyword.startsWith("x-") && !ajv.getKeyword(keyword)) {
       ajv.addKeyword({ keyword });
     }
     return part;

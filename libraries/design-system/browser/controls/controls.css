@@ -281,9 +281,10 @@ kbd {
   background: var(--on-paint-pressed);
 }
 .radio-group button:has(.icon) {
-  grid-template-columns: auto auto;
+  display: inline-flex;
   align-items: center;
-  column-gap: 0.4em;
+  justify-content: center;
+  gap: 0.4em;
 }
 .radio-group button[aria-checked="true"] {
   color: var(--on-sheet);
@@ -313,7 +314,6 @@ kbd {
   top: calc(-0.1875 * var(--u));
 }
 .radio-group small {
-  grid-column: 1 / -1;
   margin-top: var(--space-near);
   color: var(--changed);
   font-size: calc(0.75 * var(--u));

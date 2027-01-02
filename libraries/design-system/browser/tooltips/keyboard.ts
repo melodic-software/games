@@ -37,7 +37,6 @@ export function followKeyboard({ root, signal, reach }: Keyboard): void {
     "blur",
     () => {
       isTabDown = false;
-      moving = undefined;
     },
     { signal },
   );

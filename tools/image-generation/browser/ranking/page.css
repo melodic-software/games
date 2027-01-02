@@ -248,13 +248,11 @@
   animation: seat 200ms var(--press);
   --edge: max(4px, calc(var(--number) * 0.075));
 }
-.ranked .button.number,
-.ranked .button.number:not([disabled]):hover {
+.ranked .button.number {
   background: var(--place);
 }
 @media (forced-colors: active) {
-  .ranked .button.number,
-  .ranked .button.number:not([disabled]):hover {
+  .ranked .button.number {
     background: Highlight;
   }
 }

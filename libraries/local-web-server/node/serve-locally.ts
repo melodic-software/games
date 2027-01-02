@@ -35,13 +35,8 @@ async function listen(given: Given, port: number, host: string): Promise<Listeni
     void sendAnswer(given, request, response);
   });
   const sockets = new Set<Duplex>();
-  let isEnding = false;
   if (hasSockets(given)) {
     server.on("upgrade", (request, socket, head) => {
-      if (isEnding) {
-        socket.destroy();
-        return;
-      }
       sockets.add(socket);
       socket.once("close", () => sockets.delete(socket));
       void joinSocket(given, request, socket, head);
@@ -53,7 +48,6 @@ async function listen(given: Given, port: number, host: string): Promise<Listeni
     port: (server.address() as AddressInfo).port,
     async [Symbol.asyncDispose]() {
       const ended = once(server, "close");
-      isEnding = true;
       server.close();
       for (const socket of sockets) {
         socket.destroy();
