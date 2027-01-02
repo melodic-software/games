@@ -69,8 +69,18 @@ async function openUnguarded(t: TestContext, content: string, engine: Engine): P
   return engines[engine].openPage(t, { width: 800, height: 600, page: address });
 }
 
-const untilSeen = (frame: Frame): Promise<unknown> =>
-  frame.waitForFunction(() => performance.getEntriesByName("first-contentful-paint").length);
+async function untilFrameGetsPointer(page: Page, frame: Frame): Promise<void> {
+  const isReached = frame.waitForFunction(() => {
+    const { dataset } = document.documentElement;
+    globalThis.onpointermove = () => {
+      dataset["reached"] = "yes";
+    };
+    return dataset["reached"];
+  });
+  for (let step = 0; !(await Promise.race([isReached, page.waitForTimeout(50)])); step += 1) {
+    await page.mouse.move(600 + (step % 2), 400);
+  }
+}
 const enlargedFrame = async (page: Page): Promise<Frame> => {
   const frame = await (await page.waitForSelector(".enlarged iframe")).contentFrame();
   assert.ok(frame);
@@ -410,7 +420,7 @@ test("There was no way back from a page that had the keys.", inTime, async (t) =
   await page.keyboard.press("1");
   await page.locator(".cell-1 .page-view").click();
   const frame = await enlargedFrame(page);
-  await untilSeen(frame);
+  await untilFrameGetsPointer(page, frame);
   const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
   const box = await page.locator(".enlarged iframe").boundingBox();
   assert.ok(box && box.width === width && box.height > height * 0.9, JSON.stringify(box));
