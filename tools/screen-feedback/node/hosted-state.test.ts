@@ -7,8 +7,11 @@ import { type SmallService, smallService } from "./fixtures/small-service.ts";
 
 const { fetch } = globalThis;
 let service: SmallService;
+let errors: string[] = [];
 beforeEach(() => {
   service = smallService();
+  errors = [];
+  globalThis.reportError = (error: Error) => void errors.push(error.message);
   globalThis.fetch = async (_, init) => {
     const answer = service.answer(String(init?.body));
     if (!answer) {
@@ -21,12 +24,15 @@ afterEach(() => {
   globalThis.fetch = fetch;
 });
 
-const seenAt = (now: object) =>
+const seenAt = (now: object, more = {}) =>
   comment(1, "Too slow", {
     target: [
       {
         ...target(31),
-        state: snapshot(50, { pageState: { description: "Lap 2", now: JSON.stringify(now) } }),
+        state: {
+          ...snapshot(50, { pageState: { description: "Lap 2", now: JSON.stringify(now) } }),
+          ...more,
+        },
       },
     ],
   });
@@ -49,11 +55,34 @@ test("the state comes as the data that the page gave", async () => {
   const now = { lap: 2, cars: [{ x: 1.5 }, null] };
   const arrival = await delivery.send({ id: id(9), item: seenAt(now) }, false);
   assert.equal(arrival.status, "accepted");
-  assert.deepEqual(service.entries[0]?.pageState, now);
+  const [{ message, pageState } = assert.fail("Nothing came.")] = service.entries;
+  assert.deepEqual(pageState, now);
+  assert.match(message, /\nState: Lap 2\nThe data of its state go along as pageState\.$/);
+  assert.deepEqual(errors, []);
+});
+
+test("a service that takes a comment and drops its state is noticed once", async () => {
+  service.takes.state = "ignored";
+  const { delivery } = deliveryWith();
+  for (const number of [7, 8, 9]) {
+    const arrival = await delivery.send({ id: id(number), item: seenAt({ lap: 2 }) }, false);
+    assert.equal(arrival.status, "accepted");
+  }
+  assert.deepEqual(errors, [
+    'https://example.org/v1/intake took a comment and did not answer "pageState": true, so the data of the state are lost there.',
+  ]);
+  assert.deepEqual(
+    service.entries.map(({ message }) => message.split("\n").at(-1)),
+    [
+      "The data of its state go along as pageState.",
+      "The data of its state are missing here.",
+      "The data of its state are missing here.",
+    ],
+  );
 });
 
 test("a service that does not take the state gets the words and is told", async () => {
-  service.takes.state = false;
+  service.takes.state = "refused";
   const { delivery } = deliveryWith();
   const arrival = await delivery.send({ id: id(9), item: seenAt({ lap: 2 }) }, false);
   assert.equal(arrival.status, "accepted");
@@ -77,5 +106,22 @@ test("when the page is left, the words go first and a large state follows", asyn
   const [words, state, ...others] = came();
   assert.equal(others.length, 0);
   assert.match(String(words?.[1]), /\nThe data of its state follow in an entry of their own\.$/);
-  assert.deepEqual(state, ["-state", "State for comment 000000000001", now]);
+  const message = "State for comment 000000000001\nThe data of its state go along as pageState.";
+  assert.deepEqual(state, ["-state", message, now]);
+});
+
+test("when the page is left, a small state goes with the words, before the pictures", async () => {
+  const { delivery } = deliveryWith({ pictures: 1 });
+  const item = seenAt({ lap: 2 }, { "sf:marked": id(71) });
+  const arrival = await delivery.send({ id: id(9), item }, true);
+  assert.equal(arrival.status, "accepted");
+  const all = service.entries.map(({ id: name, pageState, attachments: pictures }) => [
+    name.slice(36),
+    pageState,
+    pictures?.length,
+  ]);
+  assert.deepEqual(all, [
+    ["", { lap: 2 }, undefined],
+    ["-pictures", undefined, 1],
+  ]);
 });

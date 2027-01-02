@@ -117,9 +117,9 @@ type AgentSays =
 export type NewAgentReply = { readonly comment: string } & AgentSays;
 /**
  * A reply that a delivery brings. "id" is a UUID of its own, so that a reply that comes again is
- * known. "to" is the "id" with which the comment was sent.
+ * known. "inReplyTo" is the "id" with which the comment was sent.
  */
-export type DeliveredReply = { readonly id: string; readonly to: string } & AgentSays;
+export type DeliveredReply = { readonly id: string; readonly inReplyTo: string } & AgentSays;
 
 export function newAgentReply(given: NewAgentReply, created: string): AgentReply {
   const saying = (value: string) => ({ type: "TextualBody", purpose: "replying", value }) as const;

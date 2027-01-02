@@ -10,17 +10,17 @@ import { memoryStorage } from "./memory-storage.ts";
 const uuid = (number: number): string => id(number).replace("urn:uuid:", "");
 
 test("a reply is read with and without the name of its scheme", () => {
-  const given = { to: id(2), status: "question", text: "Which one?" };
-  const expected = { id: id(1), to: id(2), status: "question", text: "Which one?" };
+  const given = { inReplyTo: id(2), status: "question", text: "Which one?" };
+  const expected = { id: id(1), inReplyTo: id(2), status: "question", text: "Which one?" };
   assert.deepEqual(readDeliveredReply({ ...given, id: uuid(1) }), expected);
   assert.deepEqual(readDeliveredReply({ ...given, id: id(1) }), expected);
 });
 
 test("a reply that says too little is an error that names it", () => {
-  const right = { id: id(1), to: id(2), status: "done" };
+  const right = { id: id(1), inReplyTo: id(2), status: "done" };
   for (const [given, says] of [
     [{ ...right, id: "1" }, /"id" of a reply is a UUID.*"1"/],
-    [{ ...right, to: undefined }, /"to" of a reply is a UUID/],
+    [{ ...right, inReplyTo: undefined }, /"inReplyTo" of a reply is a UUID/],
     [{ ...right, status: "read" }, /"status" of a reply is one of in-progress, done/],
     [{ ...right, status: "question" }, /"question" needs a "text"/],
     [{ ...right, status: "declined", text: " " }, /"declined" needs a "text"/],
@@ -35,12 +35,12 @@ test("a reply that comes twice is there once, and one to something unknown is no
   await person.keep(comment(1, "Wider"));
   await person.send([id(1)]);
   const sent = (await storage.load()).events.find((event) => event.type === "sent");
-  const { id: to } = sent?.batch ?? assert.fail("Nothing was sent.");
-  await agent.acknowledge(to);
-  const reply = { id: id(7), to, status: "done", text: "It is wider." } as const;
+  const { id: inReplyTo } = sent?.batch ?? assert.fail("Nothing was sent.");
+  await agent.acknowledge(inReplyTo);
+  const reply = { id: id(7), inReplyTo, status: "done", text: "It is wider." } as const;
   await agent.takeReply(reply);
   await agent.takeReply(reply);
-  await agent.takeReply({ ...reply, id: id(8), to: id(99), text: "For somebody else" });
+  await agent.takeReply({ ...reply, id: id(8), inReplyTo: id(99), text: "For somebody else" });
   const { events } = await storage.load();
   const replies = events.flatMap((event) => (event.type === "replied" ? [event.reply] : []));
   assert.deepEqual(

@@ -91,17 +91,32 @@ for (const kind of kinds) {
     test("the person sees a reply once, also after the page was closed", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const { url, replies, one, first, tooSlow } = await twoPeople(kind, cleanUp);
-      replies.say({ id: randomUUID(), to: tooSlow.id, status: "question", text: "Which speed?" });
+      replies.say({
+        id: randomUUID(),
+        inReplyTo: tooSlow.id,
+        status: "question",
+        text: "Which speed?",
+      });
       await first.person.sees("Which speed?");
       await first.page.close();
-      const later = { id: randomUUID(), to: tooSlow.id, status: "question", text: "Or a level?" };
+      const later = {
+        id: randomUUID(),
+        inReplyTo: tooSlow.id,
+        status: "question",
+        text: "Or a level?",
+      };
       replies.say({ ...later, status: "question" });
       const { page, person } = await visit(one, url);
       await toolStands(page);
       await person.sees("Or a level?");
       assert.equal(await rowsThatSay(person, "Or a level?"), 1);
       replies.say({ ...later, status: "question" });
-      replies.say({ id: randomUUID(), to: tooSlow.id, status: "in-progress", text: "On it" });
+      replies.say({
+        id: randomUUID(),
+        inReplyTo: tooSlow.id,
+        status: "in-progress",
+        text: "On it",
+      });
       await person.sees("In progress");
       await openComment(person);
       const times = (): Promise<number> =>
@@ -116,10 +131,15 @@ for (const kind of kinds) {
       const { replies, first, second, tooSlow, tooDark } = await twoPeople(kind, cleanUp);
       const heard: string[] = [];
       second.page.on("console", (line) => heard.push(line.text()));
-      const toFirst = { to: tooSlow.id, status: "question" } as const;
+      const toFirst = { inReplyTo: tooSlow.id, status: "question" } as const;
       replies.say({ ...toFirst, id: randomUUID(), text: "Which speed?" });
       replies.say({ ...toFirst, id: randomUUID(), text: "Sent to all" }, true);
-      replies.say({ id: randomUUID(), to: tooDark.id, status: "question", text: "Which lamp?" });
+      replies.say({
+        id: randomUUID(),
+        inReplyTo: tooDark.id,
+        status: "question",
+        text: "Which lamp?",
+      });
       await first.person.sees("Sent to all");
       await second.person.sees("Which lamp?");
       const databases = (page: Page): Promise<string> =>

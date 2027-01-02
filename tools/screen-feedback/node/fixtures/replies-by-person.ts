@@ -12,7 +12,7 @@ export function repliesByPerson() {
   const said: Said[] = [];
   const streams = new Map<ServerResponse, string>();
   function tell(stream: ServerResponse, { reply, isForAll }: Said): void {
-    if (isForAll || senders.get(reply.to) === streams.get(stream)) {
+    if (isForAll || senders.get(reply.inReplyTo) === streams.get(stream)) {
       stream.write(`data: ${JSON.stringify(reply)}\n\n`);
     }
   }

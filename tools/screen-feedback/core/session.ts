@@ -409,12 +409,12 @@ export async function openSession(
           await record(answered(first), ...rest.map(answered));
           agentWasHere();
         }),
-      takeReply: ({ id, to, ...said }) =>
+      takeReply: ({ id, inReplyTo, ...said }) =>
         inOrder(async () => {
           const created = timeAfter(state.latest);
-          for (const comment of state.batches.get(to)?.threads ?? []) {
+          for (const comment of state.batches.get(inReplyTo)?.threads ?? []) {
             const reply = { ...newAgentReply({ comment, ...said }, created), id };
-            await record({ type: "replied", batch: to, reply });
+            await record({ type: "replied", batch: inReplyTo, reply });
           }
         }),
       request: (page, given) =>
