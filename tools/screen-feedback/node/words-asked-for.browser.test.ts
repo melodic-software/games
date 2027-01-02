@@ -75,7 +75,14 @@ const ways: readonly Way[] = [
 for (const kind of kinds) {
   for (const { room, options } of [
     { room: "on a desktop", options: { viewport: { width: 1600, height: 900 } } },
-    { room: "by touch", options: { viewport: { width: 390, height: 844 }, hasTouch: true } },
+    {
+      room: "by touch",
+      options: {
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+        ...(kind !== "firefox" && { isMobile: true }),
+      },
+    },
   ]) {
     const here = { skip: whyNot(kind), timeout: 60_000 };
     test(`what is typed after the choice is in the field ${room} in ${kind}`, here, async () => {
