@@ -623,7 +623,7 @@
   }
   .desk:has(.editor .details:not([hidden])) {
     height: auto;
-    min-height: var(--sheet);
+    min-height: var(--panel-height);
   }
 }
 .sure {
