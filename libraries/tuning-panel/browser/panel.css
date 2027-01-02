@@ -104,6 +104,7 @@
   align-items: baseline;
   gap: calc(0.5 * var(--u));
   width: 100%;
+  margin-bottom: calc(0.125 * var(--u));
   padding: calc(0.4375 * var(--u)) 0 calc(0.375 * var(--u));
   background: var(--paint);
   border-top: 1px solid var(--groove-dark);
