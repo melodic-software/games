@@ -13,7 +13,7 @@
         "type": "boolean",
         "default": false,
         "shellOnly": true,
-        "description": "Close the windows that have the sign-ins, and delete the profile with everything in it, such as the history. It lies in %LOCALAPPDATA%\\toolbox\\browser-user-data on Windows, also for WSL, and in ~/.local/state/toolbox/browser-user-data elsewhere. Every tool that opens a window with sign-ins can read all of them, and while a window is open, so can every program that reaches this computer by its loopback address, also one of another account. Chromium on Linux keeps them without encryption. To keep none from now on, write {\"format\": \"settings\", \"version\": 1, \"settings\": {\"persistentProfile\": false}} into ~/.config/toolbox/settings.json, such as on a computer that several people use."
+        "description": "Close the windows that have the sign-ins, and delete the profile with everything in it, such as the history. It lies in %LOCALAPPDATA%\\toolbox\\browser-user-data on Windows, also for WSL, and in ~/.local/state/toolbox/browser-user-data elsewhere. Every tool that opens a window with sign-ins can read all of them, and while a window is open, so can every program that reaches this computer by its loopback address, also one of another account. A temporary window of Chrome on Windows can be reached in the same way while it is open. Chromium on Linux keeps them without encryption. To keep none from now on, write {\"format\": \"settings\", \"version\": 1, \"settings\": {\"persistentProfile\": false}} into ~/.config/toolbox/settings.json, such as on a computer that several people use."
       }
     }
   },

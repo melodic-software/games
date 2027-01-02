@@ -7,6 +7,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -53,8 +54,9 @@ function reachWith(t: TestContext, ending: string) {
     return count();
   }
   const lockBy = (processId = 0): void => {
-    rmSync(join(folder, "SingletonLock"), { force: true });
-    symlinkSync(`some-computer-${processId}`, join(folder, "SingletonLock"));
+    const nextLock = join(scratch, "next-lock");
+    symlinkSync(`some-computer-${processId}`, nextLock);
+    renameSync(nextLock, join(folder, "SingletonLock"));
   };
   function runOnFolder(): number | undefined {
     const waits = ["--eval", "setTimeout(() => {}, 10_000)", folder];

@@ -31,7 +31,9 @@ function isSaved(folder: string): boolean {
 }
 
 declare const chrome: {
-  settingsPrivate: { setPref(key: string, value: number, page: string, done: () => void): void };
+  settingsPrivate: {
+    setPref(key: string, value: number, page: string, done: (isSet: boolean) => void): void;
+  };
 };
 
 export async function keepSessionCookies(page: Page, folder: string): Promise<void> {
@@ -39,11 +41,16 @@ export async function keepSessionCookies(page: Page, folder: string): Promise<vo
     return;
   }
   await page.goto("chrome://settings/onStartup");
-  await page.evaluate(
+  const isSet = await page.evaluate(
     (value) =>
-      new Promise<void>((resolve) =>
+      new Promise<boolean>((resolve) =>
         chrome.settingsPrivate.setPref("session.restore_on_startup", value, "", resolve),
       ),
     GO_ON_WHERE_IT_STOPPED,
   );
+  if (!isSet) {
+    process.emitWarning(
+      "This browser does not let its settings be changed, so a sign-in that counts for one session ends with the browser.",
+    );
+  }
 }

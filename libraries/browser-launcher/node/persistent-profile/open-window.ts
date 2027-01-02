@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import type { Browser } from "playwright-core";
 
-import type { PersistentProfile } from "../browser-adapter.ts";
+import type { Command, PersistentProfile } from "../browser-adapter.ts";
 import { missingHere } from "../command-error.ts";
 import { connectToOwnPages, LateWindow } from "./own-pages.ts";
 import { keepSessionCookies, profileDirectory } from "./session-cookies.ts";
@@ -43,7 +43,8 @@ async function openWindow(
   for (let attempt = 1; ; attempt += 1) {
     const url = `data:,${randomUUID()}`;
     const own = new AsyncDisposableStack();
-    const { program, given, cwd } = reachBrowser([...words, url], own);
+    const reach = () => reachBrowser([...words, url], own);
+    const { program, given, cwd } = await commandFor(reach, own);
     const all = [holderScript, url, String(openingLimitMs), program, ...given];
     const holder = spawn(process.execPath, all, { cwd, detached: true, windowsHide: true });
     const ended = once(holder, "close");
@@ -73,6 +74,15 @@ async function openWindow(
         throw missingHere(complaint.trim() || (error as Error).message);
       }
     }
+  }
+}
+
+async function commandFor(make: () => Command, own: AsyncDisposableStack): Promise<Command> {
+  try {
+    return make();
+  } catch (error) {
+    await own.disposeAsync();
+    throw error;
   }
 }
 
