@@ -568,7 +568,8 @@ test("deletions are taken back one after another, and a mark that is dismissed i
     void drafts.add();
     await settled();
   }
-  const wordsNow = (): string[] => [...stored.values()].map(textOf).toSorted();
+  const wordsNow = (): string[] =>
+    [...stored.values()].map(textOf).toSorted((one, other) => one.localeCompare(other));
   const [one, two] = stored.values();
   assert.ok(one && two);
   for (const { id: deleted } of [one, two]) {
