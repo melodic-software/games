@@ -4,15 +4,13 @@ import { fileURLToPath } from "node:url";
 import {
   fileAt,
   openInDefaultBrowser,
-  pagesFrom,
+  preloadPages,
   serveLocally,
 } from "@melodic-software/local-web-server";
 
 import type { Judgment, Opening } from "../../browser/review/messages.ts";
-import { roundOfToday } from "../candidates/upgrade-formats.ts";
 import type { ImagePickTally } from "../generated/image-pick-tally.ts";
 import type { ImageRound } from "../generated/image-round.ts";
-import type { ImageRoundOne } from "../generated/image-round-v1.ts";
 import { openPickingTable } from "./pick-session.ts";
 
 export type { LensesFor } from "../../browser/review/lenses.ts";
@@ -25,7 +23,7 @@ export interface OwnLenses {
   readonly packages?: Readonly<Record<string, string>>;
 }
 interface Wanted {
-  readonly rounds: readonly (ImageRound | ImageRoundOne)[];
+  readonly rounds: readonly ImageRound[];
   readonly picks: string;
   readonly by: string;
   readonly port: number;
@@ -39,30 +37,29 @@ const packages = {
   "@melodic-software/localization": import.meta.resolve("@melodic-software/localization"),
 };
 
-/** Opens a page where a person judges pictures without knowing who made them, and ends when that is finished. */
+/** Opens a page where a person judges pictures blind, and ends when that is finished. */
 export async function askForPicks({
   port,
-  rounds,
   lenses,
   openBrowser = true,
   ...given
 }: Wanted): Promise<ImagePickTally> {
-  const table = openPickingTable({ ...given, rounds: rounds.map(roundOfToday) });
+  const table = openPickingTable(given);
   const finished = Promise.withResolvers<ImagePickTally>();
   const start = "index.html";
   const module = lenses && fileURLToPath(lenses.module);
-  const pages = pagesFrom({
+  const pages = await preloadPages({
     folder: join(import.meta.dirname, "../../browser/review"),
     start,
     packages: { ...packages, ...lenses?.packages },
   });
   await using server = await serveLocally({
     port,
-    name: "choose-pictures",
+    name: "pick-pictures",
     answers: {
       "GET /": pages,
       ...(module && {
-        "GET /lenses/": pagesFrom({ folder: dirname(module), start: basename(module) }),
+        "GET /lenses/": await preloadPages({ folder: dirname(module), start: basename(module) }),
       }),
       "GET /pictures/": ({ rest }) => fileAt(table.pictureOf(rest)),
       "GET /rounds": (): Opening => ({

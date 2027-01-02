@@ -15,7 +15,8 @@ export interface HeadedBrowser {
 /**
  * A visible browser that a person works in: its pages can take the real mouse. Its profile is
  * temporary and goes away even after `kill -9`. A program that drives a page by itself uses
- * browserNamed.
+ * browserNamed. On Windows every program of this computer can control the window through its port,
+ * so nobody should sign in to an account there.
  */
 export async function startHeadedBrowser(cleanUp: AsyncDisposableStack): Promise<HeadedBrowser> {
   if (isInWsl()) {

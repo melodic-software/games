@@ -97,7 +97,7 @@ test("Practice began with what somebody had practiced before.", async () => {
   assert.deepEqual((await answers.open()).answer, start);
 });
 
-test("What was said about something that is no longer asked was thrown away.", () => {
+test("What was said about a removed option was thrown away.", () => {
   const full = said(3, "Kept.");
   Object.assign(optionsOf(full)[1] ?? {}, { words: "About the ripples." });
   const [water, ...others] = smallRound().questions;

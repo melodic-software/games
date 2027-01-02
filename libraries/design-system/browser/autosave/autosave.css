@@ -1,35 +1,62 @@
 .field {
-  width: 100%;
-  padding: var(--space-near) var(--space);
+  --field-fill: var(--cap-lit);
+  --field-words: var(--on-sheet);
+  --field-hint: var(--on-cap-soft);
+  --field-edge: var(--paint-edge);
+  --field-groove: var(--groove-lit);
+  --field-depth: var(--shade);
+  --field-above: var(--space-near);
+  --field-beside: var(--space);
   border: 0;
   border-radius: var(--round);
   resize: none;
-  background: var(--cap-lit);
-  color: var(--on-sheet);
-  box-shadow:
-    var(--edge-line),
-    inset 0 -1px 0 var(--groove-lit),
-    inset 0 calc(0.125 * var(--u)) calc(0.1875 * var(--u)) var(--shade);
+  color: var(--field-words);
   font-size: calc(1 * var(--u));
   line-height: 1.35;
   font-weight: 500;
 }
-@media (hover: hover) {
-  .field:hover {
-    background: var(--cap-lit);
-  }
+.sheet .field {
+  --field-edge: var(--sheet-edge);
+  --field-groove: transparent;
+  --field-depth: transparent;
 }
-.field:focus {
-  background: var(--cap-lit);
+input.field {
+  width: 100%;
+  padding: var(--field-above) var(--field-beside);
+  background: var(--field-fill);
+  box-shadow:
+    inset 0 0 0 1px var(--field-edge),
+    inset 0 -1px 0 var(--field-groove),
+    inset 0 calc(0.125 * var(--u)) calc(0.1875 * var(--u)) var(--field-depth);
 }
-.field[data-draft] {
+textarea.field {
+  --edge-outside: 1px;
+  --field-room: round(down, var(--field-above) - 1px, 1px);
+  --field-spare: 0px;
+  width: calc(100% - 2px);
+  margin: 1px;
+  padding: calc(var(--field-above) - 1px - var(--field-room)) calc(var(--field-beside) - 1px);
+  border: 0 solid transparent;
+  border-block-width: var(--field-room)
+    calc(var(--field-room) + round(down, var(--field-spare), 1px));
+  border-radius: calc(var(--round) - 1px);
+  background:
+    linear-gradient(var(--field-depth), transparent) top / 100% calc(0.25 * var(--u)) no-repeat
+    border-box var(--field-fill);
+  box-shadow:
+    0 0 0 1px var(--field-edge),
+    0 1px 0 var(--field-groove),
+    0 -1px 0 var(--field-depth),
+    0 0 0 1px var(--field-fill);
+}
+textarea.field:is([data-draft], .growing) {
   field-sizing: content;
-  min-height: calc(var(--rows, 1) * 1lh + 2 * 0.5625 * var(--u));
-  max-height: 40vh;
+  min-height: calc(var(--rows, 1) * 1lh + 2 * var(--field-above) - 2px);
+  max-height: calc(round(down, 40vh - 2 * var(--field-above), 1lh) + 2 * var(--field-above) - 2px);
   overflow-y: auto;
 }
 .field::placeholder {
-  color: var(--on-cap-soft);
+  color: var(--field-hint);
   opacity: 1;
 }
 .field[disabled] {
@@ -76,12 +103,11 @@
   }
 }
 
-.sheet .field {
-  box-shadow: inset 0 0 0 1px var(--sheet-edge);
-  background: var(--cap-lit);
-}
 .field[aria-invalid="true"] {
   box-shadow: inset 0 0 0 var(--frame-width) var(--sheet-alarm);
+}
+textarea.field[aria-invalid="true"] {
+  box-shadow: 0 0 0 var(--frame-width) var(--sheet-alarm);
 }
 .sheet .saving[data-state="failed"],
 .sheet .problem {

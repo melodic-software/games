@@ -5,13 +5,13 @@ import test from "node:test";
 
 import { scratch } from "../fixtures/only-programs.ts";
 import { drawingOf, photographing } from "../fixtures/pretend-claude.ts";
-import type { Maker } from "./provider.ts";
-import { askMaker } from "./request-image.ts";
+import type { ImageGenerator } from "./provider.ts";
+import { askGenerator } from "./request-image.ts";
 
 test("A new picture replaced one that was already there.", async () => {
   const place = join(mkdtempSync(join(scratch, "taken-")), "front");
   writeFileSync(`${place}.svg`, "the picture of before");
-  const maker: Maker = {
+  const generator: ImageGenerator = {
     name: "pretend",
     looksAt: 0,
     make({ workFolder }) {
@@ -21,7 +21,7 @@ test("A new picture replaced one that was already there.", async () => {
     },
   };
   const ask = {
-    maker,
+    generator,
     words: "A paper lantern",
     shape: "3:2",
     references: [],
@@ -29,6 +29,6 @@ test("A new picture replaced one that was already there.", async () => {
     patience: 60,
     claimPlace: () => Promise.resolve(place),
   };
-  await assert.rejects(askMaker(ask, photographing), { code: "EEXIST" });
+  await assert.rejects(askGenerator(ask, photographing), { code: "EEXIST" });
   assert.equal(readFileSync(`${place}.svg`, "utf8"), "the picture of before");
 });

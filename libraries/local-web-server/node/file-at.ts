@@ -67,7 +67,7 @@ export class LocalFile {
 /**
  * Any file of this computer, to look at or listen to. A page or a program is shown as text and never
  * runs, or it could act as our own page. A hidden file and a link are shown like any other, so take
- * the path from a list of your own, films.get(rest), and never from the address. Without a path,
+ * the path from a list of your own, videos.get(rest), and never from the address. Without a path,
  * nothing is there.
  */
 export function fileAt(path: string | undefined): LocalFile | undefined {

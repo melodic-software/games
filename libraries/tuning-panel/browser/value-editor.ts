@@ -47,6 +47,7 @@ export interface ValueEditor {
   toggleBoth(): void;
   pointAt(spot: Spot | undefined): void;
   stepBack(): boolean;
+  follow(values: Values, name?: string): void;
   show(): void;
 }
 
@@ -85,6 +86,10 @@ export function valueEditor(screen: Pick<PartsScreen, "wear">, given: Given): Va
   compare.title = word("compare.two");
 
   function holdAgain(spot: Spot): void {
+    if (spot.subject !== state.subject) {
+      tray.endBoth();
+      state.subject = spot.subject;
+    }
     find.clear();
     list.hold(spot);
   }
@@ -146,11 +151,11 @@ export function valueEditor(screen: Pick<PartsScreen, "wear">, given: Given): Va
   explain();
   book.onChange((subject) => {
     const values = book.valuesOf(subject);
-    if (peeked && tray.isPeeking) {
+    if (peeked && tray.peekedSubject === subject) {
       hasPeeked = true;
       peeked(values);
     } else {
-      if (hasPeeked) {
+      if (hasPeeked && !tray.peekedSubject) {
         hasPeeked = false;
         peeked?.(undefined);
       }
@@ -195,6 +200,10 @@ export function valueEditor(screen: Pick<PartsScreen, "wear">, given: Given): Va
         }
       }
       return isNarrowed;
+    },
+    follow(values, name) {
+      tray.peek(false);
+      book.follow(values, name);
     },
     show,
   };

@@ -33,7 +33,13 @@ const labeled = (
   field: HTMLElement,
   note: HTMLElement,
 ): HTMLElement =>
-  make("label", { class: "labeled" }, make("span", {}, words, make("kbd", {}, key)), field, note);
+  make(
+    "label",
+    { class: "labeled" },
+    make("span", {}, words, make("kbd", {}, key)),
+    make("span", { class: "field-area" }, field),
+    note,
+  );
 
 /** Where a person answers for one option. It takes a place beside the pictures. */
 export function openPanel({ choose, write, keep, showMoment, next }: Given) {

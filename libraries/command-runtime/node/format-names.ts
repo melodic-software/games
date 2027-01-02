@@ -1,10 +1,4 @@
 const renamed: ReadonlyMap<unknown, string> = new Map([
-  ["picture-brief", "image-brief"],
-  ["picture-record", "image-pick-tally"],
-  ["picture-pick", "image-pick"],
-  ["picture-tally", "image-ranking-tally"],
-  ["picture-ranking", "image-ranking"],
-  ["picture-round", "image-round"],
   ["things", "scene-objects"],
   ["news", "tool-event"],
   ["look-answer", "design-answer"],

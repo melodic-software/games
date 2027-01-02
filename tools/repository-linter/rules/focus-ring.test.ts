@@ -36,8 +36,33 @@ const rulesIn = (style: string): Found[] =>
 const drawsARing = ({ selector, body }: Found): boolean =>
   (/:focus/.test(selector.replaceAll(/:not\([^()]*\)/g, "")) &&
     /(?<![\w-])(?:outline|box-shadow|border)[\w-]*\s*:/.test(body)) ||
-  /(?<![\w-])(?:outline|box-shadow|border)[\w-]*\s*:[^;]*var\(--(?:sheet-)?focus\)/.test(body) ||
-  /(?<![\w-])outline\s*:\s*(?:none|0)\s*;/.test(body);
+  /(?<![\w-])(?:outline|box-shadow|border)[\w-]*\s*:[^;]*var\(--(?:sheet-|slot-)?focus\)/.test(
+    body,
+  ) ||
+  /(?<![\w-])outline(?:-style|-width)?\s*:\s*(?:none|0(?:px)?)\s*(?:!important\s*)?(?:;|$)/.test(
+    body,
+  );
+
+test("a ring is found by each color that is made for it", () => {
+  for (const color of ["focus", "sheet-focus", "slot-focus"]) {
+    const [rule] = rulesIn(`.held { outline: 2px solid var(--${color}); }`);
+    assert.ok(rule && drawsARing(rule), color);
+  }
+});
+
+test("a ring is found that somebody takes away, in each way to write it", () => {
+  for (const words of [
+    "outline: none;",
+    "outline: 0",
+    "outline: 0px;",
+    "outline: none !important;",
+    "outline-style: none;",
+    "outline-width: 0;",
+  ]) {
+    const [rule] = rulesIn(`.held { ${words} }`);
+    assert.ok(rule && drawsARing(rule), words);
+  }
+});
 
 test("every ring around what has the focus comes from one rule", () => {
   const styles = listFiles(house).filter((path) => path.endsWith(".css") && path !== sharedRule);
