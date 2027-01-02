@@ -2,11 +2,13 @@ import assert from "node:assert/strict";
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -16,6 +18,8 @@ import { join } from "node:path";
 import test, { type TestContext } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+
+import { persistentProfile } from "./local-chromium.ts";
 
 const reachScript = fileURLToPath(import.meta.resolve("./reach-browser.ts"));
 const askedOftenMs = 500;
@@ -77,29 +81,52 @@ test("The last pages came back, or a running browser lost its own.", options, as
   assert.ok(!existsSync(lastPages));
 });
 
+test("Other accounts could read a profile whose folder was there before.", options, async (t) => {
+  const { begin, countStarts, folder } = reachWith(t, "exit 1");
+  chmodSync(folder, 0o755);
+  begin();
+  await countStarts(1);
+  assert.equal(statSync(folder).mode & 0o777, 0o700);
+});
+
+test("Chromium on Windows opened a window that no tool could reach or close.", (t) => {
+  t.mock.property(process, "platform", "win32");
+  const { reachBrowser } = persistentProfile(join(tmpdir(), "never-made"));
+  assert.throws(() => reachBrowser([], new AsyncDisposableStack()), /Choose windows-chrome/);
+});
+
 test("Two browsers that started at the same moment ended the tool.", options, async (t) => {
   const { begin } = reachWith(t, "exit 21");
   const [code] = await once(begin(), "close");
   assert.equal(code, 1);
 });
 
-test(
-  "A tool connected to the browser that was ending, not to the one with its window.",
-  options,
-  async (t) => {
-    const { folder, begin, countStarts, lockBy } = reachWith(t, "exec sleep 2");
+for (const { title, before, program } of [
+  {
+    title: "A tool connected to the browser that was ending, not to the one with its window.",
+    before: process.pid,
+    program: "exec sleep 2",
+  },
+  {
+    title: "A tool connected to whatever listened on the port of the last browser.",
+    before: spawnSync("true").pid,
+    program: 'ln -sfn "some-computer-$$" "$(echo "$1" | cut -d= -f2)/SingletonLock"; exec sleep 2',
+  },
+]) {
+  test(title, options, async (t) => {
+    const { folder, begin, countStarts, lockBy } = reachWith(t, program);
     let connections = 0;
-    const ending = createServer((socket) => {
+    const listener = createServer((socket) => {
       connections += 1;
       socket.destroy();
     });
-    t.after(() => ending.close());
-    await once(ending.listen(0, "127.0.0.1"), "listening");
-    lockBy(process.pid);
-    const { port } = ending.address() as AddressInfo;
+    t.after(() => listener.close());
+    await once(listener.listen(0, "127.0.0.1"), "listening");
+    lockBy(before);
+    const { port } = listener.address() as AddressInfo;
     writeFileSync(join(folder, "DevToolsActivePort"), `${port}\n/devtools/browser/old`);
     begin();
     await countStarts(1);
     assert.equal(connections, 0);
-  },
-);
+  });
+}

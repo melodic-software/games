@@ -12,6 +12,7 @@ import { setTimeout as pause } from "node:timers/promises";
 import type { Frame, Page } from "playwright-core";
 
 import type { PersistentProfile } from "../browser-adapter.ts";
+import { windowsChromium } from "../browsers/windows-host/chromium.ts";
 import { convertPath, findWindows } from "../browsers/windows-host/launcher.ts";
 import { findNewestChromium } from "../newest-chromium.ts";
 import { clearEverything, clearSite } from "./clear.ts";
@@ -414,5 +415,15 @@ describe(`the persistent profile of ${browser}`, { skip: noBrowser }, () => {
     writeFileSync(join(scratch, "file"), "");
     const broken = await profileWithoutScreen(browser, join(scratch, "file"));
     await assert.rejects(open(broken), /ENOTDIR/);
+  });
+
+  test("A browser of Windows that could not start was started again and again.", {
+    skip: isLocal && "Windows only",
+  }, async () => {
+    const noBrowser = { name: "no-browser", brand: "PowerShell", file: "powershell.exe" };
+    const { parent } = await newProfile();
+    const profile = windowsChromium(noBrowser).headed?.persistentProfile(parent, "ToolboxTest");
+    assert.ok(profile);
+    await assert.rejects(open(profile), /PowerShell ended with the code -?\d+ before/);
   });
 });

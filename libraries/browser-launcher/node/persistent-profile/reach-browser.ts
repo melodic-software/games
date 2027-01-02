@@ -1,5 +1,13 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { globSync, mkdirSync, openSync, readFileSync, readlinkSync, rmSync } from "node:fs";
+import {
+  chmodSync,
+  globSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+} from "node:fs";
 import { join } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 
@@ -8,12 +16,15 @@ import { profileDirectory } from "./session-cookies.ts";
 
 const ASKED_EVERY_MS = 20;
 const PROFILE_IN_USE = 21;
+const ONLY_THIS_ACCOUNT = 0o700;
 
 const [program = "", folder = "", ...words] = process.argv.slice(2);
 const log = join(folder, "start.log");
+const portFile = join(folder, "DevToolsActivePort");
 let takenBy: number | undefined;
 
-function forgetLastPages(): void {
+function forgetLastRun(): void {
+  rmSync(portFile, { force: true });
   const inProfile = join(folder, profileDirectory);
   for (const kept of globSync("Sessions*", { cwd: inProfile })) {
     rmSync(join(inProfile, kept), { recursive: true, force: true });
@@ -21,9 +32,10 @@ function forgetLastPages(): void {
 }
 
 function startBrowser(): ChildProcess {
-  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  mkdirSync(folder, { recursive: true, mode: ONLY_THIS_ACCOUNT });
+  chmodSync(folder, ONLY_THIS_ACCOUNT);
   if (runningBrowser() === undefined) {
-    forgetLastPages();
+    forgetLastRun();
   }
   const given = [`--user-data-dir=${folder}`, "--remote-debugging-port=0", ...words];
   const stdio = ["ignore", "ignore", openSync(log, "w")] as const;
@@ -44,7 +56,7 @@ function runningBrowser(): number | undefined {
 }
 
 async function connect(): Promise<WebSocket> {
-  const [port, path] = readFileSync(join(folder, "DevToolsActivePort"), "utf8").split("\n");
+  const [port, path] = readFileSync(portFile, "utf8").split("\n");
   const socket = new WebSocket(`ws://127.0.0.1:${port}${path}`);
   return new Promise((resolve, reject) => {
     socket.onopen = () => resolve(socket);
