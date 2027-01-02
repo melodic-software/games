@@ -13,7 +13,12 @@
     --lift: 0px;
     --lift-small: 1px;
   }
-  button:not([disabled], [aria-disabled="true"], [aria-checked="true"]):hover {
+  button:not(
+    [disabled],
+    [aria-disabled="true"],
+    [aria-checked="true"],
+    [aria-pressed="true"]
+  ):hover {
     color: Highlight;
     border-color: currentColor;
   }
