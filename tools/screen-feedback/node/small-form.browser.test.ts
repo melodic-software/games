@@ -95,16 +95,21 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
     assert.ok(approve === changes && Math.abs(Number(kinds) - Number(approve)) < 4, "one row");
   });
 
-  test("it is no higher after a comment", inBrowser, async () => {
+  test("its keys stay in one row with up to 99 comments", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const stage = await asked(cleanUp, "approve", atRow);
-    const heightNow = async (): Promise<number> => (await boxes(stage)).panel.height;
-    const before = await heightNow();
     await commentOnRow(stage, "Wider");
     await stage.person.press("Add");
     await stage.person.seesNoLonger("Send now");
     assert.deepEqual(await countsIn(stage), ["Details1"]);
-    assert.equal(await valueAtLast(heightNow, before), before);
+    const middles = await stage.person.look((root) => {
+      root.querySelector(".request-foot .count-badge")?.replaceChildren("99");
+      return [...root.querySelectorAll(".desk > footer button")]
+        .filter((one) => one.checkVisibility())
+        .map((one) => one.getBoundingClientRect())
+        .map(({ top, bottom }) => (top + bottom) / 2);
+    });
+    assert.ok(middles.length > 2 && Math.max(...middles) - Math.min(...middles) <= 1, `${middles}`);
   });
 
   test("it stays small after sending, until the person opens it", inBrowser, async () => {
