@@ -425,6 +425,7 @@ suite("windows of their own", { concurrency: 4 }, () => {
     };
     await pointAt(page, person, "#save");
     await seesWholeRing("Suggest edit");
+    await person.goToKey("Comment");
     await person.write("Wider");
     await page.keyboard.press("Escape");
     await person.press("1");

@@ -22,13 +22,13 @@ const asRead = (person: Person) =>
     const hint = root.querySelector(".request .told")?.getBoundingClientRect() ?? new DOMRect();
     return {
       written: field instanceof HTMLTextAreaElement ? field.value : undefined,
-      tool: root.querySelector('.tool[aria-pressed="true"]')?.ariaLabel,
+      tool: root.querySelector('.tool[aria-pressed="true"]')?.ariaLabel ?? "",
       isWhole: ends.every((seen) => seen === field),
       isHintAtField: Math.max(box.top - hint.bottom, hint.top - box.bottom) < 24,
       isPanelSmall: root.querySelector(".request-keys")?.checkVisibility() === false,
     };
   });
-const goneOn = { written: words, tool: undefined, isWhole: true, isPanelSmall: true };
+const goneOn = { written: words, tool: "", isWhole: true, isPanelSmall: true };
 const optionsThatAsk = [
   { id: "fits", label: "It fits" },
   { id: "tight", label: "Too tight", needs: "text" },
@@ -51,7 +51,7 @@ const ways: readonly Way[] = [
     name: "approve",
     changes: asking({
       kind: "single-select",
-      options: [...optionsThatAsk, { id: "other", label: "I see another trouble with this row" }],
+      options: [...optionsThatAsk, { id: "other", label: "Another trouble" }],
     }),
     option: "2",
   },
@@ -94,6 +94,7 @@ for (const kind of kinds) {
           return option?.getBoundingClientRect().toJSON() as DOMRect;
         });
         await page.touchscreen.tap(x + 10, y + 10);
+        await person.seesKey(field);
       } else {
         await person.pressSlowly("Request changes");
       }
@@ -158,7 +159,7 @@ suite("an answer that asks for words", { concurrency: 3 }, () => {
     await person.pressSlowly("Request changes");
     await page.keyboard.type(words);
     const { written, tool } = await asRead(person);
-    assert.deepEqual({ written, tool }, { written: words, tool: undefined });
+    assert.deepEqual({ written, tool }, { written: words, tool: "" });
   });
 
   test(
@@ -185,7 +186,7 @@ suite("an answer that asks for words", { concurrency: 3 }, () => {
     const { person, page } = await asked(cleanUp, "approve", {
       steps: [
         { id: "first", questions: [questions.mark] },
-        { id: "next", questions: [questions.text] },
+        { id: "next", questions: [{ ...questions.text, id: "why" }] },
       ],
     });
     await person.press("Details");
