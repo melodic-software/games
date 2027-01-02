@@ -36,4 +36,6 @@ jobs:
         working-directory: libraries/browser-launcher
         run: |
           git checkout 8c88e6b9 -- .
-          for one in node/*.test.ts node/persistent-profile/*.test.ts commands/*.test.ts; do echo "FILE $one"; timeout 130 node --import ./node/what-is-open.ts --test-timeout=60000 "$one" 2>&1 | grep -E "^(OPEN|PROCESS|ℹ (pass|fail|duration)|✖)" || true; done
+          export NODE_OPTIONS="--import $PWD/node/what-is-open.ts"
+          timeout 150 node --test --test-timeout=60000 node/persistent-profile/*.test.ts commands/*.test.ts || true
+          cat /tmp/open.txt || true
