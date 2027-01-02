@@ -68,10 +68,25 @@ export const optionsOf = (answer: DesignAnswer): Option[] =>
 /** A spot that says nothing helps nobody in the next round. */
 export const isSaid = ({ words, means }: Spot): boolean => words.trim() !== "" || means !== null;
 
+export const saysAnything = ({ verdict, words, keep, spots }: Option): boolean =>
+  verdict !== null || words !== "" || keep !== "" || spots.length > 0;
+
 /** Whether anything was said at all. */
 export const hasBegun = (answer: DesignAnswer): boolean =>
-  answer.words !== "" ||
-  optionsOf(answer).some(
-    ({ verdict, words, keep, spots }) =>
-      verdict !== null || words !== "" || keep !== "" || spots.length > 0,
-  );
+  answer.words !== "" || optionsOf(answer).some(saysAnything);
+
+/** Gives `to` an empty place for each option that it lacks and `from` says something about. */
+export function addPlaces(to: DesignAnswer, from: DesignAnswer): void {
+  for (const { id, question, options } of from.questions) {
+    for (const own of options.filter(saysAnything)) {
+      if (!optionIn(to, { question: id, option: own.id })) {
+        let into = to.questions.find((one) => one.id === id);
+        if (!into) {
+          into = { id, question, options: [] };
+          to.questions.push(into);
+        }
+        into.options.push({ ...nothingSaid, spots: [], id: own.id, name: own.name });
+      }
+    }
+  }
+}

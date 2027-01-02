@@ -6,9 +6,9 @@ import { spokenIn } from "../answer/answer-text.ts";
 import { putWords, wordsField } from "../answer/text-area.ts";
 import { middleSpot, shareOf } from "../media/piece.ts";
 import { closeLook } from "../media/zoomed-image.ts";
-import { optionTile } from "../options/option-tile.ts";
+import { optionTile, verdictLabel } from "../options/option-tile.ts";
 import { word } from "../strings.ts";
-import { type Kept, keptIn, rankedIn } from "./kept-parts.ts";
+import { goneIn, type Kept, keptIn, rankedIn } from "./kept-parts.ts";
 
 interface Given {
   readonly plan: Plan;
@@ -87,6 +87,8 @@ export function openResult({ plan, go, write, finish }: Given) {
     ),
   );
 
+  let gone: HTMLElement | undefined;
+
   function rowOf(question: PlannedQuestion, answer: DesignAnswer): HTMLElement {
     const cards = rankedIn(question, answer).map((one) => {
       const own = optionIn(answer, one.place);
@@ -98,6 +100,13 @@ export function openResult({ plan, go, write, finish }: Given) {
         spoken ? fold(spoken) : undefined,
       );
     });
+    return sectionOf(isAlone ? undefined : question.question, cards);
+  }
+  function sectionOf(
+    title: string | undefined,
+    cards: readonly HTMLElement[],
+    about?: string,
+  ): HTMLElement {
     const tiles = make("div", { class: "said-tiles" }, ...cards);
     const most = isAlone ? mostColumnsAlone : mostColumns;
     tiles.style.setProperty(
@@ -107,9 +116,30 @@ export function openResult({ plan, go, write, finish }: Given) {
     return make(
       "section",
       { class: "said-question" },
-      isAlone ? undefined : make("h2", {}, question.question),
+      title === undefined ? undefined : make("h2", {}, title),
+      about === undefined ? undefined : make("p", { class: "lead" }, about),
       tiles,
     );
+  }
+  function goneRow(answer: DesignAnswer): HTMLElement | undefined {
+    const cards = goneIn(plan, answer).map(({ question, own }) => {
+      const spoken = spokenIn(own);
+      return make(
+        "div",
+        { class: "said" },
+        make("p", { class: "gone-question" }, question),
+        make(
+          "div",
+          { class: "tile-name" },
+          make("h3", {}, own.name),
+          own.verdict ? verdictLabel(own.verdict) : undefined,
+        ),
+        spoken ? fold(spoken) : undefined,
+      );
+    });
+    return cards.length > 0
+      ? sectionOf(word("result.gone"), cards, word("result.gone.why"))
+      : undefined;
   }
   const keptRow = (one: Kept): HTMLElement =>
     make(
@@ -148,10 +178,12 @@ export function openResult({ plan, go, write, finish }: Given) {
     show(answer: DesignAnswer): void {
       forgetFolded();
       putWords(field, answer.words);
+      gone = goneRow(answer);
       said.replaceChildren(
         make("h1", {}, word("result.title")),
         make("p", { class: "lead" }, word("round.follows")),
         ...plan.questions.map((question) => rowOf(question, answer)),
+        ...(gone ? [gone] : []),
       );
       const keep = keptIn(plan, answer);
       kept.hidden = keep.length === 0;
@@ -161,5 +193,6 @@ export function openResult({ plan, go, write, finish }: Given) {
       );
       showOpen(answer);
     },
+    goToGone: (): void => gone?.scrollIntoView(),
   };
 }
