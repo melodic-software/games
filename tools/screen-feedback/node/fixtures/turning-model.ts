@@ -130,17 +130,17 @@ export const startModel = (page: Page): Promise<void> =>
           for (const side of sides.filter(isFacing)) {
             const spot = spotUnder(point, side);
             if (spot) {
-              return { name: side.name, box: boxOf(side), place: spot };
+              return { name: side.name, box: boxOf(side), anchor: spot };
             }
           }
           return undefined;
         },
-        getByName(name, place) {
+        getByName(name, anchor) {
           const side = sides.find((one) => one.name === name);
           return (
             side && {
               name,
-              box: { ...onScreen(place as unknown as Spot), width: 0, height: 0 },
+              box: { ...onScreen(anchor as unknown as Spot), width: 0, height: 0 },
               isHidden: !isFacing(side),
             }
           );

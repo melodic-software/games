@@ -16,7 +16,7 @@ import { type OpenPart, openPart } from "./open-part.ts";
 type OfferedPart = "state" | "values" | "lists" | "screenshot";
 interface ObjectNamed {
   readonly name: string;
-  readonly place: string | undefined;
+  readonly anchor: string | undefined;
 }
 export interface ObjectsHere {
   hitTest(point: Point): DrawnThing | undefined;
@@ -39,8 +39,8 @@ export interface AdapterHere {
 }
 type Drawing = Parameters<typeof checkedDrawing>[0];
 type Wanted = Parameters<DrawnObjects["getByName"]>;
-const wantedBy = ({ name, place }: ObjectNamed): Wanted =>
-  place === undefined ? [name] : [name, JSON.parse(place)];
+const wantedBy = ({ name, anchor }: ObjectNamed): Wanted =>
+  anchor === undefined ? [name] : [name, JSON.parse(anchor)];
 
 export function hearAdapter(): AdapterHere {
   const open = new Map<Adapter, OpenPart>();

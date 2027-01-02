@@ -34,13 +34,13 @@ export const withName = (value: string): FragmentSelector => ({
   value,
 });
 
-export const objectNamed = (value: string, place?: string): { readonly selector: Selectors } => ({
+export const objectNamed = (value: string, anchor?: string): { readonly selector: Selectors } => ({
   selector: [
     {
       type: "FragmentSelector",
       conformsTo: objectName,
       value,
-      ...(place !== undefined && { "sf:place": place }),
+      ...(anchor !== undefined && { "sf:anchor": anchor }),
     },
   ],
 });
@@ -52,7 +52,7 @@ export function coveredBy(target: Pick<Target, "sf:covers">) {
   const selectors = covers.flatMap((one) => (typeof one === "string" ? [] : [one.selector]));
   const objects = selectors
     .flatMap((one) => one.filter(isNamedByPage))
-    .map((one) => ({ name: one.value, place: one["sf:place"] }));
+    .map((one) => ({ name: one.value, anchor: one["sf:anchor"] }));
   const elements = selectors.filter((one) => !one.some(isNamedByPage));
   const isDrawnOn = (one: Selectors): boolean => readSelectors(one).shape !== undefined;
   return {

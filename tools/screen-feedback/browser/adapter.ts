@@ -8,7 +8,7 @@ interface NamedBox {
   readonly box: Box;
 }
 /**
- * "name" is what a person calls the object, and stands in the title of the comment. "place" is the
+ * "name" is what a person calls the object, and stands in the title of the comment. "anchor" is the
  * page's own, such as the point in the coordinates of a model. It is kept with the comment, and
  * "getByName" gets it back to say where that is now. A box without a size is a point there.
  * "isHidden" says that the place is still there but not in sight, as on the far side of a model.
@@ -18,9 +18,9 @@ interface NamedBox {
  * not yours: several parts of a page can use the same name.
  */
 export interface DrawnObjects {
-  hitTest(point: Point): (NamedBox & { readonly place?: Json }) | undefined;
-  getByName(name: string, place?: Json): (NamedBox & { readonly isHidden?: boolean }) | undefined;
-  show?(name: string, place?: Json): void | Promise<void>;
+  hitTest(point: Point): (NamedBox & { readonly anchor?: Json }) | undefined;
+  getByName(name: string, anchor?: Json): (NamedBox & { readonly isHidden?: boolean }) | undefined;
+  show?(name: string, anchor?: Json): void | Promise<void>;
 }
 /**
  * "description" says the state in one sentence of plain words, such as which version of a model is

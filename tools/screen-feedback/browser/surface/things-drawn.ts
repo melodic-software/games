@@ -7,7 +7,7 @@ import type { ObjectsHere } from "../adapters/hear-adapter.ts";
 export const thingDrawnAt = (things: ObjectsHere, element: Element, point: Point) =>
   element.matches("canvas") ? things.hitTest(point) : undefined;
 
-export const withThing = (mark: Mark, { name, place }: DrawnThing): Mark => ({
+export const withThing = (mark: Mark, { name, anchor }: DrawnThing): Mark => ({
   ...mark,
-  target: { ...mark.target, "sf:covers": [objectNamed(name, place)] },
+  target: { ...mark.target, "sf:covers": [objectNamed(name, anchor)] },
 });

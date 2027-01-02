@@ -52,10 +52,10 @@ export const waysIntoPage = `How the tool gets into a page:
           pause: () => { stop(); return () => goOn(); },
           screenshot: async () => pngBlob, // the whole window, without what is private
         };
-      On a 3D model, a comment stays on its spot when the objects also give a "place". It is yours, in
+      On a 3D model, a comment stays on its spot when the objects also give an "anchor". It is yours, in
       any form of JSON, and comes back unchanged:
           objects: {
-            hitTest: ({ x, y }) => ({ name: "Hull", box, place: { at: [1, 0, 2] } }),
+            hitTest: ({ x, y }) => ({ name: "Hull", box, anchor: { at: [1, 0, 2] } }),
             getByName: (name, { at }) =>
               ({ name, box: { ...onScreen(at), width: 0, height: 0 }, isHidden: isOnFarSide(at) }),
             show: (name, { at }) => turnTo(at), // a promise that ends when the model stands still
