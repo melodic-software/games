@@ -13,14 +13,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [tap-with]
+        part: [with, tap-with, pictures-with]
     steps:
       - name: Check out Repair
         uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: c912552d82fec70782ef7f8d01cd84a52f8ebfbc
+          ref: f06794999a4503b2ff84752afc555e12838ae06a
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
