@@ -74,7 +74,10 @@
   transform: translateY(-50%);
   color: var(--on-cap-soft);
 }
-.finder-field .field:focus ~ kbd {
+.finder-field .field:is(:focus, :not(:placeholder-shown)) {
+  padding-right: calc(0.5 * var(--u));
+}
+.finder-field .field:is(:focus, :not(:placeholder-shown)) ~ kbd {
   visibility: hidden;
 }
 

@@ -10,10 +10,9 @@ const fields = ".value-panel :is(button:not([disabled]), input, [role=slider])";
 
 for (const scale of [1, 1.25, 1.5, 2]) {
   test(`letters stand in the middle of what carries them at ${scale}`, inBrowser, async (t) => {
-    const page = await openPanel(t, { count: 4, scale });
-    for (const colorScheme of ["light", "dark"] as const) {
-      await page.emulateMedia({ colorScheme });
-      assert.deepEqual(await offMiddle(page), [], colorScheme);
+    for (const set of ["light", "dark"] as const) {
+      const page = await openPanel(t, { count: 4, scale, set });
+      assert.deepEqual(await offMiddle(page), [], set);
     }
   });
 }
@@ -37,8 +36,7 @@ test("the words in the head of a group share one middle line", inBrowser, async 
   assert.ok(Math.abs(first.down - second.down) <= 1, `${first.down} and ${second.down}`);
 });
 test("a wrong number has the frame of every wrong field on a light page", inBrowser, async (t) => {
-  const page = await openPanel(t, { count: 2 });
-  await page.emulateMedia({ colorScheme: "light" });
+  const page = await openPanel(t, { count: 2, set: "light" });
   const frames = await page.locator(".value-panel input").evaluateAll((fields) =>
     fields.map((field) => {
       field.ariaInvalid = "true";
@@ -48,6 +46,20 @@ test("a wrong number has the frame of every wrong field on a light page", inBrow
   );
   assert.ok(frames.length > 1 && frames[0]);
   assert.equal(new Set(frames).size, 1, frames.join());
+});
+test("the sign that clears a search takes the place of its key hint", inBrowser, async (t) => {
+  const page = await openPanel(t, { count: 2 });
+  const search = page.locator(".finder input");
+  const hint = page.locator(".finder-field kbd");
+  assert.equal(await hint.isVisible(), true);
+  await search.fill("Value");
+  await search.blur();
+  assert.equal(await hint.isVisible(), false);
+  const { x = 0, y = 0, width = 0, height = 0 } = (await search.boundingBox()) ?? {};
+  await page.mouse.click(x + width - 16, y + height / 2);
+  assert.equal(await search.inputValue(), "");
+  await search.blur();
+  assert.equal(await hint.isVisible(), true);
 });
 test("the pointer changes no field", inBrowser, async (t) => {
   const page = await openPanel(t, { count: 2 });
