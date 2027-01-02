@@ -92,15 +92,15 @@ test("two looks are compared, and each is worn whole", inBrowser, async () => {
   await page.keyboard.press("b");
   await person.sees("Hold to see B");
   await person.seesKey("Complementary");
-  const [foot = 0, tray = 0] = await person.look((root) =>
-    [".settings-foot", ".compare-tray"].map((place) => {
-      const one = root.querySelector(place);
+  const [tray = 0, foot = 0] = await person.look((root) => {
+    const own = root.querySelector(".compare-tray:not([hidden])");
+    return [own, own?.parentElement].map((one) => {
       const { paddingLeft = "", paddingRight = "" } = one ? getComputedStyle(one) : {};
       return (
         (one?.clientWidth ?? 0) - Number.parseFloat(paddingLeft) - Number.parseFloat(paddingRight)
       );
-    }),
-  );
+    });
+  });
   assert.ok(tray > 0 && Math.abs(foot - tray) <= 1, `the presets take ${tray} of ${foot}`);
   assert.equal(await groundOf(person), "#f3f5ee");
   await person.pressByKeyboard("Put another preset in B");
