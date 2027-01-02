@@ -82,7 +82,7 @@ const sortedBy = {
   number: (comments) => [
     { comments: comments.toSorted((one, other) => one.number - other.number) },
   ],
-  newest: (comments) => [
+  lastUpdated: (comments) => [
     { comments: comments.toSorted((one, other) => latestOf(other).localeCompare(latestOf(one))) },
   ],
   status: groupsByStatus,

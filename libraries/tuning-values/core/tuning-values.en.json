@@ -5,8 +5,8 @@
   "value.waits": "It takes effect the next time this starts.",
 
   "history.putBack": "{$count} reset",
-  "history.set": "Set \"{$name}\"",
-  "history.copy": "Copy of {$set}",
+  "history.preset": "Preset \"{$name}\"",
+  "history.copy": "Copy of {$slot}",
 
-  "sets.start": "Start"
+  "presets.start": "Start"
 }

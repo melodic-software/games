@@ -30,7 +30,7 @@ test("Escape goes back one step at a time, and closes the window last", inBrowse
   assert.equal(await person.words("Find a value"), "");
   await person.goToKey("Shadow");
   await page.keyboard.press("ArrowRight");
-  await person.pressByKeyboard("Changed");
+  await person.pressByKeyboard("Modified");
   await person.seesNoLonger("Opacity");
   await page.keyboard.press("Escape");
   await person.sees("Opacity");

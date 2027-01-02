@@ -20,7 +20,7 @@ import { handOverValues } from "./hand-over-values.ts";
 import { historyBar } from "./history-bar.ts";
 import { onOneValue, type PanelKeys, panelKeys, usualKeys } from "./keyboard-shortcuts.ts";
 import type { ShapedPart } from "./panel-types.ts";
-import type { SetStore } from "./presets/preset-store.ts";
+import type { PresetStore } from "./presets/preset-store.ts";
 import { saveSheet } from "./presets/save-dialog.ts";
 import { word } from "./strings.ts";
 import { valueEditor } from "./value-editor.ts";
@@ -29,7 +29,7 @@ interface Given {
   readonly lists: readonly Values[];
   readonly changed: (values: Values) => void;
   readonly keys?: Partial<PanelKeys>;
-  readonly store?: SetStore;
+  readonly store?: PresetStore;
   readonly showBoth?: (subject: string, isOn: boolean) => void;
   readonly arranged?: () => void;
   readonly first?: HTMLElement;
@@ -41,7 +41,7 @@ export interface ValuePanel {
   /** The keys of one value that has the keyboard, for the list of keys. */
   readonly also: readonly HelpRow[];
   readonly subject: string;
-  /** Which of the two sets of that subject is in use. */
+  /** The slot of that subject that is in use. */
   readonly slot: Slot;
   readonly isOpen: boolean;
   /** Pixels that it covers at the right side. None while it stands beside a part. */
@@ -179,7 +179,7 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
     foot.classList.toggle("no-shortcuts", part !== undefined);
     for (const one of book.subjects) {
       const count = book.idsOf(one, (spot) => book.isChanged(spot)).length;
-      subjects.note(one, count > 0 ? word("values.countChanged", { count }) : "");
+      subjects.note(one, count > 0 ? word("values.countModified", { count }) : "");
     }
     subjects.show(subject);
     editor.show();
