@@ -59,6 +59,28 @@ for (const [name, { answers, keys }] of Object.entries(pages)) {
     assert.deepEqual(await heldFaults(page), []);
   });
   if (name === "review") {
+    test("A chosen verdict lost its color under the mouse.", inBrowser, async (t) => {
+      const page = await openPage(t, { width: 1280, height: 720, page: "page.css" });
+      await answerAs(page, answers);
+      await page.goto(new URL("/", page.url()).href);
+      await page.getByRole("button").first().waitFor();
+      for (const [at, verdict] of verdicts.entries()) {
+        await page.mouse.move(1, 1);
+        await page.keyboard.press(`${at + 1}`);
+        const key = page.locator(`.verdict.${verdict}[aria-pressed="true"]`);
+        await key.waitFor();
+        const look = async (): Promise<string> => {
+          await page.waitForTimeout(300);
+          return await key.evaluate((one) => {
+            const { backgroundColor, color } = getComputedStyle(one);
+            return `${color} on ${backgroundColor}`;
+          });
+        };
+        const before = await look();
+        await key.hover();
+        assert.equal(await look(), before, verdict);
+      }
+    });
     test("A rejected picture kept its colors in forced colors.", inBrowser, async (t) => {
       const page = await openPage(t, { width: 1280, height: 720, page: "page.css" });
       await answerAs(page, answers);

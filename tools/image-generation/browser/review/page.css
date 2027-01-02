@@ -29,8 +29,10 @@
   line-height: 1.2;
   --ring-gap: calc(-1 * var(--ring-width));
 }
-.rail-stop:hover {
-  background: var(--on-paint-hover);
+@media (hover: hover) {
+  .rail-stop:hover {
+    background: var(--on-paint-hover);
+  }
 }
 .rail-stop[aria-current="step"] {
   background: var(--slot);
@@ -277,13 +279,13 @@
   margin-left: var(--space-near);
   font-size: var(--small);
 }
-.verdict[aria-pressed="true"].best {
+.verdict[aria-pressed="true"]:is(.best, .best:not([disabled]):hover) {
   background: var(--best);
 }
-.verdict[aria-pressed="true"].usable {
+.verdict[aria-pressed="true"]:is(.usable, .usable:not([disabled]):hover) {
   background: var(--usable);
 }
-.verdict[aria-pressed="true"].rejected {
+.verdict[aria-pressed="true"]:is(.rejected, .rejected:not([disabled]):hover) {
   --side: var(--slot);
 
   background: var(--on-cap);
