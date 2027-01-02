@@ -55,7 +55,7 @@ export const waysIntoPage = `How the tool gets into a page:
       The last one who writes globalThis.screenFeedback replaces the one before. A part that does not
       know the rest of the page sends itself instead, and goes away with its signal:
         const part = { lists, signal };
-        const handOver = () => dispatchEvent(new CustomEvent("screen-feedback:part", { detail: part }));
-        addEventListener("screen-feedback:ask", handOver, { signal });
-        handOver();
+        const announce = () => dispatchEvent(new CustomEvent("screen-feedback:announce-part", { detail: part }));
+        addEventListener("screen-feedback:request-parts", announce, { signal });
+        announce();
       The panel of libraries/tuning-panel hands over the values that it shows, without your code.`;

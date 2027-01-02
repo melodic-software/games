@@ -61,12 +61,12 @@ export interface Adapter {
 }
 /**
  * What one part of a page hands over, such as a panel beside a game, when it does not know who else
- * does. It sends itself as "detail" of a CustomEvent "screen-feedback:part" to the window, at once
- * and again at each event "screen-feedback:ask", which the tool sends when it starts. It goes away
- * when its "signal" is aborted. The tool joins the objects and the lists of all, so give each list
- * an id of its own, and it calls "pause", "subscribe" and "onReady" of each. Of "state", "values"
- * and "screenshot" it takes one: that of globalThis.screenFeedback, or else of the first part that
- * has it.
+ * does. It sends itself as "detail" of a CustomEvent "screen-feedback:announce-part" to the window,
+ * at once and again at each event "screen-feedback:request-parts", which the tool sends when it
+ * starts. It goes away when its "signal" is aborted. The tool joins the objects and the lists of all,
+ * so give each list an id of its own, and it calls "pause", "subscribe" and "onReady" of each. Of
+ * "state", "values" and "screenshot" it takes one: that of globalThis.screenFeedback, or else of the
+ * first part that has it.
  */
 export interface PartOfPage extends Adapter {
   readonly signal?: AbortSignal;
