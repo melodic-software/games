@@ -1,17 +1,10 @@
-import { type ChildProcess, spawn, spawnSync } from "node:child_process";
-import {
-  chmodSync,
-  globSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  readlinkSync,
-  rmSync,
-} from "node:fs";
+import { type ChildProcess, spawn } from "node:child_process";
+import { chmodSync, closeSync, globSync, mkdirSync, openSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 
 import { linesOf } from "./lines-of.ts";
+import { isBrowserRunning, readLockHolder } from "./running-browser.ts";
 import { profileDirectory } from "./session-cookies.ts";
 
 const ASKED_EVERY_MS = 20;
@@ -34,35 +27,16 @@ function forgetLastRun(): void {
 function startBrowser(): ChildProcess {
   mkdirSync(folder, { recursive: true, mode: ONLY_THIS_ACCOUNT });
   chmodSync(folder, ONLY_THIS_ACCOUNT);
-  if (!isBrowserRunning()) {
+  if (!isBrowserRunning(folder)) {
     forgetLastRun();
   }
   const given = [`--user-data-dir=${folder}`, "--remote-debugging-port=0", ...words];
-  const stdio = ["ignore", "ignore", openSync(log, "w")] as const;
-  const started = spawn(program, given, { detached: true, stdio: [...stdio] });
+  const output = openSync(log, "w");
+  const started = spawn(program, given, { detached: true, stdio: ["ignore", "ignore", output] });
+  closeSync(output);
   return started.once("exit", () => {
-    takenBy = runningBrowser();
+    takenBy = readLockHolder(folder);
   });
-}
-
-function runningBrowser(): number | undefined {
-  try {
-    const processId = Number(readlinkSync(join(folder, "SingletonLock")).split("-").at(-1));
-    process.kill(processId, 0);
-    return processId;
-  } catch {
-    return undefined;
-  }
-}
-
-function isBrowserRunning(): boolean {
-  const processId = runningBrowser();
-  if (processId === undefined) {
-    return false;
-  }
-  const asked = ["-ww", "-o", "args=", "-p", String(processId)];
-  const { stdout } = spawnSync("ps", asked, { encoding: "utf8" });
-  return stdout?.includes(folder) ?? true;
 }
 
 async function connect(): Promise<WebSocket> {
@@ -83,7 +57,7 @@ async function reachBrowser(): Promise<WebSocket> {
   for (let started = startBrowser(); ; await pause(ASKED_EVERY_MS)) {
     const hasHandedOver = started.exitCode === 0;
     const withOurWindow = hasHandedOver ? takenBy : started.pid;
-    if (withOurWindow !== undefined && withOurWindow === runningBrowser()) {
+    if (withOurWindow !== undefined && withOurWindow === readLockHolder(folder)) {
       const socket = await connect().catch(() => undefined);
       if (socket) {
         return socket;

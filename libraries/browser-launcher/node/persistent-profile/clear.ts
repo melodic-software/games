@@ -1,6 +1,5 @@
-import { existsSync, lstatSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { rm } from "node:fs/promises";
-import { join } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 
 import type { CDPSession, Page } from "playwright-core";
@@ -8,15 +7,12 @@ import type { CDPSession, Page } from "playwright-core";
 import type { PersistentProfile } from "../browser-adapter.ts";
 import { Failure, missingHere } from "../command-error.ts";
 import { openPersistentWindow } from "./open-window.ts";
+import { isBrowserRunning } from "./running-browser.ts";
 
 const ANSWER_LIMIT_MS = 5000;
 const CLOSING_LIMIT_MS = 10_000;
 const CLEARING_LIMIT_MS = 10_000;
 const ASKED_EVERY_MS = 50;
-const locks = ["SingletonLock", "lockfile"];
-
-const isLocked = (folder: string): boolean =>
-  locks.some((lock) => lstatSync(join(folder, lock), { throwIfNoEntry: false }));
 
 async function closeBrowser(profile: PersistentProfile): Promise<void> {
   await using cleanUp = new AsyncDisposableStack();
@@ -24,7 +20,7 @@ async function closeBrowser(profile: PersistentProfile): Promise<void> {
   const session = await browser.newBrowserCDPSession();
   await session.send("Browser.close").catch(() => undefined);
   const deadline = Date.now() + CLOSING_LIMIT_MS;
-  while (isLocked(profile.folder)) {
+  while (isBrowserRunning(profile.folder)) {
     if (Date.now() > deadline) {
       throw new Failure(1, `A browser still uses ${profile.folder}. Close it, and try again.`);
     }
@@ -33,7 +29,7 @@ async function closeBrowser(profile: PersistentProfile): Promise<void> {
 }
 
 export async function clearEverything(profile: PersistentProfile): Promise<void> {
-  if (isLocked(profile.folder)) {
+  if (isBrowserRunning(profile.folder)) {
     await closeBrowser(profile);
   }
   await rm(profile.folder, { recursive: true, force: true, maxRetries: 10 });

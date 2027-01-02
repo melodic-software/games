@@ -33,6 +33,7 @@ export async function connectToOwnPages(
   const window = Promise.withResolvers<string>();
   let shown: string | undefined;
   let lastId = 0;
+  let hasEnded = false;
 
   const send = (message: object): boolean => stdin.write(`${JSON.stringify(message)}\n`);
   function ask(method: string, params: object): Promise<Message> {
@@ -68,7 +69,9 @@ export async function connectToOwnPages(
   const transport: ConnectOverCDPTransport = {
     async send(message: Message) {
       const { id, method, params = {}, sessionId } = message;
-      if (!sessionId && method === "Target.setAutoAttach") {
+      if (hasEnded) {
+        queueMicrotask(() => transport.onclose?.());
+      } else if (!sessionId && method === "Target.setAutoAttach") {
         await take(await window.promise);
         transport.onmessage?.({ id, result: {} });
         for (const targetId of others) {
@@ -122,6 +125,7 @@ export async function connectToOwnPages(
       receive(message);
     }
     window.reject(new Error("The browser closed before its window was ready."));
+    hasEnded = true;
     transport.onclose?.();
   }
 
