@@ -2,6 +2,7 @@ import type { FrameStyle } from "../../core/contracts.ts";
 import { declarationsOf, type Lines, lookOn } from "../../core/look.ts";
 import type { Look } from "../../core/look-rules.ts";
 import { type PageStyle, type Scheme, schemeOf } from "../../core/page-colors.ts";
+import { readSelectors } from "../../core/selectors.ts";
 import type { PageSeen } from "../../core/theme-colors.ts";
 import { describeFrame } from "../surface/describe.ts";
 import { readPageStyle, watchPageStyle } from "../surface/page-style.ts";
@@ -38,7 +39,7 @@ function zoomOf(element: Element): number {
   }
   return zoom;
 }
-const nameOf = ({ selector }: FrameStyle["frame"]): string => JSON.stringify(selector);
+const nameOf = ({ selector }: FrameStyle["frame"]): string => readSelectors(selector).path ?? "";
 
 export function openTheme({ host, root, sheet, look: first, read, pageChanged, signal }: Given) {
   const inFrames = new Map<string, PageStyle>();

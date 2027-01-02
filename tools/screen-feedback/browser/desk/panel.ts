@@ -74,6 +74,11 @@ export function openPanel(
   const row = toolRow(nodesAt("tools"));
   const offered = offeredTools(parts.filter(isTools));
   const tools = make("footer", {}, row.node, ...nodesAt("footer"));
+  collapse.addEventListener("click", ({ detail: clicks }) => {
+    if (clicks > 0 && dock.isCollapsed()) {
+      collapse.blur();
+    }
+  });
   const windowKeysRow = make("div", { class: "keys" }, ...keys, position.key, collapse);
   const header = make("header", {}, handle, windowKeysRow);
   const trouble = make("p", { class: "trouble", role: "alert" });
@@ -279,7 +284,7 @@ export function openPanel(
     startAt(corner: Corner, clear: Box | undefined): void {
       const { innerWidth: width, innerHeight: height } = globalThis;
       const size = { width: node.offsetWidth, height: height / 2 };
-      dock.startAt(freeCorner(corner, clear, { size, room: { width, height } }));
+      dock.startAt(freeCorner(corner, clear, { size, room: { width, height } }), clear);
     },
     form: dock.form,
     resizeBy: dock.resizeBy,

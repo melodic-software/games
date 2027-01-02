@@ -327,3 +327,45 @@ test("a page that was open before keeps its state, and is left as it was", inBro
   assert.equal(await page.evaluate(() => Reflect.get(globalThis, "heard").at(-1)), "saved");
   assert.equal(await page.evaluate(() => Reflect.get(globalThis, "world").isHeld), false);
 });
+
+test("a mark in a frame says how the frame is called", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open, ask } = await openLoop(cleanUp);
+  const page = await open("/next");
+  await page.evaluate(() => {
+    const said = '<p id="said" style="margin: 40px">Meet me at the dock</p>';
+    document.body.innerHTML = ['name="bubbles" title="Bubbles"', 'name="cards"', ""]
+      .map((names) => `<iframe ${names} srcdoc='${said}'></iframe>`)
+      .join("");
+  });
+  const person = await personAt(page);
+  const about: string[] = [];
+  for (const [at, frame] of (await page.locator("iframe").all()).entries()) {
+    const said = frame.contentFrame().locator("#said");
+    await said.waitFor();
+    await person.press("Point");
+    const { x, y } = await middleOf(said);
+    await person.mark(x, y);
+    await person.write("Shorter");
+    await page.keyboard.press("Control+Enter");
+    await person.seesAllSent();
+    about.push((await ask({ word: "comments", comment: `c${at + 1}` })).comment.about);
+  }
+  const named = [', iframe "Bubbles"', ', iframe "cards"', ""];
+  assert.deepEqual(
+    about,
+    named.map(
+      (name, at) =>
+        `#said, "[Meet me at the dock]", in the frame html > body > iframe:nth-of-type(${at + 1})${name}`,
+    ),
+  );
+  await page
+    .locator("iframe")
+    .first()
+    .evaluate((frame) => {
+      frame.setAttribute("title", "Other bubbles");
+    });
+  await person.press("Settings");
+  const { place } = (await ask({ word: "comments", comment: "c1" })).comment;
+  assert.equal(place, undefined, "a new title of the frame loses no mark");
+});
