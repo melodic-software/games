@@ -70,7 +70,7 @@ jobs:
           LOOK_PICTURES: ${{ runner.temp }}/pictures
         run: |
           look() {
-            git show "$TESTS:docs/look/look-$NUMBER.browser.test.ts" > "tools/$TOOL/node/look-$NUMBER.browser.test.ts"
+            git show "$TESTS:docs/look/look-$NUMBER.txt" > "tools/$TOOL/node/look-$NUMBER.browser.test.ts"
             (cd "tools/$TOOL" && LOOK_SIDE="$1" node --test "node/look-$NUMBER.browser.test.ts") || true
           }
           look after
