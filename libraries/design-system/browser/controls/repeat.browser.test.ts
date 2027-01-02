@@ -22,8 +22,8 @@ for (const kind of ["plain", "frames", "emulated"] as const) {
       });
       await page.close();
     };
-    for (let at = 0; at < 40; at += 4) {
-      await Promise.all([0, 1, 2, 3].map((more) => once(at + more)));
+    for (let at = 0; at < 72; at += 12) {
+      await Promise.all(Array.from({ length: 12 }, (_, more) => once(at + more)));
     }
     assert.fail(`${kind} failed ${failed.length} times ${failed.slice(0, 3).join()}`);
   });
