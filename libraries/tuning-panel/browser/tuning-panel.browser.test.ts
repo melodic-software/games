@@ -113,6 +113,36 @@ test("the editor alone tells a look at the other slot from a change", inBrowser,
 });
 
 test(
+  "What came from elsewhere went into the slot that was only looked at.",
+  inBrowser,
+  async (t) => {
+    const page = await openEditor(t);
+    await page.evaluate(() => {
+      const { state }: import("./value-editor.ts").ValueEditor = Reflect.get(globalThis, "editor");
+      const [id = ""] = state.book.idsOf("Stapler");
+      state.book.set({ subject: "Stapler", id }, 7);
+    });
+    await page.getByRole("button", { name: "Compare" }).click();
+    await page.getByRole("button", { name: "Hold to see B" }).hover();
+    await page.mouse.down();
+    await page.evaluate(() => {
+      const { follow, state }: import("./value-editor.ts").ValueEditor = Reflect.get(
+        globalThis,
+        "editor",
+      );
+      follow(state.book.valuesOf("Stapler"), "Gale");
+    });
+    await page.mouse.up();
+    const slots = await page.evaluate(() => {
+      const { state }: import("./value-editor.ts").ValueEditor = Reflect.get(globalThis, "editor");
+      const { book } = state;
+      return [book.activeOf("Stapler"), book.nameOf("Stapler", "A"), book.nameOf("Stapler", "B")];
+    });
+    assert.deepEqual(slots, ["A", "Gale", ""]);
+  },
+);
+
+test(
   "a number that is typed goes to the nearest step, and one key takes it back",
   inBrowser,
   async (t) => {
