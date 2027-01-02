@@ -5,12 +5,16 @@ import type { CommentKinds } from "../../core/comment-kinds.ts";
 import type { Drafts } from "../slice.ts";
 import { word } from "../strings.ts";
 
-interface Given {
-  readonly drafts: Pick<Drafts, "now" | "revise">;
+export type HelpOfKind = (kind: string) => string | undefined;
+export interface KindsOffered {
   readonly kindsNow: () => CommentKinds | undefined;
+  readonly helpOfKind?: HelpOfKind | undefined;
+}
+interface Given extends KindsOffered {
+  readonly drafts: Pick<Drafts, "now" | "revise">;
 }
 
-export function kindField({ drafts, kindsNow }: Given) {
+export function kindField({ drafts, kindsNow, helpOfKind }: Given) {
   const node = make("div", { class: "kind", hidden: true });
   let drawn = "";
   let choice: Lever<string> | undefined;
@@ -32,7 +36,7 @@ export function kindField({ drafts, kindsNow }: Given) {
       options: Object.entries(kinds).map(([value, words]) => ({
         value,
         words,
-        help: word("editor.kindHelp", { kind: words }),
+        help: helpOfKind?.(value) ?? word("editor.kindHelp", { kind: words }),
       })),
       now: "",
       choose,

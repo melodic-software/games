@@ -1,4 +1,3 @@
-import type { CommentKinds } from "../../core/comment-kinds.ts";
 import type { Neighbors } from "../../core/comment-list.ts";
 import { threadIdOf } from "../../core/log.ts";
 import { timeOfLastReply } from "../../core/unread-reply.ts";
@@ -8,6 +7,7 @@ import type { CalloutsOnPage, Desk, View } from "../slice.ts";
 import { word } from "../strings.ts";
 import { hasPlaceHere } from "../surface/describe.ts";
 import { openEditor } from "./editor.ts";
+import type { KindsOffered } from "./kind-field.ts";
 import { type Home, type KeepPlacement, ownWindow } from "./own-window.ts";
 
 export const conversation: PaneOffer = {
@@ -22,7 +22,7 @@ interface Around {
   readonly boxesOfCallouts: CalloutsOnPage["boxes"];
   readonly keepPlacement: KeepPlacement;
   readonly neighborsOf: (opened: string) => Neighbors;
-  readonly kindsNow: () => CommentKinds | undefined;
+  readonly kinds: KindsOffered;
 }
 
 function keysBetween(
@@ -77,10 +77,10 @@ function markRead({ drafts, session }: Desk<"markRead">, { comments, lastRead }:
 
 export function openConversation(
   desk: Desk<"useTool" | "withdraw" | "pass" | "hide" | "markRead">,
-  { home, boxesOfCallouts, keepPlacement, neighborsOf, kindsNow }: Around,
+  { home, boxesOfCallouts, keepPlacement, neighborsOf, kinds }: Around,
 ) {
   const between = keysBetween(desk, neighborsOf);
-  const editor = openEditor(desk, { windowsIn: home.root, boxesOfCallouts, kindsNow });
+  const editor = openEditor(desk, { windowsIn: home.root, boxesOfCallouts, kinds });
   const { node, handle, place: standAtMark } = editor;
   const pane = home.paneOf(conversation.name);
   pane.node.append(pane.heading);

@@ -7,7 +7,6 @@ import {
   windowBox,
 } from "@melodic-software/design-system";
 
-import type { CommentKinds } from "../../core/comment-kinds.ts";
 import { type Attachment, attachmentsOf } from "../../core/files.ts";
 import { isAboutRequest, type Thread, threadIdOf } from "../../core/log.ts";
 import type { KnownComment } from "../../core/query.ts";
@@ -27,7 +26,7 @@ import { keysOfSent, keyToEdit } from "./change-sent.ts";
 import { detailsList } from "./details-list.ts";
 import { hideMark } from "./hide-mark.ts";
 import { holdFocus } from "./hold-focus.ts";
-import { kindField } from "./kind-field.ts";
+import { type KindsOffered, kindField } from "./kind-field.ts";
 import { restoreState } from "./restore-state.ts";
 import { suggestedEditFields } from "./suggested-edit-fields.ts";
 import { suggestedValues } from "./suggested-values.ts";
@@ -39,17 +38,17 @@ const leastUnits = { width: 16, height: 13 };
 interface Around {
   readonly windowsIn: ShadowRoot;
   readonly boxesOfCallouts: CalloutsOnPage["boxes"];
-  readonly kindsNow: () => CommentKinds | undefined;
+  readonly kinds: KindsOffered;
 }
 
 export function openEditor(
   desk: Desk<"useTool" | "withdraw" | "hide">,
-  { windowsIn, boxesOfCallouts, kindsNow }: Around,
+  { windowsIn, boxesOfCallouts, kinds }: Around,
 ) {
   const { drafts } = desk;
   const statusNow = ({ status: now }: KnownComment) => statusShown(now, desk);
   const field = wordsField(desk, word("editor.comment"));
-  const kind = kindField({ drafts, kindsNow });
+  const kind = kindField({ drafts, ...kinds });
   const suggestedEdits = suggestedEditFields(drafts, field.enter);
   const values = suggestedValues(drafts);
   const details = detailsList(drafts, field.send);

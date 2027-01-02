@@ -31,6 +31,7 @@ import { openDesk } from "./desk/desk.ts";
 import { bytesOf, openHost } from "./desk/host.ts";
 import { keepFocus } from "./desk/keep-focus.ts";
 import { openKeys } from "./desk/keys.ts";
+import type { HelpOfKind } from "./desk/kind-field.ts";
 import { openPictures } from "./desk/pictures.ts";
 import { openTheme, pageAtStart } from "./desk/theme.ts";
 import { buildWall, isStanding, openDoor } from "./desk/wall.ts";
@@ -77,6 +78,7 @@ export interface Ways {
   readonly hasAgent: boolean;
   readonly hasReplies: boolean;
   readonly hasReceiver: boolean;
+  readonly helpOfKind?: HelpOfKind;
   readonly hasRepository: boolean;
   readonly marksFrames: boolean;
   readonly details: readonly RecordedName[];

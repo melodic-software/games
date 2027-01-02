@@ -51,8 +51,8 @@ export function openViews(given: Given) {
   const wall = openWall({
     screen: given.screen,
     play: moves.play,
-    clicked: ({ show: { file, name }, point, seconds }) =>
-      spots.begin(name, { ...at.place, file, point, seconds }),
+    clicked: ({ show: { file, name: shows }, point, seconds }) =>
+      spots.begin({ ...at.place, file, shows, point, seconds }),
     moved: () => spots.moved(),
   });
   const panel = openPanel({

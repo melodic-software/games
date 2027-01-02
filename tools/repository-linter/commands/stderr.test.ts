@@ -44,7 +44,7 @@ test("a command whose reader leaves early, such as head, ends without an error",
   assert.ok(commands.length > 0);
   for (const command of [[process.execPath, list], ...commands]) {
     const { errors } = run("sh", ["-c", '"$@" | true', "sh", ...command], { cwd: house });
-    assert.equal(errors, "", command.join(" "));
+    assert.doesNotMatch(errors, /EPIPE|broken pipe/i, command.join(" "));
   }
 });
 

@@ -12,11 +12,12 @@ import {
   type Spot,
 } from "../../core/answer.ts";
 import { everyOption, type Plan, spotsAddress } from "../../core/plan.ts";
+import { timeOf } from "../media/media-player.ts";
 import { word } from "../strings.ts";
 import { lastSpotIn, type openSession } from "./session.ts";
 
 type Tool = typeof InPage;
-interface Pointed extends Pick<Spot, "file" | "point"> {
+interface Pointed extends Pick<Spot, "file" | "shows" | "point"> {
   readonly seconds?: number | undefined;
 }
 export interface PlaceOfSpot extends Place, Pointed {}
@@ -33,13 +34,17 @@ interface Given {
 
 const nowhere: SeenAt = { x: 0, y: 0 };
 
-const placeOf = ({ question, option, file, point, seconds }: PlaceOfSpot) => ({
+const placeOf = ({ question, option, file, shows, point, seconds }: PlaceOfSpot) => ({
   question,
   option,
   file,
+  shows,
   point,
   ...(seconds !== undefined && { seconds }),
 });
+
+const titleOf = ({ shows, seconds }: PlaceOfSpot): string =>
+  seconds === undefined ? shows : word("spot.at", { shows, time: timeOf(seconds) });
 
 /** The spots of the answer are the comments of screen-feedback. The answer alone keeps them. */
 export function openSpots({ plan, session, seenAt, goTo }: Given) {
@@ -48,17 +53,17 @@ export function openSpots({ plan, session, seenAt, goTo }: Given) {
   let feedback: Feedback | undefined;
   let waiting: ObjectHere | undefined;
 
-  const pinOf = (shows: string, spot: PlaceOfSpot): ObjectHere => ({
-    name: shows,
+  const pinOf = (spot: PlaceOfSpot): ObjectHere => ({
+    name: titleOf(spot),
     place: placeOf(spot),
     box: { ...(seenAt(spot) ?? nowhere), width: 0, height: 0 },
   });
   const adapter: Adapter = {
     objects: {
       hitTest: () => undefined,
-      getByName(name, place) {
+      getByName(_name, place) {
         const spot = place as unknown as PlaceOfSpot;
-        return { ...pinOf(name, spot), isHidden: !seenAt(spot) };
+        return { ...pinOf(spot), isHidden: !seenAt(spot) };
       },
     },
     subscribe(changed) {
@@ -80,9 +85,9 @@ export function openSpots({ plan, session, seenAt, goTo }: Given) {
         (optionIn(answer, place)?.spots ?? []).map((spot) => ({ ...place, ...spot })),
       )
       .toSorted((one, other) => one.id - other.id)
-      .map(({ id, shows, means, words, ...at }) => {
+      .map(({ id, means, words, ...at }) => {
         const said = { text: words, ...(means && { kind: means }) };
-        const comment = commentAtPlace({ name: shows, place: placeOf(at) }, said);
+        const comment = commentAtPlace({ name: titleOf(at), place: placeOf(at) }, said);
         known.set(comment.id, { id, at });
         return comment;
       });
@@ -90,13 +95,13 @@ export function openSpots({ plan, session, seenAt, goTo }: Given) {
   const newId = (): number =>
     1 + Math.max(lastSpotIn(session.now), ...[...known.values()].map(({ id }) => id));
   function spotIn(comment: InPage.Comment, { markedPlaceOf, kindOf, textOf }: Tool) {
-    const { name: shows, place } = markedPlaceOf(comment) ?? {};
+    const { place } = markedPlaceOf(comment) ?? {};
     const { id = newId(), at = place as PlaceOfSpot | undefined } = known.get(comment.id) ?? {};
-    if (!at || shows === undefined) {
+    if (!at) {
       return undefined;
     }
     known.set(comment.id, { id, at });
-    const { file, point, seconds } = at;
+    const { file, shows, point, seconds } = at;
     const spot: Spot = {
       id,
       file,
@@ -133,8 +138,8 @@ export function openSpots({ plan, session, seenAt, goTo }: Given) {
         changed();
       }
     },
-    begin(shows: string, spot: PlaceOfSpot): void {
-      const pin = pinOf(shows, spot);
+    begin(spot: PlaceOfSpot): void {
+      const pin = pinOf(spot);
       if (feedback) {
         feedback.startComment(pin);
       } else {
@@ -157,7 +162,12 @@ export function openSpots({ plan, session, seenAt, goTo }: Given) {
             }
           },
         },
-        commentKinds: Object.fromEntries(meanings.map((one) => [one, word(`spot.${one}`)])),
+        commentKinds: Object.fromEntries(
+          meanings.map((one) => [
+            one,
+            { label: word(`spot.${one}`), help: word(`spot.${one}.follows`) },
+          ]),
+        ),
       });
     },
   };
