@@ -34,7 +34,7 @@ function quoted(words: string): string {
 }
 
 function openingOf({ name, verdict }: AnsweredOption, isGone: boolean): string {
-  const told = isGone ? `${name}, no longer asked` : name;
+  const told = isGone ? `${name}, a removed option` : name;
   if (verdict) {
     return `${told}: ${word(`verdict.${verdict}`)}.`;
   }
@@ -111,9 +111,9 @@ export function openEvents({
     format: "tool-event",
     version: 1,
     id: randomUUID(),
-    name: `look.${what}`,
+    name: `design-round.${what}`,
     at: Date.now(),
-    from: "choose-look",
+    from: "open-design-round",
     text,
     data: { ...data },
   });
