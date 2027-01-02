@@ -99,11 +99,7 @@ export async function connectToOwnPages(
     }
   }
   function receive(message: Message): void {
-    const { id = 1, method, params } = message;
-    if (method === "Window.isLate") {
-      window.reject(new LateWindow());
-      return;
-    }
+    const { id = 1, params } = message;
     if (id <= 0) {
       waiting.get(id)?.(message);
       waiting.delete(id);
@@ -116,7 +112,12 @@ export async function connectToOwnPages(
   }
   async function receiveAll(): Promise<void> {
     for await (const line of linesOf(stdout)) {
-      receive(JSON.parse(line));
+      const message: Message = JSON.parse(line);
+      if (message.method === "Window.isLate") {
+        window.reject(new LateWindow());
+        return;
+      }
+      receive(message);
     }
     window.reject(new Error("The browser closed before its window was ready."));
     transport.onclose?.();
