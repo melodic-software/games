@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [tip-with, tip-without]
+        part: [tip-with, tip-without, pictures-with]
     steps:
       - name: Check out Repair
         uses: actions/checkout@v7
