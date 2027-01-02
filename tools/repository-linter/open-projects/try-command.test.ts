@@ -52,6 +52,26 @@ for (const [name, command, isGood, told] of [
   });
 }
 
+for (const [reason, isNamed] of [
+  ["Run: npx playwright-core install chromium", true],
+  ["There is no browser here", true],
+  ["ImageMagick is not on this computer", false],
+] as const) {
+  test(`the summary of a check that left out a test: ${reason}`, async () => {
+    const report = new Report();
+    const others = Array.from(
+      { length: 9 },
+      (_, place) => `﹣ wind ${place} (0.1ms) # Gust ${place}`,
+    );
+    const words = saying(
+      ["tests 11", "skipped 10", ...others, `﹣ sun (0.1ms) # ${reason}`].join("\n"),
+    );
+    assert.equal(await tryCommand({ words, isTest: true }, place, report), true);
+    const named = isNamed ? ", among them browser tests of light" : "";
+    assert.equal(report.summarize(), `GOOD, apart from 1 things that were not checked${named}.`);
+  });
+}
+
 const passingTitle = "an error is told once";
 const failingTitle = "the light stays on";
 

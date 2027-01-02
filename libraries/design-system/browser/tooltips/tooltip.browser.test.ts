@@ -211,6 +211,18 @@ test("A button that changed kept its first name.", inBrowser, async (t) => {
   assert.deepEqual(await spokenOf(page, "play"), { name: "Pause", description: "" });
 });
 
+test("A button whose shortcut changed kept the first one.", inBrowser, async (t) => {
+  const page = await openWithMouse(t);
+  const button = page.locator("#add");
+  const setShortcut = (key: string): Promise<void> =>
+    button.evaluate((control, given) => control.setAttribute("aria-keyshortcuts", given), key);
+  await setShortcut("N");
+  await restOn(page, add);
+  assert.deepEqual(await seenIn(page), ["Add", "N", "Or drop it here"]);
+  await setShortcut("M");
+  assert.deepEqual(await seenIn(page), ["Add", "M", "Or drop it here"]);
+});
+
 test("the description stands under the name, in lighter letters", inBrowser, async (t) => {
   const page = await openWithMouse(t);
   await restOn(page, add);
