@@ -146,6 +146,9 @@ async function hasAgreed(program: Duplex): Promise<boolean> {
       break;
     }
   }
+  if (begun.length < agreement.length) {
+    throw new Error("The program ended before it answered.");
+  }
   program.unshift(begun);
   return begun.toString("latin1").startsWith(agreement);
 }

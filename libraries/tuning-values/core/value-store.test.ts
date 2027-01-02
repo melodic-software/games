@@ -159,6 +159,14 @@ test("what came from elsewhere brings the name of its preset, and the other slot
   assert.deepEqual([book.isUnsaved("kites", "A"), book.isUnsaved("kites", "B")], [true, false]);
 });
 
+test("What came from elsewhere took the name of what was saved before it.", () => {
+  const book = new ValueBook([kites]);
+  const sent = book.sending("kites");
+  book.follow(kites, "Breeze");
+  book.keepAs("kites", "Gale", sent);
+  assert.equal(book.nameOf("kites", "A"), "Breeze");
+});
+
 test("a color that is automatic shows the one it follows, and stays automatic", () => {
   const { sail } = paint.values;
   const value: Value = { ...sail, start: "auto", now: "auto", auto: "#0aa0aa" };
