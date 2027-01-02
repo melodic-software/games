@@ -92,7 +92,11 @@ describe("room under the limits on active runs", () => {
 
   it("counts a started run that GitHub does not list yet", async () => {
     const { service } = openService({ port: { listRecentRuns: async () => [] } });
-    const started = await service.startBoundedRun("draftPrRun", { ...TARGET, task: "Change it" });
+    const started = await service.startBoundedRun("draftPrRun", {
+      ...TARGET,
+      title: "Check the title",
+      task: "Change it",
+    });
     assert.equal(started.runId, TEST_RUN_ID);
     assert.deepEqual((await service.describeTarget(TARGET)).activeRunLimits, {
       readonlyRun: { active: 0, limit: 3, startsLeft: 3 },
@@ -106,7 +110,11 @@ describe("room under the limits on active runs", () => {
     const { service } = openService({
       port: { listRecentRuns: async () => (isFound ? [] : undefined) },
     });
-    await service.startBoundedRun("draftPrRun", { ...TARGET, task: "Change it" });
+    await service.startBoundedRun("draftPrRun", {
+      ...TARGET,
+      title: "Check the title",
+      task: "Change it",
+    });
     isFound = false;
     const { activeRunLimits } = await service.describeTarget(TARGET);
     assert.deepEqual(activeRunLimits.draftPrRun, { active: null, limit: 2, startsLeft: null });
@@ -151,7 +159,11 @@ describe("rate limits of the login", () => {
 
   it("does not ask for them before a start", async () => {
     const { service, requests } = openService();
-    await service.startBoundedRun("readonlyRun", { ...TARGET, task: "Look around" });
+    await service.startBoundedRun("readonlyRun", {
+      ...TARGET,
+      title: "Check the title",
+      task: "Look around",
+    });
     assert.equal(requests.includes("rateLimits"), false);
   });
 

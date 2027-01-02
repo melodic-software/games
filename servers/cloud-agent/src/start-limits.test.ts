@@ -54,7 +54,11 @@ function openService(options: {
   });
   const start = async (kind: BoundedRunKind = "readonlyRun", repository = TEST_REPOSITORY) => {
     try {
-      await service.startBoundedRun(kind, { repository, task: "Look around" });
+      await service.startBoundedRun(kind, {
+        repository,
+        title: "Check the title",
+        task: "Look around",
+      });
       return STARTED;
     } catch (error) {
       assert.ok(error instanceof DiagnosticError);
@@ -91,7 +95,7 @@ describe("starts at the same moment", () => {
     const call = () =>
       client.callTool({
         name: "start_readonly_cloud_run",
-        arguments: { repository: TEST_REPOSITORY, task: "Look around" },
+        arguments: { repository: TEST_REPOSITORY, title: "Check the title", task: "Look around" },
       });
     try {
       const results = await Promise.all([call(), call()]);
@@ -140,7 +144,11 @@ describe("starts at the same moment", () => {
 
     const attempt = async (repository: string) => {
       try {
-        await service.startBoundedRun("readonlyRun", { repository, task: "Look around" });
+        await service.startBoundedRun("readonlyRun", {
+          repository,
+          title: "Check the title",
+          task: "Look around",
+        });
         return { outcome: STARTED, activeRuns: undefined };
       } catch (error) {
         assert.ok(error instanceof CloudAgentError);

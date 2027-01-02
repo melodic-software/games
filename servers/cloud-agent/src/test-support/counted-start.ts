@@ -81,7 +81,11 @@ async function startOnce(request: StartRequest): Promise<StartReport> {
     exec,
   });
   try {
-    await service.startBoundedRun("draftPrRun", { repository: TEST_REPOSITORY, task: "Change it" });
+    await service.startBoundedRun("draftPrRun", {
+      repository: TEST_REPOSITORY,
+      title: "Check the title",
+      task: "Change it",
+    });
     return { outcome: "STARTED", countedCalls };
   } catch (error) {
     if (error instanceof CloudAgentError && error.reasons !== undefined) {

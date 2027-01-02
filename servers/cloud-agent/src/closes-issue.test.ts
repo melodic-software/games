@@ -21,8 +21,8 @@ const CONFIG: ResolvedCloudAgentConfig = {
   readonlyRun: { workflow: TEST_WORKFLOW, maxActivePerRepository: 1 },
   draftPrRun: { workflow: TEST_WORKFLOW, maxActivePerRepository: 1 },
 };
-const START = { repository: TEST_REPOSITORY, task: "Change it" };
-const START_ARGV = ["--repo", START.repository, "--task", START.task];
+const START = { repository: TEST_REPOSITORY, title: "Check the title", task: "Change it" };
+const START_ARGV = ["--repo", START.repository, "--title", "Check the title", "--task", START.task];
 const DISPATCH = `gh.dispatch:${TEST_REPOSITORY}:${TEST_WORKFLOW}@${TEST_REF}:`;
 
 function openOptions() {
@@ -66,13 +66,18 @@ describe("naming the issue that a draft pull request run completes", () => {
       name: "sends the number as closes_issue",
       closesIssue: 223,
       argv: ["--closes-issue", "223"],
-      inputs: { task_instructions: START.task, closes_issue: "223", mode: "draft-pr" },
+      inputs: {
+        task_title: START.title,
+        task_instructions: START.task,
+        closes_issue: "223",
+        mode: "draft-pr",
+      },
     },
     {
       name: "sends no extra input without it",
       closesIssue: undefined,
       argv: [],
-      inputs: { task_instructions: START.task, mode: "draft-pr" },
+      inputs: { task_title: START.title, task_instructions: START.task, mode: "draft-pr" },
     },
   ]) {
     it(`${name}, over MCP and the CLI`, async () => {

@@ -102,7 +102,7 @@ async function startOverMcp(
   try {
     const result = await client.callTool({
       name,
-      arguments: { repository: TEST_REPOSITORY, task },
+      arguments: { repository: TEST_REPOSITORY, title: "Check the title", task },
     });
     return { failed: Boolean(result.isError), started: parseToolJson(result), ...requests };
   } finally {
@@ -119,7 +119,15 @@ async function startOverCli(task: string, state: GitHubState = {}) {
     },
     stderr: () => {},
   };
-  const argv = ["start-draft-pr", "--repo", TEST_REPOSITORY, "--task", task];
+  const argv = [
+    "start-draft-pr",
+    "--repo",
+    TEST_REPOSITORY,
+    "--title",
+    "Check the title",
+    "--task",
+    task,
+  ];
   assert.equal(await runCli(argv, { config: CONFIG, exec, io }), 0);
   return { started: JSON.parse(stdout), ...requests };
 }

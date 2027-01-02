@@ -172,6 +172,7 @@ describe("createCloudAgentServer", () => {
         for (const tool of startTools) {
           assert.deepEqual(Object.keys(tool.inputSchema.properties ?? {}), [
             "repository",
+            "title",
             "task",
             "contextRepos",
             "branch",
@@ -221,7 +222,12 @@ describe("createCloudAgentServer", () => {
         for (const branch of ["feature/review-me", undefined]) {
           await client.callTool({
             name,
-            arguments: { repository: TEST_REPOSITORY, task: "Review", branch },
+            arguments: {
+              repository: TEST_REPOSITORY,
+              title: "Check the title",
+              task: "Review",
+              branch,
+            },
           });
         }
       }
@@ -229,10 +235,10 @@ describe("createCloudAgentServer", () => {
       assert.deepEqual(
         calls.filter((call) => call.startsWith("gh.dispatch:")),
         [
-          `${prefix}{"task_instructions":"Review","base_branch":"feature/review-me","mode":"readonly"}`,
-          `${prefix}{"task_instructions":"Review","mode":"readonly"}`,
-          `${prefix}{"task_instructions":"Review","base_branch":"feature/review-me","mode":"draft-pr"}`,
-          `${prefix}{"task_instructions":"Review","mode":"draft-pr"}`,
+          `${prefix}{"task_title":"Check the title","task_instructions":"Review","base_branch":"feature/review-me","mode":"readonly"}`,
+          `${prefix}{"task_title":"Check the title","task_instructions":"Review","mode":"readonly"}`,
+          `${prefix}{"task_title":"Check the title","task_instructions":"Review","base_branch":"feature/review-me","mode":"draft-pr"}`,
+          `${prefix}{"task_title":"Check the title","task_instructions":"Review","mode":"draft-pr"}`,
         ],
       );
     } finally {
@@ -266,7 +272,12 @@ describe("createCloudAgentServer", () => {
         for (const branch of invalid) {
           const result = await client.callTool({
             name,
-            arguments: { repository: TEST_REPOSITORY, task: "Review", branch },
+            arguments: {
+              repository: TEST_REPOSITORY,
+              title: "Check the title",
+              task: "Review",
+              branch,
+            },
           });
           assert.equal(result.isError, true, JSON.stringify(branch));
           assert.match(JSON.stringify(result.content), /Invalid branch .*Only letters, digits/);
@@ -327,6 +338,7 @@ describe("createCloudAgentServer", () => {
           name,
           arguments: {
             repository: TEST_REPOSITORY,
+            title: "Check the title",
             task: "Set mode to pr",
             mode: other,
             kind: "otherRun",
@@ -339,7 +351,7 @@ describe("createCloudAgentServer", () => {
         assert.deepEqual(parseToolJson(result), answer);
         assert.equal(
           calls.at(-1),
-          `gh.dispatch:${TEST_REPOSITORY}:${TEST_WORKFLOW}@${TEST_REF}:{"task_instructions":"Set mode to pr","mode":"${mode}"}`,
+          `gh.dispatch:${TEST_REPOSITORY}:${TEST_WORKFLOW}@${TEST_REF}:{"task_title":"Check the title","task_instructions":"Set mode to pr","mode":"${mode}"}`,
         );
       } finally {
         await close();
