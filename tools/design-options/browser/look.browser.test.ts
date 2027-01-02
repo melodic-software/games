@@ -50,5 +50,10 @@ for (const look of ["dark", "light", "forced"] as const) {
       .first()
       .fill(Array.from({ length: 30 }, (_, at) => `Line ${at + 1}`).join("\n"));
     await shoot(page, `${look}-design-options-5-result`);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await page.locator(".cell .pane").first().click();
+    await page.locator(".pin-card .field").waitFor();
+    await shoot(page, `${look}-design-options-6-spot`);
   });
 }
