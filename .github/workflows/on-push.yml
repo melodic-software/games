@@ -13,14 +13,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [tip-with, tip-without, pictures-with]
+        part: [today, menus, pictures-with]
     steps:
       - name: Check out Repair
         uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: 68aa126aa72c1c131a810e3bfeb438015d7ff5b8
+          ref: 0e5abc47a27b965074fab0250995f5a213fda9dd
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -38,104 +38,61 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/pictures"
           case "$PART" in
-            tip-without) git checkout -q f0679499 -- ../../libraries/design-system/browser/tooltips/tooltip.ts ;;
             *without) git checkout -q 1188e8d2 -- browser ;;
           esac
-          cat > node/shots.browser.test.ts <<'EOF'
+          cat > node/today.browser.test.ts <<'EOF'
           import { test } from "node:test";
-          import { questions } from "../core/fixtures/changed-request.ts";
-          import { asked, atRow, commentOnRow } from "./fixtures/asked.ts";
-          const shot = (page, name) => page.screenshot({ path: process.env.RUNNER_TEMP + "/pictures/" + name + ".png" });
-          const looks = [
-            ["1280-light", { width: 1280, height: 720 }, {}], ["1280-dark", { width: 1280, height: 720 }, { colorScheme: "dark" }],
-            ["390", { width: 390, height: 844 }, {}], ["zoom-200", { width: 640, height: 400 }, {}], ["forced", { width: 1280, height: 720 }, { forcedColors: "active" }],
-          ];
-          for (const [name, size, media] of looks) test(name, { timeout: 60000 }, async () => {
-            await using cleanUp = new AsyncDisposableStack();
-            const { page, person } = await asked(cleanUp, "approve", atRow, size);
-            await page.emulateMedia(media); if (name.endsWith("dark")) await page.addStyleTag({ content: "html, body { background: #101418; color: #eee }" });
-            await person.pressSlowly("Request changes"); await page.waitForTimeout(400); await shot(page, name + "-1-pressed");
-            await page.keyboard.type("The title is too large"); await page.waitForTimeout(400); await shot(page, name + "-2-typed");
-            if (name === "1280-light") { await person.pressSlowly("Details").catch(() => 0); await page.waitForTimeout(400); await shot(page, name + "-3-details"); }
-          });
-          test("top", { timeout: 60000 }, async () => {
-            await using cleanUp = new AsyncDisposableStack();
-            const { page, person } = await asked(cleanUp, "approve", atRow);
-            await person.press("Details"); await person.press("Position"); await person.press("Top right"); await person.press("Details");
-            await person.pressSlowly("Request changes"); await page.waitForTimeout(400); await shot(page, "top-1-pressed");
-          });
-          test("text", { timeout: 60000 }, async () => {
-            await using cleanUp = new AsyncDisposableStack();
-            const { page, person } = await asked(cleanUp, "approve", { steps: [{ id: "first", questions: [questions.mark] }, { id: "next", questions: [{ ...questions.text, id: "why" }] }] });
-            await person.press("Details"); await person.press("Skip"); await person.sees("Why?"); await page.waitForTimeout(400); await shot(page, "text-1");
-          });
-          test("list", { timeout: 60000 }, async () => {
-            await using cleanUp = new AsyncDisposableStack();
-            const options = [{ id: "fits", label: "It fits" }, { id: "tight", label: "Too tight", needs: "text" }, { id: "other", label: "Another trouble with this row" }];
-            const { page, person } = await asked(cleanUp, "approve", { ...atRow, "steps[0].questions[0]": { id: "fit", question: "How does it fit?", kind: "single-select", options } });
-            await person.goToKey("Details"); await page.keyboard.press("2"); await page.waitForTimeout(400); await shot(page, "list-1-pressed");
-          });
-          test("comment", { timeout: 60000 }, async () => {
-            await using cleanUp = new AsyncDisposableStack();
-            const stage = await asked(cleanUp, "approve", atRow);
-            await stage.person.pressSlowly("Request changes"); await commentOnRow(stage, "Too dark"); await stage.page.waitForTimeout(400); await shot(stage.page, "comment-1");
-          });
-          EOF
-          cat > node/tap.browser.test.ts <<'EOF'
-          import { test } from "node:test";
-          import { atRow, request } from "./fixtures/asked.ts";
           import { newProfile } from "./fixtures/ordinary-browsers.ts";
           import { personAt } from "./fixtures/person.ts";
           import { serveWithTool } from "./fixtures/served-site.ts";
-          for (const isMobile of [true]) for (const what of ["Request changes", "Request changes+mouse"]) test(what + isMobile, { timeout: 60000 }, async () => {
+          import { comment, middle, useTool } from "./fixtures/stage.ts";
+
+          for (const kind of ["chromium", "firefox", "webkit"]) test("today " + kind, { timeout: 90000 }, async () => {
             await using cleanUp = new AsyncDisposableStack();
-            const { url, ask } = await serveWithTool(cleanUp);
-            const profile = await newProfile("webkit", cleanUp, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile });
-            await profile.addInitScript(() => { globalThis.heard = []; const nameOfIt = (one) => one?.className || one?.tagName || String(one); const usual = HTMLElement.prototype.focus; HTMLElement.prototype.focus = function (...given) { const row = ["CALL focus", nameOfIt(this), Math.round(performance.now()), "shown", this.checkVisibility()]; globalThis.heard.push(row); usual.apply(this, given); row.push("now", nameOfIt(this.getRootNode().activeElement), (new Error().stack ?? "").split("\n").slice(1, 4).map((line) => line.replace(/https?:[^ ]*\//, "")).join(" < ")); }; for (const type of ["focusin", "focusout", "change"]) addEventListener(type, (event) => globalThis.heard.push([type, Math.round(performance.now()), nameOfIt(event.target), "to", nameOfIt(event.relatedTarget)]), { capture: true }); const frames = globalThis.requestAnimationFrame; globalThis.requestAnimationFrame = (then) => frames((at) => { globalThis.heard.push(["frame", Math.round(performance.now())]); then(at); }); for (const type of ["touchstart", "touchend", "touchcancel", "pointerdown", "pointerup", "pointercancel", "mousedown", "mouseup", "click"]) addEventListener(type, (event) => { const row = [type, Math.round(event.timeStamp), "detail", event.detail, "at", event.clientX, event.clientY, event.constructor.name, event.pointerType, event.isTrusted]; globalThis.heard.push(row); setTimeout(() => row.push(event.defaultPrevented ? "PREVENTED" : "kept")); }, { capture: true, passive: true }); });
-            const page = await profile.newPage();
-            await page.emulateMedia({ reducedMotion: "no-preference" });
-            await page.goto(url + "page");
-            const person = await personAt(page);
-            await person.seesKey("Point");
-            await ask({ word: "request", request: request("approve", atRow) });
-            await person.sees("Is it good to merge?");
-            await page.waitForTimeout(700);
-            const [name, then] = what.split("+");
-            const at = name === "page" ? await page.evaluate(() => { const b = document.querySelector("#save").getBoundingClientRect(); return [b.x + 10, b.y + 10]; }) : await person.look((root, name) => { const one = [...root.querySelectorAll(".request :is(label, button)")].find((one) => one.checkVisibility() && one.textContent.includes(name)); const b = one.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }, name);
-            const state = () => person.look((root) => root.querySelector(".desk").dataset.small + " checked " + root.querySelectorAll(".choices :checked").length + " focus " + (root.activeElement?.className ?? "-"));
-            if (then === "mouse") await page.mouse.click(...at); else await page.touchscreen.tap(...at);
-            if (then === "key") await page.keyboard.press("Shift");
-            if (then === "twice") { await page.waitForTimeout(700); await page.touchscreen.tap(...at); }
-            await page.waitForTimeout(then === "wait" ? 5000 : 800);
-            console.log("TAP", what, isMobile, JSON.stringify({ at, now: await page.evaluate(() => Math.round(performance.now())), state: await state(), heard: await page.evaluate(() => globalThis.heard) }));
+            const { url } = await serveWithTool(cleanUp);
+            const profile = await newProfile(kind, cleanUp);
+            await profile.addInitScript(() => { globalThis.seen = []; addEventListener("contextmenu", (event) => { const row = []; globalThis.seen.push(row); setTimeout(() => row.push(event.defaultPrevented ? "no menu of the browser" : "menu of the browser")); }, true); document.addEventListener("contextmenu", () => globalThis.seen.push("the page hears it")); });
+            const page = await profile.newPage(); await page.goto(url + "page");
+            const person = await personAt(page); await comment(page, person, "#save"); await person.shows(["1"]);
+            const say = async (where) => { await page.waitForTimeout(300); console.log("TODAY", kind, where, JSON.stringify(await page.evaluate(() => globalThis.seen.splice(0)))); await page.keyboard.press("Escape"); };
+            const right = ({ x, y }) => page.mouse.click(x, y, { button: "right" });
+            const row = () => person.look((root) => { const b = root.querySelector(".thread").getBoundingClientRect(); return { x: b.x + 40, y: b.y + 10 }; });
+            await right(await person.pinAt("1")); await say("number");
+            await right(await row()); await say("comment in the list");
+            await right({ x: 600, y: 600 }); await say("page");
+            await useTool(page, person, "Point"); await right({ x: 600, y: 600 }); await say("page, tool on");
+            if (!(await page.evaluate(() => getComputedStyle(document.body).cursor === "crosshair"))) await useTool(page, person, "Point");
+            await right(await person.pinAt("1")); await say("number, tool on");
           });
           EOF
-          cat > node/room.browser.test.ts <<'EOF'
+          cat > node/shots.browser.test.ts <<'EOF'
           import { test } from "node:test";
-          import { request } from "./fixtures/asked.ts";
-          import { stageAt } from "./fixtures/callouts.ts";
-          import { pointAt } from "./fixtures/work-on-page.ts";
+          import { newProfile } from "./fixtures/ordinary-browsers.ts";
+          import { personAt } from "./fixtures/person.ts";
+          import { serveWithTool } from "./fixtures/served-site.ts";
+          import { comment, middle, useTool } from "./fixtures/stage.ts";
+
           const shot = (page, name) => page.screenshot({ path: process.env.RUNNER_TEMP + "/pictures/" + name + ".png" });
-          for (const [name, size] of [["room-200", { width: 640, height: 400 }], ["room-1280", { width: 1280, height: 800 }]]) test(name, { timeout: 60000 }, async () => {
+          for (const [name, size, media] of [["1280-light", { width: 1280, height: 800 }, {}], ["1280-dark", { width: 1280, height: 800 }, { colorScheme: "dark" }], ["390", { width: 390, height: 844 }, {}], ["zoom-200", { width: 640, height: 400 }, {}], ["forced", { width: 1280, height: 800 }, { forcedColors: "active" }]]) test(name, { timeout: 90000 }, async () => {
             await using cleanUp = new AsyncDisposableStack();
-            const { page, person, ask } = await stageAt(cleanUp, "/page", size);
-            await pointAt(page, person, "#save");
-            await person.goToKey("Suggest edit"); await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Tab"); await page.waitForTimeout(300); await shot(page, name + "-1-suggest");
-            await person.goToKey("Comment"); await person.write("Wider"); await page.keyboard.press("Control+Enter"); await person.seesNoLonger("Send now");
-            for (const { id } of (await ask({ word: "listen" })).batches) await ask({ word: "ack", batch: id });
-            await ask({ word: "reply", replies: [{ comment: "c1", status: "question", text: "How wide?" }] });
-            await person.press("1"); await person.press("Detach Conversation"); await person.seesKey("In the panel");
-            await person.goToKey("Hide this mark"); await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Tab"); await page.waitForTimeout(300); await shot(page, name + "-2-hide");
-            await ask({ word: "request", request: request("approve", { "steps[0].target.selector": "#save" }) });
-            await person.sees("Is it good to merge?"); await person.pressSlowly("Request changes"); await page.waitForTimeout(600); await shot(page, name + "-3-asked"); console.log("ROOM", name, JSON.stringify(await person.look((root) => [...root.querySelectorAll(".desk, .own-window, .told")].filter((one) => one.checkVisibility()).map((one) => { const b = one.getBoundingClientRect(); return [one.className, one.style.cssText, b.x, b.y, b.width, b.height].join(" "); }))));
+            const { url } = await serveWithTool(cleanUp);
+            const page = await (await newProfile("chromium", cleanUp, { viewport: size })).newPage();
+            await page.emulateMedia(media); await page.goto(url + "page");
+            if (name.endsWith("dark")) await page.addStyleTag({ content: "html, body { background: #101418; color: #eee }" });
+            const person = await personAt(page); await comment(page, person, "#save"); await person.shows(["1"]);
+            const right = ({ x, y }) => page.mouse.click(x, y, { button: "right" });
+            await right(await person.pinAt("1")); await page.waitForTimeout(500); await shot(page, name + "-1-number"); await page.keyboard.press("Escape");
+            await person.look((root) => root.querySelector(".thread").scrollIntoView({ block: "center" }));
+            const row = await person.look((root) => { const b = root.querySelector(".thread").getBoundingClientRect(); return { x: b.x + 60, y: b.y + 14 }; });
+            await right(row); await page.waitForTimeout(500); await shot(page, name + "-2-list"); await page.keyboard.press("Escape");
+            await useTool(page, person, "Point"); await right(await middle(page, "h1")); await page.waitForTimeout(500); await shot(page, name + "-3-page");
+            if (name === "1280-light") { await person.press("Comment here"); await page.waitForTimeout(500); await shot(page, name + "-4-comment-here"); }
           });
           EOF
           case "$PART" in
-            tap*) node --test --test-concurrency=1 node/tap.browser.test.ts ;;
-            pictures*) node --test --test-concurrency=1 node/shots.browser.test.ts node/room.browser.test.ts ;;
-            request*) node --test --test-concurrency=2 node/answer-request.browser.test.ts node/small-form.browser.test.ts node/request-by-keyboard.browser.test.ts node/ended-request.browser.test.ts node/hosted-request.browser.test.ts ;;
-            tip-*) node --test --test-concurrency=2 ../../libraries/design-system/browser/tooltips/tooltip.browser.test.ts node/words-asked-for.browser.test.ts node/tooltips.browser.test.ts node/single-key-shortcuts.browser.test.ts ;;
-            with*) node --test --test-concurrency=2 node/words-asked-for.browser.test.ts node/own-windows.browser.test.ts ;;
+            today) git checkout -q e0f7d6f5 -- browser ../../libraries/design-system; node --test node/today.browser.test.ts ;;
+            pictures-with) node --test node/shots.browser.test.ts ;;
+            menus) node --test --test-concurrency=2 node/context-menus.browser.test.ts ../../libraries/design-system/browser/tooltips/tooltip.browser.test.ts ../../libraries/design-system/browser/controls/*.browser.test.ts ;;
           esac
       - name: Keep the pictures
         if: ${{ !cancelled() }}
