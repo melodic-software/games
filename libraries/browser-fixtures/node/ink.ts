@@ -77,7 +77,11 @@ export function inkIn(
   };
   const columns = range({
     from: Math.max(0, Math.ceil(face.left), Math.floor(sign.left)),
-    to: Math.min(width, Math.floor(face.right), Math.ceil(sign.right)),
+    to: Math.min(
+      width,
+      Math.floor(face.right),
+      isLetter ? Math.floor(sign.right) : Math.ceil(sign.right),
+    ),
   });
   const rows = range({
     from: Math.max(0, Math.ceil(face.top), Math.floor(sign.top)),
