@@ -124,6 +124,40 @@ test("a card keeps its size where the first thing cannot stay clear of it", () =
   assert.deepEqual({ width, height }, card);
 });
 
+test("where windows cannot stay clear, the keys in their heads still do", () => {
+  const small = { left: 0, top: 0, right: 640, bottom: 400 };
+  const mark = { left: 12, right: 150, top: 220, bottom: 300 };
+  const files = { left: 12, right: 236, top: 229, bottom: 388 };
+  const panel = { left: 236, right: 628, top: 146, bottom: 388 };
+  const key = (left: number, top: number) => ({ left, right: left + 28, top, bottom: top + 28 });
+  const keys = [
+    key(485, 156),
+    key(520, 156),
+    key(555, 156),
+    key(590, 156),
+    key(165, 239),
+    key(200, 239),
+  ];
+  const clear = [panel, files];
+  const least = { width: 224, height: 182 };
+  const around = { things: [mark, panel, files], room: small, gap: 8, clear, least } as const;
+  const card = { width: 322, height: 290 };
+  const isOver = (one: typeof mark, { left, top, width, height }: ReturnType<typeof besidePlace>) =>
+    !isApart([one.left, one.right], [left, left + width]) &&
+    !isApart([one.top, one.bottom], [top, top + height]);
+  const without = besidePlace(card, around);
+  assert.ok(
+    keys.some((one) => isOver(one, without)),
+    "the keys alone do not matter",
+  );
+  const placed = besidePlace(card, { ...around, keys });
+  assert.deepEqual(
+    keys.filter((one) => isOver(one, placed)),
+    [],
+  );
+  assert.ok(placed.width >= least.width && placed.height >= least.height);
+});
+
 test("a card says so when it cannot help hiding a thing", () => {
   const filled = { left: 0, right: 1000, top: 0, bottom: 600 };
   const card = { width: 400, height: 600 };

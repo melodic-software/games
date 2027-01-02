@@ -1,4 +1,4 @@
-import { icon, make, say, unitOf } from "@melodic-software/design-system";
+import { icon, make, say, unitOf, watchSizes } from "@melodic-software/design-system";
 
 import { corners, type Position, sides } from "../../core/docking.ts";
 import { type Corner, freeCorner } from "../../core/free-corner.ts";
@@ -246,7 +246,7 @@ export function openPanel(
       }
     }
   }
-  const newSize = new ResizeObserver(arrange);
+  const newSize = watchSizes(arrange);
   return {
     node,
     home,

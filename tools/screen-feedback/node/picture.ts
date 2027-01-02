@@ -7,7 +7,8 @@ const tooLate = Symbol("too late");
 type Step = "waiting" | "finding" | "hiding" | "capturing" | "showing";
 interface Hiding {
   findClosedRoots(): Promise<boolean>;
-  hide(withMarks: boolean): Promise<boolean>;
+  hideFrames(withMarks: boolean): Promise<boolean>;
+  hidePage(withMarks: boolean): Promise<boolean>;
   show(): Promise<boolean>;
 }
 interface Wanted {
@@ -18,7 +19,7 @@ interface Waiting extends Wanted {
   readonly taken: Promise<string>;
 }
 
-export function openCamera({ findClosedRoots, hide, show }: Hiding) {
+export function openCamera({ findClosedRoots, hideFrames, hidePage, show }: Hiding) {
   let lastTaken: Promise<unknown> = Promise.resolve();
   let waiting: Waiting | undefined;
 
@@ -47,7 +48,10 @@ export function openCamera({ findClosedRoots, hide, show }: Hiding) {
     );
     begun();
     const isFound = isMyTurn && (await inTime("finding", findClosedRoots()));
-    const isHidden = isFound && (await inTime("hiding", hide(withMarks)));
+    const isHidden =
+      isFound &&
+      (await inTime("hiding", hideFrames(withMarks))) &&
+      (await inTime("hiding", hidePage(withMarks)));
     const picture =
       isHidden &&
       (await inTime(
