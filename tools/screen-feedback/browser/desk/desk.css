@@ -606,7 +606,7 @@
   grid-column: 1;
 }
 .writing-field {
-  box-shadow: inset 0 0 0 1px var(--sheet-edge);
+  --field-edge: var(--sheet-edge);
 }
 @media (width < 480px) {
   .desk {

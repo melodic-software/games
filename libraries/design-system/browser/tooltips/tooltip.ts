@@ -11,6 +11,25 @@ const leaveMilliseconds = 400;
 const textSources = ["title", "aria-label", "aria-description"];
 const closingKinds = ["pointerdown", "keydown", "wheel"] as const;
 
+function isInView(control: HTMLElement): boolean {
+  const { left, right, top, bottom } = control.getBoundingClientRect();
+  const [x, y] = [(left + right) / 2, (top + bottom) / 2];
+  const holds = (box: Pick<DOMRect, "left" | "right" | "top" | "bottom">): boolean =>
+    x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+  let { position } = getComputedStyle(control);
+  for (let at = control.parentElement; at && position !== "fixed"; at = at.parentElement) {
+    const style = getComputedStyle(at);
+    if (position === "absolute" && style.position === "static") {
+      continue;
+    }
+    if (style.overflow !== "visible" && !holds(at.getBoundingClientRect())) {
+      return false;
+    }
+    ({ position } = style);
+  }
+  return holds({ left: 0, top: 0, right: innerWidth, bottom: innerHeight });
+}
+
 function makeCard() {
   const name = make("span");
   const key = make("kbd");
@@ -28,7 +47,7 @@ function makeCard() {
     }
   };
   function show(control: HTMLElement): boolean {
-    const lines = control.checkVisibility() ? readLines(control) : undefined;
+    const lines = control.checkVisibility() && isInView(control) ? readLines(control) : undefined;
     if (!lines) {
       hide();
       return false;
@@ -91,6 +110,11 @@ function makeTooltip() {
     watch,
     open,
     close,
+    follow(): void {
+      if (shown && !show(shown)) {
+        close();
+      }
+    },
     openSoon(control: HTMLElement, isByKeyboard = false): void {
       watch(control);
       clearTimeout(opening);
@@ -130,6 +154,7 @@ export function openTips(root: ShadowRoot): () => void {
   for (const kind of closingKinds) {
     hearFirst({ root, signal }, kind, tooltip.close);
   }
+  hearFirst({ root, signal }, "scroll", tooltip.follow);
   root.addEventListener("focusout", tooltip.close, { signal });
   const mouse = followMouse({ root, tooltip, signal });
   const stopLongPress = openOnLongPress({

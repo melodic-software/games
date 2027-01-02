@@ -13,7 +13,10 @@ export function followDrag(node: HTMLElement, { take, move, release }: Hand): ()
   node.addEventListener(
     "pointerdown",
     (event) => {
-      if (event.button !== 0) {
+      const { target } = event;
+      const control = target instanceof Element ? target.closest("button, a, input") : null;
+      const isOfOther = control !== null && control !== node && node.contains(control);
+      if (event.button !== 0 || isOfOther) {
         return;
       }
       event.preventDefault();

@@ -21,7 +21,7 @@ const pages = {
     },
     keys: ["1", "2"],
   },
-  review: { answers: { "/rounds": { rounds: [round] } }, keys: ["1", "2"] },
+  review: { answers: { "/rounds": { rounds: [round] } }, keys: ["2", "1"] },
 };
 
 async function answerAs(page: Page, answers: Readonly<Record<string, unknown>>): Promise<void> {
@@ -41,9 +41,14 @@ for (const [name, { answers, keys }] of Object.entries(pages)) {
       await answerAs(page, answers);
       await page.goto(new URL("/", page.url()).href);
       await page.getByRole("button").first().waitFor();
+      const seen = (): Promise<string> => page.locator("body").ariaSnapshot();
       for (const key of ["", ...keys]) {
         if (key) {
+          const before = await seen();
           await page.keyboard.press(key);
+          while ((await seen()) === before) {
+            await page.waitForTimeout(20);
+          }
         }
         await page.waitForTimeout(300);
         for (const colorScheme of ["light", "dark"] as const) {
