@@ -1,0 +1,56 @@
+name: On Push
+on:
+  push:
+    branches: [measure/words-pictures]
+permissions:
+  contents: read
+concurrency:
+  group: measure-words-pictures
+  cancel-in-progress: true
+jobs:
+  take-pictures:
+    name: Take Pictures
+    if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
+    runs-on: ${{ vars.RUNNER_ROLE_HOSTED_BUILD || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - state: before
+            commit: 8fca12a0da628e6442fcb1e1fe8806dff50ae624
+          - state: after
+            commit: eb1a0d0b85b4eb2af026b34cb9b21661ed7e9803
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Take the texts of one state
+        env:
+          COMMIT: ${{ matrix.commit }}
+        run: git checkout "$COMMIT" -- tools/screen-feedback libraries
+      - name: Put the walk back
+        run: git checkout HEAD -- tools/screen-feedback/node/words-pictures.browser.test.ts
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+          cache: npm
+      - name: Install packages
+        run: npm ci --ignore-scripts
+      - name: Install the browser
+        run: npx playwright-core install --with-deps chromium
+      - name: Use the tool
+        working-directory: tools/screen-feedback
+        env:
+          LOOK_PICTURES: ${{ runner.temp }}/pictures
+        run: node --test node/words-pictures.browser.test.ts
+      - name: Keep the pictures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pictures-${{ matrix.state }}
+          path: ${{ runner.temp }}/pictures
+          retention-days: 3
