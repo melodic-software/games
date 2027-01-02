@@ -6,7 +6,7 @@ import {
   fileAt,
   type LocalServer,
   pageAt,
-  pagesFrom,
+  preloadPages,
   serveLocally,
 } from "@melodic-software/local-web-server";
 
@@ -27,7 +27,7 @@ interface Given {
 
 const core = fileURLToPath(new URL(".", import.meta.resolve("../core/plan.ts")));
 
-export function serveRound(given: Given): Promise<LocalServer> {
+export async function serveRound(given: Given): Promise<LocalServer> {
   const { plan, shows, answers, copies, game, port } = given;
   const itsPlan: Plan =
     plan.game && game ? { ...plan, game: { ...plan.game, address: game.address } } : plan;
@@ -49,7 +49,7 @@ export function serveRound(given: Given): Promise<LocalServer> {
     openToAll: [inGameAddress],
     onlyInFrames: pages,
     answers: {
-      "GET /": pagesFrom({
+      "GET /": await preloadPages({
         folder: join(import.meta.dirname, "../browser"),
         start: "index.html",
         folders: { core },
