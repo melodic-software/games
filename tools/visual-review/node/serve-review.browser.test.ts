@@ -88,7 +88,10 @@ test(
     await reaches(page, size.width);
     const near = await boxes(page, ".pane img");
     for (const { left, top, height } of near) {
-      assert.deepEqual([height, left % 1, top % 1], [size.height, 0, 0]);
+      assert.deepEqual(
+        [height, Number.isInteger(left), Number.isInteger(top)],
+        [size.height, true, true],
+      );
     }
     await page.mouse.click(before.left + 50, before.top + 50);
     await reaches(page, before.width);

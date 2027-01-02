@@ -1,9 +1,9 @@
 import { make, openScreen, reasonOf } from "@melodic-software/design-system";
 
-import type { Review, Scheme } from "../core/review.ts";
+import { askedAbout, hashOf, type Review, type Scheme } from "../core/review.ts";
 import { openBar, wordsOf } from "./bar.ts";
 import { handOver } from "./hand-over.ts";
-import { hashOf, type Place, pairIn, placeIn } from "./place.ts";
+import { pairIn, pictureIn } from "./place.ts";
 import { word } from "./strings.ts";
 import { openViewer } from "./viewer.ts";
 
@@ -13,6 +13,12 @@ const screen = openScreen({
 });
 const isLight = matchMedia("(prefers-color-scheme: light)");
 const isForced = matchMedia("(forced-colors: active)");
+
+interface Now {
+  readonly index: number;
+  readonly picture: string;
+  readonly scheme?: Scheme | undefined;
+}
 
 function schemeOfComputer(): Scheme {
   if (isForced.matches) {
@@ -36,40 +42,38 @@ function showReview({ title, isCompared, changes }: Review): void {
     step: (by) => go(now.index + by),
     chooseScheme(scheme) {
       wanted = scheme;
-      go(now.index);
+      openAgain();
     },
   });
   let wanted: Scheme | undefined;
-  let now: { index: number } & Place = { index: -1, picture: "" };
+  let now: Now = { index: -1, picture: "" };
 
   function go(index: number): void {
     const change = changes[index];
     if (change) {
-      const { scheme } = pairIn(change, wanted, schemeOfComputer());
-      location.hash = hashOf({ picture: change.picture, scheme });
+      location.hash = hashOf(change.picture);
     }
   }
-  async function open(place: Partial<Place>): Promise<void> {
+  async function open(name: string | undefined): Promise<void> {
     const index = Math.max(
       0,
-      changes.findIndex(({ picture }) => picture === place.picture),
+      changes.findIndex(({ picture }) => picture === name),
     );
     const change = changes[index];
     if (!change) {
       return;
     }
-    const pair = pairIn(change, place.scheme, wanted, schemeOfComputer());
+    const pair = pairIn(change, wanted, schemeOfComputer());
     const { picture } = change;
     const { scheme } = pair;
-    const hash = hashOf({ picture, scheme });
     const look = index === now.index ? viewer.looking.goal : undefined;
     now = { index, picture, scheme };
-    if (location.hash !== hash) {
-      history.replaceState(null, "", hash);
+    if (location.hash !== hashOf(picture)) {
+      history.replaceState(null, "", hashOf(picture));
     }
     document.title = `${change.title} - ${title}`;
     await viewer.show({
-      key: hash,
+      key: `${picture} ${scheme}`,
       name: isCompared ? undefined : change.title,
       pair,
       area: change.area,
@@ -79,14 +83,32 @@ function showReview({ title, isCompared, changes }: Review): void {
     }
     bar.show({ change, number: index + 1, scheme });
   }
-  const follow = (): void => void open(placeIn(location.hash)).catch(showProblem);
+  const show = (picture: string | undefined): void => void open(picture).catch(showProblem);
+  const openAgain = (): void => show(now.picture);
+  const follow = (): void => show(pictureIn(location.hash));
+  function followQuestion(): void {
+    const asked = document.documentElement.getAttribute(askedAbout);
+    bar.showSteps(asked === null);
+    if (asked !== null) {
+      go(Number(asked) - 1);
+    }
+  }
   const pictures = make("slot", { name: "pictures" });
   screen.add(make("main", { class: "review" }, viewer.names, pictures, bar.node));
   screen.listen(bar.keys);
+  const questions = new MutationObserver(followQuestion);
+  questions.observe(document.documentElement, { attributeFilter: [askedAbout] });
   addEventListener("hashchange", follow);
-  addEventListener("pagehide", viewer.stop, { once: true });
+  addEventListener(
+    "pagehide",
+    () => {
+      viewer.stop();
+      questions.disconnect();
+    },
+    { once: true },
+  );
   for (const query of [isLight, isForced]) {
-    query.addEventListener("change", () => go(now.index));
+    query.addEventListener("change", openAgain);
   }
   follow();
   handOver({
@@ -100,8 +122,9 @@ function showReview({ title, isCompared, changes }: Review): void {
       }),
       now: { picture: now.picture, scheme: now.scheme, look: viewer.looking.goal },
     }),
-    async restore({ look, ...place }) {
-      await open(place);
+    async restore({ look, picture, scheme }) {
+      wanted = scheme;
+      await open(picture);
       viewer.looking.put(look);
     },
   });

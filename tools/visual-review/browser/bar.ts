@@ -57,6 +57,8 @@ export function openBar({ viewer, count, step, chooseScheme }: Given) {
     viewer.showChange,
     "small",
   );
+  const steps = make("div", { class: "keys" }, back, place, on);
+  const isStepping = (): boolean => !steps.hidden;
   const pictures = word("keys.pictures");
   const keys: readonly KeyAction[] = [
     {
@@ -64,6 +66,7 @@ export function openBar({ viewer, count, step, chooseScheme }: Given) {
       shown: "←",
       does: word("change.previous"),
       group: word("keys.changes"),
+      isReady: isStepping,
       press: () => step(-1),
     },
     {
@@ -71,6 +74,7 @@ export function openBar({ viewer, count, step, chooseScheme }: Given) {
       shown: "→",
       does: word("change.next"),
       group: word("keys.changes"),
+      isReady: isStepping,
       press: () => step(1),
     },
     {
@@ -128,7 +132,7 @@ export function openBar({ viewer, count, step, chooseScheme }: Given) {
     "div",
     { class: "bar" },
     make("div", { class: "about" }, title, " ", words),
-    make("div", { class: "keys" }, back, place, on),
+    steps,
     make(
       "div",
       { class: "keys" },
@@ -155,6 +159,9 @@ export function openBar({ viewer, count, step, chooseScheme }: Given) {
     node,
     content,
     keys,
+    showSteps(isWanted: boolean): void {
+      steps.hidden = !isWanted;
+    },
     showZoom(now: number): void {
       say(percent, word("zoom.percent", { percent: now }));
     },

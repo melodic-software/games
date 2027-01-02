@@ -4,10 +4,10 @@ import type { Answers, Change, Missing, Settings } from "#core/answering.ts";
 import { saidTo } from "#core/answering.ts";
 import type { FeedbackRequest, Question, Step } from "#core/generated/feedback-request.ts";
 import type { Setting } from "#core/page-value.ts";
-import { pageAt } from "#core/url.ts";
 
 import type { Desk } from "../../slice.ts";
 import { word } from "../../strings.ts";
+import { isHere } from "../../surface/describe.ts";
 import { viewOf } from "./kinds.ts";
 import { tunesOf } from "./tunes.ts";
 
@@ -50,13 +50,13 @@ function compareLever(compare: StepActs["compare"]) {
     look: "small",
   });
 }
-function linkTo(page: string | undefined): HTMLElement[] {
-  const url = page === undefined ? undefined : new URL(page, location.href).href;
-  if (url === undefined || pageAt(url) === pageAt(location.href)) {
-    return [];
+function linkTo(page: string | undefined): HTMLAnchorElement | undefined {
+  if (page === undefined) {
+    return undefined;
   }
-  const face = { class: "cap small", href: url, title: word("request.openPageHelp") };
-  return [make("a", face, word("request.openPage"))];
+  const href = new URL(page, location.href).href;
+  const face = { class: "cap small", href, title: word("request.openPageHelp") };
+  return make("a", face, word("request.openPage"));
 }
 const paragraphs = (...all: readonly (string | false | undefined)[]): HTMLElement[] =>
   all.flatMap((words) => (words ? [make("p", { class: "lines" }, words)] : []));
@@ -85,6 +85,7 @@ export function stepView({ screen, request, step, isFirst, acts }: Given): StepV
   const tunes = tunesOf({ screen, values: request.values ?? {}, step, tune: acts.tune });
   const compare = step.before && compareLever(acts.compare);
   compare?.node.classList.add("compare");
+  const link = linkTo(step.page);
   const isElsewhere = (words: string | undefined): string | undefined =>
     words === title || words === about ? undefined : words;
   return {
@@ -94,7 +95,7 @@ export function stepView({ screen, request, step, isFirst, acts }: Given): StepV
       ...(compare ? [compare.node] : []),
       ...views.map(({ node }) => node),
       ...tunes.nodes,
-      ...linkTo(step.page),
+      ...(link ? [link] : []),
     ],
     more: [
       ...(isFirst && request.purpose
@@ -113,6 +114,9 @@ export function stepView({ screen, request, step, isFirst, acts }: Given): StepV
         view.show(saidTo(answers, question.id), onPage);
       }
       tunes.show(answers, onPage);
+      if (link) {
+        link.hidden = isHere(link.href);
+      }
     },
     pick(index) {
       const pick = views.find(({ view }) => view.pick)?.view.pick;

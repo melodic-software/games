@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "PictureCaptions",
-  "description": "What a person reads above pictures before and after a change, and in which order they come.",
+  "description": "What a person reads about pictures before and after a change, and in which order they come.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "version", "title", "changes"],
@@ -18,7 +18,8 @@
     "title": {
       "type": "string",
       "minLength": 1,
-      "description": "What changes, such as: Door with a bell."
+      "description": "What changes, such as: Door with a bell.",
+      "maxLength": 60
     },
     "changes": {
       "type": "array",
@@ -36,7 +37,8 @@
           "title": {
             "type": "string",
             "minLength": 1,
-            "description": "What is seen. Left out, it is the name of the picture."
+            "description": "What is seen. Left out, it is the name of the picture.",
+            "maxLength": 60
           },
           "words": {
             "type": "string",

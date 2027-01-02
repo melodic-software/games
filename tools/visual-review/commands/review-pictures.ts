@@ -1,8 +1,12 @@
 import { randomUUID } from "node:crypto";
 
-import { screenFeedback } from "@melodic-software/screen-feedback/http-handler.ts";
+import type { Answers } from "@melodic-software/local-web-server";
+import { callerFolder } from "@melodic-software/screen-feedback/caller-folder.ts";
+import { screenFeedback, scriptOfTool } from "@melodic-software/screen-feedback/http-handler.ts";
 
 import { word } from "../browser/strings.ts";
+import { requestFor } from "../node/ask-for-answers.ts";
+import { ask, openInWindow } from "../node/feedback-command.ts";
 import type { PictureCaptions } from "../node/generated/picture-captions.ts";
 import type { ToolEvent } from "../node/generated/tool-event.ts";
 import { serveReview } from "../node/serve-review.ts";
@@ -11,11 +15,17 @@ interface Given {
   readonly before?: string;
   readonly after: string;
   readonly captions?: PictureCaptions;
+  readonly open: boolean;
   readonly port: number;
 }
 interface Doors {
   readonly tell: (event: ToolEvent) => void;
 }
+
+const withoutTool: Answers = {
+  [`GET ${scriptOfTool}`]: () =>
+    new Response("", { headers: { "content-type": "text/javascript" } }),
+};
 
 function untilStopped(): Promise<void> {
   const { promise, resolve } = Promise.withResolvers<void>();
@@ -40,22 +50,32 @@ const eventOf = (
   data,
 });
 
-export async function run({ captions, ...given }: Given, { tell }: Doors): Promise<ToolEvent> {
+export async function run(given: Given, { tell }: Doors): Promise<ToolEvent> {
+  const { captions, open: isOpened, ...folders } = given;
   const stopped = untilStopped();
-  const folder = process.cwd();
+  const joined = Promise.withResolvers<void>();
   const title = captions?.title ?? word(given.before ? "page.title" : "page.title.pictures");
-  const { server, review } = await serveReview({
-    ...given,
+  const { server, review, seen } = await serveReview({
+    ...folders,
     title,
     captions: captions?.changes ?? [],
-    feedback: screenFeedback(folder),
+    feedback: isOpened ? withoutTool : screenFeedback(callerFolder, joined.resolve),
   });
   await using _served = server;
   const { address } = server;
-  const about = { address, changes: review.changes.length };
+  const count = review.changes.length;
+  const request = count > 0 ? requestFor(review, seen) : undefined;
+  const about = { address, changes: count, ...(request && { request: request.id }) };
   console.error(`Open ${address} (${title}). Ctrl+C ends it.`);
-  const heard = `What a person says there comes from "screen-feedback listen" in ${folder}.`;
-  tell(eventOf("opened", `${title}, ${about.changes} changes, is at ${address} ${heard}`, about));
+  const heard = `The answers come from "screen-feedback listen" in ${callerFolder}.`;
+  tell(eventOf("opened", `${title}, ${count} to look at, is at ${address} ${heard}`, about));
+  const fail = (error: Error): void => console.error(error.message);
+  if (isOpened) {
+    await openInWindow(address).then(joined.resolve, fail);
+  }
+  if (request) {
+    joined.promise.then(() => ask(address, request)).catch(fail);
+  }
   await stopped;
   return eventOf("closed", `${title} is closed.`, about);
 }

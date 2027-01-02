@@ -11,6 +11,8 @@
   },
   "exports": {
     "./adapter.ts": "./browser/adapter.ts",
+    "./caller-folder.ts": "./node/caller-folder.ts",
+    "./command.ts": "./commands/screen-feedback.ts",
     "./http-handler.ts": "./node/http-handler.ts",
     "./in-page.ts": "./browser/in-page.ts",
     "./vite-plugin.ts": "./node/vite-plugin.ts"

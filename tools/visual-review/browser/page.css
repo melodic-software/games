@@ -7,7 +7,7 @@
 }
 footer {
   --feedback-width: calc(30 * var(--u));
-  --feedback-height: calc(7.75 * var(--u));
+  --feedback-height: calc(10.5 * var(--u));
   min-height: var(--feedback-height);
   padding: var(--space-near) var(--feedback-width) var(--space-near) var(--space);
   border-top: 1px solid var(--paint-edge);
@@ -26,14 +26,18 @@ footer {
 }
 .sides {
   display: grid;
+  block-size: round(up, calc(1.85 * var(--u)), 1px);
+  align-items: center;
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
   gap: var(--space-tight);
   background: var(--glass);
   color: var(--on-glass);
 }
+.sides:empty {
+  block-size: 0;
+}
 .sides h2 {
-  padding: var(--space-tight) var(--space);
   text-align: center;
 }
 .about {

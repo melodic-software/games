@@ -1,15 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { hashOf, pairIn, placeIn } from "./place.ts";
+import { hashOf } from "../core/review.ts";
+import { pairIn, pictureIn } from "./place.ts";
 
-test("the address of a pair leads back to it, whatever its name is", () => {
-  const places = [{ picture: "door" }, { picture: "garden/gate 100%", scheme: "dark" }] as const;
+test("the address of a picture leads back to it, whatever its name is", () => {
+  const names = ["door", "garden/gate 100%"];
   assert.deepEqual(
-    places.map((place) => placeIn(hashOf(place))),
-    places,
+    names.map((name) => pictureIn(hashOf(name))),
+    names,
   );
-  assert.deepEqual(placeIn(""), {});
+  assert.equal(pictureIn(""), undefined);
 });
 
 test("the first wanted colors that exist are shown, or the first that there are", () => {

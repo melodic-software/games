@@ -1,7 +1,7 @@
 // @generated from tools/visual-review/schemas/picture-captions.schema.json by npm run generate
 
 /**
- * What a person reads above pictures before and after a change, and in which order they come.
+ * What a person reads about pictures before and after a change, and in which order they come.
  */
 export interface PictureCaptions {
   $schema?: string;

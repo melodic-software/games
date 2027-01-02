@@ -22,6 +22,11 @@ export interface Change {
   readonly area?: Area | undefined;
   readonly pairs: readonly Pair[];
 }
+/** An address for each picture, so that a comment stays with the one it was written on. */
+export const hashOf = (picture: string): string => `#/${encodeURIComponent(picture)}`;
+/** The attribute of the root element in which the feedback tool says which change it asks about, from 1. */
+export const askedAbout = "data-control-change";
+
 export interface Review {
   readonly title: string;
   /** False for pictures that are shown by themselves, without any from before a change. */

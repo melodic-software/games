@@ -14,11 +14,16 @@
       "after": {
         "type": "string",
         "path": true,
-        "description": "The folder with the pictures. Runs until Ctrl+C. Files with the same name as in --before make a pair, and of these only what changed is shown. It can be the same folder when the names end in -before and -after. Names that begin with dark-, light- or forced- are one picture in several colors."
+        "description": "The folder with the pictures. Runs until Ctrl+C. The person approves each one or requests changes with words and marks, and sends all at once: run screen-feedback listen in the same working copy to hear it. Files with the same name as in --before make a pair, and of these only what changed is shown. It can be the same folder when the names end in -before and -after. Names that begin with dark-, light- or forced- are one picture in several colors."
       },
       "captions": {
         "reads": "picture-captions/1",
         "description": "A title, a few words for each picture, and where to look. Without it, each picture has its name."
+      },
+      "open": {
+        "type": "boolean",
+        "default": false,
+        "description": "Open the page in a window on the screen of the person, as screen-feedback open does. Only when they asked for it: without it, the link is printed and they open it themselves."
       },
       "port": {
         "type": "integer",

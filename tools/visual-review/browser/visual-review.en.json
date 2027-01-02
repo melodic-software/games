@@ -26,5 +26,9 @@
   "page.title.pictures": "Pictures",
   "page.nothing": "There is nothing to compare",
   "page.nothing.why": "Both folders have the same pictures.",
-  "page.notOpened": "The pictures could not be shown"
+  "page.notOpened": "The pictures could not be shown",
+  "ask.change": "Is this change right?",
+  "ask.picture": "Is this picture right?",
+  "ask.approve": "Approve",
+  "ask.requestChanges": "Request changes"
 }

@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { extname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -54,7 +55,11 @@ export async function serveReview({
   port,
   feedback,
   ...folders
-}: Given): Promise<{ readonly server: LocalServer; readonly review: Review }> {
+}: Given): Promise<{
+  readonly server: LocalServer;
+  readonly review: Review;
+  readonly seen: string;
+}> {
   const files = {
     before: folders.before ? picturesIn(folders.before, "before") : new Map<string, string>(),
     after: picturesIn(folders.after, "after"),
@@ -94,5 +99,11 @@ export async function serveReview({
       "GET /pictures/": ({ rest }) => fileAt(shown.get(rest)),
     },
   });
-  return { server, review };
+  const seen = createHash("sha256");
+  for (const side of sides) {
+    for (const name of files[side].keys()) {
+      seen.update(bytesOf(side, name));
+    }
+  }
+  return { server, review, seen: seen.digest("hex") };
 }

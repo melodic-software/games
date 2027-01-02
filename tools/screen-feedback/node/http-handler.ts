@@ -13,11 +13,13 @@ export const scriptOfTool = "/screen-feedback/tool.js";
  * Brings the tool to the pages of a server on this computer, in whichever browser the person uses. Give
  * them to serveLocally(), and load /screen-feedback/tool.js with a script tag. For Vite there is
  * vite-plugin.ts. The session is that of the working copy, so an agent there hears what is said.
+ * "opened" comes once, when the first page has joined the session: from then on it takes commands.
  */
-export function screenFeedback(folder: string): Answers {
+export function screenFeedback(folder: string, opened?: () => void): Answers {
   const store = findStore(folder);
   const scripts = new Map<string, Promise<string>>();
   let starting: Promise<unknown> | undefined;
+  let tellOpened = opened;
 
   async function reach(): Promise<Socket> {
     try {
@@ -40,7 +42,12 @@ export function screenFeedback(folder: string): Answers {
     [`GET ${scriptOfTool}`]: () => scriptOf("served.ts"),
     "GET /screen-feedback/screenshot.js": () =>
       scriptOf("picture/page-picture.ts", { isModule: true }),
-    "WEBSOCKET /screen-feedback/session": reach,
+    async "WEBSOCKET /screen-feedback/session"() {
+      const session = await reach();
+      tellOpened?.();
+      tellOpened = undefined;
+      return session;
+    },
   };
 }
 
