@@ -27,10 +27,12 @@
   font-size: var(--small);
   font-weight: 620;
   line-height: 1.2;
-  outline-offset: calc(-0.125 * var(--u));
+  --ring-gap: calc(-1 * var(--ring-width));
 }
-.rail-stop:hover {
-  background: var(--on-paint-hover);
+@media (hover: hover) {
+  .rail-stop:hover {
+    background: var(--on-paint-hover);
+  }
 }
 .rail-stop[aria-current="step"] {
   background: var(--slot);
@@ -131,19 +133,19 @@
   align-items: center;
   gap: var(--space-near);
 }
-.looking .cap {
+.looking .button {
   min-height: calc(1.75 * var(--u));
 }
-.looking .lever button {
+.looking .radio-group button {
   min-height: calc(1.5 * var(--u));
-  padding: 0 calc(0.625 * var(--u));
+  padding-inline: calc(0.625 * var(--u));
 }
 .zoom {
   display: flex;
   align-items: center;
   gap: var(--space-near);
 }
-.zoom .wheel {
+.zoom .thumbwheel {
   width: calc(9 * var(--u));
   height: calc(1.375 * var(--u));
 }
@@ -199,6 +201,8 @@
   position: absolute;
   inset: 0;
   box-shadow: inset 0 0 0 var(--space-tight) var(--best);
+  outline: var(--space-tight) solid transparent;
+  outline-offset: calc(-1 * var(--space-tight));
   pointer-events: none;
 }
 .pick-trouble {
@@ -247,15 +251,13 @@
   max-width: calc(17 * var(--u));
 }
 .judge-letter {
-  flex: none;
   width: calc(2.5 * var(--u));
+  height: calc(2.5 * var(--u));
   border-radius: var(--round);
   background: var(--cap-lit);
   color: var(--on-cap);
   font-size: calc(1.5 * var(--u));
   font-weight: 780;
-  line-height: calc(2.5 * var(--u));
-  text-align: center;
 }
 .judge-question {
   font-weight: 640;
@@ -270,20 +272,23 @@
   flex: none;
   gap: var(--space-near);
 }
-.judge .cap {
+.judge .button {
   min-height: calc(2.625 * var(--u));
 }
 .judge .judge-none {
   margin-left: var(--space-near);
   font-size: var(--small);
 }
-.verdict[aria-pressed="true"].best {
+.verdict[aria-pressed="true"].best,
+.verdict[aria-pressed="true"].best:not([disabled]):hover {
   background: var(--best);
 }
-.verdict[aria-pressed="true"].usable {
+.verdict[aria-pressed="true"].usable,
+.verdict[aria-pressed="true"].usable:not([disabled]):hover {
   background: var(--usable);
 }
-.verdict[aria-pressed="true"].rejected {
+.verdict[aria-pressed="true"].rejected,
+.verdict[aria-pressed="true"].rejected:not([disabled]):hover {
   --side: var(--slot);
 
   background: var(--on-cap);
@@ -296,7 +301,8 @@
 }
 .judge-words .field {
   display: block;
-  height: calc(3.375 * var(--u));
+  --field-above: calc(0.421875 * var(--u));
+  height: calc(2lh + 2 * var(--field-above) - 2px);
   padding-right: calc(2.25 * var(--u));
   font-size: var(--body);
 }
@@ -332,8 +338,8 @@
   margin-right: auto;
 }
 .names-scroll {
+  --ring-gap: calc(-1 * var(--ring-width));
   overflow: auto;
-  outline: none;
 }
 .names table {
   width: 100%;
@@ -490,4 +496,21 @@
   max-width: calc(26 * var(--u));
   font-size: var(--large);
   line-height: 1.35;
+}
+@media (forced-colors: active) {
+  .verdict[aria-pressed="true"]:is(.best, .usable, .rejected),
+  .verdict[aria-pressed="true"]:is(.best, .usable, .rejected):not([disabled]):hover {
+    background: Highlight;
+    color: HighlightText;
+  }
+  .dot {
+    border: 1px solid CanvasText;
+  }
+  .dot:not([data-verdict=""]) {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
+  .dot[data-verdict="usable"] {
+    background: linear-gradient(90deg, CanvasText 50%, Canvas 50%);
+  }
 }

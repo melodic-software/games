@@ -1,6 +1,6 @@
 {
   "$schema": "../../tools/repository-linter/schemas/module.schema.json",
-  "summary": "Change any list of values while a game runs, compare two sets, take it back",
+  "summary": "Change any list of values while a game runs, compare A and B, take it back",
   "useWhen": [
     "Somebody should find out by trying which numbers, colors and switches feel right",
     "A list in the values format needs controls that a person understands",

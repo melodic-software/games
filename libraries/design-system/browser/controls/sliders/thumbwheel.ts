@@ -2,7 +2,7 @@ import { make } from "../../dom/element.ts";
 import { Drawing } from "../../repaint-scheduler.ts";
 import { clamp } from "../../scale.ts";
 import { followDrag } from "./drag.ts";
-import { paintWheel, type Shown } from "./thumbwheel-drawing.ts";
+import { paintThumbwheel, type Shown } from "./thumbwheel-drawing.ts";
 
 const scrolledPixelsPerRib = 50;
 const mostScrolledAtOnce = 100;
@@ -15,23 +15,28 @@ interface Given {
   readonly keys: Readonly<Record<string, number>>;
   readonly look?: "small";
 }
-export interface Wheel {
+export interface Thumbwheel {
   readonly node: HTMLElement;
   show(shown: Shown): void;
   dispose(): void;
 }
 
-/** An edge-on ribbed wheel under a needle. One rib is one step of whatever it turns. */
-export function wheel({ name, ribsAcross, turn, settle, keys, look }: Given): Wheel {
+/** An edge-on thumbwheel under a needle. One rib is one step of whatever it turns. */
+export function thumbwheel({ name, ribsAcross, turn, settle, keys, look }: Given): Thumbwheel {
   const canvas = make("canvas", { "aria-hidden": "true" });
   const node = make(
     "div",
-    { class: look ? `wheel ${look}` : "wheel", role: "slider", tabindex: 0, "aria-label": name },
+    {
+      class: look ? `thumbwheel ${look}` : "thumbwheel",
+      role: "slider",
+      tabindex: 0,
+      "aria-label": name,
+    },
     canvas,
-    make("span", { class: "wheel-needle" }),
+    make("span", { class: "thumbwheel-needle" }),
   );
   let shown: Shown = { place: 0, first: 0, last: 0, words: "" };
-  const drawing = new Drawing(() => paintWheel({ node, canvas, ribsAcross, shown }));
+  const drawing = new Drawing(() => paintThumbwheel({ node, canvas, ribsAcross, shown }));
   const over = new AbortController();
   const { signal } = over;
   const repaint = (): void => {

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { personAt } from "@melodic-software/screen-feedback/fixtures/person.ts";
+
 import {
   boxesOf,
   doMeet,
@@ -117,6 +119,7 @@ test("With the largest letters, pictures and words were cut off.", inBrowser, as
       questions: [{ ...water, question, options }, frog],
     }),
   );
+  const person = await personAt(page);
   await page.keyboard.press("?");
   await page.getByRole("radio", { name: "Largest" }).click();
   await page.keyboard.press("Escape");
@@ -127,7 +130,7 @@ test("With the largest letters, pictures and words were cut off.", inBrowser, as
     await page.setViewportSize({ width, height });
     await page.keyboard.press("o");
     await page.locator('.round[data-view="start"]').waitFor();
-    const [begin] = await boxesOf(page, ".begin .cap");
+    const [begin] = await boxesOf(page, ".begin .button");
     assert.ok(
       begin && begin.top > 0 && begin.bottom <= height,
       `${width}: ${JSON.stringify(begin)}`,
@@ -136,7 +139,7 @@ test("With the largest letters, pictures and words were cut off.", inBrowser, as
     await page.locator('.round[data-view="answering"]').waitFor();
     const size = `${width}x${height}`;
     const [answer] = await boxesOf(page, ".answer");
-    const inside = await boxesOf(page, ".answer .field, .answer .cap, .answer h1");
+    const inside = await boxesOf(page, ".answer .field, .answer .button, .answer h1");
     assert.ok(answer);
     for (const box of [...inside, ...(await boxesOf(page, ".cell, .under-picture *"))]) {
       assert.ok(box.left >= 0 && box.right <= width, `${size}: ${JSON.stringify(box)}`);
@@ -152,9 +155,15 @@ test("With the largest letters, pictures and words were cut off.", inBrowser, as
     assert.equal(isCut, false, size);
     const [{ left = 0, top = 0 } = {}] = await boxesOf(page, ".cell .pane");
     await page.mouse.click(left + 60, top + 60);
-    const [done] = await boxesOf(page, ".pin-card footer .go");
-    assert.ok(done && done.top > 0 && done.bottom <= height, `${size}: ${JSON.stringify(done)}`);
+    await person.seesKey("Add");
+    const done = await person.look((root) => {
+      const { top: from, bottom } =
+        root.querySelector(".editor footer")?.getBoundingClientRect() ?? new DOMRect();
+      return { from, bottom };
+    });
+    assert.ok(done.from > 0 && done.bottom <= height, `${size}: ${JSON.stringify(done)}`);
     await page.keyboard.press("Escape");
+    await person.seesNoKey("Add");
     const [strip] = await boxesOf(page, ".strip");
     const [words] = await boxesOf(page, ".strip-question");
     assert.ok(strip && words && words.bottom <= strip.bottom && words.top >= 0, size);
@@ -167,7 +176,7 @@ test(
   async (t) => {
     const page = await openPage(t, `${await openPracticeRound().start()}?letters=largest`);
     await page.keyboard.press("a");
-    const parts = await boxesOf(page, ".beside :is(.tile, .cap, h1)");
+    const parts = await boxesOf(page, ".beside :is(.tile, .button, h1)");
     assert.equal(parts.length, 5);
     assert.deepEqual(
       parts.filter(({ left, right }) => left < 0 || right > 1280),
@@ -175,6 +184,31 @@ test(
     );
   },
 );
+
+test("In a narrow window a field covered its hint.", inBrowser, async (t) => {
+  const { page } = await openRoundPage(t);
+  await press(page, "2");
+  for (const [width, height] of [
+    [1280, 720],
+    [1000, 700],
+    [700, 900],
+    [390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(300);
+    const fields = await boxesOf(page, ".labeled .field");
+    const others = await boxesOf(
+      page,
+      ".labeled small, .labeled > span:first-child, .answer footer",
+    );
+    assert.equal(fields.length, 2);
+    assert.deepEqual(
+      others.filter((other) => fields.some((field) => doMeet(field, other))),
+      [],
+      `${width}x${height}`,
+    );
+  }
+});
 
 test("The last page cut off the edges of what was chosen.", inBrowser, async (t) => {
   const { page } = await openRoundPage(t);

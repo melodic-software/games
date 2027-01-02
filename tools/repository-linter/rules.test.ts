@@ -248,6 +248,41 @@ test("the helper types of a format are exported only when somebody imports them"
     assert.match(made, /^type Amount /m);
   });
 });
+test("a list with limits is a type of a readable length", async () => {
+  await inspectAfter(async (root) => {
+    usesType(root);
+    const listOf = (minItems: number, maxItems: number) => ({
+      type: "array",
+      items: { type: "string" },
+      minItems,
+      maxItems,
+    });
+    put(root, `${tool}/schemas/count.schema.json`, {
+      title: "Count",
+      type: "object",
+      properties: { count: { type: "number" }, pair: listOf(2, 3), many: listOf(1, 9) },
+    });
+    await generate(root);
+    const made = readText(root, madeType);
+    assert.match(made, /pair\?: \[string, string\] \| \[string, string, string\];/);
+    assert.match(made, /many\?: \[string, \.\.\.string\[\]\];/);
+  });
+});
+test("a helper type that fits on one line stays on one line", async () => {
+  await inspectAfter(async (root) => {
+    usesType(root);
+    const pick = ["a", "b", "c"].map((letter) => letter.repeat(23));
+    put(root, `${tool}/schemas/count.schema.json`, {
+      title: "Count",
+      type: "object",
+      properties: { count: { type: "number" }, pick: { $ref: "#/$defs/pick" } },
+      $defs: { pick: { enum: pick } },
+    });
+    await generate(root);
+    const line = `type Pick = ${pick.map((name) => `"${name}"`).join(" | ")};`;
+    assert.ok(readText(root, madeType).split("\n").includes(line), readText(root, madeType));
+  });
+});
 accepts("a tool with a type made from its format", usesType);
 refuses("a type that was never made", /generated\/count\.ts does not match what it is/, usesType);
 refuses(

@@ -1,25 +1,48 @@
-kbd {
+:where(kbd, .badge, .count-badge) {
   flex: none;
+  display: inline-block;
+  align-content: center;
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+}
+:where(kbd, .badge, .count-badge),
+:where(.button, .quiet-button, .menu-row, .badge) > *,
+:where(.button-words, .radio-group small) {
+  text-box: trim-both cap alphabetic;
+}
+:where(.button > span, .radio-group.roomy .button-words) {
+  margin-block: calc(0.3125 * var(--u));
+}
+:where(button.badge) {
   display: inline-grid;
   place-content: center;
+}
+
+kbd {
+  --frame: 1px;
+  --lift: 0px;
   min-width: 1.6667em;
   height: 1.6667em;
-  padding: 0 var(--space-tight);
+  margin-top: var(--lift);
+  padding: var(--frame) var(--space-tight) max(var(--frame), var(--lift));
   border-radius: 0.25em;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent);
   font: 700 var(--key-letters) / 1 var(--words);
   letter-spacing: 0;
-  white-space: nowrap;
 }
-:where(.quiet, .key-help dt) kbd {
+:where(.quiet-button, .key-help dt) kbd {
+  --frame: 0px;
+  --lift: 0.1667em;
   background: var(--cap);
-  box-shadow: 0 0.1667em 0 var(--cap-side);
+  box-shadow: inset 0 calc(-1 * var(--lift)) 0 var(--cap-side);
   color: var(--on-cap);
 }
 :where(.key-help dt) kbd {
+  --frame: 1px;
   box-shadow:
     inset 0 0 0 1px var(--sheet-edge),
-    0 0.1667em 0 var(--sheet-edge);
+    inset 0 calc(-1 * var(--lift)) 0 var(--sheet-edge);
 }
 
 .icon {
@@ -37,21 +60,24 @@ kbd {
   fill: currentColor;
 }
 
-.cap {
+.button {
   --side: var(--cap-side);
+  --frame: 1px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-near);
   min-height: calc(2.25 * var(--u));
-  padding: 0 var(--space);
+  padding: var(--frame) var(--space) max(var(--frame), var(--lift));
   border-radius: var(--round);
   color: var(--on-sheet);
   background: var(--cap);
-  --raised:
-    var(--edge-line), inset 0 1px 0 var(--cap-shine), 0 var(--lift) 0 var(--side),
-    0 calc(var(--lift) + 0.1875 * var(--u)) calc(0.4375 * var(--u)) var(--shade);
-  box-shadow: var(--raised);
+  --raised: inset 0 calc(-1 * var(--lift)) 0 var(--side);
+  box-shadow:
+    var(--raised),
+    var(--edge-line),
+    inset 0 1px 0 var(--cap-shine),
+    0 calc(0.1875 * var(--u)) calc(0.4375 * var(--u)) var(--shade);
   font-weight: 680;
   line-height: 1.05;
   white-space: nowrap;
@@ -62,82 +88,92 @@ kbd {
     box-shadow var(--quick) var(--press),
     background var(--quick);
 }
-.cap-words:empty,
+.button-words:empty,
 .no-shortcuts kbd {
   display: none;
 }
-.cap:is([aria-pressed="true"], .down) {
+.button:is([aria-pressed="true"], .down) {
   background: var(--cap-down);
-  transform: none;
   box-shadow:
+    var(--raised),
     var(--edge-line),
-    inset 0 calc(0.125 * var(--u)) calc(0.25 * var(--u)) var(--shade),
-    0 var(--lift) 0 var(--side);
+    inset 0 calc(0.125 * var(--u)) calc(0.25 * var(--u)) var(--shade);
 }
-.cap.small {
+.button.small {
   min-height: calc(1.875 * var(--u));
-  padding: 0 var(--space);
   font-size: calc(0.875 * var(--u));
 }
-.cap.square {
+.button.square {
   width: calc(2.25 * var(--u));
-  padding: 0;
+  padding-inline: 0;
 }
-.cap.go {
+.button.go {
+  --frame: 0px;
   --side: var(--go-side);
   --edge-line: 0 0 transparent;
+  --cap-shine: transparent;
   color: var(--on-go);
   background: var(--go);
 }
-.cap[disabled] {
+.button[disabled] {
+  --frame: 1px;
+  --lift: 0px;
   background: none;
   color: var(--on-cap-off);
   box-shadow: inset 0 0 0 1px var(--cap-off-edge);
   cursor: default;
 }
-.sheet .cap {
+.sheet .button {
   --side: var(--sheet-edge);
   box-shadow:
-    inset 0 0 0 1px var(--sheet-edge),
-    0 var(--lift) 0 var(--side);
+    var(--raised),
+    inset 0 0 0 1px var(--sheet-edge);
 }
-.cap:not([disabled]):hover {
-  background: var(--cap-lit);
+@media (hover: hover) {
+  .button:not([disabled]):hover {
+    background: var(--cap-lit);
+  }
 }
-.cap:not([disabled]):active {
-  transform: translateY(calc(var(--lift) - 1px));
+.button:not([disabled]):active {
+  --pressed: max(0px, var(--lift) - 1px);
+  transform: translateY(var(--pressed));
+  clip-path: inset(0 0 var(--pressed) round var(--round));
+  transition: none;
   box-shadow:
+    var(--raised),
     var(--edge-line),
-    0 1px 0 var(--side),
     inset 0 calc(0.125 * var(--u)) calc(0.25 * var(--u)) var(--shade-light);
 }
-.sheet .cap:is([aria-pressed="true"], .down) {
+.button:active:focus-visible {
+  clip-path: none;
+}
+.sheet .button:is([aria-pressed="true"], .down) {
   box-shadow:
+    var(--raised),
     inset 0 0 0 1px var(--sheet-edge),
-    inset 0 calc(0.125 * var(--u)) calc(0.25 * var(--u)) var(--shade),
-    0 var(--lift) 0 var(--side);
+    inset 0 calc(0.125 * var(--u)) calc(0.25 * var(--u)) var(--shade);
 }
-.sheet .cap.go {
+.sheet .button.go {
   --side: var(--go-side);
-  box-shadow:
-    inset 0 1px 0 var(--cap-shine),
-    0 var(--lift) 0 var(--side);
+  box-shadow: var(--raised);
 }
-.sheet .cap[disabled] {
+.sheet .button[disabled] {
   background: none;
   color: var(--on-sheet-soft);
   box-shadow: inset 0 0 0 1px var(--sheet-edge);
 }
-.cap[aria-pressed="true"]:not([disabled]):hover {
-  background: var(--cap);
+@media (hover: hover) {
+  .button[aria-pressed="true"]:not([disabled]):hover {
+    background: var(--cap);
+  }
+  .button.go:not([disabled]):hover {
+    background: var(--go-lit);
+  }
 }
-.cap.go:not([disabled]):hover {
-  background: var(--go-lit);
+.button.go:not([disabled]):active {
+  box-shadow: var(--raised);
 }
-.cap.go:not([disabled]):active {
-  box-shadow: 0 1px 0 var(--side);
-}
-.cap.latch::before {
+.button.latch::before {
   content: "";
   width: calc(0.5 * var(--u));
   height: calc(0.5 * var(--u));
@@ -146,15 +182,16 @@ kbd {
   box-shadow: inset 0 1px 1px var(--shade);
   flex: none;
 }
-.cap.latch[aria-pressed="true"]::before {
+.button.latch[aria-pressed="true"]::before {
   background: var(--lamp-on);
   box-shadow: 0 0 0 calc(0.125 * var(--u)) color-mix(in srgb, var(--lamp-on) 25%, transparent);
 }
 
-.quiet {
+.quiet-button {
   display: inline-flex;
   align-items: center;
   gap: var(--space-near);
+  min-width: 24px;
   min-height: calc(1.875 * var(--u));
   padding: 0 var(--space-near);
   border-radius: var(--round);
@@ -163,21 +200,26 @@ kbd {
   font-weight: 640;
   white-space: nowrap;
 }
-.quiet:not([disabled]):hover {
-  background: var(--on-paint-hover);
+@media (hover: hover) {
+  .quiet-button:not([disabled]):hover {
+    background: var(--on-paint-hover);
+  }
 }
-.quiet[aria-pressed="true"] {
+.quiet-button:not([disabled]):active {
+  background: var(--on-paint-pressed);
+}
+.quiet-button[aria-pressed="true"] {
   background: var(--slot);
   box-shadow: var(--edge-line);
 }
-.quiet[disabled] {
+.quiet-button[disabled] {
   color: var(--on-cap-off);
   cursor: default;
 }
-.quiet.to-usual {
+.quiet-button.reset-button {
   color: var(--changed);
 }
-.to-usual[disabled] {
+.reset-button[disabled] {
   visibility: hidden;
 }
 
@@ -185,22 +227,20 @@ kbd {
   --count: var(--usable);
 }
 .count-badge {
-  flex: none;
   justify-self: start;
   min-width: 1.6em;
+  height: 1.5em;
   padding: 0 var(--space-tight);
   border-radius: 1em;
   background: var(--count);
   color: var(--on-mark);
   font-size: max(11px, 0.75 * var(--u));
   font-weight: 760;
-  line-height: 1.5;
-  text-align: center;
 }
 
-.lever {
-  --rim: var(--lever-rim);
-  --inset: var(--lever-inset);
+.radio-group {
+  --rim: var(--radio-group-rim);
+  --inset: var(--radio-group-inset);
   position: relative;
   display: grid;
   grid-template-columns: repeat(var(--stops), 1fr);
@@ -208,16 +248,20 @@ kbd {
   border-radius: calc(var(--round) + 0.1875 * var(--u));
   background: var(--slot);
   box-shadow:
-    inset 0 calc(0.125 * var(--u)) calc(0.25 * var(--u)) var(--shade-deep),
-    0 1px 0 var(--groove-lit);
+    inset 0 -1px 0 var(--groove-lit),
+    inset 0 calc(0.125 * var(--u)) calc(0.25 * var(--u)) var(--shade-deep);
 }
-.sheet .lever {
+.sheet .radio-group {
+  --ring-gap: calc(-1 * var(--ring-width));
   box-shadow: inset 0 calc(0.125 * var(--u)) calc(0.25 * var(--u)) var(--shade-deep);
 }
-.lever button {
+.radio-group button {
   position: relative;
+  display: grid;
+  place-content: center;
+  justify-items: center;
   min-height: calc(1.875 * var(--u));
-  padding: 0 var(--space);
+  padding: 1px var(--space) var(--lift-small);
   border-radius: var(--round);
   color: var(--on-paint-soft);
   font-weight: 640;
@@ -227,15 +271,25 @@ kbd {
   white-space: nowrap;
   transition: color var(--quick);
 }
-.lever button:hover {
-  color: var(--on-paint);
-  background: var(--on-paint-hover);
+@media (hover: hover) {
+  .radio-group button:hover {
+    color: var(--on-paint);
+    background: var(--on-paint-hover);
+  }
 }
-.lever button[aria-checked="true"] {
+.radio-group button:active {
+  background: var(--on-paint-pressed);
+}
+.radio-group button:has(.icon) {
+  grid-template-columns: auto auto;
+  align-items: center;
+  column-gap: 0.4em;
+}
+.radio-group button[aria-checked="true"] {
   color: var(--on-sheet);
   background: none;
 }
-.lever-cap {
+.radio-group-thumb {
   position: absolute;
   top: var(--inset);
   bottom: var(--inset);
@@ -247,56 +301,67 @@ kbd {
   transform: translateX(calc(var(--stop) * 100%));
   transition: transform var(--settle) var(--press);
 }
-.lever.unset .lever-cap {
+.sheet .radio-group.unset {
+  --focus: var(--slot-focus);
+}
+.radio-group.unset .radio-group-thumb {
   opacity: 0;
 }
-.lever button[data-other]::after {
+.radio-group button[data-other]::after {
   position: absolute;
   right: calc(0.0625 * var(--u));
   top: calc(-0.1875 * var(--u));
 }
-.lever small {
-  display: block;
-  margin-top: var(--space-hair);
+.radio-group small {
+  grid-column: 1 / -1;
+  margin-top: var(--space-near);
   color: var(--changed);
   font-size: calc(0.75 * var(--u));
   font-weight: 600;
 }
-.lever [aria-checked="true"] small {
+.radio-group [aria-checked="true"] small {
   color: var(--on-cap-soft);
 }
-.lever.small {
+.radio-group.small {
   --rim: calc(0.125 * var(--u));
   --inset: var(--rim);
+  min-height: max(24px, 1.875 * var(--u));
+  padding-block: 0;
 }
-.lever.small button {
-  min-height: calc(1.5 * var(--u));
-  padding: 0 calc(0.125 * var(--u));
+.radio-group.small button {
+  min-height: 0;
+  padding-inline: calc(0.125 * var(--u));
   font-size: calc(0.8125 * var(--u));
 }
-.lever.roomy {
+.radio-group.roomy {
   grid-template-columns: repeat(var(--stops), minmax(0, 1fr));
 }
-.lever.roomy button {
+.radio-group.roomy small {
+  margin-block: calc(0.1875 * var(--u)) calc(0.3125 * var(--u));
+}
+.radio-group.roomy button {
   min-height: calc(2.375 * var(--u));
-  padding: calc(0.25 * var(--u)) calc(0.375 * var(--u));
+  padding-inline: calc(0.375 * var(--u));
   line-height: 1.1;
   text-wrap: balance;
   white-space: normal;
 }
-.lever.stacked {
+.radio-group.stacked {
   grid-template-columns: minmax(0, 1fr);
   grid-auto-rows: 1fr;
 }
-.lever.stacked button {
+.radio-group.stacked button {
   overflow-wrap: anywhere;
 }
-.lever.stacked .lever-cap {
+.radio-group.stacked .radio-group-thumb {
   right: var(--inset);
   bottom: auto;
   width: auto;
   height: calc((100% - 2 * var(--inset)) / var(--stops));
   transform: translateY(calc(var(--stop) * 100%));
+}
+.sheet .radio-group.small button {
+  padding-inline: var(--space-tight);
 }
 
 .menu {
@@ -309,6 +374,7 @@ kbd {
   padding: var(--space-near);
 }
 .menu-row {
+  --ring-gap: calc(-1 * var(--ring-width));
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -321,16 +387,34 @@ kbd {
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
-.menu-row:hover,
 .menu-row:focus-visible {
   background: var(--sheet-lit);
-  outline-offset: calc(-0.125 * var(--u));
+}
+@media (hover: hover) {
+  .menu-row:not([aria-disabled="true"]):hover {
+    background: var(--sheet-lit);
+  }
+}
+.menu-row[aria-disabled="true"] {
+  color: var(--on-cap-soft);
+  cursor: default;
+}
+.menu-row[aria-checked]::after {
+  content: "✓" / "";
+}
+.menu-row[aria-checked="false"]::after {
+  visibility: hidden;
 }
 .menu-note {
   color: var(--on-cap-soft);
   font-size: var(--small);
   font-weight: 500;
   overflow-wrap: break-word;
+}
+.menu > .menu-note {
+  display: block;
+  max-width: calc(18 * var(--u));
+  padding: var(--space-near) var(--space);
 }
 
 .key-help {
@@ -371,9 +455,8 @@ kbd {
 .key-help dt kbd {
   height: auto;
   min-height: 1.6667em;
-  padding-block: var(--space-tight);
+  padding-block: calc(var(--frame) + 0.375em) calc(var(--lift) + 0.375em);
   font-size: max(12px, 0.875 * var(--u));
-  text-align: center;
   text-wrap: balance;
 }
 .key-help footer {

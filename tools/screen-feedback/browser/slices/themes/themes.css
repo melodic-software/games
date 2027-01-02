@@ -1,0 +1,149 @@
+.themes-about,
+.themes-faults {
+  margin: 0;
+  color: var(--on-paint-soft);
+  font-size: var(--small);
+}
+.themes-faults {
+  padding-left: 1.2em;
+}
+.themes-faults:empty,
+.theme-naming[hidden] {
+  display: none;
+}
+.settings-body:has(> .themes-list) {
+  container: themes / inline-size;
+}
+.themes-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@container themes (width > 18em) {
+  .themes-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container themes (width > 30em) {
+  .themes-list {
+    grid-template-columns: repeat(auto-fill, minmax(8.5em, 1fr));
+  }
+}
+@container themes (width > 84em) {
+  .themes-list {
+    grid-template-columns: repeat(auto-fill, minmax(12.5em, 1fr));
+  }
+}
+@media (forced-colors: active) {
+  .theme-key[aria-pressed="true"] .theme-name {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .theme-key[aria-pressed="true"] + .quiet-button {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+.theme-card {
+  --name-row: max(var(--target), calc(1.4 * var(--small)));
+  position: relative;
+  min-width: 0;
+}
+.theme-key {
+  display: grid;
+  gap: var(--space-near);
+  width: 100%;
+  padding: var(--space-near);
+  border-radius: var(--round-panel);
+  color: inherit;
+  font-size: var(--small);
+  text-align: left;
+}
+.theme-key[aria-pressed="true"] {
+  background: var(--slot);
+  box-shadow: inset 0 0 0 var(--frame-width) var(--on-paint);
+}
+@media (hover: hover) {
+  .theme-key:hover {
+    background: var(--slot);
+  }
+}
+.theme-name {
+  min-height: var(--name-row);
+  font-weight: 640;
+  padding-right: calc(var(--target) + var(--space-near));
+  align-content: center;
+  overflow-wrap: anywhere;
+}
+.theme-card > .quiet-button {
+  position: absolute;
+  right: var(--space-near);
+  bottom: var(--space-near);
+  min-height: 0;
+  height: var(--name-row);
+}
+.theme-sample {
+  display: grid;
+  gap: var(--space-near);
+  padding: var(--space-near);
+  border-radius: var(--round-panel);
+  background: color-mix(in srgb, var(--paint) var(--solid), transparent);
+  box-shadow: var(--afloat);
+  color: var(--on-paint);
+  font-family: var(--words);
+  font-weight: 400;
+}
+.theme-sample-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-tight) var(--space-near);
+}
+.theme-sample-state {
+  color: var(--on-paint-soft);
+}
+.theme-sample-question,
+.theme-sample-field {
+  padding: var(--space-tight) var(--space-near);
+  border-radius: var(--round);
+}
+.theme-sample-question {
+  background: var(--paint-deep);
+}
+.theme-sample-field {
+  background: var(--sheet);
+  box-shadow: inset 0 0 0 1px var(--sheet-edge);
+  color: var(--on-sheet);
+}
+.theme-sample-line .button:first-child {
+  margin-left: auto;
+}
+.themes-keys,
+.themes-told,
+.theme-naming {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-near);
+}
+.theme-name-field {
+  flex: 1 1 10em;
+  min-width: 0;
+  min-height: max(var(--target), calc(1.875 * var(--u) * var(--tall)));
+  padding: 0 var(--space-near);
+  border-radius: var(--round);
+  background: var(--sheet);
+  box-shadow: inset 0 0 0 1px var(--sheet-edge);
+  color: var(--on-sheet);
+}
+.themes-keys .quiet-button {
+  scroll-margin-top: var(--ring-room);
+}
+.desk:has(.settings:not([hidden]) > .settings-body > .themes-keys > [aria-expanded="true"]) {
+  --first-height: 60;
+}

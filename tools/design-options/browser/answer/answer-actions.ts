@@ -1,43 +1,45 @@
 import {
   type AnsweredOption,
   hasBegun,
-  type Meaning,
   optionIn,
-  type Spot,
+  type Place,
   type Verdict,
 } from "../../core/answer.ts";
 import type { PlacedOption } from "../../core/plan.ts";
-import {
-  dropSilentSpot,
-  hasSilentSpot,
-  inOption,
-  removeSpot,
-  turnMeaning,
-  writeAtSpot,
-} from "./edits.ts";
-import { type Edit, lastSpotIn, type openSession } from "./session.ts";
+import type { Edit, openSession } from "./session.ts";
 
 interface Given {
   readonly session: ReturnType<typeof openSession>;
   readonly now: () => PlacedOption;
   readonly changed: () => void;
 }
-type NewSpot = Pick<Spot, "file" | "shows" | "point"> & { readonly seconds?: number | undefined };
+
+const inOption =
+  (place: Place, change: (own: AnsweredOption) => void): Edit =>
+  (answer) => {
+    const own = optionIn(answer, place);
+    if (own) {
+      change(own);
+    }
+  };
 
 /** What a person can say about the option that is seen. A choice can be undone, and words are only written. */
 export function openAnswering({ session, now, changed }: Given) {
-  function write(change: (own: AnsweredOption) => void): void {
+  function edit(change: Edit): void {
     const hadBegun = hasBegun(session.now);
-    session.write(inOption(now().place, change));
+    session.write(change);
     if (hasBegun(session.now) !== hadBegun) {
       changed();
     }
   }
+  const write = (change: (own: AnsweredOption) => void): void =>
+    edit(inOption(now().place, change));
   function decide(edit: Edit): void {
     session.choose(now().place, edit);
     changed();
   }
   return {
+    edit,
     choose(verdict: Verdict): void {
       const { option, place } = now();
       if (!option.isToday && optionIn(session.now, place)?.verdict !== verdict) {
@@ -50,22 +52,6 @@ export function openAnswering({ session, now, changed }: Given) {
       if (!optionIn(session.now, now().place)?.wasPlayed) {
         write((own) => Object.assign(own, { wasPlayed: true }));
       }
-    },
-    mark({ seconds, ...spot }: NewSpot): number {
-      const id = lastSpotIn(session.now) + 1;
-      const isInTime = seconds !== undefined && { seconds };
-      write((own) => own.spots.push({ id, ...spot, ...isInTime, means: null, words: "" }));
-      changed();
-      return id;
-    },
-    writeAtSpot: (id: number, words: string): void => session.write(writeAtSpot(id, words)),
-    meanAtSpot: (id: number, meaning: Meaning): void => decide(turnMeaning(id, meaning)),
-    removeSpot: (id: number): void => decide(removeSpot(id)),
-    leaveSpot(id: number): void {
-      if (hasSilentSpot(session.now, id)) {
-        session.write(dropSilentSpot(id));
-      }
-      changed();
     },
   };
 }

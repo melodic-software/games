@@ -3,12 +3,16 @@
   "summary": "Let a person point at a running page and an agent answer beside it",
   "useWhen": [
     "A person should say what is wrong with a page, a prototype or a game by pointing at it",
-    "An agent should learn at once what was said, and answer in the same place"
+    "An agent should learn at once what was said, and answer in the same place",
+    "People should comment on a page that is online, or on one of a dev server, in their own browser"
   ],
+  "start": ["node", "commands/screen-feedback.ts"],
   "pieces": {
     "command": {
-      "test": ["node", "--test"],
-      "notTested": "Nothing can be started yet. The format, the log and its rules are here; the window and the commands come next"
+      "test": ["node", "--test"]
+    },
+    "themes": {
+      "notTested": "They are files without code. The tests in core/ read each of them and check its colors"
     }
   }
 }

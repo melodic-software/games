@@ -1,9 +1,10 @@
 import { once } from "node:events";
 import { createServer, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import type { Duplex } from "node:stream";
 
 import words from "./local-web-server.en.json" with { type: "json" };
-import { type Given, sendAnswer } from "./request-handler.ts";
+import { type Given, hasSockets, joinSocket, sendAnswer } from "./request-handler.ts";
 
 /** Ends when it is disposed of. Answers that are on their way get one more second to arrive. */
 export interface LocalServer extends AsyncDisposable {
@@ -32,13 +33,31 @@ async function listen(given: Given, port: number, host: string): Promise<Listeni
     open.add(response);
     response.once("close", () => open.delete(response));
     void sendAnswer(given, request, response);
-  }).listen(port, host);
+  });
+  const sockets = new Set<Duplex>();
+  let isEnding = false;
+  if (hasSockets(given)) {
+    server.on("upgrade", (request, socket, head) => {
+      if (isEnding) {
+        socket.destroy();
+        return;
+      }
+      sockets.add(socket);
+      socket.once("close", () => sockets.delete(socket));
+      void joinSocket(given, request, socket, head);
+    });
+  }
+  server.listen(port, host);
   await once(server, "listening");
   return {
     port: (server.address() as AddressInfo).port,
     async [Symbol.asyncDispose]() {
       const ended = once(server, "close");
+      isEnding = true;
       server.close();
+      for (const socket of sockets) {
+        socket.destroy();
+      }
       const impatient = setTimeout(() => server.closeAllConnections(), patienceMilliseconds);
       await Promise.allSettled([...open].map((response) => once(response, "close")));
       clearTimeout(impatient);

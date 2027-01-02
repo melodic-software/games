@@ -1,4 +1,4 @@
-import { cap, make, say, softEnd, unitOf } from "@melodic-software/design-system";
+import { button, make, say, softEnd, unitOf } from "@melodic-software/design-system";
 
 import { type DesignAnswer, optionIn, type Place } from "../../core/answer.ts";
 import { askedOptions, type Plan, type PlannedQuestion } from "../../core/plan.ts";
@@ -42,7 +42,7 @@ function foldedWords(spoken: string) {
 }
 
 function nearLook({ show, spot }: Kept, unit: number): HTMLElement {
-  const near = closeLook("span", "kept-near");
+  const near = closeLook("kept-near");
   const wide = (spot ? nearInUnits : wholeInUnits) * unit;
   near.show({ show, spot: show && spot ? shareOf(spot.point, show.piece) : middleSpot, wide });
   near.node.classList.toggle("whole", !spot);
@@ -70,6 +70,7 @@ export function openResult({ plan, go, write, finish }: Given) {
     { "aria-label": word("result.elseName"), placeholder: word("result.ask") },
     write,
   );
+  field.classList.add("growing");
   const kept = make("div", { class: "kept" });
   const open = make("div", { class: "still-open" });
   const node = make(
@@ -83,7 +84,7 @@ export function openResult({ plan, go, write, finish }: Given) {
       make("h2", {}, word("result.else")),
       field,
       open,
-      cap({ words: word("result.finish"), shortcut: word("key.enter") }, finish, "go"),
+      button({ words: word("result.finish"), shortcut: word("key.enter") }, finish, "go"),
     ),
   );
 

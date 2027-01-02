@@ -1,0 +1,41 @@
+.page-lists,
+.collapsible:has(> .settings > .page-lists) {
+  overflow-anchor: none;
+}
+.settings > .page-lists {
+  padding-bottom: calc(var(--ring-room) + var(--room-below, 0px));
+}
+.page-lists ul {
+  display: grid;
+  gap: var(--space-near);
+  margin: var(--ring-room) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.page-lists li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-near);
+  padding: var(--room-before, 0px) 0 0;
+}
+.page-lists li:has(.above) {
+  align-items: last baseline;
+}
+.page-lists .entry-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.page-lists .entry-text > .told {
+  contain: inline-size;
+}
+.page-lists .answer {
+  display: block;
+  margin: 0;
+}
+.page-lists li > .answer {
+  flex: 0 0 100%;
+}
+.page-lists li > .answer:not(:empty) {
+  padding-bottom: var(--space-near);
+}

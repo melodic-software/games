@@ -100,9 +100,7 @@ export async function openRound({ screen, saver, trouble }: Given): Promise<void
     }
   }
   function goBack(): void {
-    if (spots.isOpen) {
-      spots.turn(undefined);
-    } else if (views.now === "playing") {
+    if (views.now === "playing") {
       stopPlaying();
     } else {
       go(at.place);
@@ -167,8 +165,7 @@ export async function openRound({ screen, saver, trouble }: Given): Promise<void
         isFinished: finishing.isShown,
         canUndo: session.canUndo,
         canPlay: option.canBePlayed,
-        canGoBack:
-          !finishing.isShown && (spots.isOpen || (view !== "answering" && view !== "start")),
+        canGoBack: !finishing.isShown && view !== "answering" && view !== "start",
         hasMoments: question.moments.length > 0 && (view === "beside" || hasMoments(option)),
         hasToday: wall.hasToday,
         hasPictures: wall.hasPictures,
@@ -194,5 +191,6 @@ export async function openRound({ screen, saver, trouble }: Given): Promise<void
       views.show(views.now);
     },
   });
+  void spots.open();
   await playing.prepare();
 }

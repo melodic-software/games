@@ -28,6 +28,35 @@ test("A screen that kept all keys before it listened heard none itself.", inBrow
   assert.deepEqual(await heardAfter(page, ...keys), ["first"], "also when it listened before");
 });
 
+test(
+  "Letters written in a part with a closed shadow tree chose something.",
+  inBrowser,
+  async (t) => {
+    const page = await openExample(t);
+    await page.evaluate(() => {
+      const { openScreen }: typeof import("../index.ts") = Reflect.get(globalThis, "parts");
+      const press = (): unknown => Reflect.get(globalThis, "heard").push("screen");
+      const screen = openScreen({ name: "screen" });
+      screen.listen([{ keys: ["y", "Escape"], shown: "", does: "", group: "", press }]);
+      const other = document.createElement("div");
+      const field = document.createElement("textarea");
+      other.attachShadow({ mode: "closed" }).append(field);
+      document.body.append(other);
+      field.focus();
+      Object.assign(globalThis, { field });
+    });
+    assert.deepEqual(await heardAfter(page, "y", "Escape"), ["y", "Escape"]);
+    const written = await page.evaluate(() => Reflect.get(globalThis, "field").value);
+    assert.equal(written, "y");
+    await page.evaluate(() => {
+      const field: HTMLElement = Reflect.get(globalThis, "field");
+      field.addEventListener("keydown", () => field.blur());
+    });
+    assert.ok((await heardAfter(page, "y")).includes("screen"), "the other part lets the key go");
+    assert.deepEqual(await heardAfter(page, "y"), ["screen"]);
+  },
+);
+
 test("The key of an open menu opened it again.", inBrowser, async (t) => {
   const page = await openExample(t);
   const signals = page.getByRole("button", { name: "Signals" });
@@ -56,26 +85,33 @@ test("After a choice in a menu, the game under it heard no key.", inBrowser, asy
   assert.ok(await signals.evaluate((one) => one.matches(":focus")), "the keyboard goes on there");
 });
 
-test("The left arrow on a lever without a choice passed over the last.", inBrowser, async (t) => {
-  const page = await openExample(t);
-  const chosen = await page.evaluate(async () => {
-    const { lever, openScreen }: typeof import("../index.ts") = Reflect.get(globalThis, "parts");
-    const screen = openScreen({ name: "test" });
-    return ["ArrowLeft", "ArrowRight"].map((key) => {
-      const picked: string[] = [];
-      const { node } = lever({
-        name: key,
-        options: ["a", "b", "c"].map((value) => ({ value, words: value })),
-        now: "",
-        choose: (value) => picked.push(value),
+test(
+  "The left arrow on a radio group without a choice passed over the last.",
+  inBrowser,
+  async (t) => {
+    const page = await openExample(t);
+    const chosen = await page.evaluate(async () => {
+      const { radioGroup, openScreen }: typeof import("../index.ts") = Reflect.get(
+        globalThis,
+        "parts",
+      );
+      const screen = openScreen({ name: "test" });
+      return ["ArrowLeft", "ArrowRight"].map((key) => {
+        const picked: string[] = [];
+        const { node } = radioGroup({
+          name: key,
+          options: ["a", "b", "c"].map((value) => ({ value, words: value })),
+          now: "",
+          choose: (value) => picked.push(value),
+        });
+        screen.add(node);
+        node.dispatchEvent(new KeyboardEvent("keydown", { key }));
+        return picked.join();
       });
-      screen.add(node);
-      node.dispatchEvent(new KeyboardEvent("keydown", { key }));
-      return picked.join();
     });
-  });
-  assert.deepEqual(chosen, ["c", "a"]);
-});
+    assert.deepEqual(chosen, ["c", "a"]);
+  },
+);
 
 test("Behind an open sheet, another screen still took the keys.", inBrowser, async (t) => {
   const page = await openExample(t);

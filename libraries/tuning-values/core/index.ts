@@ -19,6 +19,6 @@ export {
   type Slot,
   type Spot,
   settingsIn,
-  titleOfSet,
+  titleOfPreset,
   ValueBook,
 } from "./value-store.ts";

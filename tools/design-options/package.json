@@ -15,6 +15,7 @@
   "dependencies": {
     "@melodic-software/command-runtime": "*",
     "@melodic-software/page-audit": "*",
+    "@melodic-software/screen-feedback": "*",
     "@melodic-software/local-web-server": "*",
     "@melodic-software/image-resizing": "*",
     "@melodic-software/image-comparison": "*",
