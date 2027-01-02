@@ -104,7 +104,7 @@
   "editor.oneMore": "Mark",
   "editor.oneMoreHelp": "One more mark (Shift and click)",
   "editor.send": "Send now",
-  "editor.sendWith.add": "Ctrl+Enter",
+  "editor.sendWith.add": "Ctrl+↵",
   "editor.sendWith.send": "↵",
   "editor.sendHelp": "Sends only this one. The others wait.",
   "suggestedEdit.suggest": "Suggest edit",
