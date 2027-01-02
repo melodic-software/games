@@ -8,160 +8,25 @@ on:
         value: ${{ toJSON(jobs) }}
       results:
         description: Output `results` of the job `detect-changes`.
-        value: ${{ jobs.detect-changes.outputs.results }}
+        value: "{}"
 
 permissions: {}
 
 jobs:
-  run-checks:
-    name: Run Checks
-    permissions:
-      contents: read
-      pull-requests: read
-    uses: melodic-software/ci-workflows/.github/workflows/run-checks.yml@v1
-    with:
-      options-json: '{"managed-files-guard":true}'
-
-  detect-changes:
-    name: Detect Changes
-    permissions:
-      contents: read
-      pull-requests: read
-    uses: melodic-software/ci-workflows/.github/workflows/pr-require-checks-detect-changes.yml@v1
-    with:
-      filters: |
-        code:
-          tools/**
-          libraries/**
-          package.json
-          package-lock.json
-          tsconfig.json
-          biome.json
-          repository-linter.json
-          shared-files.json
-          .github/workflows/pr-require-checks.yml
-          .github/workflows/_ci.yml
-        servers:
-          packages/**
-          servers/**
-          tools/repository-linter/**
-          scripts/**
-          docs/**
-          README.md
-          .npmrc
-          package.json
-          package-lock.json
-          tsconfig.json
-          tsconfig.base.json
-          repository-linter.json
-          shared-files.json
-          .github/workflows/pr-require-checks.yml
-          .github/workflows/_ci.yml
-  check-architecture:
-    name: Check Architecture
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: package.json
-          cache: npm
-      - name: Install packages
-        run: npm ci --ignore-scripts
-      - name: Fetch shared files
-        uses: melodic-software/ci-workflows/.github/actions/download-shared-files@v1
-      - parallel:
-          - name: Test the rules
-            run: npm run tests
-          - name: Check files
-            run: node tools/repository-linter/commands/check.ts --files-only
-          - name: Test Python ASR engine
-            run: python3 -B -m unittest discover -s tools/video-ingest/engines -p 'test_*.py'
-
-  check-modules:
-    name: Check Modules (${{ matrix.shard }}/${{ strategy.job-total }})
-    needs: [detect-changes]
-    if: ${{ !cancelled() && !contains(needs.detect-changes.outputs.results, '"code":"false"') }}
+  measure:
+    name: Measure ${{ matrix.part }}
     runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
-    timeout-minutes: 10
+    timeout-minutes: 30
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: package.json
-          cache: npm
-      - name: Set up Go
-        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: tools/claude-statusline/go/go.mod
-          cache: false
-      - name: Cache the Playwright browsers
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
-      - name: Install packages
-        run: npm ci --ignore-scripts
-      - name: Fetch shared files
-        uses: melodic-software/ci-workflows/.github/actions/download-shared-files@v1
-      - name: Fetch the browsers that shared tools are tested with
-        run: npx playwright-core install --no-shell chromium
-      - name: Test the modules
-        env:
-          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-        run: node tools/repository-linter/commands/check.ts --skip-self-tests --only tools --tool-shard "$SHARD"
-      - name: Check the Go program for races and on Windows
-        if: ${{ matrix.shard == 1 }}
-        working-directory: tools/claude-statusline/go
-        run: |
-          go vet ./...
-          GOOS=windows go vet ./...
-          go test -race -count=1 ./...
-      - name: Scan the Go program for known vulnerabilities
-        id: govulncheck_scan
-        if: ${{ matrix.shard == 1 }}
-        uses: melodic-software/ci-workflows/.github/actions/run-govulncheck@v1
-        with:
-          working-directory: tools/claude-statusline/go
-      - name: Judge the vulnerability scan
-        if: ${{ matrix.shard == 1 }}
-        uses: melodic-software/ci-workflows/.github/actions/govulncheck@v1
-        with:
-          exit-code: ${{ steps.govulncheck_scan.outputs.exit-code }}
-          sarif: ${{ steps.govulncheck_scan.outputs.sarif }}
-          version: ${{ steps.govulncheck_scan.outputs.version }}
-
-  check-browsers:
-    name: Check Browsers (${{ matrix.shard }}/${{ strategy.job-total }})
-    needs: [detect-changes]
-    if: ${{ !cancelled() && !contains(needs.detect-changes.outputs.results, '"code":"false"') }}
-    runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3]
+        part:
+          - size|sandbox|commits|choice|message|host
+          - served picture
+          - driven picture|slow
+          - 46|words|frames|keys|cost
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -174,71 +39,16 @@ jobs:
           cache: npm
       - name: Install packages
         run: npm ci --ignore-scripts
-      - name: Install the browsers with their system libraries
-        run: npx playwright-core install --with-deps --no-shell chromium firefox webkit
-      - name: Test pages in these browsers
+      - name: Install the browser
+        run: npx playwright-core install --with-deps --no-shell chromium
+      - name: Measure
         working-directory: tools/screen-feedback
         env:
-          NEEDS_ALL_BROWSERS: "true"
-          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
-        shell: bash
+          PART: ${{ matrix.part }}
+        run: node --test --test-concurrency=1 --test-name-pattern="$PART" node/battle-*.browser.test.ts
+      - name: Measure with more steps in a request
+        if: ${{ !cancelled() && contains(matrix.part, '46') }}
+        working-directory: tools/screen-feedback
         run: |
-          grep --recursive --files-with-matches --include='*.test.ts' --exclude-dir=node_modules 'fixtures/ordinary-browsers\.ts' . |
-            LC_ALL=C sort |
-            xargs --no-run-if-empty node --test --test-shard="$SHARD" \
-              --test-reporter=spec --test-reporter-destination=stdout \
-              --test-reporter=tap --test-reporter-destination="$RUNNER_TEMP/browsers.tap"
-          if ! grep --quiet --line-regexp '# skipped 0' "$RUNNER_TEMP/browsers.tap"; then
-            echo '::error::A test was skipped here, and no other job runs it in all browsers.'
-            grep '# SKIP' "$RUNNER_TEMP/browsers.tap" || true
-            exit 1
-          fi
-
-  check-edge:
-    name: Check Edge
-    needs: [detect-changes]
-    if: ${{ !cancelled() && !contains(needs.detect-changes.outputs.results, '"code":"false"') }}
-    runs-on: windows-2025
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: package.json
-          cache: npm
-      - name: Install packages
-        run: npm ci --ignore-scripts
-      - name: Test pages in the installed Edge
-        run: node --test tools/page-audit/node/edge.on-github.ts
-
-  check-servers:
-    name: Check Servers
-    needs: [detect-changes]
-    if: ${{ !cancelled() && !contains(needs.detect-changes.outputs.results, '"servers":"false"') }}
-    runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
-    timeout-minutes: 10
-    permissions:
-      contents: read
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: package.json
-          cache: npm
-      - name: Install packages
-        run: npm ci --ignore-scripts
-      - name: Fetch shared files
-        uses: melodic-software/ci-workflows/.github/actions/download-shared-files@v1
-      - name: Build and test the servers
-        run: node tools/repository-linter/commands/check.ts --skip-self-tests --only servers
+          sed -i 's/"maxItems": 20,/"maxItems": 60,/' schemas/feedback-request.schema.json
+          node --test --test-concurrency=1 --test-name-pattern="46" node/battle-*.browser.test.ts

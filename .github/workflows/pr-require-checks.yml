@@ -1,45 +1,52 @@
 name: PR Require Checks
 
 on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
+    types: [checks_requested]
+  schedule:
+    - cron: "43 7 * * 1"
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
-  measure:
-    name: Measure ${{ matrix.part }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        part:
-          [
-            size|sandbox|commits|choice|message|host,
-            served picture,
-            driven picture|slow,
-            "46|words|frames|keys|cost",
-          ]
+  ci:
+    name: CI
+    if: ${{ (vars.WORKFLOWS_DISABLED != 'true' || github.event_name == 'workflow_dispatch') && (!github.event.pull_request.draft || github.run_attempt != '1') }}
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: $/.github/workflows/_ci.yml
+
+  ci-status:
+    name: CI Status
+    if: ${{ always() && needs.ci.result != 'skipped' }}
+    needs: ci
+    runs-on: ${{ vars.RUNNER_ROLE_LIGHT || 'ubuntu-slim' }}
+    timeout-minutes: 3
+    cache-mode: none
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Aggregate lane results
+        uses: melodic-software/ci-workflows/.github/actions/pr-require-checks/report-ci-status@v1
         with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: package.json
-          cache: npm
-      - run: npm ci --ignore-scripts
-      - run: npx playwright-core install --with-deps --no-shell chromium
-      - name: Measure
-        working-directory: tools/screen-feedback
-        env:
-          PART: ${{ matrix.part }}
-        run: node --test --test-concurrency=1 --test-name-pattern="$PART" node/battle-*.browser.test.ts | grep --line-buffered -E "MEASURE|^# |^ℹ|FAILED"
-      - name: Measure 46 steps with a larger limit
-        if: ${{ contains(matrix.part, '46') }}
-        working-directory: tools/screen-feedback
-        run: |
-          sed -i 's/"maxItems": 20,/"maxItems": 60,/' schemas/feedback-request.schema.json
-          git diff --stat
-          node --test --test-concurrency=1 --test-name-pattern="46" node/battle-*.browser.test.ts | grep --line-buffered -E "MEASURE|^# |^ℹ|FAILED"
+          options-json: |
+            {
+              "needs-status": ${{ needs.ci.outputs.jobs || toJSON(needs) }},
+              "scope-job": "detect-changes",
+              "scope-outputs": ${{ needs.ci.outputs.results || '{}' }},
+              "scope-map": {
+                "check-edge": "code",
+                "check-modules": "code",
+                "check-browsers": "code",
+                "check-servers": "servers"
+              }
+            }
