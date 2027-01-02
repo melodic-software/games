@@ -21,7 +21,6 @@ const words = [
   "--new-window",
 ];
 
-/** The clean-up closes what was opened here, and nothing else in this browser. */
 export async function openPersistentWindow(
   profile: PersistentProfile,
   cleanUp: AsyncDisposableStack,

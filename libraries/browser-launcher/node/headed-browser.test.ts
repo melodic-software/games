@@ -16,7 +16,7 @@ import { delimiter, dirname, join, relative } from "node:path";
 import test, { after } from "node:test";
 import { setTimeout as wait } from "node:timers/promises";
 
-import { startLocalChromium } from "./browsers/local-chromium.ts";
+import { startLocalChromium, startLocalProfile } from "./browsers/local-chromium.ts";
 import { browserNamed, browserNames } from "./browsers.ts";
 import { environmentWithoutWindows, pretendToBeOn } from "./fixtures/other-computer.ts";
 import { joinHeadedBrowser } from "./headed-browser.ts";
@@ -82,15 +82,18 @@ interface Home {
   readonly persistent: string;
 }
 
-function makeHome(settings?: object): Home {
+function makeHome(settings?: object | string): Home {
   const folder = mkdtempSync(join(scratch, "home-"));
   const [config, state] = [join(folder, "config"), join(folder, "state")];
   const temporary = join(folder, "temporary");
   mkdirSync(temporary);
   if (settings) {
     mkdirSync(join(config, "toolbox"), { recursive: true });
-    const document = { format: "settings", version: 1, settings };
-    writeFileSync(join(config, "toolbox", "settings.json"), JSON.stringify(document));
+    const content =
+      typeof settings === "string"
+        ? settings
+        : JSON.stringify({ format: "settings", version: 1, settings });
+    writeFileSync(join(config, "toolbox", "settings.json"), content);
   }
   const env = { ...environmentWithoutWindows, XDG_CONFIG_HOME: config, XDG_STATE_HOME: state };
   return { folder, env, temporary, persistent: join(state, "toolbox", "browser-user-data") };
@@ -156,7 +159,7 @@ console.log(name + await page.evaluate(() => navigator.userAgent + document.body
   });
 }
 
-function openInWslWithBrokenBrowsers(settings?: object) {
+function openInWslWithBrokenBrowsers(settings?: object | string) {
   const home = makeHome(settings);
   const programs = join(home.folder, "programs");
   const started = join(home.folder, "started");
@@ -213,6 +216,8 @@ test("a wrong setting is refused before anything starts", { skip: noStandIn }, (
     [{ headedBrowsers: [] }, /has to list browsers/],
     [{ headedBrowsers: "windows-chrome" }, /has to list browsers/],
     [{ persistentProfile: "no" }, /true or false/],
+    ["null", /settings\.json has to hold an object/],
+    ["no JSON", /settings\.json has to hold an object/],
   ] as const) {
     const { message, exitCode, started } = openInWslWithBrokenBrowsers(settings);
     assert.match(message, reason);
@@ -246,6 +251,16 @@ test("a browser for programs has no way to a window or to the sign-ins of a pers
     [...seen].filter((path) => /persistent-profile|headed-browser/.test(relative(library, path))),
     [],
   );
+});
+
+test("A hidden window could take the real mouse.", { skip: noChromium }, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const browser = await startLocalProfile({}, cleanUp);
+  const page = browser.contexts()[0]?.pages()[0];
+  await page?.goto("about:blank");
+  const lock = await page?.evaluate(() => String(document.body.requestPointerLock));
+  assert.ok(lock);
+  assert.doesNotMatch(lock, /native code/);
 });
 
 test("a browser that was joined keeps its settings and stays open", {

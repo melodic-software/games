@@ -7,7 +7,6 @@ export const profileDirectory = "Toolbox";
 const GO_ON_WHERE_IT_STOPPED = 1;
 const setting = { session: { restore_on_startup: GO_ON_WHERE_IT_STOPPED } };
 
-/** Chromium on Linux reads the setting from a file that it did not write itself. Windows does not. */
 export function keepSessionCookiesFromStart(folder: string): void {
   const inProfile = join(folder, profileDirectory);
   mkdirSync(inProfile, { recursive: true, mode: 0o700 });
@@ -35,7 +34,6 @@ declare const chrome: {
   settingsPrivate: { setPref(key: string, value: number, page: string, done: () => void): void };
 };
 
-/** A browser that ends soon after its first start can lose the setting, so each window looks again. */
 export async function keepSessionCookies(page: Page, folder: string): Promise<void> {
   if (isSaved(folder)) {
     return;

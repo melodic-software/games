@@ -12,7 +12,6 @@ export interface Layer {
 
 const nameOfFile = "settings.json";
 
-/** Where a person writes down their own choices, for every tool and library. */
 export const settingsFileOfPerson = (): string =>
   join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "toolbox", nameOfFile);
 

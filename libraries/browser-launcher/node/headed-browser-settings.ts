@@ -5,25 +5,27 @@ import { settingsFileOfPerson } from "@melodic-software/command-runtime/settings
 import { wrongRequest } from "./command-error.ts";
 import { isOnWindows } from "./is-on-windows.ts";
 
-/** In the settings.json of the person, below ~/.config/toolbox. Each has a default. */
 export interface HeadedBrowserSettings {
-  /**
-   * Names of files in browsers/, the first choice first. On Windows and in WSL it is Chrome of
-   * Windows unless the person says otherwise, and elsewhere Chromium of this computer.
-   */
   readonly headedBrowsers: readonly string[];
-  /** False gives every window a temporary profile. */
   readonly persistentProfile: boolean;
 }
 
-function read(path: string): unknown {
+function parse(text: string): unknown {
   try {
-    return JSON.parse(readFileSync(path, "utf8"));
+    return JSON.parse(text);
   } catch {
+    return undefined;
+  }
+}
+
+function read(path: string): { readonly settings?: object } {
+  const content = parse(readFileSync(path, "utf8"));
+  if (typeof content !== "object" || content === null) {
     throw wrongRequest(
-      `${path} is not readable as JSON. Correct it, or delete it to use the defaults.`,
+      `${path} has to hold an object of JSON. Correct it, or delete it to use the defaults.`,
     );
   }
+  return content;
 }
 
 const areNames = (value: unknown): value is readonly string[] =>
@@ -34,10 +36,9 @@ const usual: HeadedBrowserSettings = {
   persistentProfile: true,
 };
 
-/** From the settings of the person, which every tool shares. They are read at each start. */
 export function readHeadedBrowserSettings(): HeadedBrowserSettings {
   const path = settingsFileOfPerson();
-  const { settings } = (existsSync(path) ? read(path) : {}) as { settings?: object };
+  const { settings } = existsSync(path) ? read(path) : {};
   const given: Partial<Record<keyof HeadedBrowserSettings, unknown>> = { ...usual, ...settings };
   const { headedBrowsers, persistentProfile } = given;
   if (!areNames(headedBrowsers)) {

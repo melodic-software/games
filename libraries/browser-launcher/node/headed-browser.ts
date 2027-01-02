@@ -25,8 +25,9 @@ export interface HeadedBrowser {
 export interface WishesForWindow {
   /**
    * Opens the window in the persistent profile, where what a person signs in to stays. The program
-   * can then read every sign-in there, and so can every program that reaches this computer by its
-   * loopback address while a window is open. Only a command that a person starts should ask for it.
+   * can then read every sign-in there. While a window is open, so can every program that reaches this
+   * computer by its loopback address, also one of another account. Only a command that a person
+   * starts should ask for it, and not on a computer that several people use.
    */
   readonly persistentProfile?: boolean;
 }
@@ -126,7 +127,6 @@ async function chosenHeadedBrowsers({
   });
 }
 
-/** Clears one host with the names below it, or everything, in each browser that a person can choose. */
 export async function clearPersistentProfiles(host?: string): Promise<void> {
   if (isPlaywrightLogging()) {
     throw wrongRequest(

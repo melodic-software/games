@@ -35,10 +35,6 @@ export const startLocalChromium = (
   cleanUp: AsyncDisposableStack,
 ): Promise<Browser> => start((all) => chromium.launch(all), options, cleanUp);
 
-/**
- * Its first window is open, and every page belongs to one profile, as in a browser that a person
- * starts. Only a visible one lets its pages take the real mouse.
- */
 export const startLocalProfile = (
   options: LaunchOptions,
   cleanUp: AsyncDisposableStack,
