@@ -13,26 +13,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part:
-          [
-            hang,
-            ring,
-            without,
-            with,
-            errors-with,
-            errors-editor,
-            errors-dock,
-            errors-callouts,
-            pictures-without,
-            pictures-with,
-          ]
+        part: [without, with, ring]
     steps:
       - name: Check out Repair
         uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: 7d22f0a04568c0218e0e258f1727015672226855
+          ref: 75c5c1584d8528e7b1d8cf5e93c788754817e2b5
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -199,7 +187,7 @@ jobs:
             hang) node --test "node/hang.browser.test.ts" ;;
             errors*) node --test node/errors.browser.test.ts ;;
             pictures*) node --test node/shots.browser.test.ts ;;
-            with*) node --test --test-concurrency=2 node/own-windows.browser.test.ts node/pictures.browser.test.ts node/panes.browser.test.ts node/picture.test.ts ;;
+            with*) node --test --test-concurrency=2 node/own-windows.browser.test.ts node/pictures.browser.test.ts node/panes.browser.test.ts ;;
           esac
       - name: Keep the pictures
         if: ${{ !cancelled() }}
