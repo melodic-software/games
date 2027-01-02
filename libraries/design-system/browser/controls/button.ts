@@ -1,7 +1,7 @@
 import { make, say } from "../dom/element.ts";
 import { type IconName, icon, type OwnIcon } from "./icon.ts";
 
-interface CapFace {
+interface ButtonFace {
   readonly words: string;
   readonly shortcut?: string;
   readonly icon?: IconName | OwnIcon;
@@ -9,55 +9,55 @@ interface CapFace {
   readonly class?: string;
 }
 
-type CapLook = "small" | "square" | "go" | "latch";
+type ButtonLook = "small" | "square" | "go" | "latch";
 
-/** A pale cap that stands on the panel. Pressing it does something at once. */
-export function cap(
-  { words, shortcut, icon: picture, name, class: own = "" }: CapFace,
+/** A raised button that stands on the panel. Pressing it does something at once. */
+export function button(
+  { words, shortcut, icon: picture, name, class: own = "" }: ButtonFace,
   press: () => void,
-  ...looks: readonly CapLook[]
+  ...looks: readonly ButtonLook[]
 ): HTMLButtonElement {
   return make(
     "button",
     {
       type: "button",
-      class: ["cap", ...looks, own].join(" ").trim(),
+      class: ["button", ...looks, own].join(" ").trim(),
       "aria-label": name,
       title: name,
       onclick: press,
     },
     picture && icon(picture),
-    make("span", { class: "cap-words" }, words),
+    make("span", { class: "button-words" }, words),
     shortcut ? make("kbd", {}, shortcut) : undefined,
   );
 }
 
-/** Puts other words on a cap. Its picture and its shortcut stay. */
+/** Puts other words on a button. Its picture and its shortcut stay. */
 export function setWords(node: HTMLButtonElement, words: string): void {
-  say(node.querySelector(".cap-words") as Element, words);
+  say(node.querySelector(".button-words") as Element, words);
 }
 
-/** A flat key for looking around. It lies lower than a cap, which decides something. */
-export function quietKey(
-  { words, shortcut, icon: picture, name, class: own = "" }: CapFace,
+/** A flat button for looking around. It lies lower than a raised button, which decides something. */
+export function quietButton(
+  { words, shortcut, icon: picture, name, class: own = "" }: ButtonFace,
   press: () => void,
 ): HTMLButtonElement {
   return make(
     "button",
     {
       type: "button",
-      class: `quiet ${own}`.trim(),
+      class: `quiet-button ${own}`.trim(),
       "aria-label": name,
       title: name,
       onclick: press,
     },
     picture && icon(picture),
-    words || undefined,
+    make("span", { class: "button-words" }, words),
     shortcut ? make("kbd", {}, shortcut) : undefined,
   );
 }
 
-/** A cap that stays down once pressed, with a lamp that says so. */
+/** A button that stays down once pressed, with a lamp that says so. */
 export function setLatched(node: HTMLElement, isDown: boolean): void {
   node.setAttribute("aria-pressed", String(isDown));
 }

@@ -130,7 +130,7 @@ suite("answers to a request", { concurrency: 4 }, () => {
     await person.seesKey("Keep 12 px");
     const isDark = (): Promise<boolean> =>
       person.look((root) => {
-        const [keep, name] = [".tune > .cap", ".tune h3"].map((one) => root.querySelector(one));
+        const [keep, name] = [".tune > .button", ".tune h3"].map((one) => root.querySelector(one));
         return Boolean(
           keep && name && getComputedStyle(keep).backgroundColor === getComputedStyle(name).color,
         );
@@ -146,7 +146,7 @@ suite("answers to a request", { concurrency: 4 }, () => {
         probe.style.cssText = "forced-color-adjust: none; background: Highlight";
         const highlight = getComputedStyle(probe).backgroundColor;
         probe.remove();
-        const keep = root.querySelector(".tune > .cap");
+        const keep = root.querySelector(".tune > .button");
         return keep !== null && getComputedStyle(keep).backgroundColor === highlight;
       });
     assert.equal(await valueAtLast(isLit, true), true);

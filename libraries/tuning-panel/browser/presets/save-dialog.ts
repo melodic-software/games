@@ -1,4 +1,4 @@
-import { cap, make, reasonOf, say, withinTime } from "@melodic-software/design-system";
+import { button, make, reasonOf, say, withinTime } from "@melodic-software/design-system";
 import type { ValueBook } from "@melodic-software/tuning-values/value-store.ts";
 
 import { word } from "../strings.ts";
@@ -16,7 +16,7 @@ interface Given {
 export function saveSheet({ book, subjectNow }: Given, store: SetStore) {
   const input = make("input", { class: "field", "aria-label": word("save.name") });
   const told = make("p", { class: "save-told", role: "status" });
-  const save = cap(
+  const save = button(
     { words: word("save.save"), shortcut: word("key.enter") },
     () => undefined,
     "go",
@@ -32,7 +32,7 @@ export function saveSheet({ book, subjectNow }: Given, store: SetStore) {
     make(
       "footer",
       {},
-      cap({ words: word("save.cancel"), shortcut: word("key.escape") }, () => node.close()),
+      button({ words: word("save.cancel"), shortcut: word("key.escape") }, () => node.close()),
       save,
     ),
   );

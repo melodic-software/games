@@ -1,12 +1,12 @@
 import { make } from "@melodic-software/design-system";
 
-import { quietKey } from "../keys.ts";
+import { quietButton } from "../keys.ts";
 import { word } from "../strings.ts";
 
 export function videoPlayer() {
   const video = make("video", { onclick: () => turn() });
-  const begin = quietKey({ words: "", icon: "play", name: word("video.play") }, () => turn());
-  const halt = quietKey({ words: "", icon: "still", name: word("video.pause") }, () => turn());
+  const begin = quietButton({ words: "", icon: "play", name: word("video.play") }, () => turn());
+  const halt = quietButton({ words: "", icon: "still", name: word("video.pause") }, () => turn());
   const seek = make("input", {
     type: "range",
     min: 0,

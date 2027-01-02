@@ -118,7 +118,7 @@ for (const width of [1280, 390]) {
         );
       const [line = 0] = await startsOf(".settings-list", ".row-name");
       const starts = await startsOf(
-        ".settings-body > .quiet, .settings-acts > *, .tools",
+        ".settings-body > .quiet-button, .settings-acts > *, .tools",
         ".icon, span",
       );
       assert.ok(starts.length > 3);

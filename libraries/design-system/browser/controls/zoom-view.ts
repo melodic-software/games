@@ -2,7 +2,7 @@ import { make } from "../dom/element.ts";
 import { clamp } from "../scale.ts";
 import { word } from "../strings.ts";
 import { watchSizes } from "../watch-sizes.ts";
-import { quietKey } from "./button.ts";
+import { quietButton } from "./button.ts";
 
 interface Size {
   readonly width: number;
@@ -23,8 +23,8 @@ const timesWhole = [1, 1.5, 2.25, 3.5, 5];
 export function openZoomPlace(): ZoomPlace {
   const sheet = make("div", { class: "zoom-sheet" });
   const node = make("div", { class: "zoom-place" }, sheet);
-  const smaller = quietKey({ words: "−", name: word("zoom.smaller") }, () => turn(-1));
-  const larger = quietKey({ words: "+", name: word("zoom.larger") }, () => turn(1));
+  const smaller = quietButton({ words: "−", name: word("zoom.smaller") }, () => turn(-1));
+  const larger = quietButton({ words: "+", name: word("zoom.larger") }, () => turn(1));
   let shown: { readonly content: HTMLElement; readonly size: Size } | undefined;
   let step = 0;
 

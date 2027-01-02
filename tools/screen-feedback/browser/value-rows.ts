@@ -12,7 +12,7 @@ import {
   tokenOf,
 } from "../core/theme-colors.ts";
 import { optionCalled } from "../core/written-value.ts";
-import { quietKey } from "./keys.ts";
+import { quietButton } from "./keys.ts";
 import { whyNotSaved } from "./refused-words.ts";
 import type { Desk } from "./slice.ts";
 import { word } from "./strings.ts";
@@ -64,7 +64,7 @@ interface About {
   readonly subject: string;
   readonly rules: Rules;
   readonly desk: Pick<Desk<"set">, "screen" | "session" | "pageSeen" | "tellTrouble">;
-  readonly takeBack: Parameters<typeof quietKey>[0];
+  readonly takeBack: Parameters<typeof quietButton>[0];
   readonly takenBack: readonly SettingName[];
   readonly startsOpen: boolean;
   readonly sets?: Sets;
@@ -91,7 +91,7 @@ export function valueRows(about: About) {
     ...(sets && { store: { list: async () => sets.all().map(asSet) }, peeked: tryOn }),
   });
   const { book } = editor.state;
-  const back = quietKey(takeBack, () => void takeAllBack());
+  const back = quietButton(takeBack, () => void takeAllBack());
   const trouble = make("p", { class: "trouble", role: "alert" });
   const list = make("div", { class: "settings-list" }, sets && editor.find.node, editor.list.node);
   const foot = make(

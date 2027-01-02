@@ -1,5 +1,5 @@
 import { make, say } from "../dom/element.ts";
-import { placeBesideKey, placeBesideRow } from "../placement/place-beside.ts";
+import { placeBesideButton, placeBesideRow } from "../placement/place-beside.ts";
 import { hearFirst } from "./hear-first.ts";
 import { followMouse } from "./hover.ts";
 import { openOnLongPress } from "./long-press.ts";
@@ -43,7 +43,7 @@ function makeCard() {
     if (menu) {
       placeBesideRow(node, control, menu);
     } else {
-      placeBesideKey(node, control, { isCentered: true });
+      placeBesideButton(node, control, { isCentered: true });
     }
     return true;
   }

@@ -4,7 +4,7 @@ import { hasMark } from "#core/compose.ts";
 
 import { calloutsHere } from "../../callouts-here.ts";
 import { asControl } from "../../controls.ts";
-import { quietKey } from "../../keys.ts";
+import { quietButton } from "../../keys.ts";
 import type { PanelSlice } from "../../slice.ts";
 import { seen } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
@@ -12,7 +12,7 @@ import { word } from "../../strings.ts";
 const marksKey: PanelSlice<never> = ({ keepSetting }) => {
   let areShown = true;
   let known: { readonly marked: number; readonly callouts: string } | undefined;
-  const node = quietKey(
+  const node = quietButton(
     {
       words: "",
       icon: seen,

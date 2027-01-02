@@ -9,7 +9,7 @@ import type { KnownComment } from "#core/query.ts";
 import { textOf } from "#core/text.ts";
 import { hasUnreadReply, isStep, timeOfLastReply } from "#core/unread-reply.ts";
 
-import { quietKey } from "../../keys.ts";
+import { quietButton } from "../../keys.ts";
 import { nameOfMark, nameOfPage } from "../../name-of-mark.ts";
 import { openRows } from "../../rows.ts";
 import { saidIn } from "../../said-in.ts";
@@ -194,7 +194,11 @@ const draw = (row: Row, acts: Acts): HTMLElement => {
         "aria-current": isOpened ? "true" : undefined,
         onclick: acts.open,
       },
-      make("b", { class: `number ${status}${isUnread ? " has-unread" : ""}` }, String(number)),
+      make(
+        "b",
+        { class: `badge number${isUnread ? " has-unread" : ""}`, "data-status": status },
+        String(number),
+      ),
       isUnread ? make("span", { class: "unseen" }, word("thread.unread")) : undefined,
       make(
         "span",
@@ -215,7 +219,7 @@ const draw = (row: Row, acts: Acts): HTMLElement => {
     ),
     targetToShow === undefined
       ? undefined
-      : quietKey({ words: "", icon: "spot", name: word("thread.showPlaceOf", { number }) }, () =>
+      : quietButton({ words: "", icon: "spot", name: word("thread.showPlaceOf", { number }) }, () =>
           acts.goTo(targetToShow),
         ),
   );

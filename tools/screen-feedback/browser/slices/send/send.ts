@@ -8,7 +8,7 @@ import { textOf, withText } from "#core/text.ts";
 
 import { asControl } from "../../controls.ts";
 import { decision } from "../../decision.ts";
-import { cap, quietKey } from "../../keys.ts";
+import { button, quietButton } from "../../keys.ts";
 import type { PanelSlice, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
 import { commentOnPage } from "../../surface/describe.ts";
@@ -28,14 +28,14 @@ const sendAllKey: PanelSlice = ({ screen, drafts, explain, focusPanel, openThrea
   const told = make("p", { class: "told", role: "status" });
   const key = asControl(
     "sendAll",
-    cap(
+    button(
       { words: word("send.all"), help: word("send.allHelp") },
       () => void sendAll(),
       "small",
       "go",
     ),
   );
-  const openNext = quietKey({ words: "", name: "", class: "open-drafts" }, () => {
+  const openNext = quietButton({ words: "", name: "", class: "open-drafts" }, () => {
     const { item } = drafts.now() ?? {};
     const next = toSend[toSend.indexOf(item ? threadIdOf(item) : "") + 1] ?? toSend[0];
     if (next !== undefined) {
@@ -51,12 +51,12 @@ const sendAllKey: PanelSlice = ({ screen, drafts, explain, focusPanel, openThrea
   } = decision({
     id: "lost-about",
     keys: [
-      cap(
+      button(
         { words: word("lost.keep"), help: word("lost.keepHelp") },
         () => void keepAsComment(),
         "small",
       ),
-      cap(
+      button(
         { words: word("lost.delete"), help: word("lost.deleteHelp") },
         () => void drop(),
         "small",

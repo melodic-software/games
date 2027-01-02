@@ -34,14 +34,8 @@ function portsOfTool(path: string, source: string): number[] {
   }
   return description?.includes("The next port") ? [port, port + 1] : [port];
 }
-function portsInJson(path: string, source: string): number[] {
-  if (isListOfPorts(path)) {
-    return Object.values<number>(parseJson(path, source));
-  }
-  return isTool(path)
-    ? portsOfTool(path, source)
-    : [...source.matchAll(/ --port[ =](\d+)/g)].map(([, port]) => Number(port));
-}
+const portsInJson = (path: string, source: string): number[] =>
+  isListOfPorts(path) ? Object.values<number>(parseJson(path, source)) : portsOfTool(path, source);
 
 const literalsIn = (node: unknown): unknown[] => {
   if (!isNode(node)) {
@@ -74,17 +68,41 @@ function nodesNamingPorts(path: string, source: string): Node[] {
   return mentionsPort ? [...nodesIn(path, source)].map(({ node }) => node) : [];
 }
 
-/** Each port that a file claims, with the line of its first claim. */
-export function portsIn(path: string, source: string): Map<number, number> {
-  const claims = path.endsWith(".json")
-    ? portsInJson(path, source).map((port) => ({ port, start: source.indexOf(String(port)) }))
-    : nodesNamingPorts(path, source).flatMap((node) =>
-        [...portsNamedBy(node), ...portsInAddresses(node)].map((port) => ({
-          port,
-          start: node.start,
-        })),
-      );
-  return new Map(claims.reverse().map(({ port, start }) => [port, lineOf(source, start)]));
+interface PortClaim {
+  readonly port: number;
+  readonly line: number;
+}
+
+function claimsInJson(path: string, source: string): PortClaim[] {
+  const places = new Map<number, Iterator<RegExpExecArray>>();
+  return portsInJson(path, source).map((port) => {
+    const found = places.get(port) ?? source.matchAll(new RegExp(`\\b${port}\\b`, "g"));
+    places.set(port, found);
+    return { port, line: lineOf(source, found.next().value?.index ?? 0) };
+  });
+}
+
+const claimsInScripts = (source: string): PortClaim[] =>
+  [...source.matchAll(/"(?:[^"\\]|\\.)*"/g)].flatMap(({ 0: script, index }) => {
+    const ports = [...script.matchAll(/ --port[ =](\d+)/g)].map(([, port]) => Number(port));
+    return [...new Set(ports)].map((port) => ({ port, line: lineOf(source, index) }));
+  });
+
+function claimsInCode(path: string, source: string): PortClaim[] {
+  const claims = nodesNamingPorts(path, source).flatMap((node) =>
+    [...portsNamedBy(node), ...portsInAddresses(node)].map((port) => ({
+      port,
+      line: lineOf(source, node.start),
+    })),
+  );
+  return [...Map.groupBy(claims, ({ port }) => port).values()].flatMap(([first]) => first ?? []);
+}
+
+export function portsIn(path: string, source: string): PortClaim[] {
+  if (isManifest(path)) {
+    return claimsInScripts(source);
+  }
+  return path.endsWith(".json") ? claimsInJson(path, source) : claimsInCode(path, source);
 }
 
 interface FilesWithPorts extends CodeFiles, Pick<Repository, "selection"> {
@@ -95,7 +113,7 @@ interface FilesWithPorts extends CodeFiles, Pick<Repository, "selection"> {
 export function checkPorts(held: FilesWithPorts, report: Report): void {
   const { root, files, selection, settings } = held;
   const claimsIn = (path: string) =>
-    [...portsIn(path, readText(root, path))].map(([port, line]) => ({
+    portsIn(path, readText(root, path)).map(({ port, line }) => ({
       port,
       where: `${path}:${line}`,
     }));
@@ -109,10 +127,10 @@ export function checkPorts(held: FilesWithPorts, report: Report): void {
   for (const [port, places] of Map.groupBy(claims, (claim) => claim.port)) {
     if (places.length > 1) {
       const all = places.map(({ where }) => where);
-      for (const where of all) {
+      for (const [index, where] of all.entries()) {
         report.refuse(
           where,
-          `claims port ${port}, as ${all.filter((other) => other !== where).join(", ")} does`,
+          `claims port ${port}, as ${all.toSpliced(index, 1).join(", ")} does`,
           "Give each program its own port. If it is one program, keep the port in one file and import it",
         );
       }

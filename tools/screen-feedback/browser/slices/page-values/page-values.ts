@@ -4,7 +4,7 @@ import type { Values } from "@melodic-software/tuning-values/value.ts";
 
 import { changesIn, withValueChanges } from "#core/value-changes.ts";
 
-import { quietKey } from "../../keys.ts";
+import { quietButton } from "../../keys.ts";
 import type { PanelSlice } from "../../slice.ts";
 import { word } from "../../strings.ts";
 import { commentOnPage } from "../../surface/describe.ts";
@@ -28,7 +28,7 @@ export const pageValues: PanelSlice = ({ screen, page, drafts, openWindow }) => 
     }
     queueMicrotask(show);
   }
-  const suggest = quietKey(
+  const suggest = quietButton(
     { words: word("values.suggest"), icon: "comment", help: word("values.suggestHelp") },
     () => {
       const values = page.values();

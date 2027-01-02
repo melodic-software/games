@@ -34,7 +34,7 @@ export const shapes: ContrastRule = {
   aim: forShapes,
   groundsOf: {
     focus: ["paint", "paint-deep", "slot", "table"],
-    "sheet-focus": ["sheet"],
+    "sheet-focus": ["sheet", "cap"],
     "sheet-edge": ["sheet"],
     count: ["paint", "paint-lit"],
     "lamp-on": ["cap-down"],

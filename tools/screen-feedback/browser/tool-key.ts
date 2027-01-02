@@ -1,7 +1,7 @@
 import { make, openMenu, setLatched } from "@melodic-software/design-system";
 
 import { asControl, isHidden, isUsable } from "./controls.ts";
-import { quietKey } from "./keys.ts";
+import { quietButton } from "./keys.ts";
 import type { Desk, PanelPart, Tool, ToolGroup, View } from "./slice.ts";
 import { word } from "./strings.ts";
 
@@ -11,7 +11,7 @@ export const toolKey: KeyOf<Tool> =
   ({ name, icon, title, help, letter }) =>
   ({ session, letFocusGo }) => {
     let isOn = false;
-    const key = quietKey({ words: "", icon, name: title, help, letter, class: "tool" }, () => {
+    const key = quietButton({ words: "", icon, name: title, help, letter, class: "tool" }, () => {
       letFocusGo();
       session.useTool(isOn ? undefined : name);
     });
@@ -37,23 +37,25 @@ export const toolGroupKey: KeyOf<Grouped> =
     let chosen = tools[0];
     let chosenByPerson = chosen;
     let offered: readonly { readonly tool: Tool; readonly isOff: boolean }[] = [];
-    const others = quietKey({ words: "", icon: "down", name: nameOfOthers, class: "others" }, () =>
-      openMenu(
-        others,
-        name,
-        offered.map(({ tool, isOff }) => ({
-          words: tool.title,
-          help: tool.help,
-          ...noteOf(tool, isOff),
-          choose() {
-            if (isOff) {
-              return;
-            }
-            desk.letFocusGo();
-            desk.session.useTool(tool.name);
-          },
-        })),
-      ),
+    const others = quietButton(
+      { words: "", icon: "down", name: nameOfOthers, class: "others" },
+      () =>
+        openMenu(
+          others,
+          name,
+          offered.map(({ tool, isOff }) => ({
+            words: tool.title,
+            help: tool.help,
+            ...noteOf(tool, isOff),
+            choose() {
+              if (isOff) {
+                return;
+              }
+              desk.letFocusGo();
+              desk.session.useTool(tool.name);
+            },
+          })),
+        ),
     );
     others.ariaHasPopup = "menu";
     function noteOf({ letter }: Tool, isOff: boolean): { readonly note?: string } {

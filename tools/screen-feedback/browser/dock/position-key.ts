@@ -2,7 +2,7 @@ import { icon, openMenu } from "@melodic-software/design-system";
 
 import { isSide, type Position } from "../../core/docking.ts";
 import { asControl } from "../controls.ts";
-import { quietKey } from "../keys.ts";
+import { quietButton } from "../keys.ts";
 import { word } from "../strings.ts";
 import type { Dock } from "./dock.ts";
 
@@ -57,7 +57,7 @@ export function positionKey({ at, goTo, takenBy, offers }: Positioned) {
       }),
     );
   };
-  const key = asControl("position", quietKey(face, press));
+  const key = asControl("position", quietButton(face, press));
   key.ariaHasPopup = "menu";
   return {
     key,

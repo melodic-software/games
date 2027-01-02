@@ -62,14 +62,14 @@
 }
 .collapsible:has(> .behind-key:not([hidden])) > .small-header {
   position: sticky;
-  top: calc(-1 * var(--ring));
+  top: calc(-1 * var(--ring-room));
   z-index: 2;
   background: var(--paint);
 }
 .desk[data-small="closed"] > .collapsible:not(:has(.pane > .editor:not([hidden]))),
 .desk[data-small="closed"] > .collapsible > :not(.panes),
 .desk[data-small] .presence-says,
-.desk[data-small] > footer > .send:has(.cap:disabled) {
+.desk[data-small] > footer > .send:has(.button:disabled) {
   display: none;
 }
 .desk[data-small] .presence {

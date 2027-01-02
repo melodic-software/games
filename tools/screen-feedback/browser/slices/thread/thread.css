@@ -35,21 +35,26 @@
 }
 .filters {
   position: sticky;
-  top: calc(-1 * var(--ring));
+  top: calc(-1 * var(--ring-room));
   z-index: 1;
   display: grid;
   justify-items: start;
   gap: var(--space-near);
-  margin-top: calc(-1 * var(--ring));
-  padding-block: var(--ring);
+  margin-top: calc(-1 * var(--ring-room));
+  padding-block: var(--ring-room);
   background: var(--paint);
 }
-.filters .lever {
+.filters .radio-group {
   width: 100%;
 }
+.filters .radio-group button {
+  grid-auto-flow: column;
+  align-items: center;
+  gap: 0.4em;
+}
 .filters small {
-  display: inline;
   margin: 0;
+  text-box: trim-both cap alphabetic;
   color: inherit;
   font-size: inherit;
 }
@@ -75,7 +80,7 @@
   overflow-wrap: anywhere;
 }
 .thread {
-  --out: min(var(--space-tight), var(--ring));
+  --out: min(var(--space-tight), var(--ring-room));
   min-height: var(--target);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -118,8 +123,8 @@
     box-shadow: var(--edge-line);
   }
 }
-.threads :focus-visible {
-  outline-offset: calc(-0.1875 * var(--u));
+.threads {
+  --ring-gap: calc(-1 * var(--ring-width));
 }
 .thread-says {
   display: grid;

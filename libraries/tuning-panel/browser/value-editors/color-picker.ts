@@ -1,4 +1,4 @@
-import { cap, type Fader, fader, make } from "@melodic-software/design-system";
+import { button, make, type Slider, slider } from "@melodic-software/design-system";
 import { clampChroma, formatHex, modeOklch, modeRgb, useMode } from "culori/fn";
 
 import { word } from "../strings.ts";
@@ -61,7 +61,7 @@ export interface ColorMixer {
   show(color: string): void;
 }
 
-/** Three faders for one color: which, how strong and how light. The slots show what each gives. */
+/** Three sliders for one color: which, how strong and how light. The slots show what each gives. */
 export function colorMixer({ name, known, change, settle }: Given): ColorMixer {
   let mix: Mix = { hue: 30, strength: 50, light: 50 };
   let sent = "";
@@ -77,16 +77,16 @@ export function colorMixer({ name, known, change, settle }: Given): ColorMixer {
     paint();
     change(sent);
   }
-  const faders: readonly {
+  const sliders: readonly {
     readonly part: keyof Mix;
     readonly words: string;
     readonly max: number;
-    readonly fader: Fader;
+    readonly slider: Slider;
   }[] = parts.map(({ part, words, max }) => ({
     part,
     words,
     max,
-    fader: fader({
+    slider: slider({
       name: `${name}: ${words}`,
       scale: { min: 0, max, step: 1 },
       now: mix[part],
@@ -101,7 +101,7 @@ export function colorMixer({ name, known, change, settle }: Given): ColorMixer {
     "aria-label": word("color.inUse"),
   });
   const canPick = typeof EyeDropper !== "undefined";
-  const drop = cap(
+  const drop = button(
     { words: word("color.fromScreen"), icon: "drop" },
     () => void takeFromScreen(),
     "small",
@@ -116,7 +116,7 @@ export function colorMixer({ name, known, change, settle }: Given): ColorMixer {
   }
 
   function paint(): void {
-    for (const { part, max, fader: one } of faders) {
+    for (const { part, max, slider: one } of sliders) {
       one.show(mix[part]);
       const shades = Array.from({ length: stops }, (_, index) =>
         asColor({ ...mix, [part]: (index / (stops - 1)) * max }),
@@ -153,7 +153,7 @@ export function colorMixer({ name, known, change, settle }: Given): ColorMixer {
     node: make(
       "div",
       { class: "mixer" },
-      ...faders.map(({ words, fader: one }) =>
+      ...sliders.map(({ words, slider: one }) =>
         make("div", { class: "mixer-row" }, make("span", {}, words), one.node),
       ),
       make("div", { class: "mixer-foot" }, swatches, canPick ? drop : undefined),
