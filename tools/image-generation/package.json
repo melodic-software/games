@@ -6,7 +6,7 @@
   "license": "MIT",
   "exports": {
     "./ask-for-picks.ts": "./node/review/ask-for-picks.ts",
-    "./choose-pictures.tool.json": "./commands/review/choose-pictures.tool.json",
+    "./pick-pictures.tool.json": "./commands/review/pick-pictures.tool.json",
     "./asking.ts": "./node/generation/providers.ts",
     "./rank-strip.css": "./browser/ranking/header.css",
     "./rankings.ts": "./node/ranking/rankings.ts",

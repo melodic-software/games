@@ -1,0 +1,27 @@
+{
+  "format": "image-pick",
+  "version": 1,
+  "round": "brass-orchard-1",
+  "kind": "place",
+  "by": "test",
+  "picked": [
+    {
+      "maker": "ink",
+      "file": "../rounds/brass-orchard-1/ink.png",
+      "keep": "The long shadows between the trees."
+    },
+    {
+      "maker": "chalk",
+      "file": "../rounds/brass-orchard-1/chalk.png",
+      "keep": "The color of the sky."
+    }
+  ],
+  "passedOver": ["wax"],
+  "disliked": [
+    {
+      "maker": "wax",
+      "file": "../rounds/brass-orchard-1/wax.png",
+      "why": "The trees have no depth."
+    }
+  ]
+}

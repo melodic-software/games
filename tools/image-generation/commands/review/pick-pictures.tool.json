@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/melodic-software/tools/main/libraries/command-runtime/schemas/tool.schema.json",
-  "summary": "Open a page where a person judges pictures without knowing who made them",
+  "summary": "Open a page where a person judges pictures blind",
   "input": {
     "type": "object",
     "required": ["rounds", "picks"],
@@ -10,7 +10,7 @@
         "minItems": 1,
         "items": {
           "type": "string",
-          "reads": ["image-round/2", "image-round/1"]
+          "reads": ["image-round/3", "image-round/2", "image-round/1"]
         },
         "description": "The rounds to show, in this order. Repeat for each round.json."
       },
@@ -41,5 +41,5 @@
       "default": true
     }
   },
-  "writes": "image-pick-tally/1"
+  "writes": "image-pick-tally/2"
 }

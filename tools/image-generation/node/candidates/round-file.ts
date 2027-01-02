@@ -14,7 +14,7 @@ type Missing = ImageRound["missing"][number];
 export function refuseTooMany(name: string, pictures: number): void {
   if (pictures > mostPictures) {
     throw new Error(
-      `${name} has ${pictures} pictures, but a round can have only ${mostPictures}, one for each number key. Ask fewer makers, or each for fewer pictures.`,
+      `${name} has ${pictures} pictures, but a round can have only ${mostPictures}, one for each number key. Ask fewer generators, or each for fewer pictures.`,
     );
   }
 }

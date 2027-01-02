@@ -1,6 +1,6 @@
 import type { Answer, Outcome } from "./answer.ts";
 
-/** What the page and the program behind it say to each other. Makers appear only in Reveal. */
+/** What the page and the program behind it say to each other. Generators appear only in Reveal. */
 export interface Opening {
   readonly visit: string;
   readonly sets: readonly {
@@ -22,7 +22,7 @@ export interface Saving {
 }
 export interface RevealedPicture {
   readonly id: string;
-  readonly maker: string;
+  readonly generator: string;
   /** 1 is the best. 0 has no place. */
   readonly place: number;
   readonly favorite: boolean;
@@ -33,15 +33,15 @@ export interface RevealedSet {
   readonly pictures: readonly RevealedPicture[];
 }
 export interface Score {
-  readonly maker: string;
+  readonly generator: string;
   readonly shown: number;
-  /** Kept where no other maker took part. That is no place. */
+  /** Kept where no other generator took part. That is no place. */
   readonly alone: number;
   readonly places: readonly number[];
-  readonly refused: number;
+  readonly rejected: number;
   readonly favorites: number;
 }
 export interface Reveal {
   readonly sets: readonly RevealedSet[];
-  readonly makers: readonly Score[];
+  readonly generators: readonly Score[];
 }

@@ -13,7 +13,7 @@
       "const": 1
     },
     "name": {
-      "$ref": "image-round.schema.json#/properties/name"
+      "$ref": "image-round-v2.schema.json#/properties/name"
     },
     "brief": {
       "$ref": "image-brief.schema.json"
@@ -66,7 +66,7 @@
       }
     },
     "missing": {
-      "$ref": "image-round.schema.json#/properties/missing"
+      "$ref": "image-round-v2.schema.json#/properties/missing"
     }
   },
   "$defs": {
@@ -82,26 +82,26 @@
       },
       "properties": {
         "maker": {
-          "$ref": "image-round.schema.json#/$defs/picture/properties/maker"
+          "$ref": "image-round-v2.schema.json#/$defs/picture/properties/maker"
         },
         "file": {
-          "$ref": "image-round.schema.json#/$defs/picture/properties/file"
+          "$ref": "image-round-v2.schema.json#/$defs/picture/properties/file"
         },
         "source": {
-          "$ref": "image-round.schema.json#/$defs/picture/properties/source"
+          "$ref": "image-round-v2.schema.json#/$defs/picture/properties/source"
         },
         "sha256": {
           "type": "string",
           "pattern": "^[0-9a-f]{64}$"
         },
         "width": {
-          "$ref": "image-round.schema.json#/$defs/picture/properties/width"
+          "$ref": "image-round-v2.schema.json#/$defs/picture/properties/width"
         },
         "height": {
-          "$ref": "image-round.schema.json#/$defs/picture/properties/height"
+          "$ref": "image-round-v2.schema.json#/$defs/picture/properties/height"
         },
         "origin": {
-          "$ref": "image-round.schema.json#/$defs/picture/properties/origin"
+          "$ref": "image-round-v2.schema.json#/$defs/picture/properties/origin"
         },
         "licenseNotes": {
           "type": "string",
@@ -109,7 +109,7 @@
           "description": "What the maker's terms say about using it. Older rounds spell it in the British way."
         },
         "seconds": {
-          "$ref": "image-round.schema.json#/$defs/picture/properties/seconds"
+          "$ref": "image-round-v2.schema.json#/$defs/picture/properties/seconds"
         }
       }
     }

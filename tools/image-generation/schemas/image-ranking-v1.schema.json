@@ -13,26 +13,26 @@
       "const": 1
     },
     "round": {
-      "$ref": "image-ranking.schema.json#/properties/round"
+      "$ref": "image-ranking-v2.schema.json#/properties/round"
     },
     "style": {
       "type": "string",
       "description": "Kind of picture, from the round's brief."
     },
     "by": {
-      "$ref": "image-ranking.schema.json#/properties/by"
+      "$ref": "image-ranking-v2.schema.json#/properties/by"
     },
     "at": {
-      "$ref": "image-ranking.schema.json#/properties/at"
+      "$ref": "image-ranking-v2.schema.json#/properties/at"
     },
     "state": {
-      "$ref": "image-ranking.schema.json#/properties/state"
+      "$ref": "image-ranking-v2.schema.json#/properties/state"
     },
     "ranked": {
-      "$ref": "image-ranking.schema.json#/properties/ranked"
+      "$ref": "image-ranking-v2.schema.json#/properties/ranked"
     },
     "refused": {
-      "$ref": "image-ranking.schema.json#/properties/refused"
+      "$ref": "image-ranking-v2.schema.json#/properties/refused"
     }
   }
 }

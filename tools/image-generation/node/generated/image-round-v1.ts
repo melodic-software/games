@@ -36,7 +36,7 @@ export interface ImageRoundOne {
   missing: Missing;
 }
 /**
- * What every maker is asked for, in the same words.
+ * What every generator is asked for, in the same words.
  */
 interface ImageBrief {
   format: "image-brief";

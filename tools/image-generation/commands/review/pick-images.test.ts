@@ -20,14 +20,14 @@ const readPick = (folder: string, round: string): ImagePick =>
   JSON.parse(readFileSync(join(folder, `${round}.test.json`), "utf8"));
 const openTable = (picks: string, rounds: readonly ImageRound[] = [pair]) =>
   openPickingTable({ rounds, picks: join(scratch, picks), by: "test" });
-const makerIn = (path = ""): string => basename(path, ".svg");
+const generatorIn = (path = ""): string => basename(path, ".svg");
 
 test("A picture was judged by who made it.", () => {
   assert.doesNotMatch(JSON.stringify(openTable("hidden").show()), /ink|chalk|clay|width|height/);
   const firsts = Array.from({ length: 60 }, () => {
     const table = openTable("hidden");
     assert.throws(() => table.reveal(), /when every round is judged/);
-    return makerIn(table.pictureOf(table.show()[0]?.pictures[0]?.mark ?? ""));
+    return generatorIn(table.pictureOf(table.show()[0]?.pictures[0]?.mark ?? ""));
   });
   assert.equal(new Set(firsts).size, 2, "the order changes");
 });
@@ -38,7 +38,7 @@ test("a page that is still open from before a restart saves the right pictures",
   const [first] = pictures;
   const judged = pictures.map(({ mark }) => ({
     mark,
-    verdict: mark === first?.mark ? ("best" as const) : ("no" as const),
+    verdict: mark === first?.mark ? ("best" as const) : ("rejected" as const),
     note: "",
   }));
   const after = openTable("restarted");
@@ -48,16 +48,16 @@ test("a page that is still open from before a restart saves the right pictures",
   assert.equal(resolve(folder, file), before.pictureOf(first?.mark ?? ""));
 });
 
-test("Two pictures by one maker were taken for one.", () => {
+test("Two pictures by one generator were taken for one.", () => {
   const twice = {
     ...pair,
-    pictures: pair.pictures.map((picture) => ({ ...picture, maker: "ink" })),
+    pictures: pair.pictures.map((picture) => ({ ...picture, generator: "ink" })),
   };
   const table = openTable("own", [twice]);
   const [best, other] = table.show()[0]?.pictures ?? [];
   const pictures = [
     { mark: best?.mark ?? "", verdict: "best" as const, note: "The light" },
-    { mark: other?.mark ?? "", verdict: "no" as const, note: "The trees" },
+    { mark: other?.mark ?? "", verdict: "rejected" as const, note: "The trees" },
   ];
   table.save(pair.name, { pictures, remark: "" });
   const again = openTable("own", [twice]);
@@ -67,7 +67,7 @@ test("Two pictures by one maker were taken for one.", () => {
   );
   assert.deepEqual(again.pickTally().rows, [
     {
-      ...{ kind: "place", maker: "ink", shown: 2, picked: 1, best: 1 },
+      ...{ kind: "place", generator: "ink", shown: 2, picked: 1, best: 1 },
       ...{ kept: ["The light"], disliked: ["The trees"] },
     },
   ]);
@@ -78,7 +78,7 @@ test("a saved pick that belongs to other pictures is refused before the page ope
   const shown = table.show()[0]?.pictures;
   const judged = shown?.map(({ mark }, index) => ({
     ...{ mark, note: "" },
-    verdict: index === 0 ? ("best" as const) : ("no" as const),
+    verdict: index === 0 ? ("best" as const) : ("rejected" as const),
   }));
   table.save(pair.name, { pictures: judged ?? [], remark: "" });
   const other = coloredRound("paper-lantern-1", { wax: "plum" });
@@ -109,7 +109,7 @@ test("the page is served, saves only whole answers, and ends with the count", as
   for (const [one, other, why] of [
     ["best", undefined, "refusal.notAllJudged"],
     ["best", "best", "refusal.oneBest"],
-    ["usable", "no", "refusal.oneBest"],
+    ["usable", "rejected", "refusal.oneBest"],
   ] as const) {
     const answer = await judge(one, other);
     assert.deepEqual([answer.status, await answer.text()], [400, word(why)]);
@@ -117,9 +117,9 @@ test("the page is served, saves only whole answers, and ends with the count", as
   const strange = { pictures: [{ mark: "ink", verdict: "best", note: "" }], remark: "" };
   assert.equal((await post(`picks/${pair.name}`, strange)).status, 400);
   assert.equal(existsSync(picks), false);
-  assert.equal((await judge("best", "no")).status, 200);
+  assert.equal((await judge("best", "rejected")).status, 200);
   const [named]: NamedRound[] = await (await get("result")).json();
-  assert.deepEqual(named?.pictures.map(({ maker }) => maker).toSorted(), ["Chalk", "Ink"]);
+  assert.deepEqual(named?.pictures.map(({ generator }) => generator).toSorted(), ["Chalk", "Ink"]);
   assert.equal((await post("finish", {})).status, 200);
   assert.deepEqual(
     (await ending).rows.map(({ shown, picked, best, kept, disliked }) => [

@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ImageRound",
-  "description": "One brief, and what the makers made of it. Saved as round.json beside its pictures.",
+  "description": "One brief, and what the generators made of it. Saved as round.json beside its pictures.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "version", "name", "brief", "pictures", "missing"],
   "properties": {
     "format": { "const": "image-round" },
-    "version": { "const": 2 },
+    "version": { "const": 3 },
     "name": {
       "type": "string",
       "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
@@ -27,18 +27,18 @@
     "references": {
       "type": "array",
       "items": { "type": "string", "path": true },
-      "description": "Pictures that every maker was given to look at, in this order."
+      "description": "Pictures that every generator was given to look at, in this order."
     },
     "pictures": { "type": "array", "items": { "$ref": "#/$defs/picture" } },
     "missing": {
       "type": "array",
-      "description": "Makers that gave less than they were asked for, each reason once.",
+      "description": "Generators that gave less than they were asked for, each reason once.",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["maker", "why", "outOfUsage"],
+        "required": ["generator", "why", "outOfUsage"],
         "properties": {
-          "maker": { "type": "string" },
+          "generator": { "type": "string" },
           "why": { "type": "string" },
           "outOfUsage": { "type": "boolean" }
         }
@@ -49,9 +49,9 @@
     "picture": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["maker", "file", "width", "height", "origin", "terms", "seconds"],
+      "required": ["generator", "file", "width", "height", "origin", "terms", "seconds"],
       "properties": {
-        "maker": { "type": "string" },
+        "generator": { "type": "string" },
         "file": { "type": "string", "path": true },
         "source": {
           "type": "string",
@@ -68,7 +68,7 @@
         "terms": {
           "type": "string",
           "minLength": 1,
-          "description": "What the terms of the maker say about using it."
+          "description": "What the terms of the generator say about using it."
         },
         "seconds": { "type": "integer", "minimum": 0, "description": "How long it took." }
       }

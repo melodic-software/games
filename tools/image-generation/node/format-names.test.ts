@@ -13,12 +13,10 @@ import { openPickFiles } from "./review/pick-files.ts";
 
 const renamed = [
   ["picture-brief", "image-brief", 1, "image-brief"],
-  ["picture-record", "image-pick-tally", 1, "image-pick-tally"],
-  ["picture-pick", "image-pick", 1, "image-pick"],
-  ["picture-tally", "image-ranking-tally", 2, "image-ranking-tally"],
-  ["picture-ranking", "image-ranking", 2, "image-ranking"],
+  ["picture-pick", "image-pick", 1, "image-pick-v1"],
+  ["picture-ranking", "image-ranking", 2, "image-ranking-v2"],
   ["picture-ranking", "image-ranking", 1, "image-ranking-v1"],
-  ["picture-round", "image-round", 2, "image-round"],
+  ["picture-round", "image-round", 2, "image-round-v2"],
   ["picture-round", "image-round", 1, "image-round-v1"],
 ] as const;
 
@@ -55,8 +53,8 @@ for (const [old, today, version, example] of renamed) {
 }
 
 test("a path held by an older file is found", () => {
-  const newer = saved("pointed.json", textOf("image-pick"));
-  const older = saved("pointed.old.json", asWrittenBefore(textOf("image-pick")));
+  const newer = saved("pointed.json", textOf("image-pick-v1"));
+  const older = saved("pointed.old.json", asWrittenBefore(textOf("image-pick-v1")));
   assert.equal(
     formats.pathAt(`${older}#/picked/0/file`),
     formats.pathAt(`${newer}#/picked/0/file`),
@@ -75,8 +73,8 @@ function keptBy(
 
 test("saved picks and rankings of before are read again", () => {
   for (const [open, example] of [
-    [openPickFiles, "image-pick"],
-    [openRankingFiles, "image-ranking"],
+    [openPickFiles, "image-pick-v1"],
+    [openRankingFiles, "image-ranking-v2"],
     [openRankingFiles, "image-ranking-v1"],
   ] as const) {
     const older = keptBy(open, `${example}-older`, asWrittenBefore(textOf(example)));
@@ -90,13 +88,13 @@ test("saved picks and rankings of before are read again", () => {
 });
 
 test("a game that hands an older document to the library gets the names of today", () => {
-  for (const example of ["image-round", "image-round-v1"]) {
+  for (const example of ["image-round-v2", "image-round-v1"]) {
     assert.deepEqual(
       roundOfToday(JSON.parse(asWrittenBefore(textOf(example)))),
       roundOfToday(JSON.parse(textOf(example))),
     );
   }
-  for (const example of ["image-ranking", "image-ranking-v1"]) {
+  for (const example of ["image-ranking-v2", "image-ranking-v1"]) {
     assert.deepEqual(
       rankingOfToday(JSON.parse(asWrittenBefore(textOf(example)))),
       rankingOfToday(JSON.parse(textOf(example))),
@@ -104,7 +102,7 @@ test("a game that hands an older document to the library gets the names of today
   }
   const folder = join(home, "handed");
   mkdirSync(folder);
-  const facts = JSON.parse(asWrittenBefore(textOf("image-round")));
+  const facts = JSON.parse(asWrittenBefore(textOf("image-round-v2")));
   const written = openRound(folder, { ...facts, pictures: [] }).now();
   assert.deepEqual([written.format, written.brief.format], ["image-round", "image-brief"]);
 });

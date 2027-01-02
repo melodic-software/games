@@ -8,7 +8,7 @@
       "rounds": {
         "type": "array",
         "minItems": 1,
-        "items": { "type": "string", "reads": ["image-round/2", "image-round/1"] },
+        "items": { "type": "string", "reads": ["image-round/3", "image-round/2", "image-round/1"] },
         "description": "The rounds to rank, in this order. Repeat for each round.json."
       },
       "rankings": {
@@ -38,5 +38,5 @@
       "default": true
     }
   },
-  "writes": "image-ranking-tally/2"
+  "writes": "image-ranking-tally/3"
 }

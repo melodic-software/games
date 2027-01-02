@@ -10,7 +10,7 @@ import {
 
 import { verdicts } from "./messages.ts";
 import { bestIsMissing, bestOf, isFinished, type Judging } from "./session.ts";
-import { verdictWords, word } from "./strings.ts";
+import { verdictIcons, verdictWords, word } from "./strings.ts";
 
 const group = word("keys.judge");
 
@@ -54,14 +54,14 @@ export function judgeRow(judging: Judging, showNames: () => void) {
       {
         words: verdictWords[verdict],
         shortcut: `${index + 1}`,
-        icon: verdict,
+        icon: verdictIcons[verdict],
         class: `verdict ${verdict}`,
       },
       () => judging.judge(verdict),
     ),
   );
   const none = cap({ words: word("judge.none"), shortcut: "N", class: "judge-none" }, () =>
-    judging.refuseAll(),
+    judging.rejectAll(),
   );
   const choices = make("div", { class: "judge-choices" }, ...caps, none);
   const candidates = make("div", { class: "judge-choices" });
@@ -113,7 +113,7 @@ export function judgeRow(judging: Judging, showNames: () => void) {
       shown: "N",
       does: word("keys.judge.none"),
       group,
-      press: () => judging.refuseAll(),
+      press: () => judging.rejectAll(),
     },
     {
       keys: ["Control+z"],
