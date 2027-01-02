@@ -608,6 +608,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     });
     kept.follow(now.answers, stored);
     asked = begin(now, kept);
+    goQuiet();
     isEarlierTold = now.isFinished;
     offerCommentKinds(asked.request.commentKinds);
     if (!now.isFinished) {

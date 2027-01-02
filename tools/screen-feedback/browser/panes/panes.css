@@ -42,7 +42,6 @@
 }
 [data-way="down"] .pane[data-empty] {
   padding-top: var(--space-near);
-  padding-left: calc(var(--u) + 2 * var(--space-near));
 }
 .pane:not([data-empty]) > .pane-title,
 [data-way] .pane[data-collapsed] > :not(header, .editor, .files-window),
@@ -64,8 +63,8 @@
   overflow: hidden auto;
 }
 [data-way] .editor {
-  margin-left: calc(-1 * (var(--ring-room) + var(--space-near)));
-  padding-left: calc(var(--ring-room) + var(--space-near));
+  margin-inline: calc(-1 * var(--space)) calc(-1 * var(--around));
+  padding-inline: var(--space) var(--around);
 }
 [data-way] .all-files {
   flex: 0 1 auto;

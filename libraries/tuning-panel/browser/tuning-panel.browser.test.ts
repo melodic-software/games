@@ -81,6 +81,19 @@ test("The editor alone found a value and lost it again.", inBrowser, async (t) =
   assert.equal(await search.inputValue(), "", "the search is over");
 });
 
+test("Comparing left the value that differs in its folded group.", inBrowser, async (t) => {
+  const page = await openEditor(t);
+  await page.evaluate(() => {
+    const { state }: import("./value-editor.ts").ValueEditor = Reflect.get(globalThis, "editor");
+    const [, id = ""] = state.book.idsOf("Stapler");
+    state.book.set({ subject: "Stapler", id }, 7);
+  });
+  const row = page.locator(".value-list .row").nth(1);
+  assert.equal(await row.isVisible(), false, "folded");
+  await page.getByRole("button", { name: "Compare" }).click();
+  await row.waitFor({ timeout: 5000 });
+});
+
 test("the editor alone tells a look at the other slot from a change", inBrowser, async (t) => {
   const page = await openEditor(t);
   const happened = () => page.evaluate(() => Reflect.get(globalThis, "happened") as string[]);
