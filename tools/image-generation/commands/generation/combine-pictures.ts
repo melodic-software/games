@@ -1,12 +1,10 @@
-import { roundOfToday } from "../../node/candidates/upgrade-formats.ts";
 import type { ImagePick } from "../../node/generated/image-pick.ts";
 import type { ImageRound } from "../../node/generated/image-round.ts";
-import type { ImageRoundOne } from "../../node/generated/image-round-v1.ts";
 import { askRound, type RoundSettings } from "../../node/generation/generate-round.ts";
 import type { Doors } from "../../node/generation/provider.ts";
 
 interface Given extends RoundSettings {
-  readonly round: ImageRound | ImageRoundOne;
+  readonly round: ImageRound;
   readonly pick: ImagePick;
   readonly folder: string;
 }
@@ -27,10 +25,9 @@ function wordsFor({ brief }: ImageRound, { picked, remark }: ImagePick): string 
 }
 
 export async function run(
-  { round: kept, pick, folder, ...settings }: Given,
+  { round, pick, folder, ...settings }: Given,
   doors: Doors,
 ): Promise<ImageRound> {
-  const round = roundOfToday(kept);
   const { picked } = pick;
   if (pick.round !== round.name) {
     throw new Error(`The pick is about ${pick.round}, but the round is ${round.name}.`);

@@ -66,13 +66,13 @@ function judgedOf({ mark, file }: DealtPicture, pick: ImagePick | undefined): Ju
     return { mark, verdict, note: pick.picked[place]?.keep ?? "" };
   }
   const why = pick.disliked?.find((one) => one.file === file)?.why;
-  return { mark, verdict: "no", note: why ?? "" };
+  return { mark, verdict: "rejected", note: why ?? "" };
 }
 
 function pickFrom({ round, pictures }: DealtRound, judgment: Judgment, by: string): ImagePick {
-  const judged = pictures.map(({ mark, maker, file }) => {
+  const judged = pictures.map(({ mark, generator, file }) => {
     const { verdict, note = "" } = judgment.pictures.find((one) => one.mark === mark) ?? {};
-    return { maker, file, verdict, note: note.trim() };
+    return { generator, file, verdict, note: note.trim() };
   });
   const isWhole =
     judgment.pictures.length === pictures.length &&
@@ -81,22 +81,26 @@ function pickFrom({ round, pictures }: DealtRound, judgment: Judgment, by: strin
     throw new Refusal(word("refusal.notAllJudged"));
   }
   const having = (wanted: Verdict) => judged.filter(({ verdict }) => verdict === wanted);
-  const [best, usable, refused] = [having("best"), having("usable"), having("no")];
+  const [best, usable, rejected] = [having("best"), having("usable"), having("rejected")];
   if (best.length > 1 || (best.length === 0 && usable.length > 0)) {
     throw new Refusal(word("refusal.oneBest"));
   }
-  const disliked = refused.flatMap(({ maker, file, note }) =>
-    note ? [{ maker, file, why: note }] : [],
+  const disliked = rejected.flatMap(({ generator, file, note }) =>
+    note ? [{ generator, file, why: note }] : [],
   );
   const remark = judgment.remark.trim();
   return {
     format: "image-pick",
-    version: 1,
+    version: 2,
     round: round.name,
     kind: round.brief.kind,
     by,
-    picked: [...best, ...usable].map(({ maker, file, note }) => ({ maker, file, keep: note })),
-    passedOver: refused.map(({ maker }) => maker),
+    picked: [...best, ...usable].map(({ generator, file, note }) => ({
+      generator,
+      file,
+      keep: note,
+    })),
+    passedOver: rejected.map(({ generator }) => generator),
     ...(disliked.length > 0 && { disliked }),
     ...(remark && { remark }),
   };
@@ -140,7 +144,7 @@ export function openPickingTable({ rounds, picks, by }: Given) {
           name: round.name,
           ...subjectOf(round),
           words: round.brief.words,
-          missing: new Set(round.missing.map(({ maker }) => maker)).size,
+          missing: new Set(round.missing.map(({ generator }) => generator)).size,
           remark: pick?.remark ?? "",
           pictures: pictures.map((picture) => ({
             ...judgedOf(picture, pick),
@@ -154,9 +158,9 @@ export function openPickingTable({ rounds, picks, by }: Given) {
         ...subjectOf(round),
         remark: saved[index]?.remark ?? "",
         pictures: pictures.map((picture) => {
-          const { verdict = "no", ...judged } = judgedOf(picture, saved[index]);
+          const { verdict = "rejected", ...judged } = judgedOf(picture, saved[index]);
           const shape = picture.width / picture.height;
-          return { ...judged, verdict, shape, maker: nameOf(picture.maker) };
+          return { ...judged, verdict, shape, generator: nameOf(picture.generator) };
         }),
       }));
     },

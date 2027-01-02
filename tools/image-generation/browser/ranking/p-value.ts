@@ -1,6 +1,6 @@
 /**
- * How often luck alone would give some maker this many first places, from 0 to 1.
- * Each entry of fields lists the makers that took part in one set.
+ * How often luck alone would give some generator this many first places, from 0 to 1.
+ * Each entry of fields lists the generators that took part in one set.
  */
 export function shareByLuck(
   fields: readonly (readonly string[])[],
@@ -11,8 +11,8 @@ export function shareByLuck(
   let reached = 0;
   for (let i = 0; i < tries; i += 1) {
     const firsts = new Map<string, number>();
-    for (const makers of fields) {
-      const winner = makers[Math.floor(random() * makers.length)] ?? "";
+    for (const generators of fields) {
+      const winner = generators[Math.floor(random() * generators.length)] ?? "";
       firsts.set(winner, (firsts.get(winner) ?? 0) + 1);
     }
     reached += Math.max(0, ...firsts.values()) >= mostFirsts ? 1 : 0;

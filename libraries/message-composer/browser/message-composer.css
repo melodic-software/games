@@ -19,24 +19,20 @@
   gap: var(--apart);
 }
 .writing-field {
+  --field-fill: var(--sheet);
+  --field-words: var(--on-sheet);
+  --field-hint: var(--on-sheet-soft);
+  --field-groove: transparent;
+  --field-depth: transparent;
+  --field-above: calc((var(--key) - 1lh) / 2);
+  --field-beside: calc(0.625 * var(--u));
   field-sizing: content;
-  width: 100%;
   min-width: 0;
-  min-height: var(--key);
-  max-height: calc(4lh + 20px);
-  padding: calc((var(--key) - 1lh) / 2) calc(0.625 * var(--u));
-  border: 0;
-  border-radius: var(--round);
-  background: var(--sheet);
-  color: var(--on-sheet);
-  box-shadow: var(--edge-line);
+  min-height: calc(var(--key) - 2px);
+  max-height: calc(4lh + 2 * var(--field-room));
+  font: inherit;
   overflow: hidden auto;
-  resize: none;
   scrollbar-width: none;
-}
-.writing-field::placeholder {
-  color: var(--on-sheet-soft);
-  opacity: 1;
 }
 .writing-add .icon {
   width: 1.4em;

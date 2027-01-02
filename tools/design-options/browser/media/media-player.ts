@@ -45,7 +45,7 @@ function boxOf(screen: HTMLElement, media: HTMLMediaElement | undefined): DOMRec
   );
 }
 
-/** A film or a sound in the place of a picture. A click in it says something about that moment. */
+/** A video or a sound in the place of a picture. A click in it says something about that moment. */
 export function openPlayer({ clicked }: Given) {
   const screen = make("div", { class: "player-screen" });
   const playKey = make("button", { type: "button", class: "button square", onclick: turn });
