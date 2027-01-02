@@ -44,8 +44,8 @@ const planted: Readonly<Record<string, readonly [plant: string, expected: RegExp
     /SEEN ICON of Arrow: nothing of it is seen/,
   ],
   "a number off the middle of its circle": [
-    `[...root.querySelectorAll(".number.draft:not(.pin)")].find((one) => one.checkVisibility()).style.cssText = "padding: 0 6px 5px 0 !important; display: grid; place-content: center; box-sizing: border-box"`,
-    /INK of 1,(badge )?number draft/,
+    `[...root.querySelectorAll(".number[data-status='draft']:not(.pin)")].find((one) => one.checkVisibility()).style.cssText = "padding: 0 6px 5px 0 !important; display: grid; place-content: center; box-sizing: border-box"`,
+    /INK of 1,badge number/,
   ],
   "a number half under a cover": [
     `const own = root.querySelector(".pin").getBoundingClientRect(); lay(root, new DOMRect(own.left, own.top, own.width / 2, own.height))`,
@@ -93,7 +93,7 @@ for (const scale of [1, 2]) {
       }
       await call(
         run,
-        `for (const one of root.querySelectorAll(".planted")) one.remove(); for (const one of root.querySelectorAll(".number.draft:not(.pin)")) one.removeAttribute("style"); for (const key of ["Files", "Open", "Arrow"]) { has(root, key).removeAttribute("style"); has(root, key).querySelector("svg")?.removeAttribute("style"); }`,
+        `for (const one of root.querySelectorAll(".planted")) one.remove(); for (const one of root.querySelectorAll(".number[data-status='draft']:not(.pin)")) one.removeAttribute("style"); for (const key of ["Files", "Open", "Arrow"]) { has(root, key).removeAttribute("style"); has(root, key).querySelector("svg")?.removeAttribute("style"); }`,
       );
     }
     assert.deepEqual(missed, []);

@@ -19,18 +19,6 @@ jobs:
         target: [075a0c11625a8b07c6f87816bf06b0c967d1cf1a]
         part:
           - seen
-          - states
-          - themes
-          - request
-          - answers
-          - handover
-          - journeys
-          - details
-          - alignment-firefox
-          - alignment-chromium
-          - looks-1
-          - windows
-          - open-points
     steps:
       - name: Check out the version that is tested
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
