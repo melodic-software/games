@@ -24,6 +24,7 @@ import { conversation, openConversation } from "./conversation.ts";
 import { openDrafts } from "./drafts.ts";
 import { openFiles, takeFilesOn } from "./files.ts";
 import type { KeptFocus } from "./keep-focus.ts";
+import type { HelpOfKind } from "./kind-field.ts";
 import { openLateWords } from "./late-words.ts";
 import { type KeepPlacement, windowsIn } from "./own-window.ts";
 import { openPanel } from "./panel.ts";
@@ -46,12 +47,13 @@ interface Given
     | "tryOn"
     | "hasAgent"
     | "hasReplies"
+    | "hasReceiver"
     | "hasRepository"
     | "settingsInUse"
     | "pictureGaps"
     | "takesPictures"
   > {
-  readonly files: Desk["fileLimits"];
+  readonly files?: NonNullable<Desk["fileLimits"]>;
   readonly root: ShadowRoot;
   readonly pictures: Pictures;
   readonly session: Desk["session"] & Pick<DocumentSession, keyof WriteCalls | "readFile">;
@@ -60,6 +62,7 @@ interface Given
   readonly boxesOfCallouts: CalloutsOnPage["boxes"];
   readonly left: LeftBehind | undefined;
   readonly keptFocus: () => KeptFocus;
+  readonly helpOfKind?: HelpOfKind;
 }
 
 export function openDesk({
@@ -78,6 +81,7 @@ export function openDesk({
   tryOn,
   hasAgent,
   hasReplies: isAnswered,
+  hasReceiver,
   hasRepository,
   settingsInUse,
   files: fileLimits,
@@ -85,6 +89,7 @@ export function openDesk({
   takesPictures,
   left: leftBefore,
   keptFocus,
+  helpOfKind,
 }: Given) {
   let view: View | undefined;
   let choosing:
@@ -177,9 +182,10 @@ export function openDesk({
     tryOn,
     hasAgent,
     hasReplies: isAnswered,
+    hasReceiver,
     hasRepository,
     settingsInUse,
-    fileLimits,
+    ...(fileLimits && { fileLimits }),
     takesPictures,
     ...(pictureGaps !== undefined && { pictureGaps }),
   };
@@ -191,6 +197,7 @@ export function openDesk({
       keepPlacement,
       conversation,
       closeConversation: () => drafts.dismiss(),
+      canCollapse: hasReceiver,
       isSending: () => view?.drafts.some(({ id }) => drafts.isBeingSent(id)) ?? false,
     },
   );
@@ -198,7 +205,7 @@ export function openDesk({
     home: panel.home,
     boxesOfCallouts,
     keepPlacement,
-    kindsNow: () => commentKinds ?? view?.settings.commentKinds,
+    kinds: { kindsNow: () => commentKinds ?? view?.settings.commentKinds, helpOfKind },
     neighborsOf: (opened) => neighborsOf([{ comments: listed }], opened),
   });
   const returnFocus = openReturnFocus(root);
@@ -210,12 +217,14 @@ export function openDesk({
   }, returnFocus);
   let written: Draft | undefined;
   let opened = "";
-  takeFilesOn(root, (given) => {
-    if (!drafts.now()) {
-      drafts.begin({ item: commentOnPage() });
-    }
-    editor.takeFiles(given);
-  });
+  if (fileLimits) {
+    takeFilesOn(root, (given) => {
+      if (!drafts.now()) {
+        drafts.begin({ item: commentOnPage() });
+      }
+      editor.takeFiles(given);
+    });
+  }
 
   function placeOf(comment: Comment): Pick<Draft, "target" | "where"> {
     const [target] = comment.target;
@@ -300,10 +309,11 @@ export function openDesk({
     const { isOver } = followWriting();
     panel.show(now, isMarkingBeside(now));
     panel.holdOpen(isWritingInPanel());
+    panel.node.hidden = !(hasReceiver || isWritingInPanel());
     panel.node.toggleAttribute("data-aside", drafts.waitsFor() === "area");
     editor.show(now);
-    if (isOver && returnFocus.isLost()) {
-      returnFocus.go();
+    if (isOver && returnFocus.isLost() && !returnFocus.go()) {
+      keptFocus().letGo();
     }
     followOpened();
   }

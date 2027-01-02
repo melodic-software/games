@@ -101,6 +101,7 @@
   "editor.late": "More words for this comment",
   "editor.add": "Add",
   "editor.addHelp": "Saves it as a draft.",
+  "editor.keepHelp": "Keeps it. You can open and change it again.",
   "editor.oneMore": "Mark",
   "editor.oneMoreHelp": "One more mark (Shift and click)",
   "editor.send": "Send now",

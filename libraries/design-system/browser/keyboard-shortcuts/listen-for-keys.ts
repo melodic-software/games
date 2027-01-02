@@ -24,6 +24,15 @@ function holderOf(target: EventTarget | undefined): Holder {
     : "nothing";
 }
 
+const isHostOfHiddenFocus = (target: EventTarget | null): boolean =>
+  target instanceof HTMLElement &&
+  target === document.activeElement &&
+  target !== document.body &&
+  target.shadowRoot === null &&
+  target.tabIndex < 0 &&
+  !target.hasAttribute("tabindex") &&
+  !target.isContentEditable;
+
 interface Listener {
   readonly root: ShadowRoot;
   readonly hearsInTurn: boolean;
@@ -52,7 +61,12 @@ function stopOutside(event: KeyboardEvent, keeper: ShadowRoot): void {
     event.stopImmediatePropagation();
   }
 }
+let heldBack: KeyboardEvent | undefined;
 function hear(event: KeyboardEvent): void {
+  heldBack = keepers.size === 0 && isHostOfHiddenFocus(event.target) ? event : undefined;
+  if (heldBack) {
+    return;
+  }
   const [last] = [...keepers].slice(-1);
   if (last && !last[1].hearsInTurn) {
     stopOutside(event, last[0]);
@@ -62,7 +76,15 @@ function hear(event: KeyboardEvent): void {
     allOf(({ hearsInTurn }) => !hearsInTurn),
   );
 }
-const startHearing = (): void => addEventListener("keydown", hear, { capture: true });
+function hearLetGo(event: KeyboardEvent): void {
+  if (!isHostOfHiddenFocus(event.target) && event === heldBack) {
+    hear(event);
+  }
+}
+function startHearing(): void {
+  addEventListener("keydown", hear, { capture: true });
+  addEventListener("keydown", hearLetGo);
+}
 
 function stopInTurn(root: ShadowRoot, signal: AbortSignal): void {
   const hearLast = (event: KeyboardEvent): void => {

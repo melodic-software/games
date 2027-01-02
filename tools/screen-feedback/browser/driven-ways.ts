@@ -12,6 +12,7 @@ export const drivenWays: Omit<Ways, "slices"> = {
   adapter: pageWorld(NAMES.world),
   hasAgent: true,
   hasReplies: true,
+  hasReceiver: true,
   hasRepository: true,
   marksFrames: false,
   details: namesOfRecorded,

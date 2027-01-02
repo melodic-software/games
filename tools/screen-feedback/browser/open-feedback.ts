@@ -22,6 +22,8 @@ import {
   nameOfTool,
   type ToolInPage,
 } from "../core/wire.ts";
+import type { ObjectHere } from "./adapter.ts";
+import { checkedDrawing } from "./adapters/check-handed-over.ts";
 import type { AdapterHere } from "./adapters/hear-adapter.ts";
 import { atMostEvery } from "./at-most-every.ts";
 import { isUsable } from "./controls.ts";
@@ -29,6 +31,7 @@ import { openDesk } from "./desk/desk.ts";
 import { bytesOf, openHost } from "./desk/host.ts";
 import { keepFocus } from "./desk/keep-focus.ts";
 import { openKeys } from "./desk/keys.ts";
+import type { HelpOfKind } from "./desk/kind-field.ts";
 import { openPictures } from "./desk/pictures.ts";
 import { openTheme, pageAtStart } from "./desk/theme.ts";
 import { buildWall, isStanding, openDoor } from "./desk/wall.ts";
@@ -77,18 +80,21 @@ export interface Ways {
   readonly slices: readonly Slice[];
   readonly hasAgent: boolean;
   readonly hasReplies: boolean;
+  readonly hasReceiver: boolean;
+  readonly helpOfKind?: HelpOfKind;
   readonly hasRepository: boolean;
   readonly marksFrames: boolean;
   readonly isOutermost?: boolean;
   readonly details: readonly RecordedName[];
   readonly version?: string;
-  readonly files: FileLimits | PictureLimits;
+  readonly files?: FileLimits | PictureLimits;
   readonly pictureGaps?: string;
   readonly takesOnePicture?: boolean;
   readonly takesFocus?: boolean;
   readonly isExpanded?: boolean;
   readonly shown?: () => void;
   readonly opening?: Opening;
+  readonly startsOn?: ObjectHere;
 }
 
 const look = {
@@ -357,6 +363,18 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     if (ways.isExpanded) {
       desk?.expand();
     }
+    if (ways.startsOn) {
+      startComment(ways.startsOn);
+    }
+  }
+  function startComment(on: ObjectHere): void {
+    const drawn = checkedDrawing(on);
+    if (desk?.drafts.now()) {
+      void desk.drafts.close();
+    }
+    if (drawn) {
+      pointing.startComment(drawn);
+    }
   }
   const marksOfCallouts = () => (view && calloutSlice?.marksOf(view, frames)) ?? [];
   function dress(): void {
@@ -516,11 +534,12 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     if (desk) {
       adapter.connect({
         open: desk.expand,
-        close: desk.collapseForNow,
+        close: () => (ways.hasReceiver ? desk.collapseForNow() : void desk.drafts.close()),
         keepClear(box) {
           clear = box;
           desk.startPanelAt(corner, clear);
         },
+        startComment,
       });
     }
   }

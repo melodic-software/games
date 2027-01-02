@@ -16,7 +16,7 @@ const views = [
 
 for (const scale of [1, 1.25, 1.5, 2]) {
   test(`letters stand in the middle of what carries them at ${scale}`, inBrowser, async (t) => {
-    const { page } = await openRoundPage(t, undefined, scale);
+    const { page } = await openRoundPage(t, undefined, { scale });
     for (const { view, keys, words } of views) {
       if (keys) {
         await press(page, keys);
@@ -42,21 +42,4 @@ test("Words ran to the edge of a field, and went on a held key.", inBrowser, asy
     assert.deepEqual(await heldFaults(page), [], view);
     await page.emulateMedia({ forcedColors: "none" });
   }
-  await press(page, "Escape");
-  await page.locator(".cell .pane").first().click();
-  await page.locator(".pin-card .field").waitFor();
-  assert.deepEqual(await fullFieldFaults(page), [], "a spot");
-  await page.emulateMedia({ forcedColors: "active" });
-  const pin = page.locator('.pin[aria-pressed="true"]');
-  const lookOf = (): Promise<readonly string[]> =>
-    pin.evaluate((one) => {
-      const { color, backgroundColor } = getComputedStyle(one);
-      return [color, backgroundColor];
-    });
-  await page.mouse.move(1, 1);
-  await page.waitForTimeout(300);
-  const atRest = await lookOf();
-  await pin.hover();
-  await page.waitForTimeout(300);
-  assert.deepEqual(await lookOf(), atRest, "a chosen spot under the mouse");
 });

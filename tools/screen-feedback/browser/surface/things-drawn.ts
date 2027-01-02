@@ -10,7 +10,7 @@ import { seenBoxOf } from "./things.ts";
 export const thingDrawnAt = (things: ObjectsHere, element: Element, point: Point) =>
   element.matches("canvas") ? things.hitTest(point) : undefined;
 
-const withThing = (mark: Mark, { name, anchor }: DrawnThing): Mark => ({
+export const withThing = (mark: Mark, { name, anchor }: DrawnThing): Mark => ({
   ...mark,
   target: { ...mark.target, "sf:covers": [objectNamed({ name, anchor })] },
 });

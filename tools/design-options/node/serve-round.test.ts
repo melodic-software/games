@@ -28,8 +28,10 @@ test("What is no answer to this round is refused, with the reason", async () => 
 test("Only the page, its pictures and the file for the game can be fetched", async () => {
   const statusOf = async (path: string) => (await fetch(`${home}${path}`)).status;
   assert.deepEqual(
-    await Promise.all(["", "main.ts", "core/plan.ts", "shows/0", "in-game.ts"].map(statusOf)),
-    [200, 200, 200, 200, 200],
+    await Promise.all(
+      ["", "main.ts", "core/plan.ts", "shows/0", "in-game.ts", "screen-feedback.js"].map(statusOf),
+    ),
+    [200, 200, 200, 200, 200, 200],
   );
   assert.deepEqual(
     await Promise.all(

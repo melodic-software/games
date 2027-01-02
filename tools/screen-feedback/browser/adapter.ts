@@ -7,6 +7,7 @@ interface NamedBox {
   readonly name: string;
   readonly box: Box;
 }
+export type ObjectHere = NamedBox & { readonly anchor?: Json };
 /**
  * "name" is what a person calls the object, and stands in the title of the comment. "anchor" is the
  * page's own, such as the point in the coordinates of a model. It is kept with the comment, and
@@ -20,7 +21,7 @@ interface NamedBox {
  * not yours: several parts of a page can use the same name.
  */
 export interface DrawnObjects {
-  hitTest(point: Point): (NamedBox & { readonly anchor?: Json }) | undefined;
+  hitTest(point: Point): ObjectHere | undefined;
   getByName(name: string, anchor?: Json): (NamedBox & { readonly isHidden?: boolean }) | undefined;
   show?(name: string, anchor?: Json): void | Promise<void>;
 }
@@ -51,11 +52,16 @@ export interface ListOfPage {
  * What an application may do with the tool, or with its button as long as the tool is not loaded.
  * "keepClear" chooses the corner at the start, and a place that the person has chosen stays. In a
  * narrow window the collapsed panel stands above it.
+ * In a page that keeps the comments itself, "close" closes the comment that is open.
+ * "startComment" opens a new comment on an object, which may also lie in an element that is no canvas,
+ * and closes the comment that is open. "getByName" must know the object. Call it for a click, not for
+ * the press before it, or the page takes the focus back.
  */
 export interface Feedback {
   open(): void;
   close(): void;
   keepClear(box: Box | undefined): void;
+  startComment(on: ObjectHere): void;
 }
 /**
  * What an application may hand over as globalThis.screenFeedback, before or after the tool starts.

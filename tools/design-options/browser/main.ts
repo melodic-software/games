@@ -10,7 +10,6 @@ const styles = [
   "options/options",
   "media/images",
   "media/zoomed-image",
-  "answer/annotations",
   "answer/answer",
   "live-preview/live-preview",
   "summary/summary",

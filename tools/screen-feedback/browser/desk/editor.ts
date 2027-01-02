@@ -8,7 +8,6 @@ import {
   windowBox,
 } from "@melodic-software/design-system";
 
-import type { CommentKinds } from "../../core/comment-kinds.ts";
 import { type Attachment, attachmentsOf } from "../../core/files.ts";
 import { isAboutRequest, type Thread, threadIdOf } from "../../core/log.ts";
 import type { KnownComment } from "../../core/query.ts";
@@ -28,7 +27,7 @@ import { keysOfSent, keyToEdit } from "./change-sent.ts";
 import { detailsList } from "./details-list.ts";
 import { hideMark } from "./hide-mark.ts";
 import { holdFocus } from "./hold-focus.ts";
-import { kindField } from "./kind-field.ts";
+import { type KindsOffered, kindField } from "./kind-field.ts";
 import { hintsIn, windowsIn } from "./own-window.ts";
 import { restoreState } from "./restore-state.ts";
 import { suggestedEditFields } from "./suggested-edit-fields.ts";
@@ -41,17 +40,17 @@ const leastWidth = 16;
 interface Around {
   readonly root: ShadowRoot;
   readonly boxesOfCallouts: CalloutsOnPage["boxes"];
-  readonly kindsNow: () => CommentKinds | undefined;
+  readonly kinds: KindsOffered;
 }
 
 export function openEditor(
   desk: Desk<"useTool" | "withdraw" | "hide">,
-  { root, boxesOfCallouts, kindsNow }: Around,
+  { root, boxesOfCallouts, kinds }: Around,
 ) {
   const { drafts } = desk;
   const statusNow = ({ status: now }: KnownComment) => statusShown(now, desk);
   const field = wordsField(desk, word("editor.comment"));
-  const kind = kindField({ drafts, kindsNow });
+  const kind = kindField({ drafts, ...kinds });
   const suggestedEdits = suggestedEditFields(drafts, field.enter);
   const values = suggestedValues(drafts);
   const details = detailsList(drafts, field.send);
@@ -120,6 +119,7 @@ export function openEditor(
     "small",
     "go",
   );
+  sendNow.hidden = !desk.hasReceiver;
   const node = make(
     "section",
     { class: "editor", role: "dialog", hidden: true },
@@ -142,7 +142,11 @@ export function openEditor(
       {},
       marksKeys,
       button(
-        { words: word("editor.add"), shortcut: "↵", help: word("editor.addHelp") },
+        {
+          words: word("editor.add"),
+          shortcut: "↵",
+          help: word(desk.hasReceiver ? "editor.addHelp" : "editor.keepHelp"),
+        },
         () => void drafts.add(),
         "small",
       ),
@@ -214,7 +218,7 @@ export function openEditor(
   function showComment({ comments, state }: View, item: Draft["item"]): void {
     const known = comments.get(threadIdOf(item));
     const comment = item.motivation === "commenting" ? item : known?.comment;
-    marksKeys.hidden = item.motivation !== "commenting";
+    marksKeys.hidden = !(desk.hasReceiver && item.motivation === "commenting");
     showNumber(known);
     const question = asksBack({ state }, item) ? word("editor.question") : "";
     say(title, comment ? nameOfMark(comment) : question);

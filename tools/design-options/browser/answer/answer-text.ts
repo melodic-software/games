@@ -12,9 +12,7 @@ export function spokenIn({ words, keep, spots }: AnsweredOption): string {
   const lines = [
     words.trim(),
     keep.trim() ? word("result.keep", { words: keep.trim() }) : "",
-    ...spots.map((spot, index) =>
-      word("result.spot", { number: index + 1, words: spokenAt(spot) }),
-    ),
+    ...spots.map((spot) => word("result.spot", { words: spokenAt(spot) })),
   ];
   return lines.filter(Boolean).join("\n");
 }

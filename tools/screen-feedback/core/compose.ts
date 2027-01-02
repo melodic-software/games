@@ -1,4 +1,5 @@
 import { type Item, isResponse, newComment, newIdAlsoOnPlainHttp } from "./annotation.ts";
+import { kindOf } from "./comment-kind.ts";
 import { attachmentsOf } from "./files.ts";
 import type {
   Comment,
@@ -31,7 +32,10 @@ export const originOf = ({ body }: Pick<Comment, "body">, target: Target): Origi
 const hasWords = (item: Comment | Reply): boolean =>
   textOf(item).trim() !== "" || suggestedEditsOf(item).length > 0;
 export const saysSomething = (item: Comment | Reply): boolean =>
-  hasWords(item) || attachmentsOf(item).length > 0 || valueChangesOf(item).length > 0;
+  hasWords(item) ||
+  attachmentsOf(item).length > 0 ||
+  valueChangesOf(item).length > 0 ||
+  (item.motivation === "commenting" && kindOf(item) !== undefined);
 
 function isDrawn(comment: Comment): boolean {
   const shapes = comment.target.map(({ selector }) => readSelectors(selector).shape);

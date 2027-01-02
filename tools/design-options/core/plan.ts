@@ -75,6 +75,7 @@ export interface Sent {
   readonly answer: DesignAnswer;
 }
 export const inGameAddress = "/in-game.ts";
+export const spotsAddress = "/screen-feedback.js";
 /** How it goes with the server of the game. */
 export interface GameState {
   readonly isStarting: boolean;

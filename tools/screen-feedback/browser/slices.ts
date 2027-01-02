@@ -46,4 +46,6 @@ export const slicesWith = (
   callouts,
 ];
 
+export const slicesWithoutReader: readonly Slice[] = [point];
+
 export const slicesWithAgent: readonly Slice[] = [version, ...slicesWith(presence, history)];

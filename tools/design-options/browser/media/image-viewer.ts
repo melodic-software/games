@@ -15,9 +15,8 @@ import { type Hanging, hangingOf, isToday, mostSeen } from "./image-layout.ts";
 import { openPlayer } from "./media-player.ts";
 import { closerTo, copiesOf, percentOf, shareOf } from "./piece.ts";
 
-export interface Clicked {
+interface Clicked {
   readonly show: PlannedShow;
-  /** Right and down, in percent of the file. */
   readonly point: [number, number];
   readonly seconds?: number;
 }
@@ -27,7 +26,6 @@ interface Given {
   readonly clicked: (spot: Clicked) => void;
   readonly moved: () => void;
 }
-export type Wall = ReturnType<typeof openWall>;
 
 const high = 1000;
 
@@ -187,7 +185,6 @@ export function openWall({ screen, play, clicked, moved }: Given) {
         player.goTo(file, seconds);
       }
     },
-    showOf: (file: string): PlannedShow | undefined => hung.flat().find((one) => one.file === file),
     placeOf(file: string, point: readonly number[]) {
       for (const [index, { table, player }] of places.entries()) {
         const show = hung[index]?.find((one) => one.file === file);

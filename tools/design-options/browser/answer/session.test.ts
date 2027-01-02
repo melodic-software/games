@@ -9,7 +9,6 @@ import {
   type Spot,
 } from "../../core/answer.ts";
 import { smallRound } from "../../node/fixtures/small-round.ts";
-import { dropSilentSpot, hasSilentSpot, inOption, turnMeaning } from "./edits.ts";
 import { openSession } from "./session.ts";
 
 const place = { question: "water", option: "ripples" };
@@ -75,24 +74,22 @@ test("Undoing a choice keeps the spots that were marked after it", () => {
   );
 });
 
-test("A spot that comes back beside a newer one keeps its own words", () => {
+test("Undoing a choice keeps the spots as they are, also one that is gone", () => {
   const session = open();
   session.write((answer) => {
     ripples(answer).spots.push(spot("old.png", "Old words"));
   });
   session.choose(place, (answer) => {
-    ripples(answer).spots = [];
+    ripples(answer).verdict = "no";
   });
   session.write((answer) => {
-    ripples(answer).spots.push(spot("new.png", "New words"));
+    ripples(answer).spots = [spot("new.png", "New words")];
   });
   session.undo();
-  const { spots } = ripples(session.now);
   assert.deepEqual(
-    spots.map(({ words }) => words),
-    ["Old words", "New words"],
+    ripples(session.now).spots.map(({ words }) => words),
+    ["New words"],
   );
-  assert.equal(new Set(spots.map(({ id }) => id)).size, 2);
 });
 
 test("A finished round is open again as soon as something is changed", () => {
@@ -105,17 +102,6 @@ test("A finished round is open again as soon as something is changed", () => {
     answer.words = "One more thing.";
   });
   assert.equal(session.now.isFinished, false);
-});
-
-test("A spot that says nothing is dropped, and one that only means something stays", () => {
-  const session = open();
-  session.write(inOption(place, (own) => own.spots.push(spot("one.png", ""))));
-  assert.equal(hasSilentSpot(session.now, 1), true);
-  session.write(turnMeaning(1, "keep"));
-  assert.equal(hasSilentSpot(session.now, 1), false);
-  session.write(turnMeaning(1, "keep"));
-  session.write(dropSilentSpot(1));
-  assert.deepEqual(ripples(session.now).spots, []);
 });
 
 test("Undo keeps the words of an option that came with the undone choice", () => {

@@ -5,6 +5,7 @@ import type { Page } from "playwright-core";
 
 import {
   ballAtFirst,
+  beginOnBall,
   colors,
   gameNow,
   keepCornerClear,
@@ -125,6 +126,20 @@ test("an agent's own window passes all that a page hands over as text", inBrowse
   const page = await open("/page");
   const seat = { page, person: await personAt(page), read: readsFrom(ask) };
   assert.deepEqual(await useAll(seat), afterAll);
+});
+
+test("a page begins a comment on a thing that it draws", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open, ask } = await openLoop(cleanUp);
+  const page = await open("/page");
+  const person = await personAt(page);
+  await startGame(page);
+  await person.seesKey("Point");
+  await beginOnBall(page);
+  await person.write("Higher");
+  await page.keyboard.press("Control+Enter");
+  await person.sees("Sent");
+  assert.equal((await readsFrom(ask)("c1")).about, "a point in #field on Ball");
 });
 
 for (const way of ["pressSlowly", "pressByKeyboard"] as const) {
@@ -443,6 +458,20 @@ for (const kind of kinds) {
       assert.equal(details.browser?.reducedMotion, true);
       const [{ title, scroll }] = screenshots;
       assert.deepEqual({ title, scroll }, { title: "Long", scroll: { x: 0, y: 300 } });
+    });
+
+    test("a page begins a comment before the tool is loaded", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { url } = await serveHosted(cleanUp, goodTag);
+      const page = await (await newProfile(kind, cleanUp)).newPage();
+      await page.goto(`${url}/page`);
+      const person = await personAt(page);
+      await person.sees("Feedback");
+      await startGame(page);
+      await beginOnBall(page);
+      await person.write("Higher");
+      await person.shows(["1"]);
+      assert.equal(await person.words("Comment"), "Higher");
     });
 
     test("a page opens and closes the tool, and keeps a corner clear", here, async () => {

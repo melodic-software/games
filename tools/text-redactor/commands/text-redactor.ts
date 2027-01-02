@@ -2,6 +2,8 @@ import { resolve } from "node:path";
 import { text as readStreamText } from "node:stream/consumers";
 import { fileURLToPath } from "node:url";
 
+import { ignoreClosedPipe } from "@melodic-software/command-runtime/ignore-closed-pipe.ts";
+
 import { defaultPolicy } from "../core/policy.ts";
 import type { ProcessRunnerPort } from "../core/ports.ts";
 import {
@@ -98,5 +100,6 @@ export async function runCli(
 
 const entryArg = process.argv[1];
 if (entryArg !== undefined && fileURLToPath(import.meta.url) === resolve(entryArg)) {
+  ignoreClosedPipe();
   process.exitCode = await runCli(process.argv.slice(2));
 }

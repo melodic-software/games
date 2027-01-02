@@ -135,7 +135,7 @@ export function openPracticeRound(round: DesignRound = smallRound()) {
           options.flatMap(({ id, verdict }) => (verdict ? [[`${question}/${id}`, verdict]] : [])),
         ),
       ),
-    put(file: string, content: string): void {
+    put(file: string, content: string | Buffer): void {
       mkdirSync(dirname(file), { recursive: true });
       writeFileSync(file, content);
     },

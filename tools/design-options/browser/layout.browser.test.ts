@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { personAt } from "@melodic-software/screen-feedback/fixtures/person.ts";
+
 import {
   boxesOf,
   doMeet,
@@ -117,6 +119,7 @@ test("With the largest letters, pictures and words were cut off.", inBrowser, as
       questions: [{ ...water, question, options }, frog],
     }),
   );
+  const person = await personAt(page);
   await page.keyboard.press("?");
   await page.getByRole("radio", { name: "Largest" }).click();
   await page.keyboard.press("Escape");
@@ -152,9 +155,15 @@ test("With the largest letters, pictures and words were cut off.", inBrowser, as
     assert.equal(isCut, false, size);
     const [{ left = 0, top = 0 } = {}] = await boxesOf(page, ".cell .pane");
     await page.mouse.click(left + 60, top + 60);
-    const [done] = await boxesOf(page, ".pin-card footer .go");
-    assert.ok(done && done.top > 0 && done.bottom <= height, `${size}: ${JSON.stringify(done)}`);
+    await person.seesKey("Add");
+    const done = await person.look((root) => {
+      const { top: from, bottom } =
+        root.querySelector(".editor footer")?.getBoundingClientRect() ?? new DOMRect();
+      return { from, bottom };
+    });
+    assert.ok(done.from > 0 && done.bottom <= height, `${size}: ${JSON.stringify(done)}`);
     await page.keyboard.press("Escape");
+    await person.seesNoKey("Add");
     const [strip] = await boxesOf(page, ".strip");
     const [words] = await boxesOf(page, ".strip-question");
     assert.ok(strip && words && words.bottom <= strip.bottom && words.top >= 0, size);

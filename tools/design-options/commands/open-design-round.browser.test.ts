@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 
+import { personAt } from "@melodic-software/screen-feedback/fixtures/person.ts";
 import type { Page } from "playwright-core";
 
 import { boxesOf, inBrowser, openPage, openRoundPage, press } from "../node/fixtures/open-round.ts";
@@ -54,14 +55,15 @@ test("Nobody knew what became of a part that they wanted to keep.", inBrowser, a
   await page.keyboard.type("The outer ring.");
   await page.keyboard.press("Escape");
   await clickPicture(page);
-  await page.keyboard.type("This one.");
-  const before = await page.locator(".pin-then").textContent();
-  await page.getByRole("button", { name: "Keep this" }).click();
-  assert.notEqual(await page.locator(".pin-then").textContent(), before);
+  const person = await personAt(page);
+  await person.write("This one.");
+  await person.press("Keep this");
   await round.saved("water/ripples", ({ keep, spots: [spot] }) => {
     return keep === "The outer ring." && spot?.means === "keep" && spot.words === "This one.";
   });
-  await press(page, "Escape r");
+  await person.press("Add");
+  await person.seesNoKey("Add");
+  await page.keyboard.press("r");
   await page.getByRole("heading", { name: "What you keep" }).waitFor();
   assert.equal(await page.getByText("from Ripples").count(), 2);
 });
@@ -156,8 +158,9 @@ test("A round that began with an earlier answer did not show its spots.", inBrow
   const { round, page } = await openRoundPage(t);
   await press(page, "2 u");
   await clickPicture(page);
-  await page.keyboard.type("Less of this.");
-  await page.getByRole("button", { name: "Change this" }).click();
+  const person = await personAt(page);
+  await person.write("Less of this.");
+  await person.press("Change this");
   await round.saved("water/ripples", ({ spots: [spot] }) => spot?.means === "change");
   await round.stop();
   await round.start("--practice", "--begin-with", round.answerFile);
@@ -165,8 +168,10 @@ test("A round that began with an earlier answer did not show its spots.", inBrow
   await page.getByText("1 of 4 answered").waitFor();
   await page.keyboard.press("2");
   await page.getByRole("heading", { name: "Ripples" }).waitFor();
-  await page.locator(".pin").click();
-  assert.equal(await page.locator(".pin-card textarea").inputValue(), "Less of this.");
+  await person.shows(["1"]);
+  const { x, y } = await person.pinAt("1");
+  await page.mouse.click(x, y);
+  assert.equal(await person.words("Comment"), "Less of this.");
 });
 
 test("A round could not have more than nine questions.", inBrowser, async (t) => {

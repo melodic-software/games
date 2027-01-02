@@ -1,3 +1,4 @@
+import type { ObjectHere } from "./adapter.ts";
 import { attachFrom } from "./deliveries/attach.ts";
 import { intake } from "./deliveries/intake.ts";
 import { repliesFrom } from "./deliveries/replies.ts";
@@ -15,6 +16,7 @@ interface Wish {
   readonly isAsked: boolean;
   readonly isExpanded: boolean;
   readonly opening?: Opening;
+  readonly startsOn?: ObjectHere;
   readonly shown: () => void;
   readonly url: string;
   readonly wasPassword: WasPassword;

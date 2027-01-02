@@ -31,11 +31,12 @@ interface Around {
   readonly conversation: PaneOffer;
   readonly closeConversation: () => void;
   readonly isSending: () => boolean;
+  readonly canCollapse: boolean;
 }
 
 export function openPanel(
   parts: readonly Contribution[],
-  { root, keepPlacement, conversation, closeConversation, isSending }: Around,
+  { root, keepPlacement, conversation, closeConversation, isSending, canCollapse }: Around,
 ) {
   let isHeldOpen = false;
   let unread = 0;
@@ -54,6 +55,7 @@ export function openPanel(
   const collapse = quietButton({ words: "", icon: "down", name: word("panel.collapse") }, () =>
     dock.collapse(!dock.isCollapsed()),
   );
+  collapse.hidden = !canCollapse;
   const position = positionKey({
     at: () => dock.at(),
     goTo: (next) => dock.goTo(next),
@@ -219,26 +221,30 @@ export function openPanel(
       lists.arrange(next);
     }
   }
+  function placeWindowKeys(isSmall: boolean): void {
+    if (!isSmall) {
+      header.append(windowKeysRow);
+      smallHeader.remove();
+    } else if (smallHeader.parentNode !== collapsible) {
+      smallHeader.append(windowKeysRow);
+      collapsible.prepend(smallHeader);
+    }
+  }
   function standSmall(next: SmallForm | undefined): void {
     if (next === small) {
       return;
     }
     const hadFocus = node.contains(root.activeElement);
     small = next;
-    collapse.hidden = next !== undefined;
+    collapse.hidden = !canCollapse || next !== undefined;
     if (next === undefined) {
       delete node.dataset.small;
-      header.append(windowKeysRow);
-      smallHeader.remove();
     } else {
       node.dataset.small = next;
-      if (smallHeader.parentNode !== collapsible) {
-        smallHeader.append(windowKeysRow);
-        collapsible.prepend(smallHeader);
-      }
-      if (next !== "open" && isWindowOpen()) {
-        openWindow();
-      }
+    }
+    placeWindowKeys(next !== undefined);
+    if (next && next !== "open" && isWindowOpen()) {
+      openWindow();
     }
     if (showsRest()) {
       standExpanded(isWindowOpen());

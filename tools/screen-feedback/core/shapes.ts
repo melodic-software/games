@@ -85,7 +85,7 @@ function pathIn(svg: string): Drawing | undefined {
 }
 
 function drawingIn(svg: string): Drawing | undefined {
-  const [ellipse] = /<ellipse [^>]+>/.exec(svg) ?? [];
+  const [ellipse] = /<ellipse [^<>]+>/.exec(svg) ?? [];
   if (!ellipse) {
     return pathIn(svg);
   }
