@@ -192,9 +192,22 @@ export function signsIn(start: Document | ShadowRoot = document): Sign[] {
   };
   const isSeen = (one: Element, { left, top, right, bottom }: DOMRect): boolean => {
     const root = one.getRootNode() as Document | ShadowRoot;
-    const front = root.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+    const [x, y] = [(left + right) / 2, (top + bottom) / 2];
+    const front = root.elementFromPoint(x, y);
+    const isScrolledAway = (holder: Element | null): boolean => {
+      if (!holder) {
+        return false;
+      }
+      const edge = holder.getBoundingClientRect();
+      const isOutside = x < edge.left || x > edge.right || y < edge.top || y > edge.bottom;
+      return (
+        (isOutside && getComputedStyle(holder).overflowY !== "visible") ||
+        isScrolledAway(holder.parentElement)
+      );
+    };
     return (
       right > left &&
+      !isScrolledAway(one.parentElement) &&
       one.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
       front !== null &&
       (front.contains(one) || one.contains(front))

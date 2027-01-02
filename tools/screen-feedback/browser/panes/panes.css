@@ -63,8 +63,8 @@
   overflow: hidden auto;
 }
 [data-way] .editor {
-  margin-left: calc(-1 * (var(--ring-room) + var(--space-near)));
-  padding-left: calc(var(--ring-room) + var(--space-near));
+  margin-inline: calc(-1 * var(--space)) calc(-1 * var(--around));
+  padding-inline: var(--space) var(--around);
 }
 [data-way] .all-files {
   flex: 0 1 auto;

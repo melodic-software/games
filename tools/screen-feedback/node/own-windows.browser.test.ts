@@ -122,12 +122,17 @@ const ringOf = (person: Person) =>
     for (let one = field?.parentElement; one; one = one.parentElement) {
       if (getComputedStyle(one).overflowY !== "visible") {
         const [edge, x, y] = [one.getBoundingClientRect(), one.clientLeft, one.clientTop];
+        const { offsetWidth, offsetHeight } = one as HTMLElement;
+        const [xAfter, yAfter] = [
+          offsetWidth - x - one.clientWidth,
+          offsetHeight - y - one.clientHeight,
+        ];
         cut = Math.max(
           cut,
           edge.left + x - (box.left - reach),
           edge.top + y - (box.top - reach),
-          box.right + reach - (edge.left + x + one.clientWidth),
-          box.bottom + reach - (edge.top + y + one.clientHeight),
+          box.right + reach - (edge.right - xAfter),
+          box.bottom + reach - (edge.bottom - yAfter),
         );
       }
     }
@@ -468,8 +473,8 @@ suite("windows of their own", { concurrency: 4 }, () => {
     assert.deepEqual(await faults(), [], "in its own window");
   });
 
-  for (const [name, size, isOwnWindow] of [
-    ["a phone", { width: 390, height: 844 }, false],
+  for (const [name, size, isOwnWindow, isPhone] of [
+    ["a phone", { width: 390, height: 844 }, false, true],
     ["a small room", smallRoom, true],
     ["a large room", largeRoom, true],
     ["the panel of a large room", largeRoom, false],
@@ -482,6 +487,9 @@ suite("windows of their own", { concurrency: 4 }, () => {
       await reply(ask, "question");
       for (const text of ["Or as wide as the field?", "I can also make it taller.", "How tall?"]) {
         await ask({ word: "reply", replies: [{ comment: "c1", status: "question", text }] });
+      }
+      if (isPhone) {
+        await person.press("Expand");
       }
       await person.press("1");
       if (isOwnWindow) {
