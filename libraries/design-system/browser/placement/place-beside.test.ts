@@ -123,7 +123,7 @@ test("A card that was lower than its least size did not go where only it fits.",
   ];
   const { left, top, width, height } = besidePlace(
     { width: 300, height: 150 },
-    { things: [thing, ...clear], room: window, gap: 0, clear, least: { width: 300, height: 250 } },
+    { things: [thing], room: window, gap: 0, clear, least: { width: 300, height: 250 } },
   );
   assert.ok(left + width <= 400 && top + height <= 200, `${left}, ${top}`);
   assert.deepEqual([width, height], [300, 150]);
