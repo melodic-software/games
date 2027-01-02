@@ -56,4 +56,24 @@ for (const kind of kinds) {
       }
     });
   }
+  test(`the number of a comment stands in the middle of its circle in ${kind}`, {
+    skip: whyNot(kind),
+    timeout: 60_000,
+  }, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const site = await serveHosted(cleanUp);
+    const page = await (await openAt(kind, 2, cleanUp)).newPage();
+    await page.goto(`${site.url}/next`);
+    const person = await personAt(page);
+    await person.press("Feedback");
+    await toolStands(page);
+    await person.press("Point");
+    await person.mark(300, 300);
+    await person.write("Wider");
+    await person.seesKey("Undo");
+    await page.waitForTimeout(400);
+    const numbers = (await person.look(signsIn)).filter(({ name }) => /^1,.*number/.test(name));
+    assert.ok(numbers.some(({ name }) => name === "1,badge number"));
+    assert.deepEqual(await offMiddle(page, numbers), []);
+  });
 }

@@ -88,7 +88,7 @@ export function openEditor(
     },
   );
   const marksKeys = make("div", { class: "marks-keys" }, oneMore, undo, redo, clear);
-  const number = make("b", { class: "badge number draft" });
+  const number = make("b", { class: "badge number", "data-status": "draft" });
   const title = make("h2", {});
   const status = make("span", { class: "status" });
   const answers = make("p", { class: "answers" });
@@ -231,7 +231,7 @@ export function openEditor(
     number.hidden = !known;
     if (known) {
       say(number, String(known.number));
-      number.className = `number ${known.status}`;
+      number.dataset.status = known.status;
     }
   }
   function showMessages(known: KnownComment | undefined, item: Draft["item"]): void {

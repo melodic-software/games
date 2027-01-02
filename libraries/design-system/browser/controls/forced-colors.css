@@ -10,11 +10,11 @@
     --lift: 0px;
     --lift-small: 1px;
   }
-  :is(.cap, .quiet, .menu-row):not([disabled]):hover {
+  button:not([disabled], [aria-disabled="true"], [aria-checked="true"]):hover {
     color: Highlight;
     border-color: currentColor;
   }
-  :is(.cap, .quiet, .menu-row):not([disabled]):active {
+  button:not([disabled], [aria-disabled="true"], [aria-checked="true"]):active {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;

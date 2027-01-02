@@ -203,7 +203,7 @@ kbd {
   }
 }
 .quiet:not([disabled]):active {
-  background: var(--slot);
+  background: var(--on-paint-pressed);
 }
 .quiet[aria-pressed="true"] {
   background: var(--slot);
@@ -273,6 +273,9 @@ kbd {
     color: var(--on-paint);
     background: var(--on-paint-hover);
   }
+}
+.lever button:active {
+  background: var(--on-paint-pressed);
 }
 .lever button:has(.icon) {
   display: inline-flex;

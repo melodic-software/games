@@ -33,6 +33,7 @@ interface Band {
   readonly inside: number;
 }
 const leastChange = 40;
+const mostWidthApart = 0.6;
 const reach = 12;
 const depth = 6;
 function lineInto({ left, top, right, bottom }: Box, side: Side, along: number, scale: number) {
@@ -174,5 +175,5 @@ export async function ringFaults(page: Page, controls: string): Promise<RingFaul
     end ? [{ width: end[0], name: end[1] }] : [],
   );
   const [thin = 0, thick = 0] = ends.map(({ width }) => width);
-  return thick - thin > 1 / scale + 0.01 ? [...faults, ...ends] : faults;
+  return thick - thin > mostWidthApart ? [...faults, ...ends] : faults;
 }

@@ -228,24 +228,28 @@ export function markLayer({
       drawn = marks.map((mark) => {
         const { numbered, label, status, target } = mark;
         const kind = [
-          status,
-          ...(ownKindOf(target) ? ["on-tool"] : []),
-          ...(mark.isFollowed ? ["is-open"] : []),
-        ].join(" ");
+          ...(ownKindOf(target) ? [" on-tool"] : []),
+          ...(mark.isFollowed ? [" is-open"] : []),
+        ].join("");
+        const drawing = line(`mark${kind}`);
+        drawing.node.dataset.status = status;
         return {
           mark,
-          drawing: line(`mark ${kind}`),
+          drawing,
           ...(numbered && {
             pin: make(
               "b",
               {
-                class: `badge pin number ${kind}${mark.hasUnread ? " has-unread" : ""}`,
+                class: `badge pin number${kind}${mark.hasUnread ? " has-unread" : ""}`,
+                "data-status": status,
                 onclick: () => opened(numbered.comment),
               },
               String(numbered.number),
             ),
           }),
-          ...(label !== undefined && { pin: make("b", { class: `badge pin tag ${kind}` }, label) }),
+          ...(label !== undefined && {
+            pin: make("b", { class: `badge pin tag${kind}`, "data-status": status }, label),
+          }),
         };
       });
       node.replaceChildren(
