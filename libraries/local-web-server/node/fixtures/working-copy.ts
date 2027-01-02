@@ -37,6 +37,7 @@ export function copyWithTool(cleanUp: AsyncDisposableStack, tool: string) {
     "package-lock.json",
     "libraries",
     "tools/command-runner",
+    "tools/page-audit",
     tool,
   ]) {
     cpSync(join(repository, name), join(copy, name), { recursive: true, verbatimSymlinks: true });
