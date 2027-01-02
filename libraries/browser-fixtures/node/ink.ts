@@ -106,6 +106,7 @@ export function inkIn({ width, height, data }: Picture, whole: Box, sign: Box): 
 
 export function signsIn(start: Document | ShadowRoot = document): Sign[] {
   const tallest = 64;
+  const longestOnBadge = 3;
   const controls: Element[] = [];
   const rootsOf = (root: Document | ShadowRoot): (Document | ShadowRoot)[] => [
     root,
@@ -121,12 +122,20 @@ export function signsIn(start: Document | ShadowRoot = document): Sign[] {
   };
   const faceOf = (one: Element): Element | undefined => {
     for (let at: Element | null = one; at; at = at.parentElement) {
-      if (at.matches("button, label, a, summary") || hasFace(at)) {
+      if (at.matches("button, a, summary, kbd, .cap")) {
         return at;
+      }
+      if (hasFace(at)) {
+        return (at.textContent?.trim() ?? "").length <= longestOnBadge ? at : undefined;
       }
     }
     return undefined;
   };
+  const isCentered = (one: Element, face: Element): boolean =>
+    [one, face].some((at) => {
+      const { justifyContent, textAlign } = getComputedStyle(at);
+      return justifyContent === "center" || textAlign === "center";
+    });
   const boxOf = ({ left, top, right, bottom }: DOMRect) => ({ left, top, right, bottom });
   const isSeen = (one: Element, { left, top, right, bottom }: DOMRect): boolean => {
     const root = one.getRootNode() as Document | ShadowRoot;
@@ -161,7 +170,7 @@ export function signsIn(start: Document | ShadowRoot = document): Sign[] {
         control: controls.indexOf(control),
         face: boxOf(face.getBoundingClientRect()),
         box: boxOf(box),
-        isAlone: isOnly(face),
+        isAlone: isOnly(face) && isCentered(one, face),
       },
     ];
   };

@@ -77,6 +77,7 @@ function toolIn(root: ShadowRoot): Tool {
     (one as HTMLElement).innerText;
   const namesOf = (one: Key): (string | null)[] => [
     one.ariaLabel ?? read(one).trim().split("\n")[0] ?? "",
+    one.ariaLabel ?? read(one).trim().replaceAll(/\s+/g, " "),
     one.getAttribute("placeholder"),
   ];
   const find = (name: string): Key | undefined => {
