@@ -27,7 +27,12 @@ export function newFolder(): string {
 
 export async function serve(
   answers: Answers,
-  more: { openToAll?: string[]; largestBytes?: number; name?: string } = {},
+  more: {
+    openToAll?: string[];
+    onlyInFrames?: string[];
+    largestBytes?: number;
+    name?: string;
+  } = {},
 ): Promise<LocalServer> {
   return untilTheEnd.use(await serveLocally({ port: 0, answers, ...more }));
 }
@@ -49,21 +54,19 @@ export function ask(address: string, path: string, given: Given = {}): Promise<T
   const { method = "GET", body } = given;
   const isNamed = hostname.endsWith(".localhost");
   const headers = { ...(isNamed && { host }), ...given.headers };
+  const place = isNamed ? `http://127.0.0.1:${port}` : address;
   return new Promise((resolve, reject) => {
-    const asking = request(
-      { hostname: isNamed ? "127.0.0.1" : hostname, port, path, method, headers },
-      (response) => {
-        buffer(response).then(
-          (content) =>
-            resolve({
-              status: response.statusCode ?? 0,
-              headers: response.headers,
-              text: content.toString(),
-            }),
-          reject,
-        );
-      },
-    );
+    const asking = request(place, { path, method, headers }, (response) => {
+      buffer(response).then(
+        (content) =>
+          resolve({
+            status: response.statusCode ?? 0,
+            headers: response.headers,
+            text: content.toString(),
+          }),
+        reject,
+      );
+    });
     asking.once("error", reject);
     if (body instanceof Readable) {
       body.pipe(asking);

@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { rmSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 
 import { openRound, post, sendAnswer } from "./fixtures/fake-page.ts";
+import { roundOfPages } from "./fixtures/small-pages.ts";
 import { openPracticeRound } from "./fixtures/temporary-round.ts";
 
 const round = openPracticeRound();
@@ -27,14 +30,16 @@ test("What is no answer to this round is refused, with the reason", async () => 
 
 test("Only the page, its pictures and the file for the game can be fetched", async () => {
   const statusOf = async (path: string) => (await fetch(`${home}${path}`)).status;
+  const { plan } = await openRound(home);
+  const picture = plan.questions[0]?.options[0]?.shows[0]?.address.slice(1) ?? "";
   assert.deepEqual(
-    await Promise.all(["", "main.ts", "core/plan.ts", "shows/0", "in-game.ts"].map(statusOf)),
+    await Promise.all(["", "main.ts", "core/plan.ts", picture, "in-game.ts"].map(statusOf)),
     [200, 200, 200, 200, 200],
   );
   assert.deepEqual(
     await Promise.all(
       [
-        "shows/99",
+        "shows/0",
         "..%2fcommands%2fopen-design-round.ts",
         "%2e%2e/node/answer-files.ts",
         "core/..%2fnode%2fanswer-files.ts",
@@ -53,4 +58,29 @@ test("A second page at the same port ended without a reason.", async () => {
   const other = openPracticeRound();
   const { port } = new URL(home);
   await assert.rejects(other.start("--port", port), /runs at port \d+ already/);
+});
+
+test("A page was changed on its way to the browser, or its missing file was a fault.", async () => {
+  const ofPages = openPracticeRound(roundOfPages());
+  const file = join(ofPages.folder, "pages/harbor.html");
+  const noDoctypeNorText = Buffer.from("<title>Quay</title><h1>Quay \xe9</h1>\r\n", "latin1");
+  ofPages.put(file, noDoctypeNorText);
+  ofPages.put(join(ofPages.folder, "pages/other.html"), "");
+  const homeOfPages = await ofPages.start();
+  const { plan } = await openRound(homeOfPages);
+  const page = plan.questions[0]?.options[0]?.shows[0]?.address ?? "";
+  const address = new URL(page, homeOfPages).href;
+  const isHere = async (path: string) =>
+    (await fetch(new URL(path.replace("/shows/", "/here/"), homeOfPages))).json();
+  assert.deepEqual(
+    [await isHere(page), await isHere("/shows/0")],
+    [{ isHere: true }, { isHere: false }],
+  );
+  const inFrame = { headers: { "sec-fetch-dest": "iframe" } };
+  const got = await fetch(address, inFrame);
+  assert.equal(got.headers.get("content-type"), "text/html; charset=utf-8");
+  assert.equal(got.headers.get("cache-control"), "no-store");
+  assert.deepEqual(Buffer.from(await got.arrayBuffer()), noDoctypeNorText);
+  rmSync(file);
+  assert.equal((await fetch(address, inFrame)).status, 404);
 });

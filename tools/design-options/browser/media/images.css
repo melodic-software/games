@@ -159,6 +159,9 @@
   .round {
     --wide: calc(100vw - 2 * var(--gap) - 1 * var(--u));
   }
+  .stage[data-pictures="1"] {
+    --wide: inherit;
+  }
   .stage,
   .stage[data-pictures="1"] {
     grid-template: none / var(--wide);

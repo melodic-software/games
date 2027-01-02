@@ -10,6 +10,7 @@ export const pageKey = {
   moment: "S",
   today: "T",
   closer: "Z",
+  enlarge: "E",
   beside: "A",
   start: "O",
   result: "R",

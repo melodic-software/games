@@ -11,6 +11,7 @@ import type {
   Shown,
 } from "../../core/generated/design-round-message.ts";
 import { inGameAddress } from "../../core/plan.ts";
+import { withTwin } from "../../core/twin-host.ts";
 
 type Plain<Message> = Omit<Message, "format" | "version">;
 type WithVariant<Message> = Omit<Plain<Message>, "variant"> & { readonly variant: unknown };
@@ -18,21 +19,10 @@ export type ToGame = WithVariant<Begin> | WithVariant<Change> | Plain<Press> | P
 export type FromGame =
   Plain<Loading> | Plain<Ready> | Plain<Shown> | Plain<Key> | Plain<Escape> | Plain<Failed>;
 
-function twinOf(address: string): string | undefined {
-  const twin = new URL(address);
-  const other = { "127.0.0.1": "localhost", localhost: "127.0.0.1" }[twin.hostname];
-  if (!other) {
-    return undefined;
-  }
-  twin.hostname = other;
-  return twin.href;
-}
-
-/** Where to look for the game, the best place first: apart from the page, whose address is given too. */
-export function placesOf(game: string, page: string): string[] {
+/** Where to look for a game or a page of somebody else, the best place first: apart from our page, whose address is given too. */
+export function placesOf(address: string, page: string): string[] {
   const own = new URL(page).hostname;
-  const both = [game, twinOf(game)].filter((place) => place !== undefined);
-  return both.toSorted(
+  return withTwin(address).toSorted(
     (one, other) => Number(new URL(one).hostname === own) - Number(new URL(other).hostname === own),
   );
 }

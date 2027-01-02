@@ -23,6 +23,7 @@ function keysOf(plan: Plan): readonly string[] {
     hasMoments: true,
     hasToday: true,
     hasPictures: true,
+    hasPages: true,
   });
   return [...keyTable(plan, does, now), ...otherKeys(plan)].map(({ shown }) => shown ?? "");
 }
@@ -51,4 +52,15 @@ test("A round of films or sounds alone has no key that comes closer", () => {
   const shows = [plannedShow("song", { kind: "sound", widths: [] })];
   const round = planWith(plannedQuestion([plannedOption("a", { shows })]));
   assert.ok(!keysOf(round).includes("Z"));
+});
+
+test("A round of pages alone had keys and clicks for the spots of a picture", () => {
+  const shows = [plannedShow("harbor", { kind: "page", widths: [] })];
+  const ofPages = keysOf(planWith(plannedQuestion([plannedOption("a", { shows })])));
+  assert.ok(ofPages.includes("E"));
+  for (const dead of ["Z", "Click", "Wheel"]) {
+    assert.ok(!ofPages.includes(dead), `${dead} does nothing here.`);
+  }
+  const ofPictures = keysOf(planWith(plannedQuestion([plannedOption("a")])));
+  assert.ok(ofPictures.includes("Wheel") && !ofPictures.includes("E"));
 });

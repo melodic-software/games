@@ -65,12 +65,13 @@ export async function run(given: Given, { tell }: Doors): Promise<ToolEvent> {
   cleanUp.defer(copies.done);
 
   const folder = isPractice ? join(passing, "answers") : round.answers;
-  const { plan, shows } = await planOf(round, { by, folder, isPractice, copies });
+  const { plan, edition, shows } = await planOf(round, { by, folder, isPractice, copies });
   const start = beginWith ? withFilesSeenFrom(folder, beginWith) : null;
   const events = openEvents({ plan, file: join(folder, `${round.id}.json`), tell });
   const answers = keepAnswers({
     folder,
     round: round.id,
+    edition,
     ...(isPractice && { everyOpeningStartsWith: start }),
     opened: (answer) => events.begin(answerTo(plan, by, answer)),
     saved: events.hear,

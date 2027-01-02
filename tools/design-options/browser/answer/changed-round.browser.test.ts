@@ -29,7 +29,7 @@ async function say(page: Page, option: string, words: string): Promise<void> {
 }
 const takeThem = (page: Page) => page.getByRole("button", { name: "Take them" });
 
-test("Words for an option added since a resumed draft were lost.", inBrowser, async (t) => {
+test("Words for an option added since a taken draft were lost.", inBrowser, async (t) => {
   const { round, page } = await openRoundPage(t);
   await round.stop();
   await say(page, "Ripples", "Too white.");
@@ -37,6 +37,7 @@ test("Words for an option added since a resumed draft were lost.", inBrowser, as
   await page.goto("about:blank");
 
   await page.goto(await restartWith(round, "today", "ripples", "glints", "foam"));
+  await takeThem(page).click();
   await say(page, "foam", "Softer foam.");
   await round.saved("water/foam", ({ words }) => words === "Softer foam.");
   await round.saved("water/ripples", ({ words }) => words === "Too white.");
@@ -162,7 +163,7 @@ for (const choice of ["Take them", "Drop them"]) {
   });
 }
 
-test("Nothing led to resumed words for an option that is gone.", inBrowser, async (t) => {
+test("Nothing led to taken words for an option that is gone.", inBrowser, async (t) => {
   const { round, page } = await openRoundPage(t);
   await round.stop();
   await say(page, "Ripples", "Too white.");
@@ -170,6 +171,7 @@ test("Nothing led to resumed words for an option that is gone.", inBrowser, asyn
   await page.goto("about:blank");
 
   await page.goto(await restartWith(round, "today", "glints"));
+  await takeThem(page).click();
   await page.getByText("0 of 3 answered").waitFor();
   await page.getByRole("button", { name: "See the result" }).waitFor();
   await page

@@ -8,7 +8,8 @@ import { openPictureCopies } from "@melodic-software/image-resizing";
 
 import type { DesignRound } from "../core/generated/design-round.ts";
 import { paintPicture } from "./fixtures/paint-image.ts";
-import { smallRound } from "./fixtures/small-round.ts";
+import { roundOfPages } from "./fixtures/small-pages.ts";
+import { smallRound, withGame } from "./fixtures/small-round.ts";
 import { planOf } from "./plan-round.ts";
 import { mistakesIn } from "./round-mistakes.ts";
 
@@ -76,4 +77,52 @@ test("Only options with a variant can be played, and only when the round has a g
   const game = { name: "Frog Hop", address: "http://localhost:4000/" };
   assert.deepEqual(await canPlay(round), [false, false]);
   assert.deepEqual(await canPlay({ ...round, game }), [true, false]);
+});
+
+test("A crop or a close-up of a page was left out without a word.", () => {
+  const piece = { left: 0, top: 0, width: 0.5, height: 0.5 };
+  const about = (round: DesignRound): string =>
+    mistakesIn(round)
+      .filter((one) => !one.includes("is not there"))
+      .join("\n");
+  const round = roundOfPages();
+  const [question] = round.questions;
+  const [harbor] = question.options;
+  const cropped = { ...harbor, shows: [{ ...harbor.shows[0], crop: piece }] };
+  const asking = (more: object) => roundOfPages({ questions: [{ ...question, ...more }] });
+  assert.equal(about(round), "");
+  assert.match(
+    about(roundOfPages({ crop: piece })),
+    /^A page is always shown whole, so this round/,
+  );
+  assert.match(about(asking({ closeUp: piece })), /^A page has no close-up, so question page/);
+  assert.match(
+    about(asking({ options: [cropped] })),
+    /^A page is always shown whole, so pages\/harbor\.html cannot have a crop in option harbor/,
+  );
+  const [water] = smallRound().questions;
+  const ofPictures = smallRound({ crop: piece, questions: [{ ...water, closeUp: piece }] });
+  assert.equal(about(ofPictures), "");
+});
+
+test("After a change of the round file, an old address led to another show.", async () => {
+  const option = { about: "One.", shows: [{ name: "Drawn", file }] };
+  const roundOf = (...ids: readonly string[]) => {
+    const options = ids.map((id) => ({ ...option, id, name: id }));
+    return smallRound({ questions: [{ id: "q", question: "Which?", asks: "This?", options }] });
+  };
+  const addresses = async (...ids: readonly string[]): Promise<string[]> => {
+    const { questions } = (await planOf(roundOf(...ids), given)).plan;
+    const options = questions.flatMap((question) => question.options);
+    return options.flatMap(({ shows }) => shows.map(({ address }) => address));
+  };
+  const first = await addresses("a", "b");
+  assert.deepEqual(await addresses("a", "b"), first, "the same round keeps its addresses");
+  assert.ok((await addresses("b", "a")).every((address) => !first.includes(address)));
+});
+
+test("In a round with a game, a page moved its frame to the address of the game.", () => {
+  const mistakes = (more?: object): string => mistakesIn(roundOfPages(more)).join("\n");
+  assert.match(mistakes(withGame), /^A round with a game cannot show a page\./);
+  assert.doesNotMatch(mistakes(), /game/);
 });

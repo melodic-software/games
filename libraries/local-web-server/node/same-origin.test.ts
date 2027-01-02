@@ -103,6 +103,8 @@ describe("somebody else in the same browser", withNetwork, () => {
       [{ "sec-fetch-site": "same-site", "sec-fetch-mode": "no-cors" }, 403],
       [{ "sec-fetch-site": "cross-site", "sec-fetch-mode": "cors" }, 403],
       [{ origin: "http://elsewhere.example" }, 403],
+      [{ origin: "null" }, 403],
+      [{ origin: "null", "sec-fetch-site": "none", ...link }, 403],
     ];
     for (const [headers, expected] of reads) {
       const { status, text } = await ask(address, "/secret", { headers });
@@ -195,7 +197,7 @@ describe("another name for this computer", withNetwork, () => {
             headers: { host: `${name}:80` },
             socket: { remoteAddress, localPort: 80 } as never,
           },
-          false,
+          {},
         );
     for (const stranger of ["192.168.1.7", "10.127.0.1", "::ffff:10.0.0.1", "fe80::1", ""]) {
       assert.throws(from(stranger), Refusal, stranger);
