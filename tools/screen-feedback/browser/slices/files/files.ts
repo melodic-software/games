@@ -72,12 +72,12 @@ const filesWindow: PanelSlice<"pass"> = ({
         "button",
         {
           type: "button",
-          class: "badge number",
+          class: "number",
           title: name,
           "aria-label": name,
           onclick: () => openThread(comment.id),
         },
-        make("span", {}, String(number)),
+        String(number),
       ),
       hasPlaceHere(known)
         ? quietKey({ words: "", icon: "spot", name: word("thread.showPlace") }, () =>

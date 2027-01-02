@@ -66,10 +66,7 @@ export function compareTray({ state, store, keys, showBoth }: Given): CompareTra
     const edited = make("span", { class: "set-edited" }, word("sets.edited"));
     const use = cap({ words: "" }, () => book.activate(state.subject, slot), "small");
     use.classList.add("set", `set-${slot.toLowerCase()}`);
-    use.append(
-      make("b", { class: "badge" }, slot),
-      make("span", { class: "set-words" }, name, edited),
-    );
+    use.append(make("b", {}, slot), make("span", { class: "set-words" }, name, edited));
     const more = cap(
       { words: "", icon: "down", name: word("sets.putAnother", { set: slot }) },
       () => void offerSets(slot, more),

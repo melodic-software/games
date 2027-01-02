@@ -32,7 +32,7 @@ export function cap(
   );
 }
 
-/** Puts other words on a key. Its picture and its shortcut stay. */
+/** Puts other words on a cap. Its picture and its shortcut stay. */
 export function setWords(node: HTMLButtonElement, words: string): void {
   say(node.querySelector(".cap-words") as Element, words);
 }
@@ -52,7 +52,7 @@ export function quietKey(
       onclick: press,
     },
     picture && icon(picture),
-    make("span", { class: "cap-words" }, words),
+    words || undefined,
     shortcut ? make("kbd", {}, shortcut) : undefined,
   );
 }

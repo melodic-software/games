@@ -47,7 +47,7 @@ function wayOn({ next, picture, round, rounds, step }: Judging): string {
 
 /** The three verdicts, a place for words, and the way on. */
 export function judgeRow(judging: Judging, showNames: () => void) {
-  const letter = make("b", { class: "badge judge-letter" });
+  const letter = make("b", { class: "judge-letter" });
   const question = make("p", { class: "judge-question", role: "status" });
   const caps = verdicts.map((verdict, index) =>
     cap(

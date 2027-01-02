@@ -1,47 +1,25 @@
-:where(kbd, .badge, .count-badge) {
+kbd {
   flex: none;
-  display: inline-block;
-  align-content: center;
-  line-height: 1;
-  text-align: center;
-  white-space: nowrap;
-}
-:where(kbd, .badge, .count-badge),
-:where(.cap, .quiet, .menu-row, .badge) > *,
-:where(.cap-words) {
-  text-box: trim-both cap alphabetic;
-}
-:where(.cap > span, .lever.roomy .cap-words) {
-  margin-block: calc(0.3125 * var(--u));
-}
-:where(button.badge) {
   display: inline-grid;
   place-content: center;
-}
-
-kbd {
-  --frame: 1px;
-  --lift: 0px;
   min-width: 1.6667em;
   height: 1.6667em;
-  padding: var(--frame) var(--space-tight) max(var(--frame), var(--lift));
+  padding: 0 var(--space-tight);
   border-radius: 0.25em;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent);
   font: 700 var(--key-letters) / 1 var(--words);
   letter-spacing: 0;
+  white-space: nowrap;
 }
 :where(.quiet, .key-help dt) kbd {
-  --frame: 0px;
-  --lift: 0.1667em;
   background: var(--cap);
-  box-shadow: inset 0 calc(-1 * var(--lift)) 0 var(--cap-side);
+  box-shadow: inset 0 -0.1667em 0 var(--cap-side);
   color: var(--on-cap);
 }
 :where(.key-help dt) kbd {
-  --frame: 1px;
   box-shadow:
     inset 0 0 0 1px var(--sheet-edge),
-    inset 0 calc(-1 * var(--lift)) 0 var(--sheet-edge);
+    inset 0 -0.1667em 0 var(--sheet-edge);
 }
 
 .icon {
@@ -61,13 +39,12 @@ kbd {
 
 .cap {
   --side: var(--cap-side);
-  --frame: 1px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-near);
   min-height: calc(2.25 * var(--u));
-  padding: var(--frame) var(--space) max(var(--frame), var(--lift));
+  padding: 0 var(--space);
   border-radius: var(--round);
   color: var(--on-sheet);
   background: var(--cap);
@@ -100,14 +77,14 @@ kbd {
 }
 .cap.small {
   min-height: calc(1.875 * var(--u));
+  padding: 0 var(--space);
   font-size: calc(0.875 * var(--u));
 }
 .cap.square {
   width: calc(2.25 * var(--u));
-  padding-inline: 0;
+  padding: 0;
 }
 .cap.go {
-  --frame: 0px;
   --side: var(--go-side);
   --edge-line: 0 0 transparent;
   --cap-shine: transparent;
@@ -115,8 +92,6 @@ kbd {
   background: var(--go);
 }
 .cap[disabled] {
-  --frame: 1px;
-  --lift: 0px;
   background: none;
   color: var(--on-cap-off);
   box-shadow: inset 0 0 0 1px var(--cap-off-edge);
@@ -220,15 +195,17 @@ kbd {
   --count: var(--usable);
 }
 .count-badge {
+  flex: none;
   justify-self: start;
   min-width: 1.6em;
-  height: 1.5em;
   padding: 0 var(--space-tight);
   border-radius: 1em;
   background: var(--count);
   color: var(--on-mark);
   font-size: max(11px, 0.75 * var(--u));
   font-weight: 760;
+  line-height: 1.5;
+  text-align: center;
 }
 
 .lever {
@@ -245,16 +222,12 @@ kbd {
     inset 0 calc(0.125 * var(--u)) calc(0.25 * var(--u)) var(--shade-deep);
 }
 .sheet .lever {
-  --ring-gap: calc(-1 * var(--ring-width));
   box-shadow: inset 0 calc(0.125 * var(--u)) calc(0.25 * var(--u)) var(--shade-deep);
 }
 .lever button {
   position: relative;
-  display: grid;
-  place-content: center;
-  justify-items: center;
   min-height: calc(1.875 * var(--u));
-  padding: 1px var(--space) var(--lift-small);
+  padding: 0 var(--space);
   border-radius: var(--round);
   color: var(--on-paint-soft);
   font-weight: 640;
@@ -292,9 +265,6 @@ kbd {
   transform: translateX(calc(var(--stop) * 100%));
   transition: transform var(--settle) var(--press);
 }
-.sheet .lever.unset {
-  --focus: var(--slot-focus);
-}
 .lever.unset .lever-cap {
   opacity: 0;
 }
@@ -304,7 +274,8 @@ kbd {
   top: calc(-0.1875 * var(--u));
 }
 .lever small {
-  margin-top: var(--space-tight);
+  display: block;
+  margin-top: var(--space-hair);
   color: var(--changed);
   font-size: calc(0.75 * var(--u));
   font-weight: 600;
@@ -320,7 +291,7 @@ kbd {
 }
 .lever.small button {
   min-height: 0;
-  padding-inline: calc(0.125 * var(--u));
+  padding: 0 calc(0.125 * var(--u));
   font-size: calc(0.8125 * var(--u));
 }
 .lever.roomy {
@@ -328,7 +299,7 @@ kbd {
 }
 .lever.roomy button {
   min-height: calc(2.375 * var(--u));
-  padding-inline: calc(0.375 * var(--u));
+  padding: calc(0.25 * var(--u)) calc(0.375 * var(--u));
   line-height: 1.1;
   text-wrap: balance;
   white-space: normal;
@@ -347,9 +318,6 @@ kbd {
   height: calc((100% - 2 * var(--inset)) / var(--stops));
   transform: translateY(calc(var(--stop) * 100%));
 }
-.sheet .lever.small button {
-  padding-inline: var(--space-tight);
-}
 
 .menu {
   position: fixed;
@@ -361,7 +329,6 @@ kbd {
   padding: var(--space-near);
 }
 .menu-row {
-  --ring-gap: calc(-1 * var(--ring-width));
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -376,6 +343,7 @@ kbd {
 }
 .menu-row:focus-visible {
   background: var(--sheet-lit);
+  outline-offset: calc(-0.125 * var(--u));
 }
 @media (hover: hover) {
   .menu-row:not([aria-disabled="true"]):hover {
@@ -442,8 +410,9 @@ kbd {
 .key-help dt kbd {
   height: auto;
   min-height: 1.6667em;
-  padding-block: calc(var(--frame) + 0.375em) calc(var(--lift) + 0.375em);
+  padding-block: var(--space-tight);
   font-size: max(12px, 0.875 * var(--u));
+  text-align: center;
   text-wrap: balance;
 }
 .key-help footer {

@@ -71,7 +71,7 @@ export class Pane {
       { class: "pane" },
       this.#image,
       this.#cross,
-      make("figcaption", {}, make("b", { class: "badge" }, name), this.#mark),
+      make("figcaption", {}, make("b", {}, name), this.#mark),
       this.#noLens,
       this.#trouble,
     );

@@ -66,18 +66,6 @@ function groundBehind(start: Element): Ground | undefined {
   return seen(groundOfBrowser(), document.documentElement);
 }
 
-function groundOfPage(): Ground | undefined {
-  const painter = painterOfWindow(document);
-  const { backgroundColor, backgroundImage } = getComputedStyle(painter);
-  if (backgroundImage !== "none" || isSolid(backgroundColor)) {
-    return groundBehind(painter);
-  }
-  const { documentElement: root } = document;
-  return getComputedStyle(root).colorScheme === "normal"
-    ? undefined
-    : { color: groundOfBrowser(), owner: root };
-}
-
 interface Seen {
   readonly ground?: Ground;
   readonly frame?: Element;
@@ -95,19 +83,15 @@ function lookAround(host: Element): Seen {
     (frame) => frame,
   );
   const [frame] = [...frames.values()].find(({ length }) => isMost(length)) ?? [];
-  const beneath = elements.filter((one) => one.localName !== "iframe");
-  const found = beneath.map(groundBehind);
-  const surfaces = beneath.filter((one, at) => !found[at] && one.localName !== "img");
+  const found = elements.filter((one) => one.localName !== "iframe").map(groundBehind);
   const grounds = found.filter((one) => one !== undefined);
   const { dark = [], light = [] } = Object.groupBy(grounds, ({ color }) => schemeOf(color));
   const byColor = Map.groupBy(dark.length > light.length ? dark : light, ({ color }) => color);
   const [most] = [...byColor.values()].sort((one, other) => other.length - one.length);
-  const ofPage = groundOfPage();
-  const ground = ofPage ?? most?.[0];
   return {
-    ...(ground && { ground }),
+    ...(most?.[0] && { ground: most[0] }),
     ...(frame && { frame }),
-    isPicture: !ofPage && isMost(surfaces.length),
+    isPicture: isMost(found.length - grounds.length),
     ...(found.length === grounds.length && {
       grounds: [...new Set(grounds.map(({ color }) => color))],
     }),

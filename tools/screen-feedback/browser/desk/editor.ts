@@ -88,7 +88,7 @@ export function openEditor(
     },
   );
   const marksKeys = make("div", { class: "marks-keys" }, oneMore, undo, redo, clear);
-  const number = make("b", { class: "badge number draft" });
+  const number = make("b", { class: "number draft" });
   const title = make("h2", {});
   const status = make("span", { class: "status" });
   const answers = make("p", { class: "answers" });
