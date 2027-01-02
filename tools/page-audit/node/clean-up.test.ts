@@ -31,14 +31,16 @@ function findProcesses(...words: string[]): string[] {
   return stdout.split("\n").filter(Boolean);
 }
 
+const browserGroups = new Set<string>();
+
 function findLeftovers(): string[] {
   const browsers = findProcesses("-f", `user-data-dir=${temporary}`);
-  const withHelpers = new Set([
-    ...browsers,
-    ...browsers.flatMap((pid) => findProcesses("-g", pid)),
-  ]);
+  for (const pid of browsers) {
+    browserGroups.add(pid);
+  }
+  const helpers = [...browserGroups].flatMap((group) => findProcesses("-g", group));
   const folders = readdirSync(temporary).filter((name) => name.startsWith("playwright"));
-  return [...folders, ...withHelpers];
+  return [...folders, ...new Set([...browsers, ...helpers])];
 }
 
 test("a start that fails late leaves no browser and no folder behind", withChromium, async () => {
