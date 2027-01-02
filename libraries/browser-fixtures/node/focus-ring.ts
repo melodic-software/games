@@ -28,10 +28,11 @@ const contrast = (one: Color, other: Color): number => {
 
 interface Band {
   readonly width: number;
-  readonly color: string;
+  readonly color: Color;
   readonly outside: number;
   readonly inside: number;
 }
+const leastChange = 40;
 const reach = 12;
 const depth = 6;
 function lineInto({ left, top, right, bottom }: Box, side: Side, along: number, scale: number) {
@@ -59,7 +60,7 @@ function bandOn(
   const places = line.filter(([x, y]) => isIn(rest, x, y));
   const runs: number[][] = [[]];
   for (const [at, [x, y]] of places.entries()) {
-    if (apart(colorAt(rest, x, y), colorAt(focus, x, y)) > 40) {
+    if (apart(colorAt(rest, x, y), colorAt(focus, x, y)) > leastChange) {
       runs.at(-1)?.push(at);
     } else {
       runs.push([]);
@@ -77,11 +78,13 @@ function bandOn(
   const beside = (at: number): number => contrast(own, colorOf(at) ?? own);
   return {
     width: run.length / scale,
-    color: `#${own.map((part) => part.toString(16).padStart(2, "0")).join("")}`,
+    color: own,
     outside: beside((run[0] ?? 0) - scale),
     inside: beside((run.at(-1) ?? 0) + scale),
   };
 }
+const named = (color: Color): string =>
+  `#${color.map((part) => part.toString(16).padStart(2, "0")).join("")}`;
 const bestOf = ({ outside, inside }: Band): number => Math.max(outside, inside);
 const hasRoomFor = ({ width, height }: Picture, box: Box, scale: number): Side[] => {
   const room = {
@@ -122,11 +125,12 @@ function faultsOfRing(
 ): RingFault[] {
   const bands = Object.values(ring);
   const missing = seen.filter((side) => (ring[side]?.width ?? 0) < 1);
-  const colors = [...new Set(bands.map(({ color }) => color))];
+  const [first, ...others] = bands.map(({ color }) => color);
+  const colors = others.filter((color) => first && apart(color, first) > leastChange);
   const weakest = Math.min(...bands.map(bestOf));
   return [
     ...(missing.length > 0 ? [{ name, missing }] : []),
-    ...(colors.length > 1 ? [{ name, colors }] : []),
+    ...(first && colors.length > 0 ? [{ name, colors: [first, ...colors].map(named) }] : []),
     ...(weakest < 3 ? [{ name, contrast: weakest }] : []),
   ];
 }

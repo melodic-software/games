@@ -33,6 +33,27 @@ for (const set of sets) {
   });
 }
 
+for (const forcedColors of ["none", "active"] as const) {
+  test(
+    `a key looks different at rest, under the pointer and held, forced colors ${forcedColors}`,
+    inBrowser,
+    async (t) => {
+      const page = await openControls(t, { set: "light" });
+      await page.emulateMedia({ forcedColors });
+      for (const name of ["Save", "Send", "Undo Z"]) {
+        const key = page.getByRole("button", { name, exact: true }).first();
+        const looks = [await key.screenshot()];
+        await key.hover();
+        looks.push(await key.screenshot());
+        await page.mouse.down();
+        looks.push(await key.screenshot());
+        await page.mouse.up();
+        assert.equal(new Set(looks.map((look) => look.toString("base64"))).size, 3, name);
+      }
+    },
+  );
+}
+
 test("each drawing stands in the middle of its square", inBrowser, async (t) => {
   const page = await openControls(t);
   const off = await page.evaluate(async (names) => {

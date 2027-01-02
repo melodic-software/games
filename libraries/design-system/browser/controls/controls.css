@@ -202,6 +202,9 @@ kbd {
     background: var(--on-paint-hover);
   }
 }
+.quiet:not([disabled]):active {
+  background: var(--slot);
+}
 .quiet[aria-pressed="true"] {
   background: var(--slot);
   box-shadow: var(--edge-line);
