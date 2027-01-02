@@ -580,7 +580,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
       now,
       request: wanted,
       kept: stored,
-      at: now.isFinished ? wanted.steps.length : stepToGoOn(wanted, stored.now()),
+      at: now.isFinished ? wanted.steps.length : stepToGoOn(wanted, stored.now(), textIn),
       returnsToCheck: false,
       isBefore: false,
       isOpen: false,

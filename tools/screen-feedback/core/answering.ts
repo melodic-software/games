@@ -151,22 +151,32 @@ const placesIn = (step: Step): string[] => [
 ];
 const isOnlyComments = (one: AnswerToRequest): boolean =>
   "question" in one && !("isSkipped" in one) && one.answer === undefined && one.text === undefined;
-/** A comment goes with its question at once, so alone it is an answer only where a mark is asked for. */
-export function stepToGoOn({ steps }: FeedbackRequest, answers: Answers): number {
+/**
+ * The first step that the person has not passed. An answer is stored as soon as it is begun, so this
+ * is also the step where words are missing, or where only a comment was written so far.
+ */
+export function stepToGoOn({ steps }: FeedbackRequest, answers: Answers, textIn: TextIn): number {
   const known = alone(answers);
   if (known.size === 0) {
     return 0;
   }
-  const marks = new Set(
-    steps.flatMap(questionsIn).flatMap(({ kind, id }) => (kind === "mark" ? `question ${id}` : [])),
-  );
-  const isDone = (place: string): boolean => {
+  const isBegun = (place: string): boolean => {
     const one = known.get(place);
-    return one !== undefined && (marks.has(place) || !isOnlyComments(one));
+    return one !== undefined && !isOnlyComments(one);
   };
-  const last = steps.findLastIndex((step) => placesIn(step).some(isDone));
-  const next = steps.findIndex((step, index) =>
-    placesIn(step).some((place) => !(index < last ? known.has(place) : isDone(place))),
+  const last = steps.findLastIndex((step) => placesIn(step).some(isBegun));
+  const isOpen = (question: Question, isPassed: boolean): boolean => {
+    const one = known.get(`question ${question.id}`);
+    if (one === undefined || "isSkipped" in one) {
+      return one === undefined;
+    }
+    const waits = isOnlyComments(one) && question.kind !== "mark" && !isPassed;
+    return waits || !isAnswered(answers, question, textIn);
+  };
+  const next = steps.findIndex(
+    (step, index) =>
+      questionsIn(step).some((question) => isOpen(question, index < last)) ||
+      tunesIn(step).some((value) => !known.has(`value ${value}`)),
   );
   return next < 0 ? steps.length : next;
 }

@@ -155,6 +155,18 @@ test(
   },
 );
 
+test("an answer that lacks its words is asked for again after a reload", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { page, tool, choose, press } = await openReview(cleanUp, { port: 4671 });
+  await choose("Request changes");
+  await press("Next");
+  await tool.getByText("needs a few words").waitFor();
+  await page.reload();
+  await tool.getByText("1/4").waitFor();
+  const field = tool.getByPlaceholder("In your own words");
+  assert.equal(await field.isVisible(), true, "the field for the words is open");
+});
+
 for (const [port, width, height] of [
   [4666, 1920, 1000],
   [4667, 1280, 720],
