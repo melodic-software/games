@@ -158,7 +158,7 @@ export function openStage(sets: readonly Pictures[], press: (number: number) => 
         const index = presses.findIndex((one) => one.picture === id);
         const isRanked = index >= 0;
         picture.classList.toggle("ranked", isRanked);
-        picture.classList.toggle("refused", !isRanked && ending === "none-left");
+        picture.classList.toggle("rejected", !isRanked && ending === "none-left");
         picture.classList.toggle("favorite", presses[index]?.favorite ?? false);
         picture.dataset["place"] = isRanked ? `${index + 1}` : "";
         number.setAttribute("aria-pressed", `${isRanked}`);
