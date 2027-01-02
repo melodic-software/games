@@ -9,7 +9,7 @@ const pauseMilliseconds = 300;
 
 export type Trouble =
   | { readonly kind: "unreachable"; readonly error: unknown }
-  | { readonly kind: "taken over"; readonly isKept: boolean };
+  | { readonly kind: "taken over"; readonly reason: string; readonly isKept: boolean };
 
 const post = (address: string, content: unknown, signal?: AbortSignal): Promise<Response> =>
   fetch(address, {
@@ -49,26 +49,26 @@ export async function openAnswerSaving(
   tell: (trouble: Trouble | undefined) => void,
 ): Promise<AnswerSaving> {
   const opened = await refuseTrouble(await post("/opening", {}));
-  const { visit, plan, answer: found }: Opening = await opened.json();
+  const { visit, edition, plan, answer: found }: Opening = await opened.json();
   const answer = answerTo(plan, plan.by, found);
-  const drafts = openDrafts(plan.isPractice ? passingShelf() : localStorage, plan.id);
+  const drafts = openDrafts(plan.isPractice ? passingShelf() : localStorage, plan.id, edition);
   const place = drafts.placeOf(visit);
   const knows = new Set([answer.changedAt]);
   let newest = answer.changedAt;
-  let isTakenOver = false;
+  let takenOverBecause: string | undefined;
   let isKept = true;
   let unsaved: PromiseWithResolvers<void> | undefined;
 
   const saver: Saving<DesignAnswer> = saving({
     async send(content, signal) {
       knows.add(content.changedAt);
-      const sent: Sent = { visit, knows: [...knows], answer: content };
+      const sent: Sent = { visit, edition, knows: [...knows], answer: content };
       try {
         const response = await post("/answer", sent, signal);
         if (response.status === takenOver) {
-          isTakenOver = true;
+          takenOverBecause = await response.text();
           saver.node.hidden = true;
-          tell({ kind: "taken over", isKept });
+          tell({ kind: "taken over", reason: takenOverBecause, isKept });
           return;
         }
         await refuseTrouble(response);
@@ -88,10 +88,10 @@ export async function openAnswerSaving(
     newest = content.changedAt;
     unsaved ??= Promise.withResolvers();
     isKept = drafts.keep(place, { knows: [...knows], answer: content });
-    if (isTakenOver) {
-      tell({ kind: "taken over", isKept });
-    } else {
+    if (takenOverBecause === undefined) {
       saver.give(content, content.isFinished ? 0 : pauseMilliseconds);
+    } else {
+      tell({ kind: "taken over", reason: takenOverBecause, isKept });
     }
   };
 

@@ -5,18 +5,20 @@ import type { PictureCopies } from "@melodic-software/image-resizing";
 import {
   fileAt,
   type LocalServer,
+  pageAt,
   pagesFrom,
   serveLocally,
 } from "@melodic-software/local-web-server";
 
-import { inGameAddress, type Opening, type Plan } from "../core/plan.ts";
+import { hereAddress, inGameAddress, type Opening, type Plan, showsAddress } from "../core/plan.ts";
+import { withTwin } from "../core/twin-host.ts";
 import type { Answers } from "./answer-files.ts";
 import type { ShowFile } from "./plan-round.ts";
 import type { RunningGame } from "./start-game.ts";
 
 interface Given {
   readonly plan: Plan;
-  readonly shows: readonly ShowFile[];
+  readonly shows: ReadonlyMap<string, ShowFile>;
   readonly answers: Answers;
   readonly copies: PictureCopies;
   readonly game: RunningGame | undefined;
@@ -25,22 +27,13 @@ interface Given {
 
 const core = fileURLToPath(new URL(".", import.meta.resolve("../core/plan.ts")));
 
-function originsOf({ address }: RunningGame): readonly string[] {
-  const { port } = new URL(address);
-  return [`http://localhost:${port}`, `http://127.0.0.1:${port}`];
-}
-
-export function serveRound({
-  plan,
-  shows,
-  answers,
-  copies,
-  game,
-  port,
-}: Given): Promise<LocalServer> {
+export function serveRound(given: Given): Promise<LocalServer> {
+  const { plan, shows, answers, copies, game, port } = given;
   const itsPlan: Plan =
     plan.game && game ? { ...plan, game: { ...plan.game, address: game.address } } : plan;
-  const origins = game ? originsOf(game) : [];
+  const ofGame = game ? withTwin(game.address).map((address) => new URL(address).origin) : [];
+  const pages = [...shows].flatMap(([address, { kind }]) => (kind === "page" ? [address] : []));
+  const ofPages = pages.flatMap((page) => withTwin(`http://127.0.0.1:${port}${page}`));
 
   async function fileOf(show: ShowFile | undefined, asked: URLSearchParams) {
     if (!show?.size) {
@@ -54,6 +47,7 @@ export function serveRound({
   return serveLocally({
     port,
     openToAll: [inGameAddress],
+    onlyInFrames: pages,
     answers: {
       "GET /": pagesFrom({
         folder: join(import.meta.dirname, "../browser"),
@@ -66,9 +60,13 @@ export function serveRound({
           "@melodic-software/design-system": import.meta.resolve("@melodic-software/design-system"),
           "@melodic-software/localization": import.meta.resolve("@melodic-software/localization"),
         },
-        allows: { "frame-src": origins, "connect-src": origins },
+        allows: { "frame-src": [...ofGame, ...ofPages], "connect-src": ofGame },
       }),
-      "GET /shows/": async ({ rest, query }) => fileAt(await fileOf(shows[Number(rest)], query)),
+      [`GET ${showsAddress}`]: async ({ rest, query }) => {
+        const show = shows.get(`${showsAddress}${rest}`);
+        return show?.kind === "page" ? pageAt(show.file) : fileAt(await fileOf(show, query));
+      },
+      [`GET ${hereAddress}`]: ({ rest }) => ({ isHere: pages.includes(`${showsAddress}${rest}`) }),
       "GET /game": () => game?.state(),
       "POST /opening": async (): Promise<Opening> => ({ ...(await answers.open()), plan: itsPlan }),
       "POST /answer": async ({ sent }) => {

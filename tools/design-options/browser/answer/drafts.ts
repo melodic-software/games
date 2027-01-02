@@ -1,4 +1,4 @@
-import { answerTo, type DesignAnswer } from "../../core/answer.ts";
+import type { DesignAnswer } from "../../core/answer.ts";
 import { type Draft, unsavedIn } from "./merge-draft.ts";
 
 export type Shelf = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
@@ -25,13 +25,17 @@ export function passingShelf(): Shelf {
   };
 }
 
-/** What could not be saved yet, kept in the browser. Each opening has its own place, so that no window writes over another. */
-export function openDrafts(shelf: Shelf, round: string) {
+/**
+ * What could not be saved yet, kept in the browser. Each opening has its own place, so that no window
+ * writes over another. A draft about other options knows no state of this round, so it never goes on
+ * by itself: a choice could be meant for what is no longer shown.
+ */
+export function openDrafts(shelf: Shelf, round: string, edition: string) {
   const start = `look-round ${round} not saved `;
   function read(place: string): KeptDraft[] {
     try {
-      const kept: Draft = JSON.parse(shelf.getItem(place) ?? "");
-      return [{ place, ...kept }];
+      const { edition: shown, knows, answer } = JSON.parse(shelf.getItem(place) ?? "");
+      return [{ place, knows: shown === edition ? knows : [], answer }];
     } catch {
       return [];
     }
@@ -41,7 +45,7 @@ export function openDrafts(shelf: Shelf, round: string) {
     placeOf: (visit: number): string => `${start}${visit}`,
     keep(place: string, { knows, answer }: Draft): boolean {
       try {
-        shelf.setItem(place, JSON.stringify({ knows, answer }));
+        shelf.setItem(place, JSON.stringify({ edition, knows, answer }));
         return true;
       } catch {
         return false;
@@ -67,7 +71,7 @@ export function openDrafts(shelf: Shelf, round: string) {
 }
 
 export interface Sorted {
-  /** Nobody else saved anything since this one was written, so it simply goes on, fitted to the round. */
+  /** Nobody else saved anything since this one was written, so it simply goes on. */
   readonly goesOn: KeptDraft | undefined;
   /** These say something that the answer does not say. Only the person may take or drop them. */
   readonly toAsk: readonly KeptDraft[];
@@ -77,11 +81,9 @@ export interface Sorted {
 
 /** What to do with the drafts, now that the file says this. A saved word is never replaced here. */
 export function sortDrafts(drafts: readonly KeptDraft[], saved: DesignAnswer): Sorted {
-  const found = drafts.find(({ knows }) => knows.includes(saved.changedAt));
-  const askedNow = { ...saved, id: saved.round };
-  const goesOn = found && { ...found, answer: answerTo(askedNow, saved.by, found.answer) };
+  const goesOn = drafts.find(({ knows }) => knows.includes(saved.changedAt));
   const now = goesOn?.answer ?? saved;
-  const others = drafts.filter((draft) => draft !== found);
+  const others = drafts.filter((draft) => draft !== goesOn);
   const isToAsk = ({ answer }: KeptDraft): boolean => unsavedIn(answer, now).length > 0;
   return { goesOn, toAsk: others.filter(isToAsk), done: others.filter((draft) => !isToAsk(draft)) };
 }

@@ -8,6 +8,7 @@ import { openPanel } from "./answer/panel.ts";
 import type { AnswerSaving } from "./answer/save-answer.ts";
 import type { openSession } from "./answer/session.ts";
 import { openPlaying } from "./live-preview/playing.ts";
+import { openEnlarged } from "./media/enlarged-page.ts";
 import { hangingOf } from "./media/image-layout.ts";
 import { type Clicked, openWall } from "./media/image-viewer.ts";
 import { openStrip, type View } from "./navigation/header.ts";
@@ -48,11 +49,13 @@ export function openViews(given: Given) {
   let view: View = "start";
   let gettingReady: string | undefined;
 
+  const enlarged = openEnlarged();
   const wall = openWall({
     screen: given.screen,
     play: moves.play,
     clicked: mark,
     moved: () => spots.lay(),
+    enlarge: enlarged.open,
   });
   const panel = openPanel({
     choose: answering.choose,
@@ -112,6 +115,7 @@ export function openViews(given: Given) {
     playing.node,
     result.node,
     ...spots.nodes,
+    enlarged.node,
   );
 
   function mark({ show: seen, point, seconds }: Clicked): void {
@@ -185,7 +189,7 @@ export function openViews(given: Given) {
   return {
     page,
     dispose(): void {
-      for (const part of [wall, strip, overview, beside, result]) {
+      for (const part of [wall, enlarged, strip, overview, beside, result]) {
         part.dispose();
       }
     },

@@ -12,13 +12,26 @@ const thisComputer = /^(?:::ffff:)?127\.|^::1$/;
 export const isReading = ({ method }: Pick<Request, "method">): boolean =>
   method === "GET" || method === "HEAD";
 
-/** The one place that decides who gets an answer. `ownName` is that of a page below .localhost. */
-export function refuseStrangers(request: Request, isOpenToAll: boolean, ownName?: string): void {
-  const names = ownName ? [...ownNames, `${ownName}.localhost`] : ownNames;
-  if (!isFromHere(request) || !isUnder(names, request)) {
+interface Rules {
+  readonly isOpenToAll?: boolean;
+  readonly isOnlyInFrames?: boolean;
+  readonly name?: string | undefined;
+}
+
+/** The one place that decides who gets an answer. A sandboxed page has no origin, and gets not even what is open to all. */
+export function refuseStrangers(
+  request: Request,
+  { isOpenToAll = false, isOnlyInFrames = false, name }: Rules,
+): void {
+  const names = name ? [...ownNames, `${name}.localhost`] : ownNames;
+  if (!isFromHere(request) || !isUnder(names, request) || hasNoOrigin(request)) {
     throw new Refusal(words.notOurPage, http.HTTP_STATUS_FORBIDDEN);
   }
-  if (isReading(request)) {
+  if (isReading(request) && isOnlyInFrames) {
+    if (request.headers["sec-fetch-dest"] !== "iframe") {
+      throw new Refusal(words.onlyInFrames, http.HTTP_STATUS_FORBIDDEN);
+    }
+  } else if (isReading(request)) {
     if (!isOpenToAll && !mayRead(request)) {
       throw new Refusal(words.notOurPage, http.HTTP_STATUS_FORBIDDEN);
     }
@@ -33,6 +46,8 @@ const isFromHere = ({ socket }: Request): boolean => thisComputer.test(socket.re
 
 const isUnder = (names: readonly string[], { headers, socket }: Request): boolean =>
   names.some((name) => headers.host === `${name}:${socket.localPort}`);
+
+const hasNoOrigin = ({ headers }: Request): boolean => headers.origin === "null";
 
 function mayRead({ headers }: Request): boolean {
   const from = headers["sec-fetch-site"] ?? "none";

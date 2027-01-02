@@ -6,12 +6,30 @@ import type { Page } from "playwright-core";
 import type { DesignRound } from "../../core/generated/design-round.ts";
 import { openPracticeRound } from "./temporary-round.ts";
 
-const screen = await onScreen(`${import.meta.dirname}/../..`);
+const folder = `${import.meta.dirname}/../..`;
+const screen = await onScreen(folder);
 export const { inBrowser } = screen;
+/**
+ * Engines that do in a test what they do for a person. Playwright cannot press anything in a frame
+ * that Firefox runs apart, so that Firefox is only for a page that hangs.
+ */
+export const engines = {
+  chromium: await onScreen(folder, {
+    args: ["--site-per-process", "--allow-loopback-in-peer-connection"],
+  }),
+  firefox: await onScreen(folder, {
+    engine: "firefox",
+    firefoxUserPrefs: { "network.http.speculative-parallel-limit": 20 },
+  }),
+  firefoxApart: await onScreen(folder, {
+    engine: "firefox",
+    firefoxUserPrefs: { "fission.webContentIsolationStrategy": 1 },
+  }),
+};
 
 /** The page of a round, once something of it is seen. An error on it is an error of the test. */
-export async function openPage(t: TestContext, address: string): Promise<Page> {
-  const page = await screen.openPage(t, { width: 1280, height: 720, page: address });
+export async function openPage(t: TestContext, address: string, on = screen): Promise<Page> {
+  const page = await on.openPage(t, { width: 1280, height: 720, page: address });
   await page.locator(".round[data-view], .ending").first().waitFor();
   return page;
 }
