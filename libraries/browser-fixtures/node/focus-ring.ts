@@ -136,6 +136,9 @@ export async function ringFaults(page: Page, controls: string): Promise<RingFaul
       };
     });
     const ring = ringOf(rest, await shoot(page), box, scale);
+    process.stdout.write(
+      `RING ${JSON.stringify([page.url().replace(/^.*?:\d+/, ""), name, box, ring])}\n`,
+    );
     faults.push(...faultsOfRing(name, ring));
     for (const { width } of Object.values(ring)) {
       widths.set(width, name);

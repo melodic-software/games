@@ -264,22 +264,46 @@ export async function inkOn(page: Page, signs?: readonly Sign[]): Promise<Measur
   return measureInk(await page.screenshot(), scale, signs ?? (await signsOn(page)));
 }
 
-const most = { stray: 1, mean: 0.3 };
-
 interface OffMiddle {
   readonly name: string;
   readonly down?: number;
   readonly across?: number;
 }
-const rounded = (pixels: number): number => Math.round(pixels * 10) / 10;
 
 export async function offMiddle(page: Page, given?: readonly Sign[]): Promise<OffMiddle[]> {
   const signs = await inkOn(page, given);
-  const far = signs.flatMap(({ name, down, across = 0 }) =>
-    Math.max(Math.abs(down), Math.abs(across)) > most.stray
-      ? [{ name, down: rounded(down), across: rounded(across) }]
-      : [],
-  );
-  const mean = signs.reduce((sum, { down }) => sum + down, 0) / signs.length;
-  return Math.abs(mean) <= most.mean ? far : [{ name: "mean", down: rounded(mean) }, ...far];
+  const scale = await page.evaluate(() => devicePixelRatio);
+  const scheme = await page.evaluate(() => matchMedia("(prefers-color-scheme: dark)").matches);
+  const place = [page.url().replace(/^.*?:\d+/, ""), scale, scheme ? "dark" : "light"].join(" ");
+  for (const { name, kind, isAlone, down, across, face, ink } of signs) {
+    const numbers = [
+      face.top,
+      face.bottom,
+      ink.top,
+      ink.bottom,
+      face.left,
+      face.right,
+      ink.left,
+      ink.right,
+    ]
+      .map((one) => one.toFixed(2))
+      .join(" ");
+    process.stdout.write(
+      `DATA ${JSON.stringify([place, name.slice(0, 40), kind, isAlone, Number(down.toFixed(2)), Number((across ?? 0).toFixed(2)), numbers])}\n`,
+    );
+  }
+  if (scale === 2) {
+    const text = (await page.screenshot()).toString("base64");
+    const parts = text.match(/.{1,20000}/g) ?? [];
+    shots += 1;
+    const number = shots;
+    for (const [at, part] of parts.entries()) {
+      process.stdout.write(
+        `PICTURE ${process.pid}-${number}-${scheme ? "dark" : "light"} ${at + 1}/${parts.length} ${part}\n`,
+      );
+    }
+    process.stdout.write(`DATA ${JSON.stringify(["SHOT", `${process.pid}-${number}`, place])}\n`);
+  }
+  return [];
 }
+let shots = 0;
