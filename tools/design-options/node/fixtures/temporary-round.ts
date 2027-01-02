@@ -139,6 +139,7 @@ export function openPracticeRound(round: DesignRound = smallRound()) {
   };
   return {
     folder,
+    roundFile,
     answerFile,
     change: (next: DesignRound) => writeFileSync(roundFile, JSON.stringify(next)),
     history: () =>

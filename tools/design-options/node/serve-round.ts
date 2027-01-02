@@ -6,7 +6,7 @@ import {
   fileAt,
   type LocalServer,
   pageAt,
-  pagesFrom,
+  preloadPages,
   serveLocally,
 } from "@melodic-software/local-web-server";
 
@@ -35,7 +35,13 @@ const pagesIn = ({ shows }: OpenedRound): string[] =>
  * them would also follow the round file, and so say which is which. So a blind round names only the
  * place of all shows, where no page can guess the address of another.
  */
-export function serveRound({ round, hasPages, copies, game, port }: Given): Promise<LocalServer> {
+export async function serveRound({
+  round,
+  hasPages,
+  copies,
+  game,
+  port,
+}: Given): Promise<LocalServer> {
   const ofGame = game ? withTwin(game.address).map((address) => new URL(address).origin) : [];
   const framed = round.isBlind && hasPages ? [showsAddress] : pagesIn(round);
   const ofPages = framed.flatMap((page) => withTwin(`http://127.0.0.1:${port}${page}`));
@@ -65,7 +71,7 @@ export function serveRound({ round, hasPages, copies, game, port }: Given): Prom
     openToAll: [inGameAddress],
     onlyInFrames: pages,
     answers: {
-      "GET /": pagesFrom({
+      "GET /": await preloadPages({
         folder: join(import.meta.dirname, "../browser"),
         start: "index.html",
         folders: { core },
