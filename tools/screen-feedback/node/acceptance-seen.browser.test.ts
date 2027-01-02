@@ -65,6 +65,16 @@ for (const scale of [1, 2]) {
     await write("Wider");
     await press("Add");
     await page.waitForTimeout(600);
+    await press("Settings");
+    await page.waitForTimeout(600);
+    const opened = await faultsSeen(page, person);
+    note(`WITH THE SETTINGS ${JSON.stringify(opened)}`);
+    assert.deepEqual(
+      opened.filter((fault) => /not seen|nothing of it/.test(fault)),
+      [],
+    );
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(600);
     const before = await faultsSeen(page, person);
     note(`BEFORE ${JSON.stringify(before)}`);
     const missed: string[] = [];

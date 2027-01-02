@@ -36,10 +36,9 @@ const hiding = {
 };
 function wear(root: ShadowRoot, rules: string): void {
   const own = root as ShadowRoot & { acceptance?: CSSStyleSheet };
-  if (!own.acceptance) {
-    own.acceptance = new CSSStyleSheet();
-    root.adoptedStyleSheets = [...root.adoptedStyleSheets, own.acceptance];
-  }
+  own.acceptance ??= new CSSStyleSheet();
+  const others = root.adoptedStyleSheets.filter((sheet) => sheet !== own.acceptance);
+  root.adoptedStyleSheets = [...others, own.acceptance];
   own.acceptance.replaceSync(rules && `* { transition: none !important; } ${rules}`);
 }
 
@@ -234,12 +233,29 @@ function faultsOfPin(
 const isInAControl = ({ name, isAlone }: ReturnType<typeof signsIn>[number]): boolean =>
   isAlone || !/,(thread|menu-row|group-head)\b/.test(name);
 
-const faultsOfInk = (signs: ReturnType<typeof measureInk>): string[] =>
-  signs.flatMap(({ name, down, across = 0 }) =>
-    Math.max(Math.abs(down), Math.abs(across)) > 1
+const isOff = (far: number): boolean => Math.abs(far) > 1;
+const faultsOfInk = (
+  signs: ReturnType<typeof measureInk>,
+  inkOf: Readonly<Record<"letter" | "icon", Look>>,
+  scale: number,
+): string[] =>
+  signs.flatMap(({ name, kind, box, face, isAlone }) => {
+    const whole = {
+      left: face.left / scale,
+      top: face.top / scale,
+      right: face.right / scale,
+      bottom: face.bottom / scale,
+    };
+    const [firstCapital, all] = [inkOf[kind](box).ends, inkOf[kind](whole).ends];
+    if (!firstCapital || !all) {
+      return [];
+    }
+    const down = (firstCapital.top + firstCapital.bottom - face.top - face.bottom) / 2;
+    const across = isAlone ? (all.left + all.right - face.left - face.right) / 2 : 0;
+    return isOff(down) || isOff(across)
       ? [`INK of ${name.slice(0, 40)}: ${down.toFixed(1)} down, ${across.toFixed(1)} across`]
-      : [],
-  );
+      : [];
+  });
 
 async function readWhenStill(page: Page, person: Person): Promise<Places> {
   let before = "";
@@ -282,8 +298,21 @@ export async function faultsSeen(page: Page, person: Person): Promise<string[]> 
       (box) =>
         differenceIn(now, other, box, scale);
     const isForced = await page.evaluate(() => matchMedia("(forced-colors: active)").matches);
+    const looks = { letter: inkIn(without.words), icon: inkIn(without.icons) };
+    const drawn = [
+      ...(isForced ? [] : places.words.flatMap((one) => one.signs.slice(0, 1).map(looks.letter))),
+      ...places.icons.map(looks.icon),
+    ];
+    if (drawn.length > 3 && drawn.every(({ count }) => count === 0)) {
+      throw new Error("Nothing was hidden for the comparison");
+    }
+    const measured = measureInk(shot, scale, signs);
     return [
-      ...faultsOfInk(measureInk(shot, scale, signs)),
+      ...faultsOfInk(
+        measured.filter(({ kind }) => !isForced || kind === "icon"),
+        looks,
+        scale,
+      ),
       ...places.covered,
       ...(isForced ? [] : places.words.flatMap((one) => faultsOfWords(one, inkIn(without.words)))),
       ...places.icons.flatMap((one) => faultsOfIcon(one, inkIn(without.icons))),

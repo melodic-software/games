@@ -38,6 +38,8 @@ export interface Difference {
   readonly count: number;
   /** Where the largest coherent part of them lies from top to bottom, in the pixels of the page. */
   readonly rows: { readonly top: number; readonly bottom: number } | undefined;
+  /** The outermost places that differ clearly, in the pixels of the picture. */
+  readonly ends: Box | undefined;
   /** The contrast between the two pictures, where it is the strongest. */
   readonly contrast: number;
 }
@@ -53,6 +55,11 @@ function largestPart(rows: ReadonlySet<number>, scale: number): Difference["rows
   }
   return best && { top: best[0] / scale, bottom: (best[1] + 1) / scale };
 }
+function endsOf(strongest: ReadonlyMap<number, number>): readonly [number, number] | undefined {
+  const clear = 0.35 * Math.max(...strongest.values());
+  const places = [...strongest].flatMap(([place, far]) => (far >= clear ? [place] : []));
+  return places.length > 0 ? [Math.min(...places), Math.max(...places) + 1] : undefined;
+}
 /** What differs between two pictures of one size inside a box of the page. */
 export function differenceIn(
   one: Picture,
@@ -64,6 +71,7 @@ export function differenceIn(
   const last = Math.min(one.width, Math.round(right * scale));
   const lower = Math.min(one.height, Math.round(bottom * scale));
   const strongest = new Map<number, number>();
+  const strongestAcross = new Map<number, number>();
   const strengths: number[] = [];
   for (let y = upper ?? 0; y < lower; y += 1) {
     for (let x = first ?? 0; x < last; x += 1) {
@@ -71,6 +79,7 @@ export function differenceIn(
       const far = apart(now, before);
       if (far > seenApart) {
         strongest.set(y, Math.max(far, strongest.get(y) ?? 0));
+        strongestAcross.set(x, Math.max(far, strongestAcross.get(x) ?? 0));
         strengths.push(contrast(now, before));
       }
     }
@@ -79,8 +88,10 @@ export function differenceIn(
   const count = strengths.length;
   const clear = 0.35 * Math.max(...strongest.values());
   const rows = new Set([...strongest].flatMap(([row, far]) => (far >= clear ? [row] : [])));
+  const [down, across] = [endsOf(strongest), endsOf(strongestAcross)];
   return {
     count,
+    ends: down && across && { left: across[0], top: down[0], right: across[1], bottom: down[1] },
     rows: largestPart(rows, scale),
     contrast: strengths[Math.min(2, count - 1)] ?? 1,
   };
