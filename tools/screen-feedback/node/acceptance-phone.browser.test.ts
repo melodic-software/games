@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 
 import { agentWith, runOn } from "./fixtures/acceptance.ts";
@@ -95,6 +97,70 @@ for (const kind of kinds) {
         await page.waitForTimeout(600);
       }
       assert.deepEqual(without, [], "A person can write at once after each mark.");
+    });
+    test(`${kind}: a request is answered, ${name}`, { timeout: 300_000 }, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { url, ask } = await serveWithTool(cleanUp);
+      const agent = agentWith(ask as never);
+      const browser =
+        (await newProfile(kind, cleanUp)).browser() ?? assert.fail("There is no browser.");
+      const profile = await browser.newContext({
+        viewport: { width, height },
+        hasTouch: isTouch,
+        ...(isTouch && width === 390 && kind !== "firefox" && { isMobile: true }),
+      });
+      cleanUp.defer(() => profile.close());
+      if (kind !== "chromium") {
+        await noteRoots(profile);
+      }
+      const page = await profile.newPage();
+      await page.goto(`${url}acceptance/plants`);
+      const run = await runOn(page, `phone/request-${kind}-${name.replaceAll(" ", "-")}`, {
+        isTouch,
+        looks: false,
+      });
+      const request = (example: string) =>
+        agent.ask({
+          word: "request",
+          request: JSON.parse(
+            readFileSync(
+              join(
+                import.meta.dirname,
+                `../schemas/examples/feedback-request.${example}.example.json`,
+              ),
+              "utf8",
+            ),
+          ),
+        } as never);
+      const chosen = (): Promise<string[]> =>
+        run.person.look((root) =>
+          [...root.querySelectorAll("[role=radio][aria-checked=true], .cap[aria-pressed=true]")]
+            .filter((one) => one.checkVisibility())
+            .map((one) => one.textContent?.trim() ?? ""),
+        );
+      const focused = (): Promise<string> =>
+        run.person.look((root) => root.activeElement?.localName ?? "nothing");
+      await request("choose");
+      await run.person.sees("Which layout");
+      await run.press("Board");
+      await page.waitForTimeout(600);
+      await run.shot("an option is chosen");
+      assert.ok(
+        (await chosen()).some((one) => one.startsWith("Board")),
+        "The option is chosen.",
+      );
+      await request("approve");
+      await run.person.sees("Is it good to merge?");
+      await run.press("Request changes");
+      await page.waitForTimeout(600);
+      const at = await focused();
+      await page.keyboard.type("The title is too large");
+      await run.shot("changes are asked for");
+      run.note(`FOCUS after "Request changes": ${at}, chosen ${JSON.stringify(await chosen())}`);
+      assert.ok(
+        (await chosen()).some((one) => one.startsWith("Request changes")),
+        "Changes.",
+      );
     });
   }
 }
