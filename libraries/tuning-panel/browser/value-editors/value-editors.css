@@ -155,11 +155,6 @@
   .number-window:has([aria-invalid="true"]) {
     border: 2px dashed CanvasText;
   }
-  .swatch-paint,
-  .swatch-other {
-    forced-color-adjust: none;
-    border: 1px solid CanvasText;
-  }
 }
 .swatch-other {
   flex: 0 0 calc(1.75 * var(--u));
