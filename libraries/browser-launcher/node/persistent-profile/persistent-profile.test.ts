@@ -163,16 +163,22 @@ describe(`the persistent profile of ${browser}`, { skip: noBrowser }, () => {
     await signIn(first.page);
     await first.end();
     await untilEnded(profile);
-    const preferences = join(profile.folder, "Toolbox", "Preferences");
-    const read = () => JSON.parse(readFileSync(preferences, "utf8"));
-    writeFileSync(preferences, JSON.stringify({ ...read(), session: {} }));
+    const read = (file: string) => JSON.parse(readFileSync(file, "utf8"));
+    const filesWithSetting = (): string[] =>
+      ["Preferences", "Secure Preferences"]
+        .map((file) => join(profile.folder, "Toolbox", file))
+        .filter((file) => existsSync(file) && read(file).session?.restore_on_startup === 1);
+    for (const file of filesWithSetting()) {
+      writeFileSync(file, JSON.stringify({ ...read(file), session: {} }));
+    }
+    assert.deepEqual(filesWithSetting(), []);
 
     const later = await open(profile);
     const deadline = Date.now() + patienceMs / 2;
-    while (!read().session?.restore_on_startup && Date.now() < deadline) {
+    while (filesWithSetting().length === 0 && Date.now() < deadline) {
       await pause(50);
     }
-    assert.equal(read().session?.restore_on_startup, 1);
+    assert.equal(filesWithSetting().length, 1);
     await later.end();
     await untilEnded(profile);
   });

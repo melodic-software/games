@@ -51,7 +51,10 @@ async function open() {
 
 const first = await open();
 await first.page.goto("data:text/html,<title>first</title><h1>The first page");
-await first.context.newPage();
+const inWindow = await first.context.newCDPSession(first.page);
+await inWindow.send("Target.createTarget", {
+  url: "data:text/html,<title>second</title><h1>The second page",
+});
 await pause(4000);
 tell("before", shoot("before"));
 const find = "xdotool search --onlyvisible --name Chrom";

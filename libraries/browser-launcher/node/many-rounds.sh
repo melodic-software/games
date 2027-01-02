@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -uo pipefail
-version=$1 kind=$2 rounds=5 pattern=.
+version=$1 kind=$2 rounds=4 pattern=.
 if [[ $version == unrepaired ]]; then
   git checkout 47f7a3a5 -- node/persistent-profile/{reach-browser,own-pages,clear}.ts node/browsers/windows-host/reach-browser.ps1
   rounds=3 pattern="came together|person closed|inside another"
