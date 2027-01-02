@@ -30,7 +30,7 @@ export function openContextMenus({ root, parts, marksAt, view, signal }: Given) 
     const now = view();
     const { contextMenu: about = pageKind, contextId: id = "" } = beside.dataset;
     const own = sections.flatMap((section) =>
-      parts.filter((part) => part.about === about && part.section === section),
+      parts.filter((part) => part.about.includes(about) && part.section === section),
     );
     const rows = now ? [...rowsBefore, ...own.flatMap((part) => part.actionsOn(id, now))] : [];
     if (!now || rows.length === 0) {

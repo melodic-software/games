@@ -14,21 +14,22 @@ const rowsOf = (person: Person) => (): Promise<(string | null)[]> =>
   person.look((root) =>
     [...root.querySelectorAll("[role=menu] .menu-row > span")].map((one) => one.textContent),
   );
-const onDraft = ["Open", "Show the place", "Hide this mark", "Copy as text", "Delete"];
+const onMark = ["Open", "Hide this mark", "Copy as text", "Delete"];
+const inList = ["Open", "Show the place", "Hide this mark", "Copy as text", "Delete"];
 const onPage = ["Comment here", "Whole page", "Hide marks"];
 const rightClick = (page: Page, { x, y }: Point): Promise<void> =>
   page.mouse.click(x, y, { button: "right" });
 
 async function heardByPage(page: Page): Promise<() => Promise<string[]>> {
   await page.evaluate(() => {
-    const heard: string[] = [];
-    Object.assign(globalThis, { heard });
+    const rightClicked: string[] = [];
+    Object.assign(globalThis, { rightClicked });
     document.addEventListener("contextmenu", (event) => {
       event.preventDefault();
-      heard.push((event.target as Element).id);
+      rightClicked.push((event.target as Element).id);
     });
   });
-  return () => page.evaluate(() => Reflect.get(globalThis, "heard") as string[]);
+  return () => page.evaluate(() => Reflect.get(globalThis, "rightClicked") as string[]);
 }
 
 for (const kind of kinds) {
@@ -52,7 +53,7 @@ for (const kind of kinds) {
         await using cleanUp = new AsyncDisposableStack();
         const { page, person, rows } = await openWithComment(cleanUp);
         await rightClick(page, await person.pinAt("1"));
-        assert.deepEqual(await valueAtLast(rows, onDraft), onDraft);
+        assert.deepEqual(await valueAtLast(rows, onMark), onMark);
         await person.press("Delete");
         await person.shows([]);
         assert.deepEqual(await rows(), []);
@@ -74,7 +75,7 @@ for (const kind of kinds) {
         for (const keys of ["ContextMenu", "Shift+F10"]) {
           await focusRow();
           await page.keyboard.press(keys);
-          assert.deepEqual(await valueAtLast(rows, onDraft), onDraft, keys);
+          assert.deepEqual(await valueAtLast(rows, inList), inList, keys);
           await page.keyboard.press("ArrowDown");
           assert.equal(await person.focused(), "Show the place");
           await page.keyboard.press("Escape");
@@ -130,14 +131,19 @@ test("a long press opens the menu of a mark and presses nothing", {
   const page = await (await newProfile("chromium", cleanUp, options)).newPage();
   await page.goto(`${url}page`);
   const person = await personAt(page);
-  await comment(page, person, "#save");
+  await useTool(page, person, "Point");
+  const { x, y } = await middle(page, "#save");
+  await person.mark(x, y);
+  await person.write("Here");
+  await person.press("Add");
+  await person.seesNoLonger("Send now");
   const at = await person.pinAt("1");
   const driver = await page.context().newCDPSession(page);
   await driver.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
-  assert.deepEqual(await valueAtLast(rowsOf(person), onDraft), onDraft);
+  assert.deepEqual(await valueAtLast(rowsOf(person), onMark), onMark);
   await driver.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await page.waitForTimeout(300);
-  assert.deepEqual(await rowsOf(person)(), onDraft, "the finger that lifts chooses nothing");
+  assert.deepEqual(await rowsOf(person)(), onMark, "the finger that lifts chooses nothing");
   await person.press("Hide this mark");
   await person.shows([]);
   assert.deepEqual(await person.numbers(), []);

@@ -48,7 +48,7 @@ const marksKey: PanelSlice<"hide"> = ({ keepSetting, session }) => {
     key,
     {
       place: "context-menu",
-      about: "page",
+      about: ["page"],
       section: "change",
       actionsOn: () => [
         {
@@ -60,7 +60,7 @@ const marksKey: PanelSlice<"hide"> = ({ keepSetting, session }) => {
     },
     {
       place: "context-menu",
-      about: "comment",
+      about: ["mark", "comment"],
       section: "change",
       actionsOn(id, { hiddenComments, comments, places, settings }) {
         const targets = comments.get(id)?.comment.target ?? [];

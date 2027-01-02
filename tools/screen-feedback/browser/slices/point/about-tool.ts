@@ -3,7 +3,7 @@ import type { PanelSlice, Tool } from "../../slice.ts";
 import { word } from "../../strings.ts";
 import { point } from "./point.ts";
 
-const { begin: _words, ...click } = point;
+const { begin: _words, inPageMenu: _here, ...click } = point;
 
 export const aboutTool: Tool = {
   ...click,

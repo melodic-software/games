@@ -18,7 +18,7 @@ import type { Drafts, PanelSlice, View } from "../../slice.ts";
 import { iconOfComment } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
 import { isHere } from "../../surface/describe.ts";
-import { waysToComment, waysToRemoveComment } from "./actions-on-comment.ts";
+import { waysToComment, waysToRemoveComment, wayToPlace } from "./actions-on-comment.ts";
 import { openFind } from "./find.ts";
 
 const styles = new URL("./thread.css", import.meta.url).href;
@@ -127,6 +127,7 @@ const threadList: PanelSlice<Calls> = (desk) => {
       },
     },
     waysToComment(desk),
+    wayToPlace(desk),
     waysToRemoveComment(desk),
   ];
 };

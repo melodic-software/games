@@ -31,7 +31,7 @@ const wholePageKey: PanelSlice<"useTool"> = ({ drafts, session }) => {
     { node: asControl("wholePage", node), place: "tools", show: () => undefined },
     {
       place: "context-menu",
-      about: "page",
+      about: ["page"],
       section: "open",
       nameOf: () => word("menu.page"),
       actionsOn: () => [

@@ -123,7 +123,7 @@ export const copy: PanelSlice<never> = ({ drafts, files, explain, tellTrouble })
     },
     {
       place: "context-menu",
-      about: "comment",
+      about: ["mark", "comment"],
       section: "change",
       actionsOn(id, { comments }) {
         const known = comments.get(id);

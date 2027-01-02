@@ -2,9 +2,9 @@ import type { ContextActions, Desk } from "../../slice.ts";
 import { word } from "../../strings.ts";
 import { hasPlaceHere } from "../../surface/describe.ts";
 
-const onComment = { place: "context-menu", about: "comment" } as const;
+const onComment = { place: "context-menu", about: ["mark", "comment"] } as const;
 
-export const waysToComment = ({ session, openThread }: Desk<"pass">): ContextActions => ({
+export const waysToComment = ({ openThread }: Desk<never>): ContextActions => ({
   ...onComment,
   section: "open",
   nameOf(id, { comments }) {
@@ -12,16 +12,26 @@ export const waysToComment = ({ session, openThread }: Desk<"pass">): ContextAct
     return number === undefined ? undefined : word("menu.comment", { number });
   },
   actionsOn(id, { comments }) {
+    const { status = "withdrawn" } = comments.get(id) ?? {};
+    const choose = (): void => openThread(id);
+    return status === "withdrawn"
+      ? []
+      : [{ words: word("menu.open"), help: word("thread.openHelp"), choose }];
+  },
+});
+
+export const wayToPlace = ({ session }: Desk<"pass">): ContextActions => ({
+  place: "context-menu",
+  about: ["comment"],
+  section: "open",
+  actionsOn(id, { comments }) {
     const known = comments.get(id);
-    if (!known || known.status === "withdrawn") {
+    if (!(known && hasPlaceHere(known))) {
       return [];
     }
     const [target] = known.comment.target;
-    const showPlace = (): void => session.pass({ type: "go-to", target: target.id });
-    return [
-      { words: word("menu.open"), help: word("thread.openHelp"), choose: () => openThread(id) },
-      ...(hasPlaceHere(known) ? [{ words: word("thread.showPlace"), choose: showPlace }] : []),
-    ];
+    const choose = (): void => session.pass({ type: "go-to", target: target.id });
+    return [{ words: word("thread.showPlace"), choose }];
   },
 });
 

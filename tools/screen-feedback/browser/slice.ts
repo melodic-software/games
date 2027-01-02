@@ -173,7 +173,7 @@ export interface PanelWindow extends Shown {
 export type Contribution = PanelPart | PanelWindow;
 export interface ContextActions {
   readonly place: "context-menu";
-  readonly about: string;
+  readonly about: readonly string[];
   readonly section: "open" | "change" | "remove";
   nameOf?(id: string, view: View): string | undefined;
   actionsOn(id: string, view: View): readonly MenuRow[];

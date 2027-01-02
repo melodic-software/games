@@ -243,7 +243,7 @@ export function markLayer({
               {
                 class: `badge pin number${kind}${mark.hasUnread ? " has-unread" : ""}`,
                 "data-status": status,
-                ...contextMenuOf("comment", numbered.comment),
+                ...contextMenuOf("mark", numbered.comment),
                 onclick: () => opened(numbered.comment),
               },
               String(numbered.number),
