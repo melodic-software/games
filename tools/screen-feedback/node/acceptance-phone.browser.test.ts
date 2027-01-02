@@ -137,11 +137,14 @@ for (const kind of kinds) {
           ),
         } as never);
       const chosen = (): Promise<string[]> =>
-        run.person.look((root) =>
-          [...root.querySelectorAll("[role=radio][aria-checked=true], .cap[aria-pressed=true]")]
+        run.person.look((root) => [
+          ...[...root.querySelectorAll("[role=radio][aria-checked=true], [aria-pressed=true]")]
             .filter((one) => one.checkVisibility())
             .map((one) => one.textContent?.trim() ?? ""),
-        );
+          ...[...root.querySelectorAll<HTMLInputElement>("input:checked")].map(
+            (one) => one.labels?.[0]?.textContent?.trim() || one.ariaLabel || one.value,
+          ),
+        ]);
       const focused = (): Promise<string> =>
         run.person.look((root) => root.activeElement?.localName ?? "nothing");
       await request("choose");
