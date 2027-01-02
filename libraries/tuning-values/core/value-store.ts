@@ -20,7 +20,7 @@ export interface Changed {
 interface Pages {
   list: Values;
   readonly kept: Map<string, Settings>;
-  readonly sets: Record<Slot, { name: string; settings: Settings }>;
+  readonly slots: Record<Slot, { name: string; settings: Settings }>;
   active: Slot;
 }
 interface Change {
@@ -51,8 +51,8 @@ export interface History {
 }
 
 const startName = "";
-/** What a person reads for a set. The one that the values began with has no name of its own. */
-export const titleOfSet = (name = startName): string => name || word("sets.start");
+/** What a person reads for a preset. The one that the values began with has no name of its own. */
+export const titleOfPreset = (name = startName): string => name || word("presets.start");
 
 export const otherSlot: Readonly<Record<Slot, Slot>> = { A: "B", B: "A" };
 
@@ -61,7 +61,7 @@ export const settingsIn = ({ values }: Values): Settings =>
 const startOf = ({ values }: Values): Settings =>
   Object.fromEntries(Object.entries(values).map(([id, { start }]) => [id, start]));
 
-/** Two sets of settings for each subject, and every change made to them, in order. */
+/** The settings in two slots for each subject, and every change made to them, in order. */
 export class ValueBook {
   /** The role of whoever has the values in hand now, such as "player". */
   by = "";
@@ -80,7 +80,7 @@ export class ValueBook {
         list,
         active: "A",
         kept: new Map([[startName, startOf(list)]]),
-        sets: { A: { name: startName, settings }, B: { name: startName, settings } },
+        slots: { A: { name: startName, settings }, B: { name: startName, settings } },
       });
     }
   }
@@ -118,7 +118,7 @@ export class ValueBook {
     return value;
   }
 
-  /** The values file of one subject, with the settings of one set. */
+  /** The values file of one subject, with the settings of one slot. */
   valuesOf(subject: string, slot = this.activeOf(subject)): Values {
     const { list } = this.#pagesOf(subject);
     const settings = this.settingsOf(subject, slot);
@@ -138,17 +138,17 @@ export class ValueBook {
   }
 
   settingsOf(subject: string, slot = this.activeOf(subject)): Settings {
-    return this.#pagesOf(subject).sets[slot].settings;
+    return this.#pagesOf(subject).slots[slot].settings;
   }
 
   nameOf(subject: string, slot: Slot): string {
-    return this.#pagesOf(subject).sets[slot].name;
+    return this.#pagesOf(subject).slots[slot].name;
   }
 
-  /** Whether a set differs from what was saved under its name. */
+  /** Whether a slot differs from what was saved under its name. */
   isUnsaved(subject: string, slot = this.activeOf(subject)): boolean {
-    const { sets, kept } = this.#pagesOf(subject);
-    const { name, settings } = sets[slot];
+    const { slots, kept } = this.#pagesOf(subject);
+    const { name, settings } = slots[slot];
     const before = kept.get(name) ?? {};
     return Object.keys(settings).some((id) => settings[id] !== before[id]);
   }
@@ -237,6 +237,22 @@ export class ValueBook {
     this.#record({ subject, words: word("history.putBack", { count: ids.length }), to });
   }
 
+  /** Takes over the same values as they are elsewhere now. Their history begins anew. */
+  follow(list: Values, name = startName): void {
+    const { subject } = list;
+    const pages = this.#pagesOf(subject);
+    const isOther = (change: Change): boolean => change.subject !== subject;
+    const left = this.#changes.filter(isOther);
+    this.#place = this.#changes.slice(0, this.#place).filter(isOther).length;
+    this.#changes.splice(0, Number.POSITIVE_INFINITY, ...left);
+    this.#open = undefined;
+    pages.list = list;
+    pages.kept.set(name, startOf(list));
+    pages.slots[pages.active] = { name, settings: settingsIn(list) };
+    this.#touched.delete(subject);
+    this.#tell(subject);
+  }
+
   /** The values as they are now were kept: from here on, back means back to these. */
   startHere(subject: string): void {
     this.settle();
@@ -252,7 +268,7 @@ export class ValueBook {
     this.#tell(subject);
   }
 
-  /** Puts a whole set into the active slot, as one change. What fits no value here is left out. */
+  /** Puts a preset into the active slot, as one change. What fits no value here is left out. */
   load(subject: string, { name, settings }: { name: string; settings: Settings }): void {
     this.settle();
     const to: Record<string, Setting> = {};
@@ -263,7 +279,12 @@ export class ValueBook {
       }
     }
     this.#pagesOf(subject).kept.set(name, { ...this.settingsOf(subject), ...to });
-    this.#record({ subject, words: word("history.set", { name: titleOfSet(name) }), to, name });
+    this.#record({
+      subject,
+      words: word("history.preset", { name: titleOfPreset(name) }),
+      to,
+      name,
+    });
   }
 
   loadStart(subject: string): void {
@@ -278,7 +299,7 @@ export class ValueBook {
     this.activate(subject, otherSlot[slot]);
     this.#record({
       subject,
-      words: word("history.copy", { set: slot }),
+      words: word("history.copy", { slot }),
       to: settings,
       name: this.nameOf(subject, slot),
     });
@@ -291,7 +312,7 @@ export class ValueBook {
     this.#tell(subject);
   }
 
-  /** The set in use now, for keepAs. Values may change until the answer comes. */
+  /** The settings in use now, for keepAs. Values may change until the answer comes. */
   sending(subject: string): Sent {
     this.settle();
     const slot = this.activeOf(subject);
@@ -304,7 +325,7 @@ export class ValueBook {
     };
   }
 
-  /** What was sent is saved under this name. Left out, that is the set in use now. */
+  /** What was sent is saved under this name. Left out, those are the settings in use now. */
   keepAs(subject: string, name: string, sent = this.sending(subject)): void {
     this.#pagesOf(subject).kept.set(name, sent.settings);
     this.#rename(subject, name, sent);
@@ -332,16 +353,16 @@ export class ValueBook {
       lastBefore.names.after = name;
     }
     for (const change of later) {
-      const isSameSet = change.names.before === change.names.after;
+      const isSamePreset = change.names.before === change.names.after;
       change.names.before = name;
-      if (!isMadeSinceSending || !isSameSet) {
+      if (!isMadeSinceSending || !isSamePreset) {
         break;
       }
       change.names.after = name;
       named.push(change);
     }
     if (named.includes(done.at(-1))) {
-      this.#pagesOf(subject).sets[slot].name = name;
+      this.#pagesOf(subject).slots[slot].name = name;
     }
   }
 
@@ -365,7 +386,7 @@ export class ValueBook {
       this.#place += isBack ? -1 : 1;
       const pages = this.#pagesOf(change.subject);
       pages.active = change.slot;
-      pages.sets[change.slot].name = change.names[isBack ? "before" : "after"];
+      pages.slots[change.slot].name = change.names[isBack ? "before" : "after"];
       this.#write(change.subject, change.slot, isBack ? change.from : change.to);
       touched = change.subject;
     }
@@ -384,7 +405,7 @@ export class ValueBook {
       this.#tell(subject);
       return undefined;
     }
-    this.#pagesOf(subject).sets[slot].name = names.after;
+    this.#pagesOf(subject).slots[slot].name = names.after;
     const change: Change = {
       subject,
       slot,
@@ -400,8 +421,8 @@ export class ValueBook {
   }
 
   #write(subject: string, slot: Slot, settings: Settings): void {
-    const set = this.#pagesOf(subject).sets[slot];
-    set.settings = { ...set.settings, ...settings };
+    const held = this.#pagesOf(subject).slots[slot];
+    held.settings = { ...held.settings, ...settings };
     const touched = this.#touched.get(subject) ?? new Map<string, Touch>();
     for (const id of Object.keys(settings)) {
       touched.delete(id);

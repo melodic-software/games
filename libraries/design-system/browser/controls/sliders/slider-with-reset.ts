@@ -1,7 +1,7 @@
 import { make, say } from "../../dom/element.ts";
 import type { Scale } from "../../scale.ts";
-import { type UsualKey, usualKey } from "../reset-button.ts";
-import { fader } from "./slider.ts";
+import { type ResetButton, resetButton } from "../reset-button.ts";
+import { slider } from "./slider.ts";
 
 interface Given {
   readonly name: string;
@@ -13,7 +13,7 @@ interface Given {
   readonly change?: (value: number) => void;
   readonly settle?: (value: number) => void;
 }
-export interface Slider {
+export interface SliderWithReset {
   readonly node: HTMLElement;
   /** The part to drag, for a label, the focus or a tint. */
   readonly run: HTMLElement;
@@ -22,14 +22,14 @@ export interface Slider {
 }
 
 /**
- * A fader with its value beside it, and a key that goes back to the usual one.
- * Not inside a `label`: a click on its words would press the key.
+ * A slider with its value beside it, and a button that goes back to the usual one.
+ * Not inside a `label`: a click on its words would press the button.
  */
-export function slider(given: Given): Slider {
+export function sliderWithReset(given: Given): SliderWithReset {
   const { name, scale, usual, read, backName, change, settle } = given;
   let { now } = given;
   const value = make("strong", { class: "slider-value figures" });
-  const run = fader({
+  const run = slider({
     name,
     scale,
     now,
@@ -41,7 +41,7 @@ export function slider(given: Given): Slider {
     },
     settle: () => settle?.(now),
   });
-  const back: UsualKey = usualKey({
+  const back: ResetButton = resetButton({
     name: backName,
     back() {
       show(usual);
@@ -61,7 +61,7 @@ export function slider(given: Given): Slider {
   }
   show(now);
   return {
-    node: make("div", { class: "slider" }, run.node, value, back.node),
+    node: make("div", { class: "slider-with-reset" }, run.node, value, back.node),
     run: run.node,
     back: back.node,
     show,

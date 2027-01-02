@@ -17,11 +17,23 @@ export interface Surroundings {
   /** Where a card may stand. Keys and bars are outside of it. */
   readonly room: Box;
   readonly gap: number;
+  /** What a hand takes other windows by. Each keeps a free end, even where that hides more. */
+  readonly grips?: readonly Box[];
+  /** What the card gets smaller for. The first comes first: where it cannot stay clear, nothing changes. */
+  readonly clear?: readonly Box[];
+  /** Keys of others. They stay in reach also where what they belong to cannot stay clear. */
+  readonly keys?: readonly Box[];
+  /** The card gets smaller to leave them clear, but not smaller than this. */
+  readonly least?: Card;
 }
-interface Placed {
+interface Placed extends Card {
   readonly left: number;
   readonly top: number;
   readonly hidden: number;
+}
+interface Found extends Placed {
+  readonly lost: number;
+  readonly cost: number;
 }
 
 interface Stretch {
@@ -31,6 +43,7 @@ interface Stretch {
 }
 
 const firstMatters = 4;
+const freeEnd = 44;
 
 const shared = (from: number, to: number, [start, end]: readonly [number, number]): number =>
   Math.max(0, Math.min(to, end) - Math.max(from, start));
@@ -47,6 +60,12 @@ function hiddenOf({ left, right, top, bottom }: Box, card: Box): number {
   );
 }
 
+const freeEndOf = ({ left, right }: Box): number => Math.min(freeEnd, right - left);
+function isHeld(grip: Box, card: Box): boolean {
+  const isApart = shared(card.top, card.bottom, [grip.top, grip.bottom]) === 0;
+  return isApart || Math.max(card.left - grip.left, grip.right - card.right) >= freeEndOf(grip);
+}
+
 export function windowBox(): Box {
   const isWithoutDoctype = document.compatMode === "BackCompat";
   const withoutScrollbars = isWithoutDoctype ? document.body : document.documentElement;
@@ -54,8 +73,75 @@ export function windowBox(): Box {
   return { left: 0, top: 0, right, bottom };
 }
 
+const contains = (one: Box, other: Box): boolean =>
+  one.left <= other.left &&
+  one.right >= other.right &&
+  one.top <= other.top &&
+  one.bottom >= other.bottom;
+
+function largestRoomsWithout(rooms: readonly Box[], thing: Box, least: Card): readonly Box[] {
+  const parts = rooms.flatMap((room) =>
+    hiddenOf(room, thing) === 0
+      ? [room]
+      : [
+          { ...room, right: thing.left },
+          { ...room, left: thing.right },
+          { ...room, bottom: thing.top },
+          { ...room, top: thing.bottom },
+        ],
+  );
+  const large = parts.filter(
+    ({ left, right, top, bottom }) => right - left >= least.width && bottom - top >= least.height,
+  );
+  return large.filter(
+    (one, at) =>
+      !large.some(
+        (other, place) =>
+          place !== at && contains(other, one) && (place < at || !contains(one, other)),
+      ),
+  );
+}
+
 /** Where a card hides as little as possible, and stands near what it is about. */
-export function besidePlace({ width, height }: Card, { things, room, gap }: Surroundings): Placed {
+export function besidePlace(card: Card, around: Surroundings): Placed {
+  const { clear = [], keys = [], least = card, room, gap } = around;
+  const usual = placeIn(card, around);
+  const isClearOf = (things: readonly Box[]): boolean =>
+    things.every((thing) => hiddenOf(thing, boxOf(usual)) === 0);
+  if (isClearOf([...keys, ...clear])) {
+    return usual;
+  }
+  const leastRoom = { width: least.width + 2 * gap, height: least.height + 2 * gap };
+  const roomsBeside = (things: readonly Box[], rooms: readonly Box[]): readonly Box[] =>
+    things.reduce((all, thing) => {
+      const without = largestRoomsWithout(all, thing, leastRoom);
+      return without.length > 0 ? without : all;
+    }, rooms);
+  const besideKeys = roomsBeside(keys, [room]);
+  const [first, ...others] = clear;
+  const besideFirst = first ? largestRoomsWithout(besideKeys, first, leastRoom) : [];
+  if (besideFirst.length === 0 && isClearOf(keys)) {
+    return usual;
+  }
+  const rooms = besideFirst.length === 0 ? besideKeys : roomsBeside(others, besideFirst);
+  const costOf = ({ width, height, cost }: Found): number =>
+    cost + card.width * card.height - width * height;
+  return rooms
+    .map((one) => {
+      const width = Math.min(card.width, one.right - one.left - 2 * gap);
+      const height = Math.min(card.height, one.bottom - one.top - 2 * gap);
+      return placeIn({ width, height }, { ...around, room: one });
+    })
+    .reduce((best, one) => ((one.lost - best.lost || costOf(one) - costOf(best)) < 0 ? one : best));
+}
+const boxOf = ({ left, top, width, height }: Placed): Box => ({
+  left,
+  top,
+  right: left + width,
+  bottom: top + height,
+});
+
+function placeIn({ width, height }: Card, { things, room, gap, grips = [] }: Surroundings): Found {
   const [first] = things;
   const inside = (left: number, top: number): Box => {
     const x = fitIn(left, width, { from: room.left, to: room.right, gap });
@@ -64,7 +150,11 @@ export function besidePlace({ width, height }: Card, { things, room, gap }: Surr
   };
   const sides = things.flatMap(({ left, right }) => [right + gap, left - gap - width]);
   const heights = [(first.top + first.bottom - height) / 2, room.top, room.bottom];
-  const places = [...sides, room.left, room.right].flatMap((left) =>
+  const ends = grips.flatMap((grip) => [
+    grip.left + freeEndOf(grip),
+    grip.right - freeEndOf(grip) - width,
+  ]);
+  const places = [...sides, ...ends, room.left, room.right].flatMap((left) =>
     heights.map((top) => inside(left, top)),
   );
   const coveredBy = (card: Box): number =>
@@ -74,16 +164,27 @@ export function besidePlace({ width, height }: Card, { things, room, gap }: Surr
     const down = Math.abs(card.top + card.bottom - first.top - first.bottom) / 2;
     return coveredBy(card) + hiddenOf(first, card) * (firstMatters - 1) + across + down;
   };
+  const lost = (card: Box): number => grips.filter((grip) => !isHeld(grip, card)).length;
+  const isBetter = (card: Box, least: Box): boolean =>
+    (lost(card) - lost(least) || cost(card) - cost(least)) < 0;
   const cheapest = (cards: readonly Box[]): Box =>
-    cards.reduce((least, card) => (cost(card) < cost(least) ? card : least));
+    cards.reduce((least, card) => (isBetter(card, least) ? card : least));
   const beside = cheapest(places);
   const middle = (first.left + first.right - width) / 2;
-  const below = inside(middle, first.bottom + gap);
-  const above = inside(middle, first.top - gap - height);
-  const best = coveredBy(beside) === 0 ? beside : cheapest([beside, below, above]);
+  const inItsColumn = things.flatMap(({ top, bottom }) => [
+    inside(middle, bottom + gap),
+    inside(middle, top - gap - height),
+  ]);
+  const isAtItsSide = shared(beside.top, beside.bottom, [first.top, first.bottom]) > 0;
+  const isFree = coveredBy(beside) === 0;
+  const best = isFree && isAtItsSide ? beside : cheapest([beside, ...inItsColumn]);
   return {
     left: best.left,
     top: best.top,
+    width,
+    height,
+    lost: lost(best),
+    cost: cost(best),
     hidden: Math.max(...things.map((thing) => hiddenOf(thing, best) / areaOf(thing))),
   };
 }
@@ -91,11 +192,33 @@ export function besidePlace({ width, height }: Card, { things, room, gap }: Surr
 /** Puts a card beside a thing, and says how much it still hides. */
 export function placeBeside(node: HTMLElement, around: Surroundings): number {
   const { room, gap } = around;
-  node.style.maxHeight = `${room.bottom - room.top - 2 * gap}px`;
-  const card = { width: node.offsetWidth, height: node.offsetHeight };
-  const { left, top, hidden } = besidePlace(card, around);
-  node.style.left = `${Math.round(left)}px`;
-  node.style.top = `${Math.round(top)}px`;
+  const { style } = node;
+  const scrolled = [node, ...node.querySelectorAll("*")]
+    .filter(({ scrollTop }) => scrollTop !== 0)
+    .map((one) => [one, one.scrollTop] as const);
+  style.maxWidth = "";
+  style.maxHeight = `${room.bottom - room.top - 2 * gap}px`;
+  const sizeNow = (): Card => ({ width: node.offsetWidth, height: node.offsetHeight });
+  const whole = sizeNow();
+  let card = whole;
+  let placed = besidePlace(card, around);
+  if (placed.width < whole.width) {
+    style.maxWidth = `${Math.floor(placed.width)}px`;
+    card = sizeNow();
+    placed = besidePlace(card, around);
+  }
+  const { left, top, width, height, hidden } = placed;
+  style.left = `${Math.round(left)}px`;
+  style.top = `${Math.round(top)}px`;
+  if (width < card.width) {
+    style.maxWidth = `${Math.floor(width)}px`;
+  }
+  if (width < card.width || height < card.height) {
+    style.maxHeight = `${Math.floor(height)}px`;
+  }
+  for (const [one, scrollTop] of scrolled) {
+    one.scrollTop = scrollTop;
+  }
   return hidden;
 }
 
@@ -103,6 +226,23 @@ export function placeBeside(node: HTMLElement, around: Surroundings): number {
 export function keepInside(node: HTMLElement, { room, gap }: Omit<Surroundings, "things">): void {
   const stretch = { from: room.top, to: room.bottom, gap };
   node.style.top = `${Math.round(fitIn(node.offsetTop, node.offsetHeight, stretch))}px`;
+}
+
+export function placeBesideRow(node: HTMLElement, row: HTMLElement, list: HTMLElement): void {
+  sizeWithAllRoom(node);
+  const { left, right, top, bottom } = list.getBoundingClientRect();
+  const ofRow = row.getBoundingClientRect();
+  const room = windowBox();
+  const size = { width: node.offsetWidth, height: node.offsetHeight };
+  const apart = size.width + pixelsFromTheKey + pixelsFromTheEdge;
+  const isAtRight = room.right - right >= apart;
+  const isAside = isAtRight || left >= apart;
+  const isBelow = room.bottom - bottom >= size.height + pixelsFromTheKey + pixelsFromTheEdge;
+  const beside = isAtRight ? right + pixelsFromTheKey : left - pixelsFromTheKey - size.width;
+  const outside = isBelow ? bottom + pixelsFromTheKey : top - pixelsFromTheKey - size.height;
+  const inWindow = { from: 0, gap: pixelsFromTheEdge };
+  node.style.left = `${fitIn(isAside ? beside : left, size.width, { ...inWindow, to: room.right })}px`;
+  node.style.top = `${fitIn(isAside ? ofRow.top : outside, size.height, { ...inWindow, to: room.bottom })}px`;
 }
 
 interface BesideKey {
@@ -119,7 +259,7 @@ function sizeWithAllRoom(node: HTMLElement): DOMRect {
   return node.getBoundingClientRect();
 }
 
-export function placeBesideKey(
+export function placeBesideButton(
   node: HTMLElement,
   beside: HTMLElement,
   { firstRow, isCentered = false }: BesideKey,

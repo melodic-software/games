@@ -1,10 +1,15 @@
 import { make } from "../dom/element.ts";
 import { focusedIn, rootOf } from "../dom/shadow-root.ts";
-import { placeBesideKey } from "../placement/place-beside.ts";
+import { placeBesideButton } from "../placement/place-beside.ts";
 
 export interface MenuRow {
   readonly words: string;
+  /** What the row does, for its tooltip. */
+  readonly help?: string;
   readonly note?: string;
+  readonly isOn?: boolean;
+  /** It can be reached and read, but not chosen. The note says why. */
+  readonly isOff?: boolean;
   readonly choose: () => void;
 }
 
@@ -20,14 +25,22 @@ function whereUnpressed(key: HTMLElement): readonly number[] {
  * A short list that opens beside the key that was pressed, and goes away by itself. The same key
  * pressed again closes it.
  */
-export function openMenu(beside: HTMLElement, name: string, rows: readonly MenuRow[]): void {
+export function openMenu(
+  beside: HTMLElement,
+  name: string,
+  rows: readonly MenuRow[],
+  note?: string,
+): () => void {
   const closeAgain = closings.get(beside);
   if (closeAgain) {
     closeAgain();
-    return;
+    return closeAgain;
   }
   const listening = new AbortController();
   const close = (): void => {
+    if (listening.signal.aborted) {
+      return;
+    }
     node.remove();
     closings.delete(beside);
     listening.abort();
@@ -37,22 +50,22 @@ export function openMenu(beside: HTMLElement, name: string, rows: readonly MenuR
     close();
     beside.focus({ preventScroll: true });
   };
-  const leave = (event: Event): void => {
-    const path = event.composedPath();
-    if (!path.includes(node) && !path.includes(beside)) {
-      close();
-    }
-  };
-  const keys = rows.map(({ words, note, choose }) =>
-    make(
+  const keys = rows.map(({ words, help, note, isOn, isOff = false, choose }) => {
+    const key = make(
       "button",
       {
         type: "button",
         class: "menu-row",
-        role: "menuitem",
+        title: help,
+        role: isOn === undefined ? "menuitem" : "menuitemcheckbox",
         onclick: ({ detail }: MouseEvent) => {
+          if (isOff) {
+            return;
+          }
           const isFromKeyboard = detail === 0;
-          if (isFromKeyboard) {
+          if (isOn !== undefined) {
+            key.ariaChecked = String(key.ariaChecked !== "true");
+          } else if (isFromKeyboard) {
             goBack();
           } else {
             close();
@@ -60,11 +73,28 @@ export function openMenu(beside: HTMLElement, name: string, rows: readonly MenuR
           choose();
         },
       },
-      words,
+      make("span", {}, words),
       note ? make("small", { class: "menu-note" }, note) : undefined,
-    ),
+    );
+    if (isOn !== undefined) {
+      key.ariaChecked = String(isOn);
+    }
+    if (isOff) {
+      key.ariaDisabled = "true";
+    }
+    return key;
+  });
+  const node = make(
+    "div",
+    {
+      class: "menu sheet",
+      role: "menu",
+      "aria-label": name,
+      ...(note && { "aria-describedby": "menu-about" }),
+    },
+    ...keys,
+    note ? make("small", { class: "menu-note", id: "menu-about" }, note) : undefined,
   );
-  const node = make("div", { class: "menu sheet", role: "menu", "aria-label": name }, ...keys);
   node.addEventListener("keydown", (event) => {
     event.stopPropagation();
     const row = keys.indexOf(focusedIn(node) as HTMLButtonElement);
@@ -80,7 +110,7 @@ export function openMenu(beside: HTMLElement, name: string, rows: readonly MenuR
   const root = rootOf(beside);
   root.append(node);
   closings.set(beside, close);
-  placeBesideKey(node, beside, { firstRow: keys[0] });
+  placeBesideButton(node, beside, { firstRow: keys[0] });
   const before = whereUnpressed(beside);
   const closeIfKeyMoved = (): void => {
     const now = whereUnpressed(beside);
@@ -93,12 +123,33 @@ export function openMenu(beside: HTMLElement, name: string, rows: readonly MenuR
       close();
     }
   };
+  const closeUnlessAt = (event: Event, ...kept: readonly EventTarget[]): void => {
+    const path = event.composedPath();
+    if (!kept.some((one) => path.includes(one))) {
+      close();
+    }
+  };
   const { signal } = listening;
   for (const scrollsIn of [root, window]) {
     scrollsIn.addEventListener("scroll", closeIfKeyMoved, { capture: true, passive: true, signal });
   }
+  let lastInRoot: Event | undefined;
+  const leaveInRoot = (event: Event): void => {
+    lastInRoot = event;
+    closeUnlessAt(event, node, beside);
+  };
+  const leaveOnHost = (event: Event): void => {
+    if (event !== lastInRoot) {
+      close();
+    }
+  };
+  const leaveOutside = (event: Event): void => closeUnlessAt(event, root.host);
+  root.addEventListener("pointerdown", leaveInRoot, { capture: true, signal });
+  root.host.addEventListener("pointerdown", leaveOnHost, { signal });
+  addEventListener("pointerdown", leaveOutside, { capture: true, signal });
   addEventListener("resize", closeIfKeyMoved, { signal });
-  addEventListener("pointerdown", leave, { capture: true, signal });
+  addEventListener("blur", close, { signal });
   beside.setAttribute("aria-expanded", "true");
   keys[0]?.focus();
+  return close;
 }

@@ -27,6 +27,25 @@ export function staysInView(node: HTMLElement): () => void {
   };
 }
 
+export function endsAboveKeyboard(layer: HTMLElement): () => void {
+  const seen = globalThis.visualViewport;
+  if (!seen) {
+    return () => undefined;
+  }
+  const place = (): void => {
+    const covered = isWhole(seen.scale) ? innerHeight - seen.height - seen.offsetTop : 0;
+    layer.style.setProperty("--screen-inset", covered > 0 ? `0 0 ${covered}px` : null);
+  };
+  seen.addEventListener("resize", place);
+  seen.addEventListener("scroll", place);
+  place();
+  return () => {
+    seen.removeEventListener("resize", place);
+    seen.removeEventListener("scroll", place);
+    layer.style.removeProperty("--screen-inset");
+  };
+}
+
 /** Shows the whole page again after somebody enlarged it, such as by touching a small field. */
 export function seeWholeAgain(): void {
   const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');

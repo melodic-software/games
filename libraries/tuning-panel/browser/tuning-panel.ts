@@ -1,45 +1,34 @@
 import {
   type Box,
-  cap,
+  button,
   type HelpRow,
   type KeyAction,
   keepInside,
-  lever,
   make,
   type PartsScreen,
   placeBeside,
-  quietKey,
+  quietButton,
+  radioGroup,
   say,
-  setLatched,
   unitOf,
   windowBox,
 } from "@melodic-software/design-system";
-import { helpOf, readShort, type Values } from "@melodic-software/tuning-values/value.ts";
-import {
-  otherSlot,
-  type Slot,
-  type Spot,
-  ValueBook,
-} from "@melodic-software/tuning-values/value-store.ts";
+import type { Values } from "@melodic-software/tuning-values/value.ts";
+import type { Slot, Spot } from "@melodic-software/tuning-values/value-store.ts";
 
-import { compareTray } from "./compare-tray.ts";
 import { historyBar } from "./history-bar.ts";
 import { onOneValue, type PanelKeys, panelKeys, usualKeys } from "./keyboard-shortcuts.ts";
-import type { PanelState, ShapedPart } from "./panel-types.ts";
-import type { SetStore } from "./presets/preset-store.ts";
+import type { ShapedPart } from "./panel-types.ts";
+import type { PresetStore } from "./presets/preset-store.ts";
 import { saveSheet } from "./presets/save-dialog.ts";
-import { finder } from "./search-field.ts";
 import { word } from "./strings.ts";
-import { rowStyles } from "./value-editors/value-row.ts";
-import { valueList } from "./value-list.ts";
-
-const panelStyles = new URL("./panel.css", import.meta.url).href;
+import { valueEditor } from "./value-editor.ts";
 
 interface Given {
   readonly lists: readonly Values[];
   readonly changed: (values: Values) => void;
   readonly keys?: Partial<PanelKeys>;
-  readonly store?: SetStore;
+  readonly store?: PresetStore;
   readonly showBoth?: (subject: string, isOn: boolean) => void;
   readonly arranged?: () => void;
   readonly first?: HTMLElement;
@@ -51,7 +40,7 @@ export interface ValuePanel {
   /** The keys of one value that has the keyboard, for the list of keys. */
   readonly also: readonly HelpRow[];
   readonly subject: string;
-  /** Which of the two sets of that subject is in use. */
+  /** The slot of that subject that is in use. */
   readonly slot: Slot;
   readonly isOpen: boolean;
   /** Pixels that it covers at the right side. None while it stands beside a part. */
@@ -78,45 +67,27 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
   const { lists, changed, store, showBoth } = given;
   const { arranged = () => undefined, room = windowBox } = given;
   const keys = { ...usualKeys, ...given.keys };
-  const book = new ValueBook(lists);
-  screen.wear(panelStyles);
-  screen.wear(rowStyles);
-  const state: PanelState = { book, subject: book.subjects[0] ?? "", part: undefined };
   let isDocked = false;
   let isAside = false;
-  let isComparing = false;
-  let pointed: Spot | undefined;
-
-  const find = finder({
-    state,
-    shortcut: keys.find,
-    sought: () => {
-      state.part = undefined;
-      list.show();
-      drawing.wish();
-    },
-    goToFirst: () => list.goToFirst(),
+  const editor = valueEditor(screen, {
+    lists,
+    changed,
+    wish: () => isOpen() && drawing.wish(),
+    goTo: goToFound,
+    keys,
+    store,
+    showBoth: showBoth && standAside,
+    first: given.first,
   });
-  const list = valueList(
-    { screen, state, find },
-    {
-      first: given.first,
-      pointedAt(spot) {
-        pointed = spot;
-        explain();
-      },
-      goTo: goToFound,
-    },
-  );
-  const tray = compareTray({ state, store, keys, showBoth: showBoth && standAside });
+  const { state, find, list, tray } = editor;
+  const { book } = state;
   const history = historyBar(book, (subject) => {
     if (!state.part || state.part.subject !== subject) {
       turnTo(subject);
     }
   });
   const title = make("h2", { class: "title" });
-  const help = make("p", { class: "value-help" });
-  const subjects = lever({
+  const subjects = radioGroup({
     name: word("values.whose"),
     options: book.subjects.map((subject) => ({ value: subject, words: book.titleOf(subject) })),
     now: state.subject,
@@ -126,25 +97,25 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
     },
     look: "roomy",
   });
-  const everything = cap(
+  const everything = button(
     { words: word("values.all"), shortcut: keys.open.toUpperCase() },
     () => open(),
     "small",
   );
-  const compare = cap(
-    { words: word("sets.compare"), shortcut: keys.compare.toUpperCase() },
-    toggleCompare,
-    "small",
-    "latch",
-  );
   const sheet = store && saveSheet({ book, subjectNow: () => state.subject }, store);
-  const save = cap(
+  const save = button(
     { words: word("save.save"), shortcut: word("key.control", { key: "S" }) },
     () => sheet?.open(),
     "small",
     "go",
   );
-  const foot = make("div", { class: "panel-foot" }, everything, compare, sheet ? save : undefined);
+  const foot = make(
+    "div",
+    { class: "panel-foot" },
+    everything,
+    editor.compare,
+    sheet ? save : undefined,
+  );
   const node = make(
     "aside",
     { class: "value-panel panel takes-hands", "aria-label": word("values.title"), hidden: true },
@@ -152,7 +123,7 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
       "header",
       {},
       title,
-      quietKey(
+      quietButton(
         { words: "", icon: "close", shortcut: word("key.escape"), name: word("values.close") },
         close,
       ),
@@ -160,7 +131,7 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
     book.subjects.length > 1 ? subjects.node : undefined,
     find.node,
     list.node,
-    help,
+    editor.help,
     make("footer", {}, history.node, tray.node, foot),
   );
   screen.add(node);
@@ -187,26 +158,6 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
   }
   const standing = () => ({ room: room(), gap: cardGapInUnits * unitOf(node) });
 
-  function explain(): void {
-    const isHere = pointed && (find.isNarrowed || pointed.subject === state.subject);
-    if (!pointed || !isHere) {
-      say(help, word("values.advice"));
-      return;
-    }
-    const value = book.valueOf(pointed);
-    const words = [`${value.label}.`, helpOf(value)];
-    if (book.isChanged(pointed)) {
-      words.push(word("values.itWas", { setting: readShort(value, value.start) }));
-    }
-    if (isComparing && book.isDifferent(pointed)) {
-      const other = otherSlot[book.activeOf(pointed.subject)];
-      words.push(
-        word("values.otherHas", { set: other, setting: readShort(value, book.other(pointed)) }),
-      );
-    }
-    say(help, words.join(" "));
-  }
-
   function show(): void {
     const { part, subject } = state;
     say(title, part?.title ?? word("values.title"));
@@ -214,17 +165,13 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
     foot.classList.toggle("no-shortcuts", part !== undefined);
     for (const one of book.subjects) {
       const count = book.idsOf(one, (spot) => book.isChanged(spot)).length;
-      subjects.note(one, count > 0 ? word("values.countChanged", { count }) : "");
+      subjects.note(one, count > 0 ? word("values.countModified", { count }) : "");
     }
     subjects.show(subject);
-    for (const piece of [find, list, history, tray]) {
-      piece.show();
-    }
-    tray.node.hidden = !isComparing;
-    setLatched(compare, isComparing);
+    editor.show();
+    history.show();
     everything.hidden = part === undefined;
     save.disabled = !book.isUnsaved(subject);
-    explain();
   }
 
   function turnTo(subject: string): void {
@@ -262,10 +209,9 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
   }
 
   function close(): void {
-    tray.endBoth();
+    editor.endCompare();
     isDocked = false;
     isAside = false;
-    isComparing = false;
     state.part = undefined;
     node.hidden = true;
     find.clear();
@@ -277,7 +223,7 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
     find.clear();
     state.part = part;
     state.subject = part.subject;
-    pointed = undefined;
+    editor.pointAt(undefined);
     node.hidden = false;
     show();
     if (isBeside()) {
@@ -290,51 +236,23 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
     arranged();
   }
 
-  function toggleCompare(): void {
-    isComparing = !isComparing;
-    if (!isComparing) {
-      tray.endBoth();
-    }
-    show();
-    if (isComparing) {
-      list.bringIn((spot) => book.isDifferent(spot));
-    }
-  }
-
-  function goToFound(spot: Spot | undefined): void {
+  function goToFound(spot: Spot): void {
     find.clear();
-    if (spot) {
-      turnTo(spot.subject);
-      list.hold(spot);
-    }
+    turnTo(spot.subject);
+    list.hold(spot);
   }
 
   function stepBack(): void {
-    if (list.fold()) {
+    if (editor.stepBack()) {
       return;
     }
-    if (find.isNarrowed) {
-      goToFound(list.held);
-    } else if (isDocked && state.part) {
+    if (isDocked && state.part) {
       open();
     } else {
       close();
     }
   }
 
-  book.onChange((subject) => {
-    changed(book.valuesOf(subject));
-    if (isOpen()) {
-      drawing.wish();
-    }
-  });
-
-  function toggleBoth(): void {
-    if (!isComparing) {
-      toggleCompare();
-    }
-    tray.toggleBoth();
-  }
   const actions = panelKeys(keys, {
     isOpen,
     openAll: () => (isDocked && !state.part ? close() : open()),
@@ -345,9 +263,9 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
     stepBack,
     goBy: history.goBy,
     save: sheet && (() => book.isUnsaved(state.subject) && sheet.open()),
-    compare: toggleCompare,
+    compare: editor.toggleCompare,
     peek: tray.peek,
-    both: showBoth && toggleBoth,
+    both: showBoth && editor.toggleBoth,
   });
 
   return {

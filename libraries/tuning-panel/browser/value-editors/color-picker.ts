@@ -1,11 +1,11 @@
-import { cap, type Fader, fader, make } from "@melodic-software/design-system";
+import { button, make, type Slider, slider } from "@melodic-software/design-system";
 import { clampChroma, formatHex, modeOklch, modeRgb, useMode } from "culori/fn";
 
 import { word } from "../strings.ts";
 
 interface Mix {
   readonly hue: number;
-  readonly strength: number;
+  readonly chroma: number;
   readonly light: number;
 }
 interface Given {
@@ -27,22 +27,17 @@ async function colorFromScreenUnlessEscaped(): Promise<string | undefined> {
   }
 }
 
-const highest: Mix = { hue: 360, strength: 100, light: 100 };
+const highest: Mix = { hue: 360, chroma: 100, light: 100 };
 const strongest = 0.32;
 const faintestWithHue = 0.004;
 const stops = 13;
 useMode(modeRgb);
 const toOklch = useMode(modeOklch);
 
-const asColor = ({ hue, strength, light }: Mix): string =>
+const asColor = ({ hue, chroma, light }: Mix): string =>
   formatHex(
     clampChroma(
-      {
-        mode: "oklch",
-        l: light / highest.light,
-        c: (strength / highest.strength) * strongest,
-        h: hue,
-      },
+      { mode: "oklch", l: light / highest.light, c: (chroma / highest.chroma) * strongest, h: hue },
       "oklch",
     ),
   );
@@ -51,7 +46,7 @@ function asMix(color: string, before: Mix): Mix {
   const { l = 0, c = 0, h } = toOklch(color) ?? {};
   return {
     hue: h === undefined || c < faintestWithHue ? before.hue : h,
-    strength: Math.min(highest.strength, (c / strongest) * highest.strength),
+    chroma: Math.min(highest.chroma, (c / strongest) * highest.chroma),
     light: l * highest.light,
   };
 }
@@ -61,13 +56,13 @@ export interface ColorMixer {
   show(color: string): void;
 }
 
-/** Three faders for one color: which, how strong and how light. The slots show what each gives. */
+/** Three sliders for one color: which, how strong and how light. The slots show what each gives. */
 export function colorMixer({ name, known, change, settle }: Given): ColorMixer {
-  let mix: Mix = { hue: 30, strength: 50, light: 50 };
+  let mix: Mix = { hue: 30, chroma: 50, light: 50 };
   let sent = "";
   const parts = [
     { part: "hue", words: word("color.hue"), max: highest.hue },
-    { part: "strength", words: word("color.strength"), max: highest.strength },
+    { part: "chroma", words: word("color.chroma"), max: highest.chroma },
     { part: "light", words: word("color.light"), max: highest.light },
   ] as const;
 
@@ -77,16 +72,16 @@ export function colorMixer({ name, known, change, settle }: Given): ColorMixer {
     paint();
     change(sent);
   }
-  const faders: readonly {
+  const sliders: readonly {
     readonly part: keyof Mix;
     readonly words: string;
     readonly max: number;
-    readonly fader: Fader;
+    readonly slider: Slider;
   }[] = parts.map(({ part, words, max }) => ({
     part,
     words,
     max,
-    fader: fader({
+    slider: slider({
       name: `${name}: ${words}`,
       scale: { min: 0, max, step: 1 },
       now: mix[part],
@@ -101,7 +96,7 @@ export function colorMixer({ name, known, change, settle }: Given): ColorMixer {
     "aria-label": word("color.inUse"),
   });
   const canPick = typeof EyeDropper !== "undefined";
-  const drop = cap(
+  const drop = button(
     { words: word("color.fromScreen"), icon: "drop" },
     () => void takeFromScreen(),
     "small",
@@ -116,7 +111,7 @@ export function colorMixer({ name, known, change, settle }: Given): ColorMixer {
   }
 
   function paint(): void {
-    for (const { part, max, fader: one } of faders) {
+    for (const { part, max, slider: one } of sliders) {
       one.show(mix[part]);
       const shades = Array.from({ length: stops }, (_, index) =>
         asColor({ ...mix, [part]: (index / (stops - 1)) * max }),
@@ -153,7 +148,7 @@ export function colorMixer({ name, known, change, settle }: Given): ColorMixer {
     node: make(
       "div",
       { class: "mixer" },
-      ...faders.map(({ words, fader: one }) =>
+      ...sliders.map(({ words, slider: one }) =>
         make("div", { class: "mixer-row" }, make("span", {}, words), one.node),
       ),
       make("div", { class: "mixer-foot" }, swatches, canPick ? drop : undefined),

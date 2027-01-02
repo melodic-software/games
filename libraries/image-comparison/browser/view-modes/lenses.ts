@@ -2,7 +2,7 @@ import { make } from "@melodic-software/design-system";
 
 import { word } from "../strings.ts";
 import type { Framed, Layer, Lens } from "./lens.ts";
-import { outlineOf } from "./silhouette.ts";
+import { silhouetteOf } from "./silhouette.ts";
 
 export const placeFramed = (node: HTMLElement, { left, top, wide, high }: Framed): void => {
   Object.assign(node.style, {
@@ -12,9 +12,9 @@ export const placeFramed = (node: HTMLElement, { left, top, wide, high }: Framed
   });
 };
 
-async function outlineLayer(image: HTMLImageElement): Promise<Layer> {
+async function silhouetteLayer(image: HTMLImageElement): Promise<Layer> {
   await image.decode();
-  const node = outlineOf(image);
+  const node = silhouetteOf(image);
   return { node, draw: (framed) => placeFramed(node, framed) };
 }
 
@@ -40,11 +40,11 @@ export const squintLens: Lens = {
   words: word("lens.squint"),
   help: word("lens.squint.help"),
 };
-export const outlineLens: Lens = {
-  id: "outline",
-  words: word("lens.outline"),
-  help: word("lens.outline.help"),
-  layer: outlineLayer,
+export const silhouetteLens: Lens = {
+  id: "silhouette",
+  words: word("lens.silhouette"),
+  help: word("lens.silhouette.help"),
+  layer: silhouetteLayer,
 };
 export const repeatLens: Lens = {
   id: "repeat",

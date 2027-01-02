@@ -1,8 +1,8 @@
 import {
   type Lens,
-  outlineLens,
   plainLens,
   repeatLens,
+  silhouetteLens,
   squintLens,
 } from "@melodic-software/image-comparison";
 
@@ -15,7 +15,7 @@ export type LensesFor = (
 const byKind: readonly (readonly [kind: RegExp, lenses: readonly Lens[]])[] = [
   [/pattern/, [repeatLens, plainLens, squintLens]],
   [/material|texture/, [plainLens, repeatLens, squintLens]],
-  [/character/, [plainLens, squintLens, outlineLens]],
+  [/character/, [plainLens, squintLens, silhouetteLens]],
 ];
 const forAnything = [plainLens, squintLens];
 

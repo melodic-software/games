@@ -1,4 +1,4 @@
-import { cap, make, say, setWords, softEnd } from "@melodic-software/design-system";
+import { button, make, say, setWords, softEnd } from "@melodic-software/design-system";
 
 import { type DesignAnswer, hasBegun, type Place } from "../../core/answer.ts";
 import { progressIn } from "../../core/navigation.ts";
@@ -59,7 +59,7 @@ export function openOverview({ plan, go, goToQuestion, begin, seeGone }: Given) 
     ? fitTiles({ place: list, tiles: questions })
     : fitRows({ place: list, tiles: questions }, { rows: plan.questions.length, most });
   const before = wordsBefore(plan, only);
-  const beginKey = cap({ words: "", shortcut: word("key.enter") }, begin, "go");
+  const beginKey = button({ words: "", shortcut: word("key.enter") }, begin, "go");
   const gone = make(
     "p",
     { class: "gone" },

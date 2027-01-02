@@ -1,13 +1,35 @@
 import { make, say } from "../dom/element.ts";
-import { placeBesideKey } from "../placement/place-beside.ts";
+import { placeBesideButton, placeBesideRow } from "../placement/place-beside.ts";
+import { hearFirst } from "./hear-first.ts";
 import { followMouse } from "./hover.ts";
+import { followKeyboard } from "./keyboard.ts";
 import { openOnLongPress } from "./long-press.ts";
-import { controlAt, readLines, takeTitle } from "./tooltip-text.ts";
+import { readLines, takeTitle } from "./tooltip-text.ts";
 
-const waitMilliseconds = 350;
-const leaveMilliseconds = 400;
+const nameMilliseconds = 700;
+const explanationMilliseconds = 1500;
+const crossingMilliseconds = 300;
 const textSources = ["title", "aria-label", "aria-description"];
-const closingKinds = ["pointerdown", "keydown", "wheel"];
+const closingKinds = ["pointerdown", "keydown", "wheel"] as const;
+
+function isInView(control: HTMLElement): boolean {
+  const { left, right, top, bottom } = control.getBoundingClientRect();
+  const [x, y] = [(left + right) / 2, (top + bottom) / 2];
+  const holds = (box: Pick<DOMRect, "left" | "right" | "top" | "bottom">): boolean =>
+    x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+  let { position } = getComputedStyle(control);
+  for (let at = control.parentElement; at && position !== "fixed"; at = at.parentElement) {
+    const style = getComputedStyle(at);
+    if (position === "absolute" && style.position === "static") {
+      continue;
+    }
+    if (style.overflow !== "visible" && !holds(at.getBoundingClientRect())) {
+      return false;
+    }
+    ({ position } = style);
+  }
+  return holds({ left: 0, top: 0, right: innerWidth, bottom: innerHeight });
+}
 
 function makeCard() {
   const name = make("span");
@@ -25,20 +47,26 @@ function makeCard() {
       node.hidePopover();
     }
   };
-  function show(control: HTMLElement): boolean {
-    const lines = control.checkVisibility() ? readLines(control) : undefined;
-    if (!lines) {
+  function show(control: HTMLElement, isExplained: boolean): boolean {
+    const lines = control.checkVisibility() && isInView(control) ? readLines(control) : undefined;
+    if (!(lines && (isExplained || lines.name))) {
       hide();
       return false;
     }
     say(name, lines.name);
     say(key, lines.key);
     say(second, lines.description);
-    first.hidden = lines.name === "";
+    first.hidden = lines.name === "" && lines.key === "";
+    name.hidden = lines.name === "";
     key.hidden = lines.key === "";
-    second.hidden = lines.description === "";
-    node.showPopover();
-    placeBesideKey(node, control, { isCentered: true });
+    second.hidden = !isExplained || lines.description === "";
+    node.togglePopover(true);
+    const menu = control.closest<HTMLElement>("[role=menu]");
+    if (menu) {
+      placeBesideRow(node, control, menu);
+    } else {
+      placeBesideButton(node, control, { isCentered: true });
+    }
     return true;
   }
   return { node, show, hide };
@@ -47,6 +75,7 @@ function makeCard() {
 function makeTooltip() {
   const { node, show, hide } = makeCard();
   let shown: HTMLElement | undefined;
+  let isExplained = false;
   let coming: HTMLElement | undefined;
   let opening = 0;
   let closing = 0;
@@ -54,7 +83,7 @@ function makeTooltip() {
     for (const { target } of changes) {
       takeTitle(target as HTMLElement);
     }
-    if (shown && changes.some(({ target }) => target === shown) && !show(shown)) {
+    if (shown && changes.some(({ target }) => target === shown) && !show(shown, isExplained)) {
       close();
     }
   });
@@ -63,16 +92,31 @@ function makeTooltip() {
     takeTitle(control);
     texts.observe(control, { attributeFilter: textSources });
   }
-  function close(): void {
-    clearTimeout(opening);
+  function cancelOpening(control: HTMLElement | undefined): void {
+    if (coming === control) {
+      clearTimeout(opening);
+      coming = undefined;
+    }
+  }
+  function stay(): void {
     clearTimeout(closing);
-    coming = undefined;
+    closing = 0;
+  }
+  function closeShown(): void {
+    stay();
+    cancelOpening(shown);
     shown = undefined;
     hide();
   }
-  function open(control: HTMLElement): boolean {
-    close();
-    shown = show(control) ? control : undefined;
+  function close(): void {
+    cancelOpening(coming);
+    closeShown();
+  }
+  function reveal(control: HTMLElement, isWhole: boolean, isByKeyboard = false): boolean {
+    stay();
+    node.inert = isByKeyboard;
+    isExplained = isWhole;
+    shown = show(control, isWhole) ? control : undefined;
     return shown !== undefined;
   }
   return {
@@ -80,26 +124,42 @@ function makeTooltip() {
     get control() {
       return shown;
     },
+    get isCrossed() {
+      return closing !== 0;
+    },
     watch,
-    open,
+    open(control: HTMLElement): boolean {
+      close();
+      return reveal(control, true);
+    },
     close,
-    openSoon(control: HTMLElement): void {
+    closeShown,
+    cancelOpening,
+    follow(): void {
+      if (shown && !show(shown, isExplained)) {
+        close();
+      }
+    },
+    openSoon(control: HTMLElement, isByKeyboard = false): void {
       watch(control);
       clearTimeout(opening);
       coming = control;
-      opening = window.setTimeout(() => open(control), waitMilliseconds);
-    },
-    cancelOpening(control: HTMLElement): void {
-      if (coming === control) {
-        clearTimeout(opening);
-        coming = undefined;
-      }
+      opening = window.setTimeout(() => {
+        reveal(control, false, isByKeyboard);
+        opening = window.setTimeout(() => {
+          coming = undefined;
+          reveal(control, true, node.inert);
+        }, explanationMilliseconds - nameMilliseconds);
+      }, nameMilliseconds);
     },
     closeSoon(): void {
-      clearTimeout(closing);
-      closing = window.setTimeout(close, leaveMilliseconds);
+      stay();
+      closing = window.setTimeout(closeShown, crossingMilliseconds);
     },
-    stay: (): void => clearTimeout(closing),
+    stay(): void {
+      stay();
+      node.inert = false;
+    },
     remove(): void {
       close();
       texts.disconnect();
@@ -110,23 +170,20 @@ function makeTooltip() {
 
 /**
  * Says what a control is called, which key does the same, and what it does, when a mouse or a finger
- * rests on it or the keyboard comes to it. It takes the words from the accessible name and
+ * rests on it or a key moves the focus to it, not when a script does. It takes the words from the accessible name and
  * description, and turns a `title` into the one that is missing. Answers with a way to end it.
  */
 export function openTips(root: ShadowRoot): () => void {
   const tooltip = makeTooltip();
   const over = new AbortController();
   const { signal } = over;
-  const early = { signal, passive: true, capture: true };
-  let isPointing = false;
   root.append(tooltip.node);
 
   for (const kind of closingKinds) {
-    addEventListener(kind, tooltip.close, early);
+    hearFirst({ root, signal }, kind, tooltip.close);
   }
+  hearFirst({ root, signal }, "scroll", tooltip.follow);
   root.addEventListener("focusout", tooltip.close, { signal });
-  addEventListener("pointerdown", () => (isPointing = true), early);
-  addEventListener("keydown", () => (isPointing = false), early);
   const mouse = followMouse({ root, tooltip, signal });
   const stopLongPress = openOnLongPress({
     root,
@@ -137,17 +194,15 @@ export function openTips(root: ShadowRoot): () => void {
       return readLines(control) !== undefined;
     },
   });
-  root.addEventListener(
-    "focusin",
-    ({ target }) => {
-      const control = controlAt(target);
-      const isReached = target instanceof Element && target.matches(":focus-visible");
-      if (control && isReached && !isPointing && !mouse.isStillOnPressed(control)) {
-        tooltip.openSoon(control);
+  followKeyboard({
+    root,
+    signal,
+    reach(control) {
+      if (!mouse.isStillOnPressed(control)) {
+        tooltip.openSoon(control, true);
       }
     },
-    { signal },
-  );
+  });
   return () => {
     over.abort();
     stopLongPress();

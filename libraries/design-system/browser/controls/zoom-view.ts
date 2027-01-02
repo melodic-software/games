@@ -1,7 +1,8 @@
 import { make } from "../dom/element.ts";
 import { clamp } from "../scale.ts";
 import { word } from "../strings.ts";
-import { quietKey } from "./button.ts";
+import { watchSizes } from "../watch-sizes.ts";
+import { quietButton } from "./button.ts";
 
 interface Size {
   readonly width: number;
@@ -22,8 +23,8 @@ const timesWhole = [1, 1.5, 2.25, 3.5, 5];
 export function openZoomPlace(): ZoomPlace {
   const sheet = make("div", { class: "zoom-sheet" });
   const node = make("div", { class: "zoom-place" }, sheet);
-  const smaller = quietKey({ words: "−", name: word("zoom.smaller") }, () => turn(-1));
-  const larger = quietKey({ words: "+", name: word("zoom.larger") }, () => turn(1));
+  const smaller = quietButton({ words: "−", name: word("zoom.smaller") }, () => turn(-1));
+  const larger = quietButton({ words: "+", name: word("zoom.larger") }, () => turn(1));
   let shown: { readonly content: HTMLElement; readonly size: Size } | undefined;
   let step = 0;
 
@@ -50,12 +51,8 @@ export function openZoomPlace(): ZoomPlace {
     step = clamp(step + by, 0, timesWhole.length - 1);
     draw();
   }
-  let frame = 0;
-  const seen = new ResizeObserver(() => {
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(draw);
-  });
-  seen.observe(node);
+  const newSize = watchSizes(draw);
+  newSize.observe(node);
   return {
     node,
     keys: [smaller, larger],
@@ -66,8 +63,7 @@ export function openZoomPlace(): ZoomPlace {
       draw();
     },
     dispose() {
-      seen.disconnect();
-      cancelAnimationFrame(frame);
+      newSize.disconnect();
     },
   };
 }

@@ -1,4 +1,4 @@
-import { cap, make, type PartsScreen, say, softEnd } from "@melodic-software/design-system";
+import { button, make, type PartsScreen, say, softEnd } from "@melodic-software/design-system";
 import type { Spot } from "@melodic-software/tuning-values/value-store.ts";
 
 import type { PanelPiece, PanelState } from "./panel-types.ts";
@@ -8,7 +8,7 @@ import { type Row, rowStop } from "./value-editors/value-row.ts";
 import { type Group, groupsOf } from "./value-group.ts";
 
 interface Around {
-  readonly screen: PartsScreen;
+  readonly screen: Pick<PartsScreen, "wear">;
   readonly state: PanelState;
   readonly find: Finder;
 }
@@ -16,6 +16,7 @@ interface Given {
   readonly pointedAt: (spot: Spot) => void;
   readonly goTo: (spot: Spot) => void;
   readonly first: HTMLElement | undefined;
+  readonly startsOpen: (group: string) => boolean;
 }
 interface Found {
   readonly subject: string;
@@ -23,7 +24,7 @@ interface Found {
   readonly name: HTMLElement;
   readonly none: HTMLElement;
 }
-interface ValueList extends PanelPiece {
+export interface ValueList extends PanelPiece {
   dispose(): void;
   goToFirst(): void;
   readonly held: Spot | undefined;
@@ -35,7 +36,7 @@ interface ValueList extends PanelPiece {
 /** Every value of one subject in its groups, or only those that were asked for. */
 export function valueList(
   { screen, state, find }: Around,
-  { pointedAt, goTo, first }: Given,
+  { pointedAt, goTo, first, startsOpen }: Given,
 ): ValueList {
   const { book } = state;
   const known = new Map<string, readonly Group[]>();
@@ -44,7 +45,7 @@ export function valueList(
     "div",
     { class: "list-empty", hidden: true },
     words,
-    cap(
+    button(
       { words: word("values.showAll"), shortcut: word("key.escape") },
       () => find.clear(),
       "small",
@@ -59,7 +60,7 @@ export function valueList(
         goTo(spot);
       }
     };
-    return cap(
+    return button(
       {
         words: word("values.goThere"),
         name: word("values.goTo", { subject: book.titleOf(subject) }),
@@ -82,7 +83,7 @@ export function valueList(
   let laidOut = "";
 
   function groups(subject: string): readonly Group[] {
-    const ready = known.get(subject) ?? groupsOf(screen, book, subject);
+    const ready = known.get(subject) ?? groupsOf({ screen, book, startsOpen }, subject);
     known.set(subject, ready);
     return ready;
   }
@@ -95,10 +96,20 @@ export function valueList(
     subjectsHere()
       .flatMap(groups)
       .flatMap(({ rows }) => rows);
+  const groupOf = (row: Row): Group | undefined =>
+    groups(row.spot.subject).find(({ rows }) => rows.includes(row));
   const subjectsHere = (): readonly string[] =>
     find.isNarrowed && !state.part
       ? [state.subject, ...book.subjects.filter((one) => one !== state.subject)]
       : [state.subject];
+
+  function unfold(row: Row): void {
+    const group = groupOf(row);
+    if (group && !group.isOpen) {
+      group.isOpen = true;
+      group.show(kept);
+    }
+  }
 
   const isInUse = (row: Row): boolean =>
     kept?.has(row) === true && row.node.querySelector(".held, :focus-visible") !== null;
@@ -146,7 +157,7 @@ export function valueList(
     empty.hidden = kept === undefined || kept.size > 0;
     say(
       words,
-      find.words ? word("values.notFound", { words: find.words }) : word("values.noneChanged"),
+      find.words ? word("values.notFound", { words: find.words }) : word("values.noneModified"),
     );
   }
 
@@ -169,20 +180,31 @@ export function valueList(
     show,
     goToFirst() {
       const row = rowsHere().find((one) => kept?.has(one) ?? true);
-      row?.node.querySelector<HTMLElement>(rowStop)?.focus();
+      const group = row && groupOf(row);
+      const isFolded = kept === undefined && group?.isOpen === false;
+      (isFolded
+        ? group.node.querySelector<HTMLElement>(".group-head")
+        : row?.node.querySelector<HTMLElement>(rowStop)
+      )?.focus();
     },
     get held() {
       return rowAt(node.querySelector(":focus"))?.spot;
     },
     hold({ subject, id }) {
       const row = rowsHere().find(({ spot }) => spot.subject === subject && spot.id === id);
-      row?.node.querySelector<HTMLElement>(rowStop)?.focus({ preventScroll: true });
-      row?.node.scrollIntoView({ block: "center" });
+      if (row) {
+        unfold(row);
+        row.node.querySelector<HTMLElement>(rowStop)?.focus({ preventScroll: true });
+        row.node.scrollIntoView({ block: "center" });
+      }
     },
     fold: () => rowsHere().some((row) => !row.node.hidden && row.fold()),
     bringIn(isMeant) {
       const row = rowsHere().find((one) => !one.node.hidden && isMeant(one.spot));
-      row?.node.scrollIntoView({ block: "nearest" });
+      if (row) {
+        unfold(row);
+        row.node.scrollIntoView({ block: "nearest" });
+      }
     },
   };
 }

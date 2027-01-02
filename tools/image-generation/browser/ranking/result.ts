@@ -1,4 +1,4 @@
-import { cap, make, say } from "@melodic-software/design-system";
+import { button, make, say } from "@melodic-software/design-system";
 
 import { pictureAddress } from "./api-client.ts";
 import { heart } from "./heart.ts";
@@ -101,7 +101,7 @@ function drawGroup(liking: Liking, sets: readonly RevealedSet[], take: Take): HT
     liking === "skipped"
       ? [
           make("p", {}, sets.map(({ name }) => nameOf(name)).join(", ")),
-          cap(askAgain, () => take({ does: "ask-skipped-again" })),
+          button(askAgain, () => take({ does: "ask-skipped-again" })),
         ]
       : [make("div", { class: "sets" }, ...sets.map(drawSet))];
   return make(

@@ -9,3 +9,8 @@ export function findNewestChromium(): string | undefined {
     .sort((one, other) => one.localeCompare(other, "en", { numeric: true }))
     .at(-1);
 }
+
+export const whyNoChromium = (): string | false =>
+  process.env.CI !== undefined || findNewestChromium() !== undefined
+    ? false
+    : "Run: npx playwright-core install chromium";

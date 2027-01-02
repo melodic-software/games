@@ -86,7 +86,7 @@ test("Several questions could only be answered in one order.", inBrowser, async 
 
 test("Two loud buttons stood side by side, and one of them led backward.", inBrowser, async (t) => {
   const { round, page } = await openRoundPage(t, smallRound(withGame));
-  const loud = (): Promise<string[]> => page.locator(".cap.go:visible").allInnerTexts();
+  const loud = (): Promise<string[]> => page.locator(".button.go:visible").allInnerTexts();
   const isOnly = async (words: RegExp): Promise<void> => {
     const found = await loud();
     assert.equal(found.length, 1, found.join(", "));
@@ -190,6 +190,6 @@ test("A round could not have more than nine questions.", inBrowser, async (t) =>
   await page.getByText("Still open: 58.").waitFor();
   await page.getByRole("button", { name: "Finish this round" }).click();
   await page.getByText("This round is finished").waitFor();
-  const [change] = await boxesOf(page, ".ending-words .cap");
+  const [change] = await boxesOf(page, ".ending-words .button");
   assert.ok(change && change.bottom <= 720, "the last page fits, with 30 lines");
 });

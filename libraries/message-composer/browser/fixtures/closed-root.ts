@@ -20,12 +20,7 @@ const box = openWritingBox({
   name: "Your note",
   letters: 400,
   pasteOn: root,
-  pictures: {
-    most: 3,
-    mostBytes: 300_000,
-    longestSide: 100,
-    otherFiles: { kinds: ["application/pdf"], mostBytes: 1000 },
-  },
+  pictures: { most: 3, mostBytes: 1024 * 1024 },
 });
 root.append(box.node);
 document.body.append(host);

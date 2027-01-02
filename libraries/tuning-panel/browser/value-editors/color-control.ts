@@ -1,5 +1,5 @@
 import { icon, make, reasonOf } from "@melodic-software/design-system";
-import { asHex } from "@melodic-software/tuning-values/value.ts";
+import { colorOf, fitting } from "@melodic-software/tuning-values/value.ts";
 import type { Spot, ValueBook } from "@melodic-software/tuning-values/value-store.ts";
 
 import { word } from "../strings.ts";
@@ -10,22 +10,23 @@ import { writtenField } from "./text-field.ts";
 /** A swatch that opens a mixer, and a window for the written color. */
 export function colorControl(book: ValueBook, spot: Spot): Control {
   const { label } = book.valueOf(spot);
-  const otherSwatch = make("i", { class: "swatch-other", hidden: true });
+  const seen = (one: Spot): string => colorOf(book.valueOf(one), book.now(one));
+  const otherSwatch = make("i", { class: "swatch-other sample", hidden: true });
   const swatch = make(
     "button",
     { type: "button", class: "swatch", "aria-expanded": "false", onclick: () => turnMixer() },
-    make("span", { class: "swatch-paint" }),
+    make("span", { class: "swatch-paint sample" }),
     otherSwatch,
     icon("down"),
   );
   const written = writtenField({
     name: word("color.written", { name: label }),
     beside: swatch,
-    read: () => String(book.now(spot)),
+    read: () => seen(spot),
     take(words) {
-      const color = asHex(words);
-      if (!color) {
-        return word("color.unknown", { example: String(book.now(spot)) });
+      const color = fitting(book.valueOf(spot), words);
+      if (color === undefined) {
+        return word("color.unknown", { example: seen(spot) });
       }
       book.set(spot, color);
       book.settle();
@@ -44,7 +45,7 @@ export function colorControl(book: ValueBook, spot: Spot): Control {
       known: () =>
         book
           .idsOf(spot.subject, (one) => book.valueOf(one).kind === "color")
-          .map((id) => String(book.now({ subject: spot.subject, id }))),
+          .map((id) => seen({ subject: spot.subject, id })),
       change: (color) => book.set(spot, color),
       settle: () => book.settle(),
     });
@@ -55,7 +56,7 @@ export function colorControl(book: ValueBook, spot: Spot): Control {
     swatch.setAttribute("aria-expanded", String(isOpen));
     under.hidden = !isOpen || !mixer;
     if (isOpen && mixer) {
-      mixer.show(String(book.now(spot)));
+      mixer.show(seen(spot));
       under.scrollIntoView({ block: "nearest" });
     }
   }
@@ -92,12 +93,12 @@ export function colorControl(book: ValueBook, spot: Spot): Control {
       return wasOpen;
     },
     show(now, other) {
-      const color = String(now);
+      const color = colorOf(book.valueOf(spot), now);
       swatch.style.setProperty("--now", color);
       swatch.setAttribute("aria-label", word("color.mix", { name: label, color }));
       otherSwatch.hidden = !other;
       if (other) {
-        otherSwatch.style.background = String(other.setting);
+        otherSwatch.style.background = colorOf(book.valueOf(spot), other.setting);
         otherSwatch.dataset["other"] = other.letter;
       }
       written.show();

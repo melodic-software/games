@@ -42,6 +42,17 @@ const namesIn = (list: string): string[] =>
 const exportOnly = (code: string, names: ReadonlySet<string>): string =>
   code.replace(exportedName, (found, name: string) => (names.has(name) ? found : ""));
 
+async function layOut(code: string): Promise<string> {
+  const { format } = await import("prettier");
+  return format(code, {
+    filepath: "schema.d.ts",
+    bracketSpacing: true,
+    objectWrap: "collapse",
+    printWidth: 100,
+    trailingComma: "all",
+  });
+}
+
 interface WantedType {
   readonly contract: string;
   readonly names: ReadonlySet<string>;
@@ -106,26 +117,16 @@ export async function contractTypes(
     return new Map();
   }
   const { compileFromFile } = await import("json-schema-to-typescript");
-  const types = [...wanted].map(
-    async ([path, { contract, names }]) =>
-      [
-        path,
-        exportOnly(
-          await compileFromFile(join(repository.root, contract), {
-            bannerComment: `${marker} ${contract} by npm run generate`,
-            cwd: join(repository.root, dirname(contract)),
-            $refOptions: { resolve: { http: false } },
-            style: {
-              bracketSpacing: true,
-              objectWrap: "collapse",
-              printWidth: 100,
-              trailingComma: "all",
-            },
-          }),
-          names,
-        ),
-      ] as const,
-  );
+  const types = [...wanted].map(async ([path, { contract, names }]) => {
+    const code = await compileFromFile(join(repository.root, contract), {
+      bannerComment: `${marker} ${contract} by npm run generate`,
+      cwd: join(repository.root, dirname(contract)),
+      $refOptions: { resolve: { http: false } },
+      format: false,
+      maxItems: 1,
+    });
+    return [path, await layOut(exportOnly(code, names))] as const;
+  });
   try {
     return new Map(await Promise.all(types));
   } catch (error) {

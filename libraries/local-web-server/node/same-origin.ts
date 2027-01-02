@@ -12,13 +12,20 @@ const thisComputer = /^(?:::ffff:)?127\.|^::1$/;
 export const isReading = ({ method }: Pick<Request, "method">): boolean =>
   method === "GET" || method === "HEAD";
 
+export const isForSocket = ({ headers }: Pick<Request, "headers">): boolean =>
+  headers.upgrade?.toLowerCase() === "websocket";
+
 /** The one place that decides who gets an answer. `ownName` is that of a page below .localhost. */
 export function refuseStrangers(request: Request, isOpenToAll: boolean, ownName?: string): void {
   const names = ownName ? [...ownNames, `${ownName}.localhost`] : ownNames;
   if (!isFromHere(request) || !isUnder(names, request)) {
     throw new Refusal(words.notOurPage, http.HTTP_STATUS_FORBIDDEN);
   }
-  if (isReading(request)) {
+  if (isReading(request) && isForSocket(request)) {
+    if (!mayAct(request)) {
+      throw new Refusal(words.notAllowed, http.HTTP_STATUS_FORBIDDEN);
+    }
+  } else if (isReading(request)) {
     if (!isOpenToAll && !mayRead(request)) {
       throw new Refusal(words.notOurPage, http.HTTP_STATUS_FORBIDDEN);
     }
