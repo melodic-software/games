@@ -251,7 +251,7 @@ function sizeWithAllRoom(node: HTMLElement): DOMRect {
   return node.getBoundingClientRect();
 }
 
-export function placeBesideKey(
+export function placeBesideButton(
   node: HTMLElement,
   beside: HTMLElement,
   { firstRow, isCentered = false }: BesideKey,

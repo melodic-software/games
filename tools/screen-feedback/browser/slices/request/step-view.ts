@@ -1,4 +1,4 @@
-import { lever, make } from "@melodic-software/design-system";
+import { make, radioGroup } from "@melodic-software/design-system";
 
 import type { Answers, Change, Missing, Settings } from "#core/answering.ts";
 import { saidTo } from "#core/answering.ts";
@@ -34,12 +34,13 @@ export interface StepView {
   readonly compares: boolean;
   show(answers: Answers, onPage: Settings, isBefore: boolean): void;
   pick(index: number): boolean;
-  fieldOf(question: string): HTMLElement | undefined;
+  asksForWords(): boolean;
+  fieldFor(missing: Missing): HTMLElement | undefined;
   hintFor(missing: Missing): string;
 }
 
-function compareLever(compare: StepActs["compare"]) {
-  return lever<"before" | "now">({
+function compareRadioGroup(compare: StepActs["compare"]) {
+  return radioGroup<"before" | "now">({
     name: word("request.compare"),
     options: [
       { value: "before", words: word("request.before"), help: word("request.beforeHelp") },
@@ -55,7 +56,7 @@ function linkTo(page: string | undefined): HTMLElement[] {
   if (url === undefined || pageAt(url) === pageAt(location.href)) {
     return [];
   }
-  const face = { class: "cap small", href: url, title: word("request.openPageHelp") };
+  const face = { class: "button small", href: url, title: word("request.openPageHelp") };
   return [make("a", face, make("span", {}, word("request.openPage")))];
 }
 const paragraphs = (...all: readonly (string | false | undefined)[]): HTMLElement[] =>
@@ -83,7 +84,7 @@ export function stepView({ screen, request, step, isFirst, acts }: Given): StepV
     return { question, view, node };
   });
   const tunes = tunesOf({ screen, values: request.values ?? {}, step, tune: acts.tune });
-  const compare = step.before && compareLever(acts.compare);
+  const compare = step.before && compareRadioGroup(acts.compare);
   compare?.node.classList.add("compare");
   const isElsewhere = (words: string | undefined): string | undefined =>
     words === title || words === about ? undefined : words;
@@ -119,7 +120,15 @@ export function stepView({ screen, request, step, isFirst, acts }: Given): StepV
       pick?.(index);
       return pick !== undefined;
     },
-    fieldOf: (wanted) => views.find(({ question }) => question.id === wanted)?.view.field,
+    asksForWords: () => views.some(({ view }) => view.asksForWords?.()),
+    fieldFor(missing) {
+      if (missing.is === "text") {
+        return views.find(({ question }) => question.id === missing.question)?.view.field;
+      }
+      const [first] = views;
+      const isTextFirst = missing.is === "everything" && first?.question.kind === "text";
+      return isTextFirst ? first.view.field : undefined;
+    },
     hintFor(missing) {
       switch (missing.is) {
         case "text":

@@ -175,7 +175,7 @@
   align-items: flex-end;
   gap: calc(0.625 * var(--u));
 }
-.beside-keys .cap.go {
+.beside-keys .button.go {
   min-height: calc(2.75 * var(--u));
   font-size: calc(1.125 * var(--u));
 }

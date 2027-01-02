@@ -1,4 +1,4 @@
-import { cap, clamp, type IconName, icon, make, say } from "@melodic-software/design-system";
+import { button, clamp, type IconName, icon, make, say } from "@melodic-software/design-system";
 
 import type { Place } from "./arrange.ts";
 import { word } from "./strings.ts";
@@ -64,7 +64,7 @@ export class Pane {
       "div",
       { class: "pane-trouble", hidden: true },
       make("p", {}, word("pictures.notLoaded")),
-      cap({ words: word("pictures.again"), icon: "reset" }, () => this.#load(), "small"),
+      button({ words: word("pictures.again"), icon: "reset" }, () => this.#load(), "small"),
     );
     this.node = make(
       "figure",

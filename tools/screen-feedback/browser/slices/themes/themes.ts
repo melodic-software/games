@@ -9,7 +9,7 @@ import type { PageSeen } from "#core/theme-colors.ts";
 import { fileNameOf, textOfTheme } from "#core/theme-file.ts";
 
 import { asControl } from "../../controls.ts";
-import { quietKey } from "../../keys.ts";
+import { quietButton } from "../../keys.ts";
 import { saveFile } from "../../save-file.ts";
 import type { PanelSlice } from "../../slice.ts";
 import { word } from "../../strings.ts";
@@ -38,7 +38,7 @@ const roundedDown = (ratio: number): string => (Math.floor(ratio * 10) / 10).toF
 
 export const themesKey: PanelSlice = ({ openWindow }) => {
   const { name, title, icon, help } = aboutThemes;
-  const key = quietKey({ words: title, icon, help }, () => openWindow(name));
+  const key = quietButton({ words: title, icon, help }, () => openWindow(name));
   return { node: asControl(name, key), place: "first", show: () => undefined };
 };
 
@@ -58,7 +58,7 @@ const themesWindow: PanelSlice<"set" | "changeThemes"> = (desk) => {
   const list = make("ul", { class: "themes-list", "aria-label": word("themes.open") });
   const told = make("span", { class: "told", role: "status" });
   const naming = nameField();
-  const undo = quietKey(
+  const undo = quietButton(
     { words: word("themes.undo"), icon: "undo", help: word("themes.undoHelp") },
     () => void bringBack(),
   );
@@ -84,14 +84,14 @@ const themesWindow: PanelSlice<"set" | "changeThemes"> = (desk) => {
     takeBack: { words: word("themes.reset"), icon: "undo", help: word("themes.resetHelp") },
     takenBack: [...lookNames, "theme"],
     startsOpen: true,
-    sets: {
+    presets: {
       all: () => shown?.themes ?? [],
       wear: (theme) => change({ act: "wear", theme }),
       tryOn: (theme) => desk.tryOn(theme?.values),
     },
   });
   const isEditing = (): boolean => !rows.list.hidden;
-  const edit = quietKey(
+  const edit = quietButton(
     { words: word("themes.customize"), icon: "sliders", help: word("themes.customizeHelp") },
     () => {
       rows.edit(!isEditing());
@@ -104,12 +104,15 @@ const themesWindow: PanelSlice<"set" | "changeThemes"> = (desk) => {
   edit.ariaExpanded = "false";
   let last: Theme | undefined;
 
-  const saveAs = quietKey({ words: word("themes.saveAs"), help: word("themes.saveAsHelp") }, () => {
-    const { theme = "" } = shown?.now ?? {};
-    const isBuiltIn = themeNamed(theme)?.from === "tool";
-    const mine = word("themes.mine", { name: theme.toLocaleLowerCase() });
-    naming.ask(isBuiltIn ? mine : theme, saveAs, (name) => finishNaming({ act: "save", name }));
-  });
+  const saveAs = quietButton(
+    { words: word("themes.saveAs"), help: word("themes.saveAsHelp") },
+    () => {
+      const { theme = "" } = shown?.now ?? {};
+      const isBuiltIn = themeNamed(theme)?.from === "tool";
+      const mine = word("themes.mine", { name: theme.toLocaleLowerCase() });
+      naming.ask(isBuiltIn ? mine : theme, saveAs, (name) => finishNaming({ act: "save", name }));
+    },
+  );
   const finishNaming = (one: ThemeChange): void =>
     void attempt(async () => {
       const name = await change(one);
@@ -131,11 +134,11 @@ const themesWindow: PanelSlice<"set" | "changeThemes"> = (desk) => {
       pick.value = "";
     },
   });
-  const importOne = quietKey(
+  const importOne = quietButton(
     { words: word("themes.import"), help: word("themes.importHelp") },
     () => pick.click(),
   );
-  const give = quietKey(
+  const give = quietButton(
     { words: word("themes.setAsDefault"), help: word("themes.setAsDefaultHelp") },
     () =>
       void attempt(async () => {

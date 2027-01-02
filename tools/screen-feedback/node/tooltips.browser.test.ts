@@ -6,8 +6,9 @@ import { type Person, personAt } from "./fixtures/person.ts";
 import { cards, comment, inBrowser, middle, stageWith, useTool } from "./fixtures/stage.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
+const saysItself = "Last updated";
 const unexplained = (person: Person): Promise<string[]> =>
-  person.look((root) => {
+  person.look((root, enough) => {
     const controls = "button, input, textarea, summary, a[href], [role=separator]";
     const plain = (words: string | null): string => (words ?? "").replaceAll(/\s+/g, " ").trim();
     return [...root.querySelectorAll<HTMLElement>(controls)]
@@ -22,12 +23,18 @@ const unexplained = (person: Person): Promise<string[]> =>
           helpLine.textContent = "";
           one.focus();
         }
-        return !(one.title || one.ariaDescription || namesIt || helpLine?.textContent);
+        return !(
+          one.title ||
+          one.ariaDescription ||
+          namesIt ||
+          helpLine?.textContent ||
+          words === enough
+        );
       })
       .map(
         (one) => `${one.localName}.${one.className}: ${plain(one.ariaLabel ?? one.textContent)}`,
       );
-  });
+  }, saysItself);
 
 test("a tooltip comes for a mouse from the page, and goes with it", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();

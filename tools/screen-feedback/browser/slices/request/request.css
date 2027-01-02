@@ -93,7 +93,7 @@
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
-.question > :is(.lever, .options, .slide) {
+.question > :is(.radio-group, .options, .slide) {
   flex: 1 1 14em;
   min-width: 0;
 }
@@ -105,7 +105,7 @@
   flex-wrap: wrap;
   gap: var(--space-near);
 }
-.question h3 + :is(.choices, .cap),
+.question h3 + :is(.choices, .button),
 .compare + .question .choices {
   margin-left: auto;
 }
@@ -143,7 +143,7 @@
   align-items: center;
   gap: var(--space);
 }
-.slide .fader {
+.slide .slider {
   flex: 1;
 }
 .slide output {
@@ -183,20 +183,20 @@
 .request-foot > .collapse {
   gap: var(--space-tight);
 }
-.request-foot > .cap {
+.request-foot > .button {
   flex: none;
   min-width: calc(5 * var(--u));
   margin-left: auto;
 }
-.request-foot > .cap[disabled] {
+.request-foot > .button[disabled] {
   visibility: hidden;
 }
-.request-core.is-list > .cap {
+.request-core.is-list > .button {
   justify-self: end;
 }
-.choices .cap:has(:checked),
-.tune > .cap[aria-pressed="true"],
-.tune > .cap[aria-pressed="true"]:not([disabled]):hover {
+.choices .button:has(:checked),
+.tune > .button[aria-pressed="true"],
+.tune > .button[aria-pressed="true"]:not([disabled]):hover {
   background: var(--on-paint);
   color: var(--paint);
 }
@@ -272,7 +272,7 @@
   margin: 0 0 var(--space-tight);
   font-weight: 640;
 }
-.request-lines .quiet {
+.request-lines .quiet-button {
   flex: none;
 }
 .line.asked .ink {
@@ -309,6 +309,16 @@
 [data-small]:has(> .collapsible + footer) :is(.request-in-front, footer) .told {
   inset: auto 0 calc(100% + 6px);
 }
+.desk[data-small="field"]
+  > .collapsible
+  > :not(.request-in-first, .panes:has(.pane > .editor:not([hidden]))),
+.request-rest[data-field-only] > :not(.request-more),
+.request-rest[data-field-only] > .request-more > :not([data-asked]) {
+  display: none;
+}
+.desk[data-small="field"] > .collapsible:not(:has(.pane > .editor:not([hidden]))) {
+  min-height: calc(3.5 * var(--u));
+}
 [data-small] > footer:has(.request-foot:not([data-sent])) > .send {
   display: none;
 }
@@ -329,9 +339,9 @@
     border: 1px solid ButtonBorder;
   }
   .option:has(:checked),
-  .choices .cap:has(:checked),
-  .tune > .cap[aria-pressed="true"],
-  .tune > .cap[aria-pressed="true"]:not([disabled]):hover {
+  .choices .button:has(:checked),
+  .tune > .button[aria-pressed="true"],
+  .tune > .button[aria-pressed="true"]:not([disabled]):hover {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;

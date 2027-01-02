@@ -2,7 +2,7 @@ import { make, unitOf } from "@melodic-software/design-system";
 
 import type { Form } from "#core/docking.ts";
 
-import { quietKey } from "../../keys.ts";
+import { quietButton } from "../../keys.ts";
 import type { PanelSlice } from "../../slice.ts";
 import { word } from "../../strings.ts";
 
@@ -12,7 +12,7 @@ const asHighAsTheWindow: readonly Form[] = ["left", "right"];
 
 export const layout: PanelSlice<never> = ({ keepSetting, panelForm, resizePanel }) => {
   let ofUser: readonly string[] = [];
-  const reset = quietKey(
+  const reset = quietButton(
     { words: word("layout.reset"), icon: "undo", help: word("layout.resetHelp") },
     () => {
       for (const window of ofUser) {
@@ -27,7 +27,7 @@ export const layout: PanelSlice<never> = ({ keepSetting, panelForm, resizePanel 
     { across, down }: { readonly across: number; readonly down: number },
   ) {
     const keyFor = (sign: string, name: string, steps: number): HTMLButtonElement =>
-      quietKey({ words: sign, name, help: name }, () => {
+      quietButton({ words: sign, name, help: name }, () => {
         const by = steps * unitOf(node);
         resizePanel(across * by, down * by);
       });

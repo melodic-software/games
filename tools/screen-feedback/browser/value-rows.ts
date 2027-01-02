@@ -1,5 +1,5 @@
 import { type KeyAction, listenWithin, make, say } from "@melodic-software/design-system";
-import { type SavedSet, valueEditor } from "@melodic-software/tuning-panel";
+import { type Preset, valueEditor } from "@melodic-software/tuning-panel";
 import type { Value, Values } from "@melodic-software/tuning-values/value.ts";
 
 import type { LookValues, Theme } from "../core/built-in.ts";
@@ -12,7 +12,7 @@ import {
   tokenOf,
 } from "../core/theme-colors.ts";
 import { optionCalled } from "../core/written-value.ts";
-import { quietKey } from "./keys.ts";
+import { quietButton } from "./keys.ts";
 import { whyNotSaved } from "./refused-words.ts";
 import type { Desk } from "./slice.ts";
 import { word } from "./strings.ts";
@@ -55,7 +55,7 @@ function colorFollowed(name: ColorName, page: PageSeen, { now }: Settings): stri
   return colors[tokenOf(name)] ?? "";
 }
 
-interface Sets {
+interface Presets {
   readonly all: () => readonly Theme[];
   readonly wear: (theme: Theme) => Promise<unknown>;
   readonly tryOn: (theme: Theme | undefined) => void;
@@ -64,14 +64,14 @@ interface About {
   readonly subject: string;
   readonly rules: Rules;
   readonly desk: Pick<Desk<"set">, "screen" | "session" | "pageSeen" | "tellTrouble">;
-  readonly takeBack: Parameters<typeof quietKey>[0];
+  readonly takeBack: Parameters<typeof quietButton>[0];
   readonly takenBack: readonly SettingName[];
   readonly startsOpen: boolean;
-  readonly sets?: Sets;
+  readonly presets?: Presets;
 }
 
 export function valueRows(about: About) {
-  const { subject, rules, desk, takeBack, takenBack, startsOpen, sets } = about;
+  const { subject, rules, desk, takeBack, takenBack, startsOpen, presets } = about;
   const { screen, session, pageSeen } = desk;
   screen.wear(new URL("./value-rows.css", import.meta.url).href);
   let shown: Settings | undefined;
@@ -88,23 +88,28 @@ export function valueRows(about: About) {
     wish: showRows,
     startsOpen: () => startsOpen,
     advice: word("settings.help"),
-    ...(sets && { store: { list: async () => sets.all().map(asSet) }, peeked: tryOn }),
+    ...(presets && { store: { list: async () => presets.all().map(asPreset) }, peeked: tryOn }),
   });
   const { book } = editor.state;
-  const back = quietKey(takeBack, () => void takeAllBack());
+  const back = quietButton(takeBack, () => void takeAllBack());
   const trouble = make("p", { class: "trouble", role: "alert" });
-  const list = make("div", { class: "settings-list" }, sets && editor.find.node, editor.list.node);
+  const list = make(
+    "div",
+    { class: "settings-list" },
+    presets && editor.find.node,
+    editor.list.node,
+  );
   const foot = make(
     "footer",
     { class: "settings-foot" },
-    sets && editor.tray.node,
+    presets && editor.tray.node,
     trouble,
     editor.help,
-    sets && editor.compare,
+    presets && editor.compare,
     back,
   );
 
-  const asSet = ({ name, values }: Theme): SavedSet => ({
+  const asPreset = ({ name, values }: Theme): Preset => ({
     name,
     values: listOf(subject, rules, { start: {}, now: values }),
   });
@@ -121,7 +126,7 @@ export function valueRows(about: About) {
     values: lookIn(values),
   });
   function tryOn(values: Values | undefined): void {
-    sets?.tryOn(values && themeOf(values));
+    presets?.tryOn(values && themeOf(values));
   }
 
   const isMine = (name: SettingName): boolean => shown?.from[name] === "user";
@@ -144,7 +149,7 @@ export function valueRows(about: About) {
     attempt(() => session.set(name, value));
   function wear(theme: Theme): Promise<void> {
     worn = theme.name;
-    return attempt(async () => sets?.wear(theme));
+    return attempt(async () => presets?.wear(theme));
   }
   async function takeAllBack(): Promise<void> {
     const mine = takenBack.filter(isMine);
@@ -166,7 +171,7 @@ export function valueRows(about: About) {
     const [name, rule] = first;
     const now = values.values[name]?.now;
     const theme = themeOf(values);
-    if (sets && (others.length > 0 || theme.name !== shown?.now.theme)) {
+    if (presets && (others.length > 0 || theme.name !== shown?.now.theme)) {
       void wear(theme);
     } else {
       void set(name, optionCalled(String(now), rule) ?? now);
@@ -210,9 +215,9 @@ export function valueRows(about: About) {
     worn = theme;
     quietly(() => {
       editor.tray.peek(false);
-      book.follow(given, sets ? theme : undefined);
+      book.follow(given, presets ? theme : undefined);
     });
-    if (sets && isNewTheme) {
+    if (presets && isNewTheme) {
       beginCompare();
     }
     showRows();
@@ -225,7 +230,7 @@ export function valueRows(about: About) {
     opened: (): void => say(trouble, ""),
     joinIn(node: HTMLElement): void {
       const isReadyHere = (key: KeyAction): boolean =>
-        sets !== undefined && !list.hidden && key.isReady?.() !== false;
+        presets !== undefined && !list.hidden && key.isReady?.() !== false;
       listenWithin(
         node,
         editor.keys.map((key) => ({ ...key, isReady: () => isReadyHere(key) })),

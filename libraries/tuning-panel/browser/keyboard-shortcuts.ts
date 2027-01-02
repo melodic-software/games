@@ -21,13 +21,13 @@ export const onOneValue: readonly HelpRow[] = [
   { group: oneValue, shown: word("key.delete"), does: word("onOneValue.putBack") },
 ];
 
-interface DeedsOnSets {
+interface DeedsOnSlots {
   readonly isReady?: () => boolean;
   readonly compare: () => void;
   readonly peek: (isHeld: boolean) => void;
   readonly both: (() => void) | undefined;
 }
-interface Deeds extends Omit<DeedsOnSets, "isReady"> {
+interface Deeds extends Omit<DeedsOnSlots, "isReady"> {
   readonly isOpen: () => boolean;
   readonly openAll: () => void;
   readonly find: () => void;
@@ -44,14 +44,14 @@ export const findKey = ({ find }: PanelKeys, press: () => void): KeyAction => ({
   press,
 });
 
-export function keysOfSets(keys: PanelKeys, deeds: DeedsOnSets): readonly KeyAction[] {
+export function keysOfSlots(keys: PanelKeys, deeds: DeedsOnSlots): readonly KeyAction[] {
   const { isReady = () => true, compare, peek, both } = deeds;
-  const group = word("sets.compare");
+  const group = word("compare.title");
   return [
     {
       keys: [keys.compare],
       shown: keys.compare.toUpperCase(),
-      does: word("press.compare"),
+      does: word("compare.two"),
       group,
       isReady,
       press: compare,
@@ -130,6 +130,6 @@ export function panelKeys(keys: PanelKeys, deeds: Deeds): readonly KeyAction[] {
           },
         ]
       : []),
-    ...keysOfSets(keys, { ...deeds, isReady }),
+    ...keysOfSlots(keys, { ...deeds, isReady }),
   ];
 }

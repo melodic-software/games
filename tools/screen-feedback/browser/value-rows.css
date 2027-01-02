@@ -20,7 +20,7 @@
   scroll-padding-block: var(--space-near);
   overflow: hidden auto;
 }
-:is(.settings-body, .settings-acts, .layout, .history) > .quiet {
+:is(.settings-body, .settings-acts, .layout, .history) > .quiet-button {
   justify-self: start;
   margin-left: calc(-1 * var(--space-near));
 }
@@ -53,10 +53,10 @@
     overflow: visible;
   }
 }
-.settings-foot > .quiet {
+.settings-foot > .quiet-button {
   margin-left: auto;
 }
-.settings-foot > .sets {
+.settings-foot > .compare-tray {
   flex: 1 1 100%;
   border: 0;
   box-shadow: none;

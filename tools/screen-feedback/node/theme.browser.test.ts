@@ -288,7 +288,7 @@ test("at every end of the settings all can be read and reached", inBrowser, asyn
   }
 });
 
-test("a lever follows the hand, and the tool shows each step at once", inBrowser, async () => {
+test("a slider follows the hand, and the tool shows each step at once", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { open, personFile } = await openLoop(cleanUp);
   const page = await open("/next");
@@ -300,7 +300,7 @@ test("a lever follows the hand, and the tool shows each step at once", inBrowser
     const row = [...root.querySelectorAll(".row")].find(
       (one) => one.querySelector(".row-name")?.textContent === "Text size",
     );
-    const run = row?.querySelector(".fader-run");
+    const run = row?.querySelector(".slider-run");
     run?.scrollIntoView({ block: "center" });
     const { left, right, top, height } = run?.getBoundingClientRect() ?? new DOMRect();
     const y = top + height / 2;

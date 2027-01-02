@@ -1,5 +1,6 @@
 import {
   type AnsweredOption,
+  hasBegun,
   type Meaning,
   optionIn,
   type Spot,
@@ -25,8 +26,13 @@ type NewSpot = Pick<Spot, "file" | "shows" | "point"> & { readonly seconds?: num
 
 /** What a person can say about the option that is seen. A choice can be undone, and words are only written. */
 export function openAnswering({ session, now, changed }: Given) {
-  const write = (change: (own: AnsweredOption) => void): void =>
+  function write(change: (own: AnsweredOption) => void): void {
+    const hadBegun = hasBegun(session.now);
     session.write(inOption(now().place, change));
+    if (hasBegun(session.now) !== hadBegun) {
+      changed();
+    }
+  }
   function decide(edit: Edit): void {
     session.choose(now().place, edit);
     changed();

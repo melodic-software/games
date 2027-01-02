@@ -69,7 +69,7 @@
 .desk[data-small="closed"] > .collapsible:not(:has(.pane > .editor:not([hidden]))),
 .desk[data-small="closed"] > .collapsible > :not(.panes),
 .desk[data-small] .presence-says,
-.desk[data-small] > footer > .send:has(.cap:disabled) {
+.desk[data-small] > footer > .send:has(.button:disabled) {
   display: none;
 }
 .desk[data-small] .presence {

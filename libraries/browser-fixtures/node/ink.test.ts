@@ -25,7 +25,16 @@ function drawn(layers: readonly (readonly [Box, number])[]): Uint8Array {
 function offOn(layers: readonly (readonly [Box, number])[], sign = letter, seen = key) {
   const box = { ...sign, top: key.top, bottom: key.bottom };
   const [found] = measureInk(drawn(layers), 1, [
-    { name: "A", kind: "letter", control: 0, face: seen, box, words: box, isAlone: true },
+    {
+      name: "A",
+      kind: "letter",
+      control: 0,
+      face: seen,
+      box,
+      words: box,
+      isAlone: true,
+      hasOtherRows: false,
+    },
   ]);
   return [found?.down, found?.across];
 }

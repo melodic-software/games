@@ -15,7 +15,7 @@ import type { KnownComment } from "../../core/query.ts";
 import { sidesOf } from "../../core/shapes.ts";
 import { textOf } from "../../core/text.ts";
 import { keyToFile } from "../file-view/key-to-file.ts";
-import { cap, quietKey } from "../keys.ts";
+import { button, quietButton } from "../keys.ts";
 import { nameOfMark, namesOfCovered } from "../name-of-mark.ts";
 import { saidIn } from "../said-in.ts";
 import type { CalloutsOnPage, Desk, Draft, View } from "../slice.ts";
@@ -28,14 +28,14 @@ import { detailsList } from "./details-list.ts";
 import { hideMark } from "./hide-mark.ts";
 import { holdFocus } from "./hold-focus.ts";
 import { kindField } from "./kind-field.ts";
-import { windowsIn } from "./own-window.ts";
+import { hintsIn, windowsIn } from "./own-window.ts";
 import { restoreState } from "./restore-state.ts";
 import { suggestedEditFields } from "./suggested-edit-fields.ts";
 import { suggestedValues } from "./suggested-values.ts";
 
 const gap = 8;
 const roomBesidePin = 10;
-const leastUnits = { width: 16, height: 13 };
+const leastUnits = { width: 16, height: 11.5 };
 
 interface Around {
   readonly root: ShadowRoot;
@@ -55,7 +55,7 @@ export function openEditor(
   const details = detailsList(drafts, field.send);
   const hiding = hideMark(desk);
   const restoring = restoreState(desk);
-  const oneMore = quietKey(
+  const oneMore = quietButton(
     { words: word("editor.oneMore"), icon: "spot", help: word("editor.oneMoreHelp") },
     () => {
       const isByKey = oneMore.matches(":focus-visible");
@@ -69,18 +69,18 @@ export function openEditor(
     },
   );
   const keyTo = (act: "undo" | "redo"): HTMLButtonElement =>
-    quietKey(
+    quietButton(
       { words: "", icon: act, name: word(`marks.${act}`), help: word(`${act}.help`) },
       () => void drafts[act](),
     );
   const [undo, redo] = [keyTo("undo"), keyTo("redo")];
-  const clear = quietKey({ words: "", icon: eraser, name: word("marks.clear") }, () => {
+  const clear = quietButton({ words: "", icon: eraser, name: word("marks.clear") }, () => {
     drafts.clearMarks();
     if (!drafts.now()) {
       desk.focusPanel();
     }
   });
-  const drop = quietKey(
+  const drop = quietButton(
     { words: "", icon: bin, name: word("write.delete"), help: word("write.deleteHelp") },
     () => {
       drafts.deleteDraft();
@@ -103,9 +103,12 @@ export function openEditor(
   let saidAbout = "";
   const handle = make("div", { class: "name grip" }, number, make("div", {}, title, status));
   handle.addEventListener("mousedown", (event) => event.preventDefault());
-  const close = quietKey({ words: "", icon: "close", name: word("editor.close") }, drafts.dismiss);
+  const close = quietButton(
+    { words: "", icon: "close", name: word("editor.close") },
+    drafts.dismiss,
+  );
   const windowKeys = make("div", { class: "keys" }, close);
-  const sendNow = cap(
+  const sendNow = button(
     {
       words: word("editor.send"),
       shortcut: word("editor.sendWith.add"),
@@ -136,7 +139,7 @@ export function openEditor(
       "footer",
       {},
       marksKeys,
-      cap(
+      button(
         { words: word("editor.add"), shortcut: "↵", help: word("editor.addHelp") },
         () => void drafts.add(),
         "small",
@@ -294,6 +297,15 @@ export function openEditor(
     removeEventListener("resize", place);
   }
 
+  function watchAround(): void {
+    for (const one of [node, ...hintsIn(root)]) {
+      newSize.observe(one);
+    }
+    for (const one of otherWindows()) {
+      newSize.observe(one);
+      newPlace.observe(one, { attributeFilter: ["style", "data-position"] });
+    }
+  }
   function show(view: View): void {
     shown = view;
     const draft = drafts.now();
@@ -318,11 +330,7 @@ export function openEditor(
         row.append(restoring.key, ...hiding.keys);
       }
       talk.hidden = said.hidden;
-      newSize.observe(node);
-      for (const one of otherWindows()) {
-        newSize.observe(one);
-        newPlace.observe(one, { attributeFilter: ["style", "data-position"] });
-      }
+      watchAround();
       addEventListener("resize", place);
     } else {
       stop();

@@ -9,7 +9,7 @@ import { isAway, openControls } from "../controls.ts";
 import { openCorners } from "../dock/corners.ts";
 import { openDock } from "../dock/dock.ts";
 import { positionKey } from "../dock/position-key.ts";
-import { quietKey } from "../keys.ts";
+import { quietButton } from "../keys.ts";
 import { openPanes, type PaneOffer } from "../panes/panes.ts";
 import type { Contribution, PanelPart, PanelWindow, SmallForm, View } from "../slice.ts";
 import { iconOfComment } from "../state-icons.ts";
@@ -51,7 +51,7 @@ export function openPanel(
   const nodesAt = (...places: readonly Contribution["place"][]): HTMLElement[] =>
     at(...places).map(({ node }) => node);
   const isTools = (part: Contribution): part is PanelPart => part.place === "tools";
-  const collapse = quietKey({ words: "", icon: "down", name: word("panel.collapse") }, () =>
+  const collapse = quietButton({ words: "", icon: "down", name: word("panel.collapse") }, () =>
     dock.collapse(!dock.isCollapsed()),
   );
   const position = positionKey({
@@ -230,7 +230,7 @@ export function openPanel(
         smallHeader.append(windowKeysRow);
         collapsible.prepend(smallHeader);
       }
-      if (next === "closed" && isWindowOpen()) {
+      if (next !== "open" && isWindowOpen()) {
         openWindow();
       }
     }

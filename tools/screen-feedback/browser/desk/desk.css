@@ -104,7 +104,7 @@
   background: var(--go);
   box-shadow: 0 0 0 2px var(--paint);
 }
-.quiet.has-unread::before {
+.quiet-button.has-unread::before {
   top: 2px;
   right: 2px;
 }
@@ -183,7 +183,7 @@
 .count-badge {
   color: var(--on-count);
 }
-.cap.go:not([disabled], :focus-visible) {
+.button.go:not([disabled], :focus-visible) {
   outline: 1px solid var(--go-line);
   outline-offset: -1px;
 }
@@ -208,19 +208,19 @@
     background: Canvas;
   }
 }
-.cap {
+.button {
   min-height: max(var(--target), calc(2.25 * var(--u) * var(--tall)));
 }
-.cap.square {
+.button.square {
   width: max(var(--target), calc(2.25 * var(--u)));
 }
-.quiet {
+.quiet-button {
   min-width: var(--target);
 }
-.quiet,
-.cap.small,
-.lever.small,
-.lever:not(.small) button {
+.quiet-button,
+.button.small,
+.radio-group.small,
+.radio-group:not(.small) button {
   min-height: max(var(--target), calc(1.875 * var(--u) * var(--tall)));
 }
 .row {
@@ -232,7 +232,7 @@
 .number-window {
   height: var(--row);
 }
-.row .fader {
+.row .slider {
   height: max(calc(var(--target) - var(--around)), calc(1.375 * var(--u) * var(--tall)));
 }
 .headed {
@@ -245,16 +245,23 @@
 .editor-body > * {
   flex: none;
 }
-.editor > .editor-body {
+.editor {
   --around: max(6px, calc(0.3125 * var(--u)));
+}
+.editor > .editor-body,
+.editor-body > .talk {
+  margin: calc(-1 * var(--around));
+  margin-left: calc(-1 * (var(--around) + var(--space-near)));
+  padding: var(--around);
+  padding-left: calc(var(--around) + var(--space-near));
+  scroll-padding-block: var(--around);
+}
+.editor > .editor-body {
   flex: 0 1 auto;
   display: flex;
   flex-direction: column;
   gap: var(--space);
   min-height: 0;
-  margin: calc(-1 * var(--around));
-  padding: var(--around);
-  scroll-padding-block: var(--around);
   overflow: hidden auto;
 }
 .desk {
@@ -542,7 +549,7 @@
   overflow-wrap: anywhere;
   white-space: normal;
 }
-.editor[data-enter="send"] footer .cap:not(.go) kbd {
+.editor[data-enter="send"] footer .button:not(.go) kbd {
   display: none;
 }
 .files {
@@ -571,11 +578,11 @@
   flex: 0 1 auto;
   display: flex;
   flex-direction: column-reverse;
-  min-height: 2em;
+  min-height: calc(2em + 2 * var(--around));
   overflow: auto;
 }
 .editor-body > .talk:has(> div > .said:not([hidden])) {
-  min-height: 4.5em;
+  min-height: calc(4.5em + 2 * var(--around));
 }
 .talk > div {
   flex: none;
@@ -648,7 +655,7 @@
 .lists {
   align-items: stretch;
 }
-.lists > .lever {
+.lists > .radio-group {
   flex: 1;
 }
 .opens-file {

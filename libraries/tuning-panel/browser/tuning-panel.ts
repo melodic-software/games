@@ -1,14 +1,14 @@
 import {
   type Box,
-  cap,
+  button,
   type HelpRow,
   type KeyAction,
   keepInside,
-  lever,
   make,
   type PartsScreen,
   placeBeside,
-  quietKey,
+  quietButton,
+  radioGroup,
   say,
   unitOf,
   windowBox,
@@ -19,7 +19,7 @@ import type { Slot, Spot } from "@melodic-software/tuning-values/value-store.ts"
 import { historyBar } from "./history-bar.ts";
 import { onOneValue, type PanelKeys, panelKeys, usualKeys } from "./keyboard-shortcuts.ts";
 import type { ShapedPart } from "./panel-types.ts";
-import type { SetStore } from "./presets/preset-store.ts";
+import type { PresetStore } from "./presets/preset-store.ts";
 import { saveSheet } from "./presets/save-dialog.ts";
 import { word } from "./strings.ts";
 import { valueEditor } from "./value-editor.ts";
@@ -28,7 +28,7 @@ interface Given {
   readonly lists: readonly Values[];
   readonly changed: (values: Values) => void;
   readonly keys?: Partial<PanelKeys>;
-  readonly store?: SetStore;
+  readonly store?: PresetStore;
   readonly showBoth?: (subject: string, isOn: boolean) => void;
   readonly arranged?: () => void;
   readonly first?: HTMLElement;
@@ -40,7 +40,7 @@ export interface ValuePanel {
   /** The keys of one value that has the keyboard, for the list of keys. */
   readonly also: readonly HelpRow[];
   readonly subject: string;
-  /** Which of the two sets of that subject is in use. */
+  /** The slot of that subject that is in use. */
   readonly slot: Slot;
   readonly isOpen: boolean;
   /** Pixels that it covers at the right side. None while it stands beside a part. */
@@ -87,7 +87,7 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
     }
   });
   const title = make("h2", { class: "title" });
-  const subjects = lever({
+  const subjects = radioGroup({
     name: word("values.whose"),
     options: book.subjects.map((subject) => ({ value: subject, words: book.titleOf(subject) })),
     now: state.subject,
@@ -97,13 +97,13 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
     },
     look: "roomy",
   });
-  const everything = cap(
+  const everything = button(
     { words: word("values.all"), shortcut: keys.open.toUpperCase() },
     () => open(),
     "small",
   );
   const sheet = store && saveSheet({ book, subjectNow: () => state.subject }, store);
-  const save = cap(
+  const save = button(
     { words: word("save.save"), shortcut: word("key.control", { key: "S" }) },
     () => sheet?.open(),
     "small",
@@ -123,7 +123,7 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
       "header",
       {},
       title,
-      quietKey(
+      quietButton(
         { words: "", icon: "close", shortcut: word("key.escape"), name: word("values.close") },
         close,
       ),
@@ -165,7 +165,7 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
     foot.classList.toggle("no-shortcuts", part !== undefined);
     for (const one of book.subjects) {
       const count = book.idsOf(one, (spot) => book.isChanged(spot)).length;
-      subjects.note(one, count > 0 ? word("values.countChanged", { count }) : "");
+      subjects.note(one, count > 0 ? word("values.countModified", { count }) : "");
     }
     subjects.show(subject);
     editor.show();

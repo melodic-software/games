@@ -1,13 +1,14 @@
-import { openScreen } from "@melodic-software/design-system";
+import { colorRule, openScreen } from "@melodic-software/design-system";
 import {
   openValuePanel,
-  savedSets,
+  savedPresets,
   ValueBook,
   type Values,
   valueRow,
 } from "@melodic-software/tuning-panel";
 
-const count = Number(new URLSearchParams(location.search).get("count"));
+const asked = new URLSearchParams(location.search);
+const count = Number(asked.get("count"));
 const labels = Array.from({ length: count }, (_, index) => `Value ${index + 1}`);
 const listOf = (subject: string, names: readonly string[]): Values => ({
   format: "values",
@@ -21,12 +22,17 @@ const listOf = (subject: string, names: readonly string[]): Values => ({
   ),
 });
 const screen = openScreen({ name: "test" });
+if (asked.get("set") === "light") {
+  const colors = new CSSStyleSheet();
+  colors.replaceSync(colorRule(":host", "light"));
+  screen.root.adoptedStyleSheets.push(colors);
+}
 const happened: string[] = [];
 const panel = openValuePanel(screen, {
   lists: [listOf("Stapler", labels), listOf("Toaster", [...labels, "Crumbs"])],
   changed: ({ subject }) => happened.push(subject),
   arranged: () => happened.push("arranged"),
-  store: savedSets,
+  store: savedPresets,
 });
 screen.listen(panel.keys);
 await screen.ready;

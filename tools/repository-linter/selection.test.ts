@@ -76,10 +76,10 @@ refuses(
 refuses("a port that an untouched module claims", /claims port 4730.*wind\.ts:1/, (root) =>
   put(root, "libraries/counting/core/relay.ts", claim),
 );
-refuses("a circle that one changed file closes", /imports itself: .*first\.ts/, (root) =>
+refuses("a cycle that one changed file closes", /imports itself: .*first\.ts/, (root) =>
   put(root, `${kites}/browser/second.ts`, 'import "./first.ts";\n'),
 );
-refuses("a circle that only package.json closes", /imports itself/, (root) =>
+refuses("a cycle that only package.json closes", /imports itself/, (root) =>
   merge(root, `${kites}/package.json`, { imports: { "#back": "./browser/first.ts" } }),
 );
 refuses(

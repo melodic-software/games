@@ -1,4 +1,4 @@
-import { fader, make, say } from "@melodic-software/design-system";
+import { make, say, slider } from "@melodic-software/design-system";
 
 interface Given {
   readonly name: string;
@@ -15,7 +15,7 @@ export interface Slide {
 
 export function slideOf({ name, scale, start, help, read, change }: Given): Slide {
   const value = make("output", { class: "figures" });
-  const run = fader({ name, scale, now: start, start, read, change, look: "small" });
+  const run = slider({ name, scale, now: start, start, read, change, look: "small" });
   return {
     node: make("div", { class: "slide", title: help }, run.node, value),
     show(next) {

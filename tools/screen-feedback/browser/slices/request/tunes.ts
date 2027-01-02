@@ -7,7 +7,7 @@ import type { Answers, Settings } from "#core/answering.ts";
 import type { FeedbackRequest, Step } from "#core/generated/feedback-request.ts";
 import type { Setting } from "#core/page-value.ts";
 
-import { cap } from "../../keys.ts";
+import { button } from "../../keys.ts";
 import { word } from "../../strings.ts";
 import { slideOf } from "./slide.ts";
 
@@ -92,7 +92,7 @@ export function tunesOf({ screen, values, step, tune }: Given): Tunes {
     const control =
       value.kind === "number" ? numberControl(value, change) : rowControl(screen, value, change);
     const startInWords = readSetting(valueFrom(value), start);
-    const keep = cap(
+    const keep = button(
       { words: word("request.keep", { setting: startInWords }), help: word("request.keepHelp") },
       () => change(start),
       "small",

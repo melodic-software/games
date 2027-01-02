@@ -37,8 +37,8 @@
   --on-paint-pressed: color-mix(in srgb, var(--on-paint) 24%, transparent);
   --slot-focus: var(--focus);
 
-  --lever-rim: calc(0.1875 * var(--u));
-  --lever-inset: var(--lever-rim);
+  --radio-group-rim: calc(0.1875 * var(--u));
+  --radio-group-inset: var(--radio-group-rim);
 
   --screen-inset: 0;
   --screen-height: auto;
