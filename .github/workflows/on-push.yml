@@ -8,7 +8,7 @@ concurrency:
   group: measure-sign-ins-on-windows
   cancel-in-progress: true
 jobs:
-  try-windows:
+  run-trial-windows:
     name: Try Windows
     if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
     runs-on: windows-2025
@@ -33,7 +33,7 @@ jobs:
         env:
           PERSISTENT_BROWSER: windows-chrome
         run: node node/persistent-profile/trial.ts
-  try-linux:
+  run-trial-linux:
     name: Try Linux
     if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
     runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
@@ -53,7 +53,20 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Install Chromium
         run: npx playwright-core install --with-deps chromium
+      - name: Install a screen
+        run: sudo apt-get install -y --no-install-recommends xvfb xdotool imagemagick
       - name: Try with Chromium
         working-directory: libraries/browser-launcher
-        timeout-minutes: 15
+        timeout-minutes: 12
         run: node node/persistent-profile/trial.ts
+      - name: Close the window as a person does
+        working-directory: libraries/browser-launcher
+        timeout-minutes: 6
+        env:
+          TRIAL_SCREEN: /tmp/pictures
+        run: mkdir -p /tmp/pictures && xvfb-run -s "-screen 0 1000x700x24" node node/persistent-profile/trial.ts
+      - name: Keep the pictures
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pictures
+          path: /tmp/pictures

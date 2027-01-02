@@ -1,5 +1,16 @@
+import { spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { lstatSync, mkdtempSync, readdirSync, readlinkSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -9,6 +20,7 @@ import { setTimeout as pause } from "node:timers/promises";
 import type { PersistentProfile } from "../browser-adapter.ts";
 import { convertPath, findWindows } from "../browsers/windows-host/launcher.ts";
 import { profileWithoutScreen } from "./fixtures/persistent-tool.ts";
+import { persistentProfile } from "./local-chromium.ts";
 import { openPersistentWindow } from "./open-window.ts";
 
 const tell = (...words: unknown[]): boolean =>
@@ -39,6 +51,9 @@ const site = createServer(({ url = "", headers }, response) => {
       "__Host-part=1; Secure; Path=/; SameSite=None; Partitioned; Max-Age=86400",
     ]);
     return response.end(`<title>${headers.cookie ?? ""}</title><script>${keep}</script>`);
+  }
+  if (what === "a") {
+    response.setHeader("set-cookie", "session=1");
   }
   return response.end(`<title>${headers.cookie ?? ""}</title>page`);
 });
@@ -88,127 +103,125 @@ const sessionsOf = ({ folder }: PersistentProfile): string[] => {
   }
 };
 
-async function restore(way: string): Promise<void> {
-  const profile = await newProfile();
+type Variant = "as it is" | "a file in place of the folder" | "deleted before each start";
+const isOnScreen = Boolean(process.env["TRIAL_SCREEN"]);
+
+async function variantOf(variant: Variant): Promise<PersistentProfile> {
+  const usual = isOnScreen
+    ? persistentProfile(join(scratch, `screen-${variant.length}`))
+    : await newProfile();
+  const profile = isOnScreen
+    ? {
+        ...usual,
+        reachBrowser: (words: readonly string[], cleanUp: AsyncDisposableStack) =>
+          usual.reachBrowser(
+            ["--no-sandbox", "--ozone-platform=x11", "--window-size=900,600", ...words],
+            cleanUp,
+          ),
+      }
+    : usual;
+  const inProfile = join(profile.folder, "Toolbox");
+  const sessions = join(inProfile, "Sessions");
+  if (variant === "a file in place of the folder") {
+    mkdirSync(inProfile, { recursive: true });
+    writeFileSync(sessions, "");
+  }
+  if (variant !== "deleted before each start") {
+    return profile;
+  }
+  return {
+    ...profile,
+    reachBrowser(words, cleanUp) {
+      rmSync(sessions, { recursive: true, force: true });
+      return profile.reachBrowser(words, cleanUp);
+    },
+  };
+}
+
+const shoot = (name: string): void => {
+  const { stderr } = spawnSync(
+    "import",
+    ["-window", "root", `${process.env["TRIAL_SCREEN"]}/${name}.png`],
+    { encoding: "utf8" },
+  );
+  tell("picture", name, stderr);
+};
+
+async function restore(way: string, variant: Variant): Promise<void> {
+  const what = `${way}, ${variant}:`;
+  const profile = await variantOf(variant);
   const first = await open(profile);
   await first.page.goto(at("app.site.localhost", "/a"));
   const session = await first.context.newCDPSession(first.page);
   await session.send("Target.createTarget", { url: at("app.site.localhost", "/b") });
   const second = way.includes("two") ? await open(profile) : undefined;
   await second?.page.goto(at("app.site.localhost", "/second"));
-  await pause(1500);
-  await show(first, `${way} BEFORE`);
-  if (way.startsWith("SIGTERM")) {
-    process.kill(Number(readlinkSync(join(profile.folder, "SingletonLock")).split("-").at(-1)));
+  await pause(way.includes("long") ? 30_000 : 1500);
+  const processId = isLocal
+    ? Number(readlinkSync(join(profile.folder, "SingletonLock")).split("-").at(-1))
+    : 0;
+  if (way.startsWith("the person")) {
+    shoot(`${variant} before`.replaceAll(" ", "-"));
+    const keys = spawnSync(
+      "sh",
+      [
+        "-c",
+        "xdotool search --onlyvisible --name Chrom getwindowname windowfocus --sync && sleep 1 && xdotool key ctrl+shift+w",
+      ],
+      { encoding: "utf8" },
+    );
+    tell(what, "xdotool", String(keys.status), keys.stdout, keys.stderr);
   } else {
     const whole = await first.window.newBrowserCDPSession();
     await whole.send("Browser.close").catch(() => undefined);
   }
-  tell(way, "ended", await endedWithin(profile, 60_000), sessionsOf(profile));
+  tell(what, "ended", await endedWithin(profile, 60_000), sessionsOf(profile));
+  const lockGone = Date.now();
+  while (isLocal && !way.includes("at once") && existsSync(`/proc/${processId}`)) {
+    await pause(5);
+  }
+  tell(what, "the process ended later by", Date.now() - lockGone, "ms", sessionsOf(profile));
   await first.end();
   await second?.end();
   const later = await open(profile);
   await pause(1500);
-  await show(later, `${way} AFTER`);
+  await show(later, `${what} AFTER`);
+  if (isOnScreen) {
+    shoot(`${variant} after`.replaceAll(" ", "-"));
+  }
+  await later.page.goto(at("app.site.localhost", "/c"));
+  tell(what, "cookies", await later.page.title());
   await later.end();
-  tell(way, "ended after the tool:", await endedWithin(profile, 30_000));
+  tell(what, "ended after the tool:", await endedWithin(profile, 20_000));
+  try {
+    const { sessions } = JSON.parse(
+      readFileSync(join(profile.folder, "Toolbox", "Preferences"), "utf8"),
+    );
+    tell(what, "log of sessions", JSON.stringify(sessions).slice(0, 1500));
+  } catch (error) {
+    tell(what, String(error));
+  }
 }
 
-async function partitions(): Promise<void> {
-  const profile = await newProfile();
-  const { page, context, end } = await open(profile);
-  await page.goto(at("app.site.localhost", "/keep"));
-  for (const [outer, inner] of [
-    ["app.outer.localhost", "app.site.localhost"],
-    ["outer.localhost", "site.localhost"],
-    ["outer.localhost", "other.localhost"],
-    ["app.site.localhost", "other.localhost"],
-  ] as const) {
-    await page.goto(at(outer, `/outer/${inner}`));
-    await pause(800);
-  }
-  const settings = await context.newPage();
-  await settings.goto("chrome://settings/content/all");
-  const scripts = await settings.evaluate(async () => {
-    const all = new Set<string>(performance.getEntriesByType("resource").map(({ name }) => name));
-    const found: string[] = [];
-    for (const name of [
-      ...all,
-      "chrome://settings/settings.js",
-      "chrome://settings/lazy_load.js",
-      "chrome://settings/lazy_load.rollup.js",
-      "chrome://settings/settings.rollup.js",
-      "chrome://settings/shared.rollup.js",
-    ]) {
-      const text = await fetch(name).then(
-        (one) => one.text(),
-        () => "",
-      );
-      for (const [hit] of text.matchAll(
-        /.{0,120}"?(?:clearPartitionedUsage|clearUnpartitionedUsage|clearSiteGroupDataAndCookies|getAllSites)"?.{0,120}/g,
-      )) {
-        found.push(`${name}: ${hit}`);
-      }
-    }
-    return found;
-  });
-  tell("SCRIPTS", scripts.join("\n"));
-  const list = () =>
-    settings.evaluate(async () => {
-      const script = "chrome://resources/js/cr.js";
-      const { addWebUiListener, sendWithPromise } = await import(script);
-      return new Promise<string>((resolve) => {
-        setTimeout(() => resolve("nothing told"), 5000);
-        addWebUiListener("onStorageListFetched", (groups: unknown) =>
-          resolve(JSON.stringify(groups, null, 1)),
-        );
-        void sendWithPromise("getAllSites");
-      });
-    });
-  const before = await list();
-  tell("LIST", before);
-  for (const group of JSON.parse(before)) {
-    for (const { origin, isPartitioned } of group.origins) {
-      if (isPartitioned && /\/\/(?:app\.)?site\.localhost/.test(origin)) {
-        tell("CLEAR", origin, group.groupingKey);
-        await settings.evaluate(
-          ([one, key]) => {
-            const { chrome } = globalThis as unknown as {
-              chrome: { send(name: string, given: unknown[]): void };
-            };
-            chrome.send("clearPartitionedUsage", [one, key]);
-          },
-          [origin, group.groupingKey] as const,
-        );
-      }
-    }
-  }
-  for (const ms of [0, 200, 1000, 3000]) {
-    await pause(ms);
-    const groups: {
-      groupingKey: string;
-      origins: { origin: string; isPartitioned: boolean; usage: number }[];
-    }[] = JSON.parse(await list());
-    tell(
-      "LATER",
-      ms,
-      groups.flatMap(({ groupingKey, origins }) =>
-        origins.map((one) => `${groupingKey} ${one.origin} ${one.isPartitioned} ${one.usage}`),
-      ),
+const variants = [
+  "as it is",
+  "a file in place of the folder",
+  "deleted before each start",
+] as const;
+const ways = isOnScreen
+  ? ["the person closes the last window"]
+  : [
+      "Exit with one window",
+      "Exit with two windows at once",
+      "Exit with two windows",
+      "Exit after a long time",
+    ];
+for (const way of ways) {
+  for (const variant of variants) {
+    tell("=====", way, variant);
+    await restore(way, variant).catch((error) =>
+      tell(way, variant, "FAILED", String(error?.stack)),
     );
   }
-  await end();
-  tell("partitions ended", await endedWithin(profile, 30_000));
-}
-
-const work: Record<string, () => Promise<void>> = {
-  "Browser.close one window": () => restore("Browser.close one window"),
-  "Browser.close two windows": () => restore("Browser.close two windows"),
-  ...(isLocal && { "SIGTERM two windows": () => restore("SIGTERM two windows") }),
-  partitions,
-};
-for (const [what, run] of Object.entries(work)) {
-  tell("=====", what);
-  await run().catch((error) => tell(what, "FAILED", String(error?.stack)));
 }
 process.exit(0);
