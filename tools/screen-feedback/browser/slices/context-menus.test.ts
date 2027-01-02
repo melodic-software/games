@@ -14,6 +14,7 @@ import { emptyState, merge, newestSent, threadIdOf } from "../../core/log.ts";
 import { memoryStorage } from "../../core/memory-storage.ts";
 import { knownComments } from "../../core/query.ts";
 import { shownAfter } from "../../core/session-state.ts";
+import { cornersOf, svgOf } from "../../core/shapes.ts";
 import { textOf } from "../../core/text.ts";
 import type { DocumentSession } from "../../core/wire.ts";
 import type { ContextThing } from "../context-menu-of.ts";
@@ -277,6 +278,30 @@ const table: readonly (readonly [
   inList?: readonly string[],
 ])[] = [
   ["a mark just put down", [({ drafts }) => drafts.mark(markAt(5, false))], [hide, "Delete"]],
+  [
+    "a drawing just put down, which is kept without words",
+    [
+      async ({ drafts }) => {
+        const box = cornersOf({ x: 0, y: 0 }, { x: 9, y: 9 });
+        const size = { width: 9, height: 9 };
+        const value = svgOf({ kind: "rectangle", points: box, size });
+        drafts.mark({
+          ...markAt(5, false),
+          mark: {
+            target: {
+              ...target(5),
+              selector: [
+                { type: "CssSelector", value: "main", refinedBy: { type: "SvgSelector", value } },
+              ],
+            },
+          },
+        });
+        await settled();
+      },
+    ],
+    [hide, copy, "Delete"],
+    [show, hide, copy, "Delete"],
+  ],
   [
     "a draft that is open",
     [commentWithMarks(5)],

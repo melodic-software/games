@@ -17,6 +17,10 @@ export const withContextMenu = (target: EventTarget | null): HTMLElement | undef
 export const isMenuKey = ({ key, shiftKey }: KeyboardEvent): boolean =>
   key === "ContextMenu" || (key === "F10" && shiftKey);
 
+const isEmptyField = (target: Element): boolean =>
+  (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) &&
+  target.value === "";
+
 function isOnSelectedText(root: ShadowRoot, target: Element): boolean {
   const [selected] = getSelection()?.getComposedRanges({ shadowRoots: [root] }) ?? [];
   if (!selected || selected.collapsed || selected.startContainer.getRootNode() !== root) {
@@ -33,12 +37,29 @@ function isOnSelectedText(root: ShadowRoot, target: Element): boolean {
  * `data-context-menu`. `open` answers false where the thing has no action now. The browser shows its
  * own menu only where it copies and pastes: in text fields, on links and on selected text. Elsewhere
  * a right-click leaves the focus where it is, and `open` is called also where it hits no such thing.
- * Answers with a way to end it.
+ * In an empty text field `open` comes first, and the browser where it answers false. Answers with a
+ * way to end it.
  */
 export function hearContextMenus({ root, signal, open }: Given): () => void {
   let isPressOnSelectedText = false;
   const isForBrowser = (target: Element): boolean =>
     target.closest(ownMenuOfBrowser) !== null || isPressOnSelectedText;
+  function isTakenByPress(target: Element, at: PointInWindow): boolean {
+    if (isForBrowser(target)) {
+      return isEmptyField(target) && open(undefined, at);
+    }
+    if (!target.closest("[role=menu]")) {
+      open(withContextMenu(target), at);
+    }
+    return true;
+  }
+  function isTakenByKey(target: Element, at: PointInWindow): boolean {
+    const found = withContextMenu(target);
+    if (found && !root.querySelector("[role=menu]")) {
+      open(found, at);
+    }
+    return target.closest(ownMenuOfBrowser) === null;
+  }
   root.addEventListener(
     "pointerdown",
     ({ target }) => {
@@ -60,21 +81,11 @@ export function hearContextMenus({ root, signal, open }: Given): () => void {
   root.addEventListener(
     "contextmenu",
     (event) => {
-      if (!(event instanceof MouseEvent && event.target instanceof Element)) {
-        return;
-      }
-      const { target, button, clientX: x, clientY: y } = event;
-      const isByKey = button !== 2;
-      if (isByKey ? target.closest(ownMenuOfBrowser) : isForBrowser(target)) {
-        return;
-      }
-      event.preventDefault();
-      const isForOpenMenu =
-        target.closest("[role=menu]") !== null ||
-        (isByKey && root.querySelector("[role=menu]") !== null);
-      const found = withContextMenu(target);
-      if (!isForOpenMenu && (found || !isByKey)) {
-        open(found, { x, y });
+      if (event instanceof MouseEvent && event.target instanceof Element) {
+        const { target, button, clientX: x, clientY: y } = event;
+        if (button === 2 ? isTakenByPress(target, { x, y }) : isTakenByKey(target, { x, y })) {
+          event.preventDefault();
+        }
       }
     },
     { signal },

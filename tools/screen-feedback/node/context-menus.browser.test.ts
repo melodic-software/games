@@ -10,7 +10,7 @@ import { type Person, personAt } from "./fixtures/person.ts";
 import type { Point } from "./fixtures/places.ts";
 import { serveWithTool } from "./fixtures/served-site.ts";
 import { comment, middle, useTool } from "./fixtures/stage.ts";
-import { valueAtLast } from "./fixtures/value-at-last.ts";
+import { lastValue, valueAtLast } from "./fixtures/value-at-last.ts";
 
 const rowsOf = (person: Person) => (): Promise<(string | null)[]> =>
   person.look((root) =>
@@ -96,6 +96,18 @@ const rowInList = (person: Person, number: number): Promise<Point> =>
     return { x: x + width / 2, y: y + 12 };
   }, String(number));
 const ofNew = ["Hide this mark", "Delete"];
+async function stoppedOn(page: Page): Promise<() => Promise<boolean[]>> {
+  await page.addInitScript(() => {
+    const stopped: boolean[] = [];
+    Object.assign(globalThis, { stopped });
+    addEventListener(
+      "contextmenu",
+      (event) => setTimeout(() => stopped.push(event.defaultPrevented)),
+      true,
+    );
+  });
+  return () => page.evaluate(() => (Reflect.get(globalThis, "stopped") as boolean[]).splice(0));
+}
 
 for (const kind of kinds) {
   suite(`context menus in ${kind}`, { skip: whyNot(kind) }, () => {
@@ -108,6 +120,35 @@ for (const kind of kinds) {
       await comment(page, person, "#save");
       await person.shows(["1"]);
       return { page, person, rows: rowsOf(person) };
+    }
+    async function openScrolled(
+      cleanUp: AsyncDisposableStack,
+      options: Parameters<typeof newProfile>[2],
+    ) {
+      const { url } = await serveWithTool(cleanUp);
+      const page = await (await newProfile(kind, cleanUp, options)).newPage();
+      const isStopped = await stoppedOn(page);
+      await page.goto(`${url}long`);
+      await page.evaluate(() => {
+        const rows = Array.from({ length: 60 }, (_, at) => `<p>Row ${at + 1}</p>`);
+        document.body.insertAdjacentHTML("afterbegin", rows.join(""));
+      });
+      const person = await personAt(page);
+      await person.press("Collapse");
+      async function markAt({ x, y }: Point): Promise<number> {
+        await page.evaluate(() => scrollTo({ top: 300, behavior: "instant" }));
+        await useTool(page, person, "Point");
+        const before = await page.evaluate(() => scrollY);
+        await person.mark(x, y);
+        await page.waitForTimeout(400);
+        return (await page.evaluate(() => scrollY)) - before;
+      }
+      async function deleteMark(): Promise<void> {
+        await restAfterChoosing(page, person, "Delete");
+        await person.seesNoLonger("Add");
+        await page.keyboard.press("Escape");
+      }
+      return { page, person, rows: rowsOf(person), isStopped, markAt, deleteMark };
     }
     const limits = { timeout: 60_000 };
 
@@ -179,36 +220,59 @@ for (const kind of kinds) {
         limits,
         async () => {
           await using cleanUp = new AsyncDisposableStack();
-          const { url } = await serveWithTool(cleanUp);
           const options = { viewport: { width, height }, deviceScaleFactor };
-          const page = await (await newProfile(kind, cleanUp, options)).newPage();
-          await page.goto(`${url}long`);
-          await page.evaluate(() => {
-            const rows = Array.from({ length: 60 }, (_, at) => `<p>Row ${at + 1}</p>`);
-            document.body.insertAdjacentHTML("afterbegin", rows.join(""));
-          });
-          const person = await personAt(page);
-          const rows = rowsOf(person);
-          await person.press("Collapse");
+          const { page, rows, markAt, deleteMark } = await openScrolled(cleanUp, options);
           const scrolled: number[] = [];
           for (const share of [0.35, 0.5, 0.65]) {
-            await page.evaluate(() => scrollTo({ top: 300, behavior: "instant" }));
-            await useTool(page, person, "Point");
             const at = { x: Math.round(width * 0.8), y: Math.round(height * share) };
-            const before = await page.evaluate(() => scrollY);
-            await person.mark(at.x, at.y);
-            await page.waitForTimeout(400);
-            scrolled.push((await page.evaluate(() => scrollY)) - before);
-            await page.mouse.click(at.x, at.y, { button: "right" });
-            assert.deepEqual(await valueAtLast(rows, ofNew), ofNew, String(share));
-            await restAfterChoosing(page, person, "Delete");
-            await person.seesNoLonger("Add");
-            await page.keyboard.press("Escape");
+            scrolled.push(await markAt(at));
+            await rightClick(page, at);
+            assert.deepEqual(await lastValue(rows, ofNew), ofNew, String(share));
+            await deleteMark();
           }
           assert.ok(scrolled.some(Boolean), "No mark moved away: the test shows nothing");
         },
       );
     }
+
+    test(
+      "over the empty field a right-click of the resting pointer is for the mark, over words for the browser",
+      limits,
+      async () => {
+        await using cleanUp = new AsyncDisposableStack();
+        const options = { viewport: { width: 640, height: 317 }, deviceScaleFactor: 2 };
+        const { page, person, rows, isStopped, markAt, deleteMark } = await openScrolled(
+          cleanUp,
+          options,
+        );
+        const first = { x: 500, y: 60 };
+        await markAt(first);
+        const at = await person.look((root) => {
+          const { x, y, width } =
+            root.querySelector(".editor textarea")?.getBoundingClientRect() ?? new DOMRect();
+          return { x: Math.round(x + width / 2), y: Math.round(y + 6) };
+        });
+        await rightClick(page, first);
+        await valueAtLast(rows, ofNew);
+        await deleteMark();
+        await markAt(at);
+        const under = await person.look(
+          (root, { x, y }) => root.elementFromPoint(x, y)?.localName,
+          at,
+        );
+        assert.equal(under, "textarea", JSON.stringify(at));
+        await isStopped();
+        await rightClick(page, at);
+        assert.deepEqual(await lastValue(rows, ofNew), ofNew);
+        assert.deepEqual(await isStopped(), [true]);
+        await page.keyboard.press("Escape");
+        await page.keyboard.type("L");
+        assert.equal(await writtenNow(person), "L");
+        await rightClick(page, at);
+        assert.deepEqual(await valueAtLast(isStopped, [false]), [false]);
+        assert.deepEqual(await rows(), []);
+      },
+    );
 
     test(
       "a right-click while words are written leaves the keys in their field",
@@ -393,20 +457,10 @@ for (const kind of kinds) {
       await using cleanUp = new AsyncDisposableStack();
       const { url } = await serveWithTool(cleanUp);
       const page = await (await newProfile(kind, cleanUp)).newPage();
-      await page.addInitScript(() => {
-        const stopped: boolean[] = [];
-        Object.assign(globalThis, { stopped });
-        addEventListener(
-          "contextmenu",
-          (event) => setTimeout(() => stopped.push(event.defaultPrevented)),
-          true,
-        );
-      });
+      const isStopped = await stoppedOn(page);
       await page.goto(`${url}page`);
       const person = await personAt(page);
       await comment(page, person, "#save");
-      const isStopped = () =>
-        page.evaluate(() => (Reflect.get(globalThis, "stopped") as boolean[]).splice(0));
       const middleOf = (selector: string): Promise<Point> =>
         person.look((root, wanted) => {
           const one = [...root.querySelectorAll(wanted)].find((each) => each.checkVisibility());
@@ -693,7 +747,7 @@ test("a long press opens the menu of the page and of a mark just put down", {
       return `${Math.round(width)} x ${Math.round(height)}`;
     });
   const size = await sizeOfMark();
-  await pressLong(page, person, { at: to, wanted: ofNew });
+  await pressLong(page, person, { at: to, wanted: ["Hide this mark", "Copy as text", "Delete"] });
   await page.keyboard.press("Escape");
   await page.mouse.move(300, 200, { steps: 4 });
   assert.equal(await sizeOfMark(), size, "the finger that held its corner let it go");
