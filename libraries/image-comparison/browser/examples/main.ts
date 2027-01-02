@@ -11,10 +11,10 @@ import {
   type Lens,
   Looking,
   type Mark,
-  outlineLens,
   PictureTable,
   plainLens,
   repeatLens,
+  silhouetteLens,
   squintLens,
 } from "@melodic-software/image-comparison";
 
@@ -41,7 +41,7 @@ const table = new PictureTable({
   },
   matched: () => show(),
 });
-const lenses: readonly Lens[] = [plainLens, squintLens, outlineLens, repeatLens];
+const lenses: readonly Lens[] = [plainLens, squintLens, silhouetteLens, repeatLens];
 const help = make("p", { role: "status" });
 const choice = radioGroup({
   name: "Way to look",

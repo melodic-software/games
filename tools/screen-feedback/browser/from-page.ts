@@ -6,7 +6,7 @@ import { emptyState, merge } from "../core/log.ts";
 import { requestOn } from "../core/request-now.ts";
 import { pageAt } from "../core/url.ts";
 
-export interface FromAuthor {
+export interface FromPage {
   readonly request?: FeedbackRequest;
   readonly callouts?: readonly NewCallout[];
 }
@@ -19,10 +19,10 @@ function contentOf(callout: Callout): unknown {
   return [said, withoutIds, callout.target[0].selector];
 }
 
-export async function showFromAuthor(
+export async function showFromPage(
   agent: Pick<AgentSession, "read" | "request" | "withdraw" | "showCallouts">,
   page: string,
-  { request, callouts = [] }: FromAuthor,
+  { request, callouts = [] }: FromPage,
 ): Promise<void> {
   const state = merge(emptyState, (await agent.read()).events);
   const before = requestOn(state, page);

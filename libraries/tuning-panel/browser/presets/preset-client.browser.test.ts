@@ -12,7 +12,7 @@ interface Answer {
 }
 interface Shelf {
   readonly page: Page;
-  readonly sent: { readonly path: string; readonly set: string }[];
+  readonly sent: { readonly path: string; readonly preset: string }[];
   refusal?: Answer;
   answersAfter?: Promise<void>;
 }
@@ -20,7 +20,7 @@ interface Shelf {
 async function openShelf(t: TestContext): Promise<Shelf> {
   const page = await openPanel(t, { count: 2 });
   const shelf: Shelf = { page, sent: [] };
-  await page.route("**/sets/*", async (route) => {
+  await page.route("**/presets/*", async (route) => {
     const request = route.request();
     if (shelf.refusal) {
       await route.fulfill(shelf.refusal);
@@ -29,10 +29,12 @@ async function openShelf(t: TestContext): Promise<Shelf> {
     const path = new URL(request.url()).pathname;
     if (request.method() === "POST") {
       assert.equal(request.headers()["content-type"], "application/json");
-      shelf.sent.push({ path, set: request.postData() ?? "" });
+      shelf.sent.push({ path, preset: request.postData() ?? "" });
     }
     await shelf.answersAfter;
-    const kept = shelf.sent.filter((one) => one.path === path).map(({ set }) => JSON.parse(set));
+    const kept = shelf.sent
+      .filter((one) => one.path === path)
+      .map(({ preset }) => JSON.parse(preset));
     await route.fulfill({ json: kept });
   });
   return shelf;
@@ -46,27 +48,27 @@ async function turnTo(page: Page, digit: string): Promise<void> {
 async function saveAs(page: Page, digit: string, name: string): Promise<void> {
   await turnTo(page, digit);
   await page.keyboard.press("Control+s");
-  await page.getByLabel("Name of this set").fill(name);
+  await page.getByLabel("Name of this preset").fill(name);
   await page.keyboard.press("Enter");
 }
 
-test("a set is saved under a name, and comes back from the server", inBrowser, async (t) => {
+test("a preset is saved under a name, and comes back from the server", inBrowser, async (t) => {
   const { page, sent } = await openShelf(t);
-  const [sheet, setA] = [page.getByRole("dialog"), page.locator(".set-a")];
+  const [sheet, slotA] = [page.getByRole("dialog"), page.locator(".slot-a")];
   await saveAs(page, "8", "Gale");
   await sheet.waitFor({ state: "hidden" });
   assert.equal(sent.length, 1);
-  assert.equal(sent[0]?.path, "/sets/Stapler");
-  const { name, values } = JSON.parse(sent[0]?.set ?? "{}");
+  assert.equal(sent[0]?.path, "/presets/Stapler");
+  const { name, values } = JSON.parse(sent[0]?.preset ?? "{}");
   assert.deepEqual([name, values.subject, values.values["Value 1"].now], ["Gale", "Stapler", 8]);
 
   await page.keyboard.press("b");
   await turnTo(page, "3");
-  await setA.getByText("edited").waitFor();
-  assert.equal(await setA.locator(".set-name").textContent(), "Gale");
-  await page.getByRole("button", { name: "Put another set in A" }).click();
+  await slotA.getByText("edited").waitFor();
+  assert.equal(await slotA.locator(".slot-name").textContent(), "Gale");
+  await page.getByRole("button", { name: "Put another preset in A" }).click();
   await page.getByRole("menuitem", { name: "Gale" }).click();
-  await setA.getByText("edited").waitFor({ state: "hidden" });
+  await slotA.getByText("edited").waitFor({ state: "hidden" });
   assert.equal(await valueOne(page).getAttribute("aria-valuenow"), "8");
 });
 
@@ -74,7 +76,7 @@ test("what could not be saved stays in the sheet, with the reason", inBrowser, a
   const shelf = await openShelf(t);
   const { page, sent } = shelf;
   const sheet = page.getByRole("dialog");
-  const name = page.getByLabel("Name of this set");
+  const name = page.getByLabel("Name of this preset");
   await turnTo(page, "8");
   await page.keyboard.press("Control+s");
   await name.fill("x".repeat(41));
@@ -97,18 +99,22 @@ test("what could not be saved stays in the sheet, with the reason", inBrowser, a
   assert.equal(sent.length, 1);
 });
 
-test("sets that cannot be read are told, and the start is still offered", inBrowser, async (t) => {
-  const shelf = await openShelf(t);
-  const { page } = shelf;
-  shelf.refusal = { status: 200, contentType: "text/html", body: "<h1>Welcome</h1>" };
-  await page.keyboard.press("b");
-  await turnTo(page, "8");
-  await page.getByRole("button", { name: "Put another set in A" }).click();
-  await page.getByRole("menuitem", { name: "The saved sets could not be read" }).waitFor();
-  await page.getByRole("menuitem", { name: "Start" }).click();
-  await page.locator(".set-a").getByText("edited").waitFor({ state: "hidden" });
-  assert.equal(await valueOne(page).getAttribute("aria-valuenow"), "5");
-});
+test(
+  "presets that cannot be read are told, and the start is still offered",
+  inBrowser,
+  async (t) => {
+    const shelf = await openShelf(t);
+    const { page } = shelf;
+    shelf.refusal = { status: 200, contentType: "text/html", body: "<h1>Welcome</h1>" };
+    await page.keyboard.press("b");
+    await turnTo(page, "8");
+    await page.getByRole("button", { name: "Put another preset in A" }).click();
+    await page.getByRole("menuitem", { name: "The saved presets could not be read" }).waitFor();
+    await page.getByRole("menuitem", { name: "Start" }).click();
+    await page.locator(".slot-a").getByText("edited").waitFor({ state: "hidden" });
+    assert.equal(await valueOne(page).getAttribute("aria-valuenow"), "5");
+  },
+);
 
 test("A value changed while a slow server saved could not be saved.", inBrowser, async (t) => {
   const shelf = await openShelf(t);
@@ -121,9 +127,9 @@ test("A value changed while a slow server saved could not be saved.", inBrowser,
   await turnTo(page, "3");
   await page.keyboard.press("b");
   resolve();
-  const setA = page.locator(".set-a");
-  await setA.getByText("Gale").waitFor();
-  await setA.getByText("edited").waitFor();
-  assert.equal(JSON.parse(sent[0]?.set ?? "{}").values.values["Value 1"].now, 8);
+  const slotA = page.locator(".slot-a");
+  await slotA.getByText("Gale").waitFor();
+  await slotA.getByText("edited").waitFor();
+  assert.equal(JSON.parse(sent[0]?.preset ?? "{}").values.values["Value 1"].now, 8);
   assert.ok(await page.getByRole("button", { name: "Save" }).isEnabled());
 });

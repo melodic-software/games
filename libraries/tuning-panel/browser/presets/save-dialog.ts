@@ -2,7 +2,7 @@ import { button, make, reasonOf, say, withinTime } from "@melodic-software/desig
 import type { ValueBook } from "@melodic-software/tuning-values/value-store.ts";
 
 import { word } from "../strings.ts";
-import type { SetStore } from "./preset-store.ts";
+import type { PresetStore } from "./preset-store.ts";
 
 const milliseconds = 8000;
 const closesAfter = 500;
@@ -12,8 +12,8 @@ interface Given {
   readonly subjectNow: () => string;
 }
 
-/** Asks for a name and saves the set in use under it. The words stay when saving fails. */
-export function saveSheet({ book, subjectNow }: Given, store: SetStore) {
+/** Asks for a name and saves the values in use under it. The words stay when saving fails. */
+export function saveSheet({ book, subjectNow }: Given, store: PresetStore) {
   const input = make("input", { class: "field", "aria-label": word("save.name") });
   const told = make("p", { class: "save-told", role: "status" });
   const save = button(
@@ -59,8 +59,8 @@ export function saveSheet({ book, subjectNow }: Given, store: SetStore) {
     told.classList.remove("problem");
     try {
       const sent = book.sending(subject);
-      const set = { name, values: book.valuesOf(subject) };
-      await withinTime({ milliseconds }, () => store.save(subject, set));
+      const preset = { name, values: book.valuesOf(subject) };
+      await withinTime({ milliseconds }, () => store.save(subject, preset));
       book.keepAs(subject, name, sent);
       say(told, word("save.saved"));
       setTimeout(() => node.close(), closesAfter);
