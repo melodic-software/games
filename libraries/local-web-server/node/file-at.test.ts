@@ -47,6 +47,23 @@ describe("one file", withNetwork, async () => {
     assert.deepEqual([headers["accept-ranges"], headers["content-type"]], ["bytes", "video/webm"]);
   });
 
+  test("A long film held its line until all of it was sent.", async () => {
+    const film = put("long.webm", "");
+    truncateSync(film, 2_500_000);
+    const ranges: string[] = [];
+    for (const range of ["bytes=0-", "bytes=1000000-", "bytes=2000000-", "bytes=5-1999999"]) {
+      const { status, headers, text } = await ask(address, "/long.webm", { headers: { range } });
+      assert.deepEqual([status, Number(headers["content-length"])], [206, text.length]);
+      ranges.push(String(headers["content-range"]));
+    }
+    assert.deepEqual(ranges, [
+      "bytes 0-999999/2500000",
+      "bytes 1000000-1999999/2500000",
+      "bytes 2000000-2499999/2500000",
+      "bytes 5-1999999/2500000",
+    ]);
+  });
+
   test("a file that did not change is not sent again, and one that did is", async () => {
     put("map.png", "old");
     const { headers } = await ask(address, "/map.png");

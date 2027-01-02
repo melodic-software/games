@@ -5,5 +5,6 @@
   "stillOpen": "Not every question has an answer yet, so this round cannot be finished.",
   "openedElsewhere": "This page was opened again in another window.",
   "drawnAnew": "The letters were given out anew, or a file was changed, after this page was opened. What it sent is only in the history of the answers. Load the page again.",
+  "fileMissing": "A file of this round is missing or cannot be read. Once it is back, the round goes on.",
   "unreadable": "{file} cannot be read. Move it away, then load this page again."
 }

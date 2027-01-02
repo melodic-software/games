@@ -59,6 +59,7 @@ export function serveRound({ round, copies, game, port }: Given): Promise<LocalS
       "GET /shows/": async ({ rest, query }) =>
         fileAt(await fileOf(await round.showAt(rest), query), { isAnonymous: round.isBlind }),
       "GET /game": () => game?.state(),
+      "GET /newer/": ({ rest }) => round.untilNewer?.(Number(rest)),
       "POST /opening": () => round.open(),
       "POST /answer": ({ sent }) => round.save(sent),
     },

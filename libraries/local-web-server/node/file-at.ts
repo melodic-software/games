@@ -11,6 +11,7 @@ import { Refusal } from "./http-error.ts";
 import words from "./local-web-server.en.json" with { type: "json" };
 
 const text = "text/plain; charset=utf-8";
+const mostBytesAtOnce = 1_000_000;
 const askAgain = "private, no-cache";
 const typeOf: Readonly<Record<string, string>> = {
   ".avif": "image/avif",
@@ -73,7 +74,8 @@ export class LocalFile {
  * the path from a list of your own, films.get(rest), and never from the address. Without a path,
  * nothing is there. An anonymous file is for people who must not know which file it is: no header
  * says its date, or its size. Only a film or a sound tells its size, because a browser cannot jump
- * in it otherwise.
+ * in it otherwise. Whoever asks for all that follows a place gets a piece of it, and asks again for
+ * the next. Otherwise a few long films hold every line of a browser, and nothing else gets through.
  */
 export function fileAt(
   path: string | undefined,
@@ -172,6 +174,9 @@ function partOf(range = "", size: number): { start: number; end: number } | unde
     return undefined;
   }
   return first
-    ? { start: Number(first), end: Math.min(last ? Number(last) : size, size - 1) }
+    ? {
+        start: Number(first),
+        end: Math.min(last ? Number(last) : Number(first) + mostBytesAtOnce - 1, size - 1),
+      }
     : { start: Math.max(0, size - Number(last)), end: size - 1 };
 }

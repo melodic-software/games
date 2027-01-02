@@ -1,3 +1,5 @@
+import { constants } from "node:http2";
+
 import { Refusal } from "@melodic-software/local-web-server";
 
 import type { BlindOpening, BlindReceipt } from "../core/blind-round.ts";
@@ -5,19 +7,36 @@ import { drawnAnew } from "../core/conflict-status.ts";
 import type { DesignAnswer } from "../core/generated/design-answer.ts";
 import { keepAnswers } from "./answer-files.ts";
 import { forPage, fromPage, isFromPage, refuseLateChoice } from "./blind-answers.ts";
-import { type DrawnAnswer, fingerprintOf, obstacleIn, withDraw } from "./blind-draw.ts";
+import {
+  type DrawnAnswer,
+  isSettled,
+  obstacleIn,
+  openFingerprint,
+  withDraw,
+} from "./blind-draw.ts";
 import { openBlindEvents } from "./blind-events.ts";
 import { drawnFiles, hiddenPlan, revealOf } from "./blind-plan.ts";
 import words from "./design-options.en.json" with { type: "json" };
 import { type OpenedRound, type RoundGiven, showAddress } from "./plan-round.ts";
 
+const { HTTP_STATUS_SERVICE_UNAVAILABLE: notNow } = constants;
+
 export async function openBlindRound(given: RoundGiven): Promise<OpenedRound> {
   const { plan, shows, folder, file, tell } = given;
   const draws = new Map<string, DrawnAnswer>();
   const events = openBlindEvents({ plan, file, tell });
+  const fingerprintNow = openFingerprint(plan, shows);
 
+  async function fingerprintFor(answer: DesignAnswer | null): Promise<string> {
+    if (answer && isSettled(plan, answer)) {
+      return answer.fingerprint;
+    }
+    return fingerprintNow().catch(() => {
+      throw new Refusal(words.fileMissing, notNow);
+    });
+  }
   async function prepared(before: DesignAnswer | null): Promise<DrawnAnswer> {
-    const fingerprint = await fingerprintOf(plan, shows);
+    const fingerprint = await fingerprintFor(before);
     const obstacle = before && obstacleIn(fingerprint, before);
     if (obstacle) {
       const all = `This round cannot be shown. ${obstacle} Give the round another id. The answer: ${file}`;
@@ -28,6 +47,13 @@ export async function openBlindRound(given: RoundGiven): Promise<OpenedRound> {
   function remember(answer: DesignAnswer | null): DrawnAnswer {
     const drawn = answer as DrawnAnswer;
     draws.set(drawn.drawId, drawn);
+    return drawn;
+  }
+  async function drawnFor(drawId: string): Promise<DrawnAnswer> {
+    const drawn = draws.get(drawId);
+    if (!drawn || drawn.fingerprint !== (await fingerprintFor(drawn))) {
+      throw new Refusal(words.drawnAnew, drawnAnew);
+    }
     return drawn;
   }
   const answers = keepAnswers({
@@ -73,14 +99,17 @@ export async function openBlindRound(given: RoundGiven): Promise<OpenedRound> {
       if (round !== plan.id) {
         throw new Refusal(words.anotherRound);
       }
-      const drawn = draws.get(drawId);
-      if (drawn?.fingerprint !== (await fingerprintOf(plan, shows))) {
-        await answers.noteRefused({ drawId, sent: said });
-        throw new Refusal(words.drawnAnew, drawnAnew);
-      }
+      const drawn = await drawnFor(drawId).catch(async (refusal: unknown) => {
+        await answers.noteRefusedOnce({ drawId, sent: said });
+        throw refusal;
+      });
       const answer = fromPage(said, drawn);
       await answers.save({ visit, knows, answer });
       return { isSaved: true, ...revealIn(answer) };
+    },
+    async untilNewer(visit) {
+      await answers.untilNewer(visit);
+      return new Response("data: newer\n\n", { headers: { "content-type": "text/event-stream" } });
     },
     async showAt(rest) {
       const [drawId = "", index] = rest.split("/");

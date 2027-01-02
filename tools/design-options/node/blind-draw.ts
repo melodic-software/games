@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
+import { stat } from "node:fs/promises";
 
 import { inRandomOrder } from "@melodic-software/random-order";
 
@@ -14,20 +15,43 @@ export type DrawnAnswer = DesignAnswer &
 
 const firstLetter = "A".charCodeAt(0);
 
-async function contentOf({ file, piece }: ShowFile): Promise<unknown> {
+async function digestOf(file: string): Promise<string> {
   const hash = createHash("sha256");
   for await (const part of createReadStream(file)) {
     hash.update(part);
   }
-  return [hash.digest("hex"), piece];
+  return hash.digest("hex");
 }
 
-/** Changes with everything that a person compares: the questions, their options, and what the files show. */
-export async function fingerprintOf(
-  { questions }: Plan,
-  shows: readonly ShowFile[],
-): Promise<string> {
-  const contents = await Promise.all(shows.map(contentOf));
+function openDigests() {
+  const known = new Map<string, { readonly mark: string; readonly digest: string }>();
+  return async (file: string): Promise<string> => {
+    const { dev, ino, size, mtimeNs, ctimeNs } = await stat(file, { bigint: true });
+    const mark = [dev, ino, size, mtimeNs, ctimeNs].join();
+    const before = known.get(file);
+    if (before?.mark === mark) {
+      return before.digest;
+    }
+    const digest = await digestOf(file);
+    known.set(file, { mark, digest });
+    return digest;
+  };
+}
+
+/**
+ * Changes with everything that a person compares: the questions, their options, and what the files
+ * show. It fails if a file cannot be read.
+ */
+export function openFingerprint(plan: Plan, shows: readonly ShowFile[]): () => Promise<string> {
+  const digestNow = openDigests();
+  return async () =>
+    fingerprintOf(
+      plan,
+      await Promise.all(shows.map(async ({ file, piece }) => [await digestNow(file), piece])),
+    );
+}
+
+function fingerprintOf({ questions }: Plan, contents: readonly unknown[]): string {
   const contentAt = new Map(contents.map((content, index) => [showAddress(index), content]));
   const compared = questions.map(({ id, question, options }) => [
     id,
@@ -44,6 +68,19 @@ export async function fingerprintOf(
 
 const isDrawnFor = (fingerprint: string, answer: DesignAnswer): answer is DrawnAnswer =>
   answer.fingerprint === fingerprint;
+
+const asked = (questions: readonly (PlannedQuestion | Comparison)[]): string =>
+  JSON.stringify(
+    questions.map(({ id, question, options }) => [
+      id,
+      question,
+      options.map((option) => option.id).toSorted(),
+    ]),
+  );
+
+/** After the end the choices are fixed, so what happens to the files does not matter any more. */
+export const isSettled = (plan: Plan, answer: DesignAnswer): answer is DrawnAnswer =>
+  answer.isFinished && asked(plan.questions) === asked(answer.comparisons ?? []);
 
 const isAnswered = ({ isFinished, words, comparisons = [] }: DesignAnswer): boolean =>
   isFinished ||

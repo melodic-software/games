@@ -32,7 +32,7 @@ export interface DesignAnswer {
    */
   drawId?: string;
   /**
-   * Only in a blind round: a SHA-256 digest of all that was compared, which is the questions, their options and the content of their files. If it changes after something was answered, the round needs another id.
+   * Only in a blind round: a SHA-256 digest of all that was compared, which is the questions, their options and the content of their files. If it changes after something was answered and before the end, the round needs another id.
    */
   fingerprint?: string;
   /**

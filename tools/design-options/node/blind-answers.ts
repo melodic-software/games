@@ -53,7 +53,7 @@ export const isFromPage = (drawId: unknown, sent: unknown): boolean =>
 export function fromPage(sent: unknown, kept: DrawnAnswer): DrawnAnswer {
   const { changedAt, isFinished, words: aboutAll, replies } = Object(sent);
   const replyTo = (id: string): { preference?: unknown; words?: unknown } =>
-    Object(Array.isArray(replies) && replies.find((one) => Object(one).id === id));
+    Object(replies.find((one: unknown) => Object(one).id === id));
   const comparisons = kept.comparisons.map((one) => {
     const own = replyTo(one.id);
     return { ...one, preference: inIds(own.preference, one), words: own.words as string };

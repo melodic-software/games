@@ -41,6 +41,8 @@ export interface OpenedRound {
   readonly isBlind: boolean;
   open(): Promise<Opening | BlindOpening>;
   save(sent: unknown): Promise<BlindReceipt>;
+  /** One event for a page, once a newer window was opened after it. */
+  untilNewer?(visit: number): Promise<Response>;
   showAt(rest: string): Promise<ShowFile | undefined>;
   close(): ToolEvent;
 }

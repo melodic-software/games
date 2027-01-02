@@ -9,13 +9,7 @@ import { answerTo } from "../core/answer.ts";
 import type { BlindOpening, LetterPreference } from "../core/blind-round.ts";
 import type { DesignAnswer } from "../core/generated/design-answer.ts";
 import { openBlind, post, sendBlind } from "./fixtures/fake-page.ts";
-import {
-  blindRound,
-  hiddenWords,
-  manyOptions,
-  smallRound,
-  variedRound,
-} from "./fixtures/small-round.ts";
+import { blindRound, hiddenWords, manyOptions, smallRound } from "./fixtures/small-round.ts";
 import { openPracticeRound, type PracticeRound } from "./fixtures/temporary-round.ts";
 
 const tie: LetterPreference = { says: "no-difference" };
@@ -291,18 +285,6 @@ test("A page from before a change of the options named the wrong option at its e
   assert.equal((await fetch(new URL(address, home))).status, 404);
 });
 
-test("A page from before a new question finished the round with that question open.", async () => {
-  const round = openPracticeRound(blindRound({ questions: [water] }));
-  const home = await round.start();
-  const old = await openBlind(home);
-  await round.stop();
-  round.change(blindRound());
-  await round.start();
-  assert.equal((await pageOf(home, old)({ isFinished: true }, tie)).status, 410);
-  assert.equal(round.answer()?.isFinished, false);
-  assert.equal(round.answer()?.comparisons?.length, 2);
-});
-
 test("A change of a question that was answered lost the choice and the words.", async () => {
   const changes: Readonly<Record<string, object>> = {
     "a question is gone": blindRound({ questions: [frog] }),
@@ -486,16 +468,65 @@ test("A new title of the round never reached the kept answer.", async () => {
   assert.deepEqual(round.answer(), { ...kept, title: "Frog Hop, the second round" });
 });
 
-test("A film or a sound told its date, or a browser could not jump in it.", async () => {
-  const round = openPracticeRound(variedRound());
+const pictureOf = ({ folder }: PracticeRound): string => join(folder, "pictures/thundercloud.png");
+
+test("A file that was missing for a while broke the round, or lost an answer.", async () => {
+  const round = openPracticeRound(blindRound());
   const home = await round.start();
-  const opening = await openBlind(home);
-  const address = addressesIn(opening).at(-1) ?? "";
-  const part = await fetch(new URL(address, home), { headers: { range: "bytes=2-5" } });
-  assert.deepEqual([part.status, (await part.arrayBuffer()).byteLength], [206, 4]);
-  const headers = [...part.headers.keys()];
+  const say = pageOf(home, await openBlind(home));
+  await say({}, prefer("A"));
+  const kept = round.answer();
+  const aside = join(round.folder, "aside");
+  renameSync(pictureOf(round), aside);
+  const before = round.history().length;
+  const reason = /^A file of this round is missing or cannot be read\./;
+  for (const late of [await say({}, prefer("B")), await say({}, prefer("B"))]) {
+    assert.deepEqual([late.status, reason.test(late.text)], [503, true], late.text);
+  }
+  const noted = round.history().slice(before);
   assert.deepEqual(
-    headers.filter((name) => /etag|modified|disposition/.test(name)),
-    [],
+    noted.map(({ refused, sent }) => [refused, sent.replies[0].preference]),
+    [[true, prefer("B")]],
+    "what is sent again and again is noted once",
   );
+  const opening = await post(`${home}opening`, {});
+  assert.deepEqual([opening.status, reason.test(await opening.text())], [503, true]);
+  assert.deepEqual(round.answer(), kept);
+
+  renameSync(aside, pictureOf(round));
+  assert.equal((await say({}, prefer("B"))).status, 200);
+  assert.deepEqual((await openBlind(home)).answer.replies[0]?.preference, prefer("B"));
+});
+
+test("A missing file gave out the letters anew.", async () => {
+  const round = openPracticeRound(blindRound());
+  const home = await round.start();
+  const { drawId } = await openBlind(home);
+  const aside = join(round.folder, "aside");
+  renameSync(pictureOf(round), aside);
+  await post(`${home}opening`, {});
+  renameSync(aside, pictureOf(round));
+  assert.equal((await openBlind(home)).drawId, drawId);
+});
+
+test("After the end a changed file blocked words, or let a choice change.", async () => {
+  const round = openPracticeRound(blindRound());
+  const home = await round.start();
+  const say = pageOf(home, await openBlind(home));
+  await say({ isFinished: true }, prefer("A"), tie);
+  const kept = round.answer()?.comparisons;
+  const stillAddsWords = async (when: string, own = say): Promise<void> => {
+    const late = await own({}, prefer("B"));
+    assert.deepEqual([late.status, /choices are fixed/.test(late.text)], [403, true], when);
+    assert.equal((await own({ words: when })).status, 200, when);
+    assert.deepEqual([round.answer()?.words, round.answer()?.comparisons], [when, kept]);
+  };
+  swapPictures(round);
+  await stillAddsWords("swapped");
+  await stillAddsWords("swapped and loaded again", pageOf(home, await openBlind(home)));
+  await round.stop();
+  await round.start();
+  await stillAddsWords("swapped and started again", pageOf(home, await openBlind(home)));
+  rmSync(pictureOf(round));
+  await stillAddsWords("missing and loaded again", pageOf(home, await openBlind(home)));
 });

@@ -44,28 +44,40 @@ export function openSending<Answer extends { readonly changedAt: number }>({
   const knows = new Set([start.changedAt]);
   let isOver = false;
 
+  function tellUntilOver(trouble: Trouble | undefined): void {
+    if (!isOver) {
+      tell(trouble);
+    }
+  }
+  function end(trouble: Trouble): void {
+    tellUntilOver(trouble);
+    isOver = true;
+    saver.node.hidden = true;
+  }
   const saver: Saving<Answer> = saving({
     async send(answer, signal) {
       knows.add(answer.changedAt);
       try {
         const response = await post("/answer", { ...opening, knows: [...knows], answer }, signal);
-        const end = endAt.get(response.status);
-        if (end) {
-          isOver = true;
-          saver.node.hidden = true;
-          tell(end);
+        const ending = endAt.get(response.status);
+        if (ending) {
+          end(ending);
           return;
         }
         await arrived(answer, await refuseTrouble(response));
       } catch (error) {
-        tell({ kind: "unreachable", error });
+        tellUntilOver({ kind: "unreachable", error });
         throw error;
       }
-      tell(undefined);
+      tellUntilOver(undefined);
     },
   });
   return {
     node: saver.node,
+    end,
+    get isOver(): boolean {
+      return isOver;
+    },
     knows: (): number[] => [...knows],
     give(answer: Answer, pauseMilliseconds: number): void {
       if (!isOver) {

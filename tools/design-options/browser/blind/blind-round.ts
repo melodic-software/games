@@ -53,13 +53,14 @@ export async function openBlindRound({ screen, opening, trouble, tell }: Given):
     start: opening.answer,
     tell(problem) {
       if (problem && problem.kind !== "unreachable") {
+        newer.close();
         stop();
       }
       tell(problem);
     },
     async arrived(_answer, response) {
       const { reveal }: BlindReceipt = await response.json();
-      if (reveal) {
+      if (reveal && !sending.isOver) {
         showReveal(reveal);
       }
     },
@@ -224,10 +225,11 @@ export async function openBlindRound({ screen, opening, trouble, tell }: Given):
   }
   function stop(): void {
     isStopped = true;
-    asked.sounds.silence();
-    closer.wall.silence();
     for (const node of [steps.node, ...Object.values(pages)]) {
       node.inert = true;
+      for (const media of node.querySelectorAll<HTMLMediaElement>("audio, video")) {
+        media.pause();
+      }
     }
   }
   function finish(): void {
@@ -250,6 +252,7 @@ export async function openBlindRound({ screen, opening, trouble, tell }: Given):
     before.dispose();
     closer.wall.dispose();
     const ending = openRevealPage({ plan, session, reveal });
+    pages.reveal = ending.node;
     page.append(ending.node);
     view = "reveal";
     page.dataset["view"] = view;
@@ -283,4 +286,6 @@ export async function openBlindRound({ screen, opening, trouble, tell }: Given):
   if (opening.reveal) {
     showReveal(opening.reveal);
   }
+  const newer = new EventSource(`/newer/${visit}`);
+  newer.addEventListener("message", () => sending.end({ kind: "taken over" }));
 }

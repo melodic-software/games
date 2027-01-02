@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { renameSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 
 import type { Page } from "playwright-core";
@@ -6,7 +8,7 @@ import type { Page } from "playwright-core";
 import {
   boxesOf,
   inBrowser,
-  openBeside,
+  openPage,
   openRoundPage,
   press,
   viewOf,
@@ -159,16 +161,6 @@ test("On a narrow page a blind round was wider than the screen.", inBrowser, asy
   await press(page, "Escape Enter 0 Enter Enter");
   await page.getByRole("heading", { name: "This round is finished" }).waitFor();
   assert.ok(await isInside(".blind-reveal :is(.field, .small-picture, h1, h3)"));
-});
-
-test("An older window of a blind round said that its choices are kept.", inBrowser, async (t) => {
-  const { round, page } = await openRoundPage(t, blindRound());
-  await page.keyboard.press("Enter");
-  const newer = await openBeside(page);
-  await newer.getByRole("button", { name: "Begin" }).waitFor();
-  await page.keyboard.press("1");
-  await page.getByText("What you choose here is not saved.").waitFor();
-  assert.deepEqual(preferencesIn(round), [null, null]);
 });
 
 test(
@@ -373,21 +365,85 @@ test("Each opening kept another copy of every film and sound.", inBrowser, async
   assert.equal(await page.locator("html").getAttribute("data-copies"), null);
 });
 
-test(
-  "A page that was over went on playing a sound that nobody could stop.",
-  inBrowser,
-  async (t) => {
-    const { page } = await openRoundPage(t, variedRound());
-    await press(page, "Enter PageUp");
-    await page.getByRole("button", { name: "Play", exact: true }).first().click();
-    await page.getByRole("button", { name: "Pause", exact: true }).waitFor();
-    const newer = await openBeside(page);
-    await newer.getByRole("button", { name: "Begin" }).waitFor();
-    await page.keyboard.press("1");
-    await page.getByText("What you choose here is not saved.").waitFor();
-    const isPaused = await page
-      .locator("audio")
-      .evaluateAll((all) => all.map((one) => (one as HTMLAudioElement).paused));
-    assert.deepEqual(isPaused, [true, true]);
-  },
-);
+const played = (page: Page): Promise<boolean[]> =>
+  page
+    .locator("audio")
+    .evaluateAll((all) => all.map((one) => !(one as HTMLAudioElement).paused).filter(Boolean));
+const waysTo: Readonly<Record<string, string>> = {
+  start: "",
+  question: "Enter PageUp",
+  closer: "Enter PageUp z",
+  check: "Enter 1 Enter 1 Enter 1 Enter",
+  reveal: "Enter 1 Enter 1 Enter 1 Enter Enter",
+};
+for (const [view, keys] of Object.entries(waysTo)) {
+  test(
+    `A page that was replaced went on by itself, or took input: ${view}.`,
+    inBrowser,
+    async (t) => {
+      const { round, page } = await openRoundPage(t, variedRound());
+      if (keys) {
+        await press(page, keys);
+      }
+      await page.locator(`.round[data-view="${view}"]`).waitFor();
+      const play = page.getByRole("button", { name: "Play", exact: true }).first();
+      const hasSound = ["question", "closer", "reveal"].includes(view);
+      if (hasSound) {
+        await play.click();
+        await page.getByRole("button", { name: "Pause", exact: true }).waitFor();
+        assert.deepEqual(await played(page), [true]);
+      }
+      if (keys.includes("1")) {
+        await round.kept(({ comparisons = [] }) => comparisons.every((one) => one.preference));
+      }
+      const kept = round.answer();
+
+      const newer = await openPage(t, page.url());
+      await page.getByText("What you choose here is not saved.").waitFor();
+      assert.deepEqual(await played(page), []);
+      const main = page.locator(".round > main:not([hidden])");
+      assert.equal(await main.evaluate((node) => (node as HTMLElement).inert), true);
+      await press(page, "1 Enter w x");
+      assert.equal(await viewOf(page), view);
+      assert.deepEqual(round.answer(), kept);
+      assert.equal(await newer.getByRole("alert").count(), 0, "the newer page goes on");
+    },
+  );
+}
+
+test("The page did not say that a file is missing, or never went on.", inBrowser, async (t) => {
+  const { round, page } = await openRoundPage(t, blindRound());
+  const picture = join(round.folder, "pictures/thundercloud.png");
+  const aside = join(round.folder, "aside");
+  await page.keyboard.press("Enter");
+  renameSync(picture, aside);
+  await page.keyboard.press("1");
+  await page.getByRole("alert").getByText("A file of this round is missing").waitFor();
+  assert.deepEqual(leaksIn(await allOnPage(page)), []);
+  renameSync(aside, picture);
+  await round.kept(({ comparisons }) => comparisons?.[0]?.preference !== null);
+  await page.getByRole("alert").waitFor({ state: "hidden" });
+});
+
+test("A reply that came late brought a replaced page back to life.", inBrowser, async (t) => {
+  const { round, page } = await openRoundPage(t, blindRound());
+  await press(page, "Enter 0 Enter 0 Enter");
+  await round.kept(({ comparisons = [] }) => comparisons.every((one) => one.preference));
+  const replaced = Promise.withResolvers<void>();
+  const arrived = page.waitForResponse("**/answer");
+  await page.route("**/answer", async (route) => {
+    const response = await route.fetch();
+    await replaced.promise;
+    await route.fulfill({ response });
+  });
+  await page.keyboard.press("Enter");
+  await round.kept(({ isFinished }) => isFinished);
+  await openPage(t, page.url());
+  const told = page.getByText("What you choose here is not saved.");
+  await told.waitFor();
+  replaced.resolve();
+  await (await arrived).finished();
+  await page.evaluate(() => new Promise((done) => setTimeout(done)));
+  assert.equal(await viewOf(page), "check");
+  assert.ok(await told.isVisible());
+});

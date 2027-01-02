@@ -56,6 +56,8 @@ export function keepAnswers({
 }: Given) {
   const kept = jsonFolder(folder);
   let visit = 0;
+  let newer = Promise.withResolvers<void>();
+  let lastRefused = "";
   let turn: Promise<unknown> = Promise.resolve();
 
   function inTurn<Done>(work: () => Promise<Done>): Promise<Done> {
@@ -99,7 +101,19 @@ export function keepAnswers({
   return {
     now: () => inTurn(read),
     prepare: () => inTurn(prepare),
-    noteRefused: (what: object) => inTurn(() => note({ refused: true, ...what })),
+    noteRefusedOnce: (what: object) =>
+      inTurn(async () => {
+        const refused = JSON.stringify(what);
+        if (refused !== lastRefused) {
+          await note({ refused: true, ...what });
+          lastRefused = refused;
+        }
+      }),
+    async untilNewer(own: number): Promise<void> {
+      while (own >= visit) {
+        await newer.promise;
+      }
+    },
 
     open: () =>
       inTurn(async () => {
@@ -108,6 +122,8 @@ export function keepAnswers({
         }
         const answer = await prepare();
         visit = Math.max(Date.now(), visit + 1);
+        newer.resolve();
+        newer = Promise.withResolvers();
         opened?.(answer);
         return { visit, answer };
       }),
