@@ -12,11 +12,10 @@ import {
   sendAnswer,
 } from "./request-handler.ts";
 
+type Join = (request: IncomingMessage, socket: Duplex, head: Buffer) => void;
 interface Joinable {
-  on(
-    event: "upgrade",
-    join: (request: IncomingMessage, socket: Duplex, head: Buffer) => void,
-  ): unknown;
+  on(event: "upgrade", join: Join): unknown;
+  off(event: "upgrade", join: Join): unknown;
   listenerCount(event: "upgrade"): number;
 }
 interface Server {
@@ -30,6 +29,18 @@ interface Server {
     readonly logger: { warn(message: string): void };
     readonly server: { readonly middlewareMode: boolean | { readonly server: Joinable } };
   };
+}
+
+const joins = new WeakMap<Joinable, Map<string, Join>>();
+
+function joinAgain(joined: Joinable, name: string, join: Join): void {
+  const known = joins.get(joined) ?? new Map<string, Join>();
+  const before = known.get(name);
+  if (before) {
+    joined.off("upgrade", before);
+  }
+  joined.on("upgrade", join);
+  joins.set(joined, known.set(name, join));
 }
 
 /** Vite takes this as a plugin, while developing and for a built copy. */
@@ -54,7 +65,7 @@ export function forVite(name: string, given: Given): VitePlugin {
     const { middlewareMode } = config.server;
     const joined = typeof middlewareMode === "object" ? middlewareMode.server : httpServer;
     if (hasSockets && joined) {
-      joined.on("upgrade", (request, socket, head) => {
+      joinAgain(joined, name, (request, socket, head) => {
         const isForNobodyElse = joined.listenerCount("upgrade") === 1;
         if (isOurs(request, forSockets) || isForNobodyElse) {
           void joinSocket(given, request, socket, head);

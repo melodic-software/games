@@ -108,10 +108,12 @@ test(
       told.join("\n"),
       /^"talks" cannot open WebSocket connections, .*server: { middlewareMode: { server } }\.$/,
     );
-    const { middlewares } = await open({ server: site });
+    const vite = await open({ server: site });
     assert.equal(told.length, 1);
     assert.equal(site.listenerCount("upgrade"), 1, "a plugin that only reads takes no sockets");
-    site.on("request", middlewares).listen(0, "127.0.0.1");
+    await vite.restart();
+    assert.equal(site.listenerCount("upgrade"), 1, "a second start takes the place of the first");
+    site.on("request", vite.middlewares).listen(0, "127.0.0.1");
     context.after(() => site.close());
     await once(site, "listening");
     const address = `http://127.0.0.1:${(site.address() as AddressInfo).port}/`;

@@ -85,6 +85,10 @@ export function valueEditor(screen: Pick<PartsScreen, "wear">, given: Given): Va
   compare.title = word("compare.two");
 
   function holdAgain(spot: Spot): void {
+    if (spot.subject !== state.subject) {
+      tray.endBoth();
+      state.subject = spot.subject;
+    }
     find.clear();
     list.hold(spot);
   }
