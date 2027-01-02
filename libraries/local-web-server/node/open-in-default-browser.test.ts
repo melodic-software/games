@@ -19,7 +19,7 @@ test("only an address that a local server made is opened", () => {
     "--help",
   ]) {
     assert.throws(
-      () => openInDefaultBrowser({ address }, () => undefined),
+      () => openInDefaultBrowser({ address }, () => undefined, true),
       /local server/,
       address,
     );

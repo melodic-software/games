@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -61,6 +62,7 @@ function standInOpener(context: TestContext, behavior: keyof typeof openers) {
     }
     rmSync(folder, { recursive: true, force: true });
   });
+  const program = join(folder, "xdg-open");
   const body = openers[behavior];
   if (body !== undefined) {
     const code = `#!${process.execPath}
@@ -68,10 +70,10 @@ const line = JSON.stringify({ words: process.argv.slice(2), pid: process.pid });
 process.getBuiltinModule("node:fs").appendFileSync(${JSON.stringify(log)}, line + "\\n");
 ${body}
 `;
-    writeFileSync(join(folder, "xdg-open"), code, { mode: 0o755 });
+    writeFileSync(program, code, { mode: 0o755 });
   }
   changeEnvironmentForOneTest(context, { PATH: folder });
-  return asked;
+  return { asked, program };
 }
 
 async function until(isSo: () => boolean, areTimersMocked = false): Promise<void> {
@@ -102,15 +104,16 @@ export function testOpeningThePage({ start, runsInThisProcess }: ToolWithPage): 
     "the address is handed over once, as one argument, and printed",
     onLinux,
     async (context) => {
-      const asked = standInOpener(context, "opens");
+      const { asked } = standInOpener(context, "opens");
       changeEnvironmentForOneTest(context, forAPerson);
-      const { said, finish } = await start(context);
+      const { said, finish } = await start(context, true);
       await until(() => asked().length > 0 && addressIn(said()) !== undefined);
       await finish();
       assert.deepEqual(
         asked().map((one) => one.words),
         [[addressIn(said())]],
       );
+      assert.ok(said().includes(addressIn(said()) ?? ""), "the address has a line of its own");
       assert.equal(isToldByHand(said()), false);
     },
   );
@@ -122,7 +125,7 @@ export function testOpeningThePage({ start, runsInThisProcess }: ToolWithPage): 
       async (context) => {
         standInOpener(context, behavior);
         changeEnvironmentForOneTest(context, forAPerson);
-        const { said, finish } = await start(context);
+        const { said, finish } = await start(context, true);
         await until(() => isToldByHand(said()));
         assert.ok(addressIn(said()));
         await finish();
@@ -131,12 +134,12 @@ export function testOpeningThePage({ start, runsInThisProcess }: ToolWithPage): 
   }
 
   test("an opener that hangs is not waited for, and not stopped", onLinux, async (context) => {
-    const asked = standInOpener(context, "hangs");
+    const { asked } = standInOpener(context, "hangs");
     changeEnvironmentForOneTest(context, forAPerson);
     if (runsInThisProcess) {
       context.mock.timers.enable({ apis: ["setTimeout"] });
     }
-    const { said, finish } = await start(context);
+    const { said, finish } = await start(context, true);
     await until(() => asked().length > 0 && addressIn(said()) !== undefined, runsInThisProcess);
     if (runsInThisProcess) {
       context.mock.timers.tick(10_000);
@@ -151,27 +154,37 @@ export function testOpeningThePage({ start, runsInThisProcess }: ToolWithPage): 
   });
 
   test("an opener that hangs does not hold up the end of the tool", onLinux, async (context) => {
-    const asked = standInOpener(context, "hangs");
+    const { asked } = standInOpener(context, "hangs");
     changeEnvironmentForOneTest(context, forAPerson);
-    const { said, finish } = await start(context);
+    const { said, finish } = await start(context, true);
     await until(() => asked().length > 0 && addressIn(said()) !== undefined);
     await finish();
     assert.equal(isToldByHand(said()), false);
   });
 
   for (const [why, openBrowser, environment] of [
+    ["nobody asks for it", undefined, forAPerson],
     ["openBrowser is false", false, forAPerson],
-    ["it runs in CI", undefined, { ...forAPerson, CI: "true" }],
-    ["it runs in a test", undefined, { CI: undefined }],
+    ["it runs in CI", true, { ...forAPerson, CI: "true" }],
+    ["it runs in a test", true, { CI: undefined }],
   ] as const) {
     test(`no window opens when ${why}`, onLinux, async (context) => {
-      const asked = standInOpener(context, "opens");
+      const { asked, program } = standInOpener(context, "opens");
       changeEnvironmentForOneTest(context, environment);
       const { said, finish } = await start(context, openBrowser);
       await until(() => addressIn(said()) !== undefined);
       await finish();
-      assert.deepEqual(asked(), []);
+      const control = ["started after the tool has ended"];
+      execFileSync(program, control);
+      assert.deepEqual(
+        asked().map((one) => one.words),
+        [control],
+      );
       assert.equal(isToldByHand(said()), false);
+      assert.equal(
+        said().find((line) => line.includes("http://")),
+        addressIn(said()),
+      );
     });
   }
 }

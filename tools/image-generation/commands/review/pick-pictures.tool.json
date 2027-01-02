@@ -37,8 +37,8 @@
   "settings": {
     "openBrowser": {
       "type": "boolean",
-      "description": "Open the page in your own browser, except in CI and tests; the address is printed either way.",
-      "default": true
+      "description": "Also open the page in your own browser, except in CI and tests. Off by default: the link is printed either way.",
+      "default": false
     }
   },
   "writes": "image-pick-tally/2"

@@ -37,11 +37,11 @@ const packages = {
   "@melodic-software/localization": import.meta.resolve("@melodic-software/localization"),
 };
 
-/** Opens a page where a person judges pictures blind, and ends when that is finished. */
+/** Gives the link to a page where a person judges pictures blind, and ends when that is finished. */
 export async function askForPicks({
   port,
   lenses,
-  openBrowser = true,
+  openBrowser = false,
   ...given
 }: Wanted): Promise<ImagePickTally> {
   const table = openPickingTable(given);
@@ -77,8 +77,9 @@ export async function askForPicks({
       },
     },
   });
+  console.error(server.address);
   console.error(
-    `Open ${server.address} and pick. Every round is saved in ${given.picks} once it is judged, so you can stop and go on later.`,
+    `Open this page and pick. Every round is saved in ${given.picks} once it is judged, so you can stop and go on later.`,
   );
   using _opening = openInDefaultBrowser(server, console.error, openBrowser);
   return await finished.promise;

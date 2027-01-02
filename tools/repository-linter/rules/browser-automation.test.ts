@@ -250,3 +250,22 @@ test("checkBrowserAutomation understands split capture packages while still refu
     /unguarded\.ts automates a browser without guarding Element\.prototype\.requestPointerLock/,
   );
 });
+
+const card = "tools/kites/commands/judge-kites.tool.json";
+const unasked = /judge-kites\.tool\.json opens a page unasked: the default of openBrowser is /;
+
+test("checkBrowserAutomation refuses a command that opens a page unasked", () => {
+  for (const value of [true, "true", null]) {
+    const openBrowser = { type: "boolean", default: value };
+    assert.match(checkScripts({ [card]: JSON.stringify({ settings: { openBrowser } }) }), unasked);
+    const input = { properties: { openBrowser } };
+    assert.match(checkScripts({ [card]: JSON.stringify({ input }) }), unasked);
+  }
+});
+
+test("checkBrowserAutomation accepts a command that opens a page only when it is asked to", () => {
+  const openBrowser = { type: "boolean", default: false };
+  for (const content of [{ settings: { openBrowser } }, { input: { properties: {} } }]) {
+    assert.equal(checkScripts({ [card]: JSON.stringify(content) }), "");
+  }
+});

@@ -6,7 +6,8 @@ testOpeningThePage({
   runsInThisProcess: false,
   async start(_context, openBrowser) {
     const round = openPracticeRound();
-    await round.start(...(openBrowser === false ? ["--no-open-browser"] : []));
+    const asked = openBrowser ? "--open-browser" : "--no-open-browser";
+    await round.start(...(openBrowser === undefined ? [] : [asked]));
     return { said: () => round.said().split("\n"), finish: round.stop };
   },
 });

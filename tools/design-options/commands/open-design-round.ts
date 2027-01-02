@@ -47,7 +47,7 @@ function withFilesSeenFrom(folder: string, answer: DesignAnswer): DesignAnswer {
 }
 
 export async function run(given: Given, { tell }: Doors): Promise<ToolEvent> {
-  const { practice: isPractice, beginWith, by, port, openBrowser = true } = given;
+  const { practice: isPractice, beginWith, by, port, openBrowser = false } = given;
   const round = inNewWords(given.round);
   if (beginWith && !isPractice) {
     throw Object.assign(
@@ -79,7 +79,8 @@ export async function run(given: Given, { tell }: Doors): Promise<ToolEvent> {
   {
     await using server = await serveRound({ plan, shows, answers, copies, game, port });
     const kind = isPractice ? "Practice, the real answers are not touched" : plan.title;
-    console.error(`Open ${server.address} (${kind}). Ctrl+C ends it.`);
+    console.error(server.address);
+    console.error(`Open this page (${kind}). Ctrl+C ends it.`);
     using _opening = openInDefaultBrowser(server, console.error, openBrowser);
     await stopped;
   }

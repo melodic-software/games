@@ -27,7 +27,7 @@ const packages = {
 
 export async function run({
   port,
-  openBrowser = true,
+  openBrowser = false,
   ...given
 }: Given): Promise<ImageRankingTally> {
   const table = openRankingTable(given);
@@ -51,8 +51,9 @@ export async function run({
       },
     },
   });
+  console.error(server.address);
   console.error(
-    `Open ${server.address} and rank. Every key is saved in ${given.rankings}, so you can stop and go on later.`,
+    `Open this page and rank. Every key is saved in ${given.rankings}, so you can stop and go on later.`,
   );
   using _opening = openInDefaultBrowser(server, console.error, openBrowser);
   return await finished.promise;
