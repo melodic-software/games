@@ -176,15 +176,7 @@ export function valueList(
       return rowAt(node.querySelector(":focus"))?.spot;
     },
     hold({ subject, id }) {
-      const isMeant = ({ spot }: Row): boolean => spot.subject === subject && spot.id === id;
-      const group = subjectsHere()
-        .flatMap(groups)
-        .find(({ rows }) => rows.some(isMeant));
-      const row = group?.rows.find(isMeant);
-      if (group && !group.isOpen) {
-        group.isOpen = true;
-        group.show(kept);
-      }
+      const row = rowsHere().find(({ spot }) => spot.subject === subject && spot.id === id);
       row?.node.querySelector<HTMLElement>(rowStop)?.focus({ preventScroll: true });
       row?.node.scrollIntoView({ block: "center" });
     },
