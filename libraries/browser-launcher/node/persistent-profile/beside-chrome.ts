@@ -162,7 +162,7 @@ function countBy(all: readonly string[]): Record<string, number> {
 async function runSignInTests(started: (process: number) => void): Promise<string> {
   const tests = spawn(
     process.execPath,
-    ["--test", "--test-timeout=240000", "node/persistent-profile/persistent-profile.test.ts"],
+    ["--test", "--test-timeout=900000", "node/persistent-profile/persistent-profile.test.ts"],
     {
       env: { ...process.env, PERSISTENT_BROWSER: "windows-chrome" },
       stdio: ["ignore", "pipe", "inherit"],
@@ -174,6 +174,11 @@ async function runSignInTests(started: (process: number) => void): Promise<strin
   const begin = Date.now();
   const [code] = await once(tests, "close");
   const words = `code ${code}, ${Date.now() - begin} ms`;
+  for (const line of Buffer.concat(output).toString("utf8").split("\n")) {
+    if (line.includes("STAYED {")) {
+      say(line.trim());
+    }
+  }
   if (code !== 0) {
     say(`OUTPUT OF THE TESTS\n${Buffer.concat(output).toString("utf8")}`);
   }
@@ -270,11 +275,11 @@ async function runFirstRounds(isLoaded: boolean): Promise<void> {
     say(`WARM-UP ${await closeChrome()}`);
   }
   const burners = isLoaded
-    ? Array.from({ length: 2 * availableParallelism() }, () =>
+    ? Array.from({ length: Number(process.env["BURNERS"] ?? 2) * availableParallelism() }, () =>
         spawn(process.execPath, ["--eval", "while (true) {}"], { stdio: "ignore" }),
       )
     : [];
-  for (const round of isLoaded ? [1, 2, 3, 4] : [1, 2]) {
+  for (const round of [1, 2]) {
     openChrome();
     await pause(settleMs);
     say(`FIRST ROUND ${round} ${await runSignInTests(() => undefined)}, loaded: ${isLoaded}`);

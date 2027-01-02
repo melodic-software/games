@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { linesOf } from "./lines-of.ts";
 
 const OPENING_LIMIT_MS = 20_000;
-const CLOSING_LIMIT_MS = 3000;
+const CLOSING_LIMIT_MS = Number(process.env["CLOSING_LIMIT_MS"] ?? 3000);
 
 const [url = "", program = "", ...given] = process.argv.slice(2);
 const browser = spawn(program, given, { stdio: ["pipe", "pipe", "inherit"], windowsHide: true });

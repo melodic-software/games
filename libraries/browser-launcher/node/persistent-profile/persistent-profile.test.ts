@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, lstatSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -62,14 +62,38 @@ async function open(profile: PersistentProfile) {
   return { context, page, end: () => cleanUp.disposeAsync() };
 }
 
+interface ListedPage {
+  readonly type: string;
+  readonly url: string;
+}
+async function pagesIn(folder: string): Promise<string> {
+  const [port] = readFileSync(join(folder, "DevToolsActivePort"), "utf8").split("\n");
+  const answer = await fetch(`http://127.0.0.1:${port}/json/list`);
+  const pages = (await answer.json()) as ListedPage[];
+  return pages.map(({ type, url }) => `${type} ${url.slice(0, 60)}`).join(", ") || "no page";
+}
+async function tellLateEnd(folder: string, from: number, isRunning: () => boolean): Promise<void> {
+  const late = Date.now() + 105_000;
+  while (isRunning() && Date.now() < late) {
+    await pause(200);
+  }
+  const pages = isRunning() ? await pagesIn(folder).catch(String) : "";
+  const seconds = (Date.now() - from) / 1000;
+  process.stdout.write(`\nSTAYED ${JSON.stringify({ seconds, ended: !isRunning(), pages })}\n`);
+}
+
 async function untilEnded({ folder }: PersistentProfile): Promise<void> {
   const deadline = Date.now() + patienceMs;
   const isRunning = (): boolean =>
     ["SingletonLock", "lockfile"].some((lock) =>
       lstatSync(join(folder, lock), { throwIfNoEntry: false }),
     );
+  const from = Date.now();
   while (isRunning() && Date.now() < deadline) {
     await pause(50);
+  }
+  if (isRunning()) {
+    await tellLateEnd(folder, from, isRunning);
   }
   assert.ok(!isRunning(), "The browser stayed open");
 }

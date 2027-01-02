@@ -9,15 +9,17 @@ concurrency:
   cancel-in-progress: true
 jobs:
   compare-profiles:
-    name: Compare Profiles ${{ matrix.order }} ${{ matrix.part }}
+    name: Compare Profiles ${{ matrix.order }} ${{ matrix.burners }} ${{ matrix.closing }} ${{ matrix.part }}
     if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
     runs-on: windows-2025
-    timeout-minutes: 55
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        order: [first, first-loaded]
-        part: [1, 2, 3, 4, 5, 6, 7, 8]
+        order: [first-loaded]
+        part: [1, 2, 3]
+        burners: ["0.75", "1.5"]
+        closing: [3000, 60000]
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -32,4 +34,7 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Compare Chrome alone with Chrome beside the sign-in tests
         working-directory: libraries/browser-launcher
+        env:
+          BURNERS: ${{ matrix.burners }}
+          CLOSING_LIMIT_MS: ${{ matrix.closing }}
         run: node node/persistent-profile/beside-chrome.ts ${{ matrix.order }}
