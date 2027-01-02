@@ -150,11 +150,11 @@ export function valueEditor(screen: Pick<PartsScreen, "wear">, given: Given): Va
   explain();
   book.onChange((subject) => {
     const values = book.valuesOf(subject);
-    if (peeked && tray.peekedSubject === subject) {
+    if (peeked && tray.isPeeking) {
       hasPeeked = true;
       peeked(values);
     } else {
-      if (hasPeeked && !tray.peekedSubject) {
+      if (hasPeeked) {
         hasPeeked = false;
         peeked?.(undefined);
       }

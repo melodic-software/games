@@ -198,22 +198,14 @@ export function placeBeside(node: HTMLElement, around: Surroundings): number {
     .map((one) => [one, one.scrollTop] as const);
   style.maxWidth = "";
   style.maxHeight = `${room.bottom - room.top - 2 * gap}px`;
-  const sizeNow = (): Card => ({ width: node.offsetWidth, height: node.offsetHeight });
-  const whole = sizeNow();
-  let card = whole;
-  let placed = besidePlace(card, around);
-  if (placed.width < whole.width) {
-    style.maxWidth = `${Math.floor(placed.width)}px`;
-    card = sizeNow();
-    placed = besidePlace(card, around);
-  }
-  const { left, top, width, height, hidden } = placed;
+  const card = { width: node.offsetWidth, height: node.offsetHeight };
+  const { left, top, width, height, hidden } = besidePlace(card, around);
   style.left = `${Math.round(left)}px`;
   style.top = `${Math.round(top)}px`;
   if (width < card.width) {
     style.maxWidth = `${Math.floor(width)}px`;
   }
-  if (width < card.width || height < card.height) {
+  if (height < card.height) {
     style.maxHeight = `${Math.floor(height)}px`;
   }
   for (const [one, scrollTop] of scrolled) {

@@ -144,9 +144,6 @@ kbd {
     var(--edge-line),
     inset 0 calc(0.125 * var(--u)) calc(0.25 * var(--u)) var(--shade-light);
 }
-.button:active:focus-visible {
-  clip-path: none;
-}
 .sheet .button:is([aria-pressed="true"], .down) {
   box-shadow:
     var(--raised),

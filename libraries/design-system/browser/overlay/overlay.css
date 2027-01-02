@@ -128,10 +128,7 @@ a {
 :focus-visible,
 .takes-ring:has(:focus-visible) {
   outline: var(--ring-width) solid var(--focus);
-  outline-offset: calc(var(--ring-gap) + var(--edge-outside, 0px));
-}
-:where(:focus-visible) {
-  border-radius: var(--round);
+  outline-offset: var(--ring-gap);
 }
 .takes-ring :focus-visible {
   outline: none;

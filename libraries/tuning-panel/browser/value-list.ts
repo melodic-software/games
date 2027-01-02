@@ -96,8 +96,6 @@ export function valueList(
     subjectsHere()
       .flatMap(groups)
       .flatMap(({ rows }) => rows);
-  const groupOf = (row: Row): Group | undefined =>
-    groups(row.spot.subject).find(({ rows }) => rows.includes(row));
   const subjectsHere = (): readonly string[] =>
     find.isNarrowed && !state.part
       ? [state.subject, ...book.subjects.filter((one) => one !== state.subject)]
@@ -172,19 +170,17 @@ export function valueList(
     show,
     goToFirst() {
       const row = rowsHere().find((one) => kept?.has(one) ?? true);
-      const group = row && groupOf(row);
-      const isFolded = kept === undefined && group?.isOpen === false;
-      (isFolded
-        ? group.node.querySelector<HTMLElement>(".group-head")
-        : row?.node.querySelector<HTMLElement>(rowStop)
-      )?.focus();
+      row?.node.querySelector<HTMLElement>(rowStop)?.focus();
     },
     get held() {
       return rowAt(node.querySelector(":focus"))?.spot;
     },
     hold({ subject, id }) {
-      const row = rowsHere().find(({ spot }) => spot.subject === subject && spot.id === id);
-      const group = row && groupOf(row);
+      const isMeant = ({ spot }: Row): boolean => spot.subject === subject && spot.id === id;
+      const group = subjectsHere()
+        .flatMap(groups)
+        .find(({ rows }) => rows.some(isMeant));
+      const row = group?.rows.find(isMeant);
       if (group && !group.isOpen) {
         group.isOpen = true;
         group.show(kept);

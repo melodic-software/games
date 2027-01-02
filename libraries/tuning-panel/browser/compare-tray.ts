@@ -19,8 +19,7 @@ interface Given {
 export interface CompareTray extends PanelPiece {
   /** Shows the other one for as long as this is on. */
   peek(isHeld: boolean): void;
-  /** Whose other slot is shown while a key is held. */
-  readonly peekedSubject: string | undefined;
+  readonly isPeeking: boolean;
   toggleBoth(): void;
   endBoth(): void;
 }
@@ -161,8 +160,8 @@ export function compareTray({ state, store, keys, showBoth }: Given): CompareTra
       make("div", { class: "compare-keys" }, look, showBoth ? both : undefined, copy),
     ),
     peek,
-    get peekedSubject() {
-      return beforePeek?.subject;
+    get isPeeking() {
+      return beforePeek !== undefined;
     },
     toggleBoth,
     endBoth,

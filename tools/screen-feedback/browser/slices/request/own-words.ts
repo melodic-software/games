@@ -55,7 +55,7 @@ export function leadToWords(
 
 export function ownWords({ name, hint, write, goOn }: Given): OwnWords {
   const field = make("textarea", {
-    class: "writing-field own-words",
+    class: "own-words",
     rows: 1,
     maxlength: limits.letters,
     "aria-label": name,
