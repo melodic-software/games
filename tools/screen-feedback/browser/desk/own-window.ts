@@ -1,4 +1,4 @@
-import type { OwnIcon } from "@melodic-software/design-system";
+import { type OwnIcon, watchSizes } from "@melodic-software/design-system";
 
 import { corners, gap, isCorner, isSide, type Position, type Taken } from "../../core/docking.ts";
 import type { WindowPlacement } from "../../core/generated/feedback-settings.ts";
@@ -24,6 +24,10 @@ export interface Home {
   paneOf(name: string): Pane;
   at(): Position;
 }
+export const windowsIn = (root: ShadowRoot): readonly HTMLElement[] =>
+  [...root.querySelectorAll<HTMLElement>(".desk, .own-window")].filter((one) =>
+    one.checkVisibility(),
+  );
 export type KeepPlacement = (window: string, change: WindowPlacement) => void;
 interface Given {
   readonly name: string;
@@ -86,7 +90,7 @@ export function ownWindow({
     }
     return { [edge]: isSide(panelAt) ? offsetWidth : offsetWidth + gap };
   }
-  const panelSize = new ResizeObserver(() => dock.follow());
+  const panelSize = watchSizes(() => dock.follow());
 
   function seat(isInside: boolean): void {
     const parent = isInside ? pane.node : root;

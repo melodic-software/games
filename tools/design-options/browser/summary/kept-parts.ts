@@ -3,11 +3,14 @@ import {
   optionIn,
   type Place,
   type Spot,
+  saysAnything,
   type Verdict,
 } from "../../core/answer.ts";
 import {
   everyOption,
   faceOf,
+  type GoneOption,
+  goneFrom,
   type PlacedOption,
   type Plan,
   type PlannedQuestion,
@@ -58,3 +61,7 @@ export const keptIn = (plan: Plan, answer: DesignAnswer): readonly Kept[] =>
       }));
     return inWords.words ? [inWords, ...pointedAt] : pointedAt;
   });
+
+/** What was said about options that the round no longer has. No other page shows it. */
+export const goneIn = (plan: Plan, answer: DesignAnswer): readonly GoneOption[] =>
+  goneFrom(plan, answer).filter(({ own }) => saysAnything(own));

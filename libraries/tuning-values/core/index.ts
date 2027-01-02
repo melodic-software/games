@@ -1,4 +1,3 @@
-export { changesOf } from "./changes-file.ts";
 export {
   asHex,
   digits,

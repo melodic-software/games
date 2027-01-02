@@ -71,6 +71,12 @@ test(
     await person.pressByKeyboard("Show every value");
     await person.pressByKeyboard("Changed");
     await lists(person, ["Shadow"]);
+    await person.goToKey("Shadow");
+    await page.keyboard.press("ArrowLeft");
+    await keeps({ shadow: 100 });
+    await lists(person, ["Shadow"]);
+    await page.keyboard.press("Tab");
+    await lists(person, []);
   },
 );
 

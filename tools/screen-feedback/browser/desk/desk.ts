@@ -26,7 +26,7 @@ import { openFiles, takeFilesOn } from "./files.ts";
 import type { KeptFocus } from "./keep-focus.ts";
 import type { HelpOfKind } from "./kind-field.ts";
 import { openLateWords } from "./late-words.ts";
-import type { KeepPlacement } from "./own-window.ts";
+import { type KeepPlacement, windowsIn } from "./own-window.ts";
 import { openPanel } from "./panel.ts";
 import type { Pictures } from "./pictures.ts";
 import { openReturnFocus } from "./return-focus.ts";
@@ -419,7 +419,7 @@ export function openDesk({
     panel: panel.node,
     startPanelAt: panel.startAt,
     collapseForNow: panel.collapseForNow,
-    editor: editor.node,
+    windows: () => windowsIn(root),
     placeEditor: editor.place,
     expand: panel.expand,
     letsGo: late.letsGo,

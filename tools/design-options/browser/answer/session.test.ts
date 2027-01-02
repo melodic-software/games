@@ -103,3 +103,26 @@ test("A finished round is open again as soon as something is changed", () => {
   });
   assert.equal(session.now.isFinished, false);
 });
+
+test("Undo keeps the words of an option that came with the undone choice", () => {
+  const whole = answerTo(smallRound(), "owner", null);
+  const start = structuredClone(whole);
+  for (const question of start.questions) {
+    question.options = question.options.filter(({ id }) => id !== place.option);
+  }
+  const session = openSession(start, () => undefined);
+  session.choose({ question: "water", option: "glints" }, (answer) => {
+    Object.assign(ripples(whole), {
+      verdict: "no",
+      words: "Too white.",
+      spots: [spot("one.png", "This ring.")],
+    });
+    answer.questions = whole.questions;
+  });
+  session.undo();
+  const { verdict, words, spots } = ripples(session.now);
+  assert.deepEqual(
+    [verdict, words, spots.map((one) => one.words)],
+    [null, "Too white.", ["This ring."]],
+  );
+});

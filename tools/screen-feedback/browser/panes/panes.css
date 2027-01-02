@@ -42,7 +42,7 @@
 }
 [data-way="down"] .pane[data-empty] {
   padding-top: var(--space-near);
-  padding-left: calc(var(--u) + 3 * var(--space-near));
+  padding-left: calc(var(--u) + 2 * var(--space-near));
 }
 .pane:not([data-empty]) > .pane-title,
 [data-way] .pane[data-collapsed] > :not(header, .editor, .files-window),
@@ -63,6 +63,10 @@
   padding: var(--ring);
   overflow: hidden auto;
 }
+[data-way] .editor {
+  margin-left: calc(-1 * (var(--ring) + var(--space-near)));
+  padding-left: calc(var(--ring) + var(--space-near));
+}
 [data-way] .all-files {
   flex: 0 1 auto;
 }
@@ -76,6 +80,17 @@
 [data-way] :is(.pane-collapse, .pane-earlier:not([hidden])) {
   display: inline-flex;
 }
+[data-way] .pane-collapse {
+  --before-ink: calc(0.2 * var(--u));
+  position: relative;
+  z-index: 2;
+  margin-left: calc(-1 * var(--space-near));
+  padding-right: calc(var(--space-near) + var(--before-ink));
+  padding-left: calc(var(--space-near) - var(--before-ink));
+}
+[data-way="across"] .pane-collapse {
+  --before-ink: calc(0.32 * var(--u));
+}
 [data-way="across"] .pane-earlier .icon {
   rotate: -90deg;
 }
@@ -86,6 +101,8 @@
   rotate: -90deg;
 }
 .pane-edge {
+  position: relative;
+  z-index: 1;
   flex: none;
   display: grid;
   place-content: center;

@@ -121,7 +121,7 @@ export async function indexedDbStorage(
       const writing = database.transaction("files", "readwrite", { durability: "strict" });
       await Promise.all([writing.store.put(file, id), writing.done]);
     },
-    async readFile(id, mostBytes) {
+    async readFile(id, mostBytes = Number.POSITIVE_INFINITY) {
       const { content } = (await database.get("files", id)) ?? {};
       return content && content.length <= mostBytes ? content : undefined;
     },

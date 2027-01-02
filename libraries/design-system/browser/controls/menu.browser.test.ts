@@ -78,3 +78,44 @@ test("A long menu began above the window, and was wider than a phone.", inBrowse
     assert.ok(least >= 8, `${width} x ${height}: ${free.join(", ")} px to the edges`);
   }
 });
+
+test("In a closed root a menu went away before its row was chosen.", inBrowser, async (t) => {
+  const page = await openExample(t);
+  const row = await page.evaluate(async () => {
+    const { cap, make, openMenu, partStyles }: typeof import("../index.ts") = Reflect.get(
+      globalThis,
+      "parts",
+    );
+    const host = make("div");
+    const root = host.attachShadow({ mode: "closed" });
+    root.adoptedStyleSheets = await Promise.all(
+      partStyles.map(async ({ href }) => {
+        const answer = await fetch(href, { headers: { accept: "text/css" } });
+        return new CSSStyleSheet().replace(await answer.text());
+      }),
+    );
+    const choose = (): void => {
+      document.title = "chosen";
+    };
+    const key = cap({ words: "Sort" }, () => openMenu(key, "Sort", [{ words: "Newest", choose }]));
+    root.append(key);
+    document.body.append(host);
+    const takePresses = (takes: boolean): void =>
+      host.style.setProperty("--screen-hands", takes ? "auto" : "none");
+    const hasMenu = (): boolean => root.querySelector(".menu") !== null;
+    Object.assign(globalThis, { key, hasMenu, takePresses });
+    key.click();
+    const { left, top, width, height } = (
+      root.querySelector(".menu-row") as Element
+    ).getBoundingClientRect();
+    return { x: left + width / 2, y: top + height / 2 };
+  });
+  await page.mouse.click(row.x, row.y);
+  assert.equal(await page.title(), "chosen");
+  for (const isOnHost of [true, false]) {
+    await page.evaluate(`takePresses(${isOnHost}); key.click()`);
+    assert.equal(await page.evaluate("hasMenu()"), true);
+    await page.mouse.click(1300, 740);
+    assert.equal(await page.evaluate("hasMenu()"), false, `on the host: ${isOnHost}`);
+  }
+});

@@ -1,6 +1,7 @@
 import { make } from "../dom/element.ts";
 import { clamp } from "../scale.ts";
 import { word } from "../strings.ts";
+import { watchSizes } from "../watch-sizes.ts";
 import { quietKey } from "./button.ts";
 
 interface Size {
@@ -50,12 +51,8 @@ export function openZoomPlace(): ZoomPlace {
     step = clamp(step + by, 0, timesWhole.length - 1);
     draw();
   }
-  let frame = 0;
-  const seen = new ResizeObserver(() => {
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(draw);
-  });
-  seen.observe(node);
+  const newSize = watchSizes(draw);
+  newSize.observe(node);
   return {
     node,
     keys: [smaller, larger],
@@ -66,8 +63,7 @@ export function openZoomPlace(): ZoomPlace {
       draw();
     },
     dispose() {
-      seen.disconnect();
-      cancelAnimationFrame(frame);
+      newSize.disconnect();
     },
   };
 }
