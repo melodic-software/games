@@ -111,9 +111,8 @@ suite("a page that leaves out the camera", () => {
     const person = await personAt(page);
     await person.press("Expand");
     await person.press("Whole page");
-    await person.seesKey("Add files");
+    await person.seesKey("Add pictures");
     await person.seesNoKey("Take a screenshot");
-    await person.press("Discard");
     await page.evaluate(() =>
       Object.assign(globalThis, {
         screenFeedback: {
@@ -121,7 +120,7 @@ suite("a page that leaves out the camera", () => {
         },
       }),
     );
-    await person.press("Whole page");
+    await person.write("Wider");
     await person.seesKey("Take a screenshot");
   });
 });
