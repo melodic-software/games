@@ -62,16 +62,17 @@ async function open(profile: PersistentProfile) {
   return { context, page, end: () => cleanUp.disposeAsync() };
 }
 
-async function untilEnded({ folder }: PersistentProfile): Promise<void> {
+const isRunning = ({ folder }: PersistentProfile): boolean =>
+  ["SingletonLock", "lockfile"].some((lock) =>
+    lstatSync(join(folder, lock), { throwIfNoEntry: false }),
+  );
+
+async function untilEnded(profile: PersistentProfile): Promise<void> {
   const deadline = Date.now() + patienceMs;
-  const isRunning = (): boolean =>
-    ["SingletonLock", "lockfile"].some((lock) =>
-      lstatSync(join(folder, lock), { throwIfNoEntry: false }),
-    );
-  while (isRunning() && Date.now() < deadline) {
+  while (isRunning(profile) && Date.now() < deadline) {
     await pause(50);
   }
-  assert.ok(!isRunning(), "The browser stayed open");
+  assert.ok(!isRunning(profile), "The browser stayed open");
 }
 
 async function signIn(page: Page, host = "app.site.localhost"): Promise<void> {
@@ -290,6 +291,18 @@ describe(`the persistent profile of ${browser}`, { skip: noBrowser }, () => {
     await untilEnded(profile);
     await clearEverything(profile);
     assert.ok(!existsSync(profile.folder));
+  });
+
+  test("A window that came too late stayed open.", { skip: !isLocal && "Linux only" }, async () => {
+    const profile = await newProfile();
+    await using cleanUp = new AsyncDisposableStack();
+    await assert.rejects(openPersistentWindow(profile, cleanUp, 1), /did not answer within/);
+    const deadline = Date.now() + patienceMs;
+    while (!isRunning(profile) && Date.now() < deadline) {
+      await pause(20);
+    }
+    assert.ok(isRunning(profile), "The browser never started");
+    await untilEnded(profile);
   });
 
   test("a browser that cannot start says why", { skip: !isLocal && "Linux only" }, async () => {

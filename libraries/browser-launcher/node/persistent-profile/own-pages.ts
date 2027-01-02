@@ -20,6 +20,8 @@ interface Message {
   readonly error?: unknown;
 }
 
+export class LateWindow extends Error {}
+
 /** Playwright sees the window that shows `url` and what is opened from it or in it, and no page of another tool. */
 export async function connectToOwnPages(
   { stdin, stdout }: ChildProcessWithoutNullStreams,
@@ -97,7 +99,11 @@ export async function connectToOwnPages(
     }
   }
   function receive(message: Message): void {
-    const { id = 1, params } = message;
+    const { id = 1, method, params } = message;
+    if (method === "Window.isLate") {
+      window.reject(new LateWindow());
+      return;
+    }
     if (id <= 0) {
       waiting.get(id)?.(message);
       waiting.delete(id);

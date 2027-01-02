@@ -35,39 +35,27 @@ function Connect-Browser {
     $socket
 }
 
-function Send-Line([string]$Line) {
-    $bytes = [ArraySegment[byte]][Text.Encoding]::UTF8.GetBytes($Line)
-    [void]$socket.SendAsync($bytes, $asText, $true, $whole).GetAwaiter().GetResult()
-}
-
 try {
     try { $program = Find-Program $File $Title }
     catch { [Console]::Error.WriteLine($_.Exception.Message); exit 0 }
-    $lines = [IO.StreamReader]::new([Console]::OpenStandardInput())
-    $nextLine = $lines.ReadLineAsync()
-    $waiting = [Collections.Generic.Queue[string]]::new()
     $started = Open-Browser
     while (-not ($socket = Connect-Browser)) {
-        while ($nextLine.IsCompleted) {
-            $line = $nextLine.GetAwaiter().GetResult()
-            if ($null -eq $line) { $started.Kill(); exit 0 }
-            $waiting.Enqueue($line)
-            $nextLine = $lines.ReadLineAsync()
-        }
         if ($started.HasExited) { $started = Open-Browser }
         Start-Sleep -Milliseconds $askedEveryMilliseconds
     }
 
+    $lines = [IO.StreamReader]::new([Console]::OpenStandardInput())
     $output = [Console]::OpenStandardOutput()
     $buffer = [ArraySegment[byte]][byte[]]::new(1MB)
-    foreach ($line in $waiting) { Send-Line $line }
+    $nextLine = $lines.ReadLineAsync()
     $nextPiece = $socket.ReceiveAsync($buffer, $whole)
     while ($true) {
         $which = [Threading.Tasks.Task]::WaitAny(@($nextLine, $nextPiece))
         if ($which -eq 0) {
             $line = $nextLine.GetAwaiter().GetResult()
             if ($null -eq $line) { break }
-            Send-Line $line
+            $bytes = [ArraySegment[byte]][Text.Encoding]::UTF8.GetBytes($line)
+            [void]$socket.SendAsync($bytes, $asText, $true, $whole).GetAwaiter().GetResult()
             $nextLine = $lines.ReadLineAsync()
             continue
         }
