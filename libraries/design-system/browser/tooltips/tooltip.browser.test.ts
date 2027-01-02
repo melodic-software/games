@@ -823,6 +823,24 @@ test("The tooltip opened where a script had moved the focus.", inBrowser, async 
   assert.deepEqual(await seenIn(page), ["Takes it along"]);
 });
 
+test("A script opened a tooltip after Tab had gone into a frame.", inBrowser, async (t) => {
+  const page = await openWithMouse(t);
+  await page.evaluate(() => {
+    const frame = document.createElement("iframe");
+    frame.srcdoc = "<button>Inside</button>";
+    document.body.append(frame);
+  });
+  const inside = page.frameLocator("iframe").getByRole("button");
+  await inside.waitFor();
+  await page.locator("#field").focus();
+  await page.keyboard.press("Tab");
+  assert.ok(await inside.evaluate((one) => one.matches(":focus")));
+  await page.locator("#play").focus();
+  assert.ok(await page.locator("#play").evaluate((one) => one.matches(":focus-visible")));
+  await page.clock.runFor(longAfter);
+  assert.equal(await isOpen(page), false);
+});
+
 test("the keyboard finds the tooltip when it comes from a frame", inBrowser, async (t) => {
   const page = await openWithMouse(t);
   await page.evaluate(() => {
