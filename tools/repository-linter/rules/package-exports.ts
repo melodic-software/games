@@ -11,6 +11,7 @@ import {
   type Repository,
   readText,
   scope,
+  selectedPieces,
 } from "../repository.ts";
 
 const library = "./index.ts";
@@ -24,7 +25,7 @@ export function checkDoors(repository: Repository, report: Report): void {
       checkDoor(repository, { piece, own }, report);
     }
   }
-  for (const { folder } of repository.pieces) {
+  for (const { folder } of selectedPieces(repository)) {
     checkBackDoors(repository, folder, report);
   }
 }

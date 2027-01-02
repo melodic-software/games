@@ -70,7 +70,7 @@
       "required": ["id", "file", "shows", "point", "means", "words"],
       "properties": {
         "id": { "type": "integer", "minimum": 1 },
-        "file": { "type": "string", "path": true, "description": "The picture, film or sound." },
+        "file": { "type": "string", "path": true, "description": "The picture, video or sound." },
         "shows": { "type": "string", "description": "What the page called it." },
         "point": {
           "type": "array",
@@ -79,7 +79,11 @@
           "maxItems": 2,
           "description": "Right and down, in percent of the whole file."
         },
-        "seconds": { "type": "number", "minimum": 0, "description": "When, in a film or a sound." },
+        "seconds": {
+          "type": "number",
+          "minimum": 0,
+          "description": "When, in a video or a sound."
+        },
         "means": {
           "enum": ["keep", "change", null],
           "description": "keep: the next round takes it over, whatever the verdict is. change: it is wrong here."

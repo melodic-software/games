@@ -184,6 +184,7 @@ export interface CalloutsOnPage {
   answerTo(callout: Callout): Answering;
   calloutAt(element: Element): Callout | undefined;
   nodeOf(callout: string): HTMLElement | undefined;
+  boxes(): readonly Box[];
   under(boxes: readonly Box[]): readonly string[];
   open(callout: string): void;
 }
@@ -199,7 +200,7 @@ interface ShownCallouts extends CalloutsOnPage {
 export interface AroundCallouts extends Pick<Desk, "screen"> {
   readonly host: HTMLElement;
   readonly panel: HTMLElement;
-  readonly editor: HTMLElement;
+  readonly windows: () => readonly HTMLElement[];
   readonly comment: (answering: Required<Answering>) => void;
   readonly goTo: (target: string) => void;
   readonly moved: () => void;

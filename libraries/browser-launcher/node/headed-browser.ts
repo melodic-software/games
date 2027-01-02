@@ -28,7 +28,11 @@ export async function startHeadedBrowser(cleanUp: AsyncDisposableStack): Promise
 
 const isInWsl = (): boolean => process.platform === "linux" && /microsoft/i.test(release());
 
-/** A browser that runs already, by its debugging address or its Playwright endpoint. It keeps its settings, and the clean-up only lets go of it. */
+/**
+ * A browser that runs already. An address with http or ws speaks the debugging protocol of Chromium.
+ * Anything else is the endpoint of a Playwright session on this computer: the path of its socket.
+ * The browser keeps its settings, and the clean-up only lets go of it.
+ */
 export async function joinHeadedBrowser(
   address: string,
   cleanUp: AsyncDisposableStack,

@@ -13,6 +13,20 @@ export const corners = [
 export const sides = ["left", "right", "bottom"] as const satisfies readonly Side[];
 export const isSide = (position: Position): position is Side =>
   sides.some((side) => side === position);
+export const isCorner = (position: Position): position is Corner =>
+  corners.some((corner) => corner === position);
+
+const freeCornerBeside = (others: readonly Position[]): Position =>
+  corners.find((corner) => !others.includes(corner)) ?? "floating";
+export const freePosition = (wanted: Position, others: readonly Position[]): Position =>
+  isCorner(wanted) && others.includes(wanted) ? freeCornerBeside(others) : wanted;
+export function placedApart(wanted: readonly Position[]): readonly Position[] {
+  const placed: Position[] = [];
+  for (const position of wanted) {
+    placed.push(freePosition(position, placed));
+  }
+  return placed;
+}
 
 export const gap = 12;
 const nearEdge = 28;
@@ -44,16 +58,19 @@ type EdgeAcross = "left" | "right";
 type EdgeDown = "top" | "bottom";
 const edgesOf = (corner: Corner) => corner.split("-") as [EdgeDown, EdgeAcross];
 
+/** How much of the room another window takes at an edge, in pixels. */
+export type Taken = Readonly<Partial<Record<Side, number>>>;
 export interface Drag {
   readonly hand: Point;
   readonly box: Box;
   readonly room: Box;
   readonly positions: readonly Position[];
   readonly panel?: Box | undefined;
+  readonly taken?: (corner: Corner) => Taken;
 }
 const holds = ({ x, y, width, height }: Box, hand: Point): boolean =>
   hand.x >= x && hand.x <= x + width && hand.y >= y && hand.y <= y + height;
-export function landing({ hand, box, room, positions, panel }: Drag): Position {
+export function landing({ hand, box, room, positions, panel, taken }: Drag): Position {
   if (panel && holds(panel, hand)) {
     return "panel";
   }
@@ -72,7 +89,9 @@ export function landing({ hand, box, room, positions, panel }: Drag): Position {
   };
   const isBesideCorner = (corner: Corner): boolean => {
     const [down, across] = edgesOf(corner);
-    return Math.hypot(ofBox[across] - gap, ofBox[down] - gap) < nearPosition;
+    const beside = { top: 0, left: 0, right: 0, bottom: 0, ...taken?.(corner) };
+    const [fromSide, fromEnd] = [ofBox[across] - beside[across], ofBox[down] - beside[down]];
+    return Math.hypot(fromSide - gap, fromEnd - gap) < nearPosition;
   };
   const meant: readonly Position[] = [
     ...corners.filter(meansCorner),
@@ -98,9 +117,9 @@ export function towardsMiddle(box: Box, room: Box): Point {
     y: box.y + (isAtBottom ? -floatsAwayBy : floatsAwayBy),
   };
 }
-export const keptInside = (at: Point, { width, height }: Box, room: Box): Point => ({
-  x: Math.max(room.x, Math.min(at.x, room.x + room.width - width)),
-  y: Math.max(room.y, Math.min(at.y, room.y + room.height - height)),
+export const keptInside = (at: Point, { width, height }: Box, room: Box, fromEdge = 0): Point => ({
+  x: Math.max(room.x + fromEdge, Math.min(at.x, room.x + room.width - width - fromEdge)),
+  y: Math.max(room.y + fromEdge, Math.min(at.y, room.y + room.height - height - fromEdge)),
 });
 
 export const isBound = (position: Position): boolean => isSide(position) || position === "panel";

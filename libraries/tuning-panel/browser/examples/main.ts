@@ -1,4 +1,4 @@
-import { keyHelp, make, openScreen, quietKey, windowBox } from "@melodic-software/design-system";
+import { keyHelp, make, openScreen, quietButton, windowBox } from "@melodic-software/design-system";
 import {
   openValuePanel,
   readShort,
@@ -72,9 +72,9 @@ const showTails = (): void =>
 const bar = make(
   "div",
   { class: "bar panel takes-hands" },
-  quietKey({ words: "All values", shortcut: "V", icon: "sliders" }, () => panel.open()),
-  quietKey({ words: "Sail and tail", icon: "spot" }, showTails),
-  quietKey({ words: "Keys", icon: "keys" }, () => help.open()),
+  quietButton({ words: "All values", shortcut: "V", icon: "sliders" }, () => panel.open()),
+  quietButton({ words: "Sail and tail", icon: "spot" }, showTails),
+  quietButton({ words: "Keyboard shortcuts", icon: "keys" }, () => help.open()),
 );
 screen.add(
   canvas,

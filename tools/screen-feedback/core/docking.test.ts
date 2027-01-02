@@ -11,6 +11,7 @@ import {
   keptInside,
   landing,
   type Position,
+  placedApart,
   pulled,
   sides,
   sizeToKeep,
@@ -60,6 +61,29 @@ test("over the panel the hand means the panel, also where a corner is near", () 
   assert.equal(beginsDrag("panel", { x: 13, y: 0 }), true);
 });
 
+test("beside a side that is taken, a corner begins where the free room does", () => {
+  const box = { x: 1280 - 400 - 300 - 12 - 20, y: 800 - 200 - 12 - 20, ...size };
+  const hand = { x: 700, y: 600 };
+  assert.equal(landing({ hand, box, room, positions: docks }), "floating");
+  const taken = (): { readonly right: number } => ({ right: 400 });
+  assert.equal(landing({ hand, box, room, positions: docks, taken }), "bottom-right");
+});
+
+test("no two windows stand in one corner, and the first keeps its own", async () => {
+  const position = fc.constantFrom<Position>(...docks, "floating", "panel", "mark");
+  await fc.assert(
+    fc.property(fc.array(position, { maxLength: 4 }), (wanted) => {
+      const placed = placedApart(wanted);
+      const inCorners = placed.filter((one) => corners.some((corner) => corner === one));
+      assert.equal(new Set(inCorners).size, inCorners.length);
+      assert.equal(placed[0], wanted[0]);
+      const isSettled = new Set(wanted).size === wanted.length;
+      assert.ok(!isSettled || placed.every((one, at) => one === wanted[at]));
+    }),
+    { seed: 7 },
+  );
+});
+
 test("nothing lands at a position that is not offered", async () => {
   const point = fc.record({ x: fc.integer({ max: 1300 }), y: fc.integer({ max: 820 }) });
   await fc.assert(
@@ -99,6 +123,7 @@ test("a window that floats without a drag moves toward the middle", () => {
 test("a window is held in the room, and one that is larger than it begins at its start", () => {
   assert.deepEqual(keptInside({ x: 1200, y: -20 }, middle, room), { x: 980, y: 0 });
   assert.deepEqual(keptInside({ x: 50, y: 50 }, { ...middle, width: 1400 }, room), { x: 0, y: 50 });
+  assert.deepEqual(keptInside({ x: 1200, y: -20 }, middle, room, 12), { x: 968, y: 12 });
 });
 
 test("a pulled edge moves, and the one across from it stays", () => {

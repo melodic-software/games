@@ -2,7 +2,7 @@ import { icon, openMenu } from "@melodic-software/design-system";
 
 import { isSide, type Position } from "../../core/docking.ts";
 import { asControl } from "../controls.ts";
-import { quietKey } from "../keys.ts";
+import { quietButton } from "../keys.ts";
 import { word } from "../strings.ts";
 import type { Dock } from "./dock.ts";
 
@@ -29,10 +29,10 @@ function kindOf(position: Position) {
     : "corner";
 }
 
-interface Positioned extends Pick<Dock, "at" | "goTo"> {
-  readonly offers: () => readonly Position[];
+interface Positioned extends Pick<Dock, "at" | "goTo" | "takenBy"> {
+  readonly offers: readonly Position[];
 }
-export function positionKey({ at, goTo, offers }: Positioned) {
+export function positionKey({ at, goTo, takenBy, offers }: Positioned) {
   let shown: Position | undefined;
   const face = {
     words: "",
@@ -44,15 +44,20 @@ export function positionKey({ at, goTo, offers }: Positioned) {
     openMenu(
       key,
       word("dock.position"),
-      offers().map((position) => ({
-        words: word(`dock.${position}`),
-        help: word(`dock.${kindOf(position)}Help`),
-        ...(position === at() && { note: word("dock.isHere") }),
-        choose: () => goTo(position),
-      })),
+      offers.map((position) => {
+        const title = takenBy(position);
+        const whyNot = title === undefined ? undefined : word("dock.taken", { title });
+        return {
+          words: word(`dock.${position}`),
+          help: whyNot ?? word(`dock.${kindOf(position)}Help`),
+          ...(position === at() && { note: word("dock.isHere") }),
+          ...(whyNot !== undefined && { isOff: true, note: whyNot }),
+          choose: () => goTo(position),
+        };
+      }),
     );
   };
-  const key = asControl("position", quietKey(face, press));
+  const key = asControl("position", quietButton(face, press));
   key.ariaHasPopup = "menu";
   return {
     key,

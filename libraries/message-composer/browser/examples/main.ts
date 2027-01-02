@@ -1,4 +1,4 @@
-import { cap, keepDrafts, make, openScreen, setLatched } from "@melodic-software/design-system";
+import { button, keepDrafts, make, openScreen, setLatched } from "@melodic-software/design-system";
 import { type Deliver, openWritingBox, wordsOf } from "@melodic-software/message-composer";
 
 const styles = new URL("./page.css", import.meta.url).href;
@@ -35,7 +35,7 @@ const box = openWritingBox({
   },
   keys: [{ deliver }],
 });
-const broken = cap(
+const broken = button(
   { words: "Break the line" },
   () => {
     line.isBroken = !line.isBroken;

@@ -1,4 +1,4 @@
-import { cap, icon, make, say, setLatched } from "@melodic-software/design-system";
+import { button, icon, make, say, setLatched } from "@melodic-software/design-system";
 import type { Spot } from "@melodic-software/tuning-values/value-store.ts";
 
 import type { PanelPiece, PanelState } from "./panel-types.ts";
@@ -34,7 +34,7 @@ export function finder({ state, shortcut, sought, goToFirst }: Given): Finder {
     spellcheck: "false",
     oninput: () => sought(),
   });
-  const changed = cap(
+  const changed = button(
     { words: word("values.onlyChanged") },
     () => {
       isOnlyChanged = !isOnlyChanged;

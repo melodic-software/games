@@ -120,7 +120,10 @@ test("without a drag, keys take it out, to a corner and back", inBrowser, async 
   assert.equal((await seen(person)).position, "mark");
   await person.look((root) => root.querySelector<HTMLElement>(".editor .position-key")?.click());
   await person.sees("Bottom left");
-  assert.equal(await person.look((root) => root.textContent?.includes("Bottom right")), false);
+  assert.equal(
+    await person.look((root) => root.querySelector(".menu-row[aria-disabled=true]")?.textContent),
+    "Bottom rightTaken: Panel",
+  );
   await person.press("Bottom left");
   const position = async (): Promise<unknown> => (await seen(person)).position;
   assert.equal(await valueAtLast(position, "bottom-left"), "bottom-left");
@@ -141,7 +144,9 @@ test("a narrow window has one sheet for everything", inBrowser, async () => {
   await mark(page, person, "#south");
   assert.deepEqual(await seen(person), inPanel);
   const heights = await person.look((root) =>
-    [...root.querySelectorAll<HTMLElement>(".editor footer .cap")].map((key) => key.offsetHeight),
+    [...root.querySelectorAll<HTMLElement>(".editor footer .button")].map(
+      (key) => key.offsetHeight,
+    ),
   );
   assert.deepEqual(heights, [40, 40], "the keys of a sheet are for fingers");
   await person.seesNoKey("Detach Conversation");

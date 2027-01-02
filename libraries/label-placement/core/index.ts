@@ -44,10 +44,14 @@ export function placeLabels(
   const obstacles: Rect[] = protectedArea === undefined ? [] : [protectedArea];
   return labels.map((label) => {
     const inside = originsInside(boundary, label);
+    const wanted = {
+      x: clamp(label.x, inside.left, inside.right),
+      y: clamp(label.y, inside.top, inside.bottom),
+    };
     const mustMove =
       protectedArea !== undefined &&
       isBlocked(
-        label,
+        wanted,
         originsBlocked(
           protectedArea,
           label,

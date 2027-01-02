@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { EventEmitter, once } from "node:events";
 import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
+import { type AddressInfo, Server } from "node:net";
 import { join } from "node:path";
 import test, { describe } from "node:test";
 import { setTimeout } from "node:timers/promises";
@@ -190,6 +190,74 @@ describe("beginning and end", withNetwork, () => {
     assert.equal(new URL(address).hostname, "127.0.0.1");
   });
 
+  test("Another program at [::1] got the visitors of a page that has a name.", async (context) => {
+    const { address } = await serve({ "GET /": () => "ours" }, { name: "kites" });
+    const { hostname, port } = new URL(address);
+    assert.equal(hostname, "kites.localhost");
+    assert.equal((await ask(address, "/")).text, '"ours"');
+    const other = createServer().listen(Number(port), "::1");
+    const reason = await once(other, "listening").then(
+      () => "it listens",
+      ({ code }) => code,
+    );
+    other.close();
+    if (reason === "EADDRNOTAVAIL" || reason === "EAFNOSUPPORT") {
+      context.skip("This computer has no [::1]");
+      return;
+    }
+    assert.equal(reason, "EADDRINUSE");
+  });
+
+  test("A free port was refused, because another program had it at [::1].", async (context) => {
+    const other = createServer().listen(0, "::1");
+    context.after(() => other.close());
+    const isListening = await once(other, "listening").then(
+      () => true,
+      () => false,
+    );
+    if (!isListening) {
+      context.skip("This computer has no [::1]");
+      return;
+    }
+    const { port } = other.address() as AddressInfo;
+    const { listen } = Server.prototype;
+    const listenThere = function (this: Server, _: number, host: string) {
+      return Reflect.apply(listen, this, [port, host]);
+    };
+    context.mock.method(Server.prototype, "listen", listenThere as typeof listen, { times: 1 });
+    const { address } = await serve({ "GET /": () => "ours" }, { name: "kites" });
+    assert.notEqual(new URL(address).port, String(port));
+    assert.equal((await ask(address, "/")).text, '"ours"');
+  });
+
+  test("A page that was ending at [::1] still answered at 127.0.0.1.", async (context) => {
+    const { news } = openNews({ start: (news) => news.enqueue(Buffer.from("data: first\n\n")) });
+    const server = await serveLocally({
+      port: 0,
+      name: "kites",
+      answers: {
+        "GET /news": () => new Response(news, { headers: { "content-type": "text/event-stream" } }),
+        "GET /": () => "ours",
+      },
+    });
+    const { port } = new URL(server.address);
+    const open = await fetch(`http://[::1]:${port}/news`).catch(() => undefined);
+    const ended = server[Symbol.asyncDispose]();
+    if (!open) {
+      context.skip("This computer has no [::1]");
+      return ended;
+    }
+    await assert.rejects(fetch(`http://127.0.0.1:${port}/`));
+    await open.body?.cancel();
+    return ended;
+  });
+
+  test("only a word can be the name of a page", async () => {
+    for (const name of ["", "Kites", "two words", "a.b", "-kites", "kites/"]) {
+      await assert.rejects(serveLocally({ port: 0, name, answers: {} }), RangeError, name);
+    }
+  });
+
   test("A second program at the same port ended without a reason.", async () => {
     const { address } = await serve({});
     const port = Number(new URL(address).port);
@@ -225,12 +293,13 @@ describe("beginning and end", withNetwork, () => {
     });
     const server = await serveLocally({
       port: 0,
+      name: "kites",
       answers: {
         "GET /news": () =>
           new Response(endless, { headers: { "content-type": "text/event-stream" } }),
       },
     });
-    const news = await fetch(`${server.address}news`);
+    const news = await fetch(`http://127.0.0.1:${new URL(server.address).port}/news`);
     const reader = news.body?.getReader();
     assert.match(new TextDecoder().decode((await reader?.read())?.value), /first/);
     await server[Symbol.asyncDispose]();

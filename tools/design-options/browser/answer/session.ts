@@ -1,4 +1,5 @@
 import {
+  addPlaces,
   type DesignAnswer,
   optionIn,
   optionsOf,
@@ -55,6 +56,7 @@ function withWordsOf(before: DesignAnswer, now: DesignAnswer): DesignAnswer {
   const back = structuredClone(before);
   back.words = now.words;
   back.isFinished = false;
+  addPlaces(back, now);
   for (const question of back.questions) {
     for (const option of question.options) {
       const later = optionIn(now, { question: question.id, option: option.id });

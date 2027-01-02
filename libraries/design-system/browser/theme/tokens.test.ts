@@ -35,9 +35,11 @@ const words: Pairs = {
 };
 const shapes: Pairs = {
   focus: ["paint", "paint-deep", "slot", "table"],
-  "sheet-focus": ["sheet"],
+  "sheet-focus": ["sheet", "sheet-lit", "cap"],
+  "sheet-alarm": ["sheet", "sheet-lit"],
+  "on-paint": ["paint", "slot"],
   cap: ["paint", "slot"],
-  "alarm-edge": ["paint", "glass"],
+  "alarm-edge": ["paint", "glass", "glass-lit"],
   changed: ["slot"],
 };
 
@@ -96,7 +98,7 @@ test("a page in a single file gets the whole look with it", () => {
   const text = lookText({ hasFigures: true });
   assert.match(text, /:root \{ --paint: #/);
   assert.match(text, /:root,\s+\.wears-theme \{\s+--words: "Screen Words"/);
-  assert.match(text, /\.cap \{/);
+  assert.match(text, /\.button \{/);
   assert.equal(text.match(/base64,/g)?.length, 3);
   assert.doesNotMatch(text, /url\((?!"data:)/, "nothing is loaded from elsewhere");
   assert.doesNotMatch(lookText({ hasFigures: false }), /font-family: "Screen Figures"/);

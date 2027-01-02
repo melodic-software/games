@@ -77,7 +77,7 @@
         },
         "assets": {
           "not": {},
-          "description": "Each asset has a record of who made it, from what, and its license. This rule always runs, because what is published cannot be taken back."
+          "description": "Each asset has a record of its author, source and license. This rule always runs, because what is published cannot be taken back."
         },
         "browser-automation": {
           "const": "off",
@@ -85,7 +85,7 @@
         },
         "circular-dependencies": {
           "const": "off",
-          "description": "No module needs itself, also not through devDependencies, and no file imports itself."
+          "description": "No dependency cycles between modules, devDependencies included, and no import cycles between files."
         },
         "dead-code": {
           "const": "off",
@@ -189,7 +189,7 @@
         },
         "publishing": {
           "not": {},
-          "description": "No file holds a secret, a path of one computer, or what may not be passed on. This rule always runs, because what is published cannot be taken back."
+          "description": "No file holds a secret, a machine-specific path, or material that may not be published. This rule always runs, because what is published cannot be taken back."
         },
         "schemas": {
           "not": {},
@@ -201,7 +201,7 @@
         },
         "uses": {
           "const": "off",
-          "description": "No test is only promised."
+          "description": "No test is marked \"todo\"."
         }
       }
     }
