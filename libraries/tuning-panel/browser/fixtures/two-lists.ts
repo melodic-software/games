@@ -30,27 +30,33 @@ if (asked.get("set") === "light") {
 }
 const happened: string[] = [];
 const lists = [listOf("Stapler", labels), listOf("Toaster", [...labels, "Crumbs"])];
-Object.assign(globalThis, { happened, parts: { screen, ValueBook, valueRow } });
-await screen.ready;
-if (asked.has("alone")) {
+const changed = ({ subject }: Values): void => void happened.push(subject);
+
+function editorAlone(): () => void {
   const editor = valueEditor(screen, {
     lists,
-    changed: ({ subject }) => happened.push(subject),
+    changed,
     peeked: (values) => happened.push(values ? "peeked" : "back"),
     wish: () => editor.show(),
     startsOpen: () => false,
   });
   const { find, list, tray, compare } = editor;
   screen.root.append(find.node, list.node, compare, tray.node);
-  editor.show();
-} else {
+  return editor.show;
+}
+function wholePanel(): () => void {
   const panel = openValuePanel(screen, {
     lists,
-    changed: ({ subject }) => happened.push(subject),
+    changed,
     arranged: () => happened.push("arranged"),
     store: savedPresets,
   });
   screen.listen(panel.keys);
-  panel.open();
   Object.assign(globalThis, { panel });
+  return panel.open;
 }
+
+const open = asked.has("alone") ? editorAlone() : wholePanel();
+await screen.ready;
+open();
+Object.assign(globalThis, { happened, parts: { screen, ValueBook, valueRow } });
