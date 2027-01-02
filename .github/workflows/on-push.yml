@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [f60bd26c2cd854e557e73971013ac0a638fe2b64]
+        target: [075a0c11625a8b07c6f87816bf06b0c967d1cf1a]
         part:
           - seen
           - states

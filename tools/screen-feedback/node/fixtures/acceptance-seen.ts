@@ -84,7 +84,9 @@ function readPlaces(root: ShadowRoot): Places {
     [front, ...around(front)].some(
       (at) =>
         !at.contains(one) &&
-        (at.matches("[role=tooltip], .tooltip, .tip, .group-head, [role=menu], [popover]") ||
+        (at.matches(
+          "[role=tooltip], .tooltip, .tip, .group-head, .docking-signs, [role=menu], [popover]",
+        ) ||
           getComputedStyle(at).position === "sticky"),
     );
   const frontAt = (one: Element, x: number, y: number): string => {

@@ -318,12 +318,24 @@ const nearOf = (one: HTMLElement, side: "left" | "right"): string[] => {
 interface Drawn {
   readonly name: string;
   readonly box: Box;
+  readonly sign?: number;
 }
 const drawnIn = (one: Element): Drawn[] => {
   const box = one.getBoundingClientRect();
   const isCard = one.matches(".theme-card, .file, .number");
   if (one.localName === "svg" || isCard || (hasBody(one) && box.height < 120)) {
-    return [{ name: nameOf(one.closest("button") ?? one), box: plain(box) }];
+    const shapes =
+      one.localName === "svg"
+        ? [...one.querySelectorAll("path, rect, circle, ellipse, line, polyline, polygon, use")]
+        : [];
+    const sign = Math.min(...shapes.map((shape) => shape.getBoundingClientRect().left));
+    return [
+      {
+        name: nameOf(one.closest("button") ?? one),
+        box: plain(box),
+        ...(shapes.length > 0 ? { sign } : {}),
+      },
+    ];
   }
   const words = [...one.childNodes].filter((node) => node.nodeType === 3 && isRead(node));
   const all = [
@@ -361,9 +373,14 @@ const startsOf = (one: HTMLElement): string[] => {
   const starts = lines.map((line) =>
     line.reduce((first, other) => (other.box.left < first.box.left ? other : first)),
   );
-  const left = Math.min(...starts.map(({ box }) => box.left));
+  const lefts = starts.map(({ box }) => box.left);
+  const near = (one: number): number =>
+    lefts.filter((other) => Math.abs(other - one) <= 0.5).length;
+  const left = lefts.reduce((best, one) => (near(one) > near(best) ? one : best), lefts[0] ?? 0);
+  const isInLine = ({ box, sign = box.left }: Drawn): boolean =>
+    Math.abs(box.left - left) <= 0.5 || Math.abs(sign - left) <= 1;
   return starts
-    .filter(({ box }) => box.left - left > 0.5 && box.left - left < 48)
+    .filter((one) => !isInLine(one) && one.box.left - left < 48)
     .map(
       ({ name, box }) =>
         `LEFT EDGE ${(box.left - left).toFixed(1)} (${name} ${box.left.toFixed(1)})`,
