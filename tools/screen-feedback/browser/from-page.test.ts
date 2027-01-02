@@ -7,7 +7,7 @@ import { memorySettings } from "../core/fixtures/memory-settings.ts";
 import { memoryStorage } from "../core/memory-storage.ts";
 import { openSettings } from "../core/open-settings.ts";
 import { openSession } from "../core/session.ts";
-import { type FromAuthor, showFromAuthor } from "./from-author.ts";
+import { type FromPage, showFromPage } from "./from-page.ts";
 
 const page = "https://example.org/bays";
 const first = changedRequest("guide", {});
@@ -21,11 +21,11 @@ const callout: NewCallout = {
   },
 };
 
-test("what an author gives is recorded once, and ends when it is no longer given", async () => {
+test("what a page gives is recorded once, and ends when it is no longer given", async () => {
   const { agent } = await openSession(memoryStorage(), openSettings(memorySettings()));
-  const recordedBy = async (given: FromAuthor, at = page): Promise<string[]> => {
+  const recordedBy = async (given: FromPage, at = page): Promise<string[]> => {
     const { length } = (await agent.read()).events;
-    await showFromAuthor(agent, at, given);
+    await showFromPage(agent, at, given);
     return (await agent.read()).events.slice(length).map(({ type }) => type);
   };
   const given = { request: first, callouts: [callout] };

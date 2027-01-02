@@ -1,12 +1,12 @@
 import { type Given, mistakeIn, readWritten, withChanges } from "../core/settings.ts";
 import type { Intake } from "./deliveries/intake.ts";
-import type { FilesOfAuthor } from "./files-of-author.ts";
+import type { FilesOfPage } from "./files-of-page.ts";
 
 export interface Tag {
   readonly intake: Intake;
   readonly version?: string;
   readonly notice?: string;
-  readonly files: FilesOfAuthor;
+  readonly files: FilesOfPage;
   readonly settings: Given;
 }
 const isNumberOfIssue = /^[1-9]\d*$/;

@@ -113,11 +113,11 @@ test("what a person changes shows before the program answers", async () => {
   ]);
   calls.hide(["1"]);
   calls.filter("resolved");
-  calls.sort("newest");
+  calls.sort("lastUpdated");
   assert.deepEqual(heard, [
     { type: "hidden", hiddenComments: ["1"] },
     { type: "filter", filter: "resolved" },
-    { type: "sorting", sorting: "newest" },
+    { type: "sorting", sorting: "lastUpdated" },
   ]);
 });
 

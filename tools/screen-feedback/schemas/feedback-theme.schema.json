@@ -54,7 +54,7 @@
             },
             {
               "const": "own",
-              "title": "Own"
+              "title": "Built-in"
             }
           ]
         },
@@ -109,7 +109,7 @@
             },
             {
               "const": "own",
-              "title": "Own"
+              "title": "Built-in"
             }
           ]
         },
@@ -398,7 +398,7 @@
           "oneOf": [
             {
               "const": "own",
-              "title": "Own"
+              "title": "Built-in"
             },
             {
               "const": "page",
@@ -459,7 +459,7 @@
           "oneOf": [
             {
               "const": "own",
-              "title": "Own"
+              "title": "Built-in"
             },
             {
               "const": "page",

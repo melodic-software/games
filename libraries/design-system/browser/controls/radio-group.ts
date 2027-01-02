@@ -21,7 +21,7 @@ export interface RadioGroup<Value extends string> {
   dispose(): void;
   /** A few small words under one of the choices. */
   note(value: Value, words: string): void;
-  /** A small letter on the word that the other set has chosen. */
+  /** A small letter on the word that the other one in a comparison has chosen. */
   mark(letter: string, value: Value | undefined): void;
 }
 

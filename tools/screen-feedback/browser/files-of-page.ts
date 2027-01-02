@@ -3,9 +3,9 @@ import type { Offered } from "../core/check-request.ts";
 import { readCallouts } from "../core/read-callouts.ts";
 import { readRequest } from "../core/read-request.ts";
 import { selectorsIn } from "../core/selectors.ts";
-import type { FromAuthor } from "./from-author.ts";
+import type { FromPage } from "./from-page.ts";
 
-export interface FilesOfAuthor {
+export interface FilesOfPage {
   readonly request?: string;
   readonly callouts?: string;
 }
@@ -30,9 +30,9 @@ const calloutsIn = (json: string): NewCallout[] =>
   });
 
 export async function readFiles(
-  { request, callouts }: FilesOfAuthor,
+  { request, callouts }: FilesOfPage,
   offered: Offered,
-): Promise<FromAuthor> {
+): Promise<FromPage> {
   const [asked, explained] = await Promise.all(
     [request, callouts].map((path) => (path === undefined ? undefined : textAt(path))),
   );

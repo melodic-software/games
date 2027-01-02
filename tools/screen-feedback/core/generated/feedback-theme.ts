@@ -4,10 +4,10 @@ type Name = string;
 /**
  * Own: the tool's green. Complementary: across from the page.
  */
-type ColorsFrom = Neutral | ComplementaryToThePage | Own;
+type ColorsFrom = Neutral | ComplementaryToThePage | BuiltIn;
 type Neutral = "neutral";
 type ComplementaryToThePage = "complementary";
-type Own = "own";
+type BuiltIn = "own";
 /**
  * Opposite: the tool stands out.
  */
@@ -23,10 +23,10 @@ type PageColor = number;
 /**
  * In Neutral. Complementary: across the color wheel, for marks too.
  */
-type AccentColor = Page | Complementary | Own1;
+type AccentColor = Page | Complementary | BuiltIn1;
 type Page = "page";
 type Complementary = "complementary";
-type Own1 = "own";
+type BuiltIn1 = "own";
 /**
  * The ground of the panel.
  */
@@ -111,8 +111,8 @@ type TextSize = number;
 /**
  * Page: the font of the page.
  */
-type Font = Own2 | Page1 | System | Serif | Mono;
-type Own2 = "own";
+type Font = BuiltIn2 | Page1 | System | Serif | Mono;
+type BuiltIn2 = "own";
 type Page1 = "page";
 type System = "system";
 type Serif = "serif";
@@ -132,8 +132,8 @@ type TargetSize = number;
 /**
  * Page: as round as the buttons of the page.
  */
-type CornerRadiusFrom = Own3 | Page2;
-type Own3 = "own";
+type CornerRadiusFrom = BuiltIn3 | Page2;
+type BuiltIn3 = "own";
 type Page2 = "page";
 /**
  * Of buttons and fields, when the radius is the tool's own.
