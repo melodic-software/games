@@ -245,9 +245,6 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     if (!isOpen && [name, rest].some((one) => one.contains(activeElement))) {
       details.focus();
     }
-    if (isOpen) {
-      expand();
-    }
     refresh();
   }
   const moveTo = (step: number): void => {
