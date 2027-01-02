@@ -133,7 +133,10 @@ async function frameInside(page: Page, outer: string, host: string): Promise<Fra
 const all = "lasting=1; session=1,1,1";
 const nothing = ",,0";
 
-const noBrowser = isLocal && !findNewestChromium() && "Run: npx playwright-core install chromium";
+const noBrowser =
+  isLocal &&
+  !findNewestChromium({ headed: true }) &&
+  "This test needs a headed browser. Run: npx playwright-core install chromium";
 
 describe(`the persistent profile of ${browser}`, { skip: noBrowser }, () => {
   test("a sign-in and a sign-out count in every window, also after a restart", async () => {

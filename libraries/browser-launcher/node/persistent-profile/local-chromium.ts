@@ -31,7 +31,7 @@ export function persistentProfile(
       const all = ["--password-store=basic", drawInSoftware, ...words];
       return {
         program: process.execPath,
-        given: [reachScript, installedChromium(), folder, ...all],
+        given: [reachScript, installedChromium({ headed: true }), folder, ...all],
       };
     },
   };

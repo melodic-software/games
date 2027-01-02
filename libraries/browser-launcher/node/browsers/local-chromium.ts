@@ -59,7 +59,7 @@ async function start(
     launch,
     {
       channel: "chromium",
-      executablePath: installedChromium(),
+      executablePath: installedChromium({ headed: options.headless === false }),
       ...options,
       args: [...(options.args ?? []), drawInSoftware],
     },
