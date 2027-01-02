@@ -25,8 +25,45 @@ test("After a wheel was turned, the game under it heard no key.", inBrowser, asy
     }
     assert.deepEqual(await heardAfter(page, "w", "a"), ["w", "a"]);
   }
-  const wheel = page.getByRole("slider", { name: "Direction of the light" });
-  await wheel.focus();
-  await wheel.click();
-  assert.ok(await wheel.evaluate((one) => one.matches(":focus")), "who had the keyboard keeps it");
+  const thumbwheel = page.getByRole("slider", { name: "Direction of the light" });
+  await thumbwheel.focus();
+  await thumbwheel.click();
+  assert.ok(
+    await thumbwheel.evaluate((one) => one.matches(":focus")),
+    "who had the keyboard keeps it",
+  );
+});
+
+test("A control in what can be dragged was never pressed.", inBrowser, async (t) => {
+  const page = await openExample(t);
+  const at = await page.evaluate(async () => {
+    const { button, followDrag, make, openScreen }: typeof import("../../index.ts") = Reflect.get(
+      globalThis,
+      "parts",
+    );
+    const screen = openScreen({ name: "test" });
+    await screen.ready;
+    const heard: string[] = [];
+    const key = button({ words: "Open" }, () => heard.push("pressed"));
+    const style = "position: absolute; inset: 0 auto auto 0; z-index: 9; padding: 20px";
+    const choice = make("select", {}, make("option", {}, "Calm"));
+    choice.addEventListener("mousedown", (event) => event.preventDefault());
+    choice.addEventListener("click", () => heard.push("chosen"));
+    const handle = make("div", { style, class: "takes-hands" }, key, choice);
+    followDrag(handle, {
+      take: () => heard.push("taken"),
+      move: () => undefined,
+      release: () => undefined,
+    });
+    screen.add(handle);
+    Object.assign(globalThis, { heard });
+    return [key, choice].map((one) => {
+      const { left, top, width, height } = one.getBoundingClientRect();
+      return { x: left + width / 2, y: top + height / 2 };
+    });
+  });
+  for (const { x, y } of [...at, { x: 5, y: 5 }]) {
+    await page.mouse.click(x, y);
+  }
+  assert.deepEqual(await page.evaluate("heard"), ["pressed", "chosen", "taken"]);
 });

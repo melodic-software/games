@@ -1,4 +1,4 @@
-import { cap, icon, type KeyAction, make } from "@melodic-software/design-system";
+import { button, icon, type KeyAction, make } from "@melodic-software/design-system";
 
 import { pictureAddress } from "./api-client.ts";
 import { type NamedPicture, type NamedRound, type Verdict, verdicts } from "./messages.ts";
@@ -131,8 +131,8 @@ export function namesTable({ rounds, back, finish }: Given) {
           make("h1", { class: "title" }, headlineOf(rounds)),
           make("p", { class: "quieter" }, word("names.saved")),
         ),
-        cap({ words: word("names.back"), shortcut: escapeKey, icon: "back" }, back),
-        cap({ words: word("names.finish"), shortcut: enterKey }, finish, "go"),
+        button({ words: word("names.back"), shortcut: escapeKey, icon: "back" }, back),
+        button({ words: word("names.finish"), shortcut: enterKey }, finish, "go"),
       ),
       scroll,
     ),

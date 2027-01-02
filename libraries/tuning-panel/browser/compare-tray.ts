@@ -1,43 +1,44 @@
-import { cap, make, openMenu, say, setLatched, setWords } from "@melodic-software/design-system";
+import { button, make, openMenu, say, setLatched, setWords } from "@melodic-software/design-system";
 import {
   otherSlot,
   type Slot,
   settingsIn,
-  titleOfSet,
+  titleOfPreset,
 } from "@melodic-software/tuning-values/value-store.ts";
 
 import type { PanelPiece, PanelState } from "./panel-types.ts";
-import type { SavedSet, SetStore } from "./presets/preset-store.ts";
+import type { Preset, PresetStore } from "./presets/preset-store.ts";
 import { word } from "./strings.ts";
 
 interface Given {
   readonly state: PanelState;
-  readonly store: SetStore | undefined;
+  readonly store: Pick<PresetStore, "list"> | undefined;
   readonly keys: { readonly other: string; readonly both: string };
   readonly showBoth: ((subject: string, isOn: boolean) => void) | undefined;
 }
 export interface CompareTray extends PanelPiece {
-  /** Shows the other set for as long as this is on. */
+  /** Shows the other one for as long as this is on. */
   peek(isHeld: boolean): void;
+  readonly peekedSubject: string | undefined;
   toggleBoth(): void;
   endBoth(): void;
 }
 const slots: readonly Slot[] = ["A", "B"];
 
-/** Two sets of values in two slots. One is in use, the other waits to be compared. */
+/** The values in the slots A and B. One is in use, the other waits to be compared. */
 export function compareTray({ state, store, keys, showBoth }: Given): CompareTray {
   const { book } = state;
   let bothOf: string | undefined;
   let beforePeek: { readonly subject: string; readonly slot: Slot } | undefined;
 
-  async function savedSets(subject: string): Promise<readonly SavedSet[] | undefined> {
+  async function savedPresets(subject: string): Promise<readonly Preset[] | undefined> {
     try {
       return (await store?.list(subject)) ?? [];
     } catch {
       return undefined;
     }
   }
-  async function offerSets(slot: Slot, beside: HTMLElement): Promise<void> {
+  async function offerPresets(slot: Slot, beside: HTMLElement): Promise<void> {
     const { subject } = state;
     const put = (load: () => void) => () => {
       const inUse = book.activeOf(subject);
@@ -45,35 +46,38 @@ export function compareTray({ state, store, keys, showBoth }: Given): CompareTra
       load();
       book.activate(subject, inUse);
     };
-    const saved = await savedSets(subject);
-    openMenu(beside, word("sets.set", { set: slot }), [
+    const saved = await savedPresets(subject);
+    openMenu(beside, slot, [
       {
-        words: titleOfSet(),
-        note: word("sets.asItBegan"),
+        words: titleOfPreset(),
+        note: word("compare.asItBegan"),
         choose: put(() => book.loadStart(subject)),
       },
       ...(saved?.map(({ name, values }) => ({
         words: name,
-        note: word("sets.saved"),
+        note: word("presets.saved"),
         choose: put(() => book.load(subject, { name, settings: settingsIn(values) })),
-      })) ?? [{ words: word("sets.notRead"), choose: () => undefined }]),
+      })) ?? [{ words: word("presets.notRead"), choose: () => undefined }]),
     ]);
   }
 
   const rows = slots.map((slot) => {
-    const name = make("span", { class: "set-name" });
-    const edited = make("span", { class: "set-edited" }, word("sets.edited"));
-    const use = cap({ words: "" }, () => book.activate(state.subject, slot), "small");
-    use.classList.add("set", `set-${slot.toLowerCase()}`);
-    use.append(make("b", {}, slot), make("span", { class: "set-words" }, name, edited));
-    const more = cap(
-      { words: "", icon: "down", name: word("sets.putAnother", { set: slot }) },
-      () => void offerSets(slot, more),
+    const name = make("span", { class: "slot-name" });
+    const edited = make("span", { class: "slot-edited" }, word("compare.edited"));
+    const use = button({ words: "" }, () => book.activate(state.subject, slot), "small");
+    use.classList.add("slot", `slot-${slot.toLowerCase()}`);
+    use.append(
+      make("b", { class: "badge" }, slot),
+      make("span", { class: "slot-words" }, name, edited),
+    );
+    const more = button(
+      { words: "", icon: "down", name: word("compare.putAnother", { slot }) },
+      () => void offerPresets(slot, more),
       "small",
     );
-    more.classList.add("set-more");
+    more.classList.add("slot-more");
     more.setAttribute("aria-haspopup", "menu");
-    return { slot, name, edited, use, row: make("div", { class: "set-slot" }, use, more) };
+    return { slot, name, edited, use, row: make("div", { class: "slot-row" }, use, more) };
   });
 
   function peek(isHeld: boolean): void {
@@ -91,11 +95,12 @@ export function compareTray({ state, store, keys, showBoth }: Given): CompareTra
       book.activate(subject, otherSlot[beforePeek.slot]);
     }
   }
-  const look = cap(
-    { words: word("sets.hold", { set: otherSlot.A }), shortcut: keys.other.toUpperCase() },
+  const look = button(
+    { words: word("compare.hold", { slot: otherSlot.A }), shortcut: keys.other.toUpperCase() },
     () => undefined,
     "small",
   );
+  look.title = word("press.other");
   look.addEventListener("pointerdown", () => {
     peek(true);
     const letGo = (): void => {
@@ -114,13 +119,14 @@ export function compareTray({ state, store, keys, showBoth }: Given): CompareTra
   look.addEventListener("keyup", () => peek(false));
   look.addEventListener("blur", () => peek(false));
 
-  const copy = cap(
-    { words: word("sets.copyTo", { set: otherSlot.A }) },
+  const copy = button(
+    { words: word("compare.copyTo", { slot: otherSlot.A }) },
     () => book.copyToOther(state.subject),
     "small",
   );
-  const both = cap(
-    { words: word("sets.sideBySide"), shortcut: keys.both.toUpperCase() },
+  copy.title = word("compare.copyHelp");
+  const both = button(
+    { words: word("compare.sideBySide"), shortcut: keys.both.toUpperCase() },
     toggleBoth,
     "small",
     "latch",
@@ -143,17 +149,20 @@ export function compareTray({ state, store, keys, showBoth }: Given): CompareTra
     }
   }
   setLatched(both, false);
-  const same = make("p", { class: "sets-same", role: "status" });
+  const same = make("p", { class: "compare-same", role: "status" });
 
   return {
     node: make(
       "div",
-      { class: "sets", role: "group", "aria-label": word("sets.compareTwo") },
+      { class: "compare-tray", role: "group", "aria-label": word("compare.two") },
       same,
-      make("div", { class: "set-slots" }, ...rows.map(({ row }) => row)),
-      make("div", { class: "set-keys" }, look, showBoth ? both : undefined, copy),
+      make("div", { class: "slots" }, ...rows.map(({ row }) => row)),
+      make("div", { class: "compare-keys" }, look, showBoth ? both : undefined, copy),
     ),
     peek,
+    get peekedSubject() {
+      return beforePeek?.subject;
+    },
     toggleBoth,
     endBoth,
     show(): void {
@@ -161,8 +170,8 @@ export function compareTray({ state, store, keys, showBoth }: Given): CompareTra
       const active = book.activeOf(subject);
       for (const { slot, name, edited, use } of rows) {
         const own = book.nameOf(subject, slot);
-        const called = titleOfSet(own);
-        name.classList.toggle("set-start", own === "");
+        const called = titleOfPreset(own);
+        name.classList.toggle("slot-start", own === "");
         name.translate = own === "";
         setLatched(use, slot === active);
         say(name, called);
@@ -171,9 +180,9 @@ export function compareTray({ state, store, keys, showBoth }: Given): CompareTra
       }
       const isSame = book.idsOf(subject, (spot) => book.isDifferent(spot)).length === 0;
       if (!beforePeek) {
-        setWords(look, word("sets.hold", { set: otherSlot[active] }));
-        setWords(copy, word("sets.copyTo", { set: otherSlot[active] }));
-        say(same, isSame ? word("sets.same", { set: active }) : "");
+        setWords(look, word("compare.hold", { slot: otherSlot[active] }));
+        setWords(copy, word("compare.copyTo", { slot: otherSlot[active] }));
+        say(same, isSame ? word("compare.same", { slot: active }) : "");
         same.hidden = !isSame;
       }
       look.disabled = isSame && !beforePeek;

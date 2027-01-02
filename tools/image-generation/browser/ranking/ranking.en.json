@@ -17,7 +17,7 @@
 
   "strip.winners": "Your winner of each set",
   "strip.count": "{$set} of {$sets}",
-  "strip.keys": "Keys",
+  "strip.keys": "Keyboard shortcuts",
   "strip.back": "Back to the last set",
   "strip.finish": "Finish",
 
@@ -69,14 +69,14 @@
 
   "end.finished": "Finished",
   "end.saved": "Your rankings are saved, and these are your winners. You can close this page.",
-  "end.stopped": "The program behind this page has stopped",
+  "end.stopped": "The server has stopped",
   "end.savedBefore": "Your rankings were saved before that. Start it again to finish.",
   "end.tryAgain": "Try again",
 
   "trouble.notSaved": "Not saved. {$reason}",
-  "trouble.stopped": "Your last key is not saved, because the program behind this page has stopped. Start it again, then load this page again.",
+  "trouble.stopped": "Your last key is not saved, because the server has stopped. Start it again, then reload this page.",
 
-  "refusal.strangePicture": "These pictures do not belong together. Load the page again.",
-  "refusal.olderPage": "This page is not the newest one. Load it again to go on from the last saved key.",
+  "refusal.strangePicture": "These pictures do not belong together. Reload the page.",
+  "refusal.olderPage": "This page is not the newest one. Reload it to go on from the last saved key.",
   "refusal.notAnswered": "The generators are told when every set is answered."
 }

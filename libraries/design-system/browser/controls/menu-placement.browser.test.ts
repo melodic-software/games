@@ -15,7 +15,7 @@ interface Opening {
 
 function faultsOf(page: Page, openings: readonly Opening[]): Promise<string[]> {
   return page.evaluate(async (all) => {
-    const { cap, make, openMenu, openScreen }: typeof import("../index.ts") = Reflect.get(
+    const { button, make, openMenu, openScreen }: typeof import("../index.ts") = Reflect.get(
       globalThis,
       "parts",
     );
@@ -30,7 +30,7 @@ function faultsOf(page: Page, openings: readonly Opening[]): Promise<string[]> {
         words: `${word} ${place + 1}`,
         choose: () => undefined,
       }));
-      const key = cap({ words: "Place" }, () => openMenu(key, "Places", list));
+      const key = button({ words: "Place" }, () => openMenu(key, "Places", list));
       const [x, y] = at;
       const style = `position: absolute; left: ${x}%; top: ${y}%; translate: ${-x}% ${-y}%`;
       const place = make("div", { style }, key);
@@ -120,7 +120,7 @@ test("Beside a name that wraps, a short note broke inside its word.", inBrowser,
   const page = await openExample(t);
   await page.setViewportSize({ width: 320, height: 568 });
   const linesOfNote = await page.evaluate(async () => {
-    const { cap, openMenu, openScreen }: typeof import("../index.ts") = Reflect.get(
+    const { button, openMenu, openScreen }: typeof import("../index.ts") = Reflect.get(
       globalThis,
       "parts",
     );
@@ -129,7 +129,7 @@ test("Beside a name that wraps, a short note broke inside its word.", inBrowser,
     screen.host.style.setProperty("--larger", "2");
     const words = "Llanfairpwllgwyngyllgogerychwyrndrobwllllantysiliogogogoch ".repeat(3);
     const row = { words, note: "Saved", choose: () => undefined };
-    const key = cap({ words: "Place" }, () => openMenu(key, "Places", [row]));
+    const key = button({ words: "Place" }, () => openMenu(key, "Places", [row]));
     screen.add(key);
     key.click();
     const text = document.createRange();
@@ -137,6 +137,25 @@ test("Beside a name that wraps, a short note broke inside its word.", inBrowser,
     return text.getClientRects().length;
   });
   assert.equal(linesOfNote, 1);
+});
+
+test("A menu over a part of the same color had no edge.", inBrowser, async (t) => {
+  const page = await openExample(t);
+  const shadow = await page.evaluate(async () => {
+    const { button, openMenu, openScreen }: typeof import("../index.ts") = Reflect.get(
+      globalThis,
+      "parts",
+    );
+    const screen = openScreen({ name: "test" });
+    await screen.ready;
+    screen.host.style.setProperty("--sheet-edge", "rgb(1, 2, 3)");
+    const row = { words: "Place 1", choose: () => undefined };
+    const key = button({ words: "Place" }, () => openMenu(key, "Places", [row]));
+    screen.add(key);
+    key.click();
+    return getComputedStyle(screen.root.querySelector(".menu") as HTMLElement).boxShadow;
+  });
+  assert.match(shadow, /rgb\(1, 2, 3\) 0px 0px 0px 1px(,|$)/);
 });
 
 test("On a page without a doctype, a menu ran out of the window.", inBrowser, async (t) => {
@@ -155,7 +174,7 @@ async function openLongMenuInAScrollingBox(t: Parameters<typeof openExample>[0])
   const page = await openExample(t);
   await page.setViewportSize({ width: 700, height: 700 });
   await page.evaluate(async () => {
-    const { cap, make, openMenu, openScreen }: typeof import("../index.ts") = Reflect.get(
+    const { button, make, openMenu, openScreen }: typeof import("../index.ts") = Reflect.get(
       globalThis,
       "parts",
     );
@@ -167,7 +186,7 @@ async function openLongMenuInAScrollingBox(t: Parameters<typeof openExample>[0])
       words: `Place ${at + 1}`,
       choose: () => chosen.push(`Place ${at + 1}`),
     }));
-    const key = cap({ words: "Open places" }, () => openMenu(key, "Places", rows));
+    const key = button({ words: "Open places" }, () => openMenu(key, "Places", rows));
     const tall = make("div", { style: "height: 900px; padding: 320px 300px" }, key);
     const style = "height: 700px; overflow: auto; pointer-events: auto";
     screen.add(make("div", { class: "box", style }, tall));

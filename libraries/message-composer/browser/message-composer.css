@@ -3,6 +3,7 @@
   --apart: var(--writing-apart, var(--space-near));
   --thumb: max(var(--key), 36px);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--apart);
   min-width: 0;
   border-radius: var(--round);
@@ -18,27 +19,20 @@
   gap: var(--apart);
 }
 .writing-field {
+  --field-fill: var(--sheet);
+  --field-words: var(--on-sheet);
+  --field-hint: var(--on-sheet-soft);
+  --field-groove: transparent;
+  --field-depth: transparent;
+  --field-above: calc((var(--key) - 1lh) / 2);
+  --field-beside: calc(0.625 * var(--u));
   field-sizing: content;
-  width: 100%;
-  min-height: var(--key);
-  max-height: calc(4lh + 20px);
-  padding: calc((var(--key) - 1lh) / 2) calc(0.625 * var(--u));
-  border: 0;
-  border-radius: var(--round);
-  background: var(--sheet);
-  color: var(--on-sheet);
-  box-shadow: var(--edge-line);
+  min-width: 0;
+  min-height: calc(var(--key) - 2px);
+  max-height: calc(4lh + 2 * var(--field-room));
+  font: inherit;
   overflow: hidden auto;
-  resize: none;
   scrollbar-width: none;
-}
-.writing-field::placeholder {
-  color: var(--on-sheet-soft);
-  opacity: 1;
-}
-.writing :is(textarea, button):focus-visible {
-  outline: 3px solid var(--focus);
-  outline-offset: 2px;
 }
 .writing-add .icon {
   width: 1.4em;
@@ -53,7 +47,11 @@
 .writing-says p:empty {
   display: none;
 }
-.writing-foot .writing-drop {
+.writing-file {
+  display: flex;
+  max-width: 100%;
+}
+.writing-foot :is(.writing-drop, .writing-open) {
   position: relative;
   display: grid;
   place-items: center;
@@ -62,7 +60,10 @@
   padding: 0;
   overflow: hidden;
 }
-.writing-foot .writing-drop:has(.writing-name) {
+.writing-foot :is(.writing-drop, .writing-open):has(.writing-name) {
+  grid-template-rows: 100%;
+  grid-auto-flow: column;
+  gap: var(--space-near);
   width: auto;
   max-width: 100%;
   padding: 0 2em 0 var(--space-near);
@@ -73,12 +74,21 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.writing-drop canvas {
+:is(.writing-drop, .writing-open) canvas {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+:is(.writing-drop, .writing-open):has(.writing-name) canvas {
+  position: static;
+  width: auto;
+  max-width: calc(2 * var(--thumb));
+  margin-left: calc(-1 * var(--space-near));
+  outline: 1px solid var(--paint-edge);
+  outline-offset: -1px;
+  object-fit: contain;
 }
 .writing-drop :is(.icon, .writing-sign) {
   position: absolute;
@@ -92,13 +102,30 @@
   width: 1.3em;
   height: 1.3em;
 }
+.writing-foot .writing-file > .writing-open {
+  min-width: 0;
+  padding-right: var(--space-near);
+  border-radius: var(--round) 0 0 var(--round);
+}
+.writing-foot .writing-file > .writing-drop {
+  width: auto;
+  min-width: 2em;
+  border-radius: 0 var(--round) var(--round) 0;
+}
+.writing-file .writing-drop :is(.icon, .writing-sign) {
+  position: static;
+  background: none;
+  color: inherit;
+}
 .writing-sign {
   padding: 0 0.35em;
   line-height: 1.3;
 }
-.writing-drop:hover :is(.icon, .writing-sign) {
-  background: var(--usable);
-  color: var(--on-mark);
+@media (hover: hover) {
+  .writing-drop:hover :is(.icon, .writing-sign) {
+    background: var(--usable);
+    color: var(--on-mark);
+  }
 }
 .writing-foot {
   display: flex;
@@ -122,23 +149,35 @@
   box-shadow: var(--edge-line);
   font-weight: 640;
 }
+.writing-foot .writing-send {
+  display: grid;
+  align-content: center;
+}
 :is(.writing-foot, .writing-line) .writing-add {
   display: grid;
   place-items: center;
   width: var(--key);
   padding: 0;
-  color: var(--usable);
 }
-.writing-add:hover {
-  box-shadow: inset 0 0 0 1px var(--usable);
+@media (hover: hover) {
+  :is(.writing-add, .writing-send):hover {
+    background-image: linear-gradient(var(--on-paint-hover) 0 0);
+  }
 }
-.writing-send:hover {
-  box-shadow: inset 0 0 0 1px var(--on-paint-soft);
+:is(.writing-add, .writing-send):active {
+  background-image: linear-gradient(var(--on-paint-pressed) 0 0);
 }
 .writing-says {
   flex: 1 1 5em;
   min-width: 0;
   color: var(--on-paint-soft);
+}
+.writing-foot:has(.writing-name) .writing-says {
+  flex-basis: 10em;
+}
+.writing-foot:has(.writing-name) .writing-lasting {
+  display: block;
+  min-height: 1lh;
 }
 .letters-left.over {
   color: var(--usable);
@@ -151,5 +190,10 @@
   .writing {
     --key: max(48px, var(--writing-key, 48px));
     --apart: var(--writing-apart, 12px);
+  }
+}
+@media (forced-colors: active) {
+  :is(.writing-foot, .writing-line) button {
+    border: 1px solid ButtonBorder;
   }
 }

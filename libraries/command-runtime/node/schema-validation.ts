@@ -96,6 +96,17 @@ export const replacing = <Word = string>(
   },
 });
 
+const noteName = /^x-[\w$:-]*$/;
+
+function letNotesStand(ajv: Ajv2020, schema: Schema): void {
+  JSON.stringify(schema, (keyword, part) => {
+    if (noteName.test(keyword) && !ajv.getKeyword(keyword)) {
+      ajv.addKeyword({ keyword });
+    }
+    return part;
+  });
+}
+
 export async function openFormats(root: string, { checksEach, beside }: Reach) {
   const ajv = new Ajv2020({ allErrors: true, allowUnionTypes: true, verbose: true });
   let movePath = (path: string): string => path;
@@ -116,6 +127,7 @@ export async function openFormats(root: string, { checksEach, beside }: Reach) {
         refuse(`Another contract already describes ${name}.`);
       }
       if (format?.const && version?.const && !isKnown) {
+        letNotesStand(ajv, schema);
         if (checksEach) {
           ajv.compile(schema);
         }

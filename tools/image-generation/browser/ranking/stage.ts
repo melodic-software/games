@@ -89,7 +89,11 @@ export function openStage(sets: readonly Pictures[], press: (number: number) => 
       image,
       make("span", { class: "tag" }, place, heart()),
     );
-    const number = make("button", { type: "button", class: "cap number" }, `${index + 1}`);
+    const number = make(
+      "button",
+      { type: "button", class: "button number" },
+      make("span", {}, `${index + 1}`),
+    );
     const wanted = heart();
     wanted.classList.add("wanted");
     const picture = make(

@@ -18,3 +18,8 @@ export function findNewestChromium({ headed = false } = {}): string | undefined 
     "$1chromium_headless_shell-*/chrome-headless-shell-*/chrome-headless-shell{,.exe}";
   return findNewest(expected.replace(/(.*)chromium-\d+.*/, headlessShell));
 }
+
+export const whyNoChromium = (wanted?: { readonly headed: boolean }): string | false =>
+  process.env.CI !== undefined || findNewestChromium(wanted) !== undefined
+    ? false
+    : "Run: npx playwright-core install chromium";

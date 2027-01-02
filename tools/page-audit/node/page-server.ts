@@ -10,6 +10,7 @@ import { setTimeout as pause } from "node:timers/promises";
 import { stripVTControlCharacters } from "node:util";
 
 import { exitCodeAfter, wrongRequest } from "@melodic-software/browser-launcher/command-error.ts";
+import { answers } from "@melodic-software/browser-launcher/go-once-reached.ts";
 import {
   makeSweptFolder,
   type SweptFolder,
@@ -50,34 +51,6 @@ async function makeFolderForCommand(): Promise<SweptFolder> {
     );
   }
   return saved;
-}
-
-function placesOf(url: string): string[] {
-  const place = URL.parse(url);
-  if (!place?.hostname.endsWith(".localhost")) {
-    return [url];
-  }
-  place.hostname = "127.0.0.1";
-  return [url, place.href];
-}
-
-export async function answers(url: string, signal: AbortSignal): Promise<boolean> {
-  const found = new AbortController();
-  const ask = async (place: string): Promise<void> => {
-    const { body } = await fetch(place, {
-      signal: AbortSignal.any([signal, found.signal]),
-      redirect: "manual",
-    });
-    await body?.cancel();
-  };
-  try {
-    await Promise.any(placesOf(url).map(ask));
-    return true;
-  } catch {
-    return false;
-  } finally {
-    found.abort();
-  }
 }
 
 /** A program that serves a page is often started at the same moment as this one. */

@@ -7,15 +7,29 @@ export const { inBrowser, openPage } = await onScreen(`${import.meta.dirname}/..
 interface Given {
   readonly width?: number;
   readonly height?: number;
+  readonly scale?: number | undefined;
   readonly count: number;
+  readonly set?: "light" | "dark";
+}
+
+export async function openEditor(t: TestContext): Promise<Page> {
+  const size = { width: 1366, height: 768 };
+  const page = await openPage(t, { ...size, page: "fixtures/two-lists.html?count=3&alone" });
+  await page.locator(".value-list").waitFor();
+  return page;
 }
 
 /** A panel for a test, with two lists of so many values. */
 export async function openPanel(
   t: TestContext,
-  { width = 1366, height = 768, count }: Given,
+  { width = 1366, height = 768, scale, count, set = "dark" }: Given,
 ): Promise<Page> {
-  const page = await openPage(t, { width, height, page: `fixtures/two-lists.html?count=${count}` });
+  const page = await openPage(t, {
+    width,
+    height,
+    scale,
+    page: `fixtures/two-lists.html?count=${count}&set=${set}`,
+  });
   await page.locator(".value-panel").waitFor();
   return page;
 }

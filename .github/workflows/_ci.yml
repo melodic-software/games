@@ -97,7 +97,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -114,8 +114,7 @@ jobs:
         with:
           go-version-file: tools/claude-statusline/go/go.mod
           cache: false
-      - name: Cache the Playwright browser
-        id: playwright-cache
+      - name: Cache the Playwright browsers
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
@@ -124,8 +123,7 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Fetch shared files
         uses: melodic-software/ci-workflows/.github/actions/download-shared-files@v1
-      - name: Fetch the browser that shared tools are tested with
-        if: ${{ steps.playwright-cache.outputs.cache-hit != 'true' }}
+      - name: Fetch the browsers that shared tools are tested with
         run: npx playwright-core install --no-shell chromium
       - name: Test the modules
         env:
@@ -151,6 +149,50 @@ jobs:
           exit-code: ${{ steps.govulncheck_scan.outputs.exit-code }}
           sarif: ${{ steps.govulncheck_scan.outputs.sarif }}
           version: ${{ steps.govulncheck_scan.outputs.version }}
+
+  check-browsers:
+    name: Check Browsers (${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: [detect-changes]
+    if: ${{ !cancelled() && !contains(needs.detect-changes.outputs.results, '"code":"false"') }}
+    runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+          cache: npm
+      - name: Install packages
+        run: npm ci --ignore-scripts
+      - name: Install the browsers with their system libraries
+        run: npx playwright-core install --with-deps --no-shell chromium firefox webkit
+      - name: Test pages in these browsers
+        working-directory: tools/screen-feedback
+        env:
+          NEEDS_ALL_BROWSERS: "true"
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
+        shell: bash
+        run: |
+          grep --recursive --files-with-matches --include='*.test.ts' --exclude-dir=node_modules 'fixtures/ordinary-browsers\.ts' . |
+            LC_ALL=C sort |
+            xargs --no-run-if-empty node --test --test-shard="$SHARD" \
+              --test-reporter=spec --test-reporter-destination=stdout \
+              --test-reporter=tap --test-reporter-destination="$RUNNER_TEMP/browsers.tap"
+          if ! grep --quiet --line-regexp '# skipped 0' "$RUNNER_TEMP/browsers.tap"; then
+            echo '::error::A test was skipped here, and no other job runs it in all browsers.'
+            grep '# SKIP' "$RUNNER_TEMP/browsers.tap" || true
+            exit 1
+          fi
 
   check-edge:
     name: Check Edge

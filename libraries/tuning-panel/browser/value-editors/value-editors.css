@@ -24,24 +24,17 @@
 .changed .row-name {
   font-weight: 720;
 }
-.row-back {
+.row > .row-back {
   grid-area: back;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   gap: calc(0.125 * var(--u));
-  height: calc(1.625 * var(--u));
+  min-height: calc(1.625 * var(--u));
   padding: 0 calc(0.375 * var(--u));
-  border-radius: var(--round);
   color: var(--changed);
   font-size: calc(0.8125 * var(--u));
 }
 .row-back .icon {
   width: calc(0.8125 * var(--u));
   height: calc(0.8125 * var(--u));
-}
-.row-back:hover {
-  background: var(--slot);
 }
 .row:not(.changed) .row-back {
   display: none;
@@ -50,7 +43,7 @@
   display: flex;
   align-items: center;
   gap: calc(0.125 * var(--u));
-  height: calc(1.625 * var(--u));
+  height: max(24px, 1.625 * var(--u));
   padding: 0 calc(0.375 * var(--u)) 0 calc(0.1875 * var(--u));
   border-radius: calc(0.25 * var(--u));
   cursor: text;
@@ -58,15 +51,12 @@
 .row > .number-window {
   grid-area: window;
 }
-.number-window:hover {
-  background: var(--glass-lit);
-}
 .number-window input {
   flex: 1;
+  align-self: stretch;
   min-width: 0;
   padding: 0;
   border: 0;
-  outline: 0;
   background: none;
   color: var(--on-glass);
   text-align: right;
@@ -79,11 +69,8 @@
   line-height: 1;
   white-space: nowrap;
 }
-.number-window:focus-within {
-  box-shadow: 0 0 0 calc(0.1875 * var(--u)) var(--other);
-}
 .number-window:has([aria-invalid="true"]) {
-  box-shadow: 0 0 0 calc(0.1875 * var(--u)) var(--alarm-edge);
+  box-shadow: inset 0 0 0 var(--frame-width) var(--alarm-edge);
 }
 .changed .number-window input {
   color: var(--changed);
@@ -133,22 +120,22 @@
   display: flex;
   align-items: stretch;
   height: calc(1.625 * var(--u));
-  padding: calc(0.1875 * var(--u));
+  padding: calc(0.1875 * var(--u)) calc(0.1875 * var(--u))
+    calc(0.125 * var(--u) + var(--lift-small));
   border-radius: calc(0.25 * var(--u));
   background: var(--cap);
   color: var(--on-cap);
   box-shadow:
-    var(--edge-line),
-    0 calc(0.125 * var(--u)) 0 var(--cap-side);
+    inset 0 calc(-1 * var(--lift-small)) 0 var(--cap-side),
+    var(--edge-line);
 }
 .swatch:hover {
   background: var(--cap-lit);
 }
 .swatch:active {
-  transform: translateY(1px);
   box-shadow:
-    var(--edge-line),
-    0 1px 0 var(--cap-side);
+    inset 0 -1px 0 var(--cap-side),
+    var(--edge-line);
 }
 .swatch .icon {
   align-self: center;
@@ -163,6 +150,11 @@
   border-radius: calc(0.125 * var(--u));
   background: var(--now);
   box-shadow: inset 0 0 0 1px var(--shade-light);
+}
+@media (forced-colors: active) {
+  .number-window:has([aria-invalid="true"]) {
+    border: 2px dashed CanvasText;
+  }
 }
 .swatch-other {
   flex: 0 0 calc(1.75 * var(--u));

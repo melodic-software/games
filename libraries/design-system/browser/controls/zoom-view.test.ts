@@ -16,8 +16,8 @@ test("What was made larger went away from its middle.", inBrowser, async (t) => 
   });
   const wide = (): Promise<number> =>
     page.locator(".map").evaluate((one) => Math.round(one.getBoundingClientRect().width));
-  const larger = page.getByRole("button", { name: "Larger" });
-  const smaller = page.getByRole("button", { name: "Smaller" });
+  const larger = page.getByRole("button", { name: "Zoom in" });
+  const smaller = page.getByRole("button", { name: "Zoom out" });
   assert.equal(await wide(), 400, "first it is seen whole");
   assert.ok(await smaller.isDisabled());
   await larger.click();

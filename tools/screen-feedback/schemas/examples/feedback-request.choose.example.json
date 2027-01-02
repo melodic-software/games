@@ -1,0 +1,62 @@
+{
+  "format": "feedback-request",
+  "version": 1,
+  "id": "cards-1",
+  "title": "Layout of the parcel page",
+  "purpose": "Three drafts of one page. Nothing is final, and parts can be mixed.",
+  "tools": ["point", "ellipse"],
+  "commentKinds": { "keep": "Keep", "change": "Change" },
+  "values": {
+    "layout": {
+      "kind": "choice",
+      "label": "Layout",
+      "start": "table",
+      "options": ["table", "cards", "board"],
+      "css": "data-control-layout"
+    },
+    "gap": {
+      "kind": "number",
+      "label": "Space between",
+      "start": 12,
+      "min": 0,
+      "max": 40,
+      "step": 2,
+      "unit": "px",
+      "css": "--card-gap"
+    }
+  },
+  "steps": [
+    {
+      "id": "layout",
+      "questions": [
+        {
+          "id": "layout",
+          "question": "Which layout should this page use?",
+          "kind": "single-select",
+          "options": [
+            {
+              "id": "table",
+              "label": "Table",
+              "description": "Most rows on one screen",
+              "sets": { "layout": "table" }
+            },
+            {
+              "id": "cards",
+              "label": "Cards",
+              "description": "Easiest on a phone",
+              "sets": { "layout": "cards" }
+            },
+            {
+              "id": "board",
+              "label": "Board",
+              "description": "Shows what is late",
+              "sets": { "layout": "board" }
+            }
+          ],
+          "suggestion": { "answer": "board", "why": "Late parcels are what people look for here." }
+        }
+      ]
+    },
+    { "id": "space", "text": "Set the space until it feels right.", "tunes": ["gap"] }
+  ]
+}

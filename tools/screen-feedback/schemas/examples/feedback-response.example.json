@@ -1,0 +1,14 @@
+{
+  "isFinished": false,
+  "answers": [
+    {
+      "question": "layout",
+      "answer": "cards",
+      "text": "With the late parcels first.",
+      "comments": ["urn:uuid:00000000-0000-4000-8000-000000000006"]
+    },
+    { "question": "again", "isSkipped": true },
+    { "tuned": [{ "value": "gap", "from": 12, "to": 18 }] },
+    { "value": "layout", "isSkipped": true }
+  ]
+}
