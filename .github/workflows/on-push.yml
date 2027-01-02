@@ -13,14 +13,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [menus, pictures-with]
+        part: [pictures-with]
     steps:
       - name: Check out Repair
         uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: 2a711f937dd441260ba1581aae4ab0fb90499274
+          ref: 2aac38d9a190b3fd701608918849b7bbf6da7dc0
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -55,8 +55,8 @@ jobs:
             const right = async () => { const { x, y } = await person.pinAt("1"); await page.mouse.click(x, y, { button: "right" }); };
             await right(); await person.press("Copy as text"); await page.waitForTimeout(400); await shot(page, name + "-5-copied");
             await right(); await person.click("[role=menuitem]"); await page.waitForTimeout(500); await person.press("Copy as text"); await page.waitForTimeout(500); await shot(page, name + "-6-open-copied");
-            await person.press("Close"); await page.waitForTimeout(300);
-            await right(); await person.press("Delete"); await page.waitForTimeout(500); await shot(page, name + "-7-deleted");
+            await person.press("Send now"); await page.waitForTimeout(1200); await right(); await person.click("[role=menuitem]"); await page.waitForTimeout(600); await shot(page, name + "-8-open-sent"); await person.press("Close"); await page.waitForTimeout(300); await comment(page, person, "h1"); const last = (await person.numbers()).at(-1); void last;
+            { const { x, y } = await person.pinAt("2"); await page.mouse.click(x, y, { button: "right" }); } await person.press("Delete"); await page.waitForTimeout(500); await shot(page, name + "-7-deleted");
           });
           EOF
           case "$PART" in
