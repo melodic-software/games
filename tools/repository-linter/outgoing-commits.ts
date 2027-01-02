@@ -33,8 +33,42 @@ export function readPush(told: string): Outgoing {
 export const notPushed = ({ tips }: Outgoing): string[] => [...tips, "--not", "--remotes"];
 
 const lengthOfShortCommit = 8;
+const shortCommit = (commit: string): string => commit.slice(0, lengthOfShortCommit);
 export const placeInHistory = (path: string, commit: string): string =>
-  `${path} in commit ${commit.slice(0, lengthOfShortCommit)}`;
+  `${path} in commit ${shortCommit(commit)}`;
+
+function askForCommit(root: string, ...words: string[]): string | undefined {
+  const { status, output } = run("git", words, { cwd: root });
+  return status === 0 ? output.trim() : undefined;
+}
+
+const commitOf = (root: string, name: string): string | undefined =>
+  askForCommit(root, "rev-parse", "--verify", "--quiet", `${name}^{commit}`);
+
+/** The rules read the working tree, so they cannot judge a tip that is not checked out. */
+export const tipsElsewhere = (root: string, { tips }: Outgoing): string[] => {
+  const here = commitOf(root, "HEAD");
+  return tips.filter((tip) => commitOf(root, tip) !== here).map(shortCommit);
+};
+
+/** Git names the default branch of a remote this way: https://git-scm.com/docs/git-remote#Documentation/git-remote.txt-set-head */
+const defaultBranch = "refs/remotes/origin/HEAD";
+
+/** Each path that a pushed branch changes, also a deleted one and both names of a renamed one. */
+export function changedByPush(root: string, { tips }: Outgoing): string[] | undefined {
+  const paths = new Set<string>();
+  for (const tip of tips) {
+    const base = askForCommit(root, "merge-base", defaultBranch, tip);
+    if (base === undefined) {
+      return undefined;
+    }
+    const changed = askGit(root, "diff", "--name-only", "--no-renames", "-z", base, tip, "--");
+    for (const path of changed.split("\0").filter(Boolean)) {
+      paths.add(path);
+    }
+  }
+  return [...paths];
+}
 
 export const howToTakeOutOfHistory =
   "Do not push. Make the commits again without it, for example with: git reset --soft origin/main";

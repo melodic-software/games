@@ -12,6 +12,7 @@ import {
   addLibraryWithPicture,
   addTool,
   addWholeTool,
+  checkBeforePush,
   commit,
   merge,
   put,
@@ -139,11 +140,16 @@ test("a selection holds what it names and the record beside it, and nothing else
   assert.ok(Selection.everything.includes("anything"));
 });
 
-function plantCommit() {
-  const root = mkdtempSync(join(workshop, "staged-"));
+function plantRepository(): string {
+  const root = mkdtempSync(join(workshop, "planted-"));
   cpSync(good, root, { recursive: true });
   put(root, "package.json", { name: "@melodic-software/try" });
   commit(root);
+  return root;
+}
+
+function plantCommit() {
+  const root = plantRepository();
   return {
     root,
     stage: (...paths: string[]) => askGit(root, "add", "--", ...paths),
@@ -314,3 +320,153 @@ for (const [staged, others] of Object.entries(readBy)) {
     });
   }
 }
+
+const publish = (root: string): void => {
+  askGit(root, "update-ref", "refs/remotes/origin/main", "HEAD");
+};
+const wind = `${kites}/browser/wind.ts`;
+const sum = "libraries/counting/core/sum.ts";
+const windIsNoName = { rules: { naming: { forbiddenWords: ["wind"] } } };
+const faultOfWind = /kites\/browser\/wind\.ts\n {2}has "wind" in its name/;
+const notTouchedByPush =
+  /^ {2}What this push does not touch\. Without --before-push,.*\n {4}\d+ files$/m;
+const everyFile = / (\d+) of \1 files looked at$/m;
+
+function plantPushBesideOldFault(): string {
+  const root = plantRepository();
+  merge(root, settingsFile, windIsNoName);
+  commit(root);
+  publish(root);
+  askGit(root, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+  return root;
+}
+
+function pushOf(root: string, name = "HEAD"): string {
+  const tip = askGit(root, "rev-parse", name).trim();
+  return `refs/heads/new ${tip} refs/heads/new ${"0".repeat(40)}\n`;
+}
+
+test("a push of a changed file with a fault is refused", () => {
+  const root = plantPushBesideOldFault();
+  put(root, `${kites}/browser/second.ts`, 'export const dark = "./art/dark.svg";\n');
+  commit(root);
+  const output = checkBeforePush(root, pushOf(root));
+  assert.match(output, /second\.ts\n {2}uses \.\/art\/dark\.svg, which is not here/);
+  assert.match(output, notTouchedByPush);
+  assert.match(output, /^REFUSED/m);
+});
+
+test("a fault that a push does not touch does not stop it, and is not called good", () => {
+  const root = plantPushBesideOldFault();
+  put(root, sum, "export const sum = 1;\n");
+  commit(root);
+  for (const told of [pushOf(root), ""]) {
+    const output = checkBeforePush(root, told);
+    assert.match(output, / 1 of \d+ files looked at$/m);
+    assert.match(output, notTouchedByPush);
+    assert.match(output, /^GOOD/m);
+  }
+  const command = join(house, "tools/repository-linter/commands/check.ts");
+  const { output } = run("node", [command, "--files-only", "--root", root], { cwd: house });
+  assert.match(output, faultOfWind);
+  assert.match(output, everyFile);
+});
+
+for (const [name, spoil] of Object.entries({
+  deletes: (root: string) => rmSync(join(root, `${kites}/browser/art/light.svg`)),
+  renames: (root: string) =>
+    askGit(root, "mv", `${kites}/browser/art/light.svg`, `${kites}/browser/art/dark.svg`),
+})) {
+  test(`a push that ${name} a picture that an untouched file names is refused`, () => {
+    const root = plantPushBesideOldFault();
+    spoil(root);
+    commit(root);
+    const output = checkBeforePush(root, pushOf(root));
+    assert.match(output, /index\.ts\n {2}uses \.\/art\/light\.svg, which is not here/);
+    assert.match(output, notTouchedByPush);
+  });
+}
+
+test("what the default branch got after a branch left it does not count as pushed", () => {
+  const root = plantPushBesideOldFault();
+  askGit(root, "switch", "--quiet", "--create", "new");
+  put(root, sum, "export const sum = 1;\n");
+  commit(root);
+  askGit(root, "switch", "--quiet", "--detach", "origin/main");
+  put(root, wind, "export const wind = 2;\n");
+  commit(root);
+  publish(root);
+  askGit(root, "switch", "--quiet", "new");
+  const output = checkBeforePush(root, pushOf(root));
+  assert.match(output, / 1 of \d+ files looked at$/m);
+  assert.match(output, /^GOOD/m);
+});
+
+test("a push of changed settings is held against every file", () => {
+  const root = plantPushBesideOldFault();
+  merge(root, settingsFile, { vendorDirectories: ["vendor", "foreign"] });
+  commit(root);
+  const output = checkBeforePush(root, pushOf(root));
+  assert.match(output, faultOfWind);
+  assert.match(output, everyFile);
+});
+
+test("a push without a merge base is held against every file, and says so", () => {
+  const root = plantPushBesideOldFault();
+  askGit(root, "symbolic-ref", "--delete", "refs/remotes/origin/HEAD");
+  put(root, sum, "export const sum = 1;\n");
+  commit(root);
+  const output = checkBeforePush(root, pushOf(root));
+  assert.match(output, /No merge base with the default branch of origin/);
+  assert.match(output, faultOfWind);
+  assert.match(output, everyFile);
+});
+
+test("a push of a commit that is not checked out looks at every file, and names the commit", () => {
+  const root = plantPushBesideOldFault();
+  askGit(root, "switch", "--quiet", "--create", "new");
+  put(root, sum, "export const sum = 1;\n");
+  commit(root);
+  askGit(root, "switch", "--quiet", "--detach", "origin/main");
+  const output = checkBeforePush(root, pushOf(root, "new"));
+  const tip = askGit(root, "rev-parse", "new").slice(0, 8);
+  assert.match(
+    output,
+    new RegExp(`^ {2}The files of a pushed commit that is not.*\\n {4}Commit ${tip}$`, "m"),
+  );
+  assert.match(output, faultOfWind);
+  assert.match(output, everyFile);
+});
+
+test("an uncommitted change is named before a push, and looked at too", () => {
+  const root = plantPushBesideOldFault();
+  put(root, sum, "export const sum = 1;\n");
+  commit(root);
+  put(root, wind, "export const wind = 2;\n");
+  const output = checkBeforePush(root, pushOf(root));
+  assert.match(output, /^ {2}The committed version\..*\n {4}libraries\/kites\/browser\/wind\.ts$/m);
+  assert.match(output, faultOfWind);
+  assert.match(output, / 2 of \d+ files looked at$/m);
+});
+
+test("a push that only deletes a branch touches no file", () => {
+  const nothing = "0".repeat(40);
+  const output = checkBeforePush(
+    plantPushBesideOldFault(),
+    `(delete) ${nothing} refs/heads/new ${nothing}\n`,
+  );
+  assert.match(output, / 0 of \d+ files looked at$/m);
+  assert.match(output, notTouchedByPush);
+});
+
+test("a push is held to what its earlier commits hold, also in files that it no longer changes", () => {
+  const root = plantPushBesideOldFault();
+  const packed = "libraries/counting/core/sum.zip";
+  put(root, packed, "sum\n");
+  commit(root);
+  rmSync(join(root, packed));
+  commit(root);
+  const output = checkBeforePush(root, pushOf(root));
+  assert.match(output, /sum\.zip in commit \w{8}\n {2}looks like an archive/);
+  assert.match(output, / 0 of \d+ files looked at$/m);
+});
