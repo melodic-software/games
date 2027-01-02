@@ -57,6 +57,10 @@ test("a schema may carry notes that begin with x-, and no other unknown word", a
   };
   describe("with-notes", { type: "integer", "x-group": "Text", "x-unit": "px" });
   describe("with-same-note", { type: "integer", "x-unit": "%" });
+  describe("with-property", {
+    type: "object",
+    properties: { "x-rate.limit": { type: "integer" } },
+  });
   describe("with-slip", { type: "integer", lowest: 3 });
   const { problems, check } = await openFormats(repo, { checksEach: true });
   assert.equal(problems.length, 1, problems.join("\n"));
