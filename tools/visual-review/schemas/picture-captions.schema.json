@@ -48,7 +48,7 @@
             "type": "object",
             "additionalProperties": false,
             "required": ["x", "y", "width", "height"],
-            "description": "Where to look when the change is small, in pixels of the picture.",
+            "description": "Where to look when the change is small, in pixels of the picture. The page opens there, and 0 shows the whole.",
             "properties": {
               "x": {
                 "type": "integer",

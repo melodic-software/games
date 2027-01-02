@@ -24,7 +24,7 @@ const smallWindow = { width: 1280, height: 720 };
 async function openReview(
   cleanUp: AsyncDisposableStack,
   { width, height } = smallWindow,
-  { isCompared } = { isCompared: true },
+  { isCompared = true, hasArea = false } = {},
 ) {
   const { folder, before, after, size } = makeFolders(cleanUp);
   process.env["XDG_STATE_HOME"] = join(folder, "state");
@@ -33,7 +33,14 @@ async function openReview(
     before: isCompared ? before : undefined,
     after,
     title: "Door with a bell",
-    captions: [{ picture: "door", title: "Front door", words: "The bell is brass.", area }],
+    captions: [
+      {
+        picture: "door",
+        title: "Front door",
+        words: "The bell is brass.",
+        ...(hasArea && { area }),
+      },
+    ],
     port: 0,
     feedback: screenFeedback(folder),
   });
@@ -99,31 +106,61 @@ test(
   },
 );
 
-test("the wheel and the way to the change move both pictures alike", inBrowser, async () => {
-  await using cleanUp = new AsyncDisposableStack();
-  const { page, size } = await openReview(cleanUp);
-  const [whole] = await boxes(page, ".pane img");
-  await page.locator(".pane").first().hover();
-  await page.mouse.wheel(0, -200);
-  const offsets = async (): Promise<number[][]> => {
-    const [panes, images] = [await boxes(page, ".pane"), await boxes(page, ".pane img")];
-    return images.map(({ left, top, width }, at) => [
-      Math.round(left - (panes[at]?.left ?? 0)),
-      Math.round(top),
-      Math.round(width),
-    ]);
-  };
-  const [one, other] = await offsets();
-  assert.ok((one?.[2] ?? 0) > (whole?.width ?? 0));
-  assert.deepEqual(one, other);
-  await page.keyboard.press("g");
-  await page.waitForFunction(
-    (wide) => (document.querySelector(".pane img")?.getBoundingClientRect().width ?? 0) > wide * 2,
-    size.width,
-  );
-  await page.keyboard.press("0");
-  await reaches(page, whole?.width ?? 0);
-});
+test(
+  "a change opens where it is, and everything moves both pictures alike",
+  inBrowser,
+  async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, size } = await openReview(cleanUp, smallWindow, { hasArea: true });
+    const isAtChange = (): Promise<unknown> =>
+      page.waitForFunction(
+        ({ spot, wide }) =>
+          [...document.querySelectorAll(".pane")].every((pane) => {
+            const [frame, picture] = [pane, pane.querySelector("img")].map(
+              (one) => one?.getBoundingClientRect() ?? new DOMRect(),
+            );
+            if (!(frame && picture)) {
+              return false;
+            }
+            const scale = picture.width / wide;
+            const [left, top] = [picture.left + spot.x * scale, picture.top + spot.y * scale];
+            return (
+              scale > 2 &&
+              left >= frame.left &&
+              top >= frame.top &&
+              left + spot.width * scale <= frame.right &&
+              top + spot.height * scale <= frame.bottom
+            );
+          }),
+        { spot: area, wide: size.width },
+      );
+    await isAtChange();
+    await page.keyboard.press("0");
+    await page.waitForFunction(
+      (wide) => (document.querySelector(".pane img")?.getBoundingClientRect().width ?? 0) < wide,
+      size.width,
+    );
+    await page.waitForTimeout(500);
+    const [whole] = await boxes(page, ".pane img");
+    await page.locator(".pane").first().hover();
+    await page.mouse.wheel(0, -200);
+    const offsets = async (): Promise<number[][]> => {
+      const [panes, images] = [await boxes(page, ".pane"), await boxes(page, ".pane img")];
+      return images.map(({ left, top, width }, at) => [
+        Math.round(left - (panes[at]?.left ?? 0)),
+        Math.round(top),
+        Math.round(width),
+      ]);
+    };
+    const [one, other] = await offsets();
+    assert.ok((one?.[2] ?? 0) > (whole?.width ?? 0));
+    assert.deepEqual(one, other);
+    await page.keyboard.press("g");
+    await isAtChange();
+    await page.keyboard.press("0");
+    await reaches(page, whole?.width ?? 0);
+  },
+);
 
 test("one key switches between before and after in the same place", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();

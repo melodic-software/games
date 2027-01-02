@@ -28,7 +28,7 @@ export interface PictureCaptions {
      */
     words?: string;
     /**
-     * Where to look when the change is small, in pixels of the picture.
+     * Where to look when the change is small, in pixels of the picture. The page opens there, and 0 shows the whole.
      */
     area?: { x: number; y: number; width: number; height: number };
   }[];

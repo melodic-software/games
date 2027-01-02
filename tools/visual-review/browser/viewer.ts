@@ -88,8 +88,18 @@ export function openViewer({ screen, changed }: Given) {
     names.replaceChildren(...headings.map((heading) => make("h2", {}, heading)));
     tell();
   }
-  function goTo(zoom: number, { x, y } = { x: 0.5, y: 0.5 }): void {
-    looking.moveTo({ x, y, zoom });
+  function lookAtChange(): { x: number; y: number; zoom: number } | undefined {
+    const [picture] = shown;
+    if (!(area && picture)) {
+      return undefined;
+    }
+    const { x, y, width, height } = area;
+    const share = Math.max(width / picture.width, height / picture.height);
+    return {
+      x: (x + width / 2) / picture.width,
+      y: (y + height / 2) / picture.height,
+      zoom: clamp(areaInWindow / share, full(), closest),
+    };
   }
   function chosen(_name: string, spot: { x: number; y: number }): void {
     if (looking.isWhole) {
@@ -128,16 +138,11 @@ export function openViewer({ screen, changed }: Given) {
         looking.put({ ...goal, zoom: scale * full() });
       }
     },
-    showFullSize: (): void => goTo(full(), looking.goal),
+    showFullSize: (): void => looking.moveTo({ ...looking.goal, zoom: full() }),
     zoomToChange(): void {
-      const [picture] = shown;
-      if (area && picture) {
-        const { x, y, width, height } = area;
-        const share = Math.max(width / picture.width, height / picture.height);
-        goTo(clamp(areaInWindow / share, full(), closest), {
-          x: (x + width / 2) / picture.width,
-          y: (y + height / 2) / picture.height,
-        });
+      const look = lookAtChange();
+      if (look) {
+        looking.moveTo(look);
       }
     },
     async show({ key, pair, name: ownName, ...about }: Hung): Promise<void> {
@@ -153,6 +158,10 @@ export function openViewer({ screen, changed }: Given) {
         ({ area } = about);
         table.hang(key, pictures);
         lay();
+        const look = lookAtChange();
+        if (look) {
+          looking.put(look);
+        }
       }
     },
   };
