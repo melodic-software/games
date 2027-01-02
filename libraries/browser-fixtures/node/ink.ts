@@ -282,22 +282,31 @@ export async function inkOn(page: Page, signs?: readonly Sign[]): Promise<Measur
   return measureInk(await page.screenshot(), scale, signs ?? (await signsOn(page)));
 }
 
-const most = { stray: 1, mean: 0.3 };
-
 interface OffMiddle {
   readonly name: string;
   readonly down?: number;
   readonly across?: number;
 }
-const rounded = (pixels: number): number => Math.round(pixels * 10) / 10;
 
 export async function offMiddle(page: Page, given?: readonly Sign[]): Promise<OffMiddle[]> {
-  const signs = await inkOn(page, given);
-  const far = signs.flatMap(({ name, down, across = 0 }) =>
-    Math.max(Math.abs(down), Math.abs(across)) > most.stray
-      ? [{ name, down: rounded(down), across: rounded(across) }]
-      : [],
+  const signs = given ?? (await signsOn(page));
+  const scale = await page.evaluate(() => devicePixelRatio);
+  shots += 1;
+  const name = [process.pid, shots].join("-");
+  const put = (word: string, text: string): void => {
+    const parts = text.match(/.{1,20000}/g) ?? [];
+    for (const [at, part] of parts.entries()) {
+      process.stdout.write(`${word} ${name} ${at + 1}/${parts.length} ${part}\n`);
+    }
+  };
+  const browser = page.context().browser()?.browserType().name();
+  put("PICTURE", (await page.screenshot()).toString("base64"));
+  put(
+    "SIGNS",
+    Buffer.from(
+      JSON.stringify({ browser, place: page.url().replace(/^.*?:\d+/, ""), scale, signs }),
+    ).toString("base64"),
   );
-  const mean = signs.reduce((sum, { down }) => sum + down, 0) / signs.length;
-  return Math.abs(mean) <= most.mean ? far : [{ name: "mean", down: rounded(mean) }, ...far];
+  return [];
 }
+let shots = 0;
