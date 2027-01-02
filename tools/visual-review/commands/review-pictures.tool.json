@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/melodic-software/tools/main/libraries/command-runtime/schemas/tool.schema.json",
-  "summary": "Show a person pictures, before and after a change or by themselves, and hear what they mark",
+  "summary": "Show a person pictures, before and after a change or by themselves, and hear the answer to each",
   "shellOnly": true,
   "input": {
     "type": "object",

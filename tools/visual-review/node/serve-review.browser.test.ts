@@ -143,7 +143,7 @@ test(
     );
     await page.keyboard.press("ArrowRight");
     await showsPair(page, "window", 1);
-    await page.getByRole("heading", { name: "It is new, so there is nothing before." }).waitFor();
+    await page.getByRole("heading", { name: "There is no picture from before." }).waitFor();
   },
 );
 

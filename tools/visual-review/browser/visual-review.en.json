@@ -1,8 +1,8 @@
 {
   "side.before": "Before",
   "side.after": "After",
-  "side.onlyBefore": "Before. It is gone after the change.",
-  "side.onlyAfter": "After. It is new, so there is nothing before.",
+  "side.onlyBefore": "Before. There is no picture from after.",
+  "side.onlyAfter": "After. There is no picture from before.",
   "scheme.title": "Colors",
   "scheme.dark": "Dark",
   "scheme.light": "Light",
