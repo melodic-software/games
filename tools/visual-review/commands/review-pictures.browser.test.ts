@@ -194,8 +194,5 @@ test(
     await hasPictures(2);
     await pressed("t", 1);
     await pressed("s", 2);
-    await page.keyboard.press("1");
-    await inTool("label:has(:checked)", "Approve");
-    await pressed("t", 1);
   },
 );

@@ -133,7 +133,7 @@ test("one key switches between before and after in the same place", inBrowser, a
     const source = await page.locator(".pane img").first().getAttribute("src");
     return { source, count: others.length + 1, place: [box?.left, box?.top, box?.width] };
   };
-  await page.keyboard.press("z");
+  await page.keyboard.press("1");
   await reaches(page, size.width);
   await page.keyboard.press("t");
   await showsPair(page, "Front door", 1);
@@ -189,7 +189,7 @@ test(
         .evaluate((tool) => getComputedStyle(tool).getPropertyValue("--paint"));
     const before = await paint();
     assert.notEqual(before, "");
-    await page.keyboard.press("z");
+    await page.keyboard.press("1");
     await reaches(page, size.width);
     await page.waitForTimeout(500);
     assert.equal(await paint(), before);
