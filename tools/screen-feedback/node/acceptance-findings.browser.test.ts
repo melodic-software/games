@@ -214,43 +214,53 @@ for (const kind of kinds) {
     });
   }
 
-  test(`${kind}: B30, a reply on a phone`, limit, async () => {
-    await using cleanUp = new AsyncDisposableStack();
-    const run = await opened(cleanUp, kind, "b30", phone);
-    const { page, person, press, shot, say, write, agent } = run;
-    await marked(run, "#open");
-    await write("Wider, please. It is hard to hit with gloves on.");
-    await person.look(dropNoise).catch(() => undefined);
-    await page.waitForTimeout(1200);
-    await press("Add");
-    await marked(run, "#title");
-    await write("Say for which week");
-    await press("Add");
-    await expanded(run);
-    await press("Send all");
-    await person.seesNoLonger("Draft");
-    await agent.hears();
-    await agent.replies(["c1", "question", "How wide?"], ["c2", "done", "It names the week now."]);
-    await person.sees("How wide?");
-    await press("All");
-    await press("Sort");
-    await press("Group by status");
-    await page.keyboard.press("Escape");
-    await press("1");
-    await page.waitForTimeout(900);
-    const before = await person.look(shareSeen, lastMessage);
-    await shot("before the first letter");
-    await write("Two beds wide");
-    await page.waitForTimeout(900);
-    const after = await person.look(shareSeen, lastMessage);
-    await shot("written");
-    say(
-      "B30",
-      Math.min(before, after) > 0.9,
-      `question of the agent before ${before}, after ${after}`,
-    );
-    assert.deepEqual(run.open, []);
-  });
+  for (const way of ["plain", "scrolled by the script of the alignment"] as const) {
+    test(`${kind}: B30, a reply on a phone, ${way}`, limit, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const run = await opened(cleanUp, kind, way === "plain" ? "b30" : "b30-scrolled", phone);
+      const { page, person, press, shot, say, write, agent } = run;
+      await marked(run, "#open");
+      await write("Wider, please. It is hard to hit with gloves on.");
+      await person.look(dropNoise).catch(() => undefined);
+      await page.waitForTimeout(1200);
+      await press("Add");
+      await marked(run, "#title");
+      await write("Say for which week");
+      await press("Add");
+      await expanded(run);
+      await press("Send all");
+      await person.seesNoLonger("Draft");
+      await agent.hears();
+      await agent.replies(
+        ["c1", "question", "How wide?"],
+        ["c2", "done", "It names the week now."],
+      );
+      await person.sees("How wide?");
+      await press("All");
+      await press("Sort");
+      await press("Group by status");
+      await page.keyboard.press("Escape");
+      await press("1");
+      await page.waitForTimeout(900);
+      const before = await person.look(shareSeen, lastMessage);
+      await shot("before the first letter");
+      if (way !== "plain") {
+        await person.look((root) =>
+          root.querySelector(".said > li")?.scrollIntoView({ block: "nearest" }),
+        );
+      }
+      await write("Two beds wide");
+      await page.waitForTimeout(900);
+      const after = await person.look(shareSeen, lastMessage);
+      await shot("written");
+      say(
+        "B30",
+        Math.min(before, after) > 0.9,
+        `question of the agent before ${before}, after ${after}`,
+      );
+      assert.deepEqual(run.open, []);
+    });
+  }
 
   test(`${kind}: B25, one left edge with the panel at the left`, limit, async () => {
     await using cleanUp = new AsyncDisposableStack();
@@ -434,9 +444,11 @@ async function toView({ page, press, has }: Run, view: string): Promise<void> {
     await press(view === "settings" ? "Settings" : "Themes");
   }
   if (view === "conversation") {
-    for (let tries = 0; tries < 6 && !(await has("Files")); tries += 1) {
-      await page.keyboard.press("Escape");
-      await page.waitForTimeout(300);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+    if (!(await has("Files"))) {
+      await press("Settings");
+      await page.waitForTimeout(500);
     }
     await press("1");
   }
@@ -450,12 +462,12 @@ for (const kind of kinds) {
       await asksHowWide(run, "How wide?");
       await page.keyboard.press("Escape");
       await page.waitForTimeout(500);
-      const weak: string[] = [];
-      let count = 0;
+      let weak: string[] = [];
       const pictures = join(folder, `b33-${look}-${kind}`);
       for (const view of ["list", "settings", "themes", "conversation"]) {
         await toView(run, view);
         await page.waitForTimeout(700);
+        weak = [];
         const controls = await person.look((root) =>
           [
             ...root.querySelectorAll<HTMLElement>("button:not(:disabled, [aria-disabled=true])"),
@@ -498,7 +510,6 @@ for (const kind of kinds) {
             ),
           }));
           const faint = seen.filter(({ isWords, strength }) => strength < (isWords ? 4.5 : 3));
-          count += 1;
           if (faint.length > 0) {
             weak.push(
               view +
@@ -515,8 +526,9 @@ for (const kind of kinds) {
           await page.waitForTimeout(120);
         }
         await shot(`after ${view}`);
+        const isGood = controls.length > 0 && weak.length === 0;
+        say("B33", isGood, `${view}: ${controls.length} held; weak: ${weak.join(" | ") || "none"}`);
       }
-      say("B33", weak.length === 0, `${count} controls held; weak: ${weak.join(" | ") || "none"}`);
       assert.deepEqual(run.open, []);
     });
   }

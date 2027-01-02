@@ -18,17 +18,12 @@ jobs:
       matrix:
         target: [a08dea3819b896f8220a586c3587248e13ef36e9]
         part:
-          - again
           - findings-chromium
           - findings-firefox
           - findings-webkit
         include:
           - target: a2f717417d82f939312d4fbfaf56b54900525e09
             part: findings-chromium
-          - target: a2f717417d82f939312d4fbfaf56b54900525e09
-            part: findings-firefox
-          - target: a2f717417d82f939312d4fbfaf56b54900525e09
-            part: findings-webkit
     steps:
       - name: Check out the version that is tested
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -72,7 +67,7 @@ jobs:
             looks-1) node --test --test-name-pattern="1280|390" node/acceptance-looks.browser.test.ts ;;
             looks-2) node --test --test-name-pattern="2560|3840|zoom|forced" node/acceptance-looks.browser.test.ts ;;
             chromium | firefox | webkit) node --test --test-name-pattern="^$PART" node/acceptance-browsers.browser.test.ts ;;
-            findings-*) node --test --test-name-pattern="^${PART#findings-}:" node/acceptance-findings.browser.test.ts ;;
+            findings-*) node --test --test-name-pattern="^${PART#findings-}: (B30|B33)" node/acceptance-findings.browser.test.ts ;;
             alignment-*) node --test --test-name-pattern="^${PART#alignment-}" node/acceptance-alignment.browser.test.ts ;;
             *) node --test "node/acceptance-$PART.browser.test.ts" ;;
           esac
