@@ -6,6 +6,8 @@ export interface Spot {
 /** Where everyone looks, and how far in. */
 export interface Look extends Spot {
   readonly zoom: number;
+  /** Moved by hand, so that an edge of the picture may come to the middle of its window. */
+  readonly isOverscrolled?: boolean | undefined;
 }
 /** A window on the table, and where in it the whole picture is now. All in pixels. */
 export interface Framed {

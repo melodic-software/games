@@ -115,9 +115,9 @@ function showReview({ title, isCompared, changes }: Review): void {
       openAgain();
     });
   }
+  followQuestion();
   follow();
   handOver({
-    bar: bar.content,
     read: () => ({
       description: word("state.now", {
         place: word("change.place", { number: now.index + 1, count: changes.length }),

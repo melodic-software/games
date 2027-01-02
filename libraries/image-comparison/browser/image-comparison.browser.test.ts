@@ -37,6 +37,7 @@ interface Asked {
   readonly picture: string;
   readonly look?: string;
   readonly bare?: string;
+  readonly overscroll?: string;
 }
 const addressOf = (picture: string): string =>
   `http://127.0.0.1:${(anotherSite.address() as AddressInfo).port}/${picture}`;
@@ -185,6 +186,45 @@ test("a page can put a pin on the spot that was clicked, also close up", inBrows
   assert.deepEqual(pin, [hand.x, hand.y]);
   assert.equal(beside, undefined, "a spot that is not seen has no place");
 });
+
+for (const [overscroll, wanted] of [
+  ["", [0, 0]],
+  ["yes", [0.5, 0.5]],
+] as const) {
+  test(`a drag brings the corner of a picture to ${wanted} of its window`, inBrowser, async (t) => {
+    const page = await openPicture(t, {
+      picture: "open.svg",
+      bare: "yes",
+      ...(overscroll && { overscroll }),
+    });
+    const corner = () =>
+      page.evaluate(() => {
+        const pane = document.querySelector("[data-screen]")?.shadowRoot?.querySelector(".pane");
+        const [frame, picture] = [pane, pane?.querySelector("canvas")].map(
+          (one) => one?.getBoundingClientRect() ?? new DOMRect(),
+        ) as [DOMRect, DOMRect];
+        return [
+          (picture.left - frame.left) / frame.width,
+          (picture.top - frame.top) / frame.height,
+        ].map((share) => Number(share.toFixed(2)));
+      });
+    await page.evaluate(() => Reflect.get(globalThis, "looking").put({ x: 0.5, y: 0.5, zoom: 6 }));
+    const { x, y, width, height } = (await page.locator(".pane").boundingBox()) as DOMRect;
+    const middle = { x: x + width / 2, y: y + height / 2 };
+    await page.mouse.move(middle.x, middle.y);
+    await page.mouse.down();
+    await page.mouse.move(middle.x + 9999, middle.y + 9999, { steps: 2 });
+    await page.mouse.up();
+    assert.deepEqual(await corner(), wanted);
+    await page.mouse.move(middle.x, middle.y);
+    await page.mouse.wheel(0, 4000);
+    const { left, top } = await page.evaluate(() => {
+      const { x: across, y: down } = Reflect.get(globalThis, "looking").goal;
+      return { left: across, top: down };
+    });
+    assert.deepEqual([left, top], [0.5, 0.5], "the whole picture is in the middle again");
+  });
+}
 
 test(
   "a picture comes in the copy that fits, and in a larger one close up",

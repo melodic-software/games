@@ -7,7 +7,7 @@
 }
 footer {
   --feedback-width: calc(30 * var(--u));
-  --feedback-height: calc(10.5 * var(--u));
+  --feedback-height: calc(10.5 * var(--u) + 12px);
   min-height: var(--feedback-height);
   padding: var(--space-near) var(--feedback-width) var(--space-near) var(--space);
   border-top: 1px solid var(--paint-edge);

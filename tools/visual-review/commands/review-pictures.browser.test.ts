@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 
 import { onScreen } from "@melodic-software/browser-fixtures";
 
-import { coveredSpots } from "../node/fixtures/covered-spots.ts";
+import { coveredSpots, unreachableSpots } from "../node/fixtures/covered-spots.ts";
 import { startReview } from "../node/fixtures/started-review.ts";
 import { copyWorkingCopy } from "../node/fixtures/working-copy.ts";
 
@@ -71,19 +71,8 @@ test(
     const review = await openReview(cleanUp, { port: 4663 });
     const { data, command, page, tool, press, choose, shows } = review;
 
-    for (const [width, height] of [
-      [1920, 1000],
-      [800, 900],
-      [1280, 720],
-    ] as const) {
-      await page.setViewportSize({ width, height });
-      await page.reload();
-      await tool.getByText("Is this change right?").waitFor();
-      await tool.getByText("You can also mark a spot").waitFor();
-      await shows("Front door");
-      await page.locator(".pane:not([data-loading]) img").nth(1).waitFor();
-      assert.deepEqual([width, ...(await coveredSpots(page))], [width, 0, 0]);
-    }
+    await tool.getByText("You can also mark a spot").waitFor();
+    await shows("Front door");
     await choose("Approve");
     await press("Next");
     await shows("garden/gate");
@@ -117,6 +106,56 @@ test(
     });
   },
 );
+
+for (const [port, width, height] of [
+  [4666, 1920, 1000],
+  [4667, 1280, 720],
+  [4668, 800, 900],
+  [4669, 700, 900],
+] as const) {
+  test(
+    `at ${width} x ${height} no spot of a picture stays under the feedback tool`,
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const title = "The bell beside the front door is made of brass, not of iron";
+      const area = { x: 1100, y: 100, width: 60, height: 40 };
+      const changes = [
+        { picture: "door", title, area },
+        { picture: "lamp", area },
+      ] satisfies Parameters<typeof startReview>[1]["changes"];
+      const review = await openReview(cleanUp, { port, changes });
+      const { page, press, choose, tool, hasPictures } = review;
+      await page.setViewportSize({ width, height });
+      await page.reload();
+      await tool.getByText("You can also mark a spot").waitFor();
+      await hasPictures(2);
+      assert.deepEqual(await coveredSpots(page), [0, 0], "while it asks");
+      assert.deepEqual(await unreachableSpots(page), [0, 0], "while it asks");
+      await choose("Request changes");
+      await press("Next");
+      await tool.getByRole("textbox").first().waitFor();
+      assert.deepEqual(await unreachableSpots(page), [0, 0], "while a person writes");
+    },
+  );
+}
+
+test("the link leads to the question that is open, also halfway", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { data, page, tool, press, choose, shows } = await openReview(cleanUp, { port: 4670 });
+  await shows("Front door");
+  await choose("Approve");
+  await press("Next");
+  await shows("garden/gate");
+  await page.route("**/review", async (route) => {
+    await tool.getByText("Is this change right?").waitFor();
+    await route.continue();
+  });
+  await page.goto("about:blank");
+  await page.goto(data.address);
+  await shows("garden/gate");
+  assert.equal(new URL(page.url()).hash, "#/garden%2Fgate");
+});
 
 test(
   "the page works when the working copy it came from is gone before it is opened",

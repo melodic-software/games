@@ -59,6 +59,7 @@ export function openViewer({ screen, changed }: Given) {
     matched: () => undefined,
     isBare: true,
     isEven: true,
+    hasOverscroll: true,
   });
   const names = make("div", { class: "sides" });
   let shown: readonly ComparedPicture[] = [];
@@ -116,6 +117,7 @@ export function openViewer({ screen, changed }: Given) {
   return {
     looking,
     names,
+    slide: (right: number, down: number): void => table.slide(right, down),
     stop: (): void => size.disconnect(),
     get percent(): number {
       return percentNow();

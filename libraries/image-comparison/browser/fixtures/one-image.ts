@@ -11,6 +11,7 @@ const looking = new Looking(screen);
 const table = new PictureTable({
   looking,
   isBare: asked.has("bare"),
+  hasOverscroll: asked.has("overscroll"),
   choose(name, spot) {
     table.show({ names: ["A"], chosen: name, marks: new Map() });
     Object.assign(globalThis, { spot });

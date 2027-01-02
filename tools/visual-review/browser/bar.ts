@@ -159,7 +159,7 @@ export function openBar({ viewer, count, step, chooseScheme }: Given) {
       press({ key }) {
         const across = Number(key === "ArrowRight") - Number(key === "ArrowLeft");
         const down = Number(key === "ArrowDown") - Number(key === "ArrowUp");
-        looking.slide(across * panStep, down * panStep);
+        viewer.slide(across * panStep, down * panStep);
       },
     },
   ];
@@ -193,7 +193,6 @@ export function openBar({ viewer, count, step, chooseScheme }: Given) {
 
   return {
     node,
-    content,
     keys,
     showOnly,
     showSteps(isWanted: boolean): void {
