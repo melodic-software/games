@@ -8,7 +8,7 @@ import type { ToolEvent } from "../node/generated/tool-event.ts";
 import { serveReview } from "../node/serve-review.ts";
 
 interface Given {
-  readonly before: string;
+  readonly before?: string;
   readonly after: string;
   readonly captions?: PictureCaptions;
   readonly port: number;
@@ -43,7 +43,7 @@ const eventOf = (
 export async function run({ captions, ...given }: Given, { tell }: Doors): Promise<ToolEvent> {
   const stopped = untilStopped();
   const folder = process.cwd();
-  const title = captions?.title ?? word("page.title");
+  const title = captions?.title ?? word(given.before ? "page.title" : "page.title.pictures");
   const { server, review } = await serveReview({
     ...given,
     title,

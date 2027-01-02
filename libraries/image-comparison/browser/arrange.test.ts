@@ -49,3 +49,12 @@ test("close up, every window takes all the room there is", () => {
   assert.ok(places.every(({ height }) => height === room.height));
   assert.equal(Math.round(places.reduce((sum, { width }) => sum + width, 8)), room.width);
 });
+
+test("close up, a window begins at a whole pixel, and the last one ends inside", () => {
+  for (const gap of [3, 3.4, 4]) {
+    const places = arrange({ ...base, gap, aspects: [1.5, 1.5], isFilling: true });
+    const [, last] = places;
+    assert.ok(last && Number.isInteger(last.left));
+    assert.ok(last.left + last.width <= room.width, `${last.left + last.width}`);
+  }
+});

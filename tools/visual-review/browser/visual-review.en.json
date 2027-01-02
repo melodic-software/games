@@ -23,6 +23,7 @@
   "key.shiftArrows": "Shift ← → ↑ ↓",
   "state.now": "{$place}: {$title}. {$scheme}. {$percent} %",
   "page.title": "Before and after",
+  "page.title.pictures": "Pictures",
   "page.nothing": "There is nothing to compare",
   "page.nothing.why": "Both folders have the same pictures.",
   "page.notOpened": "The pictures could not be shown"

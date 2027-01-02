@@ -28,7 +28,7 @@ const message = (title: string, words: string): HTMLElement =>
     make("p", {}, words),
   );
 
-function showReview({ title, changes }: Review): void {
+function showReview({ title, isCompared, changes }: Review): void {
   const viewer = openViewer({ screen, changed: (percent) => bar.showZoom(percent) });
   const bar = openBar({
     viewer,
@@ -68,7 +68,12 @@ function showReview({ title, changes }: Review): void {
       history.replaceState(null, "", hash);
     }
     document.title = `${change.title} - ${title}`;
-    await viewer.show({ key: hash, pair, area: change.area });
+    await viewer.show({
+      key: hash,
+      name: isCompared ? undefined : change.title,
+      pair,
+      area: change.area,
+    });
     if (look) {
       viewer.looking.put(look);
     }

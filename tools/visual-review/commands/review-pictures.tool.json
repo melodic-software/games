@@ -1,20 +1,20 @@
 {
   "$schema": "https://raw.githubusercontent.com/melodic-software/tools/main/libraries/command-runtime/schemas/tool.schema.json",
-  "summary": "Show a person pictures before and after a change, side by side, with the feedback tool on them",
+  "summary": "Show a person pictures, before and after a change or by themselves, and hear what they mark",
+  "shellOnly": true,
   "input": {
     "type": "object",
-    "required": ["before", "after"],
+    "required": ["after"],
     "properties": {
       "before": {
         "type": "string",
         "path": true,
-        "shellOnly": true,
-        "description": "The folder with the pictures before the change, such as one from capture. Runs until Ctrl+C."
+        "description": "The folder with the pictures before the change, such as one from capture. Left out, those of --after are shown by themselves."
       },
       "after": {
         "type": "string",
         "path": true,
-        "description": "The folder with the pictures after it. Files with the same name make a pair. It can be the same folder when the names end in -before and -after. Names that begin with dark-, light- or forced- are one picture in several colors."
+        "description": "The folder with the pictures. Runs until Ctrl+C. Files with the same name as in --before make a pair, and of these only what changed is shown. It can be the same folder when the names end in -before and -after. Names that begin with dark-, light- or forced- are one picture in several colors."
       },
       "captions": {
         "reads": "picture-captions/1",

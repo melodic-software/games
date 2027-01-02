@@ -15,6 +15,7 @@ interface Given {
 }
 interface Hung {
   readonly key: string;
+  readonly name?: string | undefined;
   readonly pair: Pair;
   readonly area?: Area | undefined;
 }
@@ -29,6 +30,8 @@ const onlyOne: Readonly<Record<string, string>> = {
   [sideWords.before]: word("side.onlyBefore"),
   [sideWords.after]: word("side.onlyAfter"),
 };
+const headingsOf = (names: readonly string[]): readonly string[] =>
+  names.length > 1 ? names : names.flatMap((name) => onlyOne[name] ?? []);
 
 const isWorn = (href: string): boolean =>
   [...document.styleSheets].some((sheet) => sheet.href === href);
@@ -112,22 +115,21 @@ export function openViewer({ screen, changed }: Given) {
         });
       }
     },
-    async show({ key, pair, ...about }: Hung): Promise<void> {
+    async show({ key, pair, name: ownName, ...about }: Hung): Promise<void> {
       newest = key;
       const pictures = await Promise.all(
         sides.flatMap((side) => {
           const address = pair[side];
-          return address ? [pictureAt(sideWords[side], address)] : [];
+          return address ? [pictureAt(ownName ?? sideWords[side], address)] : [];
         }),
       );
       if (newest === key) {
+        const all = pictures.map(({ name }) => name);
         shown = pictures;
         ({ area } = about);
         table.hang(key, pictures);
-        table.show({ names: pictures.map(({ name }) => name), marks: new Map() });
-        names.replaceChildren(
-          ...pictures.map(({ name }) => make("h2", {}, pictures.length > 1 ? name : onlyOne[name])),
-        );
+        table.show({ names: all, marks: new Map() });
+        names.replaceChildren(...headingsOf(all).map((heading) => make("h2", {}, heading)));
         tell();
       }
     },

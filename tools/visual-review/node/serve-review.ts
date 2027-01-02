@@ -15,7 +15,7 @@ import type { Review } from "../core/review.ts";
 import { type Caption, planReview } from "./plan-review.ts";
 
 interface Given {
-  readonly before: string;
+  readonly before?: string | undefined;
   readonly after: string;
   readonly title: string;
   readonly captions: readonly Caption[];
@@ -56,7 +56,7 @@ export async function serveReview({
   ...folders
 }: Given): Promise<{ readonly server: LocalServer; readonly review: Review }> {
   const files = {
-    before: picturesIn(folders.before, "before"),
+    before: folders.before ? picturesIn(folders.before, "before") : new Map<string, string>(),
     after: picturesIn(folders.after, "after"),
   };
   const shown = new Map(
@@ -65,6 +65,7 @@ export async function serveReview({
   const bytesOf = (side: Side, name: string) => readFileSync(files[side].get(name) ?? "");
   const review: Review = {
     title,
+    isCompared: folders.before !== undefined,
     changes: planReview({
       before: [...files.before.keys()],
       after: [...files.after.keys()],

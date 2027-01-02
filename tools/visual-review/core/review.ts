@@ -24,5 +24,7 @@ export interface Change {
 }
 export interface Review {
   readonly title: string;
+  /** False for pictures that are shown by themselves, without any from before a change. */
+  readonly isCompared: boolean;
   readonly changes: readonly Change[];
 }

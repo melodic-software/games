@@ -20,12 +20,17 @@ const feedbackCommand = fileURLToPath(
 const area = { x: 930, y: 170, width: 60, height: 60 };
 const smallWindow = { width: 1280, height: 720 };
 
-async function openReview(cleanUp: AsyncDisposableStack, { width, height } = smallWindow) {
-  const { folder, ...folders } = makeFolders(cleanUp);
+async function openReview(
+  cleanUp: AsyncDisposableStack,
+  { width, height } = smallWindow,
+  { isCompared } = { isCompared: true },
+) {
+  const { folder, before, after, size } = makeFolders(cleanUp);
   process.env["XDG_STATE_HOME"] = join(folder, "state");
   process.env["XDG_CONFIG_HOME"] = join(folder, "config");
   const { server } = await serveReview({
-    ...folders,
+    before: isCompared ? before : undefined,
+    after,
     title: "Door with a bell",
     captions: [{ picture: "door", title: "Front door", words: "The bell is brass.", area }],
     port: 0,
@@ -41,7 +46,7 @@ async function openReview(cleanUp: AsyncDisposableStack, { width, height } = sma
   );
   const ends = { after: (tidy: () => Promise<void>): void => cleanUp.defer(tidy) };
   const page = await openPage(ends, { width, height, page: server.address });
-  await showsPair(page, "Front door", 2);
+  await showsPair(page, "Front door", isCompared ? 2 : 1);
   await page.waitForFunction(
     ({ width, height }) => {
       const corner = document.elementFromPoint(width - 40, height - 40);
@@ -49,7 +54,7 @@ async function openReview(cleanUp: AsyncDisposableStack, { width, height } = sma
     },
     { width, height },
   );
-  return { page, size: folders.size };
+  return { page, size };
 }
 async function showsPair(page: Page, title: string, count: number): Promise<void> {
   await page.getByRole("heading", { name: title }).waitFor();
@@ -137,6 +142,13 @@ test(
     await page.getByRole("heading", { name: "It is new, so there is nothing before." }).waitFor();
   },
 );
+
+test("pictures without any from before are not called new", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { page } = await openReview(cleanUp, smallWindow, { isCompared: false });
+  assert.equal(await page.getByRole("heading").count(), 1);
+  assert.equal(await page.getByText("1 of 4").count(), 1);
+});
 
 for (const view of [smallWindow, { width: 1920, height: 1000 }, { width: 800, height: 900 }]) {
   const size = `${view.width}x${view.height}`;

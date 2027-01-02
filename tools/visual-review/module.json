@@ -1,9 +1,9 @@
 {
   "$schema": "../repository-linter/schemas/module.schema.json",
-  "summary": "Show a person pictures before and after a change, and hear what they say",
+  "summary": "Show a person pictures, such as before and after a change, and hear the answer",
   "useWhen": [
     "A person should see what a change looks like, and say yes or what is wrong",
-    "You have two folders of pictures, such as from capture, and were about to build a page for them",
+    "You have pictures in folders, such as from capture, and were about to build a page for them or to send them one by one",
     "Small changes have to be found: zoom and pan move both pictures alike"
   ],
   "pieces": {
