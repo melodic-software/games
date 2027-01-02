@@ -48,7 +48,7 @@ const titleOf = ({ shows, seconds }: PlaceOfSpot): string =>
   seconds === undefined ? shows : word("spot.at", { shows, time: timeOf(seconds) });
 
 /** The spots of the answer are the comments of screen-feedback. The answer alone keeps them. */
-export function openSpots({ plan, session, edit, seenAt, goTo }: Given) {
+export function openSpots({ plan, session, seenAt, goTo }: Given) {
   const known = new Map<string, { readonly id: number; readonly at: PlaceOfSpot }>();
   const listeners = new Set<() => void>();
   let feedback: Feedback | undefined;
@@ -129,7 +129,7 @@ export function openSpots({ plan, session, edit, seenAt, goTo }: Given) {
     const next = structuredClone(session.now);
     put(next);
     if (JSON.stringify(next) !== JSON.stringify(session.now)) {
-      edit(put);
+      session.write(put);
     }
   }
 

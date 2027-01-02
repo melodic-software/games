@@ -43,7 +43,11 @@ export async function serveRound({
     plan.game && game ? { ...plan, game: { ...plan.game, address: game.address } } : plan;
   const origins = game ? originsOf(game) : [];
 
-  const scriptOfSpots = await inPageScript();
+  let script: Promise<string> | undefined;
+  async function scriptOfSpots(): Promise<Response> {
+    script ??= inPageScript();
+    return new Response(await script, { headers: { "content-type": "text/javascript" } });
+  }
   async function fileOf(show: ShowFile | undefined, asked: URLSearchParams) {
     if (!show?.size) {
       return show?.file;
@@ -71,8 +75,7 @@ export async function serveRound({
         allows: { "frame-src": origins, "connect-src": origins },
       }),
       "GET /shows/": async ({ rest, query }) => fileAt(await fileOf(shows[Number(rest)], query)),
-      [`GET ${spotsAddress}`]: () =>
-        new Response(scriptOfSpots, { headers: { "content-type": "text/javascript" } }),
+      [`GET ${spotsAddress}`]: scriptOfSpots,
       "GET /game": () => game?.state(),
       "POST /opening": async (): Promise<Opening> => ({ ...(await answers.open()), plan: itsPlan }),
       "POST /answer": async ({ sent }) => {
