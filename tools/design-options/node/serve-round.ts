@@ -39,7 +39,7 @@ export function serveRound({ round, copies, game, port }: Given): Promise<LocalS
     const { file, size, piece, closeUp } = show;
     const part = asked.has("close") ? (closeUp ?? piece) : piece;
     const copy = copies.copyOf({ file, size, piece: part }, Number(asked.get("width")));
-    return (await copy.catch(() => undefined)) ?? file;
+    return copy.catch(() => undefined);
   }
 
   return serveLocally({

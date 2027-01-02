@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { mkdir, open, stat } from "node:fs/promises";
 import { extname, join } from "node:path";
 
@@ -38,6 +39,7 @@ const kinds: Readonly<Record<string, string>> = {
 export const imageMagick = "magick";
 const qualityWithoutTraces = 96;
 const mostAtOnce = 6;
+const withoutHiddenWords = ["+profile", "!icc,*"];
 
 const kindOf = (file: string): string => kinds[extname(file).slice(1).toLowerCase()] ?? "png";
 
@@ -129,11 +131,11 @@ export function openPictureCopies(
       const cut = `${wide}x${high}+${left}+${top}`;
       const key = [file, found.mtimeMs, found.size, cut, asked].join(" ");
       const shrink = ["-crop", cut, "+repage", "-filter", "Lanczos", "-resize", `${asked}x`];
-      const name = `${made.size}.webp`;
-      const copy =
-        made.get(key) ?? inTurn(() => make([...shrink, "-quality", `${quality}`], file, name));
+      const changes = [...shrink, ...withoutHiddenWords, "-quality", `${quality}`];
+      const copy = made.get(key) ?? inTurn(() => make(changes, file, `${randomUUID()}.webp`));
       made.set(key, copy);
-      copy.catch(() => made.delete(key));
+      const forget = (): boolean => made.delete(key);
+      copy.then((to) => to ?? forget(), forget);
       return copy;
     },
 

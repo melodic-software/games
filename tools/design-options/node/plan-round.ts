@@ -61,17 +61,36 @@ const digest = (content: unknown): string => hash("sha256", JSON.stringify(conte
 export const addressOf = (edition: string, place: number | string): string =>
   `${showsAddress}${digest([edition, place])}`;
 
+const noImageMagick =
+  "A blind round with pictures needs ImageMagick 7, because only its copies hide what was cut away and what is written inside the files. Install it, so that the command magick runs.";
+const noCopy =
+  "cannot be copied, and a blind round shows only copies of pictures. The file may be damaged.";
+const notYet = (mistakes: readonly string[]): Error =>
+  Object.assign(new Error(`This round cannot be shown yet.\n${mistakes.join("\n")}`), {
+    exitCode: 2,
+  });
+
+async function openSizes(copies: PictureCopies, isBlind = false) {
+  const canMake = await copies.canMake();
+  if (!(canMake || isBlind)) {
+    console.error("ImageMagick is not here, so every picture is shown whole and in one size.");
+  }
+  return async (file: string): Promise<Size | undefined> => {
+    const size = canMake ? await copies.sizeOf(file) : undefined;
+    if (isBlind && !size) {
+      throw notYet([canMake ? `${file} ${noCopy}` : noImageMagick]);
+    }
+    return size;
+  };
+}
+
 /** The round as the page gets it, with an address for every picture. */
 export async function planOf(round: DesignRound, { by, folder, isPractice, copies }: Given) {
   const mistakes = mistakesIn(round);
   if (mistakes.length > 0) {
-    const all = `This round cannot be shown yet.\n${mistakes.join("\n")}`;
-    throw Object.assign(new Error(all), { exitCode: 2 });
+    throw notYet(mistakes);
   }
-  const canMake = await copies.canMake();
-  if (!canMake) {
-    console.error("ImageMagick is not here, so every picture is shown whole and in one size.");
-  }
+  const sizeOf = await openSizes(copies, round.isBlind);
   const edition = digest(round);
   const shows = new Map<string, ShowFile>();
   let places = 0;
@@ -81,7 +100,7 @@ export async function planOf(round: DesignRound, { by, folder, isPractice, copie
     const kind = kindOf(file);
     const address = addressOf(edition, places);
     places += 1;
-    const size = kind === "picture" && canMake ? await copies.sizeOf(file) : undefined;
+    const size = kind === "picture" ? await sizeOf(file) : undefined;
     const piece = size ? (show.crop ?? round.crop ?? whole) : whole;
     shows.set(address, { file, kind, piece, ...(size && { size }), ...(closeUp && { closeUp }) });
     return {

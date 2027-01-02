@@ -6,6 +6,7 @@ import { inRandomOrder } from "@melodic-software/random-order";
 import type { DesignAnswer } from "../core/answer.ts";
 import type { ComparedOption, Comparison } from "../core/generated/design-answer.ts";
 import type { Plan, PlannedQuestion } from "../core/plan.ts";
+import { seenOf } from "./blind-plan.ts";
 import { markOf } from "./file-watch.ts";
 import type { ShowFile, ShowFiles } from "./plan-round.ts";
 
@@ -49,13 +50,16 @@ export function openFingerprint(plan: Plan, shows: ShowFiles): () => Promise<str
 }
 
 function fingerprintOf({ questions }: Plan, contentAt: ReadonlyMap<string, unknown>): string {
-  const compared = questions.map(({ id, question, options }) => [
-    id,
-    question,
-    options
+  const compared = questions.map((question) => [
+    seenOf(question),
+    question.options
       .map((option) => [
         option.id,
-        option.shows.map(({ address, moment }) => [moment, contentAt.get(address)]),
+        option.shows.map(({ address, moment, hasSound }) => [
+          moment,
+          hasSound,
+          contentAt.get(address),
+        ]),
       ])
       .toSorted(([one], [other]) => (String(one) < String(other) ? -1 : 1)),
   ]);

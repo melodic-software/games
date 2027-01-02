@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, mock, test } from "node:test";
 
+import type { PlannedQuestion } from "../core/plan.ts";
 import { openFingerprint } from "./blind-draw.ts";
 import {
   plannedOption,
@@ -47,6 +48,32 @@ test("Another crop of a picture counted as the same picture.", async () => {
   const before = await openFingerprint(plan, showsWith(whole))();
   assert.equal(await openFingerprint(plan, showsWith({ ...whole }))(), before);
   assert.notEqual(await openFingerprint(plan, showsWith({ ...whole, width: 0.5 }))(), before);
+});
+
+test("A question looked different after an answer, and the round went on.", async () => {
+  putBoth();
+  const [question] = plan.questions;
+  assert.ok(question);
+  const fingerprintWith = (different: Partial<PlannedQuestion>): Promise<string> =>
+    openFingerprint(planWith({ ...question, ...different }), showsWith(whole))();
+  const withSound = question.options.map((option) => ({
+    ...option,
+    shows: option.shows.map((show) => ({ ...show, hasSound: true })),
+  }));
+  const before = await fingerprintWith({});
+  const changes: readonly Partial<PlannedQuestion>[] = [
+    { question: "Which water is worse?" },
+    { asks: "That?" },
+    { moment: "Look at the frog." },
+    { closeUp: { ...whole, width: 0.5 } },
+    { moments: [{ id: "noon", name: "Noon" }] },
+    { options: withSound },
+  ];
+  for (const different of changes) {
+    assert.notEqual(await fingerprintWith(different), before, JSON.stringify(different));
+  }
+  const names = question.options.map((option) => ({ ...option, name: "New", about: "New." }));
+  assert.equal(await fingerprintWith({ options: names }), before, "nobody sees a name yet");
 });
 
 test("Each save read every file again, or missed one of equal size.", async (t) => {

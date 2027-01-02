@@ -4,6 +4,7 @@
   "choicesAreFixed": "The choices are fixed since this round was finished. Only words can be added.",
   "stillOpen": "Not every question has an answer yet, so this round cannot be finished.",
   "otherOptions": "The options have changed since this page was opened.",
+  "blocked": "This round cannot go on. {reason} What was said before is saved, and whoever waits for it knows.",
   "openedElsewhere": "This page is open in a newer window.",
   "unreadable": "{file} cannot be read. Move it away, then load this page again."
 }
