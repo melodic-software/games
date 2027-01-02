@@ -196,7 +196,7 @@ const draw = (row: Row, acts: Acts): HTMLElement => {
       },
       make(
         "b",
-        { class: `badge number${isUnread ? " has-unread" : ""}`, "data-status": status },
+        { class: `badge number ${status}${isUnread ? " has-unread" : ""}` },
         String(number),
       ),
       isUnread ? make("span", { class: "unseen" }, word("thread.unread")) : undefined,
