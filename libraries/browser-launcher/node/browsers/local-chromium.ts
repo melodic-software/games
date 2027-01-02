@@ -8,7 +8,8 @@ import { launchSwept } from "../temporary-folder.ts";
 
 export const name = "local-chromium";
 export const needsGraphicsCard = false;
-export const drawInSoftware = "--use-angle=swiftshader";
+const drawInSoftware = "--use-angle=swiftshader";
+
 export { findGraphicsCard };
 
 export function explainFailedStart(log: string): Failure {

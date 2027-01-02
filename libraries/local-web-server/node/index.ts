@@ -1,4 +1,4 @@
-export { fileAt } from "./file-at.ts";
+export { fileAt, pageAt } from "./file-at.ts";
 export { Refusal } from "./http-error.ts";
 export { jsonFolder } from "./json-folder.ts";
 export { openInDefaultBrowser } from "./open-in-default-browser.ts";

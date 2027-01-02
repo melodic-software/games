@@ -14,6 +14,7 @@ import words from "./design-options.en.json" with { type: "json" };
 interface Given {
   readonly folder: string;
   readonly round: string;
+  readonly edition: string;
   readonly everyOpeningStartsWith?: DesignAnswer | null;
   readonly opened?: (answer: DesignAnswer | null) => void;
   readonly saved?: (answer: DesignAnswer) => void;
@@ -30,12 +31,12 @@ const numbersIn = (sent: unknown): readonly number[] =>
   Array.isArray(sent) ? sent.filter((one) => typeof one === "number") : [];
 
 function openedSent(sent: unknown): Sent {
-  const { visit, knows, answer: asSent } = Object(sent);
+  const { visit, edition, knows, answer: asSent } = Object(sent);
   const answer = withTodaysNames(asSent);
   if (typeof visit !== "number" || !isAnswer(answer)) {
     throw new Refusal(words.noAnswer);
   }
-  return { visit, knows: numbersIn(knows), answer };
+  return { visit, edition, knows: numbersIn(knows), answer };
 }
 
 /**
@@ -43,7 +44,8 @@ function openedSent(sent: unknown): Sent {
  * `<round>.history.jsonl` has every state that was ever sent, so nothing said is lost. What an
  * older window sent is only there, marked as refused.
  */
-export function keepAnswers({ folder, round, everyOpeningStartsWith, opened, saved }: Given) {
+export function keepAnswers(given: Given) {
+  const { folder, round, edition, everyOpeningStartsWith, opened, saved } = given;
   const kept = jsonFolder(folder);
   let visit = 0;
   let turn: Promise<unknown> = Promise.resolve();
@@ -71,35 +73,33 @@ export function keepAnswers({ folder, round, everyOpeningStartsWith, opened, sav
     await note(answer, false);
     await kept.write(round, answer);
   }
-  async function startAnew(): Promise<void> {
-    await rm(folder, { recursive: true, force: true });
-    if (everyOpeningStartsWith) {
-      await write(everyOpeningStartsWith);
-    }
-  }
 
   return {
     open: () =>
       inTurn(async () => {
         if (everyOpeningStartsWith !== undefined) {
-          await startAnew();
+          await rm(folder, { recursive: true, force: true });
+        }
+        if (everyOpeningStartsWith) {
+          await write(everyOpeningStartsWith);
         }
         const answer = await read();
         visit = Math.max(Date.now(), visit + 1);
         opened?.(answer);
-        return { visit, answer };
+        return { visit, edition, answer };
       }),
 
     save: (sent: unknown) =>
       inTurn(async () => {
-        const { visit: from, knows, answer } = openedSent(sent);
+        const { visit: from, edition: shown, knows, answer } = openedSent(sent);
         if (answer.round !== round) {
           throw new Refusal(words.anotherRound);
         }
         const before = await read();
-        if (from < visit || (before && !knows.includes(before.changedAt))) {
+        const isOutdated = shown !== edition;
+        if (isOutdated || from < visit || (before && !knows.includes(before.changedAt))) {
           await note(answer, true);
-          throw new Refusal(words.openedElsewhere, takenOver);
+          throw new Refusal(isOutdated ? words.otherOptions : words.openedElsewhere, takenOver);
         }
         await write(answer);
         visit = Math.max(visit, from);

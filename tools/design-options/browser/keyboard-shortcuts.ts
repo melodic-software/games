@@ -2,7 +2,7 @@ import type { HelpRow, KeyAction } from "@melodic-software/design-system";
 
 import { type Verdict, verdicts } from "../core/answer.ts";
 import { markOf, pageKey } from "../core/marks.ts";
-import { hasMoments, type Plan, todayIn } from "../core/plan.ts";
+import { hasMoments, isPage, type Plan, todayIn } from "../core/plan.ts";
 import { word } from "./strings.ts";
 
 interface Does {
@@ -18,6 +18,7 @@ interface Does {
   readonly changeMoment: () => void;
   readonly holdToday: (isHeld: boolean) => void;
   readonly toggleCloser: () => void;
+  readonly enlarge: () => void;
   readonly showBeside: () => void;
   readonly showStart: () => void;
   readonly showResult: () => void;
@@ -35,6 +36,7 @@ export interface Now {
   readonly hasMoments: boolean;
   readonly hasToday: boolean;
   readonly hasPictures: boolean;
+  readonly hasPages: boolean;
 }
 type Row = Omit<KeyAction, "group"> & { readonly isOfUse?: boolean };
 
@@ -182,6 +184,13 @@ function waysToLook(plan: Plan, does: Does, { isOnPictures, isAnswering, now }: 
       press: does.toggleCloser,
     },
     {
+      ...letter(pageKey.enlarge),
+      does: word("keys.enlarge"),
+      isOfUse: options.some(({ shows }) => shows.some(isPage)),
+      isReady: () => isAnswering() && now().hasPages,
+      press: does.enlarge,
+    },
+    {
       keys: ["Escape"],
       shown: word("key.esc"),
       does: word("strip.back"),
@@ -193,12 +202,16 @@ function waysToLook(plan: Plan, does: Does, { isOnPictures, isAnswering, now }: 
 }
 
 /** What the mouse does, and the keys that only the game has. */
-export function otherKeys({ game }: Plan): readonly HelpRow[] {
+export function otherKeys({ game, questions }: Plan): readonly HelpRow[] {
   const pictures = word("keys.pictures");
   const playing = word("keys.playing");
-  return [
+  const shows = questions.flatMap(({ options }) => options.flatMap((option) => option.shows));
+  const byMouse = [
     { shown: word("key.click"), does: word("keys.click"), group: pictures },
     { shown: word("key.wheel"), does: word("keys.wheel"), group: pictures },
+  ];
+  return [
+    ...(shows.every(isPage) ? [] : byMouse),
     ...(game?.keys ?? []).map((row) => ({ ...row, group: playing })),
     ...(game?.commands ?? []).flatMap(({ key, words }) =>
       key ? [{ shown: key, does: words, group: playing }] : [],

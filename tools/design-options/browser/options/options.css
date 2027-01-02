@@ -21,13 +21,13 @@
   border-radius: inherit;
   object-fit: cover;
 }
-.small-sound {
+.small-icon {
   display: grid;
   place-items: center;
   background: var(--key);
   color: var(--changed);
 }
-.small-sound .icon {
+.small-icon .icon {
   width: 30%;
   height: auto;
 }

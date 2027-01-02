@@ -23,7 +23,7 @@ function said(changedAt: number, own: Partial<AnsweredOption> = {}): DesignAnswe
 }
 
 test("The refused copy of one window replaced newer answers at the next opening.", () => {
-  const drafts = openDrafts(passingShelf(), "frog-1");
+  const drafts = openDrafts(passingShelf(), "frog-1", "first");
   const refused = said(900, { verdict: "no", words: "Too white.", keep: "The outer ring." });
   drafts.keep(drafts.placeOf(1), { knows: [0], answer: refused });
   const saved = said(500, { verdict: "yes", words: "The color is right." });
@@ -58,12 +58,24 @@ test("A draft goes on by itself when nobody else saved, and is forgotten when al
   assert.deepEqual(sortDrafts([goesOn, done], saved), { goesOn, toAsk: [], done: [done] });
 });
 
+test("What was said about other options was saved for the new ones without a question.", () => {
+  const shelf = passingShelf();
+  const before = openDrafts(shelf, "frog-1", "first");
+  before.keep(before.placeOf(1), { knows: [0], answer: said(900, { verdict: "yes" }) });
+  const nothingSaved = said(0);
+  const sorted = (edition: string) =>
+    sortDrafts(openDrafts(shelf, "frog-1", edition).all(), nothingSaved);
+  assert.equal(sorted("first").goesOn?.answer.changedAt, 900);
+  assert.equal(sorted("second").goesOn, undefined);
+  assert.equal(sorted("second").toAsk.length, 1);
+});
+
 test("Two windows, or two rounds, wrote over the drafts of each other.", () => {
   const shelf = passingShelf();
-  const drafts = openDrafts(shelf, "frog-1");
+  const drafts = openDrafts(shelf, "frog-1", "first");
   drafts.keep(drafts.placeOf(1), { knows: [0], answer: said(1) });
   drafts.keep(drafts.placeOf(2), { knows: [0], answer: said(2) });
-  const others = openDrafts(shelf, "frog-2");
+  const others = openDrafts(shelf, "frog-2", "first");
   others.keep(others.placeOf(1), { knows: [0], answer: said(3) });
   const times = () => drafts.all().map(({ answer }) => answer.changedAt);
   assert.deepEqual(times(), [2, 1]);
@@ -102,10 +114,8 @@ test("Words for an option that was added after the draft was written vanished.",
   const added = { question: "water", option: "foam" };
   const round = changedRound("today", "ripples", "glints", "foam");
   const saved = answerTo(round, "owner", said(500));
-  const draft = { place: "a", knows: [500], answer: said(600, { words: "Too white." }) };
-  const { goesOn } = sortDrafts([draft], saved);
-  assert.ok(goesOn);
-  const session = openSession(goesOn.answer, () => undefined);
+  const draft = said(600, { words: "Too white." });
+  const session = openSession(takeDraft(draft, saved), () => undefined);
   session.write(inOption(added, (own) => Object.assign(own, { words: "Softer foam." })));
   assert.equal(optionIn(session.now, added)?.words, "Softer foam.");
   assert.equal(ripples(session.now).words, "Too white.");

@@ -5,6 +5,7 @@ import type { ReadableStream } from "node:stream/web";
 import { inspect } from "node:util";
 
 import { LocalFile, pour, sendFile } from "./file-at.ts";
+import { rulesInFrame } from "./guarded-frame.ts";
 import { Refusal } from "./http-error.ts";
 import words from "./local-web-server.en.json" with { type: "json" };
 import { isReading, refuseStrangers } from "./same-origin.ts";
@@ -41,6 +42,14 @@ export interface Given {
    * that address.
    */
   readonly name?: string;
+  /**
+   * Addresses of whole pages that somebody else wrote, for a frame of ours with sandbox="allow-scripts".
+   * They run, and reach neither our pages nor, as far as the browser can shut it, the network. Let
+   * "frame-src" of pagesFrom() name these addresses and nothing wider, or Firefox lets a page move its
+   * frame elsewhere. Only our page under the other name of this computer can frame them, so one that
+   * hangs does not stop ours. serveLocally() then holds [::1] as well.
+   */
+  readonly onlyInFrames?: readonly string[];
   /** The most that a page can send at once. */
   readonly largestBytes?: number;
 }
@@ -82,14 +91,18 @@ export function findAnswer(
 }
 
 async function answerTo(
-  { answers, openToAll = [], name, largestBytes = 2_000_000 }: Given,
+  { answers, openToAll = [], onlyInFrames = [], name, largestBytes = 2_000_000 }: Given,
   request: IncomingMessage,
   response: ServerResponse,
 ): Promise<unknown> {
   const { path, query, isPlace } = placeIn(request.url ?? "");
   const isToRead = isReading(request);
   const isOpen = openToAll.includes(path);
-  refuseStrangers(request, isOpen, name);
+  const isOnlyInFrames = onlyInFrames.includes(path);
+  refuseStrangers(request, { isOpenToAll: isOpen, isOnlyInFrames, name });
+  if (isOnlyInFrames) {
+    response.setHeaders(rulesInFrame(new URL(path, `http://${request.headers.host}`)));
+  }
   if (isOpen) {
     response.setHeader("access-control-allow-origin", "*");
     response.setHeader("cross-origin-resource-policy", "cross-origin");

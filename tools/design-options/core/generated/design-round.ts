@@ -59,7 +59,7 @@ export interface DesignRound {
   notes?: Notes;
 }
 /**
- * The part of every picture that the page shows, when the rest must not be judged. A picture can have a part of its own.
+ * The part of every picture that the page shows, when the rest must not be judged. A picture can have a part of its own. Not for a round with a page among its shows.
  */
 export interface Piece {
   left: Share;
@@ -168,7 +168,7 @@ export interface Question {
   notes?: Notes;
 }
 /**
- * The part of the pictures that the question is about. Small pictures show only this, and one key comes closer to it.
+ * The part of the pictures that the question is about. Small pictures show only this, and one key comes closer to it. Not for a question with a page among its shows.
  */
 interface Piece1 {
   left: Share;
@@ -227,7 +227,7 @@ export interface Show {
    */
   name: string;
   /**
-   * A picture, a film or a sound.
+   * A picture, a film, a sound, or a whole page. A page is one .html file with everything inside it: styles, scripts, and pictures, fonts and sounds as data. It is for a design that has to be scrolled or used before it can be judged. In its frame, localStorage, cookies, forms and confirm() do not work, so a page has to do without them. Not for a round with a game. Show only pages that your own agents wrote: the frame guards against mistakes, not against an attacker. Enlarged, a page gets every key that is pressed in it. The Back button above it leads out by mouse, and Esc does while the focus is outside the page. Tested in Chromium and Firefox: a page reads nothing of this tool, keeps nothing in the browser and loads no outside file. In Chromium, a page that hangs cannot block the tool. Firefox can be blocked by a page that floods it with messages, and there a page can still connect to an outside address.
    */
   file: string;
   /**

@@ -58,7 +58,10 @@ function ignoreMissingHost(error: unknown): null {
 async function listenEverywhere(given: Given, port: number): Promise<Listening> {
   await using starting = new AsyncDisposableStack();
   const first = starting.use(await listen(given, port, ipv4));
-  const second = given.name ? await listen(given, first.port, ipv6).catch(ignoreMissingHost) : null;
+  const isLocalhost = given.name !== undefined || (given.onlyInFrames ?? []).length > 0;
+  const second = isLocalhost
+    ? await listen(given, first.port, ipv6).catch(ignoreMissingHost)
+    : null;
   const servers = second ? [first, second] : [first];
   starting.move();
   return {
@@ -83,7 +86,11 @@ async function listenSomewhere(given: Given, port: number, attempts: number): Pr
   }
 }
 
-/** Serves this computer and nobody else, until it is disposed of. Port 0 takes any free one. */
+/**
+ * Serves this computer and nobody else, until it is disposed of. Port 0 takes any free one. A name below
+ * .localhost and pages for frames are looked for at [::1] as well, so with them it refuses to start if
+ * another program has the port there.
+ */
 export async function serveLocally({
   port,
   ...given
