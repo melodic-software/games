@@ -13,6 +13,9 @@ function wordsFor(trouble: Trouble, { isPractice, isBlind = false, isKept = true
   if (trouble.kind === "unreachable") {
     return word("trouble.notSaved", { reason: reasonOf(trouble.error) });
   }
+  if (trouble.kind === "blocked") {
+    return trouble.reason;
+  }
   if (isPractice) {
     return word("trouble.takenOver.practice", trouble);
   }

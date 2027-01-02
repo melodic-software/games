@@ -139,11 +139,15 @@ export function withDraw(
 }
 
 /** A blind round is fixed once something was answered, or a letter could come to mean another option. */
-export function obstacleIn(fingerprint: string, before: DesignAnswer): string | undefined {
+export function obstacleIn(fingerprint: string, before: DesignAnswer) {
   if (before.questions.length > 0) {
-    return "It was answered before with the names in sight, so it cannot be blind any more.";
+    return { reason: "it was answered before with the names in sight" };
   }
   return isAnswered(before) && !isDrawnFor(fingerprint, before)
-    ? "Something was answered, and its questions, options or files were changed after that."
+    ? {
+        reason: "its questions, options or files were changed after something was answered",
+        wayOut:
+          "Undoing the change is enough: once the command runs, the page goes on after a reload. Otherwise the round needs another id.",
+      }
     : undefined;
 }

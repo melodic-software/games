@@ -70,13 +70,29 @@ test("A picture was shown whole when the copy of its piece could not be made.", 
   const shows = new Map([[address, show]]);
   const unused = () => assert.fail("Only the picture is asked for.");
   for (const copyOf of [async () => undefined, () => Promise.reject(new Error("No room."))]) {
-    await using server = await serveRound({
-      round: { isBlind: true, shows, open: unused, save: unused, close: unused },
-      copies: { ...openPictureCopies(round.folder), copyOf },
-      game: undefined,
-      port: await freePort(),
-    });
-    assert.equal((await fetch(new URL(address, server.address))).status, 404);
+    let told = 0;
+    const statusOf = async (isBlind: boolean): Promise<number> => {
+      await using server = await serveRound({
+        round: {
+          isBlind,
+          shows,
+          notShown: () => {
+            told += 1;
+          },
+          open: unused,
+          save: unused,
+          close: unused,
+        },
+        copies: { ...openPictureCopies(round.folder), copyOf },
+        game: undefined,
+        port: await freePort(),
+      });
+      assert.equal((await fetch(new URL("/shows/other", server.address))).status, 404);
+      return (await fetch(new URL(address, server.address))).status;
+    };
+    assert.equal(await statusOf(true), 404);
+    assert.equal(told, 1, "the round hears of its own file, and not of an unknown address");
+    assert.equal(await statusOf(false), 200, "a round with names sends the file");
   }
 });
 

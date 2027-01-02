@@ -47,6 +47,7 @@ function followLight({ root }: PartsScreen): void {
 }
 
 const pauseMilliseconds = 300;
+const withoutNewsMilliseconds = 5000;
 
 export async function openBlindRound({ screen, opening, trouble, tell }: Given): Promise<void> {
   const { plan } = opening;
@@ -57,7 +58,7 @@ export async function openBlindRound({ screen, opening, trouble, tell }: Given):
     opening: sent,
     start: opening.answer,
     tell(problem) {
-      if (problem?.kind === "taken over") {
+      if (problem && problem.kind !== "unreachable") {
         stopHearing();
         stop();
       }
@@ -139,11 +140,17 @@ export async function openBlindRound({ screen, opening, trouble, tell }: Given):
       stopWaiting?.();
       stopWaiting = undefined;
     } else if (!stopWaiting && !isStopped) {
-      stopWaiting = hearNews(filesAddress, () => {
-        tilesSight.tryAgain();
-        closerSight.tryAgain();
-      });
+      const stopNews = hearNews(filesAddress, tryAgain);
+      const timer = setInterval(tryAgain, withoutNewsMilliseconds);
+      stopWaiting = () => {
+        stopNews();
+        clearInterval(timer);
+      };
     }
+  }
+  function tryAgain(): void {
+    tilesSight.tryAgain();
+    closerSight.tryAgain();
   }
   function sightChanged(): void {
     waitForFiles([tilesSight.now, closerSight.now].includes("missing"));

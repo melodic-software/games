@@ -1,3 +1,4 @@
+import { access, constants } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -25,6 +26,12 @@ interface Given {
 
 const core = fileURLToPath(new URL(".", import.meta.resolve("../core/plan.ts")));
 
+const canBeRead = (file: string): Promise<boolean> =>
+  access(file, constants.R_OK).then(
+    () => true,
+    () => false,
+  );
+
 export function serveRound({ round, copies, game, port }: Given): Promise<LocalServer> {
   const ofGame = game ? withTwin(game.address).map((address) => new URL(address).origin) : [];
   const pages = [...round.shows].flatMap(([address, { kind }]) =>
@@ -39,7 +46,14 @@ export function serveRound({ round, copies, game, port }: Given): Promise<LocalS
     const { file, size, piece, closeUp } = show;
     const part = asked.has("close") ? (closeUp ?? piece) : piece;
     const copy = copies.copyOf({ file, size, piece: part }, Number(asked.get("width")));
-    return copy.catch(() => undefined);
+    return (await copy.catch(() => undefined)) ?? (round.isBlind ? undefined : file);
+  }
+  async function shownBy(show: ShowFile | undefined, asked: URLSearchParams) {
+    const file = await fileOf(show, asked);
+    if (show && !(file && (await canBeRead(file)))) {
+      round.notShown?.();
+    }
+    return file;
   }
 
   return serveLocally({
@@ -64,7 +78,7 @@ export function serveRound({ round, copies, game, port }: Given): Promise<LocalS
         const show = round.shows.get(`${showsAddress}${rest}`);
         return show?.kind === "page"
           ? pageAt(show.file)
-          : fileAt(await fileOf(show, query), { isAnonymous: round.isBlind });
+          : fileAt(await shownBy(show, query), { isAnonymous: round.isBlind });
       },
       [`GET ${hereAddress}`]: ({ rest }) => ({ isHere: pages.includes(`${showsAddress}${rest}`) }),
       "GET /game": () => game?.state(),

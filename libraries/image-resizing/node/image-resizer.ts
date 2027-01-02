@@ -40,6 +40,11 @@ export const imageMagick = "magick";
 const qualityWithoutTraces = 96;
 const mostAtOnce = 6;
 const withoutHiddenWords = ["+profile", "!icc,*"];
+const longestSideOfWebp = 16_383;
+const pngWithoutHiddenWords = [
+  ...["-define", "png:exclude-chunks=all"],
+  ...["-define", "png:include-chunks=tRNS,iCCP,sRGB,gAMA,cHRM"],
+];
 
 const kindOf = (file: string): string => kinds[extname(file).slice(1).toLowerCase()] ?? "png";
 
@@ -96,10 +101,10 @@ export function openPictureCopies(
       waiting.shift()?.();
     }
   }
-  async function make(changes: readonly string[], from: string, name: string) {
+  async function make(changes: readonly string[], from: string, kind: "webp" | "png") {
     await mkdir(folder, { recursive: true });
-    const to = join(folder, name);
-    const said = await run([`${kindOf(from)}:-`, ...changes, "webp:-"], { from, to });
+    const to = join(folder, `${randomUUID()}.${kind}`);
+    const said = await run([`${kindOf(from)}:-`, ...changes, `${kind}:-`], { from, to });
     return said === undefined ? undefined : to;
   }
 
@@ -131,8 +136,13 @@ export function openPictureCopies(
       const cut = `${wide}x${high}+${left}+${top}`;
       const key = [file, found.mtimeMs, found.size, cut, asked].join(" ");
       const shrink = ["-crop", cut, "+repage", "-filter", "Lanczos", "-resize", `${asked}x`];
-      const changes = [...shrink, ...withoutHiddenWords, "-quality", `${quality}`];
-      const copy = made.get(key) ?? inTurn(() => make(changes, file, `${randomUUID()}.webp`));
+      const isTooLong = Math.max(asked, Math.ceil((high * asked) / wide)) > longestSideOfWebp;
+      const changes = [
+        ...shrink,
+        ...withoutHiddenWords,
+        ...(isTooLong ? pngWithoutHiddenWords : ["-quality", `${quality}`]),
+      ];
+      const copy = made.get(key) ?? inTurn(() => make(changes, file, isTooLong ? "png" : "webp"));
       made.set(key, copy);
       const forget = (): boolean => made.delete(key);
       copy.then((to) => to ?? forget(), forget);

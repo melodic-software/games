@@ -169,3 +169,27 @@ test(
     assert.equal(measure(await own.copyOf(late, 320), "%w")[0], 320, "it is tried again");
   },
 );
+
+test(
+  "A picture that is taller than WebP can be got no copy, or one with hidden words.",
+  withImageMagick,
+  async () => {
+    const file = join(folder, "tall.png");
+    const size = { width: 60, height: 17_000 };
+    const label = ["-fill", "white", "-draw", "rectangle 0,0 60,200"];
+    paint(file, size, ...label, "-set", "comment", "Maker", "-set", "Title", "Maker");
+    assert.ok(readFileSync(file).includes("Maker"));
+    const piece = { left: 0, top: 0.02, width: 1, height: 0.98 };
+    const own = openPictureCopies(join(folder, "tall"), { widths: [30] });
+    const copy = (await own.copyOf({ file, size, piece }, 60)) ?? "";
+    assert.deepEqual(measure(copy, "%w %h %[fx:maxima]"), [60, 16_660, 0], "without the label");
+    const content = readFileSync(copy);
+    const kept = ["Maker", "tEXt", "zTXt", "iTXt", "eXIf", "tIME"];
+    assert.deepEqual(
+      kept.filter((words) => content.includes(words)),
+      [],
+    );
+    const narrow = (await own.copyOf({ file, size, piece }, 30)) ?? "";
+    assert.match(narrow, /\.webp$/, "a copy that fits stays as small as before");
+  },
+);

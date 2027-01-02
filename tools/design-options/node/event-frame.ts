@@ -52,12 +52,15 @@ export function openEventFrame({
   let told: DesignAnswer | undefined;
   let now: DesignAnswer | undefined;
   let timer: NodeJS.Timeout | undefined;
-  let isBlocked = false;
+  let blockedBy: string | undefined;
 
   function tellChanges(): void {
     clearTimeout(timer);
     if (now) {
-      eventsFor({ now, told }).forEach(tell);
+      for (const event of eventsFor({ now, told })) {
+        blockedBy = undefined;
+        tell(event);
+      }
       told = now;
     }
   }
@@ -66,7 +69,7 @@ export function openEventFrame({
       tellChanges();
       told = answer;
       now = answer;
-      isBlocked = false;
+      blockedBy = undefined;
     },
     hear(answer: DesignAnswer): void {
       now = answer;
@@ -78,8 +81,8 @@ export function openEventFrame({
       }
     },
     block(text: string): void {
-      if (!isBlocked) {
-        isBlocked = true;
+      if (text !== blockedBy) {
+        blockedBy = text;
         tell(roundEvent("blocked", text, dataOf(now)));
       }
     },

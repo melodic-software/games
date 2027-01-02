@@ -46,6 +46,8 @@ export interface OpenedRound {
   readonly shows: ShowFiles;
   open(): Promise<Opening | BlindOpening>;
   save(sent: unknown): Promise<BlindReceipt>;
+  /** Hears that the file of a show could not be sent. */
+  notShown?(): void;
   /** Tells a page why it is over, as soon as it is. Undefined for a page of another round. */
   replaced?(page: string): Response | undefined;
   /** Tells a page how the files stand: once at the beginning, then after each change. */
