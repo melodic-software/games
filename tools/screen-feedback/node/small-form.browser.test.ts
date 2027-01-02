@@ -95,6 +95,18 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
     assert.ok(approve === changes && Math.abs(Number(kinds) - Number(approve)) < 4, "one row");
   });
 
+  test("it is no higher after a comment", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const stage = await asked(cleanUp, "approve", atRow);
+    const heightNow = async (): Promise<number> => (await boxes(stage)).panel.height;
+    const before = await heightNow();
+    await commentOnRow(stage, "Wider");
+    await stage.person.press("Add");
+    await stage.person.seesNoLonger("Send now");
+    assert.deepEqual(await countsIn(stage), ["Details1"]);
+    assert.equal(await valueAtLast(heightNow, before), before);
+  });
+
   test("it stays small after sending, until the person opens it", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const stage = await asked(cleanUp, "approve", atRow);
