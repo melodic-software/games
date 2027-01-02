@@ -39,7 +39,7 @@ export function openAnswerFiles<Answer extends Saved>({
       }
       if (kept["version"] !== version) {
         throw new Error(
-          `${path} is ${format}/${kept["version"]}, but ${format}/${version} is needed. Convert it, or choose another folder.`,
+          `${path} is ${format}/${kept["version"]}, but ${format}/${version} is needed. Move it away, or choose another folder.`,
         );
       }
       return withPaths(kept as unknown as Answer, (file) => resolve(folder, file));

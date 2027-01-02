@@ -295,6 +295,13 @@ test("Two pictures by one generator were taken for one.", () => {
   );
 });
 
+test("the count of a ranking is the example of its format", () => {
+  assert.deepEqual(
+    countRankings({ rankings: [ranking], by: ranking.by }),
+    example("image-ranking-tally"),
+  );
+});
+
 test("rankings add up over time, for one person, and only when they are done", () => {
   const wood: ImageRanking = {
     ...ranking,
