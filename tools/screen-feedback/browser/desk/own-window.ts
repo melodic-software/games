@@ -24,8 +24,12 @@ export interface Home {
   paneOf(name: string): Pane;
   at(): Position;
 }
+const hintsOfPanel = ".desk[data-small] .told";
+export const hintsIn = (root: ShadowRoot): readonly HTMLElement[] => [
+  ...root.querySelectorAll<HTMLElement>(hintsOfPanel),
+];
 export const windowsIn = (root: ShadowRoot): readonly HTMLElement[] =>
-  [...root.querySelectorAll<HTMLElement>(".desk, .own-window")].filter((one) =>
+  [...root.querySelectorAll<HTMLElement>(`.desk, .own-window, ${hintsOfPanel}`)].filter((one) =>
     one.checkVisibility(),
   );
 export type KeepPlacement = (window: string, change: WindowPlacement) => void;

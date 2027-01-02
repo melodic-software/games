@@ -411,6 +411,63 @@ suite("windows of their own", { concurrency: 4 }, () => {
     },
   );
 
+  test("the ring around a key at the left edge is whole", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, ask } = await stageAt(cleanUp, "/page", largeRoom);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    const wholeRing = { name: "BUTTON", hasRing: true, cut: 0 };
+    const seesWholeRing = async (key: string): Promise<void> => {
+      await person.goToKey(key);
+      await page.keyboard.press("Shift+Tab");
+      await page.keyboard.press("Tab");
+      assert.ok((await person.focused()).startsWith(key));
+      assert.deepEqual(await valueAtLast(() => ringOf(person), wholeRing), wholeRing, key);
+    };
+    await pointAt(page, person, "#save");
+    await seesWholeRing("Suggest edit");
+    await person.write("Wider");
+    await page.keyboard.press("Escape");
+    await person.press("1");
+    await person.goToKey("Comment");
+    await page.keyboard.press("Control+Enter");
+    await person.seesNoLonger("Send now");
+    await reply(ask, "question");
+    await person.press("1");
+    await seesWholeRing("Hide this mark");
+    await person.press("Detach Conversation");
+    await person.seesKey("In the panel");
+    await seesWholeRing("Hide this mark");
+  });
+
+  test(
+    "in a small room what a request asks for covers no key of the conversation",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person, ask } = await stageAt(cleanUp, "/page", smallRoom);
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await sendOne(page, person, "#save");
+      await reply(ask, "question");
+      await detachConversation(person);
+      await ask({ word: "request", request: request("approve", atSave) });
+      await person.sees(firstQuestion(request("approve")));
+      await person.pressSlowly("Request changes");
+      await person.sees("needs a few words");
+      const covered = (): Promise<string[]> =>
+        person.look((root) =>
+          [...root.querySelectorAll<HTMLElement>(".editor footer button")]
+            .filter((key) => key.checkVisibility())
+            .filter((key) => {
+              const { left, top, width, height } = key.getBoundingClientRect();
+              const at = root.elementFromPoint(left + width / 2, top + height / 2);
+              return !key.contains(at);
+            })
+            .map((key) => key.textContent),
+        );
+      assert.deepEqual(await valueAtLast(covered, []), []);
+    },
+  );
+
   test("callouts and their hint keep clear of every window", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { person, ask, showCallouts } = await openThree(cleanUp);

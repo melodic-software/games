@@ -28,7 +28,7 @@ import { detailsList } from "./details-list.ts";
 import { hideMark } from "./hide-mark.ts";
 import { holdFocus } from "./hold-focus.ts";
 import { kindField } from "./kind-field.ts";
-import { windowsIn } from "./own-window.ts";
+import { hintsIn, windowsIn } from "./own-window.ts";
 import { restoreState } from "./restore-state.ts";
 import { suggestedEditFields } from "./suggested-edit-fields.ts";
 import { suggestedValues } from "./suggested-values.ts";
@@ -294,6 +294,15 @@ export function openEditor(
     removeEventListener("resize", place);
   }
 
+  function watchAround(): void {
+    for (const one of [node, ...hintsIn(root)]) {
+      newSize.observe(one);
+    }
+    for (const one of otherWindows()) {
+      newSize.observe(one);
+      newPlace.observe(one, { attributeFilter: ["style", "data-position"] });
+    }
+  }
   function show(view: View): void {
     shown = view;
     const draft = drafts.now();
@@ -318,11 +327,7 @@ export function openEditor(
         row.append(restoring.key, ...hiding.keys);
       }
       talk.hidden = said.hidden;
-      newSize.observe(node);
-      for (const one of otherWindows()) {
-        newSize.observe(one);
-        newPlace.observe(one, { attributeFilter: ["style", "data-position"] });
-      }
+      watchAround();
       addEventListener("resize", place);
     } else {
       stop();
