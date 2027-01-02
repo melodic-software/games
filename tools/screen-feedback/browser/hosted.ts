@@ -1,6 +1,6 @@
 import { attachFrom } from "./deliveries/attach.ts";
 import { intake } from "./deliveries/intake.ts";
-import type { readFiles } from "./files-of-author.ts";
+import type { readFiles } from "./files-of-page.ts";
 import { cameraAt } from "./picture/load-picture.ts";
 import type { Opening } from "./second-tap.ts";
 import { partedIn } from "./storage/on-the-way.ts";
@@ -36,7 +36,7 @@ export function openHosted({ intake: given, files, ...tag }: Tag, { url, ...wish
       ...wish,
       storageName,
       loadCamera: cameraAt(new URL(PICTURE, url).href),
-      async fromAuthor(offered) {
+      async fromPage(offered) {
         if (Object.keys(files).length === 0) {
           return {};
         }

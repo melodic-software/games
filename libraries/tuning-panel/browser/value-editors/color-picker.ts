@@ -5,7 +5,7 @@ import { word } from "../strings.ts";
 
 interface Mix {
   readonly hue: number;
-  readonly strength: number;
+  readonly chroma: number;
   readonly light: number;
 }
 interface Given {
@@ -27,22 +27,17 @@ async function colorFromScreenUnlessEscaped(): Promise<string | undefined> {
   }
 }
 
-const highest: Mix = { hue: 360, strength: 100, light: 100 };
+const highest: Mix = { hue: 360, chroma: 100, light: 100 };
 const strongest = 0.32;
 const faintestWithHue = 0.004;
 const stops = 13;
 useMode(modeRgb);
 const toOklch = useMode(modeOklch);
 
-const asColor = ({ hue, strength, light }: Mix): string =>
+const asColor = ({ hue, chroma, light }: Mix): string =>
   formatHex(
     clampChroma(
-      {
-        mode: "oklch",
-        l: light / highest.light,
-        c: (strength / highest.strength) * strongest,
-        h: hue,
-      },
+      { mode: "oklch", l: light / highest.light, c: (chroma / highest.chroma) * strongest, h: hue },
       "oklch",
     ),
   );
@@ -51,7 +46,7 @@ function asMix(color: string, before: Mix): Mix {
   const { l = 0, c = 0, h } = toOklch(color) ?? {};
   return {
     hue: h === undefined || c < faintestWithHue ? before.hue : h,
-    strength: Math.min(highest.strength, (c / strongest) * highest.strength),
+    chroma: Math.min(highest.chroma, (c / strongest) * highest.chroma),
     light: l * highest.light,
   };
 }
@@ -63,11 +58,11 @@ export interface ColorMixer {
 
 /** Three sliders for one color: which, how strong and how light. The slots show what each gives. */
 export function colorMixer({ name, known, change, settle }: Given): ColorMixer {
-  let mix: Mix = { hue: 30, strength: 50, light: 50 };
+  let mix: Mix = { hue: 30, chroma: 50, light: 50 };
   let sent = "";
   const parts = [
     { part: "hue", words: word("color.hue"), max: highest.hue },
-    { part: "strength", words: word("color.strength"), max: highest.strength },
+    { part: "chroma", words: word("color.chroma"), max: highest.chroma },
     { part: "light", words: word("color.light"), max: highest.light },
   ] as const;
 

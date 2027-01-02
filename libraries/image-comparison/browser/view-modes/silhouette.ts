@@ -66,7 +66,7 @@ function backdropOf(dots: Dots): Uint8Array {
 }
 
 /** Paints everything black that is not backdrop. The backdrop is what can be reached from the edge. */
-export function outlineOf(picture: HTMLImageElement): HTMLCanvasElement {
+export function silhouetteOf(picture: HTMLImageElement): HTMLCanvasElement {
   const scale = Math.min(1, tallest / picture.naturalHeight);
   const width = Math.round(picture.naturalWidth * scale);
   const height = Math.round(picture.naturalHeight * scale);

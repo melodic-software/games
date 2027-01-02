@@ -230,7 +230,7 @@ export function openPanel(
         smallHeader.append(windowKeysRow);
         collapsible.prepend(smallHeader);
       }
-      if (next === "closed" && isWindowOpen()) {
+      if (next !== "open" && isWindowOpen()) {
         openWindow();
       }
     }

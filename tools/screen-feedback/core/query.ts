@@ -16,7 +16,7 @@ import type { Stored } from "./stored.ts";
 export interface WaitingBatch {
   readonly id: string;
   readonly items: Some<Item>;
-  /** The id that the author gave each request, by the id that it has in the log. */
+  /** The id that the page or the agent gave each request, by the id that it has in the log. */
   readonly requests: ReadonlyMap<string, string>;
   readonly agents: ReadonlySet<string | undefined>;
 }

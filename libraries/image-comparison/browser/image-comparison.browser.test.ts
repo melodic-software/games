@@ -75,7 +75,7 @@ test("every way to look changes what is seen, and the picture comes back", inBro
     (await page.locator(".pane").first().screenshot()).toString("base64");
   const plain = await seen();
   const looks = new Set([plain]);
-  for (const name of ["Squint", "Outline", "Repeat"]) {
+  for (const name of ["Squint", "Silhouette", "Repeat"]) {
     await page.getByRole("radio", { name }).click();
     await page.locator(`.pane[data-lens="${name.toLowerCase()}"]`).first().waitFor();
     looks.add(await seen());
@@ -274,20 +274,24 @@ test(
   },
 );
 
-test("A picture from another site had no outline, and nobody was told.", inBrowser, async (t) => {
-  const open = await openPicture(t, { picture: "open.svg" });
-  await open.locator(".pane canvas").waitFor();
-  assert.ok(await open.locator(".pane-no-lens").isHidden());
-  const closed = await openPicture(t, { picture: "closed.svg" });
-  await closed.getByText("Outline cannot be shown for this picture.").waitFor();
-  const width = await closed
-    .locator(".pane img")
-    .evaluate((one: HTMLImageElement) => one.naturalWidth);
-  assert.equal(width, 400, "the picture itself is there");
-});
+test(
+  "A picture from another site had no silhouette, and nobody was told.",
+  inBrowser,
+  async (t) => {
+    const open = await openPicture(t, { picture: "open.svg" });
+    await open.locator(".pane canvas").waitFor();
+    assert.ok(await open.locator(".pane-no-lens").isHidden());
+    const closed = await openPicture(t, { picture: "closed.svg" });
+    await closed.getByText("Silhouette cannot be shown for this picture.").waitFor();
+    const width = await closed
+      .locator(".pane img")
+      .evaluate((one: HTMLImageElement) => one.naturalWidth);
+    assert.equal(width, 400, "the picture itself is there");
+  },
+);
 
 test(
-  "An outline had wrong colors when the look named them in another way.",
+  "A silhouette had wrong colors when the look named them in another way.",
   inBrowser,
   async (t) => {
     const picture = "open.svg";

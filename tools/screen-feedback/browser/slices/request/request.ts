@@ -53,7 +53,6 @@ interface Asked {
   known: ReadonlySet<string>;
 }
 
-const formOf = ({ isOpen }: Pick<Asked, "isOpen">): SmallForm => (isOpen ? "open" : "closed");
 const threadOf = ({ state }: View, id: string): RequestThread | undefined => {
   const thread = state.threads.get(id);
   return thread && isAboutRequest(thread) ? thread : undefined;
@@ -229,13 +228,15 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     return phaseNow() === "step" && now ? missingIn(now.step, now.answers, textIn) : undefined;
   }
   function demand(missing: Missing): void {
-    const field = missing.is === "text" ? shownStep?.fieldOf(missing.question) : undefined;
     trouble = shownStep?.hintFor(missing) ?? "";
-    if (field) {
-      setOpen(true);
-      field.focus();
-    }
     refresh();
+    shownStep?.fieldFor(missing)?.focus();
+  }
+  function formNow(): SmallForm {
+    if (asked?.isOpen) {
+      return "open";
+    }
+    return shownStep?.asksForWords() ? "field" : "closed";
   }
   function setOpen(isOpen: boolean): void {
     if (!asked) {
@@ -424,7 +425,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     }
     offerTools(phase === "sent" ? undefined : now.request.tools);
     seats.show(true);
-    standSmall(formOf(now));
+    standSmall(formNow());
     const isNumbered = phase === "step" && !isShort();
     const numbers = { step: stepNow() + 1, all: lastStep() + 1 };
     say(name, now.request.title);
@@ -432,6 +433,10 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     place.title = isNumbered ? word("request.placeHelp", numbers) : "";
     core.classList.toggle("is-list", phase === "check");
     details.title = word(phase === "sent" ? "request.detailsSentHelp" : "request.detailsHelp");
+  }
+  function focusStep(isOther: boolean): void {
+    const field = isOther ? undefined : shownStep?.fieldFor({ is: "everything" });
+    (field ?? title).focus({ preventScroll: true });
   }
   function draw(): void {
     if (!asked) {
@@ -450,7 +455,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
       if (isOther && wasWriting) {
         focusPanel();
       } else if (wasHere) {
-        title.focus({ preventScroll: true });
+        focusStep(isOther);
       }
     }
     refresh();
@@ -530,9 +535,11 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     const canGoOn = missingNow() === undefined;
     nextKey.classList.toggle("go", canGoOn);
     sendKey.classList.toggle("go", canGoOn);
-    rest.hidden = !isOpen;
+    const form = formNow();
+    rest.hidden = form === "closed";
+    rest.toggleAttribute("data-field-only", form === "field");
     details.ariaExpanded = String(isOpen);
-    standSmall(formOf(asked));
+    standSmall(form);
     about.hidden = about.textContent === "";
     say(told, messageNow(goesOut));
   }
