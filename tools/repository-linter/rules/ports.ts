@@ -4,6 +4,7 @@ import {
   type CodeFiles,
   isHandwritten,
   lineOf,
+  parseJson,
   type Repository,
   readText,
   wordsOf,
@@ -23,8 +24,8 @@ const isManifest = (path: string): boolean => /(^|\/)package\.json$/.test(path);
 const mayNamePorts = (path: string): boolean =>
   isListOfPorts(path) || isTool(path) || isManifest(path);
 
-function portsOfTool(source: string): number[] {
-  const { input } = JSON.parse(source) as {
+function portsOfTool(path: string, source: string): number[] {
+  const { input } = parseJson(path, source) as {
     input?: { properties?: { port?: { default?: number; description?: string } } };
   };
   const { default: port, description } = input?.properties?.port ?? {};
@@ -35,10 +36,10 @@ function portsOfTool(source: string): number[] {
 }
 function portsInJson(path: string, source: string): number[] {
   if (isListOfPorts(path)) {
-    return Object.values<number>(JSON.parse(source));
+    return Object.values<number>(parseJson(path, source));
   }
   return isTool(path)
-    ? portsOfTool(source)
+    ? portsOfTool(path, source)
     : [...source.matchAll(/ --port[ =](\d+)/g)].map(([, port]) => Number(port));
 }
 
