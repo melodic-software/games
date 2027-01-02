@@ -7,7 +7,7 @@ import * as fc from "fast-check";
 import { hasBody, newReply } from "../../core/annotation.ts";
 import { passes } from "../../core/comment-list.ts";
 import type { FrameMark, PlaceState, SessionState } from "../../core/contracts.ts";
-import { page, target } from "../../core/fixtures/conversation.ts";
+import { claim, page, target } from "../../core/fixtures/conversation.ts";
 import { openWithOneTab } from "../../core/fixtures/window.ts";
 import type { Comment, Reply } from "../../core/generated/feedback-log.ts";
 import { emptyState, merge, newestSent, threadIdOf } from "../../core/log.ts";
@@ -56,10 +56,11 @@ const placeOf = (one: string): PlaceState => {
 const onPage = { about: "page", id: "" } as const;
 const sendableIn = ({ drafts, comments }: Pick<View, "drafts" | "comments">): string[] =>
   drafts
-    .filter(
-      (one) =>
-        one.motivation === "commenting" ||
-        (textOf(one) !== "" && comments.get(threadIdOf(one))?.status !== "withdrawn"),
+    .filter((one) =>
+      one.motivation === "commenting"
+        ? textOf(one) !== "" || one.target.some(({ selector }) => selector)
+        : textOf(one) !== "" &&
+          comments.get(threadIdOf(one))?.thread?.comment["sf:status"] !== "withdrawn",
     )
     .map(({ id }) => id);
 
@@ -70,6 +71,7 @@ async function openStage() {
   let back = Promise.withResolvers<void>();
   let onTheWay: Promise<void> | undefined;
   const passed: unknown[] = [];
+  let unsaved: unknown;
   const overWire =
     <Given extends unknown[]>(act: (...given: Given) => Promise<void>) =>
     async (...given: Given): Promise<void> => {
@@ -93,7 +95,10 @@ async function openStage() {
     }),
     withdraw: overWire(tab.withdraw),
     setWriting: tab.setWriting,
-    setUnsaved: tab.setUnsaved,
+    setUnsaved(items): void {
+      unsaved = items;
+      tab.setUnsaved(items);
+    },
     hide: tab.hide,
     pass: (push) => void passed.push(push),
   };
@@ -189,7 +194,7 @@ async function openStage() {
     seen: () =>
       JSON.stringify([
         drafts.now()?.item,
-        drafts.areAtRisk(),
+        unsaved,
         stateNow().drafts,
         stateNow().events,
         stateNow().hiddenComments,
@@ -206,6 +211,9 @@ async function openStage() {
       if (known) {
         await agent.reply([{ comment: known.comment.id, status, text: "So?" }]);
       }
+    },
+    async showCallout(): Promise<void> {
+      await agent.showCallouts(page, [claim("Too narrow")]);
     },
     async readMail(): Promise<void> {
       for (const batch of agent.waiting()) {
@@ -318,6 +326,20 @@ const table: readonly (readonly [
     [open, "Send now", hide, copy, "Delete draft"],
   ],
   [
+    "withdrawn, with a draft of a reply",
+    [
+      commentWithMarks(5),
+      send,
+      seeAll,
+      ({ desk, view }) => desk.session.withdraw([...view().comments.keys()][0] ?? ""),
+      openFirst,
+      ({ drafts }) => drafts.write("Too"),
+      settled,
+      close,
+    ],
+    [open, hide, copy, "Delete draft"],
+  ],
+  [
     "withdrawn",
     [
       commentWithMarks(5),
@@ -421,6 +443,26 @@ const pageStates: readonly PageState[] = [
     ["Hide marks", "Undo"],
   ],
   [
+    "whose only draft says nothing any more",
+    [commentWithMarks(5), ({ drafts }) => drafts.undo(), ({ drafts }) => drafts.write("")],
+    ["Redo"],
+  ],
+  ["that has only a callout", [({ showCallout }) => showCallout()], ["Hide marks"]],
+  [
+    "whose mark cannot be undone now, for it is stored and the connection is lost",
+    [
+      ({ drafts }) => drafts.mark(markAt(5, false)),
+      ({ drafts }) => void drafts.add(),
+      ({ lose }) => lose(),
+    ],
+    ["Hide marks"],
+  ],
+  [
+    "where a deletion cannot be redone now, for the draft is stored and the connection is lost",
+    [commentWithMarks(5), close, deleteFirst, undoIt, ({ lose }) => lose()],
+    ["Hide marks", "Undo"],
+  ],
+  [
     "whose draft was deleted",
     [commentWithMarks(5), ({ drafts }) => drafts.deleteDraft()],
     ["Undo"],
@@ -520,6 +562,8 @@ function factsOf(thing: ContextThing, { view, drafts }: Stage) {
     isLost: connection !== "connected",
     isStored: known !== undefined,
     isEmpty: draft !== undefined && textOf(draft) === "",
+    isForNobody:
+      draft?.motivation === "replying" && known?.thread?.comment["sf:status"] === "withdrawn",
     hasPlace: known?.comment.target.some(({ id, selector }) => selector && placeOf(id) !== "gone"),
     drawn: isListed || own ? places.filter((one) => one === "shown").length : 0,
     isOneOfSeveral:
@@ -536,7 +580,7 @@ const exceptions: readonly (readonly [
 ])[] = [
   [[open, "Reply"], ({ isOpen }) => isOpen],
   [["Edit"], ({ isEdited }) => isEdited],
-  [["Send now"], ({ isEmpty, isLost }) => isEmpty || isLost],
+  [["Send now"], ({ isEmpty, isForNobody, isLost }) => isEmpty || isForNobody || isLost],
   [[show], ({ hasPlace, isLost }, about) => about === "mark" || !hasPlace || isLost],
   [[hide], ({ drawn }) => drawn === 0],
   [["Withdraw", "Delete draft"], ({ isLost }) => isLost],

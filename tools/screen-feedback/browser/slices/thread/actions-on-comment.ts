@@ -168,7 +168,7 @@ export function actionsOnComment(desk: ToDo): readonly ContextAction[] {
         return [];
       }
       const isOnlyMark = marksOf(thing, draft) === 1 && !saysSomething(draft);
-      const [words, told] = isSent(thing, view)
+      const [words, told] = view.comments.get(thing.id)?.thread
         ? (["menu.deleteDraft", "menu.draftDeleted"] as const)
         : ([
             isOneOfSeveral(thing, draft) ? "menu.deleteComment" : "write.delete",

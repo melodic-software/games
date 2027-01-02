@@ -11,7 +11,6 @@ import {
   withMarkChanged,
   withoutMark,
   withoutMarks,
-  withoutStep,
 } from "../../core/compose.ts";
 import type { FrameMark, MovedMark, Where, WriteCalls } from "../../core/contracts.ts";
 import { withDetailsBefore, withSameLeftOut } from "../../core/details.ts";
@@ -33,6 +32,7 @@ import type { DocumentSession, LeftBehind, UnstoredFile } from "../../core/wire.
 import type { Connection, Draft, Drafts } from "../slice.ts";
 import { word } from "../strings.ts";
 import type { Pictures } from "./pictures.ts";
+import { redoOf, type Step, type Turn, turned, undoOf } from "./undo-step.ts";
 
 interface Given {
   readonly session: Pick<DocumentSession, keyof WriteCalls>;
@@ -61,20 +61,10 @@ const targetsOf = (item: Comment | Reply): readonly Target[] =>
 
 const isUnmarked = (item: Comment | Reply): boolean =>
   item.motivation === "commenting" && !hasMark(item);
-const isReply = (item: Comment | Reply | undefined): item is Reply =>
-  item?.motivation === "replying";
 
 type Drawn = Mark["target"] & { readonly state: Snapshot };
 type Wish = () => readonly string[];
 const patienceWhenSent = 4000;
-interface Step {
-  readonly item: Comment | Reply;
-  readonly before: Comment | Reply | undefined;
-  readonly after: Comment | undefined;
-  readonly sentThen: string | undefined;
-  readonly wasClosed: boolean;
-  readonly isDeletion: boolean;
-}
 
 export function openDrafts(given: Given): OwnDrafts {
   const { session, pictures, kept, sent, connection, explain, changed } = given;
@@ -534,6 +524,22 @@ export function openDrafts(given: Given): OwnDrafts {
       [last?.item.id, lastTurned].includes(draft?.item.id ?? "");
     return isThere && isMeant ? last : undefined;
   }
+  const isEmpty = (item: Comment): boolean => !hasMark(item) && !isWanted(item);
+  const isOutOfReach = ({ item: { id } }: Step): boolean =>
+    isDisconnected() && kept(id) !== undefined && !deleted.has(id);
+  function leavesNothing({ item }: Step, turn: Turn): boolean {
+    const next = turned(current(item.id), turn);
+    return next !== undefined && isEmpty(next);
+  }
+  function stepToUndo(): Step | undefined {
+    const step = lastStep();
+    return step && isOutOfReach(step) && leavesNothing(step, undoOf(step)) ? undefined : step;
+  }
+  function stepToRedo(): Step | undefined {
+    const step = lastUndone();
+    const isDeletion = step && (step.after === undefined || leavesNothing(step, redoOf(step)));
+    return step && isDeletion && isOutOfReach(step) ? undefined : step;
+  }
   function bringFilesBack(item: Comment): void {
     for (const id of filesOf(item)) {
       const file = filesOfUndone.get(id);
@@ -550,7 +556,7 @@ export function openDrafts(given: Given): OwnDrafts {
     return { item, ...(id !== undefined && { target: id }), ...(where && { where }) };
   }
   function setMarks(item: Comment, target?: string): void {
-    if (!hasMark(item) && !isWanted(item)) {
+    if (isEmpty(item)) {
       deleted.add(item.id);
       set(undefined);
       void leave({ item });
@@ -618,25 +624,19 @@ export function openDrafts(given: Given): OwnDrafts {
       changed();
     }
   }
-  async function turn(
-    { item: { id }, wasClosed }: Step,
-    from: Comment | Reply | undefined,
-    to: Comment | Reply | undefined,
-  ): Promise<void> {
+  async function turn({ item: { id }, wasClosed }: Step, [from, to]: Turn): Promise<void> {
     lastTurned = id;
     const now = current(id);
     const isToOpen = !wasClosed || draft?.item.id === id;
+    const next = turned(now, [from, to]);
     if (deleted.has(id) || !now) {
       await (to && bringBackDeleted(to, isToOpen));
-    } else if (now.motivation === "commenting" && !isReply(from) && !isReply(to)) {
-      const next = withSameLeftOut(withoutStep(now, { before: to, after: from }), now);
-      if (isToOpen) {
-        begin({ item: now });
-        setMarks(next);
-      } else {
-        keep(next);
-        changed();
-      }
+    } else if (next && isToOpen) {
+      begin({ item: now });
+      setMarks(next);
+    } else if (next) {
+      keep(next);
+      changed();
     }
   }
   const isAttaching = (): boolean =>
@@ -813,19 +813,19 @@ export function openDrafts(given: Given): OwnDrafts {
       draft !== undefined &&
       isWorthSending(draft.item) &&
       contentOf(draft.item) !== contentOf(sent(draft.item)),
-    canUndo: () => lastStep() !== undefined,
+    canUndo: () => stepToUndo() !== undefined,
     async undo() {
-      const step = lastStep();
+      const step = stepToUndo();
       if (!step) {
         return;
       }
       steps = steps.filter((one) => one !== step);
       undone = [...undone, step];
-      await turn(step, step.after, step.before);
+      await turn(step, undoOf(step));
     },
-    canRedo: () => lastUndone() !== undefined,
+    canRedo: () => stepToRedo() !== undefined,
     async redo() {
-      const step = lastUndone();
+      const step = stepToRedo();
       if (!step) {
         return;
       }
@@ -836,7 +836,7 @@ export function openDrafts(given: Given): OwnDrafts {
       if (after) {
         steps = [...steps, step];
         bringFilesBack(after);
-        await turn(step, step.before, after);
+        await turn(step, redoOf(step));
         save();
       } else if (now) {
         lastTurned = id;
@@ -870,7 +870,7 @@ export function openDrafts(given: Given): OwnDrafts {
     },
     deleteDraft: (id) => deleteOne(id),
     lastDeletion() {
-      const step = lastStep();
+      const step = stepToUndo();
       return step?.isDeletion ? step : undefined;
     },
     mark(made) {

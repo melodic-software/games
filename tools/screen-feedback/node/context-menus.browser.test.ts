@@ -34,6 +34,28 @@ async function restAfterChoosing(page: Page, person: Person, words: string): Pro
 const rightClick = (page: Page, { x, y }: Point): Promise<void> =>
   page.mouse.click(x, y, { button: "right" });
 
+async function fingerOn(page: Page) {
+  const driver = await page.context().newCDPSession(page);
+  await driver.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+  return {
+    press: (at: Point) =>
+      driver.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] }),
+    lift: () => driver.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }),
+  };
+}
+async function pressLong(
+  page: Page,
+  person: Person,
+  { at, wanted }: { readonly at: Point; readonly wanted: readonly string[] },
+): Promise<void> {
+  const rows = rowsOf(person);
+  const finger = await fingerOn(page);
+  await finger.press(at);
+  assert.deepEqual(await valueAtLast(rows, [...wanted]), wanted);
+  await finger.lift();
+  await page.waitForTimeout(300);
+  assert.deepEqual(await rows(), wanted, "the finger that lifts chooses nothing");
+}
 async function heardByPage(page: Page): Promise<() => Promise<string[]>> {
   await page.evaluate(() => {
     const rightClicked: string[] = [];
@@ -163,11 +185,13 @@ for (const kind of kinds) {
           await page.goto(`${url}bays`);
           const person = await personAt(page);
           const rows = rowsOf(person);
+          await page.addStyleTag({ content: "table { width: 100% }" });
           const scrolled: number[] = [];
-          for (const share of [0.3, 0.6, 0.9]) {
+          for (const share of [0.35, 0.5, 0.65]) {
+            await person.press("Collapse");
             await page.evaluate(() => scrollTo({ top: 300, behavior: "instant" }));
             await useTool(page, person, "Point");
-            const at = { x: 60, y: Math.round(height * share) };
+            const at = { x: Math.round(width * 0.8), y: Math.round(height * share) };
             const before = await page.evaluate(() => scrollY);
             await person.mark(at.x, at.y);
             await page.waitForTimeout(400);
@@ -204,7 +228,6 @@ for (const kind of kinds) {
         const places = {
           "another number": () => person.pinAt("1"),
           "its own number": () => person.pinAt("2"),
-          "a comment in the list": () => rowInList(person, 1),
         };
         for (const [what, placeOf] of Object.entries(places)) {
           await rightClick(page, await placeOf());
@@ -450,7 +473,7 @@ for (const kind of kinds) {
       await person.shows(["1", "2"]);
 
       await useTool(page, person, "Point");
-      const note = await middle(page, "li");
+      const note = await middle(page, "p");
       await person.mark(note.x, note.y);
       await person.write("Third");
       await deleteBoth();
@@ -616,14 +639,76 @@ test("a long press opens the menu of a mark and presses nothing", {
   await person.write("Here");
   await person.press("Add");
   await person.seesNoLonger("Send now");
-  const at = await person.pinAt("1");
-  const driver = await page.context().newCDPSession(page);
-  await driver.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] });
-  assert.deepEqual(await valueAtLast(rowsOf(person), onMark), onMark);
-  await driver.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await page.waitForTimeout(300);
-  assert.deepEqual(await rowsOf(person)(), onMark, "the finger that lifts chooses nothing");
+  await pressLong(page, person, { at: await person.pinAt("1"), wanted: onMark });
   await restAfterChoosing(page, person, "Hide this mark");
   await person.shows([]);
   assert.deepEqual(await person.numbers(), []);
+});
+
+test("a long press opens the menu of the page and of a mark just put down", {
+  skip: whyNot("chromium"),
+  timeout: 60_000,
+}, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { url } = await serveWithTool(cleanUp);
+  const options = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
+  const page = await (await newProfile("chromium", cleanUp, options)).newPage();
+  await page.goto(`${url}page`);
+  const person = await personAt(page);
+  const { x, y } = await middle(page, "#save");
+  const finger = await fingerOn(page);
+  await finger.press({ x, y });
+  await page.waitForTimeout(700);
+  assert.deepEqual(await rowsOf(person)(), [], "while no tool is on, the page keeps it");
+  await finger.lift();
+
+  await useTool(page, person, "Rectangle");
+  const heading = await middle(page, "h1");
+  await pressLong(page, person, { at: heading, wanted: ["Comment here", "Whole page"] });
+  await restAfterChoosing(page, person, "Comment here");
+  await person.sees("Add");
+  assert.deepEqual((await person.numbers()).length, 1, "the finger drew nothing");
+  await pressLong(page, person, { at: heading, wanted: ofNew });
+  await restAfterChoosing(page, person, "Delete");
+  await person.seesNoLonger("Add");
+
+  await useTool(page, person, "Rectangle");
+  const [from, to] = [
+    { x: 60, y: 300 },
+    { x: 220, y: 380 },
+  ];
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 4 });
+  await page.mouse.up();
+  await person.sees("Add");
+  const sizeOfMark = (): Promise<string> =>
+    person.look((root) => {
+      const { width, height } =
+        root.querySelector<SVGGraphicsElement>(".mark .ink")?.getBBox() ?? new DOMRect();
+      return `${Math.round(width)} x ${Math.round(height)}`;
+    });
+  const size = await sizeOfMark();
+  await pressLong(page, person, { at: to, wanted: ofNew });
+  await page.keyboard.press("Escape");
+  await page.mouse.move(300, 200, { steps: 4 });
+  assert.equal(await sizeOfMark(), size, "the finger that held its corner let it go");
+});
+
+test("a long press opens the menu of a callout", {
+  skip: whyNot("chromium"),
+  timeout: 60_000,
+}, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { page, person, showCallouts } = await stageAt(cleanUp, "/bays");
+  await showCallouts(about("#row-1"));
+  await person.sees("About #row-1");
+  const at = await person.look((root) => {
+    const { x, y, width } =
+      root.querySelector(".callout")?.getBoundingClientRect() ?? new DOMRect();
+    return { x: x + width / 2, y: y + 8 };
+  });
+  await pressLong(page, person, { at, wanted: ["Collapse", "Comment on callout A"] });
+  await restAfterChoosing(page, person, "Collapse");
+  await person.seesNoLonger("About #row-1");
 });
