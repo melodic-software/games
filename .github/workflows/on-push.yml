@@ -86,11 +86,11 @@ jobs:
           import { newProfile } from "./fixtures/ordinary-browsers.ts";
           import { personAt } from "./fixtures/person.ts";
           import { serveWithTool } from "./fixtures/served-site.ts";
-          for (const isMobile of [false, true]) for (const what of ["page", "Details", "Approve", "Request changes", "Request changes+key", "Request changes+twice", "Request changes+wait"]) test(what + isMobile, { timeout: 60000 }, async () => {
+          for (const isMobile of [true]) for (const what of ["Details", "Request changes", "Request changes+mouse"]) test(what + isMobile, { timeout: 60000 }, async () => {
             await using cleanUp = new AsyncDisposableStack();
             const { url, ask } = await serveWithTool(cleanUp);
             const profile = await newProfile("webkit", cleanUp, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile });
-            await profile.addInitScript(() => { globalThis.heard = []; for (const type of ["touchstart", "touchend", "touchcancel", "pointerdown", "pointerup", "pointercancel", "mousedown", "mouseup", "click"]) addEventListener(type, (event) => globalThis.heard.push(type + " " + Math.round(event.timeStamp) + " " + (event.cancelable ? "c" : "")), { capture: true, passive: true }); });
+            await profile.addInitScript(() => { globalThis.heard = []; for (const type of ["touchstart", "touchend", "touchcancel", "pointerdown", "pointerup", "pointercancel", "mousedown", "mouseup", "click"]) addEventListener(type, (event) => { const row = [type, Math.round(event.timeStamp), "detail", event.detail, "at", event.clientX, event.clientY, event.constructor.name, event.pointerType, event.isTrusted]; globalThis.heard.push(row); setTimeout(() => row.push(event.defaultPrevented ? "PREVENTED" : "kept")); }, { capture: true, passive: true }); });
             const page = await profile.newPage();
             await page.emulateMedia({ reducedMotion: "no-preference" });
             await page.goto(url + "page");
@@ -102,7 +102,7 @@ jobs:
             const [name, then] = what.split("+");
             const at = name === "page" ? await page.evaluate(() => { const b = document.querySelector("#save").getBoundingClientRect(); return [b.x + 10, b.y + 10]; }) : await person.look((root, name) => { const one = [...root.querySelectorAll(".request :is(label, button)")].find((one) => one.checkVisibility() && one.textContent.includes(name)); const b = one.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }, name);
             const state = () => person.look((root) => root.querySelector(".desk").dataset.small + " checked " + root.querySelectorAll(".choices :checked").length + " focus " + (root.activeElement?.className ?? "-"));
-            await page.touchscreen.tap(...at);
+            if (then === "mouse") await page.mouse.click(...at); else await page.touchscreen.tap(...at);
             if (then === "key") await page.keyboard.press("Shift");
             if (then === "twice") { await page.waitForTimeout(700); await page.touchscreen.tap(...at); }
             await page.waitForTimeout(then === "wait" ? 5000 : 800);
