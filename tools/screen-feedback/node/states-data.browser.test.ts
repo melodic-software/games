@@ -60,7 +60,7 @@ async function crop(page: Page, name: string, place: string): Promise<void> {
       return {
         x: x - 12,
         y: y - 12,
-        width: Math.min(width, place.includes(".row") ? 420 : 190) + 24,
+        width: Math.min(width, one.matches(".row") ? 420 : 190) + 24,
         height: height + 24,
       };
     });
