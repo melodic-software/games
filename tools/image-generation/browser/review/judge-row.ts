@@ -153,7 +153,7 @@ export function judgeRow(judging: Judging, showNames: () => void) {
         setLatched(one, picture !== undefined && picture.verdict === verdicts[index]);
       }
       choices.hidden = !picture;
-      none.disabled = !judging.canRefuseAll;
+      none.disabled = !judging.canRejectAll;
       const open = picture ? [] : bestIsMissing(round);
       candidates.hidden = open.length === 0;
       candidates.replaceChildren(

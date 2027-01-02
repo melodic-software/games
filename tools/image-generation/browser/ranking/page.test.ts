@@ -34,7 +34,7 @@ test("the last picture falls into place, whatever the number of pictures", () =>
   assert.deepEqual(places(["a"], "a"), ["done", "a"]);
 });
 
-test("X refuses only what is left", () => {
+test("X rejects only what is left", () => {
   const { state, ranked, rejected } = outcomeOf(["a", "b", "c"], answer(["b"], "none-left"));
   assert.deepEqual([state, ranked, rejected], ["done", pressing("b"), ["a", "c"]]);
 });
@@ -73,19 +73,19 @@ test("a key pressed by habit after a set is finished never touches the next set"
   assert.equal(fallenNumber(["a"], pressing("a")), undefined, "a picture alone leaves none");
   const fallen = { set: 0, number: 3, at: 1000 };
   const third = { does: "press", number: 3 } as const;
-  const refusing = { does: "none-left" } as const;
+  const rejecting = { does: "none-left" } as const;
   assert.equal(lateMeaning(third, fallen, 1300), "confirms");
-  assert.equal(lateMeaning(refusing, fallen, 1300), "refuses");
+  assert.equal(lateMeaning(rejecting, fallen, 1300), "rejects");
   assert.equal(lateMeaning({ does: "press", number: 1 }, fallen, 1300), "not-late");
   assert.equal(lateMeaning(third, fallen, 1700), "not-late", "time enough to judge the next set");
   assert.equal(lateMeaning(third, undefined, 1300), "not-late");
 });
 
-test("a late X refuses the last picture, and one undo goes back to choosing", () => {
+test("a late X rejects the last picture, and one undo goes back to choosing", () => {
   const session = openSession([unanswered("a", "b", "c"), unanswered("d", "e")]);
   session.press({ picture: "b", favorite: false });
   session.press({ picture: "a", favorite: false });
-  assert.deepEqual([session.refuseFallen(0), session.current()], [0, 1]);
+  assert.deepEqual([session.rejectFallen(0), session.current()], [0, 1]);
   assert.deepEqual(outcomeOf(["a", "b", "c"], session.answerOf(0)).rejected, ["c"]);
   assert.deepEqual([session.undo(), session.current()], [0, 0]);
   assert.deepEqual(session.answerOf(0), answer(["b"]));

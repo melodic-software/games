@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import test from "node:test";
 
@@ -83,6 +83,15 @@ test("a saved pick that belongs to other pictures is refused before the page ope
   table.save(pair.name, { pictures: judged ?? [], remark: "" });
   const other = coloredRound("paper-lantern-1", { wax: "plum" });
   assert.throws(() => openTable("strange", [{ ...other, name: pair.name }]), /not in that round/);
+});
+
+test("a saved pick of an older version is refused before the page opens, and left as it is", () => {
+  const older = { format: "image-pick", version: 1, round: pair.name, picked: [] };
+  const folder = join(scratch, "older");
+  mkdirSync(folder);
+  writeFileSync(join(folder, `${pair.name}.test.json`), JSON.stringify(older));
+  assert.throws(() => openTable("older"), /is image-pick\/1, but image-pick\/2 is needed\. /);
+  assert.deepEqual(readPick(folder, pair.name), older);
 });
 
 test("the page is served, saves only whole answers, and ends with the count", async (context) => {

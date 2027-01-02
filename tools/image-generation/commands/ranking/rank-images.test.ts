@@ -165,6 +165,10 @@ test("rounds that would lose something are refused before the page opens", () =>
   mkdirSync(join(home, "refused"));
   writeFileSync(join(home, "refused/three-1.test.json"), '{"format": "image-pick"}');
   assert.throws(() => open([three]), /is no image-ranking\. /);
+  const older = { format: "image-ranking", version: 2, round: "three-1", ranked: [], refused: [] };
+  writeFileSync(join(home, "refused/three-1.test.json"), JSON.stringify(older));
+  assert.throws(() => open([three]), /is image-ranking\/2, but image-ranking\/3 is needed\. /);
+  assert.deepEqual(readRanking(join(home, "refused"), "three-1"), older);
 });
 
 test("the page shows the same count of generators as the program gives at the end", () => {

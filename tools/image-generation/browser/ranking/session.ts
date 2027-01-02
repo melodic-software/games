@@ -54,7 +54,7 @@ export function openSession(sets: readonly StartingSet[]) {
     end(ending: Ending): number | undefined {
       return current === undefined ? undefined : add({ set: current, ending });
     },
-    refuseFallen(set: number): number {
+    rejectFallen(set: number): number {
       steps.push({ set, ending: "none-left" });
       return set;
     },
