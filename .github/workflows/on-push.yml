@@ -46,7 +46,7 @@ jobs:
   test-linux:
     name: Test Linux
     if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
     timeout-minutes: 30
     steps:
       - name: Check out repository
