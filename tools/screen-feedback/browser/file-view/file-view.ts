@@ -4,7 +4,7 @@ import { decodePicture } from "@melodic-software/message-composer";
 import type { Attachment } from "../../core/files.ts";
 import { previewOf } from "../../core/preview-of-file.ts";
 import type { Files } from "../desk/files.ts";
-import { quietKey } from "../keys.ts";
+import { quietButton } from "../keys.ts";
 import { sizeInWords } from "../size-in-words.ts";
 import { word } from "../strings.ts";
 import { videoPlayer } from "./video-player.ts";
@@ -33,15 +33,17 @@ export function openFileView({ whole }: Pick<Files, "whole">) {
   const about = make("span", { class: "file-about" });
   const save = make(
     "a",
-    { class: "quiet", title: word("file.saveHelp") },
+    { class: "quiet-button", title: word("file.saveHelp") },
     make("span", {}, word("file.save")),
   );
   let files: readonly Attachment[] = [];
   let at = 0;
   let address = "";
   const turnKeys = [
-    quietKey({ words: "", icon: "back", name: word("file.previous") }, () => turn(-1)),
-    quietKey({ words: "", icon: "back", name: word("file.next"), class: "forward" }, () => turn(1)),
+    quietButton({ words: "", icon: "back", name: word("file.previous") }, () => turn(-1)),
+    quietButton({ words: "", icon: "back", name: word("file.next"), class: "forward" }, () =>
+      turn(1),
+    ),
   ];
   const node = make(
     "dialog",
@@ -54,7 +56,7 @@ export function openFileView({ whole }: Pick<Files, "whole">) {
       ...zoom.keys,
       ...turnKeys,
       save,
-      quietKey({ words: "", icon: "close", name: word("file.close") }, () => node.close()),
+      quietButton({ words: "", icon: "close", name: word("file.close") }, () => node.close()),
     ),
     make("div", { class: "file-body" }, zoom.node, text, video.node, none),
   );

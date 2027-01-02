@@ -1,5 +1,5 @@
 import {
-  cap,
+  button,
   isEnterToSend,
   type KeyAction,
   make,
@@ -49,8 +49,8 @@ function wayOn({ next, picture, round, rounds, step }: Judging): string {
 export function judgeRow(judging: Judging, showNames: () => void) {
   const letter = make("b", { class: "badge judge-letter" });
   const question = make("p", { class: "judge-question", role: "status" });
-  const caps = verdicts.map((verdict, index) =>
-    cap(
+  const buttons = verdicts.map((verdict, index) =>
+    button(
       {
         words: verdictWords[verdict],
         shortcut: `${index + 1}`,
@@ -60,10 +60,10 @@ export function judgeRow(judging: Judging, showNames: () => void) {
       () => judging.judge(verdict),
     ),
   );
-  const none = cap({ words: word("judge.none"), shortcut: "N", class: "judge-none" }, () =>
+  const none = button({ words: word("judge.none"), shortcut: "N", class: "judge-none" }, () =>
     judging.refuseAll(),
   );
-  const choices = make("div", { class: "judge-choices" }, ...caps, none);
+  const choices = make("div", { class: "judge-choices" }, ...buttons, none);
   const candidates = make("div", { class: "judge-choices" });
   for (const row of [choices, candidates]) {
     row.addEventListener("click", ({ target, detail }) => {
@@ -79,7 +79,7 @@ export function judgeRow(judging: Judging, showNames: () => void) {
     rows: 2,
     oninput: () => judging.write(words.value),
   });
-  const go = cap({ words: word("next"), shortcut: word("key.enter") }, proceed, "go");
+  const go = button({ words: word("next"), shortcut: word("key.enter") }, proceed, "go");
   words.addEventListener("keydown", (event) => {
     const isSending = isEnterToSend(event);
     if (event.key === "Escape" || isSending) {
@@ -149,7 +149,7 @@ export function judgeRow(judging: Judging, showNames: () => void) {
       letter.hidden = !picture;
       say(question, questionOf(judging));
       question.classList.toggle("decided", !picture && isFinished(round));
-      for (const [index, one] of caps.entries()) {
+      for (const [index, one] of buttons.entries()) {
         setLatched(one, picture !== undefined && picture.verdict === verdicts[index]);
       }
       choices.hidden = !picture;
@@ -158,7 +158,7 @@ export function judgeRow(judging: Judging, showNames: () => void) {
       candidates.hidden = open.length === 0;
       candidates.replaceChildren(
         ...open.map((one) =>
-          cap({ words: one.letter, icon: "best" }, () => judging.judge("best", one.letter)),
+          button({ words: one.letter, icon: "best" }, () => judging.judge("best", one.letter)),
         ),
       );
       const said = picture ? picture.note : round.remark;

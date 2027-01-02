@@ -132,7 +132,7 @@ export function signsIn(start: Document | ShadowRoot = document): Sign[] {
   };
   const faceOf = (one: Element): Element | undefined => {
     for (let at: Element | null = one; at; at = at.parentElement) {
-      if (at.matches("button, a, summary, kbd, .cap")) {
+      if (at.matches("button, a, summary, kbd, .button")) {
         return at;
       }
       if (hasFace(at)) {
@@ -174,7 +174,7 @@ export function signsIn(start: Document | ShadowRoot = document): Sign[] {
   };
   const visibleFaceOf = (face: Element): Box => {
     const slides = face.ariaChecked === "true" && !hasFace(face);
-    const painted = (slides && face.parentElement?.querySelector(".lever-cap")) || face;
+    const painted = (slides && face.parentElement?.querySelector(".radio-group-thumb")) || face;
     const { left, top, right, bottom } = painted.getBoundingClientRect();
     const insets = insetsOf(painted);
     const snapped = (edge: number): number =>

@@ -116,7 +116,7 @@ suite("finding a comment in the list", () => {
               }),
             place,
           );
-        const [line = 0] = await startsOf(".filters .lever");
+        const [line = 0] = await startsOf(".filters .radio-group");
         const starts = await startsOf(".threads :is(.page, .number)");
         assert.equal(starts.length, 6);
         assert.deepEqual(

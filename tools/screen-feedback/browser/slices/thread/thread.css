@@ -44,10 +44,10 @@
   padding-block: var(--ring-room);
   background: var(--paint);
 }
-.filters .lever {
+.filters .radio-group {
   width: 100%;
 }
-.filters .lever button {
+.filters .radio-group button {
   grid-auto-flow: column;
   align-items: center;
   gap: 0.4em;

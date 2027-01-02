@@ -1,4 +1,4 @@
-import { lever, make, type OwnIcon, openMenu } from "@melodic-software/design-system";
+import { make, type OwnIcon, openMenu, radioGroup } from "@melodic-software/design-system";
 
 import {
   type FilterName,
@@ -11,7 +11,7 @@ import {
 import type { KnownComment } from "#core/query.ts";
 
 import { asControl, isUsable } from "../../controls.ts";
-import { quietKey } from "../../keys.ts";
+import { quietButton } from "../../keys.ts";
 import type { View } from "../../slice.ts";
 import { word } from "../../strings.ts";
 
@@ -32,7 +32,7 @@ interface Around {
 
 export function openFind({ changed, filter, sort: sortBy, markAllRead }: Around) {
   let used = sortingAtStart;
-  const which = lever({
+  const which = radioGroup({
     name: word("find.filter"),
     options: filters.map((value) => ({
       value,
@@ -43,7 +43,7 @@ export function openFind({ changed, filter, sort: sortBy, markAllRead }: Around)
     look: "small",
     choose: filter,
   });
-  const markAll = quietKey(
+  const markAll = quietButton(
     { words: word("find.markAllRead"), help: word("find.markAllReadHelp") },
     markAllRead,
   );
@@ -58,7 +58,7 @@ export function openFind({ changed, filter, sort: sortBy, markAllRead }: Around)
       oninput: changed,
     }),
   );
-  const sort = quietKey({ words: "", icon: sortPicture, name: word("find.sort") }, () => {
+  const sort = quietButton({ words: "", icon: sortPicture, name: word("find.sort") }, () => {
     openMenu(
       sort,
       word("find.sort"),

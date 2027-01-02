@@ -1,15 +1,15 @@
 import {
-  cap,
+  button,
   colorRule,
   countBadge,
-  lever,
   make,
   openScreen,
-  quietKey,
+  quietButton,
+  radioGroup,
+  resetButton,
   setLatched,
-  slider,
-  usualKey,
-  wheel,
+  sliderWithReset,
+  thumbwheel,
 } from "@melodic-software/design-system";
 
 const nothing = (): void => undefined;
@@ -28,7 +28,7 @@ function counted(): HTMLElement {
   return badge.node;
 }
 function choice(look?: "small" | "roomy"): HTMLElement {
-  const { node, mark } = lever({
+  const { node, mark } = radioGroup({
     name: `Size ${look ?? ""}`,
     options: [
       { value: "s", words: "Small" },
@@ -43,7 +43,7 @@ function choice(look?: "small" | "roomy"): HTMLElement {
   return node;
 }
 function turned(): HTMLElement {
-  const { node, show } = wheel({ name: "Direction", ribsAcross: 20, turn: nothing, keys: {} });
+  const { node, show } = thumbwheel({ name: "Direction", ribsAcross: 20, turn: nothing, keys: {} });
   show({ place: 3, first: 0, last: 9, words: "Step 3", marks: [] });
   return node;
 }
@@ -55,27 +55,27 @@ const field = (name: string, type = "text", value = "Harbor"): HTMLInputElement 
   make("input", { class: "field", "aria-label": name, type, value });
 
 const keys = (): HTMLElement[] => [
-  cap({ words: "Save" }, nothing),
-  cap({ words: "Save", shortcut: "Ctrl S", icon: "best" }, nothing),
-  cap({ words: "Save", shortcut: "X" }, nothing, "small"),
-  cap({ words: "Send", shortcut: "Z" }, nothing, "go"),
-  cap({ words: "Send" }, nothing, "small", "go"),
-  cap({ words: "", icon: "reset", name: "Reset" }, nothing, "square"),
+  button({ words: "Save" }, nothing),
+  button({ words: "Save", shortcut: "Ctrl S", icon: "best" }, nothing),
+  button({ words: "Save", shortcut: "X" }, nothing, "small"),
+  button({ words: "Send", shortcut: "Z" }, nothing, "go"),
+  button({ words: "Send" }, nothing, "small", "go"),
+  button({ words: "", icon: "reset", name: "Reset" }, nothing, "square"),
 ];
 const keysInStates = (): HTMLElement[] => [
-  cap({ words: "Hold", shortcut: "B" }, nothing, "latch"),
-  pressed(cap({ words: "Hold", shortcut: "B" }, nothing, "latch")),
-  off(cap({ words: "Save", shortcut: "X" }, nothing)),
-  off(cap({ words: "Send" }, nothing, "go")),
+  button({ words: "Hold", shortcut: "B" }, nothing, "latch"),
+  pressed(button({ words: "Hold", shortcut: "B" }, nothing, "latch")),
+  off(button({ words: "Save", shortcut: "X" }, nothing)),
+  off(button({ words: "Send" }, nothing, "go")),
   counted(),
   make("b", { class: "badge" }, "A"),
 ];
 const quietKeys = (): HTMLElement[] => [
-  quietKey({ words: "Undo", shortcut: "Z", icon: "undo" }, nothing),
-  pressed(quietKey({ words: "Keys", shortcut: "K" }, nothing)),
-  off(quietKey({ words: "Redo", icon: "redo" }, nothing)),
-  quietKey({ words: "", icon: "close", name: "Close" }, nothing),
-  usualKey({ name: "Usual", words: "Reset", back: nothing }).node,
+  quietButton({ words: "Undo", shortcut: "Z", icon: "undo" }, nothing),
+  pressed(quietButton({ words: "Keys", shortcut: "K" }, nothing)),
+  off(quietButton({ words: "Redo", icon: "redo" }, nothing)),
+  quietButton({ words: "", icon: "close", name: "Close" }, nothing),
+  resetButton({ name: "Usual", words: "Reset", back: nothing }).node,
 ];
 const choices = (): HTMLElement[] => [choice(), choice("small"), choice("roomy")];
 const fields = (): HTMLElement[] => [
@@ -86,7 +86,7 @@ const fields = (): HTMLElement[] => [
   make("textarea", { class: "field", "aria-label": "Words", rows: 1 }, "Harbor"),
 ];
 const sliders = (): HTMLElement[] => [
-  slider({
+  sliderWithReset({
     name: "Strength",
     scale: { min: 0, max: 9, step: 1 },
     now: 4,

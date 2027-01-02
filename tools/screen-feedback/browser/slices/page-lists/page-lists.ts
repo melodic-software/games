@@ -1,7 +1,7 @@
 import { make, say, setWords } from "@melodic-software/design-system";
 
 import type { ActionInList, ListOfPage } from "../../adapter.ts";
-import { quietKey } from "../../keys.ts";
+import { quietButton } from "../../keys.ts";
 import { openRows } from "../../rows.ts";
 import type { PanelSlice } from "../../slice.ts";
 import { word } from "../../strings.ts";
@@ -141,7 +141,7 @@ export const pageLists: PanelSlice = ({ page, screen }) => {
     answer(nameOf(list, entry), name, refusal, top);
   }
   function actionOf(list: string, entry: string, action: string): Part<ActionInEntry> {
-    const key = quietKey({ words: "", name: "" }, () => void act(list, entry, action));
+    const key = quietButton({ words: "", name: "" }, () => void act(list, entry, action));
     let shown = "";
     return {
       node: key,

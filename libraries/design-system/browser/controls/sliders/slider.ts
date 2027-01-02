@@ -12,11 +12,11 @@ interface Given {
   readonly settle?: () => void;
   readonly look?: "small";
 }
-export interface Fader {
+export interface Slider {
   readonly node: HTMLElement;
   /** A start that is given is the one from here on. */
   show(value: number, start?: number): void;
-  /** Goes to the nearest step and tells it, as if a hand had moved the cap there. */
+  /** Goes to the nearest step and tells it, as if a hand had moved the thumb there. */
   move(value: number): void;
   /** A second mark on the same scale, for the other set. */
   mark(letter: string, value: number | undefined): void;
@@ -28,20 +28,20 @@ const fineShare = 0.1;
 const arrowShare = 0.01;
 const pageShare = 0.1;
 
-export function fader(given: Given): Fader {
+export function slider(given: Given): Slider {
   const { scale, read, change, settle, look } = given;
   const { min, max, step } = scale;
   const shareOf = (value: number): number => (clamp(value, min, max) - min) / (max - min);
   let { now, start } = given;
-  const lit = make("span", { class: "fader-lit" });
-  const cap = make("span", { class: "fader-cap" });
-  const other = make("span", { class: "fader-mark", hidden: true });
-  const notch = make("span", { class: "fader-start" });
-  const run = make("div", { class: "fader-run" }, lit, notch, other, cap);
+  const lit = make("span", { class: "slider-lit" });
+  const thumb = make("span", { class: "slider-thumb" });
+  const other = make("span", { class: "slider-mark", hidden: true });
+  const notch = make("span", { class: "slider-start" });
+  const run = make("div", { class: "slider-run" }, lit, notch, other, thumb);
   const node = make(
     "div",
     {
-      class: look ? `fader ${look}` : "fader",
+      class: look ? `slider ${look}` : "slider",
       role: "slider",
       tabindex: 0,
       "aria-label": given.name,
@@ -77,7 +77,7 @@ export function fader(given: Given): Fader {
   followDrag(node, {
     take({ target, clientX }) {
       const { left, width } = run.getBoundingClientRect();
-      if (target !== cap) {
+      if (target !== thumb) {
         move(min + ((clientX - left) / width) * (max - min));
       }
       exact = now;

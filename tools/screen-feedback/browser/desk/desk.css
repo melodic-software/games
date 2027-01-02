@@ -104,7 +104,7 @@
   background: var(--go);
   box-shadow: 0 0 0 2px var(--paint);
 }
-.quiet.has-unread::before {
+.quiet-button.has-unread::before {
   top: 2px;
   right: 2px;
 }
@@ -183,7 +183,7 @@
 .count-badge {
   color: var(--on-count);
 }
-.cap.go:not([disabled], :focus-visible) {
+.button.go:not([disabled], :focus-visible) {
   outline: 1px solid var(--go-line);
   outline-offset: -1px;
 }
@@ -208,19 +208,19 @@
     background: Canvas;
   }
 }
-.cap {
+.button {
   min-height: max(var(--target), calc(2.25 * var(--u) * var(--tall)));
 }
-.cap.square {
+.button.square {
   width: max(var(--target), calc(2.25 * var(--u)));
 }
-.quiet {
+.quiet-button {
   min-width: var(--target);
 }
-.quiet,
-.cap.small,
-.lever.small,
-.lever:not(.small) button {
+.quiet-button,
+.button.small,
+.radio-group.small,
+.radio-group:not(.small) button {
   min-height: max(var(--target), calc(1.875 * var(--u) * var(--tall)));
 }
 .row {
@@ -232,7 +232,7 @@
 .number-window {
   height: var(--row);
 }
-.row .fader {
+.row .slider {
   height: max(calc(var(--target) - var(--around)), calc(1.375 * var(--u) * var(--tall)));
 }
 .headed {
@@ -542,7 +542,7 @@
   overflow-wrap: anywhere;
   white-space: normal;
 }
-.editor[data-enter="send"] footer .cap:not(.go) kbd {
+.editor[data-enter="send"] footer .button:not(.go) kbd {
   display: none;
 }
 .files {
@@ -648,7 +648,7 @@
 .lists {
   align-items: stretch;
 }
-.lists > .lever {
+.lists > .radio-group {
   flex: 1;
 }
 .opens-file {

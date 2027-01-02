@@ -1,5 +1,5 @@
 import {
-  cap,
+  button,
   type KeyAction,
   make,
   type PartsScreen,
@@ -75,7 +75,7 @@ export function valueEditor(screen: Pick<PartsScreen, "wear">, given: Given): Va
   const list = valueList({ screen, state, find }, { first, goTo, startsOpen, pointedAt: pointAt });
   const tray = compareTray({ state, store, keys, showBoth });
   const help = make("p", { class: "value-help" });
-  const compare = cap(
+  const compare = button(
     { words: word("sets.compare"), shortcut: keys.compare.toUpperCase() },
     toggleCompare,
     "small",

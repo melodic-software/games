@@ -15,7 +15,7 @@ interface Given<Value extends string> {
   readonly choose: (value: Value) => void;
   readonly look?: "small" | "roomy";
 }
-export interface Lever<Value extends string> {
+export interface RadioGroup<Value extends string> {
   readonly node: HTMLElement;
   show(value: Value): void;
   dispose(): void;
@@ -32,26 +32,26 @@ const steps: Readonly<Record<string, number>> = {
   ArrowUp: -1,
 };
 
-/** One pale cap in a dark slot. It slides to whichever word is chosen. */
-export function lever<Value extends string>(given: Given<Value>): Lever<Value> {
+/** One pale thumb in a dark slot. It slides to whichever word is chosen. */
+export function radioGroup<Value extends string>(given: Given<Value>): RadioGroup<Value> {
   const { name, options, choose, look } = given;
   let now = given.now;
   const placeOf = (value: Value): number => options.findIndex((option) => option.value === value);
-  const cap = make("span", { class: "lever-cap" });
+  const thumb = make("span", { class: "radio-group-thumb" });
   const notes = options.map(() => make("small", { hidden: true }));
   const stops = options.map(({ value, words, help, icon: picture }, index) =>
     make(
       "button",
       { type: "button", role: "radio", title: help, onclick: () => pick(value) },
       picture && icon(picture),
-      make("span", { class: "cap-words" }, words),
+      make("span", { class: "button-words" }, words),
       notes[index],
     ),
   );
   const node = make(
     "div",
-    { class: look ? `lever ${look}` : "lever", role: "radiogroup", "aria-label": name },
-    cap,
+    { class: look ? `radio-group ${look}` : "radio-group", role: "radiogroup", "aria-label": name },
+    thumb,
     ...stops,
   );
   node.style.setProperty("--stops", String(options.length));

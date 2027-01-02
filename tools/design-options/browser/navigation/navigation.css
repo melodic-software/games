@@ -226,7 +226,7 @@
   font-size: calc(1.0625 * var(--u));
   line-height: 1.4;
 }
-.begin .cap {
+.begin .button {
   min-height: calc(3 * var(--u));
   padding-inline: calc(1.5 * var(--u));
   font-size: calc(1.25 * var(--u));

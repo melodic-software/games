@@ -15,7 +15,7 @@ import { attachmentsOf } from "#core/files.ts";
 import type { LogEvent } from "#core/generated/feedback-log.ts";
 import { Refused } from "#core/refused.ts";
 
-import { quietKey } from "../../keys.ts";
+import { quietButton } from "../../keys.ts";
 import type { PanelSlice, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
 import { commentsAsText } from "./as-text.ts";
@@ -101,11 +101,11 @@ export const copy: PanelSlice<never> = ({ drafts, files, explain }) => {
     act().catch((error: unknown) => say(told, explain(error)));
   };
   const keys = [
-    quietKey(
+    quietButton(
       { words: word("copy.export"), icon: saving, help: word("copy.exportHelp") },
       run(save),
     ),
-    quietKey(
+    quietButton(
       { words: word("copy.text"), icon: sheets, help: word("copy.textHelp") },
       run(copyText),
     ),
