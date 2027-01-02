@@ -110,7 +110,7 @@ test("another tab changes the theme under an open editor", inBrowser, async () =
   assert.equal(await person.focused(), "Shadow");
   await page.keyboard.press("ArrowRight");
   await keeps({ theme: "Dark green", shadow: 160 });
-  await other.person.sees("changed by you: 1");
+  await other.person.sees("modified by you: 1");
 });
 
 test("a theme is deleted while another tab wears, edits and renames it", inBrowser, async () => {
@@ -135,7 +135,7 @@ test("a theme is deleted while another tab wears, edits and renames it", inBrows
   await other.page.keyboard.press("Escape");
   await other.person.goToKey("Shadow");
   await other.page.keyboard.press("ArrowRight");
-  await other.person.sees("changed by you: 1");
+  await other.person.sees("modified by you: 1");
   await person.pressByKeyboard("Use the theme Light");
   await keeps({ theme: "Light" });
 });

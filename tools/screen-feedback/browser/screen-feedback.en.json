@@ -290,7 +290,7 @@
   "themes.fromTool": "{$name}: built-in",
   "themes.fromRepository": "{$name}: from the repository",
   "themes.fromUser": "{$name}: yours",
-  "themes.changes": "changed by you: {$count}",
+  "themes.changes": "modified by you: {$count}",
   "themes.contrast": "Contrast: AA",
   "themes.hold": "Hold X: {$name}",
   "themes.holdHelp": "See the theme that you had before",

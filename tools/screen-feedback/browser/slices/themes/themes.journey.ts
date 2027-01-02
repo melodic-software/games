@@ -44,7 +44,7 @@ export const themesJourney: Journey = {
     await person.pressByKeyboard("Customize theme");
     await person.goToKey("Shadow");
     await page.keyboard.press("ArrowRight");
-    await person.sees("changed by you: 1");
+    await person.sees("modified by you: 1");
     await person.pressByKeyboard("Save as");
     assert.equal(await person.words("Name of the theme"), "My light");
     await page.keyboard.press("Enter");

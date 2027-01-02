@@ -44,10 +44,10 @@ test("another theme keeps what was changed on the one before, as one change", ()
   const { set, own, saidBy, now, changes } = openWith({
     given: { user: { theme: "Dark green", radius: 9, enter: "send" } },
   });
-  assert.equal(set("user", "theme", "Light"), "Dark green changed");
+  assert.equal(set("user", "theme", "Light"), "Dark green modified");
   assert.deepEqual(own(), [
     {
-      name: "Dark green changed",
+      name: "Dark green modified",
       from: "user",
       values: { palette: "own", colorScheme: "dark", radius: 9, border: 0, shadow: 150 },
     },
@@ -55,10 +55,10 @@ test("another theme keeps what was changed on the one before, as one change", ()
   assert.deepEqual(saidBy("user"), { enter: "send", theme: "Light" });
   assert.deepEqual([now().now.colorScheme, now().now.radius, changes()], ["light", 5, 1]);
   set("user", "radius", 7);
-  set("user", "theme", "Dark green changed");
+  set("user", "theme", "Dark green modified");
   assert.equal(now().now.radius, 9, "it can be chosen again");
   set("user", "radius", 8);
-  assert.equal(set("user", "theme", "Light"), "Dark green changed changed");
+  assert.equal(set("user", "theme", "Light"), "Dark green modified modified");
 });
 
 test("nothing is kept when nothing would be lost", () => {
@@ -74,7 +74,7 @@ test("a theme that is taken back keeps what was changed too", () => {
   const { set, own, now } = openWith({
     given: { repository: { theme: "Light" }, user: { theme: "Neutral", border: 3 } },
   });
-  assert.equal(set("user", "theme", undefined), "Neutral changed");
+  assert.equal(set("user", "theme", undefined), "Neutral modified");
   assert.deepEqual([own().length, now().now.colorScheme, now().now.border], [1, "light", 1]);
 });
 
@@ -167,9 +167,9 @@ test("a chosen theme that is deleted is no longer chosen, and its changes are ke
     given: { user: { theme: "Neon", border: 3 } },
     themes: [neon],
   });
-  assert.equal(dropTheme("user", "Neon"), "Neon changed");
+  assert.equal(dropTheme("user", "Neon"), "Neon modified");
   assert.deepEqual(own(), [
-    { name: "Neon changed", from: "user", values: { radius: 9, border: 3 } },
+    { name: "Neon modified", from: "user", values: { radius: 9, border: 3 } },
   ]);
   assert.deepEqual([saidBy("user"), now().now.theme, changes()], [{}, "Neutral", 1]);
   assert.throws(() => dropTheme("user", "Neon"), /no theme "Neon" that belongs to the user/);
