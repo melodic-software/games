@@ -4,18 +4,18 @@ import { declarationsOf, lookOn } from "#core/look.ts";
 import { type ThemeOnShelf, valuesAtStart } from "#core/settings.ts";
 import type { PageSeen } from "#core/theme-colors.ts";
 
-import { quietKey } from "../../keys.ts";
+import { quietButton } from "../../keys.ts";
 import { word } from "../../strings.ts";
 
 function sampleOf({ values }: ThemeOnShelf, page: PageSeen): HTMLElement {
   const { "--larger": _sameSizeForAll, ...lines } = lookOn(page, { ...valuesAtStart, ...values });
   const sample = make(
     "span",
-    { class: "theme-sample wears-theme", "aria-hidden": "true" },
+    { class: "theme-sample sample wears-theme", "aria-hidden": "true" },
     make(
       "span",
       { class: "theme-sample-line" },
-      make("span", { class: "number" }, "2"),
+      make("span", { class: "badge number" }, "2"),
       make("strong", {}, word("themes.sampleComment")),
       make("span", { class: "theme-sample-state" }, word("status.question")),
     ),
@@ -24,8 +24,8 @@ function sampleOf({ values }: ThemeOnShelf, page: PageSeen): HTMLElement {
     make(
       "span",
       { class: "theme-sample-line" },
-      make("span", { class: "cap small" }, word("editor.add")),
-      make("span", { class: "cap small go" }, word("themes.sampleKey")),
+      make("span", { class: "button small" }, make("span", {}, word("editor.add"))),
+      make("span", { class: "button small go" }, make("span", {}, word("themes.sampleKey"))),
     ),
   );
   sample.style.cssText = declarationsOf(lines);
@@ -53,7 +53,7 @@ export function themeCard(theme: ThemeOnShelf, { page, choose, offer }: Given) {
     sampleOf(theme, page),
     make("span", { class: "theme-name" }, name),
   );
-  const more = quietKey(
+  const more = quietButton(
     {
       words: "",
       icon: { name: "more", lines: "M3 8h.1M8 8h.1M13 8h.1" },

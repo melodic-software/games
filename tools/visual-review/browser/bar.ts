@@ -1,9 +1,9 @@
 import {
-  cap,
+  button,
   type KeyAction,
-  lever,
   make,
   type OwnIcon,
+  radioGroup,
   say,
 } from "@melodic-software/design-system";
 
@@ -51,7 +51,7 @@ export function openBar({ viewer, count, step, chooseScheme }: Given) {
   const place = make("span", { class: "figures", role: "status" });
   const percent = make("span", { class: "percent figures" });
   const schemes = make("div");
-  const views = lever<Showing>({
+  const views = radioGroup<Showing>({
     name: word("showing.title"),
     now: viewer.showing,
     options: (["both", "before", "after"] as const).map((value) => ({
@@ -65,13 +65,17 @@ export function openBar({ viewer, count, step, chooseScheme }: Given) {
     viewer.showOnly(next);
     views.show(next);
   }
-  const back = cap(
+  const back = button(
     { words: word("change.previous"), icon: "back", shortcut: "←" },
     () => step(-1),
     "small",
   );
-  const on = cap({ words: word("change.next"), icon: next, shortcut: "→" }, () => step(1), "small");
-  const change = cap(
+  const on = button(
+    { words: word("change.next"), icon: next, shortcut: "→" },
+    () => step(1),
+    "small",
+  );
+  const change = button(
     { words: word("zoom.change"), icon: "search", shortcut: "G" },
     viewer.zoomToChange,
     "small",
@@ -172,19 +176,19 @@ export function openBar({ viewer, count, step, chooseScheme }: Given) {
       "div",
       { class: "keys" },
       change,
-      cap(
+      button(
         { words: "", icon: further, name: word("zoom.further") },
         () => looking.zoomAt(1 / zoomStep),
         "small",
       ),
       percent,
-      cap(
+      button(
         { words: "", icon: closer, name: word("zoom.closer") },
         () => looking.zoomAt(zoomStep),
         "small",
       ),
-      cap({ words: word("zoom.fullSize"), shortcut: "1" }, viewer.showFullSize, "small"),
-      cap({ words: word("zoom.fit"), shortcut: "0" }, () => looking.showWhole(), "small"),
+      button({ words: word("zoom.fullSize"), shortcut: "1" }, viewer.showFullSize, "small"),
+      button({ words: word("zoom.fit"), shortcut: "0" }, () => looking.showWhole(), "small"),
     ),
     views.node,
     schemes,
@@ -213,7 +217,7 @@ export function openBar({ viewer, count, step, chooseScheme }: Given) {
       schemes.replaceChildren(
         ...(scheme && offered.length > 1
           ? [
-              lever({
+              radioGroup({
                 name: word("scheme.title"),
                 now: scheme,
                 options: offered.map((value) => ({ value, words: wordsOf(value) })),

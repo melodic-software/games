@@ -1,13 +1,16 @@
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { fileAt, pagesFrom, serveLocally } from "@melodic-software/local-web-server";
+import {
+  fileAt,
+  openInDefaultBrowser,
+  pagesFrom,
+  serveLocally,
+} from "@melodic-software/local-web-server";
 
 import type { Judgment, Opening } from "../../browser/review/messages.ts";
-import { roundOfToday } from "../candidates/upgrade-formats.ts";
 import type { ImagePickTally } from "../generated/image-pick-tally.ts";
 import type { ImageRound } from "../generated/image-round.ts";
-import type { ImageRoundOne } from "../generated/image-round-v1.ts";
 import { openPickingTable } from "./pick-session.ts";
 
 export type { LensesFor } from "../../browser/review/lenses.ts";
@@ -20,11 +23,12 @@ export interface OwnLenses {
   readonly packages?: Readonly<Record<string, string>>;
 }
 interface Wanted {
-  readonly rounds: readonly (ImageRound | ImageRoundOne)[];
+  readonly rounds: readonly ImageRound[];
   readonly picks: string;
   readonly by: string;
   readonly port: number;
   readonly lenses?: OwnLenses;
+  readonly openBrowser?: boolean;
 }
 
 const packages = {
@@ -33,14 +37,14 @@ const packages = {
   "@melodic-software/localization": import.meta.resolve("@melodic-software/localization"),
 };
 
-/** Opens a page where a person judges pictures without knowing who made them, and ends when that is finished. */
+/** Opens a page where a person judges pictures blind, and ends when that is finished. */
 export async function askForPicks({
   port,
-  rounds,
   lenses,
+  openBrowser = true,
   ...given
 }: Wanted): Promise<ImagePickTally> {
-  const table = openPickingTable({ ...given, rounds: rounds.map(roundOfToday) });
+  const table = openPickingTable(given);
   const finished = Promise.withResolvers<ImagePickTally>();
   const start = "index.html";
   const module = lenses && fileURLToPath(lenses.module);
@@ -51,6 +55,7 @@ export async function askForPicks({
   });
   await using server = await serveLocally({
     port,
+    name: "pick-pictures",
     answers: {
       "GET /": pages,
       ...(module && {
@@ -75,5 +80,6 @@ export async function askForPicks({
   console.error(
     `Open ${server.address} and pick. Every round is saved in ${given.picks} once it is judged, so you can stop and go on later.`,
   );
+  using _opening = openInDefaultBrowser(server, console.error, openBrowser);
   return await finished.promise;
 }

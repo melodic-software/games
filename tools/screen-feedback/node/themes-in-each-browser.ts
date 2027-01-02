@@ -116,7 +116,7 @@ export function testThemes(
     await wears(light);
     await person.pressByKeyboard("Customize theme");
     await person.pressByKeyboard("Compare");
-    await person.pressByKeyboard("Put another set in B");
+    await person.pressByKeyboard("Put another preset in B");
     await person.pressByKeyboard("Neutral");
     await person.goToKey("Shadow");
     await page.keyboard.down("x");

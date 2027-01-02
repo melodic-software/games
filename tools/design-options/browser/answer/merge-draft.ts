@@ -1,5 +1,6 @@
 import {
   type AnsweredOption,
+  addPlaces,
   type DesignAnswer,
   isSaid,
   optionIn,
@@ -23,7 +24,17 @@ export interface Unsaved {
   readonly saved: string;
 }
 
-const isIn = (some: string, all: string): boolean => all.includes(some.trim());
+const sentences = new Intl.Segmenter(undefined, { granularity: "sentence" });
+const sentencesOf = (words: string): string[] =>
+  Array.from(sentences.segment(words), ({ segment }) => segment.trim()).filter(Boolean);
+
+function isIn(some: string, all: string): boolean {
+  const [part, whole] = [sentencesOf(some), sentencesOf(all)];
+  return (
+    part.length === 0 ||
+    whole.some((_, from) => part.every((one, index) => whole[from + index] === one))
+  );
+}
 
 function bothOf(saved: string, unsaved: string): string {
   if (isIn(unsaved, saved)) {
@@ -79,6 +90,7 @@ export function unsavedIn(draft: DesignAnswer, saved: DesignAnswer): Unsaved[] {
 /** Puts a draft into the saved answer. Saved words stay, and the words of the draft stand below them. */
 export function takeDraft(draft: DesignAnswer, saved: DesignAnswer): DesignAnswer {
   const answer = structuredClone(saved);
+  addPlaces(answer, draft);
   let last = lastSpotIn(answer);
 
   function takeSpot(own: AnsweredOption, spot: Spot): void {

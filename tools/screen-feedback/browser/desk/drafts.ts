@@ -376,7 +376,7 @@ export function openDrafts(given: Given): OwnDrafts {
     }
     takeBackWish(item);
     set({ ...next, item });
-    if (isWanted(item) || kept(item.id)) {
+    if (isWanted(item) || unsaved.has(item.id) || kept(item.id)) {
       keep(item);
     }
   }

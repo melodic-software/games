@@ -2,7 +2,7 @@ import { isEnterToSend, make } from "@melodic-software/design-system";
 
 import type { Comment } from "../../core/generated/feedback-log.ts";
 import { suggestedEditsOf, withSuggestedEdit, wordsToReplace } from "../../core/suggested-edit.ts";
-import { quietKey } from "../keys.ts";
+import { quietButton } from "../keys.ts";
 import type { Drafts } from "../slice.ts";
 import { word } from "../strings.ts";
 
@@ -29,7 +29,7 @@ export function suggestedEditFields(drafts: Drafts, enter: (isToSend: boolean) =
       event.preventDefault();
     }
   });
-  const key = quietKey(
+  const key = quietButton(
     { words: word("suggestedEdit.suggest"), name: word("suggestedEdit.name"), icon: pencil },
     () => {
       opened = current();
@@ -57,7 +57,7 @@ export function suggestedEditFields(drafts: Drafts, enter: (isToSend: boolean) =
     }
   }
   function build(target: string, from: string): Row {
-    const field = make("textarea", { class: "writing-field", rows: 1 });
+    const field = make("textarea", { class: "field writing-field", rows: 1 });
     field.ariaLabel = word("suggestedEdit.new");
     field.value = from;
     field.addEventListener("input", () => {
@@ -70,11 +70,14 @@ export function suggestedEditFields(drafts: Drafts, enter: (isToSend: boolean) =
         enter(event.ctrlKey || event.metaKey);
       }
     });
-    const drop = quietKey({ words: "", icon: "close", name: word("suggestedEdit.remove") }, () => {
-      opened = undefined;
-      change(target, undefined);
-      show();
-    });
+    const drop = quietButton(
+      { words: "", icon: "close", name: word("suggestedEdit.remove") },
+      () => {
+        opened = undefined;
+        change(target, undefined);
+        show();
+      },
+    );
     const old = make("s", {}, from);
     return { field, node: make("div", { class: "suggested-edit" }, old, drop, field) };
   }

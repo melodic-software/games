@@ -3,12 +3,12 @@
   overflow-anchor: none;
 }
 .settings > .page-lists {
-  padding-bottom: calc(var(--ring) + var(--room-below, 0px));
+  padding-bottom: calc(var(--ring-room) + var(--room-below, 0px));
 }
 .page-lists ul {
   display: grid;
   gap: var(--space-near);
-  margin: var(--ring) 0 0;
+  margin: var(--ring-room) 0 0;
   padding: 0;
   list-style: none;
 }
@@ -17,7 +17,7 @@
   flex-wrap: wrap;
   align-items: baseline;
   column-gap: var(--space-near);
-  padding: var(--room-before, 0px) 0 0 var(--space);
+  padding: var(--room-before, 0px) 0 0;
 }
 .page-lists li:has(.above) {
   align-items: last baseline;

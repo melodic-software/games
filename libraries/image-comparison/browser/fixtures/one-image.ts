@@ -1,5 +1,5 @@
 import { openScreen } from "@melodic-software/design-system";
-import { Looking, outlineLens, PictureTable } from "@melodic-software/image-comparison";
+import { Looking, PictureTable, silhouetteLens } from "@melodic-software/image-comparison";
 
 const asked = new URLSearchParams(location.search);
 const styles = `.table { position: absolute; inset: 0 } :host { ${asked.get("look") ?? ""} }`;
@@ -23,6 +23,6 @@ await screen.ready;
 function showPicture(address: string): void {
   table.hang("one", [{ name: "A", address, width: 400, height: 600 }]);
   table.show({ names: ["A"], marks: new Map() });
-  table.wear(outlineLens);
+  table.wear(silhouetteLens);
 }
 Object.assign(globalThis, { looking, table, showPicture });

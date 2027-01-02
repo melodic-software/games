@@ -65,7 +65,7 @@ export function openWritingBox(given: Given): WritingBox {
   const { screen, name, hint = name, draft, keys = [], beside = [], changed } = given;
   screen?.wear(writingLook);
   const field = make("textarea", {
-    class: "writing-field",
+    class: "field writing-field",
     rows: 1,
     placeholder: hint,
     "aria-label": name,
@@ -157,7 +157,7 @@ export function openWritingBox(given: Given): WritingBox {
     make(
       "button",
       { type: "button", class: "writing-send", onclick: () => void sendWritten(deliver) },
-      words,
+      make("span", { class: "button-words" }, words),
     ),
   );
   const add = chosen?.add ?? [];

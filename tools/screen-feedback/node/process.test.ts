@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -13,7 +14,7 @@ import { slicesWithAgent } from "../browser/slices.ts";
 import { changedRequest } from "../core/fixtures/changed-request.ts";
 import { acknowledged, comment, sent } from "../core/fixtures/conversation.ts";
 import { callProcess, holdSession } from "./call-process.ts";
-import { makeStore, storeIn } from "./find-store.ts";
+import { environmentForGit, makeStore, storeIn } from "./find-store.ts";
 import { buildOnce } from "./fixtures/build-once.ts";
 import { helpWith } from "./for-agent/help.ts";
 import { writeLog } from "./log-file.ts";
@@ -31,7 +32,7 @@ test(
     process.env.XDG_CONFIG_HOME = join(folder, "config");
     const store = storeIn(join(folder, "state"));
     const repository = join(folder, "repository");
-    mkdirSync(join(repository, ".git"), { recursive: true });
+    execFileSync("git", ["init", "--quiet", repository], { env: environmentForGit() });
     makeStore(store, repository);
     const started = Promise.withResolvers<void>();
     const running = runProcess(store, { started: started.resolve, idle: 1000 });

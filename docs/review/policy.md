@@ -1,6 +1,6 @@
 # Review policy
 
-Review policy for `melodic-software/tools`. The rules below cover the Model Context Protocol servers in `servers/`, their packages in `packages/` and their checks in `scripts/`; the rest of the repository has no rules of its own. Inherits the organization four-axis baseline and owner stop contract in [`standards/review/policy-defaults.md`](https://github.com/melodic-software/standards/blob/main/standards/review/policy-defaults.md).
+Review policy for `melodic-software/tools`. The rules below cover the Model Context Protocol servers in `servers/`, their packages in `packages/` and their checks in `scripts/`; the rest of the repository has no rules of its own. Inherits the organization baseline and owner stop contract in [`standards/review/policy-defaults.md`](https://github.com/melodic-software/standards/blob/main/standards/review/policy-defaults.md).
 
 ## Risk
 
@@ -17,8 +17,3 @@ Review policy for `melodic-software/tools`. The rules below cover the Model Cont
 
 - Escalate changes that weaken either fail-closed guard (`requiresInteractiveApproval` / `UNVERIFIED_WRITE_HARNESS` or `emitsUserInteractionMeta` / `UNVERIFIED_WRITE_SERVER`), mark an additional harness adapter as `supportsInteractiveApproval: true`, loosen `scripts/check-agnostic.mjs` or `scripts/check-workspace-boundaries.mjs`, add runtime dependencies to `@melodic-software/mcp-skills`, or introduce new first-party MCP servers or breaking CLI/descriptor contracts.
 - Routine bug fixes, test additions, server tool refinements, and documentation updates within settled ADR invariants proceed autonomously.
-
-## Break-glass
-
-- Red-`main` recovery reverts and urgent credential-leak, write-safety, or path-traversal fixes labeled `break-glass` may bypass non-security ceremony once `npm run check:servers` and the lint pass.
-- Break-glass never relaxes `check:agnostic`, `check-workspace-boundaries`, ADR 0008 cross-harness write guards, secret-redaction checks, or `docs/review/policy.md` self-edit review.

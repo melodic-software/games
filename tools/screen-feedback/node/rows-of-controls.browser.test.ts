@@ -118,7 +118,7 @@ for (const width of [1280, 390]) {
         );
       const [line = 0] = await startsOf(".settings-list", ".row-name");
       const starts = await startsOf(
-        ".settings-body > .quiet, .settings-acts > *, .tools",
+        ".settings-body > .quiet-button, .settings-acts > *, .tools",
         ".icon, span",
       );
       assert.ok(starts.length > 3);
@@ -139,6 +139,42 @@ test("the first tool on a phone is as large to touch as the others", inBrowser, 
   });
   assert.ok(width >= 43.9 && height >= 43.9, `${width} x ${height}`);
 });
+
+for (const lines of [1, 2, 3]) {
+  test(
+    `number and sign stand on the first line of a question of ${lines} lines`,
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const question = Array(lines).fill("Which layout should this page use").join(" ");
+      const { person } = await asked(cleanUp, "choose", {
+        "steps[0].questions[0].question": question,
+      });
+      const seen = await person.look((root) => {
+        const rowsOf = (selector: string): DOMRect[] => {
+          const range = document.createRange();
+          range.selectNodeContents(root.querySelector(selector) ?? root);
+          return [...range.getClientRects()];
+        };
+        const middle = ({ top, bottom }: DOMRect): number => (top + bottom) / 2;
+        const title = rowsOf(".request-title");
+        const signs = [...root.querySelectorAll(".desk .presence svg")]
+          .filter((one) => one.checkVisibility())
+          .map((one) => one.getBoundingClientRect());
+        return {
+          lines: title.length,
+          first: title.slice(0, 1).map(({ top, bottom }) => ({ top, bottom })),
+          middles: [...rowsOf(".request-place"), ...signs].map(middle),
+        };
+      });
+      const { top = 0, bottom = 0 } = seen.first[0] ?? {};
+      assert.equal(seen.lines, lines);
+      assert.equal(seen.middles.length, 2, "a number and a sign");
+      assert.ok(spread(seen.middles) <= 1, seen.middles.join());
+      assert.ok(seen.middles.every((middle) => middle > top && middle < bottom));
+    },
+  );
+}
 
 test("the count of steps stands on the baseline of a title of one line", inBrowser, async () => {
   const apart: number[] = [];

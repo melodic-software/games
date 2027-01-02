@@ -25,3 +25,11 @@
 .tip-description {
   font-weight: 500;
 }
+.tip:has(.tip-name > span[hidden]) {
+  grid-auto-flow: column;
+  align-items: baseline;
+  gap: var(--space-near);
+}
+.tip-name:has(> span[hidden]) {
+  order: 1;
+}

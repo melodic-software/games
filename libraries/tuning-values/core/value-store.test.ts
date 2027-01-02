@@ -16,7 +16,7 @@ import { ValueBook } from "./value-store.ts";
 
 const at = (id: string) => ({ subject: "kites", id });
 const wind = at("windSpeed");
-const setA = (book: ValueBook): unknown[] => [
+const slotA = (book: ValueBook): unknown[] => [
   book.nameOf("kites", "A"),
   book.isUnsaved("kites", "A"),
 ];
@@ -61,7 +61,7 @@ test("a user of the panel hears a whole values file, for every kind of value", (
   assert.equal(kites.values.windSpeed.now, 9, "the file that was given stays as it was");
 });
 
-test("two sets stand beside each other, and one never changes the other", () => {
+test("two slots stand beside each other, and one never changes the other", () => {
   const book = new ValueBook([kites]);
   book.set(wind, 15);
   book.settle();
@@ -123,7 +123,7 @@ test("taking one change back leaves the others, and all back is exactly the star
   assert.equal(book.now(wind), 12);
   book.resetMany("kites", ["windSpeed", "billow", "gusts"]);
   assert.deepEqual(book.settingsOf("kites"), start);
-  assert.equal(book.history.last, "3 put back");
+  assert.equal(book.history.last, "3 reset");
   book.goTo(book.history.place - 1);
   assert.equal(book.changed("kites").length, 3, "one step brings all three again");
 });
@@ -148,7 +148,7 @@ test("values that changed elsewhere bring their starts, and nothing leads back o
   assert.equal(book.now(wind), 15, "back to what came from elsewhere, not before it");
 });
 
-test("what came from elsewhere brings the name of its set, and the other set keeps its own", () => {
+test("what came from elsewhere brings the name of its preset, and the other slot keeps its own", () => {
   const book = new ValueBook([kites]);
   book.follow(kites, "Breeze");
   book.copyToOther("kites");
@@ -168,6 +168,8 @@ test("a color that is automatic shows the one it follows, and stays automatic", 
   );
   assert.deepEqual([fitting(value, "auto"), fitting(sail, "auto")], ["auto", undefined]);
   assert.equal(readSetting(value, "auto"), "#0aa0aa");
+  const notAColor: Value = { ...value, auto: "url(https://elsewhere.example)" };
+  assert.deepEqual([colorOf(notAColor, "auto"), fitting(notAColor, "auto")], ["auto", undefined]);
 });
 
 test("after values are kept, back means back to them", () => {
@@ -182,7 +184,7 @@ test("after values are kept, back means back to them", () => {
   assert.equal(kites.values.windSpeed.start, 9, "the file that was given stays as it was");
 });
 
-test("A saved set gave the game a number past the end of its range.", () => {
+test("A preset gave the game a number past the end of its range.", () => {
   const book = new ValueBook([kites, paint]);
   const old = JSON.parse(`{
     "windSpeed": 99, "billow": "soft", "tails": "chain", "cloth": "silk", "gusts": 1,
@@ -197,11 +199,11 @@ test("A saved set gave the game a number past the end of its range.", () => {
   assert.deepEqual(book.settingsOf("paint"), { sail: "#00aaff", trim: "#f5bf45" });
 });
 
-test("Undo and redo took the name from a set that was saved.", () => {
+test("Undo and redo took the name from a preset that was saved.", () => {
   const book = new ValueBook([kites]);
   const goBy = (steps: number): unknown[] => {
     book.goTo(book.history.place + steps);
-    return setA(book);
+    return slotA(book);
   };
   book.set(wind, 12);
   book.keepAs("kites", "Gale");
@@ -215,7 +217,7 @@ test("Undo and redo took the name from a set that was saved.", () => {
   assert.deepEqual(goBy(-1), ["Storm", false], "both sides know the new name");
   book.load("kites", { name: "Same", settings: { windSpeed: 12 } });
   assert.deepEqual(goBy(-1), ["", false]);
-  assert.deepEqual(goBy(1), ["Same", false], "also when a set was loaded that changes nothing");
+  assert.deepEqual(goBy(1), ["Same", false], "also when a preset was loaded that changes nothing");
 });
 
 test("A slow save called values saved that were changed after it was sent.", () => {
@@ -224,25 +226,25 @@ test("A slow save called values saved that were changed after it was sent.", () 
   const gale = book.sending("kites");
   book.set(wind, 15);
   book.keepAs("kites", "Gale", gale);
-  assert.deepEqual(setA(book), ["Gale", true]);
+  assert.deepEqual(slotA(book), ["Gale", true]);
   book.goTo(1);
-  assert.deepEqual(setA(book), ["Gale", false], "what was sent is saved");
+  assert.deepEqual(slotA(book), ["Gale", false], "what was sent is saved");
   book.goTo(2);
-  assert.deepEqual(setA(book), ["Gale", true]);
+  assert.deepEqual(slotA(book), ["Gale", true]);
 
   const storm = book.sending("kites");
   book.goTo(0);
   book.keepAs("kites", "Storm", storm);
-  assert.deepEqual(setA(book), ["", false], "undone before the answer came");
+  assert.deepEqual(slotA(book), ["", false], "undone before the answer came");
   book.goTo(2);
-  assert.deepEqual(setA(book), ["Storm", false]);
+  assert.deepEqual(slotA(book), ["Storm", false]);
 
   const breeze = book.sending("kites");
   book.load("kites", { name: "Calm", settings: { windSpeed: 2 } });
   book.activate("kites", "B");
   book.keepAs("kites", "Breeze", breeze);
-  assert.deepEqual(setA(book), ["Calm", false], "another set was put there meanwhile");
-  assert.equal(book.nameOf("kites", "B"), "", "the set in use now was not the one sent");
+  assert.deepEqual(slotA(book), ["Calm", false], "another preset was put there meanwhile");
+  assert.equal(book.nameOf("kites", "B"), "", "the slot in use now was not the one sent");
   book.goTo(2);
-  assert.deepEqual(setA(book), ["Breeze", false]);
+  assert.deepEqual(slotA(book), ["Breeze", false]);
 });

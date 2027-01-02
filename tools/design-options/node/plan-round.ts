@@ -15,15 +15,15 @@ interface Given {
 /** The file behind one show, for the program only. */
 export interface ShowFile {
   readonly file: string;
-  /** Unknown for films and sounds, and without the program that makes copies. */
+  /** Unknown for videos and sounds, and without the program that makes copies. */
   readonly size?: Size;
   readonly piece: Piece;
   readonly closeUp?: Piece;
 }
 
 const kinds: Readonly<Record<string, PlannedShow["kind"]>> = {
-  ".mp4": "film",
-  ".webm": "film",
+  ".mp4": "video",
+  ".webm": "video",
   ".flac": "sound",
   ".mp3": "sound",
   ".ogg": "sound",

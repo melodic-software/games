@@ -22,5 +22,5 @@ test("A small background asks for the smallest copy that is not too small", () =
   assert.equal(copyAt(plannedShow("a"), 200), "/shows/a?width=320");
   assert.equal(copyAt(plannedShow("a"), 9000), "/shows/a?width=1600");
   assert.equal(copyAt(plannedShow("a", { widths: [] }), 200), "/shows/a");
-  assert.equal(copyAt(plannedShow("a", { kind: "film" }), 200), undefined);
+  assert.equal(copyAt(plannedShow("a", { kind: "video" }), 200), undefined);
 });

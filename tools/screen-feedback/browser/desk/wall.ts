@@ -141,9 +141,10 @@ const noPress = {
 };
 const controlAt = (target: EventTarget | null): Element | null =>
   target instanceof Element ? (target.closest("button") ?? target) : null;
+const namedBy = (target: EventTarget): HTMLElement | null =>
+  (target instanceof Element && target.closest("label")?.control) || null;
 function isToggle(target: EventTarget): boolean {
-  const named = target instanceof Element ? target.closest("label")?.control : undefined;
-  const control = named ?? target;
+  const control = namedBy(target) ?? target;
   return control instanceof HTMLInputElement && ["checkbox", "radio"].includes(control.type);
 }
 const nameOf = (control: Element): string => control.ariaLabel ?? control.textContent;
@@ -201,6 +202,7 @@ export function buildWall({
     return pressedInTool.has(code) || isInside;
   }
 
+  let clickedByLabel: HTMLElement | null = null;
   let held: Element | null = null;
   for (const type of ["gotpointercapture", "lostpointercapture"]) {
     root.addEventListener(
@@ -229,6 +231,9 @@ export function buildWall({
     }
     if (event instanceof MouseEvent && !(event.type === "click" && event.detail === 0)) {
       return root.elementFromPoint(event.clientX, event.clientY);
+    }
+    if (event.type === "click" && clickedByLabel) {
+      return clickedByLabel;
     }
     return event.type === "focusout" || event.type === "blur" ? hadFocus : root.activeElement;
   }
@@ -264,6 +269,9 @@ export function buildWall({
     );
   }
   function noteBeginning(event: Event, isInside: boolean): void {
+    if (["pointerdown", "keydown"].includes(event.type)) {
+      clickedByLabel = null;
+    }
     if (event instanceof PointerEvent && event.type === "pointerdown") {
       notePress(event, isInside);
     } else if (event instanceof KeyboardEvent && event.type === "keydown" && !event.repeat) {
@@ -307,6 +315,8 @@ export function buildWall({
   function passOn(event: Event): void {
     const target = targetOf(event) ?? root;
     if (event.type === "click" && isToggle(target)) {
+      const named = namedBy(target);
+      clickedByLabel = named === target ? null : named;
       return;
     }
     const isKept = target.dispatchEvent(copyOf(event));

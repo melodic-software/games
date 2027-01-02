@@ -1,10 +1,11 @@
-import type { OwnIcon } from "@melodic-software/design-system";
+import { type OwnIcon, watchSizes } from "@melodic-software/design-system";
 
-import { corners, type Position } from "../../core/docking.ts";
+import { corners, gap, isCorner, isSide, type Position, type Taken } from "../../core/docking.ts";
 import type { WindowPlacement } from "../../core/generated/feedback-settings.ts";
+import type { Corners } from "../dock/corners.ts";
 import { openDock } from "../dock/dock.ts";
 import { positionKey } from "../dock/position-key.ts";
-import { quietKey } from "../keys.ts";
+import { quietButton } from "../keys.ts";
 import type { Pane } from "../panes/panes.ts";
 import type { View } from "../slice.ts";
 import { word } from "../strings.ts";
@@ -19,9 +20,18 @@ const back: OwnIcon = { name: "in-panel", lines: "M11 9H7V5M7 9l6.5-6.5M6.5 3.5h
 export interface Home {
   readonly root: ShadowRoot;
   readonly node: HTMLElement;
+  readonly corners: Corners;
   paneOf(name: string): Pane;
   at(): Position;
 }
+const hintsOfPanel = ".desk[data-small] .told";
+export const hintsIn = (root: ShadowRoot): readonly HTMLElement[] => [
+  ...root.querySelectorAll<HTMLElement>(hintsOfPanel),
+];
+export const windowsIn = (root: ShadowRoot): readonly HTMLElement[] =>
+  [...root.querySelectorAll<HTMLElement>(`.desk, .own-window, ${hintsOfPanel}`)].filter((one) =>
+    one.checkVisibility(),
+  );
 export type KeepPlacement = (window: string, change: WindowPlacement) => void;
 interface Given {
   readonly name: string;
@@ -45,36 +55,50 @@ export function ownWindow({
   const { root } = home;
   const pane = home.paneOf(name);
   node.classList.add("headed");
-  handle.before(...pane.keys);
-  const offers = (): readonly Position[] => [
-    "panel",
+  pane.putKeysAround(handle);
+  const outside: readonly Position[] = [
     ...(standAtMark ? (["mark"] as const) : []),
-    ...corners.filter((corner) => corner !== home.at()),
+    ...corners,
     "floating",
   ];
-  const position = positionKey({ at: () => dock.at(), goTo: (next) => dock.goTo(next), offers });
+  const offers: readonly Position[] = ["panel", ...outside];
+  const position = positionKey({
+    at: () => dock.at(),
+    goTo: (next) => dock.goTo(next),
+    takenBy: (next) => dock.takenBy(next),
+    offers,
+  });
   const leave = word("dock.detach", { title: pane.title });
-  const pullOut = quietKey({ words: "", icon: out, name: leave, class: "out" }, () => {
-    dock.goTo(offers()[1] ?? "floating");
+  const pullOut = quietButton({ words: "", icon: out, name: leave, class: "out" }, () => {
+    dock.goTo(outside.find((one) => dock.takenBy(one) === undefined) ?? "floating");
     focus(putBack);
   });
-  const putBack = quietKey({ words: "", icon: back, name: word("dock.panel") }, () => {
+  const putBack = quietButton({ words: "", icon: back, name: word("dock.panel") }, () => {
     dock.goTo("panel");
     focus(pullOut);
   });
-  let homeWasAt = home.at();
-  const edgeOf = (at: Position): string | undefined =>
-    ["left", "right"].find((edge) => at.endsWith(edge));
-  function leaveRoomForPanel(): void {
-    const edge = edgeOf(home.at());
-    const isBeside = edge !== undefined && edge !== edgeOf(dock.at());
-    node.style.setProperty("--panel-beside", `${isBeside ? home.node.offsetWidth : 0}px`);
+  const edgeOf = (at: Position): "left" | "right" | undefined =>
+    (["left", "right"] as const).find((edge) => at.endsWith(edge));
+  function takenByPanel(at: Position): Taken {
+    if (!isCorner(at)) {
+      return {};
+    }
+    const panelAt = home.at();
+    const { offsetWidth, offsetHeight } = home.node;
+    if (panelAt === "bottom") {
+      return offsetHeight > innerHeight / 2 ? {} : { bottom: offsetHeight };
+    }
+    const edge = edgeOf(panelAt);
+    if (edge === undefined || (isCorner(panelAt) && edge === edgeOf(at))) {
+      return {};
+    }
+    return { [edge]: isSide(panelAt) ? offsetWidth : offsetWidth + gap };
   }
-  const panelSize = new ResizeObserver(leaveRoomForPanel);
+  const panelSize = watchSizes(() => dock.follow());
 
   function seat(isInside: boolean): void {
     const parent = isInside ? pane.node : root;
-    pane.node.hidden = !isInside;
+    pane.setHidden(!isInside);
     if (node.isConnected && node.parentNode !== parent) {
       const focused = root.activeElement;
       parent.append(node);
@@ -90,11 +114,15 @@ export function ownWindow({
     position.key.hidden = isInside;
   }
   const dock = openDock({
+    name,
+    title: pane.title,
     node,
     handle,
+    corners: home.corners,
     offers,
     start: "panel",
     panel: () => boxOf(home.node),
+    taken: takenByPanel,
     ...(standAtMark && { standAtMark }),
     keep: (change) => keepPlacement(name, change),
     dressed({ position: at }) {
@@ -111,14 +139,10 @@ export function ownWindow({
       (isInPanel() ? pane.node : root).append(node);
       root.append(dock.signs);
       panelSize.observe(home.node);
+      panelSize.observe(dock.signs);
     },
     show({ settings }: View): void {
       dock.show(settings.windows[name]);
-      if (home.at() !== homeWasAt) {
-        homeWasAt = home.at();
-        dock.dress();
-      }
-      leaveRoomForPanel();
     },
     stop(): void {
       panelSize.disconnect();

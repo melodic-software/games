@@ -12,7 +12,7 @@ test("The hint of a quiet key had only a line below.", inBrowser, async (t) => {
       .evaluate((hint) => getComputedStyle(hint).boxShadow);
   for (const colorScheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme });
-    const shadows = [await shadowOf(".cap kbd"), await shadowOf(".quiet kbd")];
+    const shadows = [await shadowOf(".button kbd"), await shadowOf(".quiet-button kbd")];
     const shapes = shadows.map((shadow) => shadow.slice(shadow.indexOf(")") + 1).trim());
     assert.deepEqual(shapes, ["0px 0px 0px 1px inset", "0px 0px 0px 1px inset"], colorScheme);
   }

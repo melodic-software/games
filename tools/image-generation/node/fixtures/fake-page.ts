@@ -11,11 +11,13 @@ export async function openPage<Result>(
   const ending = start(0);
   const address = /http:\S+/.exec(await Promise.race([said.promise, ending.then(String)]))?.[0];
   assert.ok(address);
-  const get = (path: string): Promise<Response> => fetch(new URL(path, address));
+  const reachable = new URL(address);
+  reachable.hostname = "127.0.0.1";
+  const get = (path: string): Promise<Response> => fetch(new URL(path, reachable));
   const post = (path: string, body: unknown): Promise<Response> =>
-    fetch(new URL(path, address), {
+    fetch(new URL(path, reachable), {
       method: "POST",
-      headers: { "content-type": "application/json", origin: new URL(address).origin },
+      headers: { "content-type": "application/json", origin: reachable.origin },
       body: JSON.stringify(body),
     });
   context.after(() => post("finish", {}).catch(() => undefined));

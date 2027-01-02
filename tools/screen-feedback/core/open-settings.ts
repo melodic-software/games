@@ -146,7 +146,7 @@ export function openSettings(place: SettingsPlace) {
       place.keep(layer, changes);
       return undefined;
     }
-    const name = freeName(`${now.theme} changed`, resolve(said).themes);
+    const name = freeName(`${now.theme} modified`, resolve(said).themes);
     keepBoth(layer, { name, values: differing(now) }, changes);
     return name;
   }

@@ -1,6 +1,7 @@
 .docked {
   --inset: 12px;
   --least-width: 20;
+  --least-beside-panel: 16;
   --least-height: 10;
   --wide: min(
     max(var(--least-width), var(--width, var(--first-width, 28))) *
@@ -21,17 +22,33 @@
     var(--u)
   );
 }
+.docked:is([data-position^="top-"], [data-position^="bottom-"]) {
+  --free-width: calc(100% - var(--taken-left, 0px) - var(--taken-right, 0px) - 2 * var(--inset));
+  --wide: min(
+    max(var(--least-width), var(--width, var(--first-width, 28))) *
+    var(--u),
+    max(var(--least-beside-panel) * var(--u), var(--free-width))
+  );
+  max-height: min(
+    100% -
+    var(--taken-bottom, 0px) -
+    2 *
+    var(--inset),
+    max(var(--first-height, 31.5), var(--height, 0)) *
+    var(--u)
+  );
+}
 .docked[data-position^="top-"] {
   top: var(--inset);
 }
 .docked[data-position^="bottom-"] {
-  bottom: var(--inset);
+  bottom: calc(var(--inset) + var(--taken-bottom, 0px));
 }
 .docked[data-position$="-left"] {
-  left: var(--inset);
+  left: min(var(--inset) + var(--taken-left, 0px), 100% - var(--wide) - var(--inset));
 }
 .docked[data-position$="-right"] {
-  right: var(--inset);
+  right: min(var(--inset) + var(--taken-right, 0px), 100% - var(--wide) - var(--inset));
 }
 .docked[data-position="floating"] {
   top: max(0px, min(var(--y, 0px), 100% - var(--own-height, 0px)));
@@ -78,7 +95,7 @@
   position: absolute;
   z-index: 3;
   top: max(var(--space-near), var(--y) - 2.5em);
-  left: max(var(--space-near), min(var(--x), 100% - 9em));
+  left: max(var(--space-near), min(var(--x), 100% - 13em));
   padding: var(--space-tight) var(--space);
   border-radius: 99px;
   background: var(--focus);
@@ -192,30 +209,32 @@
 @media (width < 480px) {
   .docked[data-position] {
     --writing-key: max(40px, calc(1.875 * var(--u) * var(--tall)));
-    --sheet: calc(
+    --panel-height: calc(
       max(var(--least-height), var(--sheet-height, var(--first-height, 26))) *
       var(--u)
     );
     inset: auto 0 0;
     width: auto;
-    height: var(--sheet);
+    height: var(--panel-height);
     max-height: 85%;
   }
   .docked[data-collapsed] {
-    --sheet: auto;
+    --panel-height: auto;
   }
   .docked > .resize-handle,
   .docked .out,
   .position-key {
     display: none;
   }
-  .docked :is(header, .editor footer) :is(.cap, .quiet, .lever) {
+  .docked :is(header, .editor footer) :is(.button, .quiet-button, .radio-group) {
     min-height: max(40px, var(--target));
   }
-  .docked :is(.request-core, .tools, .send, .request-foot) :is(.cap, .quiet, .lever) {
+  .docked
+    :is(.request-core, .tools, .send, .request-foot)
+    :is(.button, .quiet-button, .radio-group) {
     min-height: max(44px, var(--target));
   }
-  .docked header .quiet {
+  .docked header .quiet-button {
     justify-content: center;
     min-width: 40px;
   }

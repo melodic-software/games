@@ -50,6 +50,7 @@ import { openHiding } from "./surface/hide.ts";
 import { lookAt } from "./surface/look-at.ts";
 import { openMotion } from "./surface/motion.ts";
 import { hearOtherPage } from "./surface/other-page.ts";
+import { openPageTrial } from "./surface/page-trial.ts";
 import { passMark } from "./surface/pass-mark.ts";
 import { openPointer } from "./surface/pointer.ts";
 import { openFinder } from "./surface/resolve.ts";
@@ -146,7 +147,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   const host = openHost(look, signal, removed);
   let own: OwnThings = noOwnThings;
   let asked: Mark | undefined;
-  const nodeOfCallout: CalloutsOnPage["nodeOf"] = (id) => callouts?.nodeOf(id);
+  const boxesOfCallouts: CalloutsOnPage["boxes"] = () => callouts?.boxes() ?? [];
   const finder = openFinder((source, selectors) => own.find(source, selectors), adapter.objects);
   const pictures = openPictures({
     ...ways,
@@ -161,6 +162,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     details: detailsNow,
     signal,
   });
+  const pageTrial = openPageTrial();
   const desk = isOutermost
     ? openDesk({
         ...ways,
@@ -170,6 +172,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
         toolsToMarkWith,
         page: adapter,
         pageSeen: () => theme?.pageSeen() ?? pageAtStart,
+        pageTrial,
         tryOn(look) {
           triedOn = look;
           dress();
@@ -177,7 +180,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
         session,
         pictures,
         finder,
-        nodeOfCallout,
+        boxesOfCallouts,
         left: before,
         keptFocus: () => focus,
         pointAt,
@@ -283,12 +286,12 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     const pageState = adapter.readState();
     return detailsFor(joined, { settings, recent, browser: browserNow(zoom), pageState });
   }
-  function openCalloutsBeside({ panel, editor, mark, placeEditor }: ReturnType<typeof openDesk>) {
+  function openCalloutsBeside({ panel, windows, mark, placeEditor }: ReturnType<typeof openDesk>) {
     return calloutSlice?.openCallouts({
       screen: host.screen,
       host: host.host,
       panel,
-      editor,
+      windows,
       comment: ({ target, where }) =>
         mark({
           mark: { target },
@@ -457,6 +460,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   function removed(): void {
     if (isStanding(door)) {
       host.raise();
+      focus.regain();
     } else {
       start(ways, leave());
     }
@@ -471,6 +475,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
       ...host,
       sheet: host.theme,
       look: valuesAtStart,
+      trial: pageTrial,
       read(next) {
         corner = next.isFromRight ? "bottom-left" : "bottom-right";
         desk?.startPanelAt(corner, clear);

@@ -25,7 +25,7 @@ import { openDrafts } from "./drafts.ts";
 import { openFiles, takeFilesOn } from "./files.ts";
 import type { KeptFocus } from "./keep-focus.ts";
 import { openLateWords } from "./late-words.ts";
-import type { KeepPlacement } from "./own-window.ts";
+import { type KeepPlacement, windowsIn } from "./own-window.ts";
 import { openPanel } from "./panel.ts";
 import type { Pictures } from "./pictures.ts";
 import { openReturnFocus } from "./return-focus.ts";
@@ -42,6 +42,7 @@ interface Given
     | "toolsToMarkWith"
     | "pointAt"
     | "pageSeen"
+    | "pageTrial"
     | "tryOn"
     | "hasReplies"
     | "hasRepository"
@@ -54,7 +55,7 @@ interface Given
   readonly session: Desk["session"] & Pick<DocumentSession, keyof WriteCalls | "readFile">;
   readonly finder: Finder;
   readonly slices: readonly PanelSlice[];
-  readonly nodeOfCallout: CalloutsOnPage["nodeOf"];
+  readonly boxesOfCallouts: CalloutsOnPage["boxes"];
   readonly left: LeftBehind | undefined;
   readonly keptFocus: () => KeptFocus;
 }
@@ -67,10 +68,11 @@ export function openDesk({
   pictures,
   finder,
   slices,
-  nodeOfCallout,
+  boxesOfCallouts,
   pointAt,
   toolsToMarkWith,
   pageSeen,
+  pageTrial,
   tryOn,
   hasReplies: isAnswered,
   hasRepository,
@@ -167,6 +169,7 @@ export function openDesk({
     explain,
     toolsToMarkWith,
     pageSeen,
+    pageTrial,
     tryOn,
     hasReplies: isAnswered,
     hasRepository,
@@ -177,11 +180,17 @@ export function openDesk({
   const keepPlacement: KeepPlacement = (window, change) => keepSetting(`windows.${window}`, change);
   const panel = openPanel(
     slices.flatMap((slice) => slice(desk)),
-    { root, keepPlacement, conversation, closeConversation: () => drafts.dismiss() },
+    {
+      root,
+      keepPlacement,
+      conversation,
+      closeConversation: () => drafts.dismiss(),
+      isSending: () => view?.drafts.some(({ id }) => drafts.isBeingSent(id)) ?? false,
+    },
   );
   const editor = openConversation(desk, {
     home: panel.home,
-    nodeOfCallout,
+    boxesOfCallouts,
     keepPlacement,
     kindsNow: () => commentKinds ?? view?.settings.commentKinds,
     neighborsOf: (opened) => neighborsOf([{ comments: listed }], opened),
@@ -400,7 +409,7 @@ export function openDesk({
     panel: panel.node,
     startPanelAt: panel.startAt,
     collapseForNow: panel.collapseForNow,
-    editor: editor.node,
+    windows: () => windowsIn(root),
     placeEditor: editor.place,
     expand: panel.expand,
     letsGo: late.letsGo,

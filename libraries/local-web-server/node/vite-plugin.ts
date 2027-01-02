@@ -6,17 +6,17 @@ import {
   findAnswer,
   forSockets,
   type Given,
+  hasSockets,
   joinSocket,
   methods,
   placeIn,
   sendAnswer,
 } from "./request-handler.ts";
 
+type Join = (request: IncomingMessage, socket: Duplex, head: Buffer) => void;
 interface Joinable {
-  on(
-    event: "upgrade",
-    join: (request: IncomingMessage, socket: Duplex, head: Buffer) => void,
-  ): unknown;
+  on(event: "upgrade", join: Join): unknown;
+  listenerCount(event: "upgrade"): number;
 }
 interface Server {
   readonly middlewares: {
@@ -29,6 +29,28 @@ interface Server {
     readonly logger: { warn(message: string): void };
     readonly server: { readonly middlewareMode: boolean | { readonly server: Joinable } };
   };
+}
+
+interface Member {
+  readonly isOwner: (request: IncomingMessage) => boolean;
+  readonly join: Join;
+}
+const membersOf = new WeakMap<Joinable, Map<string, Member>>();
+
+function joinServer(joined: Joinable, name: string, member: Member): void {
+  const known = membersOf.get(joined);
+  if (known) {
+    known.set(name, member);
+    return;
+  }
+  const members = new Map([[name, member]]);
+  membersOf.set(joined, members);
+  joined.on("upgrade", (request, socket, head) => {
+    const all = [...members.values()];
+    const isForNobodyElse = joined.listenerCount("upgrade") === 1;
+    const owner = all.find(({ isOwner }) => isOwner(request));
+    (owner ?? (isForNobodyElse ? all[0] : undefined))?.join(request, socket, head);
+  });
 }
 
 /** Vite takes this as a plugin, while developing and for a built copy. */
@@ -48,16 +70,16 @@ export function forVite(name: string, given: Given): VitePlugin {
     const { path } = placeIn(url);
     return asked.some((method) => findAnswer(given.answers, `${method} ${path}`));
   };
-  const hasSockets = Object.keys(given.answers).some((one) => one.startsWith(`${forSockets} `));
+  const isForSockets = hasSockets(given);
   const use = ({ middlewares, httpServer, config }: Server): void => {
     const { middlewareMode } = config.server;
     const joined = typeof middlewareMode === "object" ? middlewareMode.server : httpServer;
-    joined?.on("upgrade", (request, socket, head) => {
-      if (isOurs(request, forSockets)) {
-        void joinSocket(given, request, socket, head);
-      }
-    });
-    if (hasSockets && !joined) {
+    if (isForSockets && joined) {
+      joinServer(joined, name, {
+        isOwner: (request) => isOurs(request, forSockets),
+        join: (request, socket, head) => void joinSocket(given, request, socket, head),
+      });
+    } else if (isForSockets) {
       config.logger.warn(words.noServerToJoin.replace("{name}", name));
     }
     middlewares.use((request, response, next) => {

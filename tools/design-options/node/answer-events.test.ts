@@ -52,7 +52,7 @@ test("A choice is told at once, with the words that were still resting", () => {
   events.hear(words);
   events.hear(changed(words, { verdict: "no" }));
   const [first, ...others] = heard;
-  assert.deepEqual([first?.name, others], ["look.answered", []]);
+  assert.deepEqual([first?.name, others], ["design-round.answered", []]);
   assert.match(first?.text ?? "", /^Ripples: No\. “Too many rings\.” Keep: “The outer one\.”/);
   const example = JSON.parse(
     readFileSync(
@@ -79,7 +79,7 @@ test("Words that were still resting are told before the end, and nothing is told
   events.hear({ ...words, isFinished: true, words: "The frogs are too small." });
   assert.deepEqual(
     heard.map(({ name }) => name),
-    ["look.answered", "look.answered", "look.finished"],
+    ["design-round.answered", "design-round.answered", "design-round.finished"],
   );
   const last = events.close();
   assert.equal(heard.length, 3);
@@ -93,4 +93,38 @@ test("What was said on another day is not told again", () => {
   events.hear(changed(before, { wasPlayed: true }));
   events.close();
   assert.deepEqual(heard, []);
+});
+
+test("Nobody was told what was said about an option that the round no longer has.", () => {
+  const { heard, events, start } = listen(60_000);
+  const foam = { ...optionIn(start, ripples), id: "foam", name: "Foam" };
+  const sky = { ...optionIn(start, ripples), id: "red", name: "Red", verdict: "almost" };
+  const [water] = start.questions;
+  const answer = {
+    ...start,
+    questions: [
+      { ...water, options: [...(water?.options ?? []), { ...foam, words: "Softer." }] },
+      { id: "sky", question: "Which sky?", options: [sky] },
+    ],
+  } as DesignAnswer;
+  events.hear(answer);
+  assert.deepEqual(
+    heard.map(({ text }) => text),
+    [
+      "Foam, a removed option. “Softer.” (What does the water look like? 0 of 2 answered)",
+      "Red, a removed option: Almost. (Which sky? 0 of 2 answered)",
+    ],
+  );
+  assert.deepEqual(heard[1]?.data, {
+    question: "sky",
+    option: "red",
+    round: "frog-1",
+    verdict: "almost",
+    answered: 0,
+    of: 2,
+    isFinished: false,
+    file: "/answers/frog-1.json",
+  });
+  events.close();
+  assert.equal(heard.length, 2);
 });

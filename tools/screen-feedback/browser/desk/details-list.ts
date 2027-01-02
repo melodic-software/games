@@ -12,7 +12,7 @@ import {
 import type { Breadcrumb } from "../../core/recent.ts";
 import schema from "../../schemas/feedback-settings.schema.json" with { type: "json" };
 import { asControl } from "../controls.ts";
-import { quietKey } from "../keys.ts";
+import { quietButton } from "../keys.ts";
 import { nameOfPage, nameOfThing } from "../name-of-mark.ts";
 import type { Drafts } from "../slice.ts";
 import { word } from "../strings.ts";
@@ -29,7 +29,7 @@ export function detailsList(drafts: Drafts, send: () => Promise<void>) {
   let shown = "";
   const node = asControl("details", make("div", { class: "details", tabindex: -1 }));
   const about = { words: word("details.title"), name: word("details.name") };
-  const collapse = quietKey({ ...about, icon: "down", class: "collapse" }, () => {
+  const collapse = quietButton({ ...about, icon: "down", class: "collapse" }, () => {
     isOpen = !isOpen;
     show();
     if (isOpen) {
@@ -68,11 +68,11 @@ export function detailsList(drafts: Drafts, send: () => Promise<void>) {
   function draw(name: DetailName, lines: readonly Line[], isOut: boolean): HTMLElement {
     const title = titleOf(name);
     const change = isOut
-      ? quietKey(
+      ? quietButton(
           { words: word("details.putBack"), name: word("details.putBackName", { title }) },
           () => putBack(name),
         )
-      : quietKey(
+      : quietButton(
           { words: word("details.leaveOut"), name: word("details.leaveOutName", { title }) },
           () => leaveOut(name),
         );

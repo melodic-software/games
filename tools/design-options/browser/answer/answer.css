@@ -27,8 +27,6 @@
   gap: calc(0.5 * var(--u)) calc(0.625 * var(--u));
 }
 .answer .number {
-  display: grid;
-  place-items: center;
   min-width: calc(1.75 * var(--u));
   height: calc(1.75 * var(--u));
   border-radius: calc(0.25 * var(--u));
@@ -80,12 +78,12 @@
 .stage:not([data-pictures="3"]) .verdicts {
   grid-template-columns: repeat(3, 1fr);
 }
-.cap.verdict {
+.button.verdict {
   gap: calc(0.375 * var(--u));
-  padding: 0 calc(0.625 * var(--u));
+  padding-inline: calc(0.625 * var(--u));
 }
-.cap.verdict[aria-pressed="true"],
-.cap.verdict[aria-pressed="true"]:not([disabled]):hover {
+.button.verdict[aria-pressed="true"],
+.button.verdict[aria-pressed="true"]:not([disabled]):hover {
   background: var(--verdict);
   color: var(--on-mark);
 }
@@ -104,7 +102,7 @@
   flex-direction: column;
   gap: calc(0.25 * var(--u));
 }
-.labeled > span {
+.labeled > span:first-child {
   display: flex;
   align-items: center;
   gap: calc(0.5 * var(--u));
@@ -112,7 +110,7 @@
   font-weight: 700;
   line-height: 1.2;
 }
-.labeled > span kbd {
+.labeled > span:first-child kbd {
   height: 1.4em;
 }
 .labeled small {
@@ -120,10 +118,22 @@
   font-size: max(13px, calc(0.8125 * var(--u)));
   line-height: 1.2;
 }
-.answer .field {
+.field-area {
   flex: 1;
-  min-height: calc(3.3 * var(--u));
-  padding: calc(0.375 * var(--u)) calc(0.625 * var(--u));
+  min-height: calc(3.1875 * var(--u));
+  container-type: size;
+}
+.answer .field {
+  --field-above: round(0.375 * var(--u), 1px);
+  --field-beside: calc(0.625 * var(--u));
+  --field-spare: calc(
+    100cqh -
+    2 *
+    var(--field-above) -
+    round(down, 100cqh - 2 * var(--field-above), 1lh)
+  );
+  display: block;
+  height: calc(100cqh - 2px);
   font-size: calc(0.9375 * var(--u));
   line-height: 1.3;
 }
@@ -182,7 +192,7 @@
 }
 
 @container frame (max-width: 84em) {
-  .answer .field {
+  .field-area {
     min-height: calc(6 * var(--u));
   }
   .asked {
@@ -194,8 +204,8 @@
   }
 }
 @media (forced-colors: active) {
-  .cap.verdict[aria-pressed="true"],
-  .cap.verdict[aria-pressed="true"]:not([disabled]):hover {
+  .button.verdict[aria-pressed="true"],
+  .button.verdict[aria-pressed="true"]:not([disabled]):hover {
     background: Highlight;
     color: HighlightText;
   }

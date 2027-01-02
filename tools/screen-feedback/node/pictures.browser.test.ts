@@ -261,40 +261,63 @@ test("a page is hidden for a moment only, and a doubt says so", inBrowser, async
   assert.equal(await hide(), false, "the browser shows a picture from before");
 });
 
-test("a frame that hangs costs the picture and not the comment", inBrowser, async () => {
-  await using cleanUp = new AsyncDisposableStack();
-  const { open, ask } = await openLoop(cleanUp);
-  const page = await open("/page");
+async function hangNow(page: Page): Promise<void> {
   await page.evaluate(async () => {
-    const frame = document.createElement("iframe");
-    frame.src = `http://localhost:${location.port}/stuck`;
-    const isThere = new Promise((there) => frame.addEventListener("load", there));
-    document.body.append(frame);
-    await isThere;
-  });
-  const person = await personAt(page);
-  await person.press("Point");
-  await person.mayMark();
-  await page.evaluate(() => {
-    const isHidden = new MutationObserver(() => Reflect.set(globalThis, "wasHidden", true));
-    for (const host of document.querySelectorAll("[data-screen-feedback]")) {
-      isHidden.observe(host, { attributeFilter: ["style"] });
-    }
+    const hangs = new Promise((resolve) => addEventListener("message", resolve, { once: true }));
     window.frames[0]?.postMessage("", "*");
+    await hangs;
   });
-  await page.mouse.click(60, 60);
-  await person.sees("Add");
-  await person.write("Look");
-  await person.press("Send now");
-  await person.sees("Sent · No screenshot: the page did not answer in time.");
-  const { text, screenshots } = (await ask({ word: "comments", comment: "c1" })).comment;
-  assert.deepEqual([text, screenshots[0].noScreenshot], ["Look", whyNoScreenshot["late-finding"]]);
-  await page.frames()[1]?.evaluate(() => undefined);
-  const longEnoughToHide = 200;
-  await page.waitForTimeout(longEnoughToHide);
-  const wasHidden = await page.evaluate(() => Reflect.has(globalThis, "wasHidden"));
-  assert.equal(wasHidden, false, "nothing is hidden for no picture");
-});
+}
+async function hangWhenHiding(page: Page): Promise<void> {
+  await page.frames()[1]?.evaluate(() => {
+    const beginsToHide = new MutationObserver(() => {
+      beginsToHide.disconnect();
+      Reflect.get(globalThis, "hang")();
+    });
+    for (const host of document.querySelectorAll("[data-screen-feedback]")) {
+      beginsToHide.observe(host, { attributeFilter: ["style"] });
+    }
+  });
+}
+for (const [when, letHang, late] of [
+  ["that hangs", hangNow, "late-finding"],
+  ["that begins to hang while the tool hides", hangWhenHiding, "late-hiding"],
+] as const) {
+  test(`a frame ${when} costs the picture and not the comment`, inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { open, ask } = await openLoop(cleanUp);
+    const page = await open("/page");
+    await page.evaluate(async () => {
+      const frame = document.createElement("iframe");
+      frame.src = `http://localhost:${location.port}/stuck`;
+      const isThere = new Promise((there) => frame.addEventListener("load", there));
+      document.body.append(frame);
+      await isThere;
+    });
+    const person = await personAt(page);
+    await person.press("Point");
+    await person.mayMark();
+    await page.evaluate(() => {
+      const isHidden = new MutationObserver(() => Reflect.set(globalThis, "wasHidden", true));
+      for (const host of document.querySelectorAll("[data-screen-feedback]")) {
+        isHidden.observe(host, { attributeFilter: ["style"] });
+      }
+    });
+    await letHang(page);
+    await page.mouse.click(60, 60);
+    await person.sees("Add");
+    await person.write("Look");
+    await person.press("Send now");
+    await person.sees("Sent · No screenshot: the page did not answer in time.");
+    const { text, screenshots } = (await ask({ word: "comments", comment: "c1" })).comment;
+    assert.deepEqual([text, screenshots[0].noScreenshot], ["Look", whyNoScreenshot[late]]);
+    await page.frames()[1]?.evaluate(() => undefined);
+    const longEnoughToHide = 200;
+    await page.waitForTimeout(longEnoughToHide);
+    const wasHidden = await page.evaluate(() => Reflect.has(globalThis, "wasHidden"));
+    assert.equal(wasHidden, false, "nothing is hidden for no picture");
+  });
+}
 
 test("a strict page that scrolls shows neither secrets nor the tool", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();

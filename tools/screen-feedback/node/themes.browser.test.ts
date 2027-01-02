@@ -99,3 +99,20 @@ test("the main color stays while the page scrolls", inBrowser, async () => {
   await setTimeout(600);
   assert.equal(await accentColor(), green);
 });
+
+test("the frame of a theme card begins where the words above it begin", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { person } = await openThemes(cleanUp);
+  const [words, card, frame] = await person.look((root) =>
+    [".themes-about", ".theme-card", '.theme-key[aria-pressed="true"]'].map(
+      (place) => root.querySelector(place)?.getBoundingClientRect().x,
+    ),
+  );
+  const spread = await person.look((root) => {
+    const chosen = root.querySelector('.theme-key[aria-pressed="true"]') ?? root.host;
+    return getComputedStyle(chosen).boxShadow.includes("inset");
+  });
+  assert.equal(card, words);
+  assert.equal(frame, words);
+  assert.ok(spread, "the frame is drawn inside the card");
+});

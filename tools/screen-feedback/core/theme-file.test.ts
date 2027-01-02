@@ -120,5 +120,5 @@ test("a name that is taken gets a number, and never more than 40 characters", ()
   assert.equal(freeName("Light", shelf), "Light");
   assert.equal(freeName("NEON", shelf), "NEON 3");
   assert.equal(freeName(long, shelf), `${"a".repeat(37)} 2`);
-  assert.equal(freeName(`${"b".repeat(40)} changed`, shelf), "b".repeat(40));
+  assert.equal(freeName(`${"b".repeat(40)} modified`, shelf), "b".repeat(40));
 });

@@ -75,7 +75,7 @@ export function openPracticeRound(round: DesignRound = smallRound()) {
   async function start(...more: readonly string[]): Promise<string> {
     port ??= String(await freePort());
     trouble = "";
-    const words = ["choose-look", "--round", roundFile, "--port", port, "--json", ...more];
+    const words = ["open-design-round", "--round", roundFile, "--port", port, "--json", ...more];
     const started = spawn(process.execPath, [toolbox, "--root", repository, ...words], {
       cwd: folder,
       env: { ...process.env, XDG_CONFIG_HOME: join(folder, "no-settings") },
@@ -125,6 +125,7 @@ export function openPracticeRound(round: DesignRound = smallRound()) {
     answerFile,
     start,
     stop,
+    said: (): string => trouble,
     events,
     answer,
     verdicts: (): Record<string, string> =>

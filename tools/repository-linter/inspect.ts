@@ -1,6 +1,11 @@
-import { whatIsCheckedOut } from "./outgoing-commits.ts";
 import type { Report } from "./report.ts";
-import { listFiles, openRepository, type Repository } from "./repository.ts";
+import {
+  InvalidJson,
+  listFiles,
+  type Opening,
+  openRepository,
+  type Repository,
+} from "./repository.ts";
 import { checkReferences } from "./rules/asset-references.ts";
 import { checkAssets } from "./rules/assets.ts";
 import { checkBrowserAutomation } from "./rules/browser-automation.ts";
@@ -22,6 +27,7 @@ import { checkPublishing } from "./rules/publishing.ts";
 import { checkFormats } from "./rules/schemas.ts";
 import { checkStyleVariables } from "./rules/style-variables.ts";
 import { checkUses } from "./rules/uses.ts";
+import { Selection } from "./selection.ts";
 import { type RuleName, readSettings, runs, settingsFile } from "./settings.ts";
 
 type Check = (repository: Repository, report: Report) => void | Promise<void>;
@@ -51,14 +57,30 @@ export const rulesAfterLayout: readonly (readonly [RuleName, Check])[] = [
 export async function inspect(
   root: string,
   report: Report,
-  outgoing = whatIsCheckedOut(root),
-  settings = readSettings(root),
+  opening: Opening = {},
 ): Promise<Repository | undefined> {
-  checkFormats({ root, files: listFiles(root), settings }, report);
+  try {
+    return await applyRules(root, report, opening);
+  } catch (error) {
+    if (!(error instanceof InvalidJson)) {
+      throw error;
+    }
+    error.reportTo(report);
+    return undefined;
+  }
+}
+
+async function applyRules(
+  root: string,
+  report: Report,
+  { outgoing, selection = Selection.everything, settings = readSettings(root) }: Opening,
+): Promise<Repository | undefined> {
+  const files = listFiles(root, selection);
+  checkFormats({ root, files, selection, settings }, report);
   if (report.problems.length > 0) {
     return undefined;
   }
-  const repository = openRepository(root, outgoing, settings);
+  const repository = openRepository(root, { ...(outgoing && { outgoing }), selection, settings });
   checkLayout(repository, report);
   if (report.problems.length > 0) {
     return undefined;

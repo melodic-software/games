@@ -57,6 +57,15 @@ test("a price tag returns only after the picture has moved well away", () => {
   assert.equal(isOffAfter(true, 121), false);
 });
 
+test("a price tag wanted beyond the edge moves off the picture as it does at the edge", () => {
+  const picture = { x: 0, y: 200, width: 200, height: 200 };
+  const placeFrom = (x: number) =>
+    placeLabels([{ ...priceTag, x, y: 380 }], { boundary: page, protectedArea: picture }, settings);
+  const atTheEdge = placeFrom(0);
+  assert.equal(atTheEdge[0]?.isOffProtectedArea, true);
+  assert.deepEqual(placeFrom(-200), atTheEdge);
+});
+
 test("a label that has no free place is left out, and the others keep theirs", () => {
   const shelf = { x: 0, y: 0, width: 100, height: 50 };
   const tag = { ...priceTag, x: 10, y: 10 };

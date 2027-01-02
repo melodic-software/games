@@ -28,6 +28,7 @@ import type { DocumentSession, UnstoredFile } from "../core/wire.ts";
 import type { AdapterHere } from "./adapters/hear-adapter.ts";
 import type { Files } from "./desk/files.ts";
 import type { Mark as MarkOnPage } from "./surface/draw-marks.ts";
+import type { PageTrial } from "./surface/page-trial.ts";
 
 export interface ToolGroup {
   readonly title: string;
@@ -136,6 +137,7 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   toolsToMarkWith(): readonly Tool[];
   explain(error: unknown): string;
   pageSeen(): PageSeen;
+  readonly pageTrial: PageTrial;
   tryOn(look: LookValues | undefined): void;
   readonly hasReplies: boolean;
   readonly hasRepository: boolean;
@@ -152,7 +154,7 @@ export interface PanelPart extends Shown {
   readonly tools?: readonly Tool["name"][];
   prefer?(tools: readonly Tool["name"][]): void;
 }
-export type SmallForm = "closed" | "open";
+export type SmallForm = "closed" | "field" | "open";
 export interface PanelWindow extends Shown {
   readonly place: "window";
   readonly name: string;
@@ -184,6 +186,7 @@ export interface CalloutsOnPage {
   answerTo(callout: Callout): Answering;
   calloutAt(element: Element): Callout | undefined;
   nodeOf(callout: string): HTMLElement | undefined;
+  boxes(): readonly Box[];
   under(boxes: readonly Box[]): readonly string[];
   open(callout: string): void;
 }
@@ -199,7 +202,7 @@ interface ShownCallouts extends CalloutsOnPage {
 export interface AroundCallouts extends Pick<Desk, "screen"> {
   readonly host: HTMLElement;
   readonly panel: HTMLElement;
-  readonly editor: HTMLElement;
+  readonly windows: () => readonly HTMLElement[];
   readonly comment: (answering: Required<Answering>) => void;
   readonly goTo: (target: string) => void;
   readonly moved: () => void;
