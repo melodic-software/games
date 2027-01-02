@@ -2,7 +2,6 @@ import type { PersistentProfile } from "../../browser-adapter.ts";
 import { persistentProfile } from "../local-chromium.ts";
 import { openPersistentWindow } from "../open-window.ts";
 
-/** Nobody sees its windows: they are on a hidden desktop of Windows, or are drawn nowhere. */
 export async function profileWithoutScreen(
   browser: string,
   parent: string,

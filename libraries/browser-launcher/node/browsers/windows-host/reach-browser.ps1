@@ -14,12 +14,20 @@ $whole = [Threading.CancellationToken]::None
 $asText = [Net.WebSockets.WebSocketMessageType]::Text
 $allWords = "--user-data-dir=`"$Folder`" --remote-debugging-port=0 $Words"
 $portFile = Join-Path $Folder 'DevToolsActivePort'
+$lockFile = Join-Path $Folder 'lockfile'
 
 . (Join-Path $PSScriptRoot 'find-program.ps1')
 . (Join-Path $PSScriptRoot 'end-of-run.ps1')
 if ($Desktop) { Add-Type -Path (Join-Path $PSScriptRoot 'hidden-desktop.cs') }
 
+function Clear-LastPage {
+    if (Test-Path -LiteralPath $lockFile) { return }
+    Get-ChildItem -LiteralPath $Folder -Directory -Depth 1 -Filter 'Sessions*' -ErrorAction Ignore |
+        Remove-Item -Recurse -Force -ErrorAction Ignore
+}
+
 function Open-Browser {
+    Clear-LastPage
     if ($Desktop) { [HiddenDesktop]::Start($Desktop, $program, $allWords) }
     else { Start-Process -FilePath $program -ArgumentList $allWords -PassThru }
 }

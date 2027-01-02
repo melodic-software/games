@@ -8,11 +8,16 @@ concurrency:
   group: measure-sign-ins-on-windows
   cancel-in-progress: true
 jobs:
-  run-trial-windows:
-    name: Try Windows
+  test-windows:
+    name: Test Windows ${{ matrix.version }} ${{ matrix.part }}
     if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [new, unrepaired]
+        part: [1, 2]
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -26,18 +31,23 @@ jobs:
           cache: npm
       - name: Install packages
         run: npm ci --ignore-scripts
-      - name: Try with Chrome on Windows
+      - name: Test with the browser of Windows
         shell: bash
         working-directory: libraries/browser-launcher
-        timeout-minutes: 15
+        timeout-minutes: 30
         env:
-          PERSISTENT_BROWSER: windows-chrome
-        run: node node/persistent-profile/trial.ts
-  run-trial-linux:
-    name: Try Linux
+          VERSION: ${{ matrix.version }}
+        run: node/many-rounds.sh "$VERSION" on-windows
+  test-linux:
+    name: Test Linux ${{ matrix.version }} ${{ matrix.part }}
     if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
     runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
-    timeout-minutes: 30
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [new, unrepaired]
+        part: [1, 2]
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -55,18 +65,20 @@ jobs:
         run: npx playwright-core install --with-deps chromium
       - name: Install a screen
         run: sudo apt-get install -y --no-install-recommends xvfb xdotool imagemagick
-      - name: Try with Chromium
+      - name: Test with Chromium
         working-directory: libraries/browser-launcher
-        timeout-minutes: 12
-        run: node node/persistent-profile/trial.ts
+        timeout-minutes: 25
+        env:
+          VERSION: ${{ matrix.version }}
+        run: node/many-rounds.sh "$VERSION" test
       - name: Close the window as a person does
         working-directory: libraries/browser-launcher
-        timeout-minutes: 6
+        timeout-minutes: 5
         env:
           TRIAL_SCREEN: /tmp/pictures
         run: mkdir -p /tmp/pictures && xvfb-run -s "-screen 0 1000x700x24" node node/persistent-profile/trial.ts
       - name: Keep the pictures
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: pictures
+          name: pictures-${{ matrix.version }}-${{ matrix.part }}
           path: /tmp/pictures

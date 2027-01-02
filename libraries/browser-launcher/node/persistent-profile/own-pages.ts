@@ -22,7 +22,6 @@ interface Message {
 
 export class LateWindow extends Error {}
 
-/** Playwright sees the window that shows `url` and what is opened from it or in it, and no page of another tool. */
 export async function connectToOwnPages(
   { stdin, stdout }: ChildProcessWithoutNullStreams,
   url: string,
@@ -72,6 +71,9 @@ export async function connectToOwnPages(
       if (!sessionId && method === "Target.setAutoAttach") {
         await take(await window.promise);
         transport.onmessage?.({ id, result: {} });
+        for (const targetId of others) {
+          void takeFromOwnWindow(targetId);
+        }
       } else if (!sessionId && method === "Target.createTarget") {
         transport.onmessage?.({ ...(await openWindow(params)), id });
       } else {

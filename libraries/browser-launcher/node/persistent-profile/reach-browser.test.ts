@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import {
   existsSync,
@@ -52,7 +52,9 @@ function reachWith(t: TestContext, ending: string) {
     rmSync(join(folder, "SingletonLock"), { force: true });
     symlinkSync(`some-computer-${processId}`, join(folder, "SingletonLock"));
   };
-  return { folder, begin, countStarts, lockBy };
+  const lastPages = join(folder, "Toolbox", "Sessions");
+  mkdirSync(lastPages, { recursive: true });
+  return { begin, countStarts, folder, lastPages, lockBy };
 }
 
 test("A window was handed over to a starting browser again and again.", options, async (t) => {
@@ -62,6 +64,17 @@ test("A window was handed over to a starting browser again and again.", options,
   assert.equal(await countStarts(1), 1);
   lockBy(process.ppid);
   assert.equal(await countStarts(2), 2);
+});
+
+test("The last pages came back, or a running browser lost its own.", options, async (t) => {
+  const { begin, countStarts, lastPages, lockBy } = reachWith(t, "exit 0");
+  lockBy(process.pid);
+  begin();
+  await countStarts(1);
+  assert.ok(existsSync(lastPages));
+  lockBy(spawnSync("true").pid);
+  await countStarts(2);
+  assert.ok(!existsSync(lastPages));
 });
 
 test("Two browsers that started at the same moment ended the tool.", options, async (t) => {
