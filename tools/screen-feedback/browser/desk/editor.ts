@@ -231,7 +231,7 @@ export function openEditor(
     number.hidden = !known;
     if (known) {
       say(number, String(known.number));
-      number.className = `badge number ${known.status}`;
+      number.className = `number ${known.status}`;
     }
   }
   function showMessages(known: KnownComment | undefined, item: Draft["item"]): void {
