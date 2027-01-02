@@ -146,7 +146,7 @@ async function unseenStops({ page, person }: { page: Page; person: Person }): Pr
   for (let isInside = true, last = ""; isInside; ) {
     const { name, isSeen } = await person.look((root) => {
       const held = root.activeElement;
-      const stop = held?.closest(".lever, .number-window") ?? held;
+      const stop = held?.closest(".radio-group, .number-window") ?? held;
       const { x, y, width, height } = stop?.getBoundingClientRect() ?? new DOMRect();
       const isSeenAt = (down: number): boolean => {
         const top = root.elementFromPoint(x + width / 2, y + down);
@@ -219,7 +219,7 @@ test(
     const { keysAtRight, weights } = await person.look((root) => {
       const edgesOf = (one: Element | null | undefined): DOMRect =>
         one?.getBoundingClientRect() ?? new DOMRect();
-      const lines = [...root.querySelectorAll(".theme-sample-line:has(.cap)")];
+      const lines = [...root.querySelectorAll(".theme-sample-line:has(.button)")];
       return {
         keysAtRight: lines.every((line) => {
           const [first, last] = [line.firstElementChild, line.lastElementChild].map(edgesOf);
@@ -246,7 +246,7 @@ test(
     assert.equal(chosen?.length, 1);
     assert.equal(others?.includes(chosen?.[0] ?? ""), false);
     const [ofName, ofKey] = await person.look((root) =>
-      [".theme-name", ".quiet"].map((part) => {
+      [".theme-name", ".quiet-button"].map((part) => {
         const box = root.querySelector(`.theme-card ${part}`)?.getBoundingClientRect();
         return [Math.round(box?.top ?? 0), Math.round(box?.bottom ?? 0)];
       }),

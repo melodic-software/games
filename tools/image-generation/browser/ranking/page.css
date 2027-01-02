@@ -90,10 +90,10 @@
   text-align: right;
   white-space: nowrap;
 }
-.strip .quiet {
+.strip .quiet-button {
   font-size: var(--u);
 }
-:where(.strip .quiet) kbd {
+:where(.strip .quiet-button) kbd {
   display: grid;
   place-items: center;
   min-width: calc(1.5 * var(--u));
@@ -105,7 +105,7 @@
   color: var(--on-paint);
   font-size: calc(0.9375 * var(--u));
 }
-.strip .quiet:hover {
+.strip .quiet-button:hover {
   background: var(--on-paint-hover);
 }
 
@@ -186,7 +186,7 @@
   height: 100%;
   padding-right: calc(var(--number) * 0.2);
 }
-.cap.number {
+.button.number {
   --lift: calc(var(--number) * 0.08);
 
   width: calc(var(--number) * 0.72);
@@ -249,7 +249,7 @@
   animation: seat 200ms var(--press);
   --edge: max(4px, calc(var(--number) * 0.075));
 }
-.ranked .cap.number {
+.ranked .button.number {
   background: var(--place);
 }
 .refused .frame {
@@ -544,7 +544,7 @@ figcaption .place-name {
   max-width: 90ch;
   margin-top: calc(3 * var(--u));
 }
-[data-liking="skipped"] .cap {
+[data-liking="skipped"] .button {
   margin-top: 1em;
 }
 

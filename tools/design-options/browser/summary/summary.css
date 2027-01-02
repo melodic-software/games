@@ -89,7 +89,7 @@
   flex: 0 1 auto;
   min-height: calc(8 * var(--u));
 }
-.last-words .cap.go {
+.last-words .button.go {
   flex: none;
   text-wrap: balance;
   min-height: calc(3 * var(--u));

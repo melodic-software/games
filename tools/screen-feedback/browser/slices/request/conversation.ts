@@ -4,7 +4,7 @@ import type { Reply } from "#core/generated/feedback-log.ts";
 import type { RequestThread } from "#core/log.ts";
 import { textOf } from "#core/text.ts";
 
-import { quietKey } from "../../keys.ts";
+import { quietButton } from "../../keys.ts";
 import type { Desk } from "../../slice.ts";
 import { word } from "../../strings.ts";
 
@@ -27,7 +27,7 @@ export function conversation({ drafts }: Pick<Desk, "drafts">) {
     row(
       word("status.draft"),
       textOf(item),
-      quietKey({ words: word("request.change"), help: word("request.reopenHelp") }, () =>
+      quietButton({ words: word("request.change"), help: word("request.reopenHelp") }, () =>
         drafts.begin({ item }),
       ),
     );

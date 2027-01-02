@@ -30,7 +30,7 @@
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: start;
 }
-.callout-head .quiet {
+.callout-head .quiet-button {
   min-width: calc(var(--target) - 0.25 * var(--u));
   min-height: var(--first-line);
   padding: 0 var(--space-tight);

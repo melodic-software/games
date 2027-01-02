@@ -4,7 +4,7 @@ import { declarationsOf, lookOn } from "#core/look.ts";
 import { type ThemeOnShelf, valuesAtStart } from "#core/settings.ts";
 import type { PageSeen } from "#core/theme-colors.ts";
 
-import { quietKey } from "../../keys.ts";
+import { quietButton } from "../../keys.ts";
 import { word } from "../../strings.ts";
 
 function sampleOf({ values }: ThemeOnShelf, page: PageSeen): HTMLElement {
@@ -24,8 +24,8 @@ function sampleOf({ values }: ThemeOnShelf, page: PageSeen): HTMLElement {
     make(
       "span",
       { class: "theme-sample-line" },
-      make("span", { class: "cap small" }, word("editor.add")),
-      make("span", { class: "cap small go" }, word("themes.sampleKey")),
+      make("span", { class: "button small" }, word("editor.add")),
+      make("span", { class: "button small go" }, word("themes.sampleKey")),
     ),
   );
   sample.style.cssText = declarationsOf(lines);
@@ -53,7 +53,7 @@ export function themeCard(theme: ThemeOnShelf, { page, choose, offer }: Given) {
     sampleOf(theme, page),
     make("span", { class: "theme-name" }, name),
   );
-  const more = quietKey(
+  const more = quietButton(
     {
       words: "",
       icon: { name: "more", lines: "M3 8h.1M8 8h.1M13 8h.1" },

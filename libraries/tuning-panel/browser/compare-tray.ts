@@ -1,4 +1,4 @@
-import { cap, make, openMenu, say, setLatched, setWords } from "@melodic-software/design-system";
+import { button, make, openMenu, say, setLatched, setWords } from "@melodic-software/design-system";
 import {
   otherSlot,
   type Slot,
@@ -64,10 +64,10 @@ export function compareTray({ state, store, keys, showBoth }: Given): CompareTra
   const rows = slots.map((slot) => {
     const name = make("span", { class: "set-name" });
     const edited = make("span", { class: "set-edited" }, word("sets.edited"));
-    const use = cap({ words: "" }, () => book.activate(state.subject, slot), "small");
+    const use = button({ words: "" }, () => book.activate(state.subject, slot), "small");
     use.classList.add("set", `set-${slot.toLowerCase()}`);
     use.append(make("b", {}, slot), make("span", { class: "set-words" }, name, edited));
-    const more = cap(
+    const more = button(
       { words: "", icon: "down", name: word("sets.putAnother", { set: slot }) },
       () => void offerSets(slot, more),
       "small",
@@ -92,7 +92,7 @@ export function compareTray({ state, store, keys, showBoth }: Given): CompareTra
       book.activate(subject, otherSlot[beforePeek.slot]);
     }
   }
-  const look = cap(
+  const look = button(
     { words: word("sets.hold", { set: otherSlot.A }), shortcut: keys.other.toUpperCase() },
     () => undefined,
     "small",
@@ -116,13 +116,13 @@ export function compareTray({ state, store, keys, showBoth }: Given): CompareTra
   look.addEventListener("keyup", () => peek(false));
   look.addEventListener("blur", () => peek(false));
 
-  const copy = cap(
+  const copy = button(
     { words: word("sets.copyTo", { set: otherSlot.A }) },
     () => book.copyToOther(state.subject),
     "small",
   );
   copy.title = word("sets.copyHelp");
-  const both = cap(
+  const both = button(
     { words: word("sets.sideBySide"), shortcut: keys.both.toUpperCase() },
     toggleBoth,
     "small",

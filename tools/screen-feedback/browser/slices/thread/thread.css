@@ -44,7 +44,7 @@
   padding-block: var(--ring);
   background: var(--paint);
 }
-.filters .lever {
+.filters .radio-group {
   width: 100%;
 }
 .filters small {

@@ -5,7 +5,7 @@ import type { WindowPlacement } from "../../core/generated/feedback-settings.ts"
 import type { Corners } from "../dock/corners.ts";
 import { openDock } from "../dock/dock.ts";
 import { positionKey } from "../dock/position-key.ts";
-import { quietKey } from "../keys.ts";
+import { quietButton } from "../keys.ts";
 import type { Pane } from "../panes/panes.ts";
 import type { View } from "../slice.ts";
 import { word } from "../strings.ts";
@@ -65,11 +65,11 @@ export function ownWindow({
     offers,
   });
   const leave = word("dock.detach", { title: pane.title });
-  const pullOut = quietKey({ words: "", icon: out, name: leave, class: "out" }, () => {
+  const pullOut = quietButton({ words: "", icon: out, name: leave, class: "out" }, () => {
     dock.goTo(outside.find((one) => dock.takenBy(one) === undefined) ?? "floating");
     focus(putBack);
   });
-  const putBack = quietKey({ words: "", icon: back, name: word("dock.panel") }, () => {
+  const putBack = quietButton({ words: "", icon: back, name: word("dock.panel") }, () => {
     dock.goTo("panel");
     focus(pullOut);
   });

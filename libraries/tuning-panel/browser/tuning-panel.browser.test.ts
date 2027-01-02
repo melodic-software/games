@@ -29,7 +29,7 @@ test("The right edges differed where the list had a scrollbar.", inBrowser, asyn
     const list = page.locator(".value-list");
     assert.ok(await list.evaluate((one) => one.scrollHeight > one.clientHeight), "the list rolls");
     const edges = await Promise.all(
-      [".value-list > *", ".value-help", ".finder", ".value-panel > .lever"].map((one) =>
+      [".value-list > *", ".value-help", ".finder", ".value-panel > .radio-group"].map((one) =>
         boxes(page, one),
       ),
     );
@@ -50,7 +50,7 @@ test("A value that was found in another list could not be reached.", inBrowser, 
   const page = await openPanel(t, { count: 3 });
   await page.locator(".finder input").fill("crumbs");
   await page.getByRole("button", { name: "Go to Toaster" }).click();
-  await page.locator(".lever [aria-checked=true]", { hasText: "Toaster" }).waitFor();
+  await page.locator(".radio-group [aria-checked=true]", { hasText: "Toaster" }).waitFor();
   assert.equal(await page.locator(".finder input").inputValue(), "", "the search is over");
   assert.ok(await page.locator(".value-list").getByText("Crumbs").first().isVisible());
 });
@@ -70,7 +70,7 @@ test(
     await page.keyboard.press("Control+z");
     await page.waitForFunction(() => {
       const root = document.querySelector("[data-screen]")?.shadowRoot;
-      return root?.querySelector(".row .fader")?.getAttribute("aria-valuenow") === "5";
+      return root?.querySelector(".row .slider")?.getAttribute("aria-valuenow") === "5";
     });
     await number.fill("99");
     await page.keyboard.press("Enter");
@@ -175,7 +175,7 @@ test(
 test("The other set stayed when the browser took the touch away.", inBrowser, async (t) => {
   const page = await compareKites(t);
   await page.getByRole("radio", { name: "Knotted rope" }).click();
-  const hold = page.locator(".set-keys .cap").first();
+  const hold = page.locator(".set-keys .button").first();
   await hold.dispatchEvent("pointerdown");
   await page.locator(".set-b[aria-pressed=true]").waitFor();
   await hold.dispatchEvent("pointercancel");
@@ -189,7 +189,7 @@ test("Undo by key left a value among the changed ones.", inBrowser, async (t) =>
   await page.getByRole("slider", { name: "Value 1", exact: true }).focus();
   await page.keyboard.type("7");
   await page.keyboard.press("Enter");
-  await page.locator(".finder .cap").click();
+  await page.locator(".finder .button").click();
   assert.ok(await page.locator(".list-empty").isHidden());
   await page.keyboard.press("Control+z");
   await page.locator(".list-empty").waitFor();
@@ -206,7 +206,7 @@ test("Among the changed values stood one that was back at its start.", inBrowser
   await slider.focus();
   await page.keyboard.type("7");
   await page.keyboard.press("Enter");
-  await page.locator(".finder .cap").click();
+  await page.locator(".finder .button").click();
   await page.keyboard.press("b");
   await page.locator(".set-b").click();
   await none.waitFor();
@@ -255,7 +255,7 @@ test("A row of its own showed the start from before startHere.", inBrowser, asyn
     book.set(spot, 8);
     book.startHere("Stapler");
     const back = node.querySelector<HTMLElement>(".row-back");
-    const notch = node.querySelector<HTMLElement>(".fader-start");
+    const notch = node.querySelector<HTMLElement>(".slider-start");
     return [back?.title, back?.textContent, notch?.style.left];
   });
   assert.deepEqual(seen, ["Reset Value 1 to 8", "8", "80%"]);

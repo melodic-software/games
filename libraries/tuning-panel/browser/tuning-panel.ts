@@ -1,14 +1,14 @@
 import {
   type Box,
-  cap,
+  button,
   type HelpRow,
   type KeyAction,
   keepInside,
-  lever,
   make,
   type PartsScreen,
   placeBeside,
-  quietKey,
+  quietButton,
+  radioGroup,
   say,
   unitOf,
   windowBox,
@@ -87,7 +87,7 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
     }
   });
   const title = make("h2", { class: "title" });
-  const subjects = lever({
+  const subjects = radioGroup({
     name: word("values.whose"),
     options: book.subjects.map((subject) => ({ value: subject, words: book.titleOf(subject) })),
     now: state.subject,
@@ -97,13 +97,13 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
     },
     look: "roomy",
   });
-  const everything = cap(
+  const everything = button(
     { words: word("values.all"), shortcut: keys.open.toUpperCase() },
     () => open(),
     "small",
   );
   const sheet = store && saveSheet({ book, subjectNow: () => state.subject }, store);
-  const save = cap(
+  const save = button(
     { words: word("save.save"), shortcut: word("key.control", { key: "S" }) },
     () => sheet?.open(),
     "small",
@@ -123,7 +123,7 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
       "header",
       {},
       title,
-      quietKey(
+      quietButton(
         { words: "", icon: "close", shortcut: word("key.escape"), name: word("values.close") },
         close,
       ),

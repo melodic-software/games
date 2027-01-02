@@ -1,4 +1,4 @@
-import { cap, keepDrafts, make, openScreen, reasonOf } from "@melodic-software/design-system";
+import { button, keepDrafts, make, openScreen, reasonOf } from "@melodic-software/design-system";
 import { languageNow } from "@melodic-software/localization";
 
 import { askOpening, askResult, finish } from "./api-client.ts";
@@ -33,7 +33,7 @@ function putTrouble(title: string, words: string): void {
       { class: "message" },
       make("h1", { class: "title" }, title),
       make("p", {}, words),
-      cap(again, () => location.reload(), "go"),
+      button(again, () => location.reload(), "go"),
     ),
     title,
   );

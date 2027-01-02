@@ -9,7 +9,7 @@ import type { KnownComment } from "#core/query.ts";
 import { textOf } from "#core/text.ts";
 import { hasUnreadReply, isStep, timeOfLastReply } from "#core/unread-reply.ts";
 
-import { quietKey } from "../../keys.ts";
+import { quietButton } from "../../keys.ts";
 import { nameOfMark, nameOfPage } from "../../name-of-mark.ts";
 import { openRows } from "../../rows.ts";
 import { saidIn } from "../../said-in.ts";
@@ -215,7 +215,7 @@ const draw = (row: Row, acts: Acts): HTMLElement => {
     ),
     targetToShow === undefined
       ? undefined
-      : quietKey({ words: "", icon: "spot", name: word("thread.showPlaceOf", { number }) }, () =>
+      : quietButton({ words: "", icon: "spot", name: word("thread.showPlaceOf", { number }) }, () =>
           acts.goTo(targetToShow),
         ),
   );

@@ -59,8 +59,8 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
     const { panel, hint, keys } = await boxes(stage);
     assert.deepEqual(panel, before.panel);
     assert.ok(hint.height > 0 && hint.bottom < panel.top, "the hint stands above the panel");
-    const [lever, approve, changes] = keys.map(({ top, bottom }) => (top + bottom) / 2);
-    assert.ok(approve === changes && Math.abs(Number(lever) - Number(approve)) < 4, "one row");
+    const [kinds, approve, changes] = keys.map(({ top, bottom }) => (top + bottom) / 2);
+    assert.ok(approve === changes && Math.abs(Number(kinds) - Number(approve)) < 4, "one row");
   });
 
   test("it stays small after sending, until the person opens it", inBrowser, async () => {

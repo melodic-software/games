@@ -131,10 +131,10 @@
   align-items: center;
   gap: var(--space-near);
 }
-.looking .cap {
+.looking .button {
   min-height: calc(1.75 * var(--u));
 }
-.looking .lever button {
+.looking .radio-group button {
   min-height: calc(1.5 * var(--u));
   padding: 0 calc(0.625 * var(--u));
 }
@@ -143,7 +143,7 @@
   align-items: center;
   gap: var(--space-near);
 }
-.zoom .wheel {
+.zoom .thumbwheel {
   width: calc(9 * var(--u));
   height: calc(1.375 * var(--u));
 }
@@ -272,7 +272,7 @@
   flex: none;
   gap: var(--space-near);
 }
-.judge .cap {
+.judge .button {
   min-height: calc(2.625 * var(--u));
 }
 .judge .judge-none {

@@ -1,4 +1,4 @@
-import { cap, make, say, setLatched, unitOf } from "@melodic-software/design-system";
+import { button, make, say, setLatched, unitOf } from "@melodic-software/design-system";
 
 import { type Meaning, meanings, type Spot } from "../../core/answer.ts";
 import type { Wall } from "../media/image-viewer.ts";
@@ -52,7 +52,7 @@ export function openSpots({ wall, panel, write, mean, remove, turned }: Given) {
   };
   const meaningKeys = meanings.map((meaning) => ({
     meaning,
-    node: cap(
+    node: button(
       { words: word(`spot.${meaning}`) },
       withOpen((id) => mean(id, meaning)),
       "small",
@@ -69,8 +69,8 @@ export function openSpots({ wall, panel, write, mean, remove, turned }: Given) {
     make(
       "footer",
       {},
-      cap({ words: word("spot.remove") }, withOpen(remove), "small"),
-      cap({ words: word("spot.done"), shortcut: word("key.esc") }, () => turn(undefined), "go"),
+      button({ words: word("spot.remove") }, withOpen(remove), "small"),
+      button({ words: word("spot.done"), shortcut: word("key.esc") }, () => turn(undefined), "go"),
     ),
   );
   field.addEventListener(

@@ -226,13 +226,15 @@
   .position-key {
     display: none;
   }
-  .docked :is(header, .editor footer) :is(.cap, .quiet, .lever) {
+  .docked :is(header, .editor footer) :is(.button, .quiet-button, .radio-group) {
     min-height: max(40px, var(--target));
   }
-  .docked :is(.request-core, .tools, .send, .request-foot) :is(.cap, .quiet, .lever) {
+  .docked
+    :is(.request-core, .tools, .send, .request-foot)
+    :is(.button, .quiet-button, .radio-group) {
     min-height: max(44px, var(--target));
   }
-  .docked header .quiet {
+  .docked header .quiet-button {
     justify-content: center;
     min-width: 40px;
   }

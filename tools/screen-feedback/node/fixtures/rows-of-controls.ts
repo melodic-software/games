@@ -143,7 +143,9 @@ const itemOf = (one: Element): Item => {
   return {
     name: nameOf(one),
     isFree: isInFront(one),
-    isControl: paintedIn(one)?.matches(".cap, .quiet, .lever, .search, .field, .glass") === true,
+    isControl:
+      paintedIn(one)?.matches(".button, .quiet-button, .radio-group, .search, .field, .glass") ===
+      true,
     ...(painted && { across: painted.left + painted.width / 2 }),
     box: plain(one.getBoundingClientRect()),
     ...(edge && { edge }),

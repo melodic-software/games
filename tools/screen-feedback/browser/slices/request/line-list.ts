@@ -1,12 +1,12 @@
 import { make } from "@melodic-software/design-system";
 
-import { quietKey } from "../../keys.ts";
+import { quietButton } from "../../keys.ts";
 import { word } from "../../strings.ts";
 import type { Line } from "./in-words.ts";
 
 function keyToEdit({ step, name }: Line, change: (step: number) => void): HTMLElement {
   const face = { words: word("request.change"), help: word("request.changeHelp") };
-  const key = quietKey(face, () => change(step));
+  const key = quietButton(face, () => change(step));
   key.ariaLabel = word("request.changeName", { name });
   return key;
 }

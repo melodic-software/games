@@ -14,7 +14,7 @@ import { answerTo as answerOf } from "#core/own-targets.ts";
 import { type Box, isTouching, pathOf, sidesOf } from "#core/shapes.ts";
 
 import { calloutsHere } from "../../callouts-here.ts";
-import { quietKey } from "../../keys.ts";
+import { quietButton } from "../../keys.ts";
 import type { Answering, AroundCallouts, CalloutSlice, CalloutsOnPage, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
 import { boxOf } from "../../surface/box-of.ts";
@@ -110,7 +110,7 @@ const nodeOf = ({ badge, card }: Shown): HTMLElement =>
 function openCallouts(around: AroundCallouts) {
   const { screen, host, panel, windows, comment, goTo, moved } = around;
   screen.wear(styles);
-  const more = quietKey(
+  const more = quietButton(
     {
       words: "",
       icon: "spot",
@@ -194,10 +194,10 @@ function openCallouts(around: AroundCallouts) {
               ),
           trouble,
         ),
-        quietKey({ words: "", icon: "comment", name: word("callout.comment", { letter }) }, () =>
+        quietButton({ words: "", icon: "comment", name: word("callout.comment", { letter }) }, () =>
           comment(answerTo(callout)),
         ),
-        quietKey({ words: "", icon: "close", name: word("callout.close", { letter }) }, () =>
+        quietButton({ words: "", icon: "close", name: word("callout.close", { letter }) }, () =>
           close(id),
         ),
       ),

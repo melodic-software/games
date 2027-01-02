@@ -1,7 +1,7 @@
 import { percentOf } from "../../scale.ts";
 import { unitOf } from "../../theme/computed-style.ts";
 
-/** Where a wheel stands now, how far it can go, and which ribs stand out. */
+/** Where a thumbwheel stands now, how far it can go, and which ribs stand out. */
 export interface Shown {
   readonly place: number;
   readonly first: number;
@@ -23,7 +23,7 @@ interface Paper extends Drawn {
   readonly color: (name: string) => string;
 }
 
-const roundTheWheel = [
+const roundTheThumbwheel = [
   { at: 0, name: "wheel-edge" },
   { at: 0.16, name: "wheel-side" },
   { at: 0.38, name: "wheel-near" },
@@ -74,14 +74,14 @@ export const isClearOfNeedle = ({
 const angleOf = (at: number, { shown, ribsAcross }: Paper): number =>
   ((at - shown.place) / ribsAcross) * 2;
 
-function placeOnWheel(at: number, paper: Paper): number | undefined {
+function placeOnThumbwheel(at: number, paper: Paper): number | undefined {
   const angle = angleOf(at, paper);
   return Math.abs(angle) < quarterTurn ? (paper.width / 2) * (1 + Math.sin(angle)) : undefined;
 }
 
 function paintSurface({ pen, width, height, color }: Paper): void {
   const round = pen.createLinearGradient(0, 0, width, 0);
-  for (const { at, name } of roundTheWheel) {
+  for (const { at, name } of roundTheThumbwheel) {
     round.addColorStop(at, color(name));
   }
   pen.fillStyle = round;
@@ -94,7 +94,7 @@ function paintRibs(paper: Paper): void {
   const inset = height * ribs.inset;
   const reach = Math.ceil((ribsAcross * quarterTurn) / 2);
   for (let step = Math.ceil(shown.place - reach); step <= shown.place + reach; step += 1) {
-    const x = placeOnWheel(step, paper);
+    const x = placeOnThumbwheel(step, paper);
     if (x !== undefined) {
       const isInside = step >= shown.first && step <= shown.last;
       const turned = Math.cos(angleOf(step, paper));
@@ -133,7 +133,7 @@ function paintMarks(paper: Paper): void {
   pen.textAlign = "center";
   pen.textBaseline = "middle";
   for (const { at, words } of shown.marks ?? []) {
-    const x = placeOnWheel(at, paper);
+    const x = placeOnThumbwheel(at, paper);
     if (x !== undefined && x >= width * marks.first && x <= width * marks.last) {
       paintMark(paper, x, words);
     }
@@ -149,7 +149,7 @@ function paintRims({ pen, width, height, color }: Paper): void {
   pen.fillRect(0, 0, width, height);
 }
 
-export function paintWheel(drawn: Drawn): void {
+export function paintThumbwheel(drawn: Drawn): void {
   const { node, canvas } = drawn;
   const { clientWidth: width, clientHeight: height } = canvas;
   const pen = canvas.getContext("2d");

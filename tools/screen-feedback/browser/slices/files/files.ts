@@ -1,10 +1,10 @@
-import { lever, make, say } from "@melodic-software/design-system";
+import { make, radioGroup, say } from "@melodic-software/design-system";
 
 import { allFilesOf, type FileOfComment, type KindOfFiles, kindsOfFiles } from "#core/all-files.ts";
 import type { Attachment } from "#core/files.ts";
 
 import { keyToFile } from "../../file-view/key-to-file.ts";
-import { quietKey } from "../../keys.ts";
+import { quietButton } from "../../keys.ts";
 import { openRows } from "../../rows.ts";
 import type { PanelSlice, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
@@ -26,7 +26,7 @@ const filesWindow: PanelSlice<"pass"> = ({
   let last: View | undefined;
   let timesLoaded = 0;
   let shown: readonly Attachment[] = [];
-  const which = lever({
+  const which = radioGroup({
     name: word("files.filter"),
     options: kinds.map((value) => ({
       value,
@@ -80,7 +80,7 @@ const filesWindow: PanelSlice<"pass"> = ({
         String(number),
       ),
       hasPlaceHere(known)
-        ? quietKey({ words: "", icon: "spot", name: word("thread.showPlace") }, () =>
+        ? quietButton({ words: "", icon: "spot", name: word("thread.showPlace") }, () =>
             session.pass({ type: "go-to", target: target.id }),
           )
         : undefined,
