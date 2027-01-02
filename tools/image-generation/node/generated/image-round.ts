@@ -1,11 +1,11 @@
 // @generated from tools/image-generation/schemas/image-round.schema.json by npm run generate
 
 /**
- * One brief, and what the makers made of it. Saved as round.json beside its pictures.
+ * One brief, and what the generators made of it. Saved as round.json beside its pictures.
  */
 export interface ImageRound {
   format: "image-round";
-  version: 2;
+  version: 3;
   /**
    * Name of the brief with a number. Also the name of its folder.
    */
@@ -16,17 +16,17 @@ export interface ImageRound {
    */
   combines?: { round: string; words: string };
   /**
-   * Pictures that every maker was given to look at, in this order.
+   * Pictures that every generator was given to look at, in this order.
    */
   references?: string[];
   pictures: Picture[];
   /**
-   * Makers that gave less than they were asked for, each reason once.
+   * Generators that gave less than they were asked for, each reason once.
    */
-  missing: { maker: string; why: string; outOfUsage: boolean }[];
+  missing: { generator: string; why: string; outOfUsage: boolean }[];
 }
 /**
- * What every maker is asked for, in the same words.
+ * What every generator is asked for, in the same words.
  */
 interface ImageBrief {
   format: "image-brief";
@@ -46,7 +46,7 @@ interface ImageBrief {
   words: string;
 }
 interface Picture {
-  maker: string;
+  generator: string;
   file: string;
   /**
    * What the picture was made from, when that can be edited.
@@ -59,7 +59,7 @@ interface Picture {
    */
   origin: string;
   /**
-   * What the terms of the maker say about using it.
+   * What the terms of the generator say about using it.
    */
   terms: string;
   /**

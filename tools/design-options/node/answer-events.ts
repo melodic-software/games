@@ -10,13 +10,19 @@ import {
 } from "../core/answer.ts";
 import type { DesignRoundEvent } from "../core/generated/design-round-event.ts";
 import type { ToolEvent } from "../core/generated/tool-event.ts";
-import { askedOptions, everyOption, type Plan } from "../core/plan.ts";
+import { askedOptions, everyOption, goneFrom, type Plan } from "../core/plan.ts";
 
 interface Given {
   readonly plan: Plan;
   readonly file: string;
   readonly tell: (event: ToolEvent) => void;
   readonly pauseMilliseconds?: number;
+}
+
+interface Told {
+  readonly question: string;
+  readonly place: Place;
+  readonly isGone: boolean;
 }
 
 const usualPauseMilliseconds = 6000;
@@ -27,9 +33,20 @@ function quoted(words: string): string {
   return `“${line.length > mostLetters ? `${line.slice(0, mostLetters).trimEnd()} …` : line}”`;
 }
 
-function sentenceOf(option: AnsweredOption, before: AnsweredOption | undefined): string {
-  const { name, verdict, words, keep, spots } = option;
-  const told = [verdict ? `${name}: ${word(`verdict.${verdict}`)}.` : `${name}, no answer yet.`];
+function openingOf({ name, verdict }: AnsweredOption, isGone: boolean): string {
+  const told = isGone ? `${name}, a removed option` : name;
+  if (verdict) {
+    return `${told}: ${word(`verdict.${verdict}`)}.`;
+  }
+  return isGone ? `${told}.` : `${told}, no answer yet.`;
+}
+function sentenceOf(
+  option: AnsweredOption,
+  before: AnsweredOption | undefined,
+  isGone: boolean,
+): string {
+  const { words, keep, spots } = option;
+  const told = [openingOf(option, isGone)];
   if (words.trim() && words !== before?.words) {
     told.push(quoted(words));
   }
@@ -61,7 +78,15 @@ export function openEvents({
   let now: DesignAnswer | undefined;
   let timer: NodeJS.Timeout | undefined;
 
-  const places = everyOption(plan).map(({ place }) => place);
+  const inRound = everyOption(plan).map(({ question, place }): Told => {
+    return { question: question.question, place, isGone: false };
+  });
+  const everyPlace = (): readonly Told[] => [
+    ...inRound,
+    ...(now ? goneFrom(plan, now) : []).map(({ question, place }) => {
+      return { question, place, isGone: true };
+    }),
+  ];
   const asked = askedOptions(plan).map(({ place }) => place);
   const at = (answer: DesignAnswer | undefined, place: Place): AnsweredOption | undefined =>
     answer && optionIn(answer, place);
@@ -86,26 +111,25 @@ export function openEvents({
     format: "tool-event",
     version: 1,
     id: randomUUID(),
-    name: `look.${what}`,
+    name: `design-round.${what}`,
     at: Date.now(),
-    from: "choose-look",
+    from: "open-design-round",
     text,
     data: { ...data },
   });
   const countIn = ({ answered, of }: DesignRoundEvent): string => `${answered} of ${of} answered`;
 
-  function tellOption(place: Place): void {
+  function tellOption({ question, place, isGone }: Told): void {
     const [before, option] = [at(told, place), at(now, place)];
     if (option && said(option) !== (before ? said(before) : nothing)) {
-      const question = plan.questions.find(({ id }) => id === place.question)?.question;
       const round = dataNow({ ...place, verdict: option.verdict });
-      const text = `${sentenceOf(option, before)} (${question} ${countIn(round)})`;
+      const text = `${sentenceOf(option, before, isGone)} (${question} ${countIn(round)})`;
       tell(eventOf("answered", text, round));
     }
   }
   function tellChanges(): void {
     clearTimeout(timer);
-    places.forEach(tellOption);
+    everyPlace().forEach(tellOption);
     const round = dataNow();
     if (now?.words.trim() && now.words !== told?.words) {
       tell(eventOf("answered", `About the whole round: ${quoted(now.words)}`, round));
@@ -118,7 +142,9 @@ export function openEvents({
   }
   const hasNewChoice = (): boolean =>
     now?.isFinished !== told?.isFinished ||
-    places.some((place) => at(now, place)?.verdict !== at(told, place)?.verdict);
+    everyPlace().some(
+      ({ place }) => (at(now, place)?.verdict ?? null) !== (at(told, place)?.verdict ?? null),
+    );
 
   return {
     begin(answer: DesignAnswer): void {

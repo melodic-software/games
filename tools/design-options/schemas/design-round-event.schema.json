@@ -1,14 +1,17 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "DesignRoundEvent",
-  "description": "What a design round puts into the data of tool-event/1. The names are look.answered, look.finished, and look.closed when the page is no longer served.",
+  "description": "What a design round puts into the data of tool-event/1. The names are design-round.answered, design-round.finished, and design-round.closed when the page is no longer served.",
   "type": "object",
   "additionalProperties": false,
   "required": ["round", "answered", "of", "isFinished", "file"],
   "properties": {
     "round": { "type": "string", "description": "Id of the round." },
     "question": { "type": "string", "description": "Id of the question." },
-    "option": { "type": "string", "description": "Id of the option." },
+    "option": {
+      "type": "string",
+      "description": "Id of the option. The round may no longer have it: then the text says so."
+    },
     "verdict": { "enum": ["yes", "almost", "no", null] },
     "answered": {
       "type": "integer",

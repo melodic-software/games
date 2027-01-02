@@ -16,7 +16,7 @@ const styles = [
   "summary/summary",
 ];
 const screen = openScreen({
-  name: "choose-look",
+  name: "open-design-round",
   styles: styles.map((name) => new URL(`./${name}.css`, import.meta.url).href),
 });
 
