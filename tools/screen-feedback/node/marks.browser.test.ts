@@ -122,6 +122,7 @@ suite("marks", { concurrency: 4 }, () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, person, ask } = await stageWith(cleanUp, cards);
     await comment(page, person, "#north");
+    await comment(page, person, "#south");
     await person.press("Send all");
     const [{ id }] = (await ask({ word: "listen" })).batches;
     await ask({ word: "ack", batch: id });
@@ -131,14 +132,21 @@ suite("marks", { concurrency: 4 }, () => {
     await person.sees("Withdrawn");
     const look = (): Promise<unknown> =>
       person.look((root) => {
-        const colorOf = (selector: string): string =>
-          getComputedStyle(root.querySelector(selector) ?? root.host).backgroundColor;
+        const colorOf = (selector: string, number: string): string | undefined => {
+          const one = [...root.querySelectorAll(selector)].find(
+            ({ textContent }) => textContent === number,
+          );
+          return one && getComputedStyle(one).backgroundColor;
+        };
+        const withdrawn = colorOf(".pin.number", "1");
+        const open = colorOf(".pin.number", "2");
         return {
-          isDrawn: root.querySelector(".mark")?.checkVisibility(),
-          isLikeInList: colorOf(".pin.number") === colorOf(".thread .number"),
+          isDrawn: root.querySelector('.mark[data-status="withdrawn"]')?.checkVisibility(),
+          isLikeInList: withdrawn !== undefined && withdrawn === colorOf(".thread .number", "1"),
+          isQuieterThanOpen: open !== undefined && withdrawn !== open,
         };
       });
-    const quiet = { isDrawn: false, isLikeInList: true };
+    const quiet = { isDrawn: false, isLikeInList: true, isQuieterThanOpen: true };
     assert.deepEqual(await valueAtLast(look, quiet), quiet);
   });
 

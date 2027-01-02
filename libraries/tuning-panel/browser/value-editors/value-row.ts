@@ -100,7 +100,7 @@ export function valueRow(
     const kept = book.valueOf(spot);
     const setting = readSetting(kept, kept.start);
     const words = word("value.putBack", { name: kept.label, setting });
-    if (back.title !== words) {
+    if (back.ariaLabel !== words) {
       back.title = words;
       back.setAttribute("aria-label", words);
       old.textContent = oldNumber(kept);

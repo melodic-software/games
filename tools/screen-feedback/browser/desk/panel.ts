@@ -1,4 +1,4 @@
-import { icon, make, say, unitOf, watchSizes } from "@melodic-software/design-system";
+import { countBadge, icon, make, say, unitOf, watchSizes } from "@melodic-software/design-system";
 
 import { corners, type Position, sides } from "../../core/docking.ts";
 import { type Corner, freeCorner } from "../../core/free-corner.ts";
@@ -51,13 +51,15 @@ export function openPanel(
   const nodesAt = (...places: readonly Contribution["place"][]): HTMLElement[] =>
     at(...places).map(({ node }) => node);
   const isTools = (part: Contribution): part is PanelPart => part.place === "tools";
-  const collapse = quietButton({ words: "", icon: "down", name: word("panel.collapse") }, () =>
-    dock.collapse(!dock.isCollapsed()),
+  const collapse = quietButton(
+    { words: "", icon: "down", name: word("panel.collapse"), class: "panel-collapse" },
+    () => dock.collapse(!dock.isCollapsed()),
   );
   const position = positionKey({
     at: () => dock.at(),
     goTo: (next) => dock.goTo(next),
     takenBy: (next) => dock.takenBy(next),
+    titleOfWindow: word("dock.ofPanel"),
     offers,
   });
   const handle = make(
@@ -94,6 +96,7 @@ export function openPanel(
     tools,
   );
   const signs = { collapse: icon("down"), sending: iconOfComment("sending") };
+  const unreadCount = countBadge();
   function nameKeys(isCollapsed: boolean): void {
     const hasUnread = isCollapsed && unread > 0;
     const isOnItsWay = isCollapsed && isSending();
@@ -104,9 +107,9 @@ export function openPanel(
     collapse.title = isOnItsWay ? word("status.sending") : about;
     const sign = isOnItsWay ? signs.sending : signs.collapse;
     if (!collapse.contains(sign)) {
-      collapse.replaceChildren(sign);
+      collapse.replaceChildren(sign, unreadCount.node);
     }
-    collapse.classList.toggle("has-unread", hasUnread);
+    unreadCount.show(hasUnread ? unread : 0);
   }
   function countUnread({ comments, lastRead }: View): void {
     unread = [...comments.values()].filter((one) => hasUnreadReply(one, lastRead)).length;

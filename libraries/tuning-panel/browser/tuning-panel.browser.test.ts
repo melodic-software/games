@@ -332,6 +332,31 @@ test("A row of its own showed the start from before startHere.", inBrowser, asyn
   assert.deepEqual(seen, ["Reset Value 1 to 8", "8", "80%"]);
 });
 
+test(
+  "After its tooltip was seen, Reset was written anew with every change.",
+  inBrowser,
+  async (t) => {
+    const page = await openPanel(t, { count: 1 });
+    const slider = page.locator(".row-number [tabindex='0']").first();
+    await slider.focus();
+    await page.keyboard.press("ArrowRight");
+    const back = page.getByRole("button", { name: "Reset Value 1 to 5" }).first();
+    const tip = page.locator(".tip:visible");
+    await back.hover();
+    await tip.getByText("Reset Value 1 to 5").waitFor();
+    await page.mouse.move(1, 1);
+    await tip.waitFor({ state: "detached" });
+    const words = await back.evaluateHandle((key) => key.querySelector("span")?.firstChild);
+    await slider.focus();
+    await page.keyboard.press("ArrowRight");
+    const isSame = await back.evaluate(
+      (key, before) => before instanceof Text && key.querySelector("span")?.firstChild === before,
+      words,
+    );
+    assert.equal(isSame, true);
+  },
+);
+
 test("a color on auto shows the one it follows, and stays on auto", inBrowser, async (t) => {
   const page = await openPanel(t, { count: 1 });
   await page.evaluate(() => {

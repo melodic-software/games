@@ -119,11 +119,12 @@ test("without a drag, keys take it out, to a corner and back", inBrowser, async 
   await person.isAt("Comment", await middle(page, "#north"), 700);
   assert.equal((await seen(person)).position, "mark");
   await person.look((root) => root.querySelector<HTMLElement>(".editor .position-key")?.click());
-  await person.sees("Bottom left");
-  assert.equal(
-    await person.look((root) => root.querySelector(".menu-row[aria-disabled=true]")?.textContent),
-    "Bottom rightTaken: Panel",
-  );
+  await person.seesKey("Bottom left");
+  const taken = await person.look((root) => {
+    const one = root.querySelector<HTMLElement>(".position[aria-disabled=true]");
+    return [one?.ariaLabel, one?.title, one?.textContent];
+  });
+  assert.deepEqual(taken, ["Bottom right", "Taken: Panel", "Panel"]);
   await person.press("Bottom left");
   const position = async (): Promise<unknown> => (await seen(person)).position;
   assert.equal(await valueAtLast(position, "bottom-left"), "bottom-left");

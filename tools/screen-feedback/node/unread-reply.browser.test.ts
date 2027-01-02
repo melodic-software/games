@@ -22,7 +22,7 @@ const dots = (person: Person): Promise<Dots> =>
     return {
       list: isSeen(".thread .has-unread"),
       page: isSeen(".pin.has-unread"),
-      collapse: isSeen("header .has-unread"),
+      collapse: isSeen("header .count-badge"),
     };
   });
 async function dotsAre(person: Person, wanted: Dots): Promise<void> {
@@ -106,8 +106,34 @@ test(
     await person.press("Collapse");
     await answer(loop, "question", "And how high?");
     await dotsAre(person, { list: false, page: true, collapse: true });
-    const title = await person.look((root) => root.querySelector("header .has-unread")?.ariaLabel);
-    assert.equal(title, "Expand");
+    await person.press("Whole page");
+    await person.write("Calmer");
+    await page.keyboard.press("Control+Enter");
+    await person.seesNoLonger("Send now");
+    const [{ id }] = (await loop.ask({ word: "listen" })).batches;
+    await loop.ask({ word: "ack", batch: id });
+    await loop.ask({ word: "reply", replies: [{ comment: "c2", status: "done" }] });
+    const key = () =>
+      person.look((root) => {
+        const badge = root.querySelector("header .count-badge");
+        const [ofBadge, ofPanel] = [badge, root.querySelector(".desk")].map((one) =>
+          one?.getBoundingClientRect(),
+        );
+        return {
+          name: badge?.closest("button")?.ariaLabel,
+          help: badge?.closest("button")?.title || badge?.closest("button")?.ariaDescription,
+          count: badge?.textContent,
+          isInside:
+            ofBadge !== undefined &&
+            ofPanel !== undefined &&
+            ofBadge.top >= ofPanel.top &&
+            ofBadge.right <= ofPanel.right,
+        };
+      });
+    const wanted = { name: "Expand", help: "Unread: 2", count: "2", isInside: true };
+    assert.deepEqual(await valueAtLast(key, wanted), wanted);
+    await person.press("Expand");
+    await dotsAre(person, { list: true, page: true, collapse: false });
   },
 );
 

@@ -103,7 +103,7 @@ export function openPlayer({ clicked }: Given) {
     node.style.setProperty("--done", run.value);
     say(time, word("player.time", { now: timeOf(currentTime), length: timeOf(length) }));
     const face = word(paused ? "player.play" : "player.pause");
-    if (playKey.title !== face) {
+    if (playKey.ariaLabel !== face) {
       playKey.title = face;
       playKey.setAttribute("aria-label", face);
       playKey.replaceChildren(icon(paused ? "play" : "still"));

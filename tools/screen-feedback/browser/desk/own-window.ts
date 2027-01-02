@@ -66,6 +66,7 @@ export function ownWindow({
     at: () => dock.at(),
     goTo: (next) => dock.goTo(next),
     takenBy: (next) => dock.takenBy(next),
+    titleOfWindow: pane.title,
     offers,
   });
   const leave = word("dock.detach", { title: pane.title });

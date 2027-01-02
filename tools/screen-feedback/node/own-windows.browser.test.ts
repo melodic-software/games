@@ -11,16 +11,25 @@ import type { Loop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { inBrowser, stageWith } from "./fixtures/stage.ts";
 import { lastValue, valueAtLast } from "./fixtures/value-at-last.ts";
-import { pointAt } from "./fixtures/work-on-page.ts";
+import { dropPicture, pointAt } from "./fixtures/work-on-page.ts";
 
 const atSave = { "steps[0].target.selector": "#save" };
 const largeRoom = { width: 1280, height: 800 };
 const smallRoom = { width: 640, height: 400 };
 const longName = "Water the lavender in the long bed by the door before noon";
 
-async function sendOne(page: Page, person: Person, selector: string): Promise<void> {
+async function sendOne(
+  page: Page,
+  person: Person,
+  selector: string,
+  hasPicture = false,
+): Promise<void> {
   await pointAt(page, person, selector);
   await person.write("Wider");
+  if (hasPicture) {
+    await dropPicture(person);
+    await person.sees("small.png");
+  }
   await page.keyboard.press("Control+Enter");
   await person.seesNoLonger("Send now");
 }
@@ -206,13 +215,24 @@ async function openThree(cleanUp: AsyncDisposableStack, size = largeRoom) {
   await person.seesKey("Detach Conversation");
   return stage;
 }
+const brokenWords = (person: Person): Promise<(string | null)[]> =>
+  person.look((root) =>
+    [...root.querySelectorAll(".position > span")]
+      .filter((one) => one.getClientRects().length > 0)
+      .filter((one) => {
+        const words = document.createRange();
+        words.selectNodeContents(one);
+        return words.getClientRects().length > 1;
+      })
+      .map((one) => one.textContent),
+  );
 const openPositions = (person: Person, name: Name): Promise<void> =>
   person.click(`${selectors[name]} .position-key`);
-const offRows = (person: Person): Promise<string[]> =>
+const offPositions = (person: Person): Promise<string[]> =>
   person.look((root) =>
-    [...root.querySelectorAll(".menu-row[aria-disabled=true]")].map((row) =>
-      [...row.childNodes].map(({ textContent }) => textContent).join(" "),
-    ),
+    [...root.querySelectorAll<HTMLElement>(".position[aria-disabled=true]")]
+      .filter((one) => `Taken: ${one.textContent}` === (one.ariaDescription || one.title))
+      .map((one) => `${one.ariaLabel} Taken: ${one.textContent}`),
   );
 async function pull(page: Page, person: Person, name: Name, to: Pick<Box, "x" | "y">) {
   const { gripAt } = await reachOf(person, name);
@@ -473,8 +493,9 @@ suite("windows of their own", { concurrency: 4 }, () => {
     assert.deepEqual(await faults(), [], "in its own window");
   });
 
-  for (const [name, size, isOwnWindow, isPhone] of [
+  for (const [name, size, isOwnWindow, isPhone, hasPicture] of [
     ["a phone", { width: 390, height: 844 }, false, true],
+    ["a phone, below a picture", { width: 390, height: 844 }, false, true, true],
     ["a small room", smallRoom, true],
     ["a large room", largeRoom, true],
     ["the panel of a large room", largeRoom, false],
@@ -483,7 +504,7 @@ suite("windows of their own", { concurrency: 4 }, () => {
       await using cleanUp = new AsyncDisposableStack();
       const { page, person, ask } = await stageAt(cleanUp, "/page", size);
       await page.emulateMedia({ reducedMotion: "no-preference" });
-      await sendOne(page, person, "#save");
+      await sendOne(page, person, "#save", hasPicture);
       await reply(ask, "question");
       for (const text of ["Or as wide as the field?", "I can also make it taller.", "How tall?"]) {
         await ask({ word: "reply", replies: [{ comment: "c1", status: "question", text }] });
@@ -511,7 +532,10 @@ suite("windows of their own", { concurrency: 4 }, () => {
             for (let at = one?.parentElement; at; at = at.parentElement) {
               holders.push(at);
             }
-            const clipping = holders.filter((at) => getComputedStyle(at).overflowY !== "visible");
+            const clipping = holders.filter((at) => {
+              const { display, overflowY } = getComputedStyle(at);
+              return display !== "contents" && overflowY !== "visible";
+            });
             const isSeen = box.height > 0 && clipping.every(isIn);
             return isSeen ? [] : [one?.textContent || one?.localName || "nothing"];
           });
@@ -618,15 +642,16 @@ suite("windows of their own", { concurrency: 4 }, () => {
     await valueAtLast(() => positionOf(person, "files"), "bottom-left");
 
     for (const [name, off] of [
-      ["files", ["Bottom right Taken: Panel", "Top right Taken: Conversation"]],
-      ["conversation", ["Bottom right Taken: Panel", "Bottom left Taken: Files"]],
+      ["files", ["Top right Taken: Conversation", "Bottom right Taken: Panel"]],
+      ["conversation", ["Bottom left Taken: Files", "Bottom right Taken: Panel"]],
       ["panel", ["Bottom left Taken: Files", "Top right Taken: Conversation"]],
     ] as const) {
       const before = await positionOf(person, name);
       await openPositions(person, name);
-      assert.deepEqual(await valueAtLast(() => offRows(person), [...off]), off, name);
+      assert.deepEqual(await valueAtLast(() => offPositions(person), [...off]), off, name);
+      assert.deepEqual(await brokenWords(person), [], "each title stands in one line");
       await person.press(off[0].split(" Taken")[0] ?? "");
-      assert.deepEqual(await offRows(person), off, `${name}: the list stays`);
+      assert.deepEqual(await offPositions(person), off, `${name}: the picture stays`);
       assert.equal(await positionOf(person, name), before, name);
       await page.keyboard.press("Escape");
     }

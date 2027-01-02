@@ -23,7 +23,7 @@ import { ordinaryTabs } from "./ordinary-tabs.ts";
 import { NoPage } from "./places-on-page.ts";
 import { programHasChanged } from "./program.ts";
 import type { Request, Said } from "./requests.ts";
-import { done, type Failed, type Response, refusal } from "./responses.ts";
+import { done, type Failed, type Response, reasonOf, refusal } from "./responses.ts";
 import { type Build, buildAtEachSave } from "./scripts.ts";
 import { settingsFiles } from "./settings-files.ts";
 import type { SessionForCommand } from "./slice-command.ts";
@@ -32,7 +32,7 @@ import { headedBrowserWindow } from "./window.ts";
 
 const secondMilliseconds = 1000;
 
-export type Started = "ready" | "taken";
+export type Started = "ready" | "taken" | { readonly failed: string };
 
 export async function runProcess(
   store: Store,
@@ -335,10 +335,12 @@ if (import.meta.main) {
   try {
     await runProcess(storeIn(process.argv[2] ?? ""), { started: () => tell("ready") });
   } catch (error) {
-    if (!(error instanceof StoreInUse)) {
-      throw error;
+    if (error instanceof StoreInUse) {
+      tell("taken");
+    } else {
+      console.error(error);
+      tell({ failed: reasonOf(error as Error) });
     }
-    tell("taken");
   }
   process.exit();
 }

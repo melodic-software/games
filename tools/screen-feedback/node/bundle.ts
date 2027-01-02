@@ -67,7 +67,7 @@ export interface Bundle {
   readonly licenses: string;
 }
 export async function bundleWithLicenses(entry: string, kind: Kind = {}): Promise<Bundle> {
-  const [first] = [await build(settingsFor(entry, kind))].flat();
+  const [first] = [await build(settingsFor(entry, kind)).catch(throwMistake)].flat();
   if (!first || !("output" in first)) {
     throw new Error("The window was not built.");
   }
@@ -120,13 +120,17 @@ export async function keepBundling(
   cleanUp.defer(() => watcher.close());
   watcher.on("event", (event) => {
     if (event.code === "ERROR") {
-      first.reject(event.error);
-      failed(describeMistake(event.error));
+      const mistake = describeMistake(event.error);
+      first.reject(new Error(mistake, { cause: event.error }));
+      failed(mistake);
     }
   });
   await first.promise;
 }
 
+function throwMistake(error: Error): never {
+  throw new Error(describeMistake(error), { cause: error });
+}
 function describeMistake(error: Error & { readonly errors?: readonly BuildMistake[] }): string {
   const { message, loc }: BuildMistake = error.errors?.[0] ?? error;
   const [what] = message.split("\n");

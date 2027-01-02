@@ -79,11 +79,12 @@ test("a tooltip comes for a mouse from the page, and goes with it", inBrowser, a
   await page.keyboard.press("Escape");
   await person.press("Position");
   const row = await person.look((root) => {
-    const { x = 0, y = 0 } = root.querySelector(".menu-row")?.getBoundingClientRect() ?? {};
+    const { x = 0, y = 0 } =
+      root.querySelector('.position[data-at="top-left"]')?.getBoundingClientRect() ?? {};
     return { x: x + 20, y: y + 10 };
   });
   await page.mouse.move(row.x, row.y);
-  const explains = "Docks in this corner";
+  const explains = "Top left: Docks in this corner";
   assert.equal(await valueAtLast(tooltip, explains), explains);
 });
 

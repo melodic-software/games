@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
 
 import { environmentWithoutScreen } from "@melodic-software/browser-launcher/without-screen.ts";
@@ -43,6 +44,44 @@ test("a wrong request says what is right, before anything starts", () => {
     const { status, stdout } = run(words, input);
     assert.equal(status, 2, words.join(" "));
     assert.match(JSON.parse(stdout).refused, says, words.join(" "));
+  }
+});
+
+const open = ["open", "http://127.0.0.1:9/", "--store"];
+test("a store whose path is too long is refused in one sentence, and nothing is made", () => {
+  const long = join(folder, "a".repeat(120));
+  const { status, stdout } = run([...open, long]);
+  assert.equal(status, 1);
+  const { refused } = JSON.parse(stdout);
+  assert.match(
+    refused,
+    /^The path of the store ".*" has \d+ bytes, and at most \d+ are possible: /,
+  );
+  assert.ok(refused.includes(long));
+  assert.equal(existsSync(long), false);
+});
+
+test("a session that does not start says why and where the whole error is", () => {
+  const store = join(folder, "other");
+  mkdirSync(store);
+  const database = new DatabaseSync(join(store, "feedback.sqlite"));
+  database.exec("PRAGMA user_version = 99");
+  database.close();
+  const brokenAtOnce = `--import=data:text/javascript,${encodeURIComponent(
+    'if (process.argv[1]?.endsWith("/process.ts")) throw new TypeError("It is broken.")',
+  )}`;
+  for (const [more, says] of [
+    [{}, /^The session did not start: ".*" is a store of version 99\. /],
+    [{ NODE_OPTIONS: brokenAtOnce }, /^The session did not start: It is broken\. /],
+  ] as const) {
+    const { status, stdout } = run([...open, store], "", more);
+    assert.equal(status, 1);
+    const { refused } = JSON.parse(stdout);
+    assert.match(refused, says);
+    const notes = join(store, "errors.txt");
+    assert.ok(refused.endsWith(`The whole error is in "${notes}".`), refused);
+    assert.doesNotMatch(refused, /\n|node:|\.ts:\d/);
+    assert.match(readFileSync(notes, "utf8"), /\n\s+at /, "the trace is in the file");
   }
 });
 

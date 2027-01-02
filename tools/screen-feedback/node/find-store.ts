@@ -8,7 +8,7 @@ import {
   realpathSync,
   writeFileSync,
 } from "node:fs";
-import { homedir } from "node:os";
+import { homedir, platform } from "node:os";
 import { join } from "node:path";
 
 export interface Store {
@@ -20,6 +20,8 @@ export interface Store {
 const nameOfAbout = "about.txt";
 const lettersOfHash = 16;
 const privateFolder = 0o700;
+// https://nodejs.org/api/net.html#identifying-paths-for-ipc-connections
+const mostBytesOfSocket = platform() === "darwin" ? 103 : 107;
 
 export const storeIn = (folder: string): Store => ({
   folder,
@@ -55,7 +57,19 @@ export function findStore(callerFolder: string): Store {
   return storeIn(join(allStores(), hash.slice(0, lettersOfHash)));
 }
 
-export function makeStore({ folder }: Store, callerFolder: string): void {
+function refuseLongPath({ folder, socket }: Store): void {
+  const bytes = Buffer.byteLength(folder);
+  const most = mostBytesOfSocket - Buffer.byteLength(socket) + bytes;
+  if (bytes > most) {
+    throw new Error(
+      `The path of the store "${folder}" has ${bytes} bytes, and at most ${most} are possible: name a shorter one with --store or XDG_STATE_HOME.`,
+    );
+  }
+}
+
+export function makeStore(store: Store, callerFolder: string): void {
+  refuseLongPath(store);
+  const { folder } = store;
   mkdirSync(folder, { recursive: true, mode: privateFolder });
   const about = join(folder, nameOfAbout);
   if (!existsSync(about)) {

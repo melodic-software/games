@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { type Color, contrast } from "@melodic-software/browser-fixtures/contrast.ts";
 import { fieldFaults, heldFaults } from "@melodic-software/browser-fixtures/forced-colors.ts";
 import { fullFieldFaults } from "@melodic-software/browser-fixtures/full-field.ts";
 
@@ -9,6 +10,18 @@ import { asked, commentOnRow } from "./fixtures/asked.ts";
 import { inBrowser } from "./fixtures/callouts.ts";
 import { cards, comment, stageWith, useTool } from "./fixtures/stage.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
+
+function seenContrast(color: string, ground: string, opacity: number): number {
+  const partsOf = (one: string): number[] => one.match(/[\d.]+/g)?.map(Number) ?? [];
+  const [red = 0, green = 0, blue = 0, alpha = 1] = partsOf(color);
+  const [groundRed = 0, groundGreen = 0, groundBlue = 0] = partsOf(ground);
+  const mixed = (part: number, below: number): number => below + (part - below) * alpha * opacity;
+  const below: Color = [groundRed, groundGreen, groundBlue];
+  return contrast(
+    [mixed(red, groundRed), mixed(green, groundGreen), mixed(blue, groundBlue)],
+    below,
+  );
+}
 
 test("with the colors of the system, edges and states are still seen", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
@@ -89,15 +102,28 @@ test(
     const seen = await person.look((root) => {
       const styleOf = (selector: string, part?: string): CSSStyleDeclaration =>
         getComputedStyle(root.querySelector(selector) ?? root.host, part);
+      const edge = [...root.querySelectorAll(".pane-edge")].find((one) => one.checkVisibility());
+      if (!edge) {
+        throw new Error("There is no edge between two parts");
+      }
+      const line = getComputedStyle(edge, "::before");
       return {
         row: styleOf(".thread[aria-current='true']").outlineStyle,
         handle: styleOf(".handle:not(.whole)", "::before").outlineStyle,
-        isEdgeSeen:
-          styleOf(".pane-edge:not([hidden])", "::before").backgroundColor !==
-          styleOf(".desk").backgroundColor,
+        edge: {
+          color: line.backgroundColor,
+          opacity: Number(line.opacity),
+          ground: styleOf(".desk").backgroundColor,
+          isDrawn: line.content !== "none" && line.display !== "none",
+          width: Number.parseFloat(line.width),
+          height: Number.parseFloat(line.height),
+        },
       };
     });
-    assert.deepEqual(seen, { row: "solid", handle: "solid", isEdgeSeen: true });
+    const { edge, ...others } = seen;
+    assert.deepEqual(others, { row: "solid", handle: "solid" });
+    assert.ok(edge.isDrawn && edge.width >= 2 && edge.height >= 2, JSON.stringify(edge));
+    assert.ok(seenContrast(edge.color, edge.ground, edge.opacity) >= 3, JSON.stringify(edge));
   },
 );
 
