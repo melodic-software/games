@@ -356,7 +356,7 @@
           "type": "string",
           "path": true,
           "pattern": "\\.(png|jpe?g|webp|mp4|webm|mp3|ogg|wav|flac)$",
-          "description": "A picture, a film or a sound."
+          "description": "A picture, a video or a sound."
         },
         "moment": {
           "$ref": "#/$defs/id",
@@ -368,7 +368,7 @@
         },
         "hasSound": {
           "const": true,
-          "description": "A film that can be heard."
+          "description": "A video that can be heard."
         },
         "crop": {
           "$ref": "#/$defs/piece"

@@ -123,7 +123,7 @@ test("taking one change back leaves the others, and all back is exactly the star
   assert.equal(book.now(wind), 12);
   book.resetMany("kites", ["windSpeed", "billow", "gusts"]);
   assert.deepEqual(book.settingsOf("kites"), start);
-  assert.equal(book.history.last, "3 put back");
+  assert.equal(book.history.last, "3 reset");
   book.goTo(book.history.place - 1);
   assert.equal(book.changed("kites").length, 3, "one step brings all three again");
 });

@@ -4,12 +4,12 @@ import type { OpenSettings } from "../core/open-settings.ts";
 import type { forAgent } from "./for-agent/for-agent.ts";
 import type { ordinaryTabs } from "./ordinary-tabs.ts";
 import type { Response } from "./responses.ts";
-import type { windowOfPerson } from "./window.ts";
+import type { headedBrowserWindow } from "./window.ts";
 
 export interface SessionForCommand {
   readonly agent: AgentSession;
   readonly settings: OpenSettings;
-  readonly window: ReturnType<typeof windowOfPerson>;
+  readonly window: ReturnType<typeof headedBrowserWindow>;
   readonly ordinary: Pick<ReturnType<typeof ordinaryTabs>, "url" | "isAt">;
   urlNow(): string | undefined;
   now(): Promise<

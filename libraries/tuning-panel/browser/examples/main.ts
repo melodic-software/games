@@ -74,7 +74,7 @@ const bar = make(
   { class: "bar panel takes-hands" },
   quietKey({ words: "All values", shortcut: "V", icon: "sliders" }, () => panel.open()),
   quietKey({ words: "Sail and tail", icon: "spot" }, showTails),
-  quietKey({ words: "Keys", icon: "keys" }, () => help.open()),
+  quietKey({ words: "Keyboard shortcuts", icon: "keys" }, () => help.open()),
 );
 screen.add(
   canvas,

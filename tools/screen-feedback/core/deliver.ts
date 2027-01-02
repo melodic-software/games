@@ -19,8 +19,8 @@ interface Waiting {
   readonly request?: string;
 }
 /**
- * "send" settles within the 30 seconds of patienceMilliseconds. After that the same is sent again,
- * with the same "id". What the person changes and sends later has another one. "request" is the id
+ * "send" gives a request up after the 30 seconds of patienceMilliseconds, or later when its pictures
+ * need longer on a slow line. Then the same is sent again, with the same "id". What the person changes and sends later has another one. "request" is the id
  * that the author gave the request that an answer or a question belongs to.
  */
 export interface Delivery {

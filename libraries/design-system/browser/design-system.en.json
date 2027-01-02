@@ -1,19 +1,19 @@
 {
-  "keys.title": "Keys",
+  "keys.title": "Keyboard shortcuts",
   "keys.close": "Close",
   "keys.escape": "Esc",
 
-  "zoom.larger": "Larger",
-  "zoom.smaller": "Smaller",
+  "zoom.larger": "Zoom in",
+  "zoom.smaller": "Zoom out",
 
-  "comfort.letters": "Letters",
-  "comfort.sizeOfLetters": "Size of the letters",
+  "comfort.letters": "Text size",
+  "comfort.sizeOfLetters": "Text size",
   "comfort.normal": "Normal",
   "comfort.large": "Large",
   "comfort.largest": "Largest",
-  "comfort.movement": "Movement",
-  "comfort.movementOnScreen": "Movement on the screen",
-  "comfort.less": "Less",
+  "comfort.movement": "Motion",
+  "comfort.movementOnScreen": "Motion on the screen",
+  "comfort.less": "Reduced",
 
   "saving.saving": "Saving",
   "saving.saved": "Saved",
@@ -21,10 +21,10 @@
 
   "drafts.notKept": "This browser cannot keep your words, because its storage is full or closed. Send them before you close this page.",
 
-  "trouble.noAnswer": "The program behind this page does not answer. Start it again.",
+  "trouble.noAnswer": "The server does not answer. Start it again.",
   "trouble.diskFull": "The disk is full. Make some room.",
-  "trouble.locked": "This place is locked: {$place}. Allow writing there.",
-  "trouble.folderLocked": "This place is locked: the folder. Allow writing there.",
+  "trouble.locked": "No write permission: {$place}.",
+  "trouble.folderLocked": "No write permission: the folder.",
   "trouble.tookTooLong": "No answer came within {$seconds} seconds.",
   "trouble.unknown": "Something went wrong, and nothing says what."
 }

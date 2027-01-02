@@ -197,7 +197,7 @@ export interface Show {
    */
   name: string;
   /**
-   * A picture, a film or a sound.
+   * A picture, a video or a sound.
    */
   file: string;
   /**
@@ -209,7 +209,7 @@ export interface Show {
    */
   isLive?: true;
   /**
-   * A film that can be heard.
+   * A video that can be heard.
    */
   hasSound?: true;
   crop?: Piece2;
