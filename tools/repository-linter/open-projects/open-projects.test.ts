@@ -10,7 +10,7 @@ import { askGit } from "../run.ts";
 import { parentFoldersOf, readSettings, settingsFile } from "../settings.ts";
 import { addLibraryWithPicture, merge, put, useOwnSettings } from "../try-rules.ts";
 import { readTimes } from "./measured-times.ts";
-import { piecesOfShard, testTools } from "./open-projects.ts";
+import { targetsOfShard, testTools } from "./open-projects.ts";
 
 mkdirSync(join(house, ".work"), { recursive: true });
 
@@ -45,7 +45,7 @@ async function testAfter(
 }
 
 const setTest = (library: string, words: string[]): void =>
-  merge(library, "module.json", { pieces: { typescript: { test: words } } });
+  merge(library, "module.json", { targets: { typescript: { test: words } } });
 
 test("a good library passes", async () => {
   const { problems, gaps } = await testAfter(() => {});
@@ -85,7 +85,9 @@ for (const [name, message, spoil] of [
 
 test("the time of a module is kept when it passes, and not when it fails", async () => {
   const { timed } = await testAfter((_library, root) => {
-    put(root, "libraries/wind/module.json", { pieces: { command: { test: ["no-such-program"] } } });
+    put(root, "libraries/wind/module.json", {
+      targets: { command: { test: ["no-such-program"] } },
+    });
     put(root, "libraries/wind/package.json", { name: "@try/wind" });
   });
   assert.deepEqual(timed, ["libraries/kites"]);
@@ -99,8 +101,8 @@ test("a test command that tests nothing is named", async () => {
 function useTool(library: string, root: string, leftOut: string): void {
   const tool = join(root, "libraries/wind");
   const manifest = { name: "@try/wind", type: "module", exports: "./wind.ts" };
-  const pieces = { typescript: { notTested: "The library that uses it tests it" } };
-  put(root, "libraries/wind/module.json", { pieces });
+  const targets = { typescript: { notTested: "The library that uses it tests it" } };
+  put(root, "libraries/wind/module.json", { targets });
   put(tool, "package.json", manifest);
   put(tool, "wind.ts", 'export { strength } from "./strength.ts";\n');
   put(tool, "strength.ts", "export const strength = 3;\n");
@@ -123,7 +125,7 @@ test("a tool that needs another version of a package than the rest is tested wit
     const tool = "libraries/wind";
     const test = ["node", "--test"];
     put(root, ".gitignore", "node_modules\n");
-    put(root, "libraries/wind/module.json", { pieces: { command: { test } } });
+    put(root, "libraries/wind/module.json", { targets: { command: { test } } });
     put(root, `${tool}/package.json`, { name: "@try/wind", type: "module" });
     for (const [folder, version] of [
       ["", 1],
@@ -142,18 +144,18 @@ test("a tool that needs another version of a package than the rest is tested wit
   assert.doesNotMatch(problems, /libraries\/wind/);
 });
 
-test("every piece of a tool is tested in its own language, or named", async () => {
+test("every target of a tool is tested in its own language, or named", async () => {
   const { problems, gaps } = await testAfter((_library, root) => {
     const tool = join(root, "libraries/wind");
-    const pieces = {
+    const targets = {
       failing: { test: ["node", "-e", "process.exit(1)"] },
       absent: { test: ["no-such-program"] },
       shaders: { notTested: "It needs a graphics card" },
       partly: { test: ["node", "--test"], notTested: "Storms need a real coast" },
     };
-    put(tool, "module.json", { pieces });
-    for (const piece of Object.keys(pieces)) {
-      put(tool, `${piece}/wind.txt`, "Wind\n");
+    put(tool, "module.json", { targets });
+    for (const target of Object.keys(targets)) {
+      put(tool, `${target}/wind.txt`, "Wind\n");
     }
     const tests = [
       'import test from "node:test";',
@@ -175,7 +177,7 @@ test("a tool with tests that its module.json does not run is refused", async () 
     (
       await testAfter((_library, root) => {
         const tool = join(root, "libraries/wind");
-        put(tool, "module.json", { pieces: { command } });
+        put(tool, "module.json", { targets: { command } });
         put(tool, "package.json", { name: "@try/wind" });
         put(tool, `commands/${file}`, 'import test from "node:test";\ntest("blows", () => {});\n');
       })
@@ -193,8 +195,8 @@ test("a tool finds the browsers of this computer, although its settings stay in 
     const tool = join(root, "libraries/wind");
     const code =
       'const { PLAYWRIGHT_BROWSERS_PATH: browsers = "", XDG_CACHE_HOME: cache } = process.env;\nprocess.exit(cache && browsers && !browsers.startsWith(cache) ? 0 : 1);\n';
-    const pieces = { command: { test: ["node", "commands/look.mjs"] } };
-    put(tool, "module.json", { pieces });
+    const targets = { command: { test: ["node", "commands/look.mjs"] } };
+    put(tool, "module.json", { targets });
     put(tool, "package.json", { name: "@try/wind" });
     put(tool, "commands/look.mjs", code);
   });
@@ -203,18 +205,18 @@ test("a tool finds the browsers of this computer, although its settings stay in 
 
 test("a tool with a folder that its module.json does not name", async () => {
   const { gaps } = await testAfter((_library, root) => {
-    put(root, "libraries/scale/module.json", { pieces: {} });
+    put(root, "libraries/scale/module.json", { targets: {} });
     put(root, "libraries/scale/python/test_size.py", "");
   });
   assert.match(gaps, /libraries\/scale\/python Whether it works/);
 });
 
-test("the shards of the tool tests together hold every piece once", () => {
+test("the shards of the tool tests together hold every target once", () => {
   const folders = ["libraries/wind", "tools/scale", "libraries/kite", "tools/anchor", "tools/buoy"];
-  const pieces = folders.map((folder) => ({ folder }));
+  const targets = folders.map((folder) => ({ folder }));
   for (const total of [1, 2, 3, folders.length + 1]) {
     const held = Array.from({ length: total }, (_, index) =>
-      piecesOfShard(pieces, { index: index + 1, total }).map(({ folder }) => folder),
+      targetsOfShard(targets, { index: index + 1, total }).map(({ folder }) => folder),
     ).flat();
     assert.deepEqual(new Set(held), new Set(folders), `${total} shards`);
     assert.equal(held.length, folders.length, `${total} shards`);
@@ -234,7 +236,7 @@ test("each shard runs a share of the test files of a large module, and each file
       ["libraries/wind", 2],
       ["tools/anchor", 3],
     ] as const) {
-      put(root, `${name}/module.json`, { pieces: { command: { test } } });
+      put(root, `${name}/module.json`, { targets: { command: { test } } });
       put(root, `${name}/package.json`, { name: `@try/${name.split("/")[1]}`, type: "module" });
       for (let file = 1; file <= count; file += 1) {
         const path = `${name}/try-${file}.test.js`;

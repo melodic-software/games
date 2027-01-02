@@ -7,7 +7,7 @@
     "You want to verify GitHub CLI availability before inspecting failed checks"
   ],
   "start": ["node", "commands/failed-checks.ts"],
-  "pieces": {
+  "targets": {
     "command": {
       "test": ["node", "--test", "--test-concurrency=4"]
     }

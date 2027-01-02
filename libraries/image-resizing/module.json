@@ -6,7 +6,7 @@
     "A page shows a piece of a picture, or only as many dots as a window needs"
   ],
   "provenBy": "The page of design rounds. A page of a private repository comes next",
-  "pieces": {
+  "targets": {
     "typescript": { "test": ["node", "--test"] }
   }
 }

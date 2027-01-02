@@ -20,14 +20,14 @@ const usersThatProveIt = 2;
 
 function listModules(repository: Repository): string {
   const rows = repository.modules.map((name) => {
-    const { summary, useWhen, pieces, provenBy } = readModuleManifest(repository.root, name);
+    const { summary, useWhen, targets, provenBy } = readModuleManifest(repository.root, name);
     const users = realUsers(repository, name);
     const usedBy = [...users, users.length < usersThatProveIt && provenBy]
       .filter(Boolean)
       .join(", ");
-    return [basename(name), summary, useWhen.join("; "), Object.keys(pieces).join(", "), usedBy];
+    return [basename(name), summary, useWhen.join("; "), Object.keys(targets).join(", "), usedBy];
   });
-  const header = ["Module", "For", "Use it when", "Pieces", "Used by"];
+  const header = ["Module", "For", "Use it when", "Targets", "Used by"];
   return table("Modules", header, rows);
 }
 

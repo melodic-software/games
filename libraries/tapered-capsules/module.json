@@ -5,7 +5,7 @@
     "A figure, a plant or a machine is built from rounded limbs that get thinner",
     "Many rounded rods move each frame, and one mesh for each would cost too many draw calls"
   ],
-  "pieces": {
+  "targets": {
     "typescript": {
       "test": ["node", "--test"]
     }

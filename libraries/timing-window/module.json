@@ -5,7 +5,7 @@
     "Somebody holds a button and must let go at the right moment",
     "A progress bar must be full exactly while a release would be perfect"
   ],
-  "pieces": {
+  "targets": {
     "typescript": {
       "test": ["node", "--test"]
     }

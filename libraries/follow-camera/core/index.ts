@@ -5,4 +5,4 @@ export {
   type Subject,
   startingFollow,
 } from "./follow-camera.ts";
-export type { HeightField, Point } from "./line-of-sight.ts";
+export type { Point, SampleHeight } from "./line-of-sight.ts";

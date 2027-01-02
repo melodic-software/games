@@ -29,7 +29,7 @@ const help = `Looks at every file, checks types and runs every test.
                                                    of that folder, so only use it on a folder you trust
   npm run check -- --root <folder> --dead-code     also runs the knip that is installed in that folder,
                                                    so only use it on a folder you trust
-  npm run check -- --files-only --before-commit    for the commit hook: looks at what the staged files can
+  npm run check -- --files-only --staged           for the commit hook: looks at what the staged files can
                                                    affect, and names what it left out
   npm run check -- --files-only --before-push      for the hook: Git tells it which branches will be pushed
 `;
@@ -37,7 +37,7 @@ const { values } = readCommandLine(
   {
     root: { type: "string", default: house },
     "files-only": { type: "boolean", default: false },
-    "before-commit": { type: "boolean", default: false },
+    staged: { type: "boolean", default: false },
     "before-push": { type: "boolean", default: false },
     "skip-self-tests": { type: "boolean", default: false },
     only: { type: "string", default: "" },
@@ -69,7 +69,7 @@ const toolShard = (() => {
 const root = realpathSync(values.root);
 const hide = hiderFor(root);
 const report = new Report(hide);
-const isBeforeCommit = values["before-commit"];
+const isStagedOnly = values.staged;
 const started = Date.now();
 
 const say = (news: string): void => {
@@ -115,7 +115,7 @@ function namePlainGaps(): void {
     "Every file",
     "Style, spelling, lint and secrets. Run Checks looks at those on GitHub, and the commit hook looks at the files you commit",
   );
-  if (!process.env["CI"] && !isBeforeCommit && !isHookInstalled(root)) {
+  if (!process.env["CI"] && !isStagedOnly && !isHookInstalled(root)) {
     report.cannotCheck(
       "This computer",
       "Whether a commit is looked at before it is made. The hook is missing. Run: npx lefthook install",
@@ -135,7 +135,7 @@ function requireSettings(): Settings {
   }
 }
 
-const howToLookAtAll = "Without --before-commit, this command looks at that too";
+const howToLookAtAll = "Without --staged, this command looks at that too";
 
 function nameSettingsNotStaged(differOnDisk: readonly string[]): void {
   if (differOnDisk.includes(settingsFile) || !isInIndex(root, settingsFile)) {
@@ -175,7 +175,7 @@ function nameWhatWaits(repository: Repository): void {
 }
 
 async function readOutgoing(): Promise<Outgoing> {
-  if (isBeforeCommit) {
+  if (isStagedOnly) {
     return onlyTheBranch(root);
   }
   const told = values["before-push"] ? await text(process.stdin) : "";
@@ -183,10 +183,10 @@ async function readOutgoing(): Promise<Outgoing> {
 }
 
 const settings = requireSettings();
-const selection = isBeforeCommit ? selectStaged() : Selection.everything;
+const selection = isStagedOnly ? selectStaged() : Selection.everything;
 const outgoing = await readOutgoing();
 const isKnipTrusted = root === house || values["dead-code"];
-const isDeadCodeWanted = runs(settings, "dead-code") && !isBeforeCommit;
+const isDeadCodeWanted = runs(settings, "dead-code") && !isStagedOnly;
 if (isDeadCodeWanted && !isKnipTrusted) {
   report.cannotCheck(
     "Every file",
@@ -197,7 +197,7 @@ const deadCode = checkDeadCode({ root }, report, { enabled: isDeadCodeWanted && 
 const repository = await inspect(root, report, { outgoing, selection, settings });
 if (repository) {
   namePlainGaps();
-  if (isBeforeCommit) {
+  if (isStagedOnly) {
     nameWhatWaits(repository);
   }
   say(`${selectedFiles(repository).length} of ${repository.files.length} files looked at`);

@@ -5,7 +5,7 @@
     "A person chooses between versions of one picture, and has to come closer to all of them",
     "You want to know whether a picture still reads small, as an outline, or repeated as a tile"
   ],
-  "pieces": {
+  "targets": {
     "typescript": { "test": ["node", "--test"] }
   }
 }

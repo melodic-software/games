@@ -8,7 +8,7 @@
     "The best of several pictures should become one, with what somebody liked in each",
     "You want to know which maker suits which kind of picture"
   ],
-  "pieces": {
+  "targets": {
     "command": {
       "test": ["node", "--test"],
       "notTested": "The makers themselves, because a picture costs usage and needs a login. The tests put stand-in programs in their place. Ask for one picture with make-pictures after a new version of codex, agy or claude"

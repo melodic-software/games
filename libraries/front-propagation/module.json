@@ -5,7 +5,7 @@
     "Something spreads from cell to cell at a speed that may differ from place to place",
     "The spread must not depend on how often it is advanced"
   ],
-  "pieces": {
+  "targets": {
     "typescript": {
       "test": ["node", "--test"]
     }

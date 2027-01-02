@@ -230,26 +230,26 @@ refuses(
     put(root, `${whole}/schemas/notes.txt`, "Wave\n");
   },
 );
-const addPieces = (root: string, ...languages: string[]): void => {
-  const pieces = languages.map((language) => [language, { test: ["node", "--test"] }]);
+const addTargets = (root: string, ...languages: string[]): void => {
+  const targets = languages.map((language) => [language, { test: ["node", "--test"] }]);
   put(root, `${whole}/module.json`, {
     summary: "Waves",
     useWhen: ["You wave"],
-    pieces: Object.fromEntries(pieces),
+    targets: Object.fromEntries(targets),
   });
   for (const language of languages) {
     put(root, `${whole}/${language}/wave.txt`, "Wave\n");
   }
 };
 refuses(
-  "pieces in two languages without a format that they share",
-  /libraries\/flags has several pieces with nothing they agree on/,
-  (root) => addPieces(root, "csharp", "shaders"),
+  "targets in two languages without a format that they share",
+  /libraries\/flags has several targets with nothing they agree on/,
+  (root) => addTargets(root, "csharp", "shaders"),
 );
 refuses(
   "code for others to import that is no package",
   /libraries\/flags\/typescript cannot be used by anybody\. Add package\.json/,
-  (root) => addPieces(root, "typescript"),
+  (root) => addTargets(root, "typescript"),
 );
 refuses("a folder of a package that says no place", /flags\/things is not named in/, (root) => {
   addWholeTool(root, "flags");
@@ -343,7 +343,7 @@ test("a use that is only asked for, or only in a test, is none", () => {
   assert.deepEqual(users, []);
 });
 const asksForCounting = 'import "@melodic-software/counting";\n';
-test("two pieces of one module are one use", () => {
+test("two targets of one module are one use", () => {
   const users = usersAfter((root) => {
     put(root, "libraries/flags/core/index.ts", asksForCounting);
     put(root, "libraries/flags/threejs/index.ts", asksForCounting);

@@ -5,7 +5,7 @@
     "A camera must react to a blow, a rumble or footsteps, whatever moves the camera itself",
     "A person must be able to turn such camera motion down or off"
   ],
-  "pieces": {
+  "targets": {
     "typescript": {
       "test": ["node", "--test"]
     }

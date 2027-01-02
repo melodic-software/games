@@ -149,15 +149,14 @@ function plantCommit() {
     stage: (...paths: string[]) => askGit(root, "add", "--", ...paths),
     look: () => {
       const command = join(house, "tools/repository-linter/commands/check.ts");
-      const words = [command, "--files-only", "--before-commit", "--root", root];
+      const words = [command, "--files-only", "--staged", "--root", root];
       const { status, output, errors } = run("node", words, { cwd: house });
       return { status, output: `${output}${errors}` };
     },
   };
 }
 const fault = "libraries/counting/core/utils.ts";
-const notTouched =
-  /^ {2}What this commit does not touch\. Without --before-commit,.*\n {4}\d+ files$/m;
+const notTouched = /^ {2}What this commit does not touch\. Without --staged,.*\n {4}\d+ files$/m;
 
 test("the commit hook refuses a staged fault", () => {
   const { root, stage, look } = plantCommit();
@@ -265,7 +264,7 @@ test("an untouched module.json that lacks a field is named", () => {
   put(root, `${kites}/browser/second.ts`, "export const second = 2;\n");
   stage(`${kites}/browser/second.ts`);
   const { status, output } = look();
-  assert.match(output, /waving\/module\.json.*\n? *.*"pieces"/);
+  assert.match(output, /waving\/module\.json.*\n? *.*"targets"/);
   assert.match(output, /^ {2}The version in the index\..*\n {4}libraries\/waving\/module\.json$/m);
   assert.doesNotMatch(output, /TypeError/);
   assert.equal(status, 1);

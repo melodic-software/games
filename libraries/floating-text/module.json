@@ -5,7 +5,7 @@
     "A change of a value must show for a moment at the place where it happened",
     "Many small amounts in a row must read as one growing total"
   ],
-  "pieces": {
+  "targets": {
     "typescript": {
       "test": ["node", "--test"]
     }

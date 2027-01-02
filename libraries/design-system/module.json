@@ -6,7 +6,7 @@
     "Something must lie over a running game and disturb neither its styles nor its keys",
     "A canvas, a diagram or a page in a single file needs the colors and letters of the rest"
   ],
-  "pieces": {
+  "targets": {
     "typescript": { "test": ["node", "--test"] }
   }
 }

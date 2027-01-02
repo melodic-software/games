@@ -144,7 +144,7 @@ function checkContracts(place: Place, held: HeldFiles, report: Report): void {
       report.refuse(
         schema,
         "has no example",
-        `Add ${starts.at(-1)}example.json, and use it in the tests of every piece`,
+        `Add ${starts.at(-1)}example.json, and use it in the tests of every target`,
       );
     }
     for (const example of examples) {

@@ -5,7 +5,7 @@
     "You need the height or the slope of terrain between the cells of a grid",
     "You need the point where a ray meets terrain, for picking or a line of sight"
   ],
-  "pieces": {
+  "targets": {
     "typescript": {
       "test": ["node", "--test"]
     }

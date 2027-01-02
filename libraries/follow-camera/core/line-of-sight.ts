@@ -1,10 +1,10 @@
 export type Point = readonly [x: number, y: number, z: number];
-export type HeightField = (x: number, z: number) => number;
+export type SampleHeight = (x: number, z: number) => number;
 
 interface Sight {
   readonly from: Point;
   readonly to: Point;
-  readonly heightAt: HeightField;
+  readonly heightAt: SampleHeight;
   readonly clearanceMeters: number;
   readonly sampleSpacingMeters: number;
 }

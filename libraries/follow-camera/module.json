@@ -4,7 +4,7 @@
   "useWhen": [
     "A camera must stay behind something that moves, without a hill or a wall in between"
   ],
-  "pieces": {
+  "targets": {
     "typescript": {
       "test": ["node", "--test"]
     }

@@ -8,10 +8,10 @@ import {
   type Subject,
   startingFollow,
 } from "./follow-camera.ts";
-import type { HeightField, Point } from "./line-of-sight.ts";
+import type { Point, SampleHeight } from "./line-of-sight.ts";
 
-const lawn: HeightField = () => 0;
-const gardenWall: HeightField = (_x, z) => (z > 4 && z < 7 ? 5 : 0);
+const lawn: SampleHeight = () => 0;
+const gardenWall: SampleHeight = (_x, z) => (z > 4 && z < 7 ? 5 : 0);
 const cat: Subject = { aimPoint: [0, 0.25, 0], velocity: [0, 0, -1] };
 const closeSampling: FollowSettings = {
   ...startingFollow,
@@ -26,7 +26,7 @@ function seededRandom(seed: number): () => number {
   };
 }
 
-function isBlocked(from: Point, to: Point, heightAt: HeightField): boolean {
+function isBlocked(from: Point, to: Point, heightAt: SampleHeight): boolean {
   return Array.from({ length: 2000 }, (_, step) => step / 2000).some((share) => {
     const [x, y, z] = from.map((start, axis) => start + ((to[axis] ?? 0) - start) * share);
     return heightAt(x ?? 0, z ?? 0) > (y ?? 0);
@@ -84,7 +84,7 @@ test("on a flat lawn the camera stays at its own distance and height", () => {
 });
 
 test("a wall too high to look over is reported, and the camera stops at its highest rise", () => {
-  const tower: HeightField = (_x, z) => (z > 2 && z < 6 ? 30 : 0);
+  const tower: SampleHeight = (_x, z) => (z > 2 && z < 6 ? 30 : 0);
   const { position, isOccluded } = new FollowCamera(startingFollow).follow(cat, tower, 0);
   assert.equal(isOccluded, true);
   const { heightMeters, lineOfSight } = startingFollow;
@@ -95,7 +95,7 @@ test("the camera never sinks into the ground on any walk over rough hills", () =
   for (let seed = 1; seed <= 40; seed += 1) {
     const random = seededRandom(seed);
     const [steepness, width] = [2 + random() * 12, 3 + random() * 9];
-    const hills: HeightField = (x, z) => steepness * Math.sin(x / width) * Math.cos(z / width);
+    const hills: SampleHeight = (x, z) => steepness * Math.sin(x / width) * Math.cos(z / width);
     const camera = new FollowCamera(startingFollow);
     let [x, z, course] = [0, 0, random() * 6];
     for (let image = 0; image < 300; image += 1) {
@@ -115,7 +115,7 @@ test("the camera never sinks into the ground on any walk over rough hills", () =
 
 test("the camera rises quickly before a wall and sinks slowly after it", () => {
   const camera = new FollowCamera(startingFollow);
-  const heightAfter = (heightAt: HeightField, seconds: number): number => {
+  const heightAfter = (heightAt: SampleHeight, seconds: number): number => {
     let height = 0;
     for (let image = 0; image < seconds * 100; image += 1) {
       height = camera.follow(cat, heightAt, 0.01).position[1];

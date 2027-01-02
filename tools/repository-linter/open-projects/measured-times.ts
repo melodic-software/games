@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import type { Piece } from "../repository.ts";
+import type { Target } from "../repository.ts";
 import { askGit } from "../run.ts";
 
 export type MillisecondsByFolder = Readonly<Record<string, number>>;
@@ -36,10 +36,10 @@ export function keepTimes(root: string, measured: MillisecondsByFolder): void {
   }
 }
 
-export const longestFirst = <Tested extends Pick<Piece, "folder">>(
-  pieces: readonly Tested[],
+export const longestFirst = <Tested extends Pick<Target, "folder">>(
+  targets: readonly Tested[],
   times: MillisecondsByFolder,
 ): Tested[] => {
   const timeOf = ({ folder }: Tested): number => times[folder] ?? Number.MAX_VALUE;
-  return pieces.toSorted((one, other) => timeOf(other) - timeOf(one));
+  return targets.toSorted((one, other) => timeOf(other) - timeOf(one));
 };
