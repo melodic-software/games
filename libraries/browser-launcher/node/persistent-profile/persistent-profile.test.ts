@@ -272,6 +272,10 @@ describe(`the persistent profile of ${browser}`, { skip: noBrowser }, () => {
     const whole = await first.context.browser()?.newBrowserCDPSession();
     await whole?.send("Browser.close").catch(() => undefined);
     await untilEnded(profile);
+    if (!isLocal) {
+      const lockAfterPowerCut = join(profile.folder, "lockfile");
+      writeFileSync(lockAfterPowerCut, "");
+    }
 
     const later = await open(profile);
     assert.deepEqual(await listPages(later), ["about:blank"]);

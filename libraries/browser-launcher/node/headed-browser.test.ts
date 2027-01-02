@@ -18,7 +18,11 @@ import { setTimeout as wait } from "node:timers/promises";
 
 import { startLocalChromium, startLocalProfile } from "./browsers/local-chromium.ts";
 import { browserNamed, browserNames } from "./browsers.ts";
-import { environmentWithoutWindows, pretendToBeOn } from "./fixtures/other-computer.ts";
+import {
+  commandPromptThatSays,
+  environmentWithoutWindows,
+  pretendToBeOn,
+} from "./fixtures/other-computer.ts";
 import { joinHeadedBrowser } from "./headed-browser.ts";
 import { findNewestChromium } from "./newest-chromium.ts";
 
@@ -164,7 +168,7 @@ function openInWslWithBrokenBrowsers(settings?: object | string) {
   const programs = join(home.folder, "programs");
   const started = join(home.folder, "started");
   writeFileSync(started, "");
-  writeProgram(join(programs, "cmd.exe"), `echo "${home.folder}"`);
+  writeProgram(join(programs, "cmd.exe"), commandPromptThatSays(home.folder));
   writeProgram(join(programs, "wslpath"), 'echo "$2"');
   writeProgram(join(programs, "pwsh.exe"), `echo "$@" >> "${started}"; echo "It is broken" >&2`);
   const browsers = join(home.folder, "browsers");

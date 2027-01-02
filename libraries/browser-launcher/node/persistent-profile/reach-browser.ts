@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import {
   chmodSync,
   globSync,
@@ -34,7 +34,7 @@ function forgetLastRun(): void {
 function startBrowser(): ChildProcess {
   mkdirSync(folder, { recursive: true, mode: ONLY_THIS_ACCOUNT });
   chmodSync(folder, ONLY_THIS_ACCOUNT);
-  if (runningBrowser() === undefined) {
+  if (!isBrowserRunning()) {
     forgetLastRun();
   }
   const given = [`--user-data-dir=${folder}`, "--remote-debugging-port=0", ...words];
@@ -53,6 +53,16 @@ function runningBrowser(): number | undefined {
   } catch {
     return undefined;
   }
+}
+
+function isBrowserRunning(): boolean {
+  const processId = runningBrowser();
+  if (processId === undefined) {
+    return false;
+  }
+  const asked = ["-ww", "-o", "args=", "-p", String(processId)];
+  const { stdout } = spawnSync("ps", asked, { encoding: "utf8" });
+  return stdout?.includes(folder) ?? true;
 }
 
 async function connect(): Promise<WebSocket> {

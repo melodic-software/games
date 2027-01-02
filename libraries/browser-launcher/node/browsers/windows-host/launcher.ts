@@ -64,8 +64,8 @@ export function findWindows(): Windows {
   try {
     const [temporary = "", localFolder = ""] = execFileSync(
       commandPrompt,
-      ["/d", "/c", "echo %TEMP%&echo %LOCALAPPDATA%"],
-      { cwd: home, encoding: "utf8", stdio: "pipe" },
+      ["/u", "/d", "/c", "echo %TEMP%&echo %LOCALAPPDATA%"],
+      { cwd: home, encoding: "utf16le", stdio: "pipe" },
     ).split(/\r?\n/);
     return { powershell, home, temporaryFolder: convertPath("-u", temporary), localFolder };
   } catch (error) {

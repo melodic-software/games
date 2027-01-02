@@ -56,9 +56,15 @@ function reachWith(t: TestContext, ending: string) {
     rmSync(join(folder, "SingletonLock"), { force: true });
     symlinkSync(`some-computer-${processId}`, join(folder, "SingletonLock"));
   };
+  function runOnFolder(): number | undefined {
+    const waits = ["--eval", "setTimeout(() => {}, 10_000)", folder];
+    const other = spawn(process.execPath, waits, { stdio: "ignore" });
+    t.after(() => other.kill());
+    return other.pid;
+  }
   const lastPages = join(folder, "Toolbox", "Sessions");
   mkdirSync(lastPages, { recursive: true });
-  return { begin, countStarts, folder, lastPages, lockBy };
+  return { begin, countStarts, folder, lastPages, lockBy, runOnFolder };
 }
 
 test("A window was handed over to a starting browser again and again.", options, async (t) => {
@@ -71,12 +77,13 @@ test("A window was handed over to a starting browser again and again.", options,
 });
 
 test("The last pages came back, or a running browser lost its own.", options, async (t) => {
-  const { begin, countStarts, lastPages, lockBy } = reachWith(t, "exit 0");
-  lockBy(process.pid);
+  const { begin, countStarts, lastPages, lockBy, runOnFolder } = reachWith(t, "exit 0");
+  lockBy(runOnFolder());
   begin();
   await countStarts(1);
   assert.ok(existsSync(lastPages));
-  lockBy(spawnSync("true").pid);
+  const withTheNumberOfTheLastBrowser = process.pid;
+  lockBy(withTheNumberOfTheLastBrowser);
   await countStarts(2);
   assert.ok(!existsSync(lastPages));
 });
@@ -101,20 +108,20 @@ test("Two browsers that started at the same moment ended the tool.", options, as
   assert.equal(code, 1);
 });
 
-for (const { title, before, program } of [
+for (const { title, isStillThere, program } of [
   {
     title: "A tool connected to the browser that was ending, not to the one with its window.",
-    before: process.pid,
+    isStillThere: true,
     program: "exec sleep 2",
   },
   {
     title: "A tool connected to whatever listened on the port of the last browser.",
-    before: spawnSync("true").pid,
+    isStillThere: false,
     program: 'ln -sfn "some-computer-$$" "$(echo "$1" | cut -d= -f2)/SingletonLock"; exec sleep 2',
   },
 ]) {
   test(title, options, async (t) => {
-    const { folder, begin, countStarts, lockBy } = reachWith(t, program);
+    const { folder, begin, countStarts, lockBy, runOnFolder } = reachWith(t, program);
     let connections = 0;
     const listener = createServer((socket) => {
       connections += 1;
@@ -122,7 +129,7 @@ for (const { title, before, program } of [
     });
     t.after(() => listener.close());
     await once(listener.listen(0, "127.0.0.1"), "listening");
-    lockBy(before);
+    lockBy(isStillThere ? runOnFolder() : spawnSync("true").pid);
     const { port } = listener.address() as AddressInfo;
     writeFileSync(join(folder, "DevToolsActivePort"), `${port}\n/devtools/browser/old`);
     begin();

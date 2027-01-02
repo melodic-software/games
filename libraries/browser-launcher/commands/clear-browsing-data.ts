@@ -11,7 +11,8 @@ interface Given {
 function hostNamed(site: string): string {
   const address = site.includes("://") ? site : `https://${site.replace(/^\*?\./, "")}`;
   const host = URL.canParse(address) ? new URL(address).hostname.replace(/\.$/, "") : "";
-  if (host.split(".").some((label) => label === "" || label.includes("*"))) {
+  const isWhole = host.includes(".") || host === "localhost" || host.startsWith("[");
+  if (!isWhole || host.split(".").some((label) => label === "" || label.includes("*"))) {
     throw wrongRequest(`"${site}" is not the name of a site, such as example.com.`);
   }
   return host;
