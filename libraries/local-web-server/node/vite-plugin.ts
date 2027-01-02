@@ -6,6 +6,7 @@ import {
   findAnswer,
   forSockets,
   type Given,
+  hasSockets,
   joinSocket,
   methods,
   placeIn,
@@ -69,16 +70,16 @@ export function forVite(name: string, given: Given): VitePlugin {
     const { path } = placeIn(url);
     return asked.some((method) => findAnswer(given.answers, `${method} ${path}`));
   };
-  const hasSockets = Object.keys(given.answers).some((one) => one.startsWith(`${forSockets} `));
+  const isForSockets = hasSockets(given);
   const use = ({ middlewares, httpServer, config }: Server): void => {
     const { middlewareMode } = config.server;
     const joined = typeof middlewareMode === "object" ? middlewareMode.server : httpServer;
-    if (hasSockets && joined) {
+    if (isForSockets && joined) {
       joinServer(joined, name, {
         isOwner: (request) => isOurs(request, forSockets),
         join: (request, socket, head) => void joinSocket(given, request, socket, head),
       });
-    } else if (hasSockets) {
+    } else if (isForSockets) {
       config.logger.warn(words.noServerToJoin.replace("{name}", name));
     }
     middlewares.use((request, response, next) => {

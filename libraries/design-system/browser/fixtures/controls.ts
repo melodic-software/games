@@ -84,6 +84,7 @@ const fields = (): HTMLElement[] => [
   field("Find", "search"),
   wrong(field("Wrong")),
   make("textarea", { class: "field", "aria-label": "Words", rows: 1 }, "Harbor"),
+  wrong(make("textarea", { class: "field", "aria-label": "Wrong words", rows: 1 }, "Harbor")),
 ];
 const sliders = (): HTMLElement[] => [
   sliderWithReset({

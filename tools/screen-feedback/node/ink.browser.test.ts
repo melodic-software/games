@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { offMiddle, signsIn } from "@melodic-software/browser-fixtures/ink.ts";
+import { faintIcons, offMiddle, signsIn } from "@melodic-software/browser-fixtures/ink.ts";
 import { startLocalChromium } from "@melodic-software/browser-launcher/browsers/local-chromium.ts";
 import type { BrowserContext } from "playwright-core";
 
+import { asked } from "./fixtures/asked.ts";
+import { inBrowser } from "./fixtures/callouts.ts";
 import { serveHosted, toolStands } from "./fixtures/hosted-site.ts";
 import { type Kind, kinds, newProfile, whyNot } from "./fixtures/ordinary-browsers.ts";
 import { personAt } from "./fixtures/person.ts";
@@ -24,6 +26,20 @@ async function openAt(
   const browser = await startLocalChromium({ args: ownScreen }, cleanUp);
   return browser.newContext({ viewport: null });
 }
+
+test("each drawing of the panel stands out at normal resolution", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { person, page } = await asked(cleanUp, "choose");
+  await person.seesKey("All tools");
+  await page.waitForTimeout(400);
+  for (const step of ["", "All tools", "Details", "Settings"]) {
+    if (step) {
+      await person.press(step);
+      await page.waitForTimeout(400);
+    }
+    assert.deepEqual(await faintIcons(page, await person.look(signsIn)), [], `after "${step}"`);
+  }
+});
 
 for (const kind of kinds) {
   for (const deviceScaleFactor of [1, 1.25, 1.5, 2]) {

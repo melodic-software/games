@@ -12,9 +12,13 @@ interface Keys {
   readonly middles: readonly (readonly [x: number, y: number])[];
   readonly held: number;
   readonly faults: readonly HeldFault[];
+  readonly pressed: readonly HeldFault[];
 }
 
-/** Where each key stands, and which parts of the held one do not have the two colors of a selection. */
+/**
+ * Where each key stands, which parts of the held one do not have the two colors of a selection, and
+ * the colors of every pressed one.
+ */
 export function keysIn(start: Document | ShadowRoot = document): Keys {
   const rootsOf = (root: Document | ShadowRoot): (Document | ShadowRoot)[] => [
     root,
@@ -53,7 +57,26 @@ export function keysIn(start: Document | ShadowRoot = document): Keys {
         : [{ name, part: part.getAttribute("class") || part.localName, words, ground }];
     }),
   );
-  return { middles, held: held.length, faults };
+  const pressed = keys
+    .filter((key) => key.ariaPressed === "true" && key.checkVisibility())
+    .flatMap((key) =>
+      [key, ...key.querySelectorAll("*")].flatMap((part) => {
+        const own = colorsOf(part);
+        const ground = isClear(own.ground) ? colorsOf(key).ground : own.ground;
+        const name = key.ariaLabel ?? key.textContent?.trim() ?? "";
+        return isClear(ground) || part.closest(".sample")
+          ? []
+          : [
+              {
+                name,
+                part: part.getAttribute("class") || part.localName,
+                words: own.words,
+                ground,
+              },
+            ];
+      }),
+    );
+  return { middles, held: held.length, faults, pressed };
 }
 
 interface FieldColors {
@@ -85,6 +108,8 @@ const channelsOf = (color: string) => {
   const [red = 0, green = 0, blue = 0] = color.match(/[\d.]+/g)?.map(Number) ?? [];
   return [red, green, blue] as const;
 };
+const canBeRead = (words: string, ground: string): boolean =>
+  contrast(channelsOf(words), channelsOf(ground)) >= leastOfWords;
 
 /** The fields for lines whose words or hint a person can hardly read in forced colors. */
 export async function fieldFaults(
@@ -98,19 +123,21 @@ export async function fieldFaults(
     throw new Error("No field is seen.");
   }
   return fields.filter(({ ground, words, hint }) =>
-    [words, hint].some((color) => contrast(channelsOf(color), channelsOf(ground)) < leastOfWords),
+    [words, hint].some((color) => !canBeRead(color, ground)),
   );
 }
 
-/** What a person can hardly read in forced colors on a key that is held down. */
+/** What a person can hardly read in forced colors on a key that is held down or stays pressed. */
 export async function heldFaults(
   page: Page,
   look: (find: typeof keysIn) => Promise<Keys> = (find) => page.evaluate<Keys>(`(${find})()`),
 ): Promise<HeldFault[]> {
   await page.emulateMedia({ forcedColors: "active" });
-  const faults: HeldFault[] = [];
+  await page.waitForTimeout(300);
+  const { middles, pressed } = await look(keysIn);
+  const faults = pressed.filter(({ words, ground }) => !canBeRead(words, ground));
   let count = 0;
-  for (const [x, y] of (await look(keysIn)).middles) {
+  for (const [x, y] of middles) {
     await page.mouse.move(x, y);
     await page.mouse.down();
     const now = await look(keysIn);

@@ -35,6 +35,23 @@ for (const set of sets) {
   });
 }
 
+test("The mark of a wrong field ran through its room, beside the words.", inBrowser, async (t) => {
+  const page = await openControls(t, { set: "light" });
+  for (const forcedColors of ["none", "active"] as const) {
+    await page.emulateMedia({ forcedColors });
+    const looks = await page.locator("textarea").evaluateAll((fields) =>
+      fields.map((field) => {
+        const { boxShadow, borderTopWidth } = getComputedStyle(field);
+        return [field.ariaInvalid, boxShadow.includes("inset"), borderTopWidth] as const;
+      }),
+    );
+    const room = looks.find(([isWrong]) => isWrong !== "true")?.[2];
+    const wrong = looks.filter(([isWrong]) => isWrong === "true");
+    assert.ok(wrong.length > 0);
+    assert.deepEqual(new Set(wrong.map(([, ...look]) => look.join())), new Set([`false,${room}`]));
+  }
+});
+
 for (const forcedColors of ["none", "active"] as const) {
   test(
     `a key looks different at rest, under the pointer and held, forced colors ${forcedColors}`,

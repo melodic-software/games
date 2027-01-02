@@ -118,25 +118,14 @@
   font-size: max(13px, calc(0.8125 * var(--u)));
   line-height: 1.2;
 }
-.answer .field {
-  --field-above: calc(0.375 * var(--u));
-  --field-beside: calc(0.625 * var(--u));
-  flex: none;
-  height: calc(2lh + 2 * var(--field-above) - 2px);
-  font-size: calc(0.9375 * var(--u));
-  line-height: 1.3;
-}
 .field-area {
   flex: 1;
   min-height: calc(3.1875 * var(--u));
   container-type: size;
 }
-.round .field {
-  --field-fill: var(--slot);
-  --field-words: var(--on-glass);
-  --field-hint: var(--on-glass-soft);
-}
-.answer .field-area .field {
+.answer .field {
+  --field-above: round(0.375 * var(--u), 1px);
+  --field-beside: calc(0.625 * var(--u));
   --field-spare: calc(
     100cqh -
     2 *
@@ -145,6 +134,13 @@
   );
   display: block;
   height: calc(100cqh - 2px);
+  font-size: calc(0.9375 * var(--u));
+  line-height: 1.3;
+}
+.round .field {
+  --field-fill: var(--slot);
+  --field-words: var(--on-glass);
+  --field-hint: var(--on-glass-soft);
 }
 .answer footer {
   display: flex;
@@ -201,7 +197,7 @@
 }
 
 @container frame (max-width: 84em) {
-  .answer .field {
+  .field-area {
     min-height: calc(6 * var(--u));
   }
   .asked {
