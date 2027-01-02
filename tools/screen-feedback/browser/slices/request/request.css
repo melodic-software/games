@@ -203,7 +203,7 @@
 }
 .request-foot > .button {
   flex: none;
-  min-width: calc(5 * var(--u));
+  min-width: calc(4 * var(--u));
   margin-left: auto;
 }
 .request-foot > .button[disabled] {

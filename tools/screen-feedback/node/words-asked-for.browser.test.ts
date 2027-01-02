@@ -4,6 +4,7 @@ import { suite, test } from "node:test";
 import { type Changes, questions } from "../core/fixtures/changed-request.ts";
 import { asked, atRow, commentOnRow, type Name, request } from "./fixtures/asked.ts";
 import { inBrowser, type Stage } from "./fixtures/callouts.ts";
+import { openLoopOfNewPerson } from "./fixtures/loop.ts";
 import { kinds, newProfile, whyNot } from "./fixtures/ordinary-browsers.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { serveWithTool } from "./fixtures/served-site.ts";
@@ -111,7 +112,9 @@ for (const kind of kinds) {
   }
 }
 
-const marking: Readonly<Record<string, (stage: Stage) => Promise<unknown>>> = {
+const marking: Readonly<
+  Record<string, (stage: Pick<Stage, "person" | "page">) => Promise<unknown>>
+> = {
   "a comment": async (stage) => {
     await commentOnRow(stage, "Too dark");
     await stage.person.press("Add");
@@ -125,15 +128,19 @@ const marking: Readonly<Record<string, (stage: Stage) => Promise<unknown>>> = {
 
 suite("an answer that asks for words", { concurrency: 3 }, () => {
   for (const [about, mark] of Object.entries(marking)) {
-    test(`after ${about} the field opens too`, inBrowser, async () => {
+    test(`after ${about} the field opens for a new person too`, inBrowser, async () => {
       await using cleanUp = new AsyncDisposableStack();
-      const stage = await asked(cleanUp, "approve", atRow);
-      await mark(stage);
-      await stage.person.press("Request changes");
-      await stage.person.seesKey(field);
-      assert.equal(await valueAtLast(stage.person.focused, field), field);
-      await stage.page.keyboard.type(words);
-      assert.equal((await asRead(stage.person)).written, words);
+      const { open, ask } = await openLoopOfNewPerson(cleanUp);
+      const page = await open("/bays");
+      const person = await personAt(page);
+      await ask({ word: "request", request: request("approve", atRow) });
+      await person.sees("Is it good to merge?");
+      await mark({ person, page });
+      await person.press("Request changes");
+      await person.seesKey(field);
+      assert.equal(await valueAtLast(person.focused, field), field);
+      await page.keyboard.type(words);
+      assert.equal((await asRead(person)).written, words);
     });
   }
 
