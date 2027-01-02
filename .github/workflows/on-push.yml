@@ -8,22 +8,20 @@ concurrency:
   group: measure-sign-ins-on-windows
   cancel-in-progress: true
 jobs:
-  compare-profiles:
-    name: Compare Profiles ${{ matrix.order }} ${{ matrix.burners }} ${{ matrix.closing }} ${{ matrix.part }}
+  test-windows:
+    name: Test Windows ${{ matrix.part }}
     if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
     runs-on: windows-2025
-    timeout-minutes: 90
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        order: [first-loaded]
         part: [1, 2, 3, 4]
-        burners: ["1.5"]
-        closing: [3000]
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -32,9 +30,46 @@ jobs:
           cache: npm
       - name: Install packages
         run: npm ci --ignore-scripts
-      - name: Compare Chrome alone with Chrome beside the sign-in tests
+      - name: Run the tests with Chrome on Windows
+        run: npm run test:windows --workspace libraries/browser-launcher
+      - name: Run them again
+        run: npm run test:windows --workspace libraries/browser-launcher
+      - name: Look for browsers that open too late
+        run: node libraries/browser-launcher/node/persistent-profile/late-window.ts
+      - name: Look for them without the repair
+        shell: bash
+        run: |
+          cd libraries/browser-launcher/node
+          git checkout 4f992575 -- browsers/windows-host/reach-browser.ps1
+          sed -i 's/browser.stdin.end();/browser.kill(); process.exit(0);/' persistent-profile/hold-window.ts
+          node persistent-profile/late-window.ts
+  test-linux:
+    name: Test Linux
+    if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+          cache: npm
+      - name: Install packages
+        run: npm ci --ignore-scripts
+      - name: Install Chromium
+        run: npx playwright-core install --with-deps chromium
+      - name: Run the tests
         working-directory: libraries/browser-launcher
-        env:
-          BURNERS: ${{ matrix.burners }}
-          CLOSING_LIMIT_MS: ${{ matrix.closing }}
-        run: node node/persistent-profile/beside-chrome.ts ${{ matrix.order }}
+        run: node --test node/persistent-profile/*.test.ts commands/*.test.ts
+      - name: Run them without the repair
+        if: always()
+        working-directory: libraries/browser-launcher
+        run: |
+          git checkout 4f992575 -- node/persistent-profile/own-pages.ts node/persistent-profile/reach-browser.ts commands/clear-browsing-data.ts
+          sed -i 's/if (isPlaywrightLogging())/if (false)/' node/headed-browser.ts
+          ! timeout 600 node --test --test-timeout=100000 node/persistent-profile/*.test.ts commands/*.test.ts

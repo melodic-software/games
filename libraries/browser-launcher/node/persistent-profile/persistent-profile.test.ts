@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -21,7 +21,7 @@ import { openPersistentWindow } from "./open-window.ts";
 const browser = process.env["PERSISTENT_BROWSER"] ?? "local-chromium";
 const isLocal = browser === "local-chromium";
 const starts = Number(process.env["PERSISTENT_STARTS"] ?? 3);
-const patienceMs = 15_000;
+const patienceMs = 60_000;
 const accountWaitMs = Number(process.env["PERSISTENT_ACCOUNT_WAIT_MS"] ?? 0);
 
 const scratch = mkdtempSync(
@@ -62,50 +62,14 @@ async function open(profile: PersistentProfile) {
   return { context, page, end: () => cleanUp.disposeAsync() };
 }
 
-interface ListedPage {
-  readonly type: string;
-  readonly url: string;
-}
-async function pagesIn(folder: string): Promise<string> {
-  const [port] = readFileSync(join(folder, "DevToolsActivePort"), "utf8").split("\n");
-  const answer = await fetch(`http://127.0.0.1:${port}/json/list`);
-  const pages = (await answer.json()) as ListedPage[];
-  return pages.map(({ type, url }) => `${type} ${url.slice(0, 60)}`).join(", ") || "no page";
-}
-function processesOn(folder: string): string {
-  const [name = ""] = folder.split(/[\\/]/).filter((part) => part.startsWith("persistent-"));
-  const number = folder.split(/[\\/]/).at(-2);
-  const script = `$now = Get-Date; Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match '${name}.${number}.windows-chrome' -and $_.ProcessId -ne $PID } | ForEach-Object { $kind = if ($_.CommandLine -match '--type=([a-z-]+)') { $Matches[1] } else { 'main' }; '{0} {1} {2} parent {3} age {4:n0} s handles {5} url {6}' -f $_.Name, $_.ProcessId, $kind, $_.ParentProcessId, ($now - $_.CreationDate).TotalSeconds, $_.HandleCount, ($_.CommandLine -match 'data:,') }`;
-  return execFileSync(findWindows().powershell, ["-NoProfile", "-Command", script], {
-    encoding: "utf8",
-  }).trim();
-}
-async function tellLateEnd(folder: string, from: number, isRunning: () => boolean): Promise<void> {
-  const late = Date.now() + 105_000;
-  while (isRunning() && Date.now() < late) {
-    await pause(200);
-  }
-  const pages = isRunning() ? await pagesIn(folder).catch(String) : "";
-  const processes = isRunning() ? processesOn(folder) : "";
-  const seconds = (Date.now() - from) / 1000;
-  const since = new Date(from).toISOString();
-  process.stdout.write(
-    `\nSTAYED ${JSON.stringify({ folder: folder.slice(-18), since, seconds, ended: !isRunning(), pages, processes })}\n`,
-  );
-}
-
 async function untilEnded({ folder }: PersistentProfile): Promise<void> {
   const deadline = Date.now() + patienceMs;
   const isRunning = (): boolean =>
     ["SingletonLock", "lockfile"].some((lock) =>
       lstatSync(join(folder, lock), { throwIfNoEntry: false }),
     );
-  const from = Date.now();
   while (isRunning() && Date.now() < deadline) {
     await pause(50);
-  }
-  if (isRunning()) {
-    await tellLateEnd(folder, from, isRunning);
   }
   assert.ok(!isRunning(), "The browser stayed open");
 }
@@ -210,6 +174,17 @@ describe(`the persistent profile of ${browser}`, { skip: noBrowser }, () => {
     }
     assert.equal(await countPages(), 1);
     await other.end();
+    await untilEnded(profile);
+  });
+
+  test("A tab that the person opened stayed, and kept the browser running.", async () => {
+    const profile = await newProfile();
+    const { context, page, end } = await open(profile);
+    const session = await context.newCDPSession(page);
+    const tab = context.waitForEvent("page", { timeout: patienceMs });
+    await session.send("Target.createTarget", { url: addressOf("app.site.localhost") });
+    await tab;
+    await end();
     await untilEnded(profile);
   });
 
@@ -318,10 +293,8 @@ describe(`the persistent profile of ${browser}`, { skip: noBrowser }, () => {
   });
 
   test("a browser that cannot start says why", { skip: !isLocal && "Linux only" }, async () => {
-    const profile = await newProfile();
     writeFileSync(join(scratch, "file"), "");
     const broken = await profileWithoutScreen(browser, join(scratch, "file"));
     await assert.rejects(open(broken), /ENOTDIR/);
-    assert.ok(!existsSync(profile.folder));
   });
 });

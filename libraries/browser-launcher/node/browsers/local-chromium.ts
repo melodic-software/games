@@ -1,16 +1,14 @@
 import { mkdtempSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
-import { isAbsolute, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { type Browser, chromium, type LaunchOptions } from "playwright-core";
 
-import type { PersistentProfile } from "../browser-adapter.ts";
 import { blockedBySandbox, type Failure, missingHere } from "../command-error.ts";
 import { pretendPointerLock } from "../fake-pointer-lock.ts";
 import { findGraphicsCard } from "../graphics-card.ts";
 import { installer } from "../install-command.ts";
-import { findNewestChromium } from "../newest-chromium.ts";
+import { installedChromium } from "../newest-chromium.ts";
 import { launchSwept } from "../temporary-folder.ts";
 
 export const name = "local-chromium";
@@ -45,37 +43,6 @@ export const startLocalProfile = (
   options: LaunchOptions,
   cleanUp: AsyncDisposableStack,
 ): Promise<Browser> => start(launchProfile, options, cleanUp);
-
-function stateFolder(): string {
-  const given = process.env["XDG_STATE_HOME"] ?? "";
-  return isAbsolute(given) ? given : join(homedir(), ".local", "state");
-}
-
-const reachScript = fileURLToPath(import.meta.resolve("../persistent-profile/reach-browser.ts"));
-
-export function persistentProfile(
-  parent = join(stateFolder(), "toolbox", "browser-user-data"),
-): PersistentProfile {
-  const folder = join(parent, name);
-  return {
-    folder,
-    reachBrowser(words) {
-      const all = ["--password-store=basic", drawInSoftware, ...words];
-      return {
-        program: process.execPath,
-        given: [reachScript, installedChromium(), folder, ...all],
-      };
-    },
-  };
-}
-
-function installedChromium(): string {
-  const executablePath = findNewestChromium();
-  if (!executablePath) {
-    throw missingHere(`Chromium is not installed here. Run: ${installer} install chromium`);
-  }
-  return executablePath;
-}
 
 async function launchProfile(options: LaunchOptions): Promise<Browser> {
   const folderOfLaunchSwept = tmpdir();

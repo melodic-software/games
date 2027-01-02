@@ -60,10 +60,12 @@ async function findFreePort(): Promise<number> {
 const isRunningIn = (folder: string): boolean =>
   spawnSync("pgrep", ["-f", "--", folder]).status === 0;
 
-async function becomesEmpty({ folder, temporary }: Home): Promise<boolean> {
+async function becomesEmpty({ folder, temporary }: Home, isPersistent: boolean): Promise<boolean> {
   const isEmpty = () =>
     !isRunningIn(folder) &&
-    readdirSync(temporary).every((name) => name.startsWith("playwright-artifacts-"));
+    readdirSync(temporary).every(
+      (name) => isPersistent && name.startsWith("playwright-artifacts-"),
+    );
   const deadline = Date.now() + PATIENCE_MS;
   while (!isEmpty() && Date.now() < deadline) {
     await wait(POLL_MS);
@@ -136,7 +138,7 @@ console.log(name + await page.evaluate(() => navigator.userAgent + document.body
     });
     cleanUp.defer(async () => {
       owner.kill("SIGKILL");
-      await becomesEmpty(home);
+      await becomesEmpty(home, isPersistent);
     });
     const { value } = await owner.stdout[Symbol.asyncIterator]().next();
     const browser = String(value);
@@ -147,7 +149,10 @@ console.log(name + await page.evaluate(() => navigator.userAgent + document.body
     assert.equal(existsSync(home.persistent), isPersistent);
 
     owner.kill("SIGKILL");
-    assert.ok(await becomesEmpty(home), `Left behind: ${readdirSync(home.temporary)}`);
+    assert.ok(
+      await becomesEmpty(home, isPersistent),
+      `Left behind: ${readdirSync(home.temporary)}`,
+    );
   });
 }
 
@@ -218,7 +223,8 @@ test("a wrong setting is refused before anything starts", { skip: noStandIn }, (
 
 test("a browser for programs has no way to a window or to the sign-ins of a person", async () => {
   for (const name of browserNames()) {
-    assert.ok(!("headed" in (await browserNamed(name))), name);
+    const adapter = await browserNamed(name);
+    assert.ok(!("headed" in adapter || "persistentProfile" in adapter), name);
   }
   const library = dirname(import.meta.dirname);
   const { exports: doors } = JSON.parse(readFileSync(join(library, "package.json"), "utf8"));
@@ -226,7 +232,9 @@ test("a browser for programs has no way to a window or to the sign-ins of a pers
   const follow = (path: string): void => {
     if (!seen.has(path)) {
       seen.add(path);
-      const imports = readFileSync(path, "utf8").matchAll(/(?:from|import\() ?"(\.[^"]+)"/g);
+      const imports = readFileSync(path, "utf8").matchAll(
+        /(?:from |import\(|import\.meta\.resolve\()"(\.[^"]+)"/g,
+      );
       [...imports].forEach(([, target = ""]) => void follow(join(dirname(path), target)));
     }
   };

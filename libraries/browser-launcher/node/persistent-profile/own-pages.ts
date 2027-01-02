@@ -16,16 +16,18 @@ interface Message {
   readonly method?: string;
   readonly params?: { readonly targetInfo?: Target } & Record<string, unknown>;
   readonly sessionId?: string;
-  readonly result?: { readonly targetId?: string };
+  readonly result?: { readonly targetId?: string; readonly windowId?: number };
   readonly error?: unknown;
 }
 
-/** Playwright sees the window that shows `url` and what is opened from it, and no page of another tool. */
+/** Playwright sees the window that shows `url` and what is opened from it or in it, and no page of another tool. */
 export async function connectToOwnPages(
   { stdin, stdout }: ChildProcessWithoutNullStreams,
   url: string,
 ): Promise<Browser> {
   const own = new Set<string>();
+  const others = new Set<string>();
+  const ownWindows = new Set<number | undefined>();
   const waiting = new Map<number, (answer: Message) => void>();
   const window = Promise.withResolvers<string>();
   let shown: string | undefined;
@@ -38,10 +40,21 @@ export async function connectToOwnPages(
     send({ id, method, params });
     return new Promise((resolve) => waiting.set(id, resolve));
   }
-  function take(targetId: string): Promise<Message> {
+  async function windowOf(targetId: string): Promise<number | undefined> {
+    return (await ask("Browser.getWindowForTarget", { targetId })).result?.windowId;
+  }
+  async function take(targetId: string): Promise<Message> {
     own.add(targetId);
     stdin.write(`+${targetId}\n`);
+    ownWindows.add(await windowOf(targetId));
     return ask("Target.attachToTarget", { targetId, flatten: true });
+  }
+  async function takeFromOwnWindow(targetId: string): Promise<void> {
+    others.add(targetId);
+    const windowId = await windowOf(targetId);
+    if (windowId !== undefined && ownWindows.has(windowId) && !own.has(targetId)) {
+      await take(targetId);
+    }
   }
   async function openWindow(params: object): Promise<Message> {
     const answer = await ask("Target.createTarget", { ...params, newWindow: true });
@@ -74,8 +87,13 @@ export async function connectToOwnPages(
         void ask("Target.closeTarget", { targetId });
       }
     }
-    if (type === "page" && own.has(openerId) && !own.has(targetId)) {
+    if (type !== "page" || own.has(targetId)) {
+      return;
+    }
+    if (own.has(openerId)) {
       void take(targetId);
+    } else if (!others.has(targetId)) {
+      void takeFromOwnWindow(targetId);
     }
   }
   function receive(message: Message): void {

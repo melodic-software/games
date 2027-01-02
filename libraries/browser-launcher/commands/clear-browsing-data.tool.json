@@ -7,12 +7,12 @@
       "site": {
         "type": "string",
         "minLength": 1,
-        "description": "The name of the site, such as example.com. The names below it, such as accounts.example.com, go with it, and names above it stay: a sign-in at accounts.example.com can count for all of example.com. Windows stay open, and one more opens for a moment."
+        "description": "The name of the site, such as example.com. The names below it, such as accounts.example.com, go with it, and names above it stay: a sign-in at accounts.example.com can count for all of example.com. Cookies and site storage are cleared; the history and saved passwords stay. Windows stay open, and one more opens for a moment."
       },
       "all": {
         "type": "boolean",
         "default": false,
-        "description": "Close the windows that have the sign-ins, and delete the profile with everything in it, such as the history. It lies in %LOCALAPPDATA%\\toolbox\\browser-user-data on Windows, also for WSL, and in ~/.local/state/toolbox/browser-user-data elsewhere. Every tool that opens a window with sign-ins can read all of them. To keep none from now on, set \"persistentProfile\": false in ~/.config/toolbox/settings.json."
+        "description": "Close the windows that have the sign-ins, and delete the profile with everything in it, such as the history. It lies in %LOCALAPPDATA%\\toolbox\\browser-user-data on Windows, also for WSL, and in ~/.local/state/toolbox/browser-user-data elsewhere. Every tool that opens a window with sign-ins can read all of them, and while a window is open, so can every program that reaches this computer by its loopback address. Chromium on Linux keeps them without encryption. To keep none from now on, set \"persistentProfile\": false in ~/.config/toolbox/settings.json."
       }
     }
   },

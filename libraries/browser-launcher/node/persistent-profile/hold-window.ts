@@ -2,8 +2,8 @@ import { spawn } from "node:child_process";
 
 import { linesOf } from "./lines-of.ts";
 
-const OPENING_LIMIT_MS = 20_000;
-const CLOSING_LIMIT_MS = Number(process.env["CLOSING_LIMIT_MS"] ?? 3000);
+const OPENING_LIMIT_MS = Number(process.env["OPENING_LIMIT_MS"] ?? 20_000);
+const CLOSING_LIMIT_MS = 3000;
 
 const [url = "", program = "", ...given] = process.argv.slice(2);
 const browser = spawn(program, given, { stdio: ["pipe", "pipe", "inherit"], windowsHide: true });
@@ -27,8 +27,8 @@ async function passOn(): Promise<void> {
 
 const tooLate = setTimeout(() => {
   process.stderr.write(`The browser did not answer within ${OPENING_LIMIT_MS / 1000} seconds.`);
-  browser.kill();
-  process.exit(0);
+  browser.stdin.end();
+  setTimeout(() => process.exit(0), CLOSING_LIMIT_MS);
 }, OPENING_LIMIT_MS);
 process.stdout.on("error", () => undefined);
 browser.stdin.on("error", () => undefined);
