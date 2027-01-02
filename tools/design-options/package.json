@@ -8,7 +8,7 @@
     "#in-game.ts": "./browser/in-game.ts"
   },
   "scripts": {
-    "example": "npm run --silent example:pictures && cd \"$npm_config_local_prefix\" && npm run --silent toolbox -- choose-look --round tools/design-options/node/examples/round.json --practice",
+    "example": "npm run --silent example:pictures && cd \"$npm_config_local_prefix\" && npm run --silent toolbox -- open-design-round --round tools/design-options/node/examples/round.json --practice",
     "example:pictures": "cd \"$npm_config_local_prefix\" && npm run --silent toolbox -- capture --serve \"npx --no-install vite tools/design-options/node/examples/frog-hop --port {port} --strictPort\" --url http://localhost:{port}/ --steps tools/design-options/node/examples/screenshots.steps.json --folder tools/design-options/node/examples/.work --size 1600x900",
     "test": "node --test --test-concurrency=4"
   },

@@ -1,4 +1,4 @@
-import { cap, make, type PartsScreen, say, softEnd } from "@melodic-software/design-system";
+import { button, make, type PartsScreen, say, softEnd } from "@melodic-software/design-system";
 import type { Spot } from "@melodic-software/tuning-values/value-store.ts";
 
 import type { PanelPiece, PanelState } from "./panel-types.ts";
@@ -45,7 +45,7 @@ export function valueList(
     "div",
     { class: "list-empty", hidden: true },
     words,
-    cap(
+    button(
       { words: word("values.showAll"), shortcut: word("key.escape") },
       () => find.clear(),
       "small",
@@ -60,7 +60,7 @@ export function valueList(
         goTo(spot);
       }
     };
-    return cap(
+    return button(
       {
         words: word("values.goThere"),
         name: word("values.goTo", { subject: book.titleOf(subject) }),
@@ -96,10 +96,20 @@ export function valueList(
     subjectsHere()
       .flatMap(groups)
       .flatMap(({ rows }) => rows);
+  const groupOf = (row: Row): Group | undefined =>
+    groups(row.spot.subject).find(({ rows }) => rows.includes(row));
   const subjectsHere = (): readonly string[] =>
     find.isNarrowed && !state.part
       ? [state.subject, ...book.subjects.filter((one) => one !== state.subject)]
       : [state.subject];
+
+  function unfold(row: Row): void {
+    const group = groupOf(row);
+    if (group && !group.isOpen) {
+      group.isOpen = true;
+      group.show(kept);
+    }
+  }
 
   const isInUse = (row: Row): boolean =>
     kept?.has(row) === true && row.node.querySelector(".held, :focus-visible") !== null;
@@ -147,7 +157,7 @@ export function valueList(
     empty.hidden = kept === undefined || kept.size > 0;
     say(
       words,
-      find.words ? word("values.notFound", { words: find.words }) : word("values.noneChanged"),
+      find.words ? word("values.notFound", { words: find.words }) : word("values.noneModified"),
     );
   }
 
@@ -170,20 +180,31 @@ export function valueList(
     show,
     goToFirst() {
       const row = rowsHere().find((one) => kept?.has(one) ?? true);
-      row?.node.querySelector<HTMLElement>(rowStop)?.focus();
+      const group = row && groupOf(row);
+      const isFolded = kept === undefined && group?.isOpen === false;
+      (isFolded
+        ? group.node.querySelector<HTMLElement>(".group-head")
+        : row?.node.querySelector<HTMLElement>(rowStop)
+      )?.focus();
     },
     get held() {
       return rowAt(node.querySelector(":focus"))?.spot;
     },
     hold({ subject, id }) {
       const row = rowsHere().find(({ spot }) => spot.subject === subject && spot.id === id);
-      row?.node.querySelector<HTMLElement>(rowStop)?.focus({ preventScroll: true });
-      row?.node.scrollIntoView({ block: "center" });
+      if (row) {
+        unfold(row);
+        row.node.querySelector<HTMLElement>(rowStop)?.focus({ preventScroll: true });
+        row.node.scrollIntoView({ block: "center" });
+      }
     },
     fold: () => rowsHere().some((row) => !row.node.hidden && row.fold()),
     bringIn(isMeant) {
       const row = rowsHere().find((one) => !one.node.hidden && isMeant(one.spot));
-      row?.node.scrollIntoView({ block: "nearest" });
+      if (row) {
+        unfold(row);
+        row.node.scrollIntoView({ block: "nearest" });
+      }
     },
   };
 }

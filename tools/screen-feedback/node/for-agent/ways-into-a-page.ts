@@ -66,14 +66,15 @@ export const waysIntoPage = `How the tool gets into a page:
           pause: () => { stop(); return () => goOn(); },
           screenshot: async () => pngBlob, // the whole window, without what is private
         };
-      On a 3D model, a comment stays on its spot when the objects also give a "place". It is yours, in
+      On a 3D model, a comment stays on its spot when the objects also give an "anchor". It is yours, in
       any form of JSON, and comes back unchanged:
           objects: {
-            hitTest: ({ x, y }) => ({ name: "Hull", box, place: { at: [1, 0, 2] } }),
+            hitTest: ({ x, y }) => ({ name: "Hull", box, anchor: { at: [1, 0, 2] } }),
             getByName: (name, { at }) =>
               ({ name, box: { ...onScreen(at), width: 0, height: 0 }, isHidden: isOnFarSide(at) }),
             show: (name, { at }) => turnTo(at), // a promise that ends when the model stands still
           },
+      A rectangle, an ellipse, an arrow and a free drawing ask for several points and follow them all.
       A box of no width and height is a point. The tool takes away the mark of a place that is hidden,
       and calls "show" when a person asks for one that is not in sight.
       A page can also begin a comment itself, such as with a button "Comment on this" in a game:
@@ -84,7 +85,7 @@ export const waysIntoPage = `How the tool gets into a page:
       The last one who writes globalThis.screenFeedback replaces the one before. A part that does not
       know the rest of the page sends itself instead, and goes away with its signal:
         const part = { lists, signal };
-        const handOver = () => dispatchEvent(new CustomEvent("screen-feedback:part", { detail: part }));
-        addEventListener("screen-feedback:ask", handOver, { signal });
-        handOver();
+        const announce = () => dispatchEvent(new CustomEvent("screen-feedback:announce-part", { detail: part }));
+        addEventListener("screen-feedback:request-parts", announce, { signal });
+        announce();
       The panel of libraries/tuning-panel hands over the values that it shows, without your code.`;

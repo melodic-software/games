@@ -6,7 +6,7 @@ import { memoryStorage } from "../core/memory-storage.ts";
 import { openSettings } from "../core/open-settings.ts";
 import { openSession } from "../core/session.ts";
 import type { Given } from "../core/settings.ts";
-import { type FromAuthor, showFromAuthor } from "./from-author.ts";
+import { type FromPage, showFromPage } from "./from-page.ts";
 import { delivery, destinationOf } from "./slices/delivery/delivery.ts";
 import { slicesWith } from "./slices.ts";
 import { indexedDbStorage } from "./storage/indexed-db.ts";
@@ -28,7 +28,7 @@ export interface Destination {
 }
 interface Around extends AroundSession {
   readonly storageName: string;
-  fromAuthor(offered: Offered): Promise<FromAuthor>;
+  fromPage(offered: Offered): Promise<FromPage>;
 }
 
 export function openWithDelivery(given: Destination, around: Around): void {
@@ -87,9 +87,9 @@ export function openWithDelivery(given: Destination, around: Around): void {
     shownDelivery.slice(() => void delivering.then(({ tryAgain }) => tryAgain())),
     destinationOf(destination),
   );
-  void Promise.all([storing, opened, around.fromAuthor({ tools: toolNamesIn(slices) })])
+  void Promise.all([storing, opened, around.fromPage({ tools: toolNamesIn(slices) })])
     .then(([{ sharing }, { agent }, given]) =>
-      inOneTab("author", sharing, () => showFromAuthor(agent, urlHere(), given)),
+      inOneTab("page", sharing, () => showFromPage(agent, urlHere(), given)),
     )
     .catch(reportError);
   openWithSession(

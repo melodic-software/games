@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { suite, test } from "node:test";
 
-import { asked, atRow, attribute, commentOnRow, request, responsesTo } from "./fixtures/asked.ts";
+import {
+  asked,
+  atRow,
+  attribute,
+  commentOnRow,
+  firstQuestion,
+  request,
+  responsesTo,
+} from "./fixtures/asked.ts";
 import { inBrowser, stageAt } from "./fixtures/callouts.ts";
 import type { Person } from "./fixtures/person.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
@@ -121,6 +129,25 @@ suite("answers to a request", { concurrency: 4 }, () => {
     assert.deepEqual(await valueAtLast(rows, draft), draft);
   });
 
+  test("What a request asked for stood over the next request.", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { person, ask } = await asked(cleanUp, "approve", atRow);
+    const hint = (): Promise<string> =>
+      person.look((root) => root.querySelector(".desk .told")?.textContent ?? "");
+    for (const [key, name] of [
+      ["Send", "choose"],
+      ["Next", "guide"],
+      ["Next", "approve"],
+    ] as const) {
+      await person.press(key);
+      assert.equal(await valueAtLast(async () => (await hint()) !== "", true), true, key);
+      const next = request(name, name === "approve" ? atRow : {});
+      await ask({ word: "request", request: next });
+      await person.sees(firstQuestion(next));
+      assert.equal(await valueAtLast(hint, ""), "", name);
+    }
+  });
+
   test("a value that is kept is as dark as a choice that is made", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { person, page } = await asked(cleanUp, "choose");
@@ -130,7 +157,7 @@ suite("answers to a request", { concurrency: 4 }, () => {
     await person.seesKey("Keep 12 px");
     const isDark = (): Promise<boolean> =>
       person.look((root) => {
-        const [keep, name] = [".tune > .cap", ".tune h3"].map((one) => root.querySelector(one));
+        const [keep, name] = [".tune > .button", ".tune h3"].map((one) => root.querySelector(one));
         return Boolean(
           keep && name && getComputedStyle(keep).backgroundColor === getComputedStyle(name).color,
         );
@@ -146,7 +173,7 @@ suite("answers to a request", { concurrency: 4 }, () => {
         probe.style.cssText = "forced-color-adjust: none; background: Highlight";
         const highlight = getComputedStyle(probe).backgroundColor;
         probe.remove();
-        const keep = root.querySelector(".tune > .cap");
+        const keep = root.querySelector(".tune > .button");
         return keep !== null && getComputedStyle(keep).backgroundColor === highlight;
       });
     assert.equal(await valueAtLast(isLit, true), true);

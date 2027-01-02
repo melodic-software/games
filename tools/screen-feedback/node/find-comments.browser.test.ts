@@ -72,6 +72,15 @@ suite("finding a comment in the list", () => {
       await person.press("All");
       await person.press("Sort");
       await page.waitForTimeout(400);
+      const order = (name: string): Promise<string | undefined> =>
+        person.look(
+          (root, words) =>
+            [...root.querySelectorAll<HTMLElement>(".menu-row")].find((one) =>
+              one.textContent?.startsWith(words),
+            )?.title,
+          name,
+        );
+      assert.equal(await order("Last updated"), "", "its name says it all");
       await person.press("Group by status");
       assert.deepEqual(await listAtLast(person, ["Read", "3", "Question", "2", "Resolved", "1"]), [
         "Read",
@@ -116,7 +125,7 @@ suite("finding a comment in the list", () => {
               }),
             place,
           );
-        const [line = 0] = await startsOf(".filters .lever");
+        const [line = 0] = await startsOf(".filters .radio-group");
         const starts = await startsOf(".threads :is(.page, .number)");
         assert.equal(starts.length, 6);
         assert.deepEqual(

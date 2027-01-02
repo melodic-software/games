@@ -1,7 +1,7 @@
 import type { Neighbors } from "../../core/comment-list.ts";
 import { threadIdOf } from "../../core/log.ts";
 import { timeOfLastReply } from "../../core/unread-reply.ts";
-import { quietKey } from "../keys.ts";
+import { quietButton } from "../keys.ts";
 import type { PaneOffer } from "../panes/panes.ts";
 import type { CalloutsOnPage, Desk, View } from "../slice.ts";
 import { word } from "../strings.ts";
@@ -32,14 +32,14 @@ function keysBetween(
   let around: Neighbors = { next: undefined, previous: undefined };
   let target: string | undefined;
   const keyTo = (where: keyof Neighbors): HTMLButtonElement =>
-    quietKey({ words: "", icon: "down", name: word(`editor.${where}`), class: where }, () => {
+    quietButton({ words: "", icon: "down", name: word(`editor.${where}`), class: where }, () => {
       const { comment } = around[where] ?? {};
       if (comment) {
         openThread(comment.id);
       }
     });
   const [previous, next] = [keyTo("previous"), keyTo("next")];
-  const place = quietKey({ words: "", icon: "spot", name: word("thread.showPlace") }, () => {
+  const place = quietButton({ words: "", icon: "spot", name: word("thread.showPlace") }, () => {
     if (target !== undefined) {
       session.pass({ type: "go-to", target });
     }

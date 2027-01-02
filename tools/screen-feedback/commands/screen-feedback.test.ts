@@ -85,10 +85,10 @@ test("a theme is set by its name, and what was changed before is kept and named"
   const set = (...words: string[]) => JSON.parse(run(["set", ...words], "", more).stdout);
   set("radius", "9");
   const { note, settings } = set("theme", "High contrast");
-  assert.match(note, /kept as the theme "Neutral changed"/);
+  assert.match(note, /kept as the theme "Neutral modified"/);
   assert.equal(settings.theme.now, "High contrast");
-  assert.match(settings.theme.allowed, /^Neutral, .*, Neutral changed$/);
-  assert.match(set("theme", "Neon").refused, /It can be: Neutral, .*, Neutral changed\./);
+  assert.match(settings.theme.allowed, /^Neutral, .*, Neutral modified$/);
+  assert.match(set("theme", "Neon").refused, /It can be: Neutral, .*, Neutral modified\./);
   assert.equal(set("surface", "#102030").settings.surface.now, "#102030");
   assert.match(set("surface", "navy").refused, /auto, or a color in small letters/);
 });

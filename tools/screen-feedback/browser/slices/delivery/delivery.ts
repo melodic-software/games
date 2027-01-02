@@ -4,7 +4,7 @@ import { isWorthSending } from "#core/compose.ts";
 import type { Deliveries } from "#core/deliver.ts";
 import { waitingBatches } from "#core/query.ts";
 
-import { cap } from "../../keys.ts";
+import { button } from "../../keys.ts";
 import type { Desk, PanelSlice, View } from "../../slice.ts";
 import { type DeliveryNow, iconOfDelivery } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
@@ -151,7 +151,7 @@ export function delivery(notice: string) {
       (desk) => {
         risk = desk;
         desk.screen.wear(lineStyles);
-        const key = cap(
+        const key = button(
           { words: word("delivery.again"), help: word("delivery.againHelp") },
           tryAgain,
           "small",

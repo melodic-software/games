@@ -2,7 +2,7 @@ import type { ObjectHere } from "./adapter.ts";
 import { attachFrom } from "./deliveries/attach.ts";
 import { intake } from "./deliveries/intake.ts";
 import { repliesFrom } from "./deliveries/replies.ts";
-import type { readFiles } from "./files-of-author.ts";
+import type { readFiles } from "./files-of-page.ts";
 import { cameraAt } from "./picture/load-picture.ts";
 import type { Opening } from "./second-tap.ts";
 import { partedIn } from "./storage/on-the-way.ts";
@@ -44,7 +44,7 @@ export function openHosted(
       ...wish,
       storageName,
       loadCamera: cameraAt(new URL(PICTURE, url).href),
-      async fromAuthor(offered) {
+      async fromPage(offered) {
         if (Object.keys(files).length === 0) {
           return {};
         }

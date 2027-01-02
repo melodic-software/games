@@ -66,10 +66,10 @@ export const standPart = (page: Page, name: string, top: number): Promise<void> 
         },
         onReady: () => void happened.push(`${id} is heard`),
       };
-      const handOver = (): boolean =>
-        dispatchEvent(new CustomEvent("screen-feedback:part", { detail: part }));
-      addEventListener("screen-feedback:ask", handOver, { signal });
-      handOver();
+      const announce = (): boolean =>
+        dispatchEvent(new CustomEvent("screen-feedback:announce-part", { detail: part }));
+      addEventListener("screen-feedback:request-parts", announce, { signal });
+      announce();
     },
     { id: name, y: top },
   );

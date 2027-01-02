@@ -37,7 +37,7 @@ test("Only the page, its pictures and the file for the game can be fetched", asy
     await Promise.all(
       [
         "shows/99",
-        "..%2fcommands%2fchoose-look.ts",
+        "..%2fcommands%2fopen-design-round.ts",
         "%2e%2e/node/answer-files.ts",
         "core/..%2fnode%2fanswer-files.ts",
       ].map(statusOf),

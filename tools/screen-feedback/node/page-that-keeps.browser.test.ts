@@ -43,7 +43,7 @@ suite("a page that keeps the comments itself", () => {
     const before = await open();
     await page.mouse.click(first.x, first.y);
     await before.write("The river is too");
-    await keeps([{ place: first, text: "The river is too" }]);
+    await keeps([{ anchor: first, text: "The river is too" }]);
 
     const after = await open();
     await after.shows(["1"]);
@@ -56,7 +56,7 @@ suite("a page that keeps the comments itself", () => {
     await after.press("Change this");
     await after.press("Add");
     await after.seesNoKey("Add");
-    await keeps([{ place: first, text: "The river is too wide", kind: "change" }]);
+    await keeps([{ anchor: first, text: "The river is too wide", kind: "change" }]);
   });
 
   test("the tooltip of a kind says what the page says of it", inBrowser, async () => {
@@ -139,8 +139,8 @@ suite("a page that keeps the comments itself", () => {
     await page.keyboard.press("Control+Enter");
     await person.seesNoKey("Add");
     await keeps([
-      { place: second, text: "", kind: "keep" },
-      { place: first, text: "More of it" },
+      { anchor: second, text: "", kind: "keep" },
+      { anchor: first, text: "More of it" },
     ]);
   });
 
@@ -161,6 +161,6 @@ suite("a page that keeps the comments itself", () => {
     await page.evaluate(() => Reflect.get(globalThis, "closeComment")());
     await person.seesNoKey("Add");
     assert.equal(await hasWindow(), false);
-    await keeps([{ place: first, text: "Wider" }]);
+    await keeps([{ anchor: first, text: "Wider" }]);
   });
 });

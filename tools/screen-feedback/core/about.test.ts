@@ -111,7 +111,7 @@ test("an object that a page draws is told by its name, also when the name looks 
     const marked = newComment({
       ...target(1),
       selector: [{ type: "CssSelector", value: "#field", refinedBy }],
-      "sf:covers": [objectNamed(name, "[1,2,3]")],
+      "sf:covers": [objectNamed({ name, anchor: "[1,2,3]" })],
     });
     assert.deepEqual(calloutsIn(marked), []);
     return aboutOf(marked, new Map());

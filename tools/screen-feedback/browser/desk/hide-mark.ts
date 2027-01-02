@@ -1,5 +1,5 @@
 import { threadIdOf } from "../../core/log.ts";
-import { quietKey } from "../keys.ts";
+import { quietButton } from "../keys.ts";
 import type { Desk, Draft, View } from "../slice.ts";
 import { hidden, seen } from "../state-icons.ts";
 import { word } from "../strings.ts";
@@ -7,12 +7,13 @@ import { word } from "../strings.ts";
 export function hideMark({ session, hasReceiver }: Desk<"hide">) {
   let others: readonly string[] = [];
   let about = "";
-  const hide = quietKey(
+  const hide = quietButton(
     { words: word("mark.hide"), icon: hidden, help: word("mark.hideHelp") },
     () => session.hide([...others, about]),
   );
-  const show = quietKey({ words: word("mark.show"), icon: seen, help: word("mark.hideHelp") }, () =>
-    session.hide(others),
+  const show = quietButton(
+    { words: word("mark.show"), icon: seen, help: word("mark.hideHelp") },
+    () => session.hide(others),
   );
   return {
     keys: [hide, show],

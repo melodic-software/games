@@ -5,12 +5,12 @@ import { limits } from "../../core/limits.ts";
 import type { Box } from "../../core/shapes.ts";
 import type { ListOfPage, StateNow } from "../adapter.ts";
 
-type Given = Readonly<Record<"place" | "isHidden", unknown>>;
+type Given = Readonly<Record<"anchor" | "isHidden", unknown>>;
 type Drawing = { readonly name: string; readonly box: Box } & Partial<Given>;
 export interface DrawnThing {
   readonly name: string;
   readonly box: Box;
-  readonly place?: string;
+  readonly anchor?: string;
   readonly isHidden?: true;
 }
 const copied = <One>(one: One): One => JSON.parse(JSON.stringify(one));
@@ -25,16 +25,16 @@ export function checkedDrawing(given: Drawing | undefined): DrawnThing | undefin
   if (!(areTexts(given.name) && [x, y, width, height].every(Number.isFinite))) {
     throw new TypeError("An object of screenFeedback.objects needs a name and a box in pixels.");
   }
-  const place = given.place === undefined ? undefined : JSON.stringify(given.place);
-  if (place !== undefined && place.length > limits.letters) {
+  const anchor = given.anchor === undefined ? undefined : JSON.stringify(given.anchor);
+  if (anchor !== undefined && anchor.length > limits.letters) {
     throw new RangeError(
-      `"place" of screenFeedback.objects has more than ${limits.letters} letters.`,
+      `"anchor" of screenFeedback.objects has more than ${limits.letters} letters.`,
     );
   }
   return {
     name: given.name,
     box: { x, y, width, height },
-    ...(place !== undefined && { place }),
+    ...(anchor !== undefined && { anchor }),
     ...(given.isHidden === true && { isHidden: true }),
   };
 }

@@ -1,4 +1,4 @@
-import { type Lever, lever, make } from "@melodic-software/design-system";
+import { make, type RadioGroup, radioGroup } from "@melodic-software/design-system";
 
 import { kindOf, withKind } from "../../core/comment-kind.ts";
 import type { CommentKinds } from "../../core/comment-kinds.ts";
@@ -17,7 +17,7 @@ interface Given extends KindsOffered {
 export function kindField({ drafts, kindsNow, helpOfKind }: Given) {
   const node = make("div", { class: "kind", hidden: true });
   let drawn = "";
-  let choice: Lever<string> | undefined;
+  let choice: RadioGroup<string> | undefined;
 
   const comment = () => {
     const { item } = drafts.now() ?? {};
@@ -31,7 +31,7 @@ export function kindField({ drafts, kindsNow, helpOfKind }: Given) {
   }
   function draw(kinds: CommentKinds): void {
     choice?.dispose();
-    choice = lever({
+    choice = radioGroup({
       name: word("editor.kind"),
       options: Object.entries(kinds).map(([value, words]) => ({
         value,

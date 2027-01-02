@@ -2,7 +2,7 @@ import { mistakesIn } from "../core/check-request.ts";
 import type { Comment } from "../core/generated/feedback-log.ts";
 import { commentAtPlace as commentOn, type MarkedPlace } from "../core/marked-place.ts";
 import { lineFor } from "../core/mistake.ts";
-import type { FromAuthor } from "./from-author.ts";
+import type { FromPage } from "./from-page.ts";
 import { type KeptByPage, openKeptByPage } from "./kept-by-page.ts";
 import { urlHere } from "./surface/describe.ts";
 import { watchPasswords } from "./surface/shown-passwords.ts";
@@ -16,11 +16,11 @@ export type { Comment, Reply, Response } from "../core/generated/feedback-log.ts
 export { type MarkedPlace, markedPlaceOf } from "../core/marked-place.ts";
 export type { CommentsOfPage } from "../core/storage-of-page.ts";
 export { textOf } from "../core/text.ts";
-export type { FromAuthor } from "./from-author.ts";
+export type { FromPage } from "./from-page.ts";
 export type { KeptByPage } from "./kept-by-page.ts";
 export type { Destination, ReadFile } from "./with-delivery.ts";
 
-interface SentByPage extends Destination, FromAuthor {
+interface SentByPage extends Destination, FromPage {
   readonly storageName: string;
 }
 type Said = Parameters<typeof commentOn>[2];
@@ -63,7 +63,7 @@ const openSentByPage = ({ storageName, request, callouts, ...destination }: Sent
     ...around(),
     storageName: `screen-feedback ${storageName}`,
     isAsked: true,
-    async fromAuthor(offered) {
+    async fromPage(offered) {
       const mistakes = request ? mistakesIn(request, offered) : [];
       if (mistakes.length > 0) {
         throw new Error(mistakes.map(lineFor).join("\n"));

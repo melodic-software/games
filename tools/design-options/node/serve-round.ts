@@ -5,7 +5,7 @@ import type { PictureCopies } from "@melodic-software/image-resizing";
 import {
   fileAt,
   type LocalServer,
-  pagesFrom,
+  preloadPages,
   serveLocally,
 } from "@melodic-software/local-web-server";
 import { inPageScript } from "@melodic-software/screen-feedback/in-page-script.ts";
@@ -31,7 +31,7 @@ function originsOf({ address }: RunningGame): readonly string[] {
   return [`http://localhost:${port}`, `http://127.0.0.1:${port}`];
 }
 
-export function serveRound({
+export async function serveRound({
   plan,
   shows,
   answers,
@@ -43,11 +43,7 @@ export function serveRound({
     plan.game && game ? { ...plan, game: { ...plan.game, address: game.address } } : plan;
   const origins = game ? originsOf(game) : [];
 
-  let script: Promise<string> | undefined;
-  async function scriptOfSpots(): Promise<Response> {
-    script ??= inPageScript();
-    return new Response(await script, { headers: { "content-type": "text/javascript" } });
-  }
+  const scriptOfSpots = await inPageScript();
   async function fileOf(show: ShowFile | undefined, asked: URLSearchParams) {
     if (!show?.size) {
       return show?.file;
@@ -61,7 +57,7 @@ export function serveRound({
     port,
     openToAll: [inGameAddress],
     answers: {
-      "GET /": pagesFrom({
+      "GET /": await preloadPages({
         folder: join(import.meta.dirname, "../browser"),
         start: "index.html",
         folders: { core },
@@ -75,7 +71,8 @@ export function serveRound({
         allows: { "frame-src": origins, "connect-src": origins },
       }),
       "GET /shows/": async ({ rest, query }) => fileAt(await fileOf(shows[Number(rest)], query)),
-      [`GET ${spotsAddress}`]: scriptOfSpots,
+      [`GET ${spotsAddress}`]: () =>
+        new Response(scriptOfSpots, { headers: { "content-type": "text/javascript" } }),
       "GET /game": () => game?.state(),
       "POST /opening": async (): Promise<Opening> => ({ ...(await answers.open()), plan: itsPlan }),
       "POST /answer": async ({ sent }) => {

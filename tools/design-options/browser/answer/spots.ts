@@ -14,7 +14,7 @@ import {
 import { everyOption, type Plan, spotsAddress } from "../../core/plan.ts";
 import { timeOf } from "../media/media-player.ts";
 import { word } from "../strings.ts";
-import { lastSpotIn, type openSession } from "./session.ts";
+import { type Edit, lastSpotIn, type openSession } from "./session.ts";
 
 type Tool = typeof InPage;
 interface Pointed extends Pick<Spot, "file" | "shows" | "point"> {
@@ -28,13 +28,14 @@ export interface SeenAt {
 interface Given {
   readonly plan: Plan;
   readonly session: ReturnType<typeof openSession>;
+  readonly edit: (change: Edit) => void;
   readonly seenAt: (spot: PlaceOfSpot) => SeenAt | undefined;
   readonly goTo: (file: string, seconds: number) => void;
 }
 
 const nowhere: SeenAt = { x: 0, y: 0 };
 
-const placeOf = ({ question, option, file, shows, point, seconds }: PlaceOfSpot) => ({
+const anchorOf = ({ question, option, file, shows, point, seconds }: PlaceOfSpot) => ({
   question,
   option,
   file,
@@ -47,7 +48,7 @@ const titleOf = ({ shows, seconds }: PlaceOfSpot): string =>
   seconds === undefined ? shows : word("spot.at", { shows, time: timeOf(seconds) });
 
 /** The spots of the answer are the comments of screen-feedback. The answer alone keeps them. */
-export function openSpots({ plan, session, seenAt, goTo }: Given) {
+export function openSpots({ plan, session, edit, seenAt, goTo }: Given) {
   const known = new Map<string, { readonly id: number; readonly at: PlaceOfSpot }>();
   const listeners = new Set<() => void>();
   let feedback: Feedback | undefined;
@@ -55,14 +56,14 @@ export function openSpots({ plan, session, seenAt, goTo }: Given) {
 
   const pinOf = (spot: PlaceOfSpot): ObjectHere => ({
     name: titleOf(spot),
-    place: placeOf(spot),
+    anchor: anchorOf(spot),
     box: { ...(seenAt(spot) ?? nowhere), width: 0, height: 0 },
   });
   const adapter: Adapter = {
     objects: {
       hitTest: () => undefined,
-      getByName(_name, place) {
-        const spot = place as unknown as PlaceOfSpot;
+      getByName(_name, anchor) {
+        const spot = anchor as unknown as PlaceOfSpot;
         return { ...pinOf(spot), isHidden: !seenAt(spot) };
       },
     },
@@ -87,7 +88,7 @@ export function openSpots({ plan, session, seenAt, goTo }: Given) {
       .toSorted((one, other) => one.id - other.id)
       .map(({ id, means, words, ...at }) => {
         const said = { text: words, ...(means && { kind: means }) };
-        const comment = commentAtPlace({ name: titleOf(at), place: placeOf(at) }, said);
+        const comment = commentAtPlace({ name: titleOf(at), anchor: anchorOf(at) }, said);
         known.set(comment.id, { id, at });
         return comment;
       });
@@ -95,8 +96,8 @@ export function openSpots({ plan, session, seenAt, goTo }: Given) {
   const newId = (): number =>
     1 + Math.max(lastSpotIn(session.now), ...[...known.values()].map(({ id }) => id));
   function spotIn(comment: InPage.Comment, { markedPlaceOf, kindOf, textOf }: Tool) {
-    const { place } = markedPlaceOf(comment) ?? {};
-    const { id = newId(), at = place as PlaceOfSpot | undefined } = known.get(comment.id) ?? {};
+    const { anchor } = markedPlaceOf(comment) ?? {};
+    const { id = newId(), at = anchor as PlaceOfSpot | undefined } = known.get(comment.id) ?? {};
     if (!at) {
       return undefined;
     }
@@ -128,7 +129,7 @@ export function openSpots({ plan, session, seenAt, goTo }: Given) {
     const next = structuredClone(session.now);
     put(next);
     if (JSON.stringify(next) !== JSON.stringify(session.now)) {
-      session.write(put);
+      edit(put);
     }
   }
 
@@ -155,9 +156,9 @@ export function openSpots({ plan, session, seenAt, goTo }: Given) {
           read: () => commentsIn(session.now, tool),
           keep: (comments) => keep(comments, tool),
           opened(comment) {
-            const { place } = tool.markedPlaceOf(comment) ?? {};
-            if (place) {
-              const { file, seconds = 0 } = place as PlaceOfSpot;
+            const { anchor } = tool.markedPlaceOf(comment) ?? {};
+            if (anchor) {
+              const { file, seconds = 0 } = anchor as PlaceOfSpot;
               goTo(file, seconds);
             }
           },

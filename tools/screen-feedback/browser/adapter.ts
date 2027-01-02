@@ -7,11 +7,13 @@ interface NamedBox {
   readonly name: string;
   readonly box: Box;
 }
-export type ObjectHere = NamedBox & { readonly place?: Json };
+export type ObjectHere = NamedBox & { readonly anchor?: Json };
 /**
- * "name" is what a person calls the object, and stands in the title of the comment. "place" is the
+ * "name" is what a person calls the object, and stands in the title of the comment. "anchor" is the
  * page's own, such as the point in the coordinates of a model. It is kept with the comment, and
- * "getByName" gets it back to say where that is now. A box without a size is a point there.
+ * "getByName" gets it back to say where that is now. A box without a size is a point there. For a
+ * rectangle, an ellipse, an arrow or a free drawing the tool asks about several of its points, and
+ * the mark moves, turns and grows with them.
  * "isHidden" says that the place is still there but not in sight, as on the far side of a model.
  * "show" turns to a place that is not in sight, when a person asks for it: call "changed" as you
  * draw, and let its promise end when the place is there.
@@ -20,8 +22,8 @@ export type ObjectHere = NamedBox & { readonly place?: Json };
  */
 export interface DrawnObjects {
   hitTest(point: Point): ObjectHere | undefined;
-  getByName(name: string, place?: Json): (NamedBox & { readonly isHidden?: boolean }) | undefined;
-  show?(name: string, place?: Json): void | Promise<void>;
+  getByName(name: string, anchor?: Json): (NamedBox & { readonly isHidden?: boolean }) | undefined;
+  show?(name: string, anchor?: Json): void | Promise<void>;
 }
 /**
  * "description" says the state in one sentence of plain words, such as which version of a model is
@@ -85,12 +87,12 @@ export interface Adapter {
 }
 /**
  * What one part of a page hands over, such as a panel beside a game, when it does not know who else
- * does. It sends itself as "detail" of a CustomEvent "screen-feedback:part" to the window, at once
- * and again at each event "screen-feedback:ask", which the tool sends when it starts. It goes away
- * when its "signal" is aborted. The tool joins the objects and the lists of all, so give each list
- * an id of its own, and it calls "pause", "subscribe" and "onReady" of each. Of "state", "values"
- * and "screenshot" it takes one: that of globalThis.screenFeedback, or else of the first part that
- * has it.
+ * does. It sends itself as "detail" of a CustomEvent "screen-feedback:announce-part" to the window,
+ * at once and again at each event "screen-feedback:request-parts", which the tool sends when it
+ * starts. It goes away when its "signal" is aborted. The tool joins the objects and the lists of all,
+ * so give each list an id of its own, and it calls "pause", "subscribe" and "onReady" of each. Of
+ * "state", "values" and "screenshot" it takes one: that of globalThis.screenFeedback, or else of the
+ * first part that has it.
  */
 export interface PartOfPage extends Adapter {
   readonly signal?: AbortSignal;

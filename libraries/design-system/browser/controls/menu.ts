@@ -1,6 +1,6 @@
 import { make } from "../dom/element.ts";
 import { focusedIn, rootOf } from "../dom/shadow-root.ts";
-import { placeBesideKey } from "../placement/place-beside.ts";
+import { placeBesideButton } from "../placement/place-beside.ts";
 
 export interface MenuRow {
   readonly words: string;
@@ -38,6 +38,9 @@ export function openMenu(
   }
   const listening = new AbortController();
   const close = (): void => {
+    if (listening.signal.aborted) {
+      return;
+    }
     node.remove();
     closings.delete(beside);
     listening.abort();
@@ -70,7 +73,7 @@ export function openMenu(
           choose();
         },
       },
-      words,
+      make("span", {}, words),
       note ? make("small", { class: "menu-note" }, note) : undefined,
     );
     if (isOn !== undefined) {
@@ -107,7 +110,7 @@ export function openMenu(
   const root = rootOf(beside);
   root.append(node);
   closings.set(beside, close);
-  placeBesideKey(node, beside, { firstRow: keys[0] });
+  placeBesideButton(node, beside, { firstRow: keys[0] });
   const before = whereUnpressed(beside);
   const closeIfKeyMoved = (): void => {
     const now = whereUnpressed(beside);

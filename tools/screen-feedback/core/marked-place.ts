@@ -4,10 +4,10 @@ import type { Comment } from "./generated/feedback-log.ts";
 import { coveredBy, objectNamed } from "./selectors.ts";
 import { withText } from "./text.ts";
 
-/** An object of the page with its place, as "hitTest" gave them. */
+/** An object of the page with its anchor, as "hitTest" gave them. */
 export interface MarkedPlace {
   readonly name: string;
-  readonly place?: unknown;
+  readonly anchor?: unknown;
 }
 interface Said {
   readonly text: string;
@@ -16,7 +16,7 @@ interface Said {
 
 export function commentAtPlace(
   page: string,
-  { name, place }: MarkedPlace,
+  { name, anchor }: MarkedPlace,
   { text, kind }: Said,
 ): Comment {
   const comment = newComment({
@@ -24,7 +24,9 @@ export function commentAtPlace(
     id: newIdAlsoOnPlainHttp(),
     source: page,
     selector: [{ type: "CssSelector", value: ":root" }],
-    "sf:covers": [objectNamed(name, place === undefined ? undefined : JSON.stringify(place))],
+    "sf:covers": [
+      objectNamed({ name, anchor: anchor === undefined ? undefined : JSON.stringify(anchor) }),
+    ],
   });
   const said = withText(comment, text);
   return kind === undefined ? said : withKind(said, kind);
@@ -35,7 +37,7 @@ export function markedPlaceOf({ target: [first] }: Comment): MarkedPlace | undef
   return (
     object && {
       name: object.name,
-      ...(object.place !== undefined && { place: JSON.parse(object.place) }),
+      ...(object.anchor !== undefined && { anchor: JSON.parse(object.anchor) }),
     }
   );
 }

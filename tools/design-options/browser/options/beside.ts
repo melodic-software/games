@@ -1,4 +1,4 @@
-import { cap, make, say, setWords } from "@melodic-software/design-system";
+import { button, make, say, setWords } from "@melodic-software/design-system";
 
 import type { DesignAnswer, Place } from "../../core/answer.ts";
 import { everyOption, type PlannedQuestion } from "../../core/plan.ts";
@@ -26,7 +26,7 @@ const leastPixelsForWords = 420;
 export function openBeside({ go, showMoment, next }: Given) {
   const title = make("h1");
   const lead = make("p", { class: "lead" });
-  const nextKey = cap({ words: "", shortcut: word("key.enter") }, next, "go");
+  const nextKey = button({ words: "", shortcut: word("key.enter") }, next, "go");
   const moments = openMoments(showMoment);
   const tiles = make("div", { class: "beside-tiles" });
   const wordsPlace = make("div", { class: "beside-words" }, title, lead);

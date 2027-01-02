@@ -1,4 +1,4 @@
-import { quietKey } from "../../keys.ts";
+import { quietButton } from "../../keys.ts";
 import type { PanelSlice, Tool } from "../../slice.ts";
 import { word } from "../../strings.ts";
 import { point } from "./point.ts";
@@ -16,7 +16,7 @@ export const aboutTool: Tool = {
 };
 
 export const aboutToolKey: PanelSlice<"useTool"> = ({ session, openWindow }) => ({
-  node: quietKey({ words: aboutTool.title, icon: aboutTool.icon, help: aboutTool.help }, () => {
+  node: quietButton({ words: aboutTool.title, icon: aboutTool.icon, help: aboutTool.help }, () => {
     openWindow();
     session.useTool(aboutTool.name);
   }),

@@ -9,7 +9,7 @@ for (const { width, height } of [window, { width: 320, height: 568 }]) {
   test(title, inBrowser, async (t) => {
     const page = await openExample(t, { width, height });
     await page.evaluate(async () => {
-      const { cap, make, openMenu, openScreen }: typeof import("../index.ts") = Reflect.get(
+      const { button, make, openMenu, openScreen }: typeof import("../index.ts") = Reflect.get(
         globalThis,
         "parts",
       );
@@ -20,7 +20,7 @@ for (const { width, height } of [window, { width: 320, height: 568 }]) {
         help: `${words}: in this order the comments stand below each other`,
         choose: () => undefined,
       }));
-      const key = cap({ words: "Sort" }, () => openMenu(key, "Sort", rows));
+      const key = button({ words: "Sort" }, () => openMenu(key, "Sort", rows));
       const middle = "position: absolute; left: 50%; top: 50%; translate: -50% -50%";
       screen.add(make("div", { style: middle }, key));
     });
@@ -53,7 +53,7 @@ test("A long menu began above the window, and was wider than a phone.", inBrowse
   ] as const) {
     await page.setViewportSize({ width, height });
     const free = await page.evaluate(async () => {
-      const { cap, make, openMenu, openScreen }: typeof import("../index.ts") = Reflect.get(
+      const { button, make, openMenu, openScreen }: typeof import("../index.ts") = Reflect.get(
         globalThis,
         "parts",
       );
@@ -64,7 +64,7 @@ test("A long menu began above the window, and was wider than a phone.", inBrowse
         words: `Place ${at + 1}`,
         choose: () => undefined,
       }));
-      const key = cap({ words: "Place" }, () => openMenu(key, "Places", rows));
+      const key = button({ words: "Place" }, () => openMenu(key, "Places", rows));
       const middle = "position: absolute; left: 50%; top: 50%; translate: -50% -50%";
       const place = make("div", { style: middle }, key);
       screen.add(place);
@@ -79,10 +79,37 @@ test("A long menu began above the window, and was wider than a phone.", inBrowse
   }
 });
 
+test("What closed a menu closed half of the next one.", inBrowser, async (t) => {
+  const page = await openExample(t);
+  const seen = await page.evaluate(async () => {
+    const { button, openMenu, openScreen }: typeof import("../index.ts") = Reflect.get(
+      globalThis,
+      "parts",
+    );
+    const screen = openScreen({ name: "test" });
+    await screen.ready;
+    const closers: (() => void)[] = [];
+    const rows = [{ words: "Newest", choose: () => undefined }];
+    const key = button({ words: "Sort" }, () => {
+      closers.push(openMenu(key, "Sort", rows));
+    });
+    screen.add(key);
+    const menu = () => screen.root.querySelector(".menu");
+    key.click();
+    menu()?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    key.click();
+    closers[0]?.();
+    const second = [menu() !== null, key.ariaExpanded];
+    key.click();
+    return [...second, menu() !== null];
+  });
+  assert.deepEqual(seen, [true, "true", false]);
+});
+
 test("In a closed root a menu went away before its row was chosen.", inBrowser, async (t) => {
   const page = await openExample(t);
   const row = await page.evaluate(async () => {
-    const { cap, make, openMenu, partStyles }: typeof import("../index.ts") = Reflect.get(
+    const { button, make, openMenu, partStyles }: typeof import("../index.ts") = Reflect.get(
       globalThis,
       "parts",
     );
@@ -97,7 +124,9 @@ test("In a closed root a menu went away before its row was chosen.", inBrowser, 
     const choose = (): void => {
       document.title = "chosen";
     };
-    const key = cap({ words: "Sort" }, () => openMenu(key, "Sort", [{ words: "Newest", choose }]));
+    const key = button({ words: "Sort" }, () =>
+      openMenu(key, "Sort", [{ words: "Newest", choose }]),
+    );
     root.append(key);
     document.body.append(host);
     const takePresses = (takes: boolean): void =>

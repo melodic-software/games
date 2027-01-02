@@ -1,9 +1,9 @@
 import {
-  cap,
+  button,
   type Drafts,
   make,
   type PartsScreen,
-  quietKey,
+  quietButton,
   reasonOf,
   say,
   unitOf,
@@ -26,7 +26,7 @@ import { openHonor } from "./round-honor.ts";
 import { roundsRail } from "./rounds-rail.ts";
 import { openKeeping } from "./save-picks.ts";
 import { bestOf, isFinished, Judging, type Round } from "./session.ts";
-import { verdictWords, word } from "./strings.ts";
+import { verdictIcons, verdictWords, word } from "./strings.ts";
 import { lookingTools } from "./view-controls.ts";
 import { lettersOnTable } from "./visible-images.ts";
 
@@ -53,7 +53,7 @@ export function picking({ screen, drafts, rounds, lensesFor, showNames }: Given)
     "div",
     { class: "pick-trouble", role: "alert", hidden: true },
     troubleWords,
-    cap({ words: word("trouble.again"), icon: "reset" }, reveal, "small"),
+    button({ words: word("trouble.again"), icon: "reset" }, reveal, "small"),
   );
   const told = make("p", { class: "notice told", role: "status", hidden: true });
   const tell = (words: string): void => {
@@ -105,7 +105,18 @@ export function picking({ screen, drafts, rounds, lensesFor, showNames }: Given)
     const { pictures } = round;
     const best = bestOf(round)?.letter;
     const marks = pictures.flatMap(({ letter, verdict }): [string, Mark][] =>
-      verdict ? [[letter, { icon: verdict, tone: verdict, words: verdictWords[verdict] }]] : [],
+      verdict
+        ? [
+            [
+              letter,
+              {
+                icon: verdictIcons[verdict],
+                tone: verdictIcons[verdict],
+                words: verdictWords[verdict],
+              },
+            ],
+          ]
+        : [],
     );
     const names = lettersOnTable({
       letters: pictures.map(({ letter }) => letter),
@@ -200,7 +211,7 @@ export function picking({ screen, drafts, rounds, lensesFor, showNames }: Given)
     toggleControls,
     isOpen: () => page.isConnected,
   });
-  const back = quietKey(
+  const back = quietButton(
     { words: word("controls.show"), shortcut: "V", class: "back" },
     toggleControls,
   );
@@ -217,8 +228,8 @@ export function picking({ screen, drafts, rounds, lensesFor, showNames }: Given)
       { class: "top panel" },
       rail.node,
       make("div", { class: "how-far" }, rail.left, keeping.node),
-      quietKey({ words: word("controls.keys"), shortcut: "?" }, pickKeys.openHelp),
-      quietKey({ words: word("controls.hide"), shortcut: "V" }, toggleControls),
+      quietButton({ words: word("controls.keys"), shortcut: "?" }, pickKeys.openHelp),
+      quietButton({ words: word("controls.hide"), shortcut: "V" }, toggleControls),
     ),
     lookRow,
     middle,

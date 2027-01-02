@@ -68,7 +68,7 @@ test("number and key of a file stand inside its frame", inBrowser, async () => {
   const room = await person.look((root) => {
     const tile = root.querySelector(".file:not(:has(canvas))");
     const name = tile?.querySelector(".writing-name")?.getBoundingClientRect();
-    const key = tile?.querySelector(".quiet")?.getBoundingClientRect();
+    const key = tile?.querySelector(".quiet-button")?.getBoundingClientRect();
     return name && key ? key.top - name.bottom : Number.NaN;
   });
   assert.ok(room >= 0, `${room} px between the name and the key`);

@@ -9,7 +9,7 @@ import { isAway, openControls } from "../controls.ts";
 import { openCorners } from "../dock/corners.ts";
 import { openDock } from "../dock/dock.ts";
 import { positionKey } from "../dock/position-key.ts";
-import { quietKey } from "../keys.ts";
+import { quietButton } from "../keys.ts";
 import { openPanes, type PaneOffer } from "../panes/panes.ts";
 import type { Contribution, PanelPart, PanelWindow, SmallForm, View } from "../slice.ts";
 import { iconOfComment } from "../state-icons.ts";
@@ -52,7 +52,7 @@ export function openPanel(
   const nodesAt = (...places: readonly Contribution["place"][]): HTMLElement[] =>
     at(...places).map(({ node }) => node);
   const isTools = (part: Contribution): part is PanelPart => part.place === "tools";
-  const collapse = quietKey({ words: "", icon: "down", name: word("panel.collapse") }, () =>
+  const collapse = quietButton({ words: "", icon: "down", name: word("panel.collapse") }, () =>
     dock.collapse(!dock.isCollapsed()),
   );
   collapse.hidden = !canCollapse;
@@ -154,8 +154,9 @@ export function openPanel(
   const controls = openControls(root);
   collapsible.prepend(...nodesAt("first"), lists.node, panes.node);
 
+  const showsRest = (): boolean => small === "open" || small === "field";
   const standExpanded = (isWindowOpen: boolean): void =>
-    dock.expandForNow(isHeldOpen || isWindowOpen || small === "open");
+    dock.expandForNow(isHeldOpen || isWindowOpen || showsRest());
   const isWindowOpen = (): boolean =>
     windows.some(({ atFirst, node: content }) => atFirst === "closed" && !content.hidden);
   const isCovered = (): boolean => (isHeldOpen && way === undefined) || isWindowOpen();
@@ -215,6 +216,15 @@ export function openPanel(
       lists.arrange(next);
     }
   }
+  function placeWindowKeys(isSmall: boolean): void {
+    if (!isSmall) {
+      header.append(windowKeysRow);
+      smallHeader.remove();
+    } else if (smallHeader.parentNode !== collapsible) {
+      smallHeader.append(windowKeysRow);
+      collapsible.prepend(smallHeader);
+    }
+  }
   function standSmall(next: SmallForm | undefined): void {
     if (next === small) {
       return;
@@ -224,17 +234,15 @@ export function openPanel(
     collapse.hidden = !canCollapse || next !== undefined;
     if (next === undefined) {
       delete node.dataset.small;
-      header.append(windowKeysRow);
-      smallHeader.remove();
     } else {
       node.dataset.small = next;
-      if (smallHeader.parentNode !== collapsible) {
-        smallHeader.append(windowKeysRow);
-        collapsible.prepend(smallHeader);
-      }
-      if (next === "closed" && isWindowOpen()) {
-        openWindow();
-      }
+    }
+    placeWindowKeys(next !== undefined);
+    if (next && next !== "open" && isWindowOpen()) {
+      openWindow();
+    }
+    if (showsRest()) {
+      standExpanded(isWindowOpen());
     }
     arrange();
     if (hadFocus && !root.activeElement?.checkVisibility()) {
@@ -297,6 +305,9 @@ export function openPanel(
     show(view: View, isAside: boolean): void {
       dock.show(view.settings.windows[name]);
       dock.stepAside(isAside);
+      if (showsRest() && !isAside) {
+        standExpanded(isWindowOpen());
+      }
       showOffered();
       for (const part of parts) {
         part.show(view);

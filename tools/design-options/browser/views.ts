@@ -62,7 +62,7 @@ export function openViews(given: Given) {
     showMoment,
     next: goOn,
   });
-  const spots = openSpots({ plan, session, seenAt, goTo: wall.goTo });
+  const spots = openSpots({ plan, session, edit: answering.edit, seenAt, goTo: wall.goTo });
   const overview = openOverview({ plan, go, goToQuestion, begin: goOn, seeGone });
   const beside = openBeside({ go, showMoment, next: goOn });
   const result = openResult({

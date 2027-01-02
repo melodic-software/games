@@ -1,5 +1,5 @@
 import {
-  cap,
+  button,
   isEnterToSend,
   type KeyAction,
   make,
@@ -10,7 +10,7 @@ import {
 
 import { verdicts } from "./messages.ts";
 import { bestIsMissing, bestOf, isFinished, type Judging } from "./session.ts";
-import { verdictWords, word } from "./strings.ts";
+import { verdictIcons, verdictWords, word } from "./strings.ts";
 
 const group = word("keys.judge");
 
@@ -47,23 +47,23 @@ function wayOn({ next, picture, round, rounds, step }: Judging): string {
 
 /** The three verdicts, a place for words, and the way on. */
 export function judgeRow(judging: Judging, showNames: () => void) {
-  const letter = make("b", { class: "judge-letter" });
+  const letter = make("b", { class: "badge judge-letter" });
   const question = make("p", { class: "judge-question", role: "status" });
-  const caps = verdicts.map((verdict, index) =>
-    cap(
+  const buttons = verdicts.map((verdict, index) =>
+    button(
       {
         words: verdictWords[verdict],
         shortcut: `${index + 1}`,
-        icon: verdict,
+        icon: verdictIcons[verdict],
         class: `verdict ${verdict}`,
       },
       () => judging.judge(verdict),
     ),
   );
-  const none = cap({ words: word("judge.none"), shortcut: "N", class: "judge-none" }, () =>
-    judging.refuseAll(),
+  const none = button({ words: word("judge.none"), shortcut: "N", class: "judge-none" }, () =>
+    judging.rejectAll(),
   );
-  const choices = make("div", { class: "judge-choices" }, ...caps, none);
+  const choices = make("div", { class: "judge-choices" }, ...buttons, none);
   const candidates = make("div", { class: "judge-choices" });
   for (const row of [choices, candidates]) {
     row.addEventListener("click", ({ target, detail }) => {
@@ -79,7 +79,7 @@ export function judgeRow(judging: Judging, showNames: () => void) {
     rows: 2,
     oninput: () => judging.write(words.value),
   });
-  const go = cap({ words: word("next"), shortcut: word("key.enter") }, proceed, "go");
+  const go = button({ words: word("next"), shortcut: word("key.enter") }, proceed, "go");
   words.addEventListener("keydown", (event) => {
     const isSending = isEnterToSend(event);
     if (event.key === "Escape" || isSending) {
@@ -113,7 +113,7 @@ export function judgeRow(judging: Judging, showNames: () => void) {
       shown: "N",
       does: word("keys.judge.none"),
       group,
-      press: () => judging.refuseAll(),
+      press: () => judging.rejectAll(),
     },
     {
       keys: ["Control+z"],
@@ -149,16 +149,16 @@ export function judgeRow(judging: Judging, showNames: () => void) {
       letter.hidden = !picture;
       say(question, questionOf(judging));
       question.classList.toggle("decided", !picture && isFinished(round));
-      for (const [index, one] of caps.entries()) {
+      for (const [index, one] of buttons.entries()) {
         setLatched(one, picture !== undefined && picture.verdict === verdicts[index]);
       }
       choices.hidden = !picture;
-      none.disabled = !judging.canRefuseAll;
+      none.disabled = !judging.canRejectAll;
       const open = picture ? [] : bestIsMissing(round);
       candidates.hidden = open.length === 0;
       candidates.replaceChildren(
         ...open.map((one) =>
-          cap({ words: one.letter, icon: "best" }, () => judging.judge("best", one.letter)),
+          button({ words: one.letter, icon: "best" }, () => judging.judge("best", one.letter)),
         ),
       );
       const said = picture ? picture.note : round.remark;

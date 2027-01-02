@@ -92,7 +92,7 @@ async function showsFarSide(page: Page, person: Person): Promise<void> {
   assert.equal((await viewNow(page)).degrees, degrees, "what is in sight is not turned");
 }
 
-test("an agent's own window passes the place on a model as text", inBrowser, async () => {
+test("an agent's own window passes the anchor on a model as text", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { open, ask } = await openLoop(cleanUp);
   const { page, person } = await commentOnDoor(await open("/page"), ask);
@@ -117,11 +117,11 @@ for (const kind of kinds) {
       const { about, target } = await read();
       assert.equal(about, "a point in #view on Left door");
       const [object] = coveredBy(target[0]).objects;
-      const kept: number[] = JSON.parse(object?.place ?? "");
+      const kept: number[] = JSON.parse(object?.anchor ?? "");
       for (const [index, one] of spot.entries()) {
         assert.ok(
           Math.abs((kept[index] ?? Number.POSITIVE_INFINITY) - one) < 0.01,
-          `${kept} is the place`,
+          `${kept} is the anchor`,
         );
       }
       await markFollows(page, person);

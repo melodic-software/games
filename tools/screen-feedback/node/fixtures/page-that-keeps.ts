@@ -9,7 +9,7 @@ import {
 } from "../../browser/in-page.ts";
 
 export interface KeptSpot {
-  readonly place: { readonly x: number; readonly y: number };
+  readonly anchor: { readonly x: number; readonly y: number };
   readonly text: string;
   readonly kind?: string;
 }
@@ -27,7 +27,7 @@ here.opened = [];
 here.screenFeedback = {
   objects: {
     hitTest: () => undefined,
-    getByName: (_, place) => ({ name, box: boxAt(place as KeptSpot["place"]) }),
+    getByName: (_, anchor) => ({ name, box: boxAt(anchor as KeptSpot["anchor"]) }),
   },
   onReady(next) {
     feedback = next;
@@ -35,15 +35,15 @@ here.screenFeedback = {
     Object.assign(globalThis, { closeComment: next.close });
   },
 };
-const boxAt = ({ x, y }: KeptSpot["place"]) => ({ x, y, width: 0, height: 0 });
+const boxAt = ({ x, y }: KeptSpot["anchor"]) => ({ x, y, width: 0, height: 0 });
 picture.addEventListener("click", ({ clientX: x, clientY: y }) =>
-  feedback?.startComment({ name, place: { x, y }, box: boxAt({ x, y }) }),
+  feedback?.startComment({ name, anchor: { x, y }, box: boxAt({ x, y }) }),
 );
 
 const spotOf = (comment: Comment): KeptSpot => {
   const kind = kindOf(comment);
   return {
-    place: markedPlaceOf(comment)?.place as KeptSpot["place"],
+    anchor: markedPlaceOf(comment)?.anchor as KeptSpot["anchor"],
     text: textOf(comment),
     ...(kind !== undefined && { kind }),
   };
@@ -51,11 +51,11 @@ const spotOf = (comment: Comment): KeptSpot => {
 openInPage({
   comments: {
     read: () =>
-      JSON.parse(localStorage.getItem(shelf) ?? "[]").map(({ place, ...said }: KeptSpot) =>
-        commentAtPlace({ name, place }, said),
+      JSON.parse(localStorage.getItem(shelf) ?? "[]").map(({ anchor, ...said }: KeptSpot) =>
+        commentAtPlace({ name, anchor }, said),
       ),
     keep: (comments) => localStorage.setItem(shelf, JSON.stringify(comments.map(spotOf))),
-    opened: (comment) => here.opened.push(markedPlaceOf(comment)?.place),
+    opened: (comment) => here.opened.push(markedPlaceOf(comment)?.anchor),
   },
   commentKinds: {
     keep: { label: "Keep this" },

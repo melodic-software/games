@@ -20,7 +20,10 @@ test("What a person said was heard only when the page was closed.", inBrowser, a
   await press(page, "2 n");
   await round.heard(({ data }) => data.option === "ripples" && data.verdict === "no");
   const [first] = round.events();
-  assert.deepEqual([first?.name, first?.data.answered, first?.data.of], ["look.answered", 1, 4]);
+  assert.deepEqual(
+    [first?.name, first?.data.answered, first?.data.of],
+    ["design-round.answered", 1, 4],
+  );
   assert.equal(first?.data.file, round.answerFile);
 
   await page.keyboard.press("w");
@@ -29,13 +32,18 @@ test("What a person said was heard only when the page was closed.", inBrowser, a
   await round.saved("water/ripples", ({ words }) => words === "Too many rings.\nI lose the frog.");
   await page.keyboard.press("r");
   await page.getByRole("button", { name: "Finish this round" }).click();
-  await round.heard(({ name }) => name === "look.finished");
+  await round.heard(({ name }) => name === "design-round.finished");
   await page.getByText("This round is finished").waitFor();
   assert.equal(round.answer()?.isFinished, true);
   await round.stop();
   assert.deepEqual(
     round.events().map(({ name }) => name),
-    ["look.answered", "look.answered", "look.finished", "look.closed"],
+    [
+      "design-round.answered",
+      "design-round.answered",
+      "design-round.finished",
+      "design-round.closed",
+    ],
   );
 });
 
@@ -80,7 +88,7 @@ test("Several questions could only be answered in one order.", inBrowser, async 
 
 test("Two loud buttons stood side by side, and one of them led backward.", inBrowser, async (t) => {
   const { round, page } = await openRoundPage(t, smallRound(withGame));
-  const loud = (): Promise<string[]> => page.locator(".cap.go:visible").allInnerTexts();
+  const loud = (): Promise<string[]> => page.locator(".button.go:visible").allInnerTexts();
   const isOnly = async (words: RegExp): Promise<void> => {
     const found = await loud();
     assert.equal(found.length, 1, found.join(", "));
@@ -187,6 +195,6 @@ test("A round could not have more than nine questions.", inBrowser, async (t) =>
   await page.getByText("Still open: 58.").waitFor();
   await page.getByRole("button", { name: "Finish this round" }).click();
   await page.getByText("This round is finished").waitFor();
-  const [change] = await boxesOf(page, ".ending-words .cap");
+  const [change] = await boxesOf(page, ".ending-words .button");
   assert.ok(change && change.bottom <= 720, "the last page fits, with 30 lines");
 });

@@ -1,6 +1,6 @@
 import {
   type Box,
-  cap,
+  button,
   clamp,
   countBadge,
   icon,
@@ -8,21 +8,21 @@ import {
   keepDrafts,
   keepInside,
   keyHelp,
-  lever,
   make,
   openMenu,
   openScreen,
   placeBeside,
-  quietKey,
+  quietButton,
+  radioGroup,
   reasonOf,
   saving,
   say,
   setLatched,
-  slider,
+  sliderWithReset,
   softEnd,
+  thumbwheel,
   tokenOf,
   unitOf,
-  wheel,
   windowBox,
   withinTime,
 } from "@melodic-software/design-system";
@@ -43,7 +43,7 @@ const night = screen.drawing(() => {
   paintNight(canvas, lamp, { color, unit: unitOf(screen.host) });
 });
 
-const strength = slider({
+const strength = sliderWithReset({
   name: "Strength of the light",
   scale: { min: 0, max: 100, step: 1 },
   now: lamp.strength,
@@ -55,7 +55,7 @@ const strength = slider({
     night.wish();
   },
 });
-const weather = lever({
+const weather = radioGroup({
   name: "Weather",
   options: [
     { value: "clear", words: "Clear" },
@@ -72,7 +72,7 @@ const turnBy = (steps: number): void => {
   showTurn();
   night.wish();
 };
-const turning = wheel({
+const turning = thumbwheel({
   name: "Direction of the light",
   ribsAcross: 24,
   turn: turnBy,
@@ -90,7 +90,7 @@ const showTurn = (): void =>
     ],
   });
 
-const light = cap({ words: "Lamp", shortcut: "Space" }, () => switchLamp(), "latch");
+const light = button({ words: "Lamp", shortcut: "Space" }, () => switchLamp(), "latch");
 const switchLamp = (): void => {
   lamp.isLit = !lamp.isLit;
   setLatched(light, lamp.isLit);
@@ -131,9 +131,9 @@ softEnd(ships);
 const passedBy = countBadge();
 passedBy.show(passed.length);
 
-const more = cap({ words: "Signals", icon: "down" }, () =>
+const more = button({ words: "Signals", icon: "down" }, () =>
   openMenu(more, "Signals", [
-    { words: "Two short", note: "Zoom in", choose: () => say(answer, "Two short.") },
+    { words: "Two short", note: "Come closer", choose: () => say(answer, "Two short.") },
     { words: "One long", note: "Stay away", choose: () => say(answer, "One long.") },
   ]),
 );
@@ -143,7 +143,7 @@ const card = make(
   { class: "card sheet", role: "group", "aria-label": "The ship" },
   make("h2", { class: "title" }, "Tern"),
   answer,
-  make("div", { class: "row" }, more, cap({ words: "Let her in", icon: "best" }, letIn, "go")),
+  make("div", { class: "row" }, more, button({ words: "Let her in", icon: "best" }, letIn, "go")),
 );
 function letIn(): void {
   say(answer, reasonOf(new Error("The harbor is full until six.")));
@@ -173,7 +173,7 @@ const controls = make(
     "div",
     { class: "row" },
     light,
-    cap({ words: "", icon: "reset", name: "Middle" }, middle, "square"),
+    button({ words: "", icon: "reset", name: "Middle" }, middle, "square"),
   ),
   make("div", { class: "named" }, "Strength", strength.node),
   make("label", {}, "Direction", turning.node),
@@ -193,7 +193,7 @@ const log = make(
 const bar = make(
   "div",
   { class: "bar panel takes-hands" },
-  quietKey({ words: "Keyboard shortcuts", shortcut: "K", icon: "keys" }, () => help.open()),
+  quietButton({ words: "Keyboard shortcuts", shortcut: "K", icon: "keys" }, () => help.open()),
   make("hr"),
   make("span", { class: "notice" }, "Press a control. The light follows."),
 );

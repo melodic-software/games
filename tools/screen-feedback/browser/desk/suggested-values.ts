@@ -1,14 +1,14 @@
 import { make, say } from "@melodic-software/design-system";
 
 import { valueChangesOf, withValueChanges } from "../../core/value-changes.ts";
-import { quietKey } from "../keys.ts";
+import { quietButton } from "../keys.ts";
 import { valueChangesInWords } from "../said-in.ts";
 import type { Drafts } from "../slice.ts";
 import { word } from "../strings.ts";
 
 export function suggestedValues(drafts: Drafts) {
   const words = make("p", {});
-  const remove = quietKey({ words: "", icon: "close", name: word("values.remove") }, () => {
+  const remove = quietButton({ words: "", icon: "close", name: word("values.remove") }, () => {
     const { item } = drafts.now() ?? {};
     if (item?.motivation === "commenting") {
       drafts.revise(withValueChanges(item, []));

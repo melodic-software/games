@@ -1,15 +1,15 @@
-import { icon, lever, make } from "@melodic-software/design-system";
+import { icon, make, radioGroup } from "@melodic-software/design-system";
 
 import type { Change, Said, Settings } from "#core/answering.ts";
 import type { QuestionByKind } from "#core/request-kinds/kind.ts";
 
 import { word } from "../../strings.ts";
-import { ownWords } from "./own-words.ts";
+import { leadToWords, ownWords } from "./own-words.ts";
 import type { QuestionActs, QuestionView, ViewOfKind } from "./question-view.ts";
 
 type WithOptions = QuestionByKind["single-select" | "multi-select"];
 type Option = WithOptions["options"][number];
-type Look = "lever" | "caps" | "list";
+type Look = "radio-group" | "buttons" | "list";
 
 const mostSideBySide = 4;
 const lettersSideBySide = 36;
@@ -19,7 +19,7 @@ const lookOf = ({ kind, options }: WithOptions): Look => {
   if (options.length > mostSideBySide || letters > lettersSideBySide) {
     return "list";
   }
-  return kind === "single-select" && options.some(({ sets }) => sets) ? "lever" : "caps";
+  return kind === "single-select" && options.some(({ sets }) => sets) ? "radio-group" : "buttons";
 };
 const whyOf = ({ suggestion }: WithOptions, { id }: Option): string | undefined =>
   suggestion && [suggestion.answer].flat().includes(id)
@@ -37,8 +37,8 @@ interface GroupGiven {
   readonly help: (option: Option, index: number) => string;
 }
 
-function asLever({ question, choose, help }: GroupGiven): Group {
-  const { node, show } = lever<string>({
+function asRadioGroup({ question, choose, help }: GroupGiven): Group {
+  const { node, show } = radioGroup<string>({
     name: question.question,
     options: question.options.map((option, index) => ({
       value: option.id,
@@ -76,7 +76,7 @@ function asInputs({ question, choose, help }: GroupGiven, look: Look): Group {
     return look === "list"
       ? make(
           "label",
-          { class: "option", ...face },
+          { class: "option takes-ring", ...face },
           inputs[index],
           make("kbd", {}, String(index + 1)),
           make(
@@ -89,10 +89,10 @@ function asInputs({ question, choose, help }: GroupGiven, look: Look): Group {
         )
       : make(
           "label",
-          { class: "cap small", ...face },
+          { class: "button small takes-ring", ...face },
           inputs[index],
           star,
-          make("span", { class: "cap-words" }, option.label),
+          make("span", { class: "button-words" }, option.label),
         );
   });
   return {
@@ -162,16 +162,23 @@ type Choose = (now: readonly string[], id: string) => Change | undefined;
 function optionsView(question: WithOptions, acts: QuestionActs, choose: Choose): QuestionView {
   const look = lookOf(question);
   let chosen: readonly string[] = [];
-  const take = ({ id }: Option): void => {
+  let hasWords = false;
+  const asksForWords = (): boolean =>
+    question.options.some(({ id, needs }) => needs === "text" && chosen.includes(id));
+  const take = ({ id, needs }: Option): void => {
     const next = choose(chosen, id);
     group.show(chosen);
-    if (next) {
-      acts.say(next);
+    if (!next) {
+      return;
+    }
+    acts.say(next);
+    if (needs === "text" && chosen.includes(id)) {
+      toWords.chosen();
     }
   };
   const hasNumbers =
     look === "list" || question.options.some(({ description, sets }) => description ?? sets);
-  const group = (look === "lever" ? asLever : asInputs)(
+  const group = (look === "radio-group" ? asRadioGroup : asInputs)(
     {
       question,
       choose: take,
@@ -196,6 +203,7 @@ function optionsView(question: WithOptions, acts: QuestionActs, choose: Choose):
     write: (words) => acts.say({ text: words }),
     goOn: acts.goOn,
   });
+  const toWords = leadToWords(group.node, own.field, () => asksForWords() && !hasWords);
   return {
     node: group.node,
     more: [
@@ -204,9 +212,12 @@ function optionsView(question: WithOptions, acts: QuestionActs, choose: Choose):
       own.field,
     ],
     field: own.field,
+    asksForWords,
     hint: word(question.kind === "single-select" ? "request.chooseOne" : "request.chooseSome"),
     show(said, onPage) {
       chosen = chosenIn(said);
+      hasWords = Boolean(said.text?.trim() || said.comments?.length);
+      own.field.toggleAttribute("data-asked", asksForWords());
       group.show(chosen);
       explained?.show(onPage);
       own.show(said.text ?? "");

@@ -111,7 +111,10 @@ export function besidePlace(card: Card, around: Surroundings): Placed {
   if (isClearOf([...keys, ...clear])) {
     return usual;
   }
-  const leastRoom = { width: least.width + 2 * gap, height: least.height + 2 * gap };
+  const leastRoom = {
+    width: Math.min(least.width, card.width) + 2 * gap,
+    height: Math.min(least.height, card.height) + 2 * gap,
+  };
   const roomsBeside = (things: readonly Box[], rooms: readonly Box[]): readonly Box[] =>
     things.reduce((all, thing) => {
       const without = largestRoomsWithout(all, thing, leastRoom);
@@ -193,19 +196,27 @@ function placeIn({ width, height }: Card, { things, room, gap, grips = [] }: Sur
 export function placeBeside(node: HTMLElement, around: Surroundings): number {
   const { room, gap } = around;
   const { style } = node;
-  const scrolled = [...node.querySelectorAll("*")]
+  const scrolled = [node, ...node.querySelectorAll("*")]
     .filter(({ scrollTop }) => scrollTop !== 0)
     .map((one) => [one, one.scrollTop] as const);
   style.maxWidth = "";
   style.maxHeight = `${room.bottom - room.top - 2 * gap}px`;
-  const card = { width: node.offsetWidth, height: node.offsetHeight };
-  const { left, top, width, height, hidden } = besidePlace(card, around);
+  const sizeNow = (): Card => ({ width: node.offsetWidth, height: node.offsetHeight });
+  const whole = sizeNow();
+  let card = whole;
+  let placed = besidePlace(card, around);
+  if (placed.width < whole.width) {
+    style.maxWidth = `${Math.floor(placed.width)}px`;
+    card = sizeNow();
+    placed = besidePlace(card, around);
+  }
+  const { left, top, width, height, hidden } = placed;
   style.left = `${Math.round(left)}px`;
   style.top = `${Math.round(top)}px`;
   if (width < card.width) {
     style.maxWidth = `${Math.floor(width)}px`;
   }
-  if (height < card.height) {
+  if (width < card.width || height < card.height) {
     style.maxHeight = `${Math.floor(height)}px`;
   }
   for (const [one, scrollTop] of scrolled) {
@@ -251,7 +262,7 @@ function sizeWithAllRoom(node: HTMLElement): DOMRect {
   return node.getBoundingClientRect();
 }
 
-export function placeBesideKey(
+export function placeBesideButton(
   node: HTMLElement,
   beside: HTMLElement,
   { firstRow, isCentered = false }: BesideKey,

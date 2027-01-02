@@ -1,4 +1,4 @@
-import { lever, make } from "@melodic-software/design-system";
+import { make, radioGroup } from "@melodic-software/design-system";
 
 import type { Way } from "../../core/panes.ts";
 import { asControl, isAway } from "../controls.ts";
@@ -29,7 +29,7 @@ export function openLists(windows: readonly PanelWindow[], { home, keepPlacement
   });
   let way: Way | undefined;
   let chosen = all[0]?.window.name ?? "";
-  const which = lever({
+  const which = radioGroup({
     name: word("panel.lists"),
     options: windows.map(({ name, title, help }) => ({ value: name, words: title, help })),
     now: chosen,

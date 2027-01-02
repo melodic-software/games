@@ -144,7 +144,9 @@ test("a narrow window has one sheet for everything", inBrowser, async () => {
   await mark(page, person, "#south");
   assert.deepEqual(await seen(person), inPanel);
   const heights = await person.look((root) =>
-    [...root.querySelectorAll<HTMLElement>(".editor footer .cap")].map((key) => key.offsetHeight),
+    [...root.querySelectorAll<HTMLElement>(".editor footer .button")].map(
+      (key) => key.offsetHeight,
+    ),
   );
   assert.deepEqual(heights, [40, 40], "the keys of a sheet are for fingers");
   await person.seesNoKey("Detach Conversation");

@@ -2,7 +2,7 @@ import { make } from "@melodic-software/design-system";
 
 import schema from "#schemas/feedback-theme.schema.json" with { type: "json" };
 
-import { cap } from "../../keys.ts";
+import { button } from "../../keys.ts";
 import { word } from "../../strings.ts";
 
 export function nameField() {
@@ -15,7 +15,7 @@ export function nameField() {
     "aria-label": word("themes.name"),
     title: word("themes.name"),
   });
-  const save = cap(
+  const save = button(
     { words: word("themes.save"), help: word("themes.saveHelp") },
     () => undefined,
     "small",

@@ -24,7 +24,7 @@ import { type RequestNow, requestOn, responsesThatCount } from "#core/request-no
 import { whyNotSent } from "#core/sendable.ts";
 import { textOf } from "#core/text.ts";
 
-import { cap, quietKey } from "../../keys.ts";
+import { button, quietButton } from "../../keys.ts";
 import type { Desk, PanelSlice, SmallForm, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
 import { isHere, urlHere } from "../../surface/describe.ts";
@@ -34,7 +34,6 @@ import { type Line, linesOf, whatGoesOut } from "./in-words.ts";
 import { type KeptAnswers, keepAnswers } from "./kept-answers.ts";
 import { hearKeyboard, isTextField } from "./keyboard.ts";
 import { lineList } from "./line-list.ts";
-import { valuesOnPage } from "./page-settings.ts";
 import { requestsPutAway } from "./put-away.ts";
 import { seatsOf } from "./seats.ts";
 import { type StepActs, type StepView, stepView } from "./step-view.ts";
@@ -52,7 +51,6 @@ interface Asked {
   known: ReadonlySet<string>;
 }
 
-const formOf = ({ isOpen }: Pick<Asked, "isOpen">): SmallForm => (isOpen ? "open" : "closed");
 const threadOf = ({ state }: View, id: string): RequestThread | undefined => {
   const thread = state.threads.get(id);
   return thread && isAboutRequest(thread) ? thread : undefined;
@@ -71,7 +69,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
   let trouble = "";
   let isEarlierTold = true;
   const ended = endedRequests(desk);
-  const onPage = valuesOnPage();
+  const onPage = desk.pageTrial;
   const past = requestsPutAway(session, () => view && show(view));
 
   const title = make("h2", { class: "request-title", tabindex: -1 });
@@ -84,15 +82,15 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
   const told = make("p", { class: "told", role: "status" });
   const news = make("p", { class: "unseen", role: "status" });
   const badge = countBadge();
-  const back = quietKey(
+  const back = quietButton(
     { words: word("request.back"), icon: "undo", help: word("request.backHelp") },
     () => moveTo(phaseNow() === "check" ? lastStep() : stepNow() - 1),
   );
-  const skip = quietKey(
+  const skip = quietButton(
     { words: word("request.skip"), help: word("request.skipHelp") },
     () => void pass(({ step, answers }) => skipped(step, answers)),
   );
-  const askBack = quietKey(
+  const askBack = quietButton(
     {
       words: word("request.askBack"),
       help: word(hasAgent ? "request.askBackHelp" : "request.askMakersHelp"),
@@ -113,7 +111,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     talk.list,
     make("div", { class: "extras request-keys" }, back, skip, askBack),
   );
-  const details = quietKey(
+  const details = quietButton(
     {
       words: word("request.details"),
       icon: "down",
@@ -130,28 +128,29 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
   );
   details.append(badge.node);
   details.setAttribute("aria-controls", rest.id);
-  const nextKey = cap(
+  const nextKey = button(
     { words: word("request.next"), help: word("request.nextHelp") },
     () => void goOn(),
     "small",
   );
   const sendWords = make("span", {});
-  const sendKey = cap({ words: "", help: word("request.sendHelp") }, () => void send(), "small");
+  const sendKey = button({ words: "", help: word("request.sendHelp") }, () => void send(), "small");
   sendKey.replaceChildren(sendWords);
-  const withdrawKey = quietKey(
+  const withdrawKey = quietButton(
     { words: word("request.withdraw"), icon: "undo", help: word("request.withdrawHelp") },
     () => void withdraw(),
   );
-  const closeKey = quietKey(
+  const closeKey = quietButton(
     { words: word("request.close"), help: word("request.closeSentHelp") },
     () => void close(),
   );
   const foot = make("div", { class: "request-foot" }, details, nextKey);
+  const head = make("div", { class: "request-head" }, make("div", {}, title, about), place);
   const window = word(hasAgent ? "request.window" : "request.windowOfMakers");
   const seats = seatsOf({
     label: window,
     name,
-    head: make("div", { class: "request-head" }, make("div", {}, title, about), place),
+    head,
     front: [news, talk.newest, core, told],
     rest,
     foot,
@@ -227,13 +226,15 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     return phaseNow() === "step" && now ? missingIn(now.step, now.answers, textIn) : undefined;
   }
   function demand(missing: Missing): void {
-    const field = missing.is === "text" ? shownStep?.fieldOf(missing.question) : undefined;
     trouble = shownStep?.hintFor(missing) ?? "";
-    if (field) {
-      setOpen(true);
-      field.focus();
-    }
     refresh();
+    shownStep?.fieldFor(missing)?.focus();
+  }
+  function formNow(): SmallForm {
+    if (asked?.isOpen) {
+      return "open";
+    }
+    return shownStep?.asksForWords() ? "field" : "closed";
   }
   function setOpen(isOpen: boolean): void {
     if (!asked) {
@@ -243,9 +244,6 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     const { activeElement } = seats.root();
     if (!isOpen && [name, rest].some((one) => one.contains(activeElement))) {
       details.focus();
-    }
-    if (isOpen) {
-      expand();
     }
     refresh();
   }
@@ -399,7 +397,12 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     const isSent = phase === "sent";
     nextKey.disabled = phase !== "step";
     sendKey.disabled = isSent;
-    foot.replaceChildren(details, isShort() ? sendKey : nextKey);
+    if (isSent) {
+      head.append(details);
+      foot.replaceChildren();
+    } else {
+      foot.replaceChildren(details, isShort() ? sendKey : nextKey);
+    }
     foot.toggleAttribute("data-sent", isSent);
     back.disabled = !(phase === "check" || (phase === "step" && stepNow() > 0));
     back.hidden = isSent;
@@ -422,7 +425,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     }
     offerTools(phase === "sent" ? undefined : now.request.tools);
     seats.show(true);
-    standSmall(formOf(now));
+    standSmall(formNow());
     const isNumbered = phase === "step" && !isShort();
     const numbers = { step: stepNow() + 1, all: lastStep() + 1 };
     say(name, now.request.title);
@@ -430,6 +433,10 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     place.title = isNumbered ? word("request.placeHelp", numbers) : "";
     core.classList.toggle("is-list", phase === "check");
     details.title = word(phase === "sent" ? "request.detailsSentHelp" : "request.detailsHelp");
+  }
+  function focusStep(isOther: boolean): void {
+    const field = isOther ? undefined : shownStep?.fieldFor({ is: "everything" });
+    (field ?? title).focus({ preventScroll: true });
   }
   function draw(): void {
     if (!asked) {
@@ -448,7 +455,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
       if (isOther && wasWriting) {
         focusPanel();
       } else if (wasHere) {
-        title.focus({ preventScroll: true });
+        focusStep(isOther);
       }
     }
     refresh();
@@ -528,9 +535,11 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     const canGoOn = missingNow() === undefined;
     nextKey.classList.toggle("go", canGoOn);
     sendKey.classList.toggle("go", canGoOn);
-    rest.hidden = !isOpen;
+    const form = formNow();
+    rest.hidden = form === "closed";
+    rest.toggleAttribute("data-field-only", form === "field");
     details.ariaExpanded = String(isOpen);
-    standSmall(formOf(asked));
+    standSmall(form);
     about.hidden = about.textContent === "";
     say(told, messageNow(goesOut));
   }
@@ -596,6 +605,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     });
     kept.follow(now.answers, stored);
     asked = begin(now, kept);
+    goQuiet();
     isEarlierTold = now.isFinished;
     offerCommentKinds(asked.request.commentKinds);
     if (!now.isFinished) {

@@ -1,7 +1,7 @@
 // @generated from tools/image-generation/schemas/image-brief.schema.json by npm run generate
 
 /**
- * What every maker is asked for, in the same words.
+ * What every generator is asked for, in the same words.
  */
 export interface ImageBrief {
   format: "image-brief";

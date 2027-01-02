@@ -14,7 +14,7 @@ import type { KnownComment } from "../../core/query.ts";
 import { sidesOf } from "../../core/shapes.ts";
 import { textOf } from "../../core/text.ts";
 import { keyToFile } from "../file-view/key-to-file.ts";
-import { cap, quietKey } from "../keys.ts";
+import { button, quietButton } from "../keys.ts";
 import { nameOfMark, namesOfCovered } from "../name-of-mark.ts";
 import { saidIn } from "../said-in.ts";
 import { type ShownStatus, statusShown } from "../shown-status.ts";
@@ -28,14 +28,14 @@ import { detailsList } from "./details-list.ts";
 import { hideMark } from "./hide-mark.ts";
 import { holdFocus } from "./hold-focus.ts";
 import { type KindsOffered, kindField } from "./kind-field.ts";
-import { windowsIn } from "./own-window.ts";
+import { hintsIn, windowsIn } from "./own-window.ts";
 import { restoreState } from "./restore-state.ts";
 import { suggestedEditFields } from "./suggested-edit-fields.ts";
 import { suggestedValues } from "./suggested-values.ts";
 
 const gap = 8;
 const roomBesidePin = 10;
-const leastUnits = { width: 16, height: 13 };
+const leastWidth = 16;
 
 interface Around {
   readonly root: ShadowRoot;
@@ -56,7 +56,7 @@ export function openEditor(
   const details = detailsList(drafts, field.send);
   const hiding = hideMark(desk);
   const restoring = restoreState(desk);
-  const oneMore = quietKey(
+  const oneMore = quietButton(
     { words: word("editor.oneMore"), icon: "spot", help: word("editor.oneMoreHelp") },
     () => {
       const isByKey = oneMore.matches(":focus-visible");
@@ -70,18 +70,18 @@ export function openEditor(
     },
   );
   const keyTo = (act: "undo" | "redo"): HTMLButtonElement =>
-    quietKey(
+    quietButton(
       { words: "", icon: act, name: word(`marks.${act}`), help: word(`${act}.help`) },
       () => void drafts[act](),
     );
   const [undo, redo] = [keyTo("undo"), keyTo("redo")];
-  const clear = quietKey({ words: "", icon: eraser, name: word("marks.clear") }, () => {
+  const clear = quietButton({ words: "", icon: eraser, name: word("marks.clear") }, () => {
     drafts.clearMarks();
     if (!drafts.now()) {
       desk.focusPanel();
     }
   });
-  const drop = quietKey(
+  const drop = quietButton(
     { words: "", icon: bin, name: word("write.delete"), help: word("write.deleteHelp") },
     () => {
       drafts.deleteDraft();
@@ -89,7 +89,7 @@ export function openEditor(
     },
   );
   const marksKeys = make("div", { class: "marks-keys" }, oneMore, undo, redo, clear);
-  const number = make("b", { class: "number draft" });
+  const number = make("b", { class: "badge number", "data-status": "draft" });
   const title = make("h2", {});
   const status = make("span", { class: "status" });
   const answers = make("p", { class: "answers" });
@@ -104,9 +104,12 @@ export function openEditor(
   let saidAbout = "";
   const handle = make("div", { class: "name grip" }, number, make("div", {}, title, status));
   handle.addEventListener("mousedown", (event) => event.preventDefault());
-  const close = quietKey({ words: "", icon: "close", name: word("editor.close") }, drafts.dismiss);
+  const close = quietButton(
+    { words: "", icon: "close", name: word("editor.close") },
+    drafts.dismiss,
+  );
   const windowKeys = make("div", { class: "keys" }, close);
-  const sendNow = cap(
+  const sendNow = button(
     {
       words: word("editor.send"),
       shortcut: word("editor.sendWith.add"),
@@ -138,7 +141,7 @@ export function openEditor(
       "footer",
       {},
       marksKeys,
-      cap(
+      button(
         {
           words: word("editor.add"),
           shortcut: "↵",
@@ -189,6 +192,7 @@ export function openEditor(
         ] as const)
       : ([panel, ...windows, ...callouts] as const);
     const unit = unitOf(node);
+    const leastHeight = Number(getComputedStyle(node).getPropertyValue("--least-height"));
     const { maxHeight } = node.style;
     placeBeside(node, {
       things,
@@ -197,7 +201,7 @@ export function openEditor(
       grips,
       keys: placesOf(":scope > header button"),
       clear: [panel, ...windows, ...callouts],
-      least: { width: leastUnits.width * unit, height: leastUnits.height * unit },
+      least: { width: leastWidth * unit, height: leastHeight * unit },
     });
     if (node.style.maxHeight !== maxHeight) {
       showWholeFocus();
@@ -239,7 +243,7 @@ export function openEditor(
     number.hidden = !known;
     if (known) {
       say(number, String(known.number));
-      number.className = `number ${statusNow(known)}`;
+      number.dataset.status = statusNow(known);
     }
   }
   function showMessages(known: KnownComment | undefined, item: Draft["item"]): void {
@@ -302,6 +306,15 @@ export function openEditor(
     removeEventListener("resize", place);
   }
 
+  function watchAround(): void {
+    for (const one of [node, ...hintsIn(root)]) {
+      newSize.observe(one);
+    }
+    for (const one of otherWindows()) {
+      newSize.observe(one);
+      newPlace.observe(one, { attributeFilter: ["style", "data-position"] });
+    }
+  }
   function show(view: View): void {
     shown = view;
     const draft = drafts.now();
@@ -326,11 +339,7 @@ export function openEditor(
         row.append(restoring.key, ...hiding.keys);
       }
       talk.hidden = said.hidden;
-      newSize.observe(node);
-      for (const one of otherWindows()) {
-        newSize.observe(one);
-        newPlace.observe(one, { attributeFilter: ["style", "data-position"] });
-      }
+      watchAround();
       addEventListener("resize", place);
     } else {
       stop();

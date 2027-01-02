@@ -116,9 +116,9 @@ test("A remark on a sound forgot its second.", inBrowser, async (t) => {
   const [today, ripples] = water?.options ?? [];
   const shows = [{ name: "Rain", file: "pictures/rain.wav" }];
   const questions = [{ ...water, options: [today, { ...ripples, shows }] }, ...others];
-  const { round, page } = await openRoundPage(t, smallRound({ questions }), (one) =>
-    one.put(join(one.folder, "pictures/rain.wav"), silentSound(4)),
-  );
+  const { round, page } = await openRoundPage(t, smallRound({ questions }), {
+    prepare: (one) => one.put(join(one.folder, "pictures/rain.wav"), silentSound(4)),
+  });
   const person = await personAt(page);
   await page.keyboard.press("2");
   const secondNow = (): Promise<number> =>
@@ -172,6 +172,25 @@ test("Half a sentence at a spot was lost when the round was closed.", inBrowser,
   await round.saved("water/ripples", ({ spots: [spot] }) => spot?.words === "Less of this");
   assert.equal(spotsIn(round).length, 1);
 });
+
+test(
+  "After a spot as the first answer, the way to the result was missing.",
+  inBrowser,
+  async (t) => {
+    const { page } = await openRoundPage(t);
+    const person = await personAt(page);
+    const result = page.getByRole("button", { name: "See the result" });
+    await page.keyboard.press("2");
+    await clickPicture(page);
+    await person.seesKey("Add");
+    assert.equal(await result.isVisible(), false);
+    await person.write("This ring.");
+    await result.waitFor();
+    assert.equal(await person.words("Comment"), "This ring.");
+    await person.press("Delete");
+    await result.waitFor({ state: "hidden" });
+  },
+);
 
 test("A click by mistake left a spot, or its letters gave an answer.", inBrowser, async (t) => {
   const { round, page } = await openRoundPage(t);

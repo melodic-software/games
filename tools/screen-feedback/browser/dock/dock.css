@@ -209,30 +209,32 @@
 @media (width < 480px) {
   .docked[data-position] {
     --writing-key: max(40px, calc(1.875 * var(--u) * var(--tall)));
-    --sheet: calc(
+    --panel-height: calc(
       max(var(--least-height), var(--sheet-height, var(--first-height, 26))) *
       var(--u)
     );
     inset: auto 0 0;
     width: auto;
-    height: var(--sheet);
+    height: var(--panel-height);
     max-height: 85%;
   }
   .docked[data-collapsed] {
-    --sheet: auto;
+    --panel-height: auto;
   }
   .docked > .resize-handle,
   .docked .out,
   .position-key {
     display: none;
   }
-  .docked :is(header, .editor footer) :is(.cap, .quiet, .lever) {
+  .docked :is(header, .editor footer) :is(.button, .quiet-button, .radio-group) {
     min-height: max(40px, var(--target));
   }
-  .docked :is(.request-core, .tools, .send, .request-foot) :is(.cap, .quiet, .lever) {
+  .docked
+    :is(.request-core, .tools, .send, .request-foot)
+    :is(.button, .quiet-button, .radio-group) {
     min-height: max(44px, var(--target));
   }
-  .docked header .quiet {
+  .docked header .quiet-button {
     justify-content: center;
     min-width: 40px;
   }

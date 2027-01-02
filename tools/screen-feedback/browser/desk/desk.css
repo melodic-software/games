@@ -47,9 +47,9 @@
 .line.words .edge {
   stroke-width: 3px;
 }
-.mark.done,
-.mark.declined,
-.mark.withdrawn {
+.mark[data-status="done"],
+.mark[data-status="declined"],
+.mark[data-status="withdrawn"] {
   display: none;
 }
 .cross {
@@ -63,9 +63,6 @@
   filter: drop-shadow(0 0 1px var(--ink-edge));
 }
 .number {
-  flex: none;
-  display: inline-grid;
-  place-content: center;
   min-width: 1.7em;
   height: 1.7em;
   padding: 0 0.3em;
@@ -74,14 +71,13 @@
   color: var(--on-count);
   font-size: var(--small);
   font-weight: 760;
-  line-height: 1;
 }
-.number.draft {
+.number[data-status="draft"] {
   background: none;
   box-shadow: inset 0 0 0 2px var(--count);
   color: inherit;
 }
-.number.done {
+.number[data-status="done"] {
   background: var(--best);
   color: var(--on-mark);
 }
@@ -108,18 +104,18 @@
   background: var(--go);
   box-shadow: 0 0 0 2px var(--paint);
 }
-.quiet.has-unread::before {
+.quiet-button.has-unread::before {
   top: 2px;
   right: 2px;
 }
 .marking .pin {
   touch-action: none;
 }
-.pin.number.done {
+.pin.number[data-status="done"] {
   background: var(--best);
   color: var(--on-mark);
 }
-.pin.number.withdrawn {
+.pin.number[data-status="withdrawn"] {
   background: var(--count);
   color: var(--on-count);
 }
@@ -187,7 +183,7 @@
 .count-badge {
   color: var(--on-count);
 }
-.cap.go:not([disabled], :focus-visible) {
+.button.go:not([disabled], :focus-visible) {
   outline: 1px solid var(--go-line);
   outline-offset: -1px;
 }
@@ -212,19 +208,19 @@
     background: Canvas;
   }
 }
-.cap {
+.button {
   min-height: max(var(--target), calc(2.25 * var(--u) * var(--tall)));
 }
-.cap.square {
+.button.square {
   width: max(var(--target), calc(2.25 * var(--u)));
 }
-.quiet {
+.quiet-button {
   min-width: var(--target);
 }
-.quiet,
-.cap.small,
-.lever.small,
-.lever:not(.small) button {
+.quiet-button,
+.button.small,
+.radio-group.small,
+.radio-group:not(.small) button {
   min-height: max(var(--target), calc(1.875 * var(--u) * var(--tall)));
 }
 .row {
@@ -236,7 +232,7 @@
 .number-window {
   height: var(--row);
 }
-.row .fader {
+.row .slider {
   height: max(calc(var(--target) - var(--around)), calc(1.375 * var(--u) * var(--tall)));
 }
 .headed {
@@ -249,16 +245,24 @@
 .editor-body > * {
   flex: none;
 }
-.editor > .editor-body {
+.editor {
+  --least-height: 15.5;
   --around: max(6px, calc(0.3125 * var(--u)));
+}
+.editor > .editor-body,
+.editor-body > .talk {
+  margin: calc(-1 * var(--around));
+  margin-left: calc(-1 * var(--space));
+  padding: var(--around);
+  padding-left: var(--space);
+  scroll-padding-block: var(--around);
+}
+.editor > .editor-body {
   flex: 0 1 auto;
   display: flex;
   flex-direction: column;
   gap: var(--space);
   min-height: 0;
-  margin: calc(-1 * var(--around));
-  padding: var(--around);
-  scroll-padding-block: var(--around);
   overflow: hidden auto;
 }
 .desk {
@@ -344,14 +348,13 @@
   rotate: 180deg;
 }
 .collapsible {
-  --ring: max(5px, calc(0.3125 * var(--u)));
   flex: 1 1 auto;
   display: grid;
   align-content: start;
   gap: var(--space);
   min-width: 0;
-  margin: calc(-1 * var(--ring)) calc(-1 * var(--space));
-  padding: var(--ring) var(--space);
+  margin: calc(-1 * var(--ring-room)) calc(-1 * var(--space));
+  padding: var(--ring-room) var(--space);
   overflow: hidden auto;
 }
 .desk .title {
@@ -395,9 +398,10 @@
 .tools {
   margin-left: calc(-1 * var(--space-near));
 }
-.behind-key:focus-visible,
-.said :focus-visible {
-  outline-offset: calc(-0.1875 * var(--u));
+.behind-key,
+.talk:focus-visible,
+.said {
+  --ring-gap: calc(-1 * var(--ring-width));
 }
 .agent {
   padding: var(--space-tight) var(--space-near);
@@ -547,7 +551,7 @@
   overflow-wrap: anywhere;
   white-space: normal;
 }
-.editor[data-enter="send"] footer .cap:not(.go) kbd {
+.editor[data-enter="send"] footer .button:not(.go) kbd {
   display: none;
 }
 .files {
@@ -576,14 +580,55 @@
   flex: 0 1 auto;
   display: flex;
   flex-direction: column-reverse;
-  min-height: 2em;
+  min-height: calc(2em + 2 * var(--around));
   overflow: auto;
+  overflow-anchor: none;
 }
 .editor-body > .talk:has(> div > .said:not([hidden])) {
-  min-height: 4.5em;
+  min-height: calc(4.5em + 2 * var(--around));
 }
 .talk > div {
   flex: none;
+}
+@media (height < 32em) {
+  .editor.own-window {
+    --least-height: 11.5;
+    gap: var(--space-tight);
+    padding-block: var(--space-near);
+  }
+  .editor.own-window > .editor-body {
+    gap: var(--space-tight);
+  }
+  .editor.own-window > header {
+    flex-wrap: nowrap;
+  }
+  .editor.own-window > header > .keys {
+    flex: none;
+    gap: 0;
+  }
+  .editor.own-window h2 {
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .editor.own-window .talk:has(> div > .said:not([hidden])) {
+    min-height: calc(3.2em + 2 * var(--around));
+  }
+  .editor.own-window .talk > div {
+    display: flex;
+    align-items: end;
+  }
+  .editor.own-window .said {
+    flex: 1;
+    min-width: 0;
+  }
+  .editor.own-window .talk .extras {
+    flex: none;
+    gap: 0;
+  }
+  .editor.own-window .talk .extras .button-words {
+    position: absolute;
+    clip-path: inset(50%);
+  }
 }
 .said small {
   display: block;
@@ -604,7 +649,7 @@
   grid-column: 1;
 }
 .writing-field {
-  box-shadow: inset 0 0 0 1px var(--sheet-edge);
+  --field-edge: var(--sheet-edge);
 }
 @media (width < 480px) {
   .desk {
@@ -621,7 +666,7 @@
   }
   .desk:has(.editor .details:not([hidden])) {
     height: auto;
-    min-height: var(--sheet);
+    min-height: var(--panel-height);
   }
 }
 .sure {
@@ -653,7 +698,7 @@
 .lists {
   align-items: stretch;
 }
-.lists > .lever {
+.lists > .radio-group {
   flex: 1;
 }
 .opens-file {
