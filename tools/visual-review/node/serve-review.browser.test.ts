@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { onScreen, type Page } from "@melodic-software/browser-fixtures";
 import { screenFeedback } from "@melodic-software/screen-feedback/http-handler.ts";
 
+import { askedAbout } from "../core/review.ts";
 import { coveredSpots } from "./fixtures/covered-spots.ts";
 import { makeFolders } from "./fixtures/two-folders.ts";
 import { serveReview } from "./serve-review.ts";
@@ -232,6 +233,18 @@ test(
     assert.equal(await paint(), before);
   },
 );
+
+test("the page starts with the change that is already asked about", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { page } = await openReview(cleanUp);
+  await page.route("**/review", async (route) => {
+    await page.evaluate((name) => document.documentElement.setAttribute(name, "2"), askedAbout);
+    await route.continue();
+  });
+  await page.reload();
+  await showsPair(page, "lamp", 2);
+  assert.equal(new URL(page.url()).hash, "#/lamp");
+});
 
 test("pictures without any from before are not called new", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
