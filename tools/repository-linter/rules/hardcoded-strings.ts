@@ -6,10 +6,10 @@ import type { Report } from "../report.ts";
 import {
   filesIn,
   matches,
-  type Piece,
   type Repository,
   readText,
-  selectedPieces,
+  selectedTargets,
+  type Target,
   testFiles,
 } from "../repository.ts";
 import { isVendored } from "../settings.ts";
@@ -20,9 +20,9 @@ const isPage = (path: string): boolean => /\.html?$/.test(path);
 const notShown = [...testFiles, "**/{example,examples}/**"];
 
 export function checkWords(repository: Repository, report: Report): void {
-  for (const piece of selectedPieces(repository)) {
-    const words = `a file of its own, such as ${piece.folder}/browser/${basename(piece.module)}.en.json`;
-    for (const { path, line, text } of looseWords(repository, piece)) {
+  for (const target of selectedTargets(repository)) {
+    const words = `a file of its own, such as ${target.folder}/browser/${basename(target.module)}.en.json`;
+    for (const { path, line, text } of looseWords(repository, target)) {
       report.refuse(
         `${path}:${line}`,
         `says "${text}" to people, in the code`,
@@ -32,7 +32,7 @@ export function checkWords(repository: Repository, report: Report): void {
   }
 }
 
-function looseWords(repository: Repository, { folder, host }: Piece) {
+function looseWords(repository: Repository, { folder, host }: Target) {
   const files = filesIn(repository, folder).filter(
     (path) => !matches(path, notShown) && !isVendored(repository.settings, path),
   );

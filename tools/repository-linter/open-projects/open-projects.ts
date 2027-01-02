@@ -7,9 +7,9 @@ import {
   filesIn,
   makeScratchFolder,
   matches,
-  type Piece,
   type Repository,
   readModuleManifest,
+  type Target,
 } from "../repository.ts";
 import { isBelowParentFolder } from "../settings.ts";
 import { linkPackages } from "./link-packages.ts";
@@ -21,11 +21,11 @@ export interface ToolShard {
   readonly total: number;
 }
 
-export const piecesOfShard = <Tested extends Pick<Piece, "folder">>(
-  pieces: readonly Tested[],
+export const targetsOfShard = <Tested extends Pick<Target, "folder">>(
+  targets: readonly Tested[],
   { index, total }: ToolShard,
 ): Tested[] =>
-  pieces
+  targets
     .toSorted((one, other) => one.folder.localeCompare(other.folder))
     .filter((_, place) => place % total === index - 1);
 
@@ -65,41 +65,41 @@ const testFilesIn = (repository: Repository, folder: string): string[] =>
 
 function isDivisible(
   repository: Repository,
-  { folder, module, host }: Piece,
+  { folder, module, host }: Target,
   { total }: ToolShard,
 ): boolean {
-  const [program, flag] = readModuleManifest(repository.root, module).pieces[host]?.test ?? [];
+  const [program, flag] = readModuleManifest(repository.root, module).targets[host]?.test ?? [];
   const isNodeTest = program === "node" && flag === "--test";
   const hasFileForEachShard = testFilesIn(repository, folder).length >= total;
   return isNodeTest && hasFileForEachShard;
 }
 
 interface TestRun {
-  readonly piece: Piece;
+  readonly target: Target;
   readonly share?: ToolShard;
 }
 
 function runsOfShard(repository: Repository, shard: ToolShard): TestRun[] {
-  const large = repository.pieces.filter((piece) => isDivisible(repository, piece, shard));
-  const small = repository.pieces.filter((piece) => !large.includes(piece));
+  const large = repository.targets.filter((target) => isDivisible(repository, target, shard));
+  const small = repository.targets.filter((target) => !large.includes(target));
   return [
-    ...large.map((piece) => ({ piece, share: shard })),
-    ...piecesOfShard(small, shard).map((piece) => ({ piece })),
+    ...large.map((target) => ({ target, share: shard })),
+    ...targetsOfShard(small, shard).map((target) => ({ target })),
   ];
 }
 
 const commandOf = (test: string[], share?: ToolShard): string[] =>
   share ? test.toSpliced(2, 0, `--test-shard=${share.index}/${share.total}`) : test;
 
-async function testPiece(
+async function testTarget(
   { repository, copy }: { readonly repository: Repository; readonly copy: string },
-  { piece, share }: TestRun,
+  { target, share }: TestRun,
   report: Report,
 ): Promise<boolean> {
-  const { folder, module, host } = piece;
-  const { test, notTested } = readModuleManifest(repository.root, module).pieces[host] ?? {};
+  const { folder, module, host } = target;
+  const { test, notTested } = readModuleManifest(repository.root, module).targets[host] ?? {};
   if (!test) {
-    refuseIdleTests(repository, piece, report);
+    refuseIdleTests(repository, target, report);
     const reason = notTested ?? "Its module.json does not say how to test it";
     report.cannotCheck(folder, `Whether it works. ${reason}`);
     return false;
@@ -114,7 +114,7 @@ async function testPiece(
 
 export const mostWorkers = 2;
 
-/** Every piece of a shared tool brings its own test, in whatever language it is written. */
+/** Every target of a shared tool brings its own test, in whatever language it is written. */
 export async function testTools(
   repository: Repository,
   report: Report,
@@ -122,7 +122,7 @@ export async function testTools(
 ): Promise<string[]> {
   const runs: TestRun[] = shard
     ? runsOfShard(repository, shard)
-    : longestFirst(repository.pieces, readTimes(repository.root)).map((piece) => ({ piece }));
+    : longestFirst(repository.targets, readTimes(repository.root)).map((target) => ({ target }));
   return inCleanCopy(repository, async (copy) => {
     const queue = [...runs];
     const times: Record<string, number> = {};
@@ -133,8 +133,8 @@ export async function testTools(
     async function runWorker(): Promise<void> {
       for (let next = queue.shift(); next; next = queue.shift()) {
         const started = performance.now();
-        if (await testPiece({ repository, copy }, next, report)) {
-          times[next.piece.folder] = Math.round(performance.now() - started);
+        if (await testTarget({ repository, copy }, next, report)) {
+          times[next.target.folder] = Math.round(performance.now() - started);
         }
       }
     }
@@ -143,13 +143,13 @@ export async function testTools(
     if (!shard) {
       keepTimes(repository.root, times);
     }
-    return repository.pieces.map(({ folder }) => folder).filter((folder) => folder in times);
+    return repository.targets.map(({ folder }) => folder).filter((folder) => folder in times);
   });
 }
 
 function refuseIdleTests(
   repository: Repository,
-  { folder, module, host }: Piece,
+  { folder, module, host }: Target,
   report: Report,
 ): void {
   const tests = testFilesIn(repository, folder);

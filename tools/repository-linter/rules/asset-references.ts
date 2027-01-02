@@ -15,7 +15,7 @@ export function checkReferences(repository: Repository, report: Report): void {
   const { selection } = repository;
   const isOneGone = selection.includesSome((path) => !known.has(path));
   const files = repository.files.filter((path) => isOneGone || selection.includes(path));
-  for (const { folder, module } of repository.pieces) {
+  for (const { folder, module } of repository.targets) {
     const paths = textFilesIn({ ...repository, files }, folder).filter(
       (one) => !isOfFormats(module, one),
     );

@@ -7,7 +7,7 @@
     "You want to verify a check against paired with-mistake and without-mistake fixture directories"
   ],
   "start": ["bash", "commands/prove-check.sh"],
-  "pieces": {
+  "targets": {
     "commands": {
       "test": ["bash", "prove-check.test.sh"]
     }

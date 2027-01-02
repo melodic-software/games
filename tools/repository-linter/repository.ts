@@ -24,17 +24,17 @@ interface ModuleManifest {
   readonly summary: string;
   readonly useWhen: string[];
   readonly provenBy?: string;
-  readonly pieces: Record<string, { readonly test?: string[]; readonly notTested?: string }>;
+  readonly targets: Record<string, { readonly test?: string[]; readonly notTested?: string }>;
 }
 
-export interface Piece {
+export interface Target {
   readonly folder: string;
   readonly module: string;
   /** "command" for a program, "typescript" for a library, else the language. */
   readonly host: string;
 }
 
-/** A piece that npm knows by a name. */
+/** A target that npm knows by a name. */
 export interface Package {
   readonly folder: string;
   readonly name: string;
@@ -49,7 +49,7 @@ export interface Repository {
   readonly modules: string[];
   /** https://docs.npmjs.com/cli/v11/configuring-npm/package-json#workspaces */
   readonly workspaces: string[];
-  readonly pieces: Piece[];
+  readonly targets: Target[];
   readonly packages: Package[];
   readonly outgoing: Outgoing;
   readonly selection: Selection;
@@ -126,8 +126,8 @@ export const wordsOf = (name: string): string[] =>
 export const selectedFiles = ({ files, selection }: HeldFiles): string[] =>
   files.filter((path) => selection.includes(path));
 
-export const selectedPieces = ({ pieces, selection }: Repository): Piece[] =>
-  pieces.filter(({ folder }) => selection.includesPartOf(folder));
+export const selectedTargets = ({ targets, selection }: Repository): Target[] =>
+  targets.filter(({ folder }) => selection.includesPartOf(folder));
 
 export const filesIn = (repository: CodeFiles, folder: string): string[] =>
   repository.files.filter((path) => path.startsWith(`${folder}/`));
@@ -192,11 +192,11 @@ function hostOf({ files, root }: CodeFiles, folder: string, module: string): str
   }
   const isLibrary =
     files.includes(`${folder}/module.json`) &&
-    "typescript" in readModuleManifest(root, folder).pieces;
+    "typescript" in readModuleManifest(root, folder).targets;
   return isLibrary ? "typescript" : "command";
 }
 
-function pieceFolderOf(
+function targetFolderOf(
   { settings }: Pick<HeldFiles, "settings">,
   known: ReadonlySet<string>,
   path: string,
@@ -213,10 +213,10 @@ function pieceFolderOf(
   return rest.length === 0 ? [] : [`${module}/${first}`];
 }
 
-function readPieces(held: Omit<HeldFiles, "selection">): Piece[] {
+function readTargets(held: Omit<HeldFiles, "selection">): Target[] {
   const { files, settings } = held;
   const known = new Set(files);
-  const folders = new Set(files.flatMap((path) => pieceFolderOf(held, known, path)));
+  const folders = new Set(files.flatMap((path) => targetFolderOf(held, known, path)));
   return [...folders].map((folder) => {
     const module = moduleOf(settings, folder) ?? folder;
     return { folder, module, host: hostOf(held, folder, module) };
@@ -246,8 +246,8 @@ export function openRepository(
   }: Opening = {},
 ): Repository {
   const files = listFiles(root, selection);
-  const pieces = readPieces({ root, files, settings });
-  const packages = pieces
+  const targets = readTargets({ root, files, settings });
+  const packages = targets
     .filter(({ folder }) => files.includes(`${folder}/package.json`))
     .map(({ folder }) => {
       const manifest = readJson(root, `${folder}/package.json`);
@@ -258,7 +258,7 @@ export function openRepository(
     settings,
     workspaces: readWorkspaces({ files, root }),
     files,
-    pieces,
+    targets,
     packages,
     modules: [...new Set(files.flatMap((path) => moduleHolding(settings, path) ?? []))],
     outgoing,

@@ -5,7 +5,7 @@
     "Loose material must avalanche, pile up and come to rest at its angle of repose",
     "The same input must give the same heap on every computer"
   ],
-  "pieces": {
+  "targets": {
     "typescript": {
       "test": ["node", "--test"]
     }

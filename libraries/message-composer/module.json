@@ -7,7 +7,7 @@
     "Pictures from a phone have to become small before they are sent"
   ],
   "provenBy": "A page of a private repository. A second one there comes next",
-  "pieces": {
+  "targets": {
     "typescript": { "test": ["node", "--test"] }
   }
 }

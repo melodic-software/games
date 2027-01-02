@@ -1,5 +1,5 @@
 {
-  "name": "@melodic-software/time-to-collision",
+  "name": "@melodic-software/closest-approach",
   "version": "0.0.0",
   "private": true,
   "type": "module",

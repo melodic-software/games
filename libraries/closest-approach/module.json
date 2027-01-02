@@ -5,7 +5,7 @@
     "A warning, a sound or an automatic reaction must come before a moving body arrives",
     "Near misses must be told apart from collisions ahead of time, on any kind of path"
   ],
-  "pieces": {
+  "targets": {
     "typescript": {
       "test": ["node", "--test"]
     }

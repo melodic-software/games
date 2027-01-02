@@ -3,18 +3,18 @@ import { basename, dirname, join } from "node:path/posix";
 import type { Report } from "../report.ts";
 import {
   isOfFormats,
-  type Piece,
   type Repository,
   readText,
   scope,
-  selectedPieces,
+  selectedTargets,
+  type Target,
   textFilesIn,
 } from "../repository.ts";
 import { moduleOf, parentFoldersOf, type Settings } from "../settings.ts";
 
 /** Libraries and tools stay apart: they meet only by the names of their packages. */
 export function checkBorrowing(repository: Repository, report: Report): void {
-  for (const owner of selectedPieces(repository)) {
+  for (const owner of selectedTargets(repository)) {
     const paths = textFilesIn(repository, owner.folder);
     for (const path of paths.filter((one) => !isOfFormats(owner.module, one))) {
       const text = readText(repository.root, path);
@@ -27,7 +27,7 @@ export function checkBorrowing(repository: Repository, report: Report): void {
 const scopedNameParts = 2;
 
 interface File {
-  readonly owner: Piece;
+  readonly owner: Target;
   readonly path: string;
   readonly text: string;
 }

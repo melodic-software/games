@@ -5,7 +5,7 @@
     "A person should say what is wrong with a page, a prototype or a game by pointing at it",
     "An agent should learn at once what was said, and answer in the same place"
   ],
-  "pieces": {
+  "targets": {
     "command": {
       "test": ["node", "--test"],
       "notTested": "Nothing can be started yet. The format, the log and its rules are here; the window and the commands come next"

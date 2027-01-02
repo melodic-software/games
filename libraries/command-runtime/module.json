@@ -5,7 +5,7 @@
     "A program has to run the tools of a repository itself",
     "An agent should get tools over MCP"
   ],
-  "pieces": {
+  "targets": {
     "typescript": { "test": ["node", "--test"] }
   }
 }

@@ -6,7 +6,7 @@ import {
   type Repository,
   readJson,
   readText,
-  selectedPieces,
+  selectedTargets,
 } from "./repository.ts";
 import { moduleOf } from "./settings.ts";
 
@@ -17,7 +17,7 @@ const exportedName = /^export (?=(?:type|interface) (\w+))/gm;
 export const isSchema = (path: string): boolean => path.endsWith(".schema.json");
 
 const codeIn = (repository: Repository): string[] =>
-  (repository.selection.includesSome(isSchema) ? repository.pieces : selectedPieces(repository))
+  (repository.selection.includesSome(isSchema) ? repository.targets : selectedTargets(repository))
     .flatMap(({ folder }) => filesIn(repository, folder))
     .filter((path) => path.endsWith(".ts"));
 

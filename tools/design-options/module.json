@@ -7,7 +7,7 @@
     "The next round needs what somebody liked in an option that got a No",
     "An agent that waits for an answer should hear it at once"
   ],
-  "pieces": {
+  "targets": {
     "command": { "test": ["node", "--test"] }
   }
 }

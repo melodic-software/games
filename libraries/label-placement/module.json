@@ -5,7 +5,7 @@
     "Labels on a map, a chart, a picture or a scene cover each other",
     "Labels must never cover the one thing that a person is looking at"
   ],
-  "pieces": {
+  "targets": {
     "typescript": {
       "test": ["node", "--test"]
     }

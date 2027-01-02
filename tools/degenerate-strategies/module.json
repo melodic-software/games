@@ -5,7 +5,7 @@
     "A game or another simulation should reward looking and timing, not a fixed rhythm",
     "A change of the rules may have made holding, tapping or doing nothing the best strategy"
   ],
-  "pieces": {
+  "targets": {
     "typescript": {
       "test": ["node", "--test"]
     }

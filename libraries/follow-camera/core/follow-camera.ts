@@ -1,5 +1,5 @@
 import { firstOrderLag, type LagState, settledAt } from "./first-order-lag.ts";
-import { type HeightField, type Point, riseToClear } from "./line-of-sight.ts";
+import { type Point, riseToClear, type SampleHeight } from "./line-of-sight.ts";
 
 export interface Subject {
   readonly aimPoint: Point;
@@ -80,7 +80,7 @@ export class FollowCamera {
     this.#settings = settings;
   }
 
-  follow(subject: Subject, heightAt: HeightField, seconds: number): CameraPose {
+  follow(subject: Subject, heightAt: SampleHeight, seconds: number): CameraPose {
     const { damping, lineOfSight } = this.#settings;
     const { clearanceMeters, sampleSpacingMeters, maximumRiseMeters } = lineOfSight;
     const { aimPoint } = subject;
@@ -166,7 +166,7 @@ export class FollowCamera {
     return wanted + (rise - wanted) * Math.exp(-rate * seconds);
   }
 
-  #liftOffGround([x, y, z]: PointLag, heightAt: HeightField): PointLag {
+  #liftOffGround([x, y, z]: PointLag, heightAt: SampleHeight): PointLag {
     const lowest = heightAt(x.output, z.output) + this.#settings.lineOfSight.clearanceMeters;
     return [x, { input: y.input, output: Math.max(y.output, lowest) }, z];
   }

@@ -17,7 +17,7 @@ function addModule(root: string, folder: string): void {
   put(root, `${folder}/module.json`, {
     summary: "Shines",
     useWhen: ["It is dark"],
-    pieces: { typescript: { test: ["node", "--test"] } },
+    targets: { typescript: { test: ["node", "--test"] } },
   });
   put(root, `${folder}/package.json`, {
     name: `@melodic-software/${folder.split("/").at(-1)}`,

@@ -7,11 +7,11 @@ import {
   isText,
   lineOf,
   type Package,
-  type Piece,
   type Repository,
   readText,
   scope,
-  selectedPieces,
+  selectedTargets,
+  type Target,
 } from "../repository.ts";
 
 const library = "./index.ts";
@@ -19,28 +19,28 @@ const findsFolderOfPackage =
   /\bdirname\(\s*(?:fileURLToPath\(\s*)?(?:import\.meta|require)\.resolve\(/;
 
 export function checkDoors(repository: Repository, report: Report): void {
-  for (const piece of repository.pieces) {
-    const own = repository.packages.find(({ folder }) => folder === piece.folder);
+  for (const target of repository.targets) {
+    const own = repository.packages.find(({ folder }) => folder === target.folder);
     if (own) {
-      checkDoor(repository, { piece, own }, report);
+      checkDoor(repository, { target, own }, report);
     }
   }
-  for (const { folder } of selectedPieces(repository)) {
+  for (const { folder } of selectedTargets(repository)) {
     checkBackDoors(repository, folder, report);
   }
 }
 
-const nameOfPiece = ({ folder, module, host }: Piece): string =>
+const nameOfTarget = ({ folder, module, host }: Target): string =>
   `${scope}${basename(module)}${host === "typescript" || folder === module ? "" : `-${host}`}`;
 
 function checkDoor(
   repository: Repository,
-  { piece, own }: { piece: Piece; own: Package },
+  { target, own }: { target: Target; own: Package },
   report: Report,
 ): void {
   const { packages, settings } = repository;
-  const path = `${piece.folder}/package.json`;
-  const name = nameOfPiece(piece);
+  const path = `${target.folder}/package.json`;
+  const name = nameOfTarget(target);
   const door: unknown = own.manifest["exports"];
   const main = typeof door === "string" ? door : own.manifest["exports"]?.["."];
   if (own.name !== name) {
@@ -51,10 +51,10 @@ function checkDoor(
     );
   }
   const doors =
-    piece.folder === piece.module
+    target.folder === target.module
       ? settings.sourceSets.map((folder) => `./${folder}/index.ts`)
       : [library];
-  if (piece.host !== "command" && !doors.some((one) => one === main)) {
+  if (target.host !== "command" && !doors.some((one) => one === main)) {
     report.refuse(
       path,
       "has another entry point than the rest, or none",

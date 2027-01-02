@@ -9,7 +9,7 @@
     "You want to probe local gh CLI capabilities before pulling transcripts"
   ],
   "start": ["node", "commands/lane-transcript-pull.ts"],
-  "pieces": {
+  "targets": {
     "command": {
       "test": ["node", "--test", "--test-concurrency=4"]
     }

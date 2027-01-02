@@ -13,7 +13,7 @@
     "Text may be cut off, overlap or stay untranslated in some window size, letter size or language",
     "You changed code and must prove that a page still looks the same in every dot, or find what changed"
   ],
-  "pieces": {
+  "targets": {
     "command": {
       "test": ["node", "--test", "--test-concurrency=3"],
       "notTested": "Chrome and Firefox of Windows, because their tests start them there and use the graphics card. On a computer with WSL, Chrome and Firefox, run: npm run test:windows --workspace tools/page-audit. The job Check Edge on GitHub tests windows-edge with node/edge.on-github.ts. The browser linux-webkit is only tested where WebKit is installed."

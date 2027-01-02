@@ -5,7 +5,7 @@
     "Something that matters may lie beside the view or behind the camera",
     "A person must see from which side something arrives, and how soon"
   ],
-  "pieces": {
+  "targets": {
     "typescript": {
       "test": ["node", "--test"]
     }

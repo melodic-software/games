@@ -5,7 +5,7 @@
     "Something moves over a globe, and latitude and longitude would fail at the poles",
     "Space is closed and curved, so that a straight line returns to its start"
   ],
-  "pieces": {
+  "targets": {
     "typescript": {
       "test": ["node", "--test"]
     }

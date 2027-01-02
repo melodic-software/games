@@ -8,7 +8,7 @@
     "A page that is tested must not take hold of the real mouse",
     "A person should work in a browser window that a program opens or joins"
   ],
-  "pieces": {
+  "targets": {
     "typescript": {
       "test": ["node", "--test"],
       "notTested": "Starting the browsers for programs. The tests of tools/page-audit do that, and those of Windows run only there: npm run test:windows --workspace tools/page-audit"

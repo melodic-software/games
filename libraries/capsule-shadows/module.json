@@ -5,7 +5,7 @@
     "A moving figure made of capsules needs a soft shadow that never flickers or shows pixels",
     "A shadow map would cost too much, or has too few pixels for thin limbs"
   ],
-  "pieces": {
+  "targets": {
     "typescript": {
       "test": ["node", "--test"]
     }

@@ -105,15 +105,17 @@ accepts("a library that asks for another by name", (root) => {
 });
 
 const tool = "libraries/counting";
-refuses("a tool with a piece nobody tests", /csharp is not named in .*module\.json/, (root) =>
+refuses("a tool with a target nobody tests", /csharp is not named in .*module\.json/, (root) =>
   put(root, `${tool}/csharp/Count.cs`, "class Count {}"),
 );
-refuses("a tool that names a piece it lost", /names a piece that is not here: "shaders"/, (root) =>
-  merge(root, `${tool}/module.json`, { pieces: { shaders: { notTested: "None" } } }),
+refuses(
+  "a tool that names a target it lost",
+  /names a target that is not here: "shaders"/,
+  (root) => merge(root, `${tool}/module.json`, { targets: { shaders: { notTested: "None" } } }),
 );
 accepts("a tool in a language nobody thought of", (root) => {
   merge(root, `${tool}/module.json`, {
-    pieces: { typescript: { test: ["node", "--test"] }, csharp: { test: ["dotnet", "test"] } },
+    targets: { typescript: { test: ["node", "--test"] }, csharp: { test: ["dotnet", "test"] } },
   });
   put(root, `${tool}/csharp/CountTest.cs`, '// Reads "../schemas/count.example.json"\n');
 });

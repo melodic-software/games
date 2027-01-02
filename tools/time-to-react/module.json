@@ -5,7 +5,7 @@
     "A game or another simulation shows a danger that a person must answer in time",
     "A change of speed or view may have left less time than a person needs to react"
   ],
-  "pieces": {
+  "targets": {
     "typescript": {
       "test": ["node", "--test"]
     }

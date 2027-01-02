@@ -6,7 +6,7 @@
     "Thousands of short-lived sparks, drops or flakes should move on the graphics card",
     "A picture drawn with three.js needs particles that behave the same at every frame rate"
   ],
-  "pieces": {
+  "targets": {
     "typescript": {
       "test": ["node", "--test"]
     }

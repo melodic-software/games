@@ -6,7 +6,7 @@ import {
   matches,
   type Repository,
   readText,
-  selectedPieces,
+  selectedTargets,
   testFiles,
 } from "../repository.ts";
 
@@ -14,7 +14,7 @@ const promisedTest = /\b(?:describe|it|suite|test)\.todo\(|\btodo:\s*(?:true\b|[
 const proofless = ["**/*.{license,md}", "**/{package,package-lock}.json", ...testFiles];
 
 export function checkUses(repository: Repository, report: Report): void {
-  for (const { folder } of selectedPieces(repository)) {
+  for (const { folder } of selectedTargets(repository)) {
     for (const path of promisedTests(repository, folder)) {
       report.refuse(
         path,
@@ -26,7 +26,7 @@ export function checkUses(repository: Repository, report: Report): void {
 }
 
 export function realUsers(repository: Repository, name: string): string[] {
-  const { packages, pieces, root } = repository;
+  const { packages, targets, root } = repository;
   const own = `${name}/`;
   const names = packages
     .filter(({ folder }) => `${folder}/`.startsWith(own))
@@ -41,7 +41,7 @@ export function realUsers(repository: Repository, name: string): string[] {
           text.includes(mark),
         );
   };
-  const others = pieces.filter(({ folder }) => !`${folder}/`.startsWith(own));
+  const others = targets.filter(({ folder }) => !`${folder}/`.startsWith(own));
   const users = others.filter(({ folder }) => {
     const proof = filesIn(repository, folder).filter(
       (path) => !matches(path, proofless) && isText(root, path),
