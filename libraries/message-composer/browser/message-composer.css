@@ -34,7 +34,9 @@
   border-radius: calc(var(--round) - 1px);
   background: var(--sheet);
   color: var(--on-sheet);
-  box-shadow: 0 0 0 1px var(--field-edge, var(--paint-edge));
+  box-shadow:
+    0 0 0 1px var(--field-edge, var(--paint-edge)),
+    0 0 0 1px var(--sheet);
   overflow: hidden auto;
   resize: none;
   scrollbar-width: none;
