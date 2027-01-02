@@ -59,7 +59,9 @@
   "spot.title": "This spot",
   "spot.at": "{$shows}, at {$time}",
   "spot.keep": "Keep this",
+  "spot.keep.follows": "It goes into the next round, also if the rest gets a No.",
   "spot.change": "Change this",
+  "spot.change.follows": "It gets repaired, if the rest gets a Yes or an Almost.",
   "spot.means": "{$meaning}.",
 
   "player.place": "Place in time",

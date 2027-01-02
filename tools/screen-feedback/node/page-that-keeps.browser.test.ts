@@ -59,6 +59,32 @@ suite("a page that keeps the comments itself", () => {
     await keeps([{ place: first, text: "The river is too wide", kind: "change" }]);
   });
 
+  test("the tooltip of a kind says what the page says of it", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, open } = await pageThatKeeps(cleanUp);
+    const person = await open();
+    await page.mouse.click(first.x, first.y);
+    await person.seesKey("Add");
+    const tooltip = (): Promise<string | undefined> =>
+      person.look((root) => root.querySelector(".tip:popover-open .tip-description")?.textContent);
+    for (const [place, explains] of [
+      [0.75, "It gets repaired."],
+      [0.25, 'Says what this comment is: "Keep this"'],
+    ] as const) {
+      const row = await person.look((root) => {
+        const {
+          x = 0,
+          y = 0,
+          width = 0,
+          height = 0,
+        } = root.querySelector(".kind")?.getBoundingClientRect() ?? {};
+        return { x, width, middle: y + height / 2 };
+      });
+      await page.mouse.move(row.x + place * row.width, row.middle);
+      assert.equal(await valueAtLast(tooltip, explains), explains);
+    }
+  });
+
   test("nothing is left of a click that says nothing", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { page, open, keeps } = await pageThatKeeps(cleanUp);

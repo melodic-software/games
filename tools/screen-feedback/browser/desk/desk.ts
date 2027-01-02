@@ -24,6 +24,7 @@ import { conversation, openConversation } from "./conversation.ts";
 import { openDrafts } from "./drafts.ts";
 import { openFiles, takeFilesOn } from "./files.ts";
 import type { KeptFocus } from "./keep-focus.ts";
+import type { HelpOfKind } from "./kind-field.ts";
 import { openLateWords } from "./late-words.ts";
 import type { KeepPlacement } from "./own-window.ts";
 import { openPanel } from "./panel.ts";
@@ -59,6 +60,7 @@ interface Given
   readonly boxesOfCallouts: CalloutsOnPage["boxes"];
   readonly left: LeftBehind | undefined;
   readonly keptFocus: () => KeptFocus;
+  readonly helpOfKind?: HelpOfKind;
 }
 
 export function openDesk({
@@ -83,6 +85,7 @@ export function openDesk({
   pictureGaps,
   left: leftBefore,
   keptFocus,
+  helpOfKind,
 }: Given) {
   let view: View | undefined;
   let choosing:
@@ -196,7 +199,7 @@ export function openDesk({
     home: panel.home,
     boxesOfCallouts,
     keepPlacement,
-    kindsNow: () => commentKinds ?? view?.settings.commentKinds,
+    kinds: { kindsNow: () => commentKinds ?? view?.settings.commentKinds, helpOfKind },
     neighborsOf: (opened) => neighborsOf([{ comments: listed }], opened),
   });
   const returnFocus = openReturnFocus(root);

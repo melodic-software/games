@@ -162,7 +162,12 @@ export function openSpots({ plan, session, seenAt, goTo }: Given) {
             }
           },
         },
-        commentKinds: Object.fromEntries(meanings.map((one) => [one, word(`spot.${one}`)])),
+        commentKinds: Object.fromEntries(
+          meanings.map((one) => [
+            one,
+            { label: word(`spot.${one}`), help: word(`spot.${one}.follows`) },
+          ]),
+        ),
       });
     },
   };

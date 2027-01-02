@@ -57,5 +57,8 @@ openInPage({
     keep: (comments) => localStorage.setItem(shelf, JSON.stringify(comments.map(spotOf))),
     opened: (comment) => here.opened.push(markedPlaceOf(comment)?.place),
   },
-  commentKinds: { keep: "Keep this", change: "Change this" },
+  commentKinds: {
+    keep: { label: "Keep this" },
+    change: { label: "Change this", help: "It gets repaired." },
+  },
 });

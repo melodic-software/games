@@ -14,7 +14,7 @@ export interface AroundSession extends Pick<Ways, "shown" | "opening" | "isExpan
   readonly isPointing: boolean;
   readonly isAsked: boolean;
 }
-type Own = Pick<Ways, "slices" | "hasReplies" | "hasReceiver" | "version">;
+type Own = Pick<Ways, "slices" | "hasReplies" | "hasReceiver" | "helpOfKind" | "version">;
 interface Opened {
   openTab(closed: AbortSignal): PersonSession;
 }

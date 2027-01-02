@@ -30,6 +30,15 @@ test("What was marked in a picture was missing in the finished answer.", inBrows
   await press(page, "2 n");
   await clickPicture(page);
   await person.write("This ring.");
+  const explained = await person.look((root) =>
+    [...root.querySelectorAll<HTMLElement>(".kind [title], .kind [aria-description]")].map(
+      (one) => one.title || one.ariaDescription,
+    ),
+  );
+  assert.deepEqual(explained, [
+    "It goes into the next round, also if the rest gets a No.",
+    "It gets repaired, if the rest gets a Yes or an Almost.",
+  ]);
   await person.press("Keep this");
   await person.press("Add");
   await person.seesNoKey("Add");
