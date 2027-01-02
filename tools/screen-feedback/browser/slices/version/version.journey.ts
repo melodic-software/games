@@ -14,13 +14,13 @@ export const versionJourney: Journey = {
     await person.press("Point");
     await person.mark(thing.x, thing.y);
     await person.write("Too small");
-    await person.seesNoKey("Load");
+    await person.seesNoKey("Reload");
     await run(["reload"]);
     await person.sees(notice);
     assert.ok((await person.hears()).some((words) => words.startsWith(notice)));
     await person.write(" on a phone");
     const loaded = page.waitForEvent("load");
-    await person.press("Load");
+    await person.press("Reload");
     await loaded;
     assert.equal(await isSamePage(), false);
     await person.sees("Add");

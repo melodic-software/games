@@ -221,11 +221,11 @@ type Marks1 = Shown | Hidden;
 type Shown = true;
 type Hidden = false;
 /**
- * Loading empties forms. Never while you write here.
+ * Reloading empties forms. Never while you write here.
  */
-type NewVersion = Asks | Loads;
+type NewVersion = Asks | Reloads;
 type Asks = "ask";
-type Loads = "auto";
+type Reloads = "auto";
 /**
  * Animations and videos of the page stand still while you mark.
  */

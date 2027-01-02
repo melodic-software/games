@@ -36,7 +36,7 @@ export interface Shown {
   readonly wasOpen: boolean;
 }
 
-export function windowOfPerson({ build, openTab, changed }: Given) {
+export function headedBrowserWindow({ build, openTab, changed }: Given) {
   const building = new AsyncDisposableStack();
   const scripts = makeScripts(build, renew, building);
   const tabs = new Map<Page, Promise<TabOfPerson>>();

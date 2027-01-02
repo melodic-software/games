@@ -74,7 +74,7 @@ test("When sending failed, the words and pictures were gone.", inBrowser, async 
 
   await field.fill("a".repeat(41));
   await field.press("Enter");
-  await page.getByText("Too long by 1, at most 40 letters.").waitFor();
+  await page.getByText("Too long by 1, at most 40 characters.").waitFor();
   assert.equal(await page.evaluate("sent.length"), 2, "what is too long is not sent");
 });
 
@@ -161,9 +161,13 @@ test("the place of a photo does not go with it", inBrowser, async (t) => {
 test("a picture that could give away its place unseen is refused", inBrowser, async (t) => {
   const page = await openBox(t);
   await takePicture(page, "scan.tiff", "image/tiff", redIn("tiff"));
-  await page.getByText("Not added: scan.tiff. This browser cannot open it").waitFor();
+  await page
+    .getByText("Not added: scan.tiff. This browser cannot remove location data from it")
+    .waitFor();
   await takePicture(page, "Photo.HEIC", "", btoa("\0\0\0\x18ftypheic\0\0\0\0mif1heic"));
-  await page.getByText("Not added: Photo.HEIC. This browser cannot open it").waitFor();
+  await page
+    .getByText("Not added: Photo.HEIC. This browser cannot remove location data from it")
+    .waitFor();
   assert.equal(await picturesOf(page).count(), 0);
 });
 
@@ -171,7 +175,7 @@ test("the person hears that a moving picture stands still", inBrowser, async (t)
   const page = await openBox(t);
   for (const ending of ["gif", "webp"]) {
     await takePicture(page, `dance.${ending}`, `image/${ending}`, redIn(`to-blue.${ending}`, "-"));
-    await page.getByText(`Only the first frame of dance.${ending} goes with it.`).waitFor();
+    await page.getByText(`Only the first frame of dance.${ending} is added.`).waitFor();
   }
   assert.equal(await picturesOf(page).count(), 2);
   await page.evaluate("box.putPictures([])");

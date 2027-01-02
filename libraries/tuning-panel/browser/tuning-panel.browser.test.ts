@@ -213,7 +213,7 @@ test("A row of its own showed the start from before startHere.", inBrowser, asyn
     const notch = node.querySelector<HTMLElement>(".fader-start");
     return [back?.title, back?.textContent, notch?.style.left];
   });
-  assert.deepEqual(seen, ["Put Value 1 back to 8", "8", "80%"]);
+  assert.deepEqual(seen, ["Reset Value 1 to 8", "8", "80%"]);
 });
 
 test("a game can turn the panel, and hears where it stands", inBrowser, async (t) => {

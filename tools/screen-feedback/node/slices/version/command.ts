@@ -6,15 +6,15 @@ export interface ReloadRequest {
   readonly word: "reload";
 }
 
-const atOnce = "The page is loaded again as soon as the person writes nothing.";
-const whenAsked = "The person is asked to load the page again.";
+const atOnce = "The page is reloaded as soon as the person writes nothing.";
+const whenAsked = "The person is asked to reload the page.";
 
 export const reloadCommand: SliceCommand<ReloadRequest> = {
   word: "reload",
   most: 0,
   help: `  screen-feedback reload
       The page has a newer version now: say it after each change, before you reply. The person is
-      asked to load it, or it loads by itself (setting "reload"), but never while they write.
+      asked to reload it, or it reloads by itself (setting "reload"), but never while they write.
       Needless when the page takes your changes over by itself.`,
   parse: () => ({ word: "reload" }),
   async run(_, { agent, settings, urlNow, now, toolNow }) {
