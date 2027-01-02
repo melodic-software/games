@@ -370,6 +370,9 @@ kbd {
   max-width: calc(100% - 16px);
   font-weight: 620;
 }
+.notice.sheet:not(:has(button)) {
+  pointer-events: none;
+}
 
 .menu {
   position: fixed;

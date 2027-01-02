@@ -127,6 +127,9 @@ for (const kind of kinds) {
         const copied = await page.evaluate(() => navigator.clipboard.readText());
         assert.equal(copied.split("\n")[1], "1. Save: Here and there (Draft)");
       }
+      await person.press("Add");
+      await person.seesNoLonger("Send now");
+      assert.equal((await noticeOf(person))?.words, "Copied", "a key under it was pressed");
     });
 
     test(
