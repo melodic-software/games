@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -72,14 +72,26 @@ async function pagesIn(folder: string): Promise<string> {
   const pages = (await answer.json()) as ListedPage[];
   return pages.map(({ type, url }) => `${type} ${url.slice(0, 60)}`).join(", ") || "no page";
 }
+function processesOn(folder: string): string {
+  const [name = ""] = folder.split(/[\\/]/).filter((part) => part.startsWith("persistent-"));
+  const number = folder.split(/[\\/]/).at(-2);
+  const script = `$now = Get-Date; Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match '${name}.${number}.windows-chrome' -and $_.ProcessId -ne $PID } | ForEach-Object { $kind = if ($_.CommandLine -match '--type=([a-z-]+)') { $Matches[1] } else { 'main' }; '{0} {1} {2} parent {3} age {4:n0} s handles {5} url {6}' -f $_.Name, $_.ProcessId, $kind, $_.ParentProcessId, ($now - $_.CreationDate).TotalSeconds, $_.HandleCount, ($_.CommandLine -match 'data:,') }`;
+  return execFileSync(findWindows().powershell, ["-NoProfile", "-Command", script], {
+    encoding: "utf8",
+  }).trim();
+}
 async function tellLateEnd(folder: string, from: number, isRunning: () => boolean): Promise<void> {
   const late = Date.now() + 105_000;
   while (isRunning() && Date.now() < late) {
     await pause(200);
   }
   const pages = isRunning() ? await pagesIn(folder).catch(String) : "";
+  const processes = isRunning() ? processesOn(folder) : "";
   const seconds = (Date.now() - from) / 1000;
-  process.stdout.write(`\nSTAYED ${JSON.stringify({ seconds, ended: !isRunning(), pages })}\n`);
+  const since = new Date(from).toISOString();
+  process.stdout.write(
+    `\nSTAYED ${JSON.stringify({ folder: folder.slice(-18), since, seconds, ended: !isRunning(), pages, processes })}\n`,
+  );
 }
 
 async function untilEnded({ folder }: PersistentProfile): Promise<void> {

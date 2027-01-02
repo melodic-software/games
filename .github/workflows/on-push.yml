@@ -17,9 +17,9 @@ jobs:
       fail-fast: false
       matrix:
         order: [first-loaded]
-        part: [1, 2, 3]
-        burners: ["0.75", "1.5"]
-        closing: [3000, 60000]
+        part: [1, 2, 3, 4]
+        burners: ["1.5"]
+        closing: [3000]
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
