@@ -134,10 +134,17 @@ export function describeWords(range: Range, text: PageText = readPage()): Target
   };
 }
 
-export const describeFrame = (element: Element): FrameHere => ({
-  ...here(),
-  selector: [{ type: "CssSelector", value: selectorOf(element) }],
-});
+export function describeFrame(element: Element): FrameHere {
+  const text = readPage();
+  const hasName = nameOf(element, text) !== undefined;
+  return {
+    ...here(),
+    selector: [
+      { type: "CssSelector", value: selectorOf(element) },
+      ...(hasName ? [withName(kindOf(element, text))] : []),
+    ],
+  };
+}
 export const elementAt = (selector: string): Element | null => document.querySelector(selector);
 
 function isOnlySurface(element: Element, text = readPage()): boolean {
@@ -257,6 +264,7 @@ function nameOf(element: Element, text: PageText): string | undefined {
     wordsIn(element.ariaLabelledByElements ?? [], text),
     ...said,
     isKey ? element.getAttribute("value") : null,
+    element.localName === "iframe" ? element.getAttribute("name") : null,
     wordsIn(label ? [label] : [], text),
     picturesOn(element)
       .flatMap((one) => nameOf(one, text) ?? [])

@@ -169,6 +169,7 @@
   "picture.withMarks": "Include marks",
   "picture.withMarksHelp": "The screenshot shows the marks and their numbers too",
   "picture.gaps": "Passwords and private parts are blank. Embedded pages, videos, 3D graphics and pictures from other sites can be missing.",
+  "picture.missingGraphics": "3D graphics are missing here",
   "picture.failed": "Screenshot failed. Try again.",
   "picture.outside": "The mark is outside of the window.",
   "picture.none.private": "No screenshot: something private could not be hidden for sure.",

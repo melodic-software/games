@@ -29,7 +29,8 @@ export interface ListOfPage {
 }
 /**
  * What an application may do with the tool, or with its button as long as the tool is not loaded.
- * "keepClear" only chooses the corner at the start: a place that the person has chosen stays.
+ * "keepClear" chooses the corner at the start, and a place that the person has chosen stays. In a
+ * narrow window the collapsed panel stands above it.
  */
 export interface Feedback {
   open(): void;

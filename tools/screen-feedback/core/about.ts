@@ -56,7 +56,7 @@ function aboutTarget(comment: Comment, target: Target, claims: ClaimsById): stri
 }
 function withFrames(what: string, { scope }: Place): string {
   const frames = typeof scope === "object" ? scope : [];
-  const outside = frames.map(({ selector }) => `in the frame ${readSelectors(selector).path}`);
+  const outside = frames.map(({ selector }) => `in the frame ${thingOf(selector)}`);
   return [what, ...outside].join(", ");
 }
 export const aboutPlace = (place: Place): string => withFrames(markedOn(place), place);

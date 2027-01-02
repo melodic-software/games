@@ -149,7 +149,7 @@ export interface FeedbackRequest {
    * Shown one after the other. With only one the person sees no steps.
    *
    * @minItems 1
-   * @maxItems 20
+   * @maxItems 60
    */
   steps: [Step, ...Step[]];
 }

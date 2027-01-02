@@ -1,4 +1,5 @@
 import { Refused } from "../../core/refused.ts";
+import { word } from "../strings.ts";
 import type { PictureWanted, takePicture } from "./page-picture.ts";
 
 type Camera = { readonly takePicture: typeof takePicture };
@@ -16,7 +17,7 @@ export function cameraAt(url: string): LoadCamera {
 export function pictureFrom(
   load: LoadCamera,
   ofPage: Pick<PictureWanted, "wasPassword">,
-): (wanted: Omit<PictureWanted, "wasPassword">) => Promise<Blob> {
+): (wanted: Pick<PictureWanted, "root" | "withMarks">) => Promise<Blob> {
   let loading: Promise<Camera> | undefined;
   return async (wanted) => {
     loading ??= load();
@@ -27,7 +28,8 @@ export function pictureFrom(
       loading = undefined;
       throw new Refused("no-picture", "failed");
     }
-    const picture = await camera.takePicture({ ...wanted, ...ofPage });
+    const missingGraphics = word("picture.missingGraphics");
+    const picture = await camera.takePicture({ ...wanted, ...ofPage, missingGraphics });
     if (typeof picture === "string") {
       throw new Refused("no-picture", picture);
     }
