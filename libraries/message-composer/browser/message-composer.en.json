@@ -3,7 +3,9 @@
   "pictures.addHow": "Add pictures: choose them, paste them, or drop them here",
   "pictures.open": "Open {$name}",
   "pictures.leaveOut": "Leave this picture out",
-  "pictures.kinds": "Only PNG, JPEG and WebP pictures can go with it.",
+  "pictures.kinds": "Only pictures can go with it.",
+  "pictures.unreadable": "Not added: {$name}. This browser cannot remove location data from it. Add it as a JPEG.",
+  "pictures.still": "Only the first frame of {$name} is added.",
   "pictures.most": "At most {$most} pictures fit here.",
   "pictures.alone": "Look at the picture.",
 
@@ -14,8 +16,8 @@
   "files.tooLarge": "{$name} exceeds the limit of {$most}.",
   "files.most": "At most {$most} files fit here.",
 
-  "letters.left": "Letters left: {$count}",
-  "letters.over": "Too long by {$count}, at most {$most} letters. Nothing is lost.",
+  "letters.left": "Characters left: {$count}",
+  "letters.over": "Too long by {$count}, at most {$most} characters. Nothing is lost.",
 
   "send": "Send",
   "send.sending": "Sending…",

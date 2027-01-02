@@ -157,21 +157,26 @@ describe("createGhGitHubPort", () => {
       await assert.rejects(() => portReturning({ stdout: "{}" }).port.getApiBudget());
     });
 
-    it("reads the REST and GraphQL rate limits in one request that GitHub does not count", async () => {
-      const resources = {
-        core: { limit: 5_000, used: 1, remaining: 4_999, reset: 1_893_456_000 },
-        graphql: { limit: 5_000, used: 5_000, remaining: 0, reset: 1_893_459_600 },
-      };
-      const { port, calls } = portReturning({ stdout: JSON.stringify({ resources }) });
+    it("reads each rate limit from the headers of an answer that counts against it", async () => {
+      const calls: string[] = [];
+      const port = createGhGitHubPort({
+        exec: {
+          async execFile(_command, args) {
+            const endpoint = args[2] ?? "";
+            calls.push(endpoint);
+            const [remaining, reset] =
+              endpoint === "graphql" ? [0, 1_893_459_600] : [4_999, 1_893_456_000];
+            const stdout = `HTTP/2.0 200 OK\r\nX-Ratelimit-Remaining: ${remaining}\r\nX-Ratelimit-Reset: ${reset}\r\n\r\n{}`;
+            return { stdout, stderr: "", exitCode: 0 };
+          },
+        },
+      });
       assert.deepEqual(await port.getRateLimits(), {
         rest: { remaining: 4_999, resetsAt: "2030-01-01T00:00:00.000Z" },
         graphql: { remaining: 0, resetsAt: "2030-01-01T01:00:00.000Z" },
       });
-      assert.deepEqual(calls, [["api", "/rate_limit"]]);
-      for (const incomplete of [{}, { resources: { core: resources.core } }]) {
-        const { port } = portReturning({ stdout: JSON.stringify(incomplete) });
-        await assert.rejects(() => port.getRateLimits(), /has no (REST|GraphQL) rate limit/);
-      }
+      assert.deepEqual(calls, ["/user", "graphql"]);
+      await assert.rejects(() => portReturning({ stdout: "{}" }).port.getRateLimits());
     });
 
     it("lists the ID and status of recent runs", async () => {

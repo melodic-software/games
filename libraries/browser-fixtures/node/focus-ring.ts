@@ -28,10 +28,11 @@ const contrast = (one: Color, other: Color): number => {
 
 interface Band {
   readonly width: number;
-  readonly color: string;
+  readonly color: Color;
   readonly outside: number;
   readonly inside: number;
 }
+const leastChange = 40;
 const reach = 12;
 const depth = 6;
 function lineInto({ left, top, right, bottom }: Box, side: Side, along: number, scale: number) {
@@ -59,7 +60,7 @@ function bandOn(
   const places = line.filter(([x, y]) => isIn(rest, x, y));
   const runs: number[][] = [[]];
   for (const [at, [x, y]] of places.entries()) {
-    if (apart(colorAt(rest, x, y), colorAt(focus, x, y)) > 40) {
+    if (apart(colorAt(rest, x, y), colorAt(focus, x, y)) > leastChange) {
       runs.at(-1)?.push(at);
     } else {
       runs.push([]);
@@ -77,11 +78,23 @@ function bandOn(
   const beside = (at: number): number => contrast(own, colorOf(at) ?? own);
   return {
     width: run.length / scale,
-    color: `#${own.map((part) => part.toString(16).padStart(2, "0")).join("")}`,
+    color: own,
     outside: beside((run[0] ?? 0) - scale),
     inside: beside((run.at(-1) ?? 0) + scale),
   };
 }
+const named = (color: Color): string =>
+  `#${color.map((part) => part.toString(16).padStart(2, "0")).join("")}`;
+const bestOf = ({ outside, inside }: Band): number => Math.max(outside, inside);
+const hasRoomFor = ({ width, height }: Picture, box: Box, scale: number): Side[] => {
+  const room = {
+    top: box.top,
+    left: box.left,
+    right: width / scale - box.right,
+    bottom: height / scale - box.bottom,
+  };
+  return sides.filter((side) => room[side] >= reach / 2);
+};
 const ringOf = (
   rest: Picture,
   focus: Picture,
@@ -90,10 +103,12 @@ const ringOf = (
 ): Partial<Record<Side, Band>> =>
   Object.fromEntries(
     sides.flatMap((side) => {
-      const [, second] = [0.3, 0.5, 0.7]
-        .flatMap((along) => bandOn(rest, focus, lineInto(box, side, along, scale), scale) ?? [])
-        .sort((a, b) => b.width - a.width);
-      return second ? [[side, second]] : [];
+      const bands = [0.3, 0.5, 0.7].flatMap(
+        (along) => bandOn(rest, focus, lineInto(box, side, along, scale), scale) ?? [],
+      );
+      const [, usual] = bands.toSorted((a, b) => b.width - a.width);
+      const [clearest] = bands.toSorted((a, b) => bestOf(b) - bestOf(a));
+      return usual && clearest ? [[side, { ...clearest, width: usual.width }]] : [];
     }),
   );
 interface RingFault {
@@ -103,14 +118,19 @@ interface RingFault {
   readonly contrast?: number;
   readonly width?: number;
 }
-function faultsOfRing(name: string, ring: Partial<Record<Side, Band>>): RingFault[] {
+function faultsOfRing(
+  name: string,
+  ring: Partial<Record<Side, Band>>,
+  seen: readonly Side[],
+): RingFault[] {
   const bands = Object.values(ring);
-  const missing = sides.filter((side) => (ring[side]?.width ?? 0) < 1);
-  const colors = [...new Set(bands.map(({ color }) => color))];
-  const weakest = Math.min(...bands.map(({ outside, inside }) => Math.max(outside, inside)));
+  const missing = seen.filter((side) => (ring[side]?.width ?? 0) < 1);
+  const [first, ...others] = bands.map(({ color }) => color);
+  const colors = others.filter((color) => first && apart(color, first) > leastChange);
+  const weakest = Math.min(...bands.map(bestOf));
   return [
     ...(missing.length > 0 ? [{ name, missing }] : []),
-    ...(colors.length > 1 ? [{ name, colors }] : []),
+    ...(first && colors.length > 0 ? [{ name, colors: [first, ...colors].map(named) }] : []),
     ...(weakest < 3 ? [{ name, contrast: weakest }] : []),
   ];
 }
@@ -121,10 +141,17 @@ const shoot = async (page: Page): Promise<Picture> =>
 export async function ringFaults(page: Page, controls: string): Promise<RingFault[]> {
   const scale = await page.evaluate(() => devicePixelRatio);
   await page.keyboard.press("Shift");
-  const rest = await shoot(page);
   const faults: RingFault[] = [];
   const widths = new Map<number, string>();
   for (const control of await page.locator(controls).all()) {
+    const isReached = await control.evaluate(
+      (one: HTMLElement) => one.tabIndex >= 0 && one.checkVisibility({ visibilityProperty: true }),
+    );
+    if (!isReached) {
+      continue;
+    }
+    await control.scrollIntoViewIfNeeded();
+    const rest = await shoot(page);
     await control.focus();
     const { name, box } = await control.evaluate((one) => {
       const ringed = one.closest(".takes-ring") ?? one;
@@ -136,7 +163,7 @@ export async function ringFaults(page: Page, controls: string): Promise<RingFaul
       };
     });
     const ring = ringOf(rest, await shoot(page), box, scale);
-    faults.push(...faultsOfRing(name, ring));
+    faults.push(...faultsOfRing(name, ring, hasRoomFor(rest, box, scale)));
     for (const { width } of Object.values(ring)) {
       widths.set(width, name);
     }

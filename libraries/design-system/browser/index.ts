@@ -30,3 +30,4 @@ export { letterRules, loadLetters } from "./theme/fonts.ts";
 export { withinTime } from "./timeout.ts";
 export { openTips } from "./tooltips/tooltip.ts";
 export { endsAboveKeyboard, seeWholeAgain, staysInView } from "./visual-viewport.ts";
+export { watchSizes } from "./watch-sizes.ts";

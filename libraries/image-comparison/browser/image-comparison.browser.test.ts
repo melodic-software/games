@@ -9,7 +9,7 @@ import { offMiddle } from "@melodic-software/browser-fixtures/ink.ts";
 
 const { inBrowser, openPage } = await onScreen(`${import.meta.dirname}`);
 
-async function openTable(t: TestContext, scale = 1): Promise<Page> {
+async function openTable(t: TestContext, scale?: number): Promise<Page> {
   const page = await openPage(t, { width: 1366, height: 768, scale });
   await page.locator(".pane:not([data-loading])").nth(2).waitFor();
   return page;

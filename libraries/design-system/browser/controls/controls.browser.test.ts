@@ -8,33 +8,50 @@ import { inBrowser, openControls } from "#open-example.ts";
 
 import { iconNames } from "./icon.ts";
 
-const schemes = ["light", "dark"] as const;
+const sets = ["light", "dark"] as const;
 const keys = "button:not([disabled]), input, textarea, [role=slider]";
 
-for (const colorScheme of schemes) {
+for (const set of sets) {
   for (const scale of [1, 1.25, 1.5, 2]) {
-    test(`letters and drawings on ${colorScheme} controls at ${scale}`, inBrowser, async (t) => {
-      const page = await openControls(t, { colorScheme, scale });
+    test(`letters and drawings on ${set} controls at ${scale}`, inBrowser, async (t) => {
+      const page = await openControls(t, { set, scale });
       assert.deepEqual(await offMiddle(page), []);
     });
   }
+  test(`a ${set} key keeps its words in the middle while it is held`, inBrowser, async (t) => {
+    const page = await openControls(t, { set });
+    for (const name of ["Save", "Send"]) {
+      await page.getByRole("button", { name, exact: true }).first().hover();
+      await page.mouse.down();
+      assert.deepEqual(await offMiddle(page), [], name);
+      await page.mouse.up();
+    }
+  });
+  test(`every ${set} control has the same ring`, inBrowser, async (t) => {
+    const page = await openControls(t, { set });
+    assert.deepEqual(await ringFaults(page, keys), []);
+  });
+}
+
+for (const forcedColors of ["none", "active"] as const) {
   test(
-    `a ${colorScheme} key keeps its words in the middle while it is held`,
+    `a key looks different at rest, under the pointer and held, forced colors ${forcedColors}`,
     inBrowser,
     async (t) => {
-      const page = await openControls(t, { colorScheme });
-      for (const name of ["Save", "Send"]) {
-        await page.getByRole("button", { name, exact: true }).first().hover();
+      const page = await openControls(t, { set: "light" });
+      await page.emulateMedia({ forcedColors });
+      for (const name of ["Save", "Send", "Undo Z"]) {
+        const key = page.getByRole("button", { name, exact: true }).first();
+        const looks = [await key.screenshot()];
+        await key.hover();
+        looks.push(await key.screenshot());
         await page.mouse.down();
-        assert.deepEqual(await offMiddle(page), [], name);
+        looks.push(await key.screenshot());
         await page.mouse.up();
+        assert.equal(new Set(looks.map((look) => look.toString("base64"))).size, 3, name);
       }
     },
   );
-  test(`every ${colorScheme} control has the same ring`, inBrowser, async (t) => {
-    const page = await openControls(t, { colorScheme });
-    assert.deepEqual(await ringFaults(page, keys), []);
-  });
 }
 
 test("each drawing stands in the middle of its square", inBrowser, async (t) => {

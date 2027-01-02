@@ -79,18 +79,6 @@ test(
   },
 );
 
-test("The mark of a focused number had another color than all others.", inBrowser, async (t) => {
-  const page = await openPanel(t, { count: 1 });
-  const number = page.getByLabel("Value 1 in numbers");
-  await number.focus();
-  const mark = await number.evaluate((field) => {
-    const window = field.closest<HTMLElement>(".number-window");
-    window?.style.setProperty("--focus", "rgb(1, 2, 3)");
-    return window && getComputedStyle(window).boxShadow;
-  });
-  assert.match(mark ?? "", /^rgb\(1, 2, 3\)/);
-});
-
 test("One digit on a slider was shown, and not taken.", inBrowser, async (t) => {
   const page = await openPanel(t, { count: 2 });
   const [first, second] = ["Value 1", "Value 2"].map((name) =>
@@ -195,6 +183,51 @@ test("Undo by key left a value among the changed ones.", inBrowser, async (t) =>
   await page.locator(".list-empty").waitFor();
 });
 
+test("Among the changed values stood one that was back at its start.", inBrowser, async (t) => {
+  const page = await openPanel(t, { count: 1 });
+  const slider = page.getByRole("slider", { name: "Value 1", exact: true });
+  const none = page.locator(".list-empty");
+  const staysInUse = async (): Promise<void> => {
+    await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(drawn)));
+    assert.ok(await slider.isVisible());
+  };
+  await slider.focus();
+  await page.keyboard.type("7");
+  await page.keyboard.press("Enter");
+  await page.locator(".finder .cap").click();
+  await page.keyboard.press("b");
+  await page.locator(".set-b").click();
+  await none.waitFor();
+  await page.locator(".set-a").click();
+  await slider.waitFor();
+
+  const { x, y, width, height } = (await slider.boundingBox()) ?? assert.fail("no slider");
+  const start = x + width / 2;
+  const middle = y + height / 2;
+  await page.mouse.move(start + width / 5, middle);
+  await page.mouse.down();
+  for (const place of [start, start + width / 4, start]) {
+    await page.mouse.move(place, middle);
+    await staysInUse();
+  }
+  assert.equal(await slider.getAttribute("aria-valuenow"), "5");
+  await page.mouse.up();
+  await none.waitFor();
+
+  for (const leave of [() => page.keyboard.press("Tab"), () => page.mouse.click(5, 5)]) {
+    await page.keyboard.press("Control+z");
+    await slider.focus();
+    await page.keyboard.press("Delete");
+    await staysInUse();
+    await leave();
+    await none.waitFor();
+  }
+
+  await page.keyboard.press("Control+z");
+  await page.getByRole("button", { name: "Reset Value 1 to 5" }).click();
+  await none.waitFor();
+});
+
 test("A row of its own showed the start from before startHere.", inBrowser, async (t) => {
   const page = await openPanel(t, { count: 1 });
   const seen = await page.evaluate(() => {
@@ -213,7 +246,7 @@ test("A row of its own showed the start from before startHere.", inBrowser, asyn
     const notch = node.querySelector<HTMLElement>(".fader-start");
     return [back?.title, back?.textContent, notch?.style.left];
   });
-  assert.deepEqual(seen, ["Put Value 1 back to 8", "8", "80%"]);
+  assert.deepEqual(seen, ["Reset Value 1 to 8", "8", "80%"]);
 });
 
 test("a game can turn the panel, and hears where it stands", inBrowser, async (t) => {

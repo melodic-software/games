@@ -32,12 +32,12 @@ jobs:
           - open-points
     steps:
       - name: Check out the version that is tested
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ matrix.target }}
           persist-credentials: false
       - name: Check out the scripts
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           path: scripts-of-acceptance
@@ -49,7 +49,7 @@ jobs:
           rm -rf scripts-of-acceptance
           git log -1 --format='%H %s'
       - name: Set up Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: package.json
           cache: npm
@@ -78,7 +78,7 @@ jobs:
           esac
       - name: Keep the pictures
         if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@v7.0.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ${{ matrix.part }}-${{ matrix.target }}
           path: ${{ runner.temp }}/pictures

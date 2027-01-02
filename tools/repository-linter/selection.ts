@@ -36,6 +36,9 @@ interface Staged {
   readonly differOnDisk: readonly string[];
 }
 
+export const isInIndex = (root: string, path: string): boolean =>
+  askGit(root, "ls-files", "--cached", "--", path) !== "";
+
 const startOfPath = 3;
 
 export function readStaged(root: string): Staged {

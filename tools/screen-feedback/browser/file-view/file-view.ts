@@ -1,4 +1,5 @@
 import { make, openZoomPlace, say } from "@melodic-software/design-system";
+import { decodePicture } from "@melodic-software/message-composer";
 
 import type { Attachment } from "../../core/files.ts";
 import { previewOf } from "../../core/preview-of-file.ts";
@@ -12,7 +13,7 @@ const mostCharacters = 200_000;
 const steps: Readonly<Partial<Record<string, number>>> = { ArrowLeft: -1, ArrowRight: 1 };
 
 async function drawnFrom(file: File): Promise<HTMLCanvasElement> {
-  const picture = await createImageBitmap(file);
+  const picture = await decodePicture(file);
   const canvas = make("canvas", { width: picture.width, height: picture.height });
   canvas.getContext("2d")?.drawImage(picture, 0, 0);
   picture.close();
@@ -20,6 +21,8 @@ async function drawnFrom(file: File): Promise<HTMLCanvasElement> {
   canvas.ariaLabel = file.name;
   return canvas;
 }
+
+const withoutType = (file: File): Blob => file.slice(0, file.size, "application/octet-stream");
 
 export function openFileView({ whole }: Pick<Files, "whole">) {
   const zoom = openZoomPlace();
@@ -119,7 +122,7 @@ export function openFileView({ whole }: Pick<Files, "whole">) {
       about,
       word("file.about", { size: sizeInWords(file.size), at: at + 1, count: files.length }),
     );
-    address = URL.createObjectURL(file);
+    address = URL.createObjectURL(previewOf(file) === "video" ? file : withoutType(file));
     save.href = address;
     save.download = file.name;
     const shown = await preview(file, isStill).catch(() => none);

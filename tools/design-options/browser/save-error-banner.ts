@@ -19,7 +19,8 @@ export function openTroubleLine() {
       node.hidden = trouble === undefined;
       goOn.hidden = trouble?.kind !== "taken over";
       if (trouble?.kind === "taken over") {
-        say(words, word(isPractice ? "trouble.takenOver.practice" : "trouble.takenOver"));
+        const kept = trouble.isKept ? "trouble.takenOver" : "trouble.takenOver.noRoom";
+        say(words, word(isPractice ? "trouble.takenOver.practice" : kept));
         setWords(goOn, word(isPractice ? "trouble.goOnHere.practice" : "trouble.goOnHere"));
       } else if (trouble) {
         say(words, word("trouble.notSaved", { reason: reasonOf(trouble.error) }));

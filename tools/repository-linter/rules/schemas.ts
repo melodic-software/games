@@ -8,6 +8,7 @@ import {
   folderOfTheLinter,
   type HeldFiles,
   house,
+  InvalidJson,
   matches,
   readJson,
   readText,
@@ -38,8 +39,10 @@ function parses(root: string, report: Report, path: string): boolean {
     readJson(root, path);
     return true;
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    report.refuse(path, `is not valid JSON: ${reason}`, "Correct the file");
+    if (!(error instanceof InvalidJson)) {
+      throw error;
+    }
+    error.reportTo(report);
     return false;
   }
 }
@@ -92,13 +95,14 @@ function checkFormatName(root: string, schema: string, report: Report): void {
 export function checkFormats(held: HeldFiles, report: Report): void {
   const { files, root, selection, settings } = held;
   const readable = files
-    .filter((path) => path.endsWith(".json") && isBelowParentFolder(settings, path))
+    .filter((path) => path.endsWith(".json"))
+    .filter((path) => path === "package.json" || isBelowParentFolder(settings, path))
     .filter((path) => !selection.includes(path) || parses(root, report, path));
   const ajv = new Ajv2020({ allErrors: true, verbose: true, strict: false });
   const place = { ajv, root };
   const schema = readJson(house, schemaOfModules);
   const modules = settings.modules.map((pattern) => `${pattern}/module.json`);
-  const manifests = readable.filter((path) => selection.includes(path) && matches(path, modules));
+  const manifests = readable.filter((path) => matches(path, modules));
   for (const path of manifests) {
     refuseMisfits(place, { path, schema, name: schemaOfModules }, report);
   }

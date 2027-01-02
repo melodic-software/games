@@ -13,6 +13,7 @@ export interface Sign {
   readonly control: number;
   readonly face: Box;
   readonly box: Box;
+  readonly words: Box;
   readonly isAlone: boolean;
 }
 export interface Picture {
@@ -20,92 +21,103 @@ export interface Picture {
   readonly height: number;
   readonly data: Uint8Array;
 }
-interface Ink {
-  readonly face: Box;
-  readonly ink: Box;
-}
 
 const channels = 4;
-const sameFace = 3;
-const mostOfARow = 0.25;
+const leastContrast = 40;
 const leastInk = 0.15;
+const beside = 2;
 
-const range = (from: number, to: number): number[] =>
+type Color = readonly number[];
+interface Span {
+  readonly from: number;
+  readonly to: number;
+}
+const range = ({ from, to }: Span): number[] =>
   Array.from({ length: Math.max(0, to - from) }, (_, at) => from + at);
-const middleOf = (values: readonly number[]): number =>
-  values.toSorted((one, other) => one - other)[Math.floor(values.length / 2)] ?? 0;
+const apart = (one: Color, other: Color): number =>
+  Math.max(...one.map((value, at) => Math.abs(value - (other[at] ?? 0))));
 
-const shareOfFace = (next: number, beyond: number): number =>
-  next < beyond ? 1 - next / beyond : 0;
-
-export function inkIn({ width, height, data }: Picture, whole: Box, sign: Box): Ink | undefined {
-  const rows = range(Math.max(0, Math.floor(whole.top)), Math.min(height, Math.ceil(whole.bottom)));
-  const columns = range(
-    Math.max(0, Math.floor(whole.left)),
-    Math.min(width, Math.ceil(whole.right)),
+function mostFrequent(colors: readonly Color[]): Color {
+  const times = new Map<string, number>();
+  for (const color of colors) {
+    times.set(color.join(), (times.get(color.join()) ?? 0) + 1);
+  }
+  const [most] = [...times].reduce((best, one) => (one[1] > best[1] ? one : best), ["", 0]);
+  return most.split(",").map(Number);
+}
+const closest = (colors: readonly Color[], to: Color): Color =>
+  colors.reduce(
+    (best, color) => (apart(color, to) < apart(best, to) ? color : best),
+    colors[0] ?? to,
   );
-  const colorAt = (x: number, y: number): number[] => {
+
+function strongestRun(shares: readonly number[]): Span {
+  const top = shares.indexOf(Math.max(...shares));
+  const reach = (step: 1 | -1): number => {
+    let at = top;
+    while ((shares[at + step] ?? 0) > leastInk) {
+      at += step;
+    }
+    return at;
+  };
+  return { from: reach(-1), to: reach(1) };
+}
+const wholeRun = (shares: readonly number[]): Span => ({
+  from: shares.findIndex((share) => share > leastInk),
+  to: shares.findLastIndex((share) => share > leastInk),
+});
+
+export function inkIn(
+  { width, height, data }: Picture,
+  { face, sign, isLetter }: { readonly face: Box; readonly sign: Box; readonly isLetter: boolean },
+): Box | undefined {
+  const colorAt = (x: number, y: number): Color => {
     const at = (y * width + x) * channels;
     return [...data.subarray(at, at + channels - 1)];
   };
-  const times = new Map<string, number>();
-  for (const color of rows.flatMap((y) => columns.map((x) => colorAt(x, y).join()))) {
-    times.set(color, (times.get(color) ?? 0) + 1);
-  }
-  const [most] = [...times].toSorted(([, one], [, other]) => other - one);
-  const face = most?.[0].split(",").map(Number) ?? [];
-  const distance = (x: number, y: number): number =>
-    Math.max(...colorAt(x, y).map((value, at) => Math.abs(value - (face[at] ?? 0))));
-  const isFace = (x: number, y: number): boolean => distance(x, y) <= sameFace;
-
-  const ownRows = rows.filter(
-    (y) => columns.filter((x) => isFace(x, y)).length >= mostOfARow * columns.length,
-  );
-  const ownColumns = columns.filter(
-    (x) => rows.filter((y) => isFace(x, y)).length >= mostOfARow * rows.length,
-  );
-  const [top = 0, bottom = 0] = [ownRows.at(0), ownRows.at(-1)];
-  const [left = 0, right = 0] = [ownColumns.at(0), ownColumns.at(-1)];
-  const middle = (all: readonly number[]): number[] =>
-    all.slice(Math.floor(all.length / 4), Math.ceil((3 * all.length) / 4));
-  const rowFrom = (y: number): number => middleOf(middle(ownColumns).map((x) => distance(x, y)));
-  const columnFrom = (x: number): number => middleOf(middle(ownRows).map((y) => distance(x, y)));
-  const seen = {
-    left: left - shareOfFace(columnFrom(left - 1), columnFrom(left - 2)),
-    top: top - shareOfFace(rowFrom(top - 1), rowFrom(top - 2)),
-    right: right + 1 + shareOfFace(columnFrom(right + 1), columnFrom(right + 2)),
-    bottom: bottom + 1 + shareOfFace(rowFrom(bottom + 1), rowFrom(bottom + 2)),
-  };
-
-  const inside = range(top, bottom + 1).flatMap((y) => {
-    const ofFace = range(left, right + 1).filter((x) => isFace(x, y));
-    const from = Math.max(ofFace.at(0) ?? 0, Math.floor(sign.left));
-    return range(from, Math.min(ofFace.at(-1) ?? 0, Math.ceil(sign.right))).map((x) => ({
-      x,
-      y,
-      strength: distance(x, y),
-    }));
+  const columns = range({
+    from: Math.max(0, Math.ceil(face.left), Math.floor(sign.left)),
+    to: Math.min(
+      width,
+      Math.floor(face.right),
+      isLetter ? Math.floor(sign.right) : Math.ceil(sign.right),
+    ),
   });
-  const strongest = inside.reduce((best, { strength }) => Math.max(best, strength), 0);
-  if (strongest <= sameFace) {
+  const rows = range({
+    from: Math.max(0, Math.ceil(face.top), Math.floor(sign.top)),
+    to: Math.min(height, Math.floor(face.bottom), Math.ceil(sign.bottom)),
+  });
+  const wider = range({
+    from: Math.max(0, Math.ceil(face.left), Math.floor(sign.left) - beside),
+    to: Math.min(width, Math.floor(face.right), Math.ceil(sign.right) + beside),
+  });
+  const lines = rows.map((y) => wider.map((x) => colorAt(x, y)));
+  const usual = mostFrequent(lines.flat());
+  const grounds = lines.map((line) => closest(line, usual));
+  const strengths = rows.map((y, at) =>
+    columns.map((x) => apart(colorAt(x, y), grounds[at] ?? usual)),
+  );
+  const strongest = Math.max(0, ...strengths.flat());
+  if (strongest < leastContrast) {
     return undefined;
   }
-  const endsOf = (place: "x" | "y"): readonly [number, number] => {
-    const shares = new Map<number, number>();
-    for (const pixel of inside) {
-      const share = Math.max(shares.get(pixel[place]) ?? 0, pixel.strength / strongest);
-      shares.set(pixel[place], share);
-    }
-    const drawn = [...shares].filter(([, share]) => share > leastInk).toSorted(([a], [b]) => a - b);
-    const [first = [0, 0], last = [0, 0]] = [drawn.at(0), drawn.at(-1)];
-    return [first[0] + 1 - first[1], last[0] + last[1]];
-  };
-  const [[inkLeft, inkRight], [inkTop, inkBottom]] = [endsOf("x"), endsOf("y")];
-  return { face: seen, ink: { left: inkLeft, top: inkTop, right: inkRight, bottom: inkBottom } };
+  const down = strengths.map((line) => Math.max(...line) / strongest);
+  const tall = isLetter ? strongestRun(down) : wholeRun(down);
+  const own = strengths.slice(tall.from, tall.to + 1);
+  const across = columns.map((_, at) => Math.max(...own.map((line) => line[at] ?? 0)) / strongest);
+  const wide = wholeRun(across);
+  const endsOf = (places: readonly number[], shares: readonly number[], { from, to }: Span) => [
+    (places[from] ?? 0) + 1 - (shares[from] ?? 0),
+    (places[to] ?? 0) + (shares[to] ?? 0),
+  ];
+  const [top = 0, bottom = 0] = endsOf(rows, down, tall);
+  const [left = 0, right = 0] = endsOf(columns, across, wide);
+  return { left, top, right, bottom };
 }
 
 export function signsIn(start: Document | ShadowRoot = document): Sign[] {
   const tallest = 64;
+  const longestOnBadge = 3;
   const controls: Element[] = [];
   const rootsOf = (root: Document | ShadowRoot): (Document | ShadowRoot)[] => [
     root,
@@ -113,21 +125,67 @@ export function signsIn(start: Document | ShadowRoot = document): Sign[] {
       one.shadowRoot ? rootsOf(one.shadowRoot) : [],
     ),
   ];
-  const isClear = (color: string): boolean =>
-    color === "transparent" || /(,\s*0|\/\s*0%?)\)$/.test(color);
+  const isClear = (color: string): boolean => /transparent|^$|(,\s*0|\/\s*0%?)\)/.test(color);
   const hasFace = (one: Element): boolean => {
     const { backgroundColor, boxShadow } = getComputedStyle(one);
     return !isClear(backgroundColor) || boxShadow.includes("inset");
   };
   const faceOf = (one: Element): Element | undefined => {
     for (let at: Element | null = one; at; at = at.parentElement) {
-      if (at.matches("button, label, a, summary") || hasFace(at)) {
+      if (at.matches("button, a, summary, kbd, .cap")) {
         return at;
+      }
+      if (hasFace(at)) {
+        return (at.textContent?.trim() ?? "").length <= longestOnBadge ? at : undefined;
       }
     }
     return undefined;
   };
+  const isCentered = (one: Element, face: Element): boolean =>
+    [one, face].some((at) => {
+      const { justifyContent, textAlign } = getComputedStyle(at);
+      return justifyContent === "center" || textAlign === "center";
+    });
   const boxOf = ({ left, top, right, bottom }: DOMRect) => ({ left, top, right, bottom });
+  const insetsOf = (one: Element): Box[] => {
+    const { boxShadow, borderTopWidth, borderBottomWidth, borderLeftWidth, borderRightWidth } =
+      getComputedStyle(one);
+    const [top = 0, bottom = 0, left = 0, right = 0] = [
+      borderTopWidth,
+      borderBottomWidth,
+      borderLeftWidth,
+      borderRightWidth,
+    ].map(Number.parseFloat);
+    const shadows = boxShadow.split(/,(?![^(]*\))/).flatMap((shadow) => {
+      const [x = 0, y = 0, blur = 0, spread = 0] = (
+        shadow.replace(/\w+\(.*?\)/, "").match(/-?[\d.]+(?=px)/g) ?? []
+      ).map(Number);
+      const isEdge = shadow.includes("inset") && blur === 0 && !isClear(shadow);
+      return isEdge
+        ? [{ left: spread + x, top: spread + y, right: spread - x, bottom: spread - y }]
+        : [];
+    });
+    return [{ left: 0, top: 0, right: 0, bottom: 0 }, ...shadows].map((edge) => ({
+      left: left + edge.left,
+      top: top + edge.top,
+      right: right + edge.right,
+      bottom: bottom + edge.bottom,
+    }));
+  };
+  const visibleFaceOf = (face: Element): Box => {
+    const slides = face.ariaChecked === "true" && !hasFace(face);
+    const painted = (slides && face.parentElement?.querySelector(".lever-cap")) || face;
+    const { left, top, right, bottom } = painted.getBoundingClientRect();
+    const insets = insetsOf(painted);
+    const snapped = (edge: number): number =>
+      Math.round(edge * devicePixelRatio) / devicePixelRatio;
+    return {
+      left: snapped(left) + Math.max(...insets.map((edge) => edge.left)),
+      top: snapped(top) + Math.max(...insets.map((edge) => edge.top)),
+      right: snapped(right) - Math.max(...insets.map((edge) => edge.right)),
+      bottom: snapped(bottom) - Math.max(...insets.map((edge) => edge.bottom)),
+    };
+  };
   const isSeen = (one: Element, { left, top, right, bottom }: DOMRect): boolean => {
     const root = one.getRootNode() as Document | ShadowRoot;
     const front = root.elementFromPoint((left + right) / 2, (top + bottom) / 2);
@@ -140,28 +198,42 @@ export function signsIn(start: Document | ShadowRoot = document): Sign[] {
   };
   const signOn = (
     one: Element,
-    box: DOMRect,
+    { box, words }: { readonly box: DOMRect; readonly words: DOMRect },
     kind: "letter" | "icon",
     isOnly: (face: Element) => boolean,
   ) => {
     const face = faceOf(one);
+    const isLink = face && getComputedStyle(face).textDecorationLine.includes("underline");
     const isUnchosen = face?.ariaChecked === "false" && !hasFace(face);
-    if (!face || isUnchosen || !isSeen(one, box) || face.clientHeight > tallest) {
+    const hasOtherRows = (): boolean =>
+      [...(face?.querySelectorAll("*") ?? [])].some((other) => {
+        const { top, bottom, width } = other.getBoundingClientRect();
+        return width > 0 && bottom > top && (bottom <= box.top || top >= box.bottom);
+      });
+    if (
+      !face ||
+      isLink ||
+      isUnchosen ||
+      !isSeen(one, box) ||
+      face.clientHeight > tallest ||
+      hasOtherRows()
+    ) {
       return [];
     }
     const control = face.closest("button, label, a, summary") ?? face;
     if (!controls.includes(control)) {
       controls.push(control);
     }
-    const words = (one.textContent || one.getAttribute("class") || "").trim();
+    const says = (one.textContent || one.getAttribute("class") || "").trim();
     return [
       {
-        name: [words, face.getAttribute("class") || face.localName].join(),
+        name: [says, face.getAttribute("class") || face.localName].join(),
         kind,
         control: controls.indexOf(control),
-        face: boxOf(face.getBoundingClientRect()),
+        face: visibleFaceOf(face),
         box: boxOf(box),
-        isAlone: isOnly(face),
+        words: boxOf(words),
+        isAlone: isOnly(face) && isCentered(one, face),
       },
     ];
   };
@@ -176,21 +248,24 @@ export function signsIn(start: Document | ShadowRoot = document): Sign[] {
         const range = document.createRange();
         range.setStart(text, at);
         range.setEnd(text, at + 1);
+        const box = range.getBoundingClientRect();
+        range.selectNodeContents(text);
+        const places = { box, words: range.getBoundingClientRect() };
         const isOnly = (face: Element): boolean =>
           face.textContent?.trim() === words.trim() && face.querySelector("svg") === null;
-        letters.push(
-          ...signOn(text.parentElement, range.getBoundingClientRect(), "letter", isOnly),
-        );
+        letters.push(...signOn(text.parentElement, places, "letter", isOnly));
       }
     }
-    const icons = [...root.querySelectorAll("svg.icon")].flatMap((one) =>
-      signOn(one, one.getBoundingClientRect(), "icon", (face) => face.textContent?.trim() === ""),
-    );
+    const icons = [...root.querySelectorAll("svg.icon")].flatMap((one) => {
+      const box = one.getBoundingClientRect();
+      return signOn(one, { box, words: box }, "icon", (face) => face.textContent?.trim() === "");
+    });
     return [...letters, ...icons];
   });
 }
 
-export interface Measured extends Sign, Ink {
+export interface Measured extends Sign {
+  readonly ink: Box;
   readonly down: number;
   readonly across: number | undefined;
 }
@@ -205,19 +280,15 @@ export function measureInk(picture: Uint8Array, scale: number, signs: readonly S
   });
   return signs.flatMap((sign) => {
     const face = scaled(sign.face);
-    const found = inkIn(image, face, sign.isAlone ? face : scaled(sign.box));
-    return found
-      ? [
-          {
-            ...sign,
-            ...found,
-            down: (found.ink.top + found.ink.bottom - found.face.top - found.face.bottom) / 2,
-            across: sign.isAlone
-              ? (found.ink.left + found.ink.right - found.face.left - found.face.right) / 2
-              : undefined,
-          },
-        ]
-      : [];
+    const isLetter = sign.kind === "letter";
+    const ink = inkIn(image, { face, sign: scaled(sign.box), isLetter });
+    const words = sign.isAlone && inkIn(image, { face, sign: scaled(sign.words), isLetter: false });
+    if (!ink) {
+      return [];
+    }
+    const down = (ink.top + ink.bottom - face.top - face.bottom) / 2;
+    const across = words ? (words.left + words.right - face.left - face.right) / 2 : undefined;
+    return [{ ...sign, face, ink, down, across }];
   });
 }
 
@@ -228,7 +299,7 @@ export async function inkOn(page: Page, signs?: readonly Sign[]): Promise<Measur
   return measureInk(await page.screenshot(), scale, signs ?? (await signsOn(page)));
 }
 
-const most = { stray: 1, mean: 0.3 };
+const most = { stray: 1.5, mean: 0.75 };
 
 interface OffMiddle {
   readonly name: string;

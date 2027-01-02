@@ -30,6 +30,7 @@ interface OpenDocument {
   readonly frame: string;
   readonly end: AbortController;
 }
+type ToolInFrame = Omit<OpenDocument, "end">;
 interface Given {
   readonly person: PersonSession;
   readonly typed: TypedWords;
@@ -191,26 +192,39 @@ export async function putToolInto(
     });
   }
 
-  async function inEachDocument(call: string): Promise<boolean> {
-    const tools = [...parts.values()].flatMap((part) =>
+  const toolsNow = (): ToolInFrame[] =>
+    [...parts.values()].flatMap((part) =>
       [...part.tools].map(([contextId, frame]) => ({ part, contextId, frame })),
     );
+  function isEachReached(tools: readonly ToolInFrame[]): boolean {
+    const withContent = page.frames().filter((frame) => frame.url() !== "");
+    return new Set(tools.map(({ frame }) => frame)).size >= withContent.length;
+  }
+  async function askEach(tools: readonly ToolInFrame[], call: string): Promise<boolean> {
     const answers = await Promise.all(
       tools.map(({ part, contextId }) =>
         run(part, contextId, `${nameOfTool}.${call}`, { awaitPromise: true }),
       ),
     );
-    const withContent = page.frames().filter((frame) => frame.url() !== "");
-    const isEachReached = new Set(tools.map(({ frame }) => frame)).size >= withContent.length;
-    return isEachReached && answers.every(({ result }) => result?.value === true);
+    return answers.every(({ result }) => result?.value === true);
   }
+  const isOfPage = ({ part, frame }: ToolInFrame): boolean => isOutermost(part, frame);
   const camera = openCamera({
     async findClosedRoots() {
       const handedOver = await Promise.allSettled([...parts.values()].map(handOverClosedRoots));
       return handedOver.every(({ status }) => status === "fulfilled");
     },
-    hide: (withMarks) => inEachDocument(`hide(${withMarks})`),
-    show: () => inEachDocument("show()"),
+    async hideFrames(withMarks) {
+      const tools = toolsNow();
+      const inFrames = tools.filter((one) => !isOfPage(one));
+      return isEachReached(tools) && askEach(inFrames, `hide(${withMarks})`);
+    },
+    hidePage: (withMarks) => askEach(toolsNow().filter(isOfPage), `hide(${withMarks})`),
+    async show() {
+      const tools = toolsNow();
+      const isShown = await askEach(tools, "show()");
+      return isShown && isEachReached(tools);
+    },
   });
   async function find(from: OpenDocument, asked: FromDocument): Promise<Found> {
     switch (asked.type) {

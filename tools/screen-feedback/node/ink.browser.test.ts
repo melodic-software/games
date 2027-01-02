@@ -2,13 +2,28 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { offMiddle, signsIn } from "@melodic-software/browser-fixtures/ink.ts";
+import { startLocalChromium } from "@melodic-software/browser-launcher/browsers/local-chromium.ts";
+import type { BrowserContext } from "playwright-core";
 
 import { serveHosted, toolStands } from "./fixtures/hosted-site.ts";
-import { kinds, newProfile, whyNot } from "./fixtures/ordinary-browsers.ts";
+import { type Kind, kinds, newProfile, whyNot } from "./fixtures/ordinary-browsers.ts";
 import { personAt } from "./fixtures/person.ts";
 
 const grounds = { light: "#ffffff", dark: "#101418" };
 const steps = ["Settings", "Themes", "Use the theme Dark green"];
+
+async function openAt(
+  kind: Kind,
+  deviceScaleFactor: number,
+  cleanUp: AsyncDisposableStack,
+): Promise<BrowserContext> {
+  if (kind !== "chromium") {
+    return newProfile(kind, cleanUp, { viewport: { width: 1280, height: 800 }, deviceScaleFactor });
+  }
+  const ownScreen = [`--force-device-scale-factor=${deviceScaleFactor}`, "--window-size=1280,900"];
+  const browser = await startLocalChromium({ args: ownScreen }, cleanUp);
+  return browser.newContext({ viewport: null });
+}
 
 for (const kind of kinds) {
   for (const deviceScaleFactor of [1, 1.25, 1.5, 2]) {
@@ -16,8 +31,7 @@ for (const kind of kinds) {
     test(name, { skip: whyNot(kind), timeout: 60_000 }, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const site = await serveHosted(cleanUp);
-      const viewport = { width: 1280, height: 800 };
-      const profile = await newProfile(kind, cleanUp, { viewport, deviceScaleFactor });
+      const profile = await openAt(kind, deviceScaleFactor, cleanUp);
       const page = await profile.newPage();
       await page.goto(`${site.url}/next`);
       const person = await personAt(page);
