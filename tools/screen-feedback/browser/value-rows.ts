@@ -192,7 +192,7 @@ export function valueRows(about: About) {
   const beginCompare = (): void =>
     quietly(() => {
       book.copyToOther(subject);
-      book.follow(given, worn);
+      editor.follow(given, worn);
     });
   function draw(): void {
     isBehind = waitsFor > 0;
@@ -214,8 +214,7 @@ export function valueRows(about: About) {
     const isNewTheme = theme !== worn;
     worn = theme;
     quietly(() => {
-      editor.tray.peek(false);
-      book.follow(given, presets ? theme : undefined);
+      editor.follow(given, presets ? theme : undefined);
     });
     if (presets && isNewTheme) {
       beginCompare();
