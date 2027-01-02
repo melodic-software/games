@@ -193,10 +193,17 @@ export function openEditor(
       clear: [panel, ...windows, ...callouts],
       least: { width: leastUnits.width * unit, height: leastUnits.height * unit },
     });
-    if (node.style.maxHeight !== maxHeight && node.contains(root.activeElement)) {
-      root.activeElement?.scrollIntoView({ block: "nearest" });
+    if (node.style.maxHeight !== maxHeight) {
+      showWholeFocus();
     }
   }
+  function showWholeFocus(): void {
+    const focused = root.activeElement;
+    if (focused?.matches(":focus-visible") && node.contains(focused)) {
+      focused.scrollIntoView({ block: "nearest" });
+    }
+  }
+  node.addEventListener("focusin", showWholeFocus);
 
   function showComment({ comments, state }: View, item: Draft["item"]): void {
     const known = comments.get(threadIdOf(item));
