@@ -19,6 +19,10 @@ import { fileURLToPath } from "node:url";
 
 const reachScript = fileURLToPath(import.meta.resolve("./reach-browser.ts"));
 const askedOftenMs = 500;
+const options = {
+  timeout: 10_000,
+  skip: process.platform === "win32" && "The stand-in for the browser is a shell script.",
+};
 
 function reachWith(t: TestContext, ending: string) {
   const scratch = mkdtempSync(join(tmpdir(), "reach-"));
@@ -51,7 +55,7 @@ function reachWith(t: TestContext, ending: string) {
   return { folder, begin, countStarts, lockBy };
 }
 
-test("A window was handed over to a starting browser again and again.", async (t) => {
+test("A window was handed over to a starting browser again and again.", options, async (t) => {
   const { begin, countStarts, lockBy } = reachWith(t, "exit 0");
   lockBy(process.pid);
   begin();
@@ -60,25 +64,29 @@ test("A window was handed over to a starting browser again and again.", async (t
   assert.equal(await countStarts(2), 2);
 });
 
-test("Two browsers that started at the same moment ended the tool.", async (t) => {
+test("Two browsers that started at the same moment ended the tool.", options, async (t) => {
   const { begin } = reachWith(t, "exit 21");
   const [code] = await once(begin(), "close");
   assert.equal(code, 1);
 });
 
-test("A tool connected to the browser that was ending, not to the one with its window.", async (t) => {
-  const { folder, begin, countStarts, lockBy } = reachWith(t, "exec sleep 2");
-  let connections = 0;
-  const ending = createServer((socket) => {
-    connections += 1;
-    socket.destroy();
-  });
-  t.after(() => ending.close());
-  await once(ending.listen(0, "127.0.0.1"), "listening");
-  lockBy(process.pid);
-  const { port } = ending.address() as AddressInfo;
-  writeFileSync(join(folder, "DevToolsActivePort"), `${port}\n/devtools/browser/old`);
-  begin();
-  await countStarts(1);
-  assert.equal(connections, 0);
-});
+test(
+  "A tool connected to the browser that was ending, not to the one with its window.",
+  options,
+  async (t) => {
+    const { folder, begin, countStarts, lockBy } = reachWith(t, "exec sleep 2");
+    let connections = 0;
+    const ending = createServer((socket) => {
+      connections += 1;
+      socket.destroy();
+    });
+    t.after(() => ending.close());
+    await once(ending.listen(0, "127.0.0.1"), "listening");
+    lockBy(process.pid);
+    const { port } = ending.address() as AddressInfo;
+    writeFileSync(join(folder, "DevToolsActivePort"), `${port}\n/devtools/browser/old`);
+    begin();
+    await countStarts(1);
+    assert.equal(connections, 0);
+  },
+);
