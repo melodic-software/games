@@ -29,7 +29,7 @@ export async function startLocalChromium(
   options: LaunchOptions,
   cleanUp: AsyncDisposableStack,
 ): Promise<Browser> {
-  const executablePath = findNewestChromium();
+  const executablePath = findNewestChromium({ headed: options.headless === false });
   if (!executablePath) {
     throw missingHere(`Chromium is not installed here. Run: ${installer} install chromium`);
   }
