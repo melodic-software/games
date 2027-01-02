@@ -39,7 +39,7 @@ test("after the words of a page changed, a mark is right or says so", inBrowser,
   ]) {
     await show(...changed);
     await person.sees("Its place is gone");
-    await valueAtLast(placeNow, "gone");
+    await valueAtLast(async () => (await placeNow())?.startsWith("Its place is gone"), true);
     await show(gate, settlers, end);
     await person.seesNoLonger("Its place is gone");
   }

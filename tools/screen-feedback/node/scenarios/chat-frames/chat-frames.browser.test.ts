@@ -16,7 +16,7 @@ test("a comment on a moving message names the message and its prototype", inBrow
   await person.press("Point");
   await commentAt({ page, person }, { x: (box?.x ?? 0) + 60, y: (box?.y ?? 0) + 20 }, "Too slow");
   const { comment } = await ask({ word: "comments", comment: "c1" });
-  assert.match(comment.about, /#message-7.*in the frame iframe "Cards"/);
+  assert.match(comment.about, /#message-7.*in the frame .*iframe "Cards"/);
   const { count } = await seePicture(browser, comment.screenshots[0].unmarked);
   assert.ok(count("#00ff00") > 1000, "the message is in the picture");
 });

@@ -31,12 +31,13 @@ for (const size of [
       });
       await person.seesAllSent();
       const { batches } = (await site.ask({ word: "listen" })) as {
-        batches: { comments: unknown[] }[];
+        batches: { id: string; comments: unknown[] }[];
       };
       assert.deepEqual(
         batches.map(({ comments }) => comments.length),
         [1],
       );
+      await site.ask({ word: "ack", batch: batches[0]?.id ?? "" });
       await site.ask({
         word: "reply",
         replies: [{ comment: "c1", status: "done", text: "It names the build now" }],

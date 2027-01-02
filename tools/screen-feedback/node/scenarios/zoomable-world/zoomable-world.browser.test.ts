@@ -25,7 +25,7 @@ const placeNow = (page: Page): Promise<Point> =>
     return toScreen(places[7] ?? { x: 0, y: 0 });
   });
 const heardNow = (page: Page): Promise<string[]> =>
-  page.evaluate(() => (Reflect.get(globalThis, "world") as World).heard.splice(0));
+  page.evaluate(() => (Reflect.get(globalThis, "world") as World).heard);
 
 test(
   "a mark on a place of a zoomable world is there after flying away and back",
@@ -40,12 +40,9 @@ test(
     await page.mouse.move(300, 300);
     await page.mouse.wheel(0, 100);
     await page.keyboard.press("ArrowLeft");
-    await valueAtLast(async () => new Set(await heardNow(page)), new Set(["keydown", "wheel"]));
+    await valueAtLast(() => heardNow(page), ["wheel", "keydown"]);
     await commentAt({ page, person }, await placeNow(page), "The river is missing");
-    assert.ok(
-      !(await heardNow(page)).includes("keydown"),
-      "the world hears no letter of a comment",
-    );
+    assert.deepEqual(await heardNow(page), ["wheel", "keydown"], "the world hears nothing of it");
 
     for (const view of [{ width: 2000 }, { x: 30, y: 30, width: 5 }, { x, y, width: 100 }]) {
       await fly(page, view);
