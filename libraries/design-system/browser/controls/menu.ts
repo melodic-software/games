@@ -1,6 +1,7 @@
 import { make } from "../dom/element.ts";
 import { focusedIn, rootOf } from "../dom/shadow-root.ts";
 import { placeBesideButton } from "../placement/place-beside.ts";
+import type { PointInWindow } from "./context-menu.ts";
 
 export interface MenuRow {
   readonly words: string;
@@ -13,6 +14,11 @@ export interface MenuRow {
   readonly choose: () => void;
 }
 
+export interface MenuOptions {
+  readonly note?: string | undefined;
+  readonly at?: PointInWindow | undefined;
+}
+
 const closings = new WeakMap<HTMLElement, () => void>();
 
 function whereUnpressed(key: HTMLElement): readonly number[] {
@@ -23,18 +29,20 @@ function whereUnpressed(key: HTMLElement): readonly number[] {
 
 /**
  * A short list that opens beside the key that was pressed, and goes away by itself. The same key
- * pressed again closes it.
+ * pressed again closes it. At a point it opens anew there.
  */
 export function openMenu(
   beside: HTMLElement,
   name: string,
   rows: readonly MenuRow[],
-  note?: string,
+  { note, at }: MenuOptions = {},
 ): () => void {
   const closeAgain = closings.get(beside);
   if (closeAgain) {
     closeAgain();
-    return closeAgain;
+    if (!at) {
+      return closeAgain;
+    }
   }
   const listening = new AbortController();
   const close = (): void => {
@@ -107,7 +115,8 @@ export function openMenu(
   const root = rootOf(beside);
   root.append(node);
   closings.set(beside, close);
-  placeBesideButton(node, beside, { firstRow: keys[0] });
+  const place = at && { getBoundingClientRect: () => new DOMRect(at.x, at.y) };
+  placeBesideButton(node, place ?? beside, { firstRow: keys[0] });
   const before = whereUnpressed(beside);
   const closeIfKeyMoved = (): void => {
     const now = whereUnpressed(beside);

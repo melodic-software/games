@@ -179,6 +179,8 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
         left: before,
         keptFocus: () => focus,
         pointAt,
+        marksAt: (point) => pointing.rowsAt(point),
+        signal,
       })
     : undefined;
   const callouts = desk && openCalloutsBeside(desk);
@@ -202,6 +204,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     tools,
     marksFrames,
     commentAt: (point) => marks.commentAt(point),
+    contextMenus: desk?.contextMenus,
     signal,
   });
   const marks = markLayer({

@@ -1,0 +1,51 @@
+import type { ContextActions, Desk } from "../../slice.ts";
+import { word } from "../../strings.ts";
+import { hasPlaceHere } from "../../surface/describe.ts";
+
+const onComment = { place: "context-menu", about: "comment" } as const;
+
+export const waysToComment = ({ session, openThread }: Desk<"pass">): ContextActions => ({
+  ...onComment,
+  section: "open",
+  nameOf(id, { comments }) {
+    const { number } = comments.get(id) ?? {};
+    return number === undefined ? undefined : word("menu.comment", { number });
+  },
+  actionsOn(id, { comments }) {
+    const known = comments.get(id);
+    if (!known || known.status === "withdrawn") {
+      return [];
+    }
+    const [target] = known.comment.target;
+    const showPlace = (): void => session.pass({ type: "go-to", target: target.id });
+    return [
+      { words: word("menu.open"), help: word("thread.openHelp"), choose: () => openThread(id) },
+      ...(hasPlaceHere(known) ? [{ words: word("thread.showPlace"), choose: showPlace }] : []),
+    ];
+  },
+});
+
+export const waysToRemoveComment = ({
+  drafts,
+  session,
+  tellTrouble,
+  explain,
+}: Desk<"withdraw">): ContextActions => ({
+  ...onComment,
+  section: "remove",
+  actionsOn(id, { comments }) {
+    const known = comments.get(id);
+    if (!known || known.status === "withdrawn") {
+      return [];
+    }
+    const draft = known.drafts.at(-1);
+    if (draft) {
+      const choose = (): void => drafts.deleteDraft(draft.id);
+      return [{ words: word("write.delete"), help: word("write.deleteHelp"), choose }];
+    }
+    const choose = (): void => {
+      session.withdraw(id).catch((error: unknown) => tellTrouble(explain(error)));
+    };
+    return [{ words: word("menu.withdraw"), help: word("menu.withdrawHelp"), choose }];
+  },
+});

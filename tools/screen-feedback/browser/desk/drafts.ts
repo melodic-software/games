@@ -665,16 +665,16 @@ export function openDrafts(given: Given): OwnDrafts {
     return undefined;
   }
 
-  function deleteOpen(): void {
-    if (draft) {
-      const { item } = draft;
+  function deleteOne(id = draft?.item.id): void {
+    const item = id === undefined ? undefined : current(id);
+    if (item) {
       noteStep(item);
       deleteDraft(item);
     }
   }
-  function deleteDraft({ id }: Comment | Reply): void {
-    deleted.add(id);
-    void close();
+  function deleteDraft(item: Comment | Reply): void {
+    deleted.add(item.id);
+    void (draft?.item.id === item.id ? close() : leave({ item }));
   }
   function handOver(): LeftBehind {
     const toSend = [...wishesToSend].flatMap((ids) => ids());
@@ -799,7 +799,7 @@ export function openDrafts(given: Given): OwnDrafts {
         setMarks(after);
       }
     },
-    deleteDraft: deleteOpen,
+    deleteDraft: deleteOne,
     mark(made) {
       const editing = draft?.item.motivation === "commenting" ? draft.item : undefined;
       if (!("isChange" in made.gesture)) {
@@ -819,7 +819,7 @@ export function openDrafts(given: Given): OwnDrafts {
     close,
     dismiss() {
       if (draft && isOnlyMarked(draft.item)) {
-        deleteOpen();
+        deleteOne();
       } else {
         void close();
       }

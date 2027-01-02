@@ -1,4 +1,4 @@
-import { make } from "@melodic-software/design-system";
+import { isMenuKey, type MenuRow, make } from "@melodic-software/design-system";
 
 import type { Mark } from "../../core/compose.ts";
 import type { Where } from "../../core/contracts.ts";
@@ -39,6 +39,7 @@ interface Given {
   readonly tools: readonly Tool[];
   readonly marksFrames: boolean;
   readonly commentAt: (point: Point) => string | undefined;
+  readonly contextMenus: { openAt(point: Point): void; closes(): boolean } | undefined;
   readonly signal: AbortSignal;
 }
 
@@ -51,6 +52,7 @@ export function openPointer({
   tools,
   marksFrames,
   commentAt,
+  contextMenus,
   signal,
 }: Given) {
   const aim = line("aim");
@@ -225,6 +227,19 @@ export function openPointer({
     }
   }
 
+  function openMenuAt(point: Point): void {
+    isPressed = false;
+    endStroke();
+    rest();
+    contextMenus?.openAt(point);
+  }
+  function markAt(used: Tool, point: Point): void {
+    at = point;
+    const thing = thingHere(point);
+    if (thing) {
+      passWith(used, [point], thing, false);
+    }
+  }
   function pressByKey(isHolding: boolean): void {
     if (stroke) {
       finish();
@@ -235,6 +250,21 @@ export function openPointer({
       isHeld = true;
     } else {
       finish();
+    }
+  }
+
+  function takeWhileMarking(event: Event): void {
+    if (event.type === "pointerdown" && contextMenus?.closes()) {
+      return;
+    }
+    if (event.type === "contextmenu" && event instanceof MouseEvent) {
+      openMenuAt(cross.hidden ? { x: event.clientX, y: event.clientY } : at);
+    } else if (event instanceof PointerEvent && /^pointer/.test(event.type)) {
+      followPointer(event);
+    }
+    dropSecondPress(event);
+    if (event.type !== "pointerdown") {
+      stopDefault(event);
     }
   }
 
@@ -276,22 +306,23 @@ export function openPointer({
         }
         return isTaken;
       }
-      if (event instanceof PointerEvent && /^pointer/.test(event.type)) {
-        followPointer(event);
-      }
-      dropSecondPress(event);
-      if (event.type !== "pointerdown") {
-        stopDefault(event);
-      }
+      takeWhileMarking(event);
       return true;
     },
     noteKey({ shiftKey }: KeyboardEvent): void {
       isPressEnding = false;
       noteShift(shiftKey);
     },
-    press({ key, shiftKey }: KeyboardEvent, isForArea: boolean): void {
+    rowsAt: (point: Point): readonly MenuRow[] =>
+      tools.flatMap((one) =>
+        one.inPageMenu ? [{ ...one.inPageMenu, choose: () => markAt(one, point) }] : [],
+      ),
+    press(event: KeyboardEvent, isForArea: boolean): void {
+      const { key, shiftKey } = event;
       const [right, down] = arrows[key] ?? [0, 0];
-      if (key === "Enter" || key === " ") {
+      if (isMenuKey(event)) {
+        openMenuAt(at);
+      } else if (key === "Enter" || key === " ") {
         pressByKey(key === " " && (isForArea || !tool?.takesClick));
       } else if (right !== 0 || down !== 0) {
         const far = shiftKey ? 1 : step;

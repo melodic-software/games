@@ -1,11 +1,10 @@
 import { hearFirst } from "./hear-first.ts";
-import { controlUnder } from "./tooltip-text.ts";
 
 interface LongPress {
   readonly root: ShadowRoot;
   readonly signal: AbortSignal;
-  readonly hasTooltip: (control: HTMLElement) => boolean;
-  readonly open: (control: HTMLElement) => boolean;
+  readonly find: (target: EventTarget | null) => HTMLElement | undefined;
+  readonly open: (found: HTMLElement, at: { readonly x: number; readonly y: number }) => boolean;
 }
 interface Press {
   readonly finger: number;
@@ -24,7 +23,7 @@ function swallow(event: Event): void {
   event.stopImmediatePropagation();
 }
 
-export function openOnLongPress({ root, signal, hasTooltip, open }: LongPress): () => void {
+export function openOnLongPress({ root, signal, find, open }: LongPress): () => void {
   const places = { root, signal };
   let press: Press | undefined;
 
@@ -32,15 +31,15 @@ export function openOnLongPress({ root, signal, hasTooltip, open }: LongPress): 
     clearTimeout(press?.opening);
     press = undefined;
   }
-  function rest({ pointerId, clientX, clientY }: PointerEvent, control: HTMLElement): void {
+  function rest({ pointerId, clientX: x, clientY: y }: PointerEvent, found: HTMLElement): void {
     const opening = window.setTimeout(() => {
-      if (press && open(control)) {
+      if (press && open(found, { x, y })) {
         press.isReading = true;
       } else {
         forget();
       }
     }, holdMilliseconds);
-    press = { finger: pointerId, x: clientX, y: clientY, opening, isReading: false, isDown: true };
+    press = { finger: pointerId, x, y, opening, isReading: false, isDown: true };
   }
   function lift({ pointerId }: PointerEvent): void {
     if (press?.finger !== pointerId) {
@@ -60,9 +59,9 @@ export function openOnLongPress({ root, signal, hasTooltip, open }: LongPress): 
     "pointerdown",
     (event) => {
       if (event instanceof PointerEvent && event.isPrimary && event.pointerType === "touch") {
-        const control = controlUnder(event.target);
-        if (control && hasTooltip(control)) {
-          rest(event, control);
+        const found = find(event.target);
+        if (found) {
+          rest(event, found);
         }
       }
     },

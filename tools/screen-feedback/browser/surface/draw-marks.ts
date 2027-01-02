@@ -4,6 +4,7 @@ import { movedApart } from "../../core/apart.ts";
 import type { MovedMark, Places } from "../../core/contracts.ts";
 import { ownKindOf } from "../../core/own-targets.ts";
 import { type Box, type Point, pathOfDrawing } from "../../core/shapes.ts";
+import { contextMenuOf } from "../context-menu-of.ts";
 import { follow } from "./follow.ts";
 import { goTo } from "./go-to.ts";
 import { type Handled, openHandles } from "./handles.ts";
@@ -242,6 +243,7 @@ export function markLayer({
               {
                 class: `badge pin number${kind}${mark.hasUnread ? " has-unread" : ""}`,
                 "data-status": status,
+                ...contextMenuOf("comment", numbered.comment),
                 onclick: () => opened(numbered.comment),
               },
               String(numbered.number),

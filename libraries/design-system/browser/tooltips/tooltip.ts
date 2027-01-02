@@ -1,10 +1,11 @@
+import { withContextMenu } from "../controls/context-menu.ts";
 import { make, say } from "../dom/element.ts";
 import { placeBesideButton, placeBesideRow } from "../placement/place-beside.ts";
 import { hearFirst } from "./hear-first.ts";
 import { followMouse } from "./hover.ts";
 import { followKeyboard } from "./keyboard.ts";
 import { openOnLongPress } from "./long-press.ts";
-import { readLines, takeTitle } from "./tooltip-text.ts";
+import { controlUnder, readLines, takeTitle } from "./tooltip-text.ts";
 
 const waitMilliseconds = 350;
 const leaveMilliseconds = 400;
@@ -135,10 +136,13 @@ export function openTips(root: ShadowRoot): () => void {
   const stopLongPress = openOnLongPress({
     root,
     signal,
-    open: tooltip.open,
-    hasTooltip(control) {
-      tooltip.watch(control);
-      return readLines(control) !== undefined;
+    open: (control) => tooltip.open(control),
+    find(target) {
+      const control = withContextMenu(target) ? undefined : controlUnder(target);
+      if (control) {
+        tooltip.watch(control);
+      }
+      return control && readLines(control) ? control : undefined;
     },
   });
   followKeyboard({

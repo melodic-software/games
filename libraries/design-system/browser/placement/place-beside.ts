@@ -253,7 +253,7 @@ function sizeWithAllRoom(node: HTMLElement): DOMRect {
 
 export function placeBesideButton(
   node: HTMLElement,
-  beside: HTMLElement,
+  beside: Pick<Element, "getBoundingClientRect">,
   { firstRow, isCentered = false }: BesideKey,
 ): void {
   const { right: windowWidth, bottom: windowHeight } = windowBox();

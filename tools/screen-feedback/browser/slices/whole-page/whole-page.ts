@@ -12,6 +12,10 @@ const page: OwnIcon = {
 };
 
 const wholePageKey: PanelSlice<"useTool"> = ({ drafts, session }) => {
+  const comment = (): void => {
+    session.useTool(undefined);
+    drafts.begin({ item: commentOnPage() });
+  };
   const node = quietButton(
     {
       words: "",
@@ -20,13 +24,21 @@ const wholePageKey: PanelSlice<"useTool"> = ({ drafts, session }) => {
       help: word("wholePage.help"),
       letter: "N",
     },
-    () => {
-      session.useTool(undefined);
-      drafts.begin({ item: commentOnPage() });
-    },
+    comment,
   );
   node.append(make("span", { class: "tool-words" }, word("wholePage.name")));
-  return { node: asControl("wholePage", node), place: "tools", show: () => undefined };
+  return [
+    { node: asControl("wholePage", node), place: "tools", show: () => undefined },
+    {
+      place: "context-menu",
+      about: "page",
+      section: "open",
+      nameOf: () => word("menu.page"),
+      actionsOn: () => [
+        { words: word("wholePage.name"), help: word("wholePage.help"), choose: comment },
+      ],
+    },
+  ];
 };
 
 export const wholePage: PanelSlice<"useTool"> = Object.assign(wholePageKey, {

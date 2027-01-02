@@ -20,6 +20,7 @@ import { commentOnPage, isHere } from "../surface/describe.ts";
 import { lookAt, whereIs } from "../surface/look-at.ts";
 import type { Finder } from "../surface/resolve.ts";
 import { warnOfLoss } from "../warn-of-loss.ts";
+import { type MarksAt, openContextMenus } from "./context-menus.ts";
 import { conversation, openConversation } from "./conversation.ts";
 import { openDrafts } from "./drafts.ts";
 import { openFiles, takeFilesOn } from "./files.ts";
@@ -57,6 +58,8 @@ interface Given
   readonly boxesOfCallouts: CalloutsOnPage["boxes"];
   readonly left: LeftBehind | undefined;
   readonly keptFocus: () => KeptFocus;
+  readonly marksAt: MarksAt;
+  readonly signal: AbortSignal;
 }
 
 export function openDesk({
@@ -79,6 +82,8 @@ export function openDesk({
   pictureGaps,
   left: leftBefore,
   keptFocus,
+  marksAt,
+  signal,
 }: Given) {
   let view: View | undefined;
   let choosing:
@@ -175,8 +180,16 @@ export function openDesk({
     ...(pictureGaps !== undefined && { pictureGaps }),
   };
   const keepPlacement: KeepPlacement = (window, change) => keepSetting(`windows.${window}`, change);
+  const parts = slices.flatMap((slice) => slice(desk));
+  const contextMenus = openContextMenus({
+    root,
+    parts: parts.filter((part) => part.place === "context-menu"),
+    marksAt,
+    view: () => view,
+    signal,
+  });
   const panel = openPanel(
-    slices.flatMap((slice) => slice(desk)),
+    parts.filter((part) => part.place !== "context-menu"),
     {
       root,
       keepPlacement,
@@ -400,6 +413,7 @@ export function openDesk({
       }
     },
     openThread,
+    contextMenus,
     letSee,
     drafts,
     focus: panel.focus,

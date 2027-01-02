@@ -9,6 +9,7 @@ import type { KnownComment } from "#core/query.ts";
 import { textOf } from "#core/text.ts";
 import { hasUnreadReply, isStep, timeOfLastReply } from "#core/unread-reply.ts";
 
+import { contextMenuOf } from "../../context-menu-of.ts";
 import { quietButton } from "../../keys.ts";
 import { nameOfMark, nameOfPage } from "../../name-of-mark.ts";
 import { openRows } from "../../rows.ts";
@@ -17,6 +18,7 @@ import type { Drafts, PanelSlice, View } from "../../slice.ts";
 import { iconOfComment } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
 import { isHere } from "../../surface/describe.ts";
+import { waysToComment, waysToRemoveComment } from "./actions-on-comment.ts";
 import { openFind } from "./find.ts";
 
 const styles = new URL("./thread.css", import.meta.url).href;
@@ -46,14 +48,10 @@ interface Section {
   readonly rows: readonly Row[];
 }
 
-const threadList: PanelSlice<"filter" | "sort" | "pass" | "markRead"> = ({
-  screen,
-  openThread,
-  listed,
-  session,
-  drafts,
-  hasReplies,
-}) => {
+type Calls = "filter" | "sort" | "pass" | "markRead" | "withdraw";
+
+const threadList: PanelSlice<Calls> = (desk) => {
+  const { screen, openThread, listed, session, drafts, hasReplies } = desk;
   screen.wear(styles);
   const list = make("ul", { class: "threads", "aria-label": word("thread.list") });
   const shownRows = openRows(list);
@@ -128,6 +126,8 @@ const threadList: PanelSlice<"filter" | "sort" | "pass" | "markRead"> = ({
         tellNews(view);
       },
     },
+    waysToComment(desk),
+    waysToRemoveComment(desk),
   ];
 };
 
@@ -136,10 +136,9 @@ const headOf = (key: string, words: string | HTMLElement) => ({
   content: typeof words === "string" ? words : words.textContent,
   draw: () => make("li", { class: "page" }, words),
 });
-export const thread: PanelSlice<"filter" | "sort" | "pass" | "markRead"> = Object.assign(
-  threadList,
-  { settings: ["controls.search"] as const },
-);
+export const thread: PanelSlice<Calls> = Object.assign(threadList, {
+  settings: ["controls.search"] as const,
+});
 
 const sectionsOf = (
   known: readonly KnownComment[],
@@ -183,7 +182,7 @@ const draw = (row: Row, acts: Acts): HTMLElement => {
   const { targetToShow, isUnread, isOpened } = row;
   return make(
     "li",
-    { class: "thread-row" },
+    { class: "thread-row", ...contextMenuOf("comment", id) },
     make(
       "button",
       {

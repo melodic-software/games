@@ -1,4 +1,4 @@
-import type { IconName, OwnIcon } from "@melodic-software/design-system";
+import type { IconName, MenuRow, OwnIcon } from "@melodic-software/design-system";
 import type { FileLimits, PictureLimits } from "@melodic-software/message-composer";
 
 import type { LookValues } from "../core/built-in.ts";
@@ -44,6 +44,7 @@ export interface Tool {
   readonly takesClick: boolean;
   readonly makesBox: boolean;
   readonly takesTool?: true;
+  readonly inPageMenu?: Pick<MenuRow, "words" | "help">;
   draw(stroke: Stroke): string;
   mark(stroke: Stroke, first: Element, host: Element): Mark | undefined;
   begin?(): Mark | undefined;
@@ -77,7 +78,7 @@ export interface Drafts {
   canRedo(): boolean;
   redo(): Promise<void>;
   clearMarks(): void;
-  deleteDraft(): void;
+  deleteDraft(id?: string): void;
   write(words: string): void;
   revise(item: Comment | Reply): void;
   attach(id: string, file: UnstoredFile & { readonly type: string }): void;
@@ -170,8 +171,15 @@ export interface PanelWindow extends Shown {
   opened?(): void;
 }
 export type Contribution = PanelPart | PanelWindow;
+export interface ContextActions {
+  readonly place: "context-menu";
+  readonly about: string;
+  readonly section: "open" | "change" | "remove";
+  nameOf?(id: string, view: View): string | undefined;
+  actionsOn(id: string, view: View): readonly MenuRow[];
+}
 export interface PanelSlice<Call extends keyof PanelCalls = keyof PanelCalls> {
-  (desk: Desk<Call>): Contribution | readonly Contribution[];
+  (desk: Desk<Call>): Contribution | readonly (Contribution | ContextActions)[];
   readonly settings?: readonly SettingName[];
   readonly inside?: readonly PanelSlice[];
 }

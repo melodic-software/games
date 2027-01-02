@@ -1,9 +1,10 @@
 export { type Saving, saving } from "./autosave/autosave.ts";
 export { saveQueue } from "./autosave/save-queue.ts";
 export { button, quietButton, setLatched, setWords } from "./controls/button.ts";
+export { hearContextMenus, isMenuKey, type PointInWindow } from "./controls/context-menu.ts";
 export { type CountBadge, countBadge } from "./controls/count-badge.ts";
 export { type IconName, icon, type OwnIcon } from "./controls/icon.ts";
-export { openMenu } from "./controls/menu.ts";
+export { type MenuRow, openMenu } from "./controls/menu.ts";
 export { type RadioGroup, radioGroup } from "./controls/radio-group.ts";
 export { type ResetButton, resetButton } from "./controls/reset-button.ts";
 export { followDrag } from "./controls/sliders/drag.ts";

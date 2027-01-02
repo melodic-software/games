@@ -42,7 +42,7 @@ function download(content: Uint8Array<ArrayBuffer>, name: string): void {
   setTimeout(() => URL.revokeObjectURL(address), patienceMilliseconds);
 }
 
-export const copy: PanelSlice<never> = ({ drafts, files, explain }) => {
+export const copy: PanelSlice<never> = ({ drafts, files, explain, tellTrouble }) => {
   let last: View | undefined;
   const told = make("p", { class: "told", role: "status" });
 
@@ -110,14 +110,37 @@ export const copy: PanelSlice<never> = ({ drafts, files, explain }) => {
       run(copyText),
     ),
   ];
-  return {
-    node: make("div", { class: "extras copy" }, ...keys, told),
-    place: "body",
-    show(view) {
-      last = view;
-      for (const key of keys) {
-        key.disabled = view.comments.size === 0;
-      }
+  return [
+    {
+      node: make("div", { class: "extras copy" }, ...keys, told),
+      place: "body",
+      show(view) {
+        last = view;
+        for (const key of keys) {
+          key.disabled = view.comments.size === 0;
+        }
+      },
     },
-  };
+    {
+      place: "context-menu",
+      about: "comment",
+      section: "change",
+      actionsOn(id, { comments }) {
+        const known = comments.get(id);
+        return known
+          ? [
+              {
+                words: word("copy.text"),
+                help: word("copy.oneHelp"),
+                choose() {
+                  navigator.clipboard
+                    .writeText(commentsAsText([known]))
+                    .catch(() => tellTrouble(word("copy.oneNotCopied")));
+                },
+              },
+            ]
+          : [];
+      },
+    },
+  ];
 };

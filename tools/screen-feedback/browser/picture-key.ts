@@ -61,7 +61,7 @@ export function pictureKey(
         },
       },
     ];
-    closeMenu = openMenu(key, word("picture.add"), rows, pictureGaps);
+    closeMenu = openMenu(key, word("picture.add"), rows, { note: pictureGaps });
   };
   const key = asControl("screenshot", quietButton(face, press));
   return {

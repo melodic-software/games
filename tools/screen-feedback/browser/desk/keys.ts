@@ -1,3 +1,5 @@
+import { isMenuKey } from "@melodic-software/design-system";
+
 import type { Values } from "../../core/settings.ts";
 import type { DocumentSession } from "../../core/wire.ts";
 import { isShortcut } from "../shortcut.ts";
@@ -66,7 +68,8 @@ export function openKeys(given: Given) {
       if (isOn() && desk?.undoesByKey(event)) {
         return true;
       }
-      if (!isOn() || ctrlKey || metaKey || altKey || key === "Tab" || /^F\d+$/.test(key)) {
+      const isForBrowser = key === "Tab" || (/^F\d+$/.test(key) && !isMenuKey(event));
+      if (!isOn() || ctrlKey || metaKey || altKey || isForBrowser) {
         return false;
       }
       event.preventDefault();
