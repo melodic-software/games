@@ -29,7 +29,7 @@ const keyUnder = `(root) => {
     for (const key of root.querySelectorAll(".page-lists button")) {
       const r = key.getBoundingClientRect(); const [top, bottom] = [Math.max(a.top, r.top), Math.min(a.bottom, r.bottom)];
       const [x, y] = [r.x + r.width / 2, (top + bottom) / 2];
-      if (bottom - top > 4 && x > a.left && x < a.right && key.ariaLabel.startsWith("Load")) return { x, y, name: key.ariaLabel + ", " + Math.round(bottom - top) + " of " + Math.round(r.height) + " px under the answer" };
+      if (bottom - top > 4 && x > a.left && x < a.right && /^(Load|Reload)/.test(key.ariaLabel)) return { x, y, name: key.ariaLabel + ", " + Math.round(bottom - top) + " of " + Math.round(r.height) + " px under the answer" };
     }
   }
   return null;

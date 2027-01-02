@@ -43,7 +43,7 @@ test("no text of the tool has a word that was replaced", (t) => {
   assert.ok(files.length >= 5, `There are only ${files.join(", ")}.`);
   const found = files.flatMap((path) =>
     textsOf(read(join(root, path)))
-      .filter((words) => words !== "Keys")
+      .filter((words) => !["Keys", "Keyboard shortcuts"].includes(words))
       .flatMap(replacedIn)
       .map((words) => `${path}: ${words}`),
   );

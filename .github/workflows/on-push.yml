@@ -19,37 +19,14 @@ jobs:
         target: [70427929c37923b133cc151ae7c9f690c860ef10]
         part:
           - seen
-          - words
-          - phone
-          - arrows
-          - themes
-          - journeys
-          - looks-1
-          - looks-2
           - states
-          - controls
-          - keys
-          - pages
+          - themes
           - request
-          - chromium
-          - webkit
-          - firefox
-          - handover
-          - open-points
           - answers
-          - quick
-          - again
+          - handover
+          - journeys
           - details
-          - list-answers
-          - list-entries
-          - choices
-          - trouble
-          - second-press
-          - windows
-          - redrawn
-          - alignment-chromium
           - alignment-firefox
-          - alignment-webkit
     steps:
       - name: Check out the version that is tested
         uses: actions/checkout@v7

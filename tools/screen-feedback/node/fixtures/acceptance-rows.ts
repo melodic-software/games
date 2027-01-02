@@ -321,7 +321,7 @@ interface Drawn {
 }
 const drawnIn = (one: Element): Drawn[] => {
   const box = one.getBoundingClientRect();
-  const isCard = one.matches(".theme-card, .file");
+  const isCard = one.matches(".theme-card, .file, .number");
   if (one.localName === "svg" || isCard || (hasBody(one) && box.height < 120)) {
     return [{ name: nameOf(one.closest("button") ?? one), box: plain(box) }];
   }

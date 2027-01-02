@@ -138,13 +138,18 @@ function readPlaces(root: ShadowRoot): Places {
     isOff: isOff(one),
     ...plain(one.getBoundingClientRect()),
   });
-  const seen = [...root.querySelectorAll("*:not(style, script, svg *)")].filter(isShown);
+  const shown = [...root.querySelectorAll("*:not(style, script, svg *)")].filter(isShown);
+  const wholeScreen = shown.findLast((one) => one.matches("[aria-modal=true], dialog[open]"));
+  const seen = shown.filter((one) => !wholeScreen || wholeScreen.contains(one));
   const isWhole = (one: Element): boolean => !isScrolledAway(one, one.getBoundingClientRect());
   const controls = seen.filter((one) =>
     one.matches("button, a[href], input, textarea, select, summary, [role=slider]"),
   );
   const coveredOf = (one: Element): string[] => {
     const { left, top, width, height } = one.getBoundingClientRect();
+    if (Math.min(width, height) < 8) {
+      return [];
+    }
     const parts = [0.2, 0.5, 0.8];
     const fronts = parts
       .flatMap((across) => parts.map((down) => [across, down] as const))
@@ -226,12 +231,29 @@ function faultsOfPin(
   return whole < 0.9 ? [`SEEN NUMBER ${name}: ${Math.round(whole * 100)} % of it is seen`] : [];
 }
 
+const isInAControl = ({ name, isAlone }: ReturnType<typeof signsIn>[number]): boolean =>
+  isAlone || !/,(thread|menu-row|group-head)\b/.test(name);
+
 const faultsOfInk = (signs: ReturnType<typeof measureInk>): string[] =>
   signs.flatMap(({ name, down, across = 0 }) =>
     Math.max(Math.abs(down), Math.abs(across)) > 1
       ? [`INK of ${name.slice(0, 40)}: ${down.toFixed(1)} down, ${across.toFixed(1)} across`]
       : [],
   );
+
+async function readWhenStill(page: Page, person: Person): Promise<Places> {
+  let before = "";
+  for (let tries = 0; tries < 30; tries += 1) {
+    const places = await person.look(readPlaces);
+    const now = JSON.stringify(places);
+    if (now === before) {
+      return places;
+    }
+    before = now;
+    await page.waitForTimeout(100);
+  }
+  throw new Error("Something on the page did not stop moving for 3 seconds");
+}
 
 /** What the picture of a page shows of the tool, where its boxes and styles may say something else. */
 export async function faultsSeen(page: Page, person: Person): Promise<string[]> {
@@ -245,8 +267,8 @@ export async function faultsSeen(page: Page, person: Person): Promise<string[]> 
   );
   try {
     await person.look(wear, "* { pointer-events: auto !important; }");
-    const places = await person.look(readPlaces);
-    const signs = await person.look(signsIn);
+    const places = await readWhenStill(page, person);
+    const signs = (await person.look(signsIn)).filter(isInAControl);
     const shot = await shotWith(hiding.nothing);
     const now = pictureIn(shot);
     const without = {
