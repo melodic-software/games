@@ -12,8 +12,8 @@ const thisComputer = /^(?:::ffff:)?127\.|^::1$/;
 export const isReading = ({ method }: Pick<Request, "method">): boolean =>
   method === "GET" || method === "HEAD";
 
-export const isForSocket = ({ headers }: Pick<Request, "headers">): boolean =>
-  headers.upgrade?.toLowerCase() === "websocket";
+const isForSocket = ({ headers }: Pick<Request, "headers">): boolean =>
+  headers.upgrade !== undefined;
 
 /** The one place that decides who gets an answer. `ownName` is that of a page below .localhost. */
 export function refuseStrangers(request: Request, isOpenToAll: boolean, ownName?: string): void {

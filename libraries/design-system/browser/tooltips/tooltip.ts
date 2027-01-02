@@ -6,9 +6,8 @@ import { followKeyboard } from "./keyboard.ts";
 import { openOnLongPress } from "./long-press.ts";
 import { readLines, takeTitle } from "./tooltip-text.ts";
 
-const nameMilliseconds = 700;
-const explanationMilliseconds = 1500;
-const crossingMilliseconds = 300;
+const waitMilliseconds = 350;
+const leaveMilliseconds = 400;
 const textSources = ["title", "aria-label", "aria-description"];
 const closingKinds = ["pointerdown", "keydown", "wheel"] as const;
 
@@ -47,20 +46,19 @@ function makeCard() {
       node.hidePopover();
     }
   };
-  function show(control: HTMLElement, isExplained: boolean): boolean {
+  function show(control: HTMLElement): boolean {
     const lines = control.checkVisibility() && isInView(control) ? readLines(control) : undefined;
-    if (!(lines && (isExplained || lines.name))) {
+    if (!lines) {
       hide();
       return false;
     }
     say(name, lines.name);
     say(key, lines.key);
     say(second, lines.description);
-    first.hidden = lines.name === "" && lines.key === "";
-    name.hidden = lines.name === "";
+    first.hidden = lines.name === "";
     key.hidden = lines.key === "";
-    second.hidden = !isExplained || lines.description === "";
-    node.togglePopover(true);
+    second.hidden = lines.description === "";
+    node.showPopover();
     const menu = control.closest<HTMLElement>("[role=menu]");
     if (menu) {
       placeBesideRow(node, control, menu);
@@ -75,7 +73,6 @@ function makeCard() {
 function makeTooltip() {
   const { node, show, hide } = makeCard();
   let shown: HTMLElement | undefined;
-  let isExplained = false;
   let coming: HTMLElement | undefined;
   let opening = 0;
   let closing = 0;
@@ -83,7 +80,7 @@ function makeTooltip() {
     for (const { target } of changes) {
       takeTitle(target as HTMLElement);
     }
-    if (shown && changes.some(({ target }) => target === shown) && !show(shown, isExplained)) {
+    if (shown && changes.some(({ target }) => target === shown) && !show(shown)) {
       close();
     }
   });
@@ -92,31 +89,17 @@ function makeTooltip() {
     takeTitle(control);
     texts.observe(control, { attributeFilter: textSources });
   }
-  function cancelOpening(control: HTMLElement | undefined): void {
-    if (coming === control) {
-      clearTimeout(opening);
-      coming = undefined;
-    }
-  }
-  function stay(): void {
+  function close(): void {
+    clearTimeout(opening);
     clearTimeout(closing);
-    closing = 0;
-  }
-  function closeShown(): void {
-    stay();
-    cancelOpening(shown);
+    coming = undefined;
     shown = undefined;
     hide();
   }
-  function close(): void {
-    cancelOpening(coming);
-    closeShown();
-  }
-  function reveal(control: HTMLElement, isWhole: boolean, isByKeyboard = false): boolean {
-    stay();
+  function open(control: HTMLElement, isByKeyboard = false): boolean {
+    close();
     node.inert = isByKeyboard;
-    isExplained = isWhole;
-    shown = show(control, isWhole) ? control : undefined;
+    shown = show(control) ? control : undefined;
     return shown !== undefined;
   }
   return {
@@ -124,19 +107,11 @@ function makeTooltip() {
     get control() {
       return shown;
     },
-    get isCrossed() {
-      return closing !== 0;
-    },
     watch,
-    open(control: HTMLElement): boolean {
-      close();
-      return reveal(control, true);
-    },
+    open,
     close,
-    closeShown,
-    cancelOpening,
     follow(): void {
-      if (shown && !show(shown, isExplained)) {
+      if (shown && !show(shown)) {
         close();
       }
     },
@@ -144,22 +119,19 @@ function makeTooltip() {
       watch(control);
       clearTimeout(opening);
       coming = control;
-      opening = window.setTimeout(() => {
-        reveal(control, false, isByKeyboard);
-        opening = window.setTimeout(() => {
-          coming = undefined;
-          reveal(control, true, node.inert);
-        }, explanationMilliseconds - nameMilliseconds);
-      }, nameMilliseconds);
+      opening = window.setTimeout(() => open(control, isByKeyboard), waitMilliseconds);
+    },
+    cancelOpening(control: HTMLElement): void {
+      if (coming === control) {
+        clearTimeout(opening);
+        coming = undefined;
+      }
     },
     closeSoon(): void {
-      stay();
-      closing = window.setTimeout(closeShown, crossingMilliseconds);
+      clearTimeout(closing);
+      closing = window.setTimeout(close, leaveMilliseconds);
     },
-    stay(): void {
-      stay();
-      node.inert = false;
-    },
+    stay: (): void => clearTimeout(closing),
     remove(): void {
       close();
       texts.disconnect();

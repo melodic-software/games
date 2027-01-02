@@ -193,7 +193,7 @@ function placeIn({ width, height }: Card, { things, room, gap, grips = [] }: Sur
 export function placeBeside(node: HTMLElement, around: Surroundings): number {
   const { room, gap } = around;
   const { style } = node;
-  const scrolled = [node, ...node.querySelectorAll("*")]
+  const scrolled = [...node.querySelectorAll("*")]
     .filter(({ scrollTop }) => scrollTop !== 0)
     .map((one) => [one, one.scrollTop] as const);
   style.maxWidth = "";

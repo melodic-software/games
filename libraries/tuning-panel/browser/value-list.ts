@@ -103,14 +103,6 @@ export function valueList(
       ? [state.subject, ...book.subjects.filter((one) => one !== state.subject)]
       : [state.subject];
 
-  function unfold(row: Row): void {
-    const group = groupOf(row);
-    if (group && !group.isOpen) {
-      group.isOpen = true;
-      group.show(kept);
-    }
-  }
-
   const isInUse = (row: Row): boolean =>
     kept?.has(row) === true && row.node.querySelector(".held, :focus-visible") !== null;
 
@@ -192,19 +184,18 @@ export function valueList(
     },
     hold({ subject, id }) {
       const row = rowsHere().find(({ spot }) => spot.subject === subject && spot.id === id);
-      if (row) {
-        unfold(row);
-        row.node.querySelector<HTMLElement>(rowStop)?.focus({ preventScroll: true });
-        row.node.scrollIntoView({ block: "center" });
+      const group = row && groupOf(row);
+      if (group && !group.isOpen) {
+        group.isOpen = true;
+        group.show(kept);
       }
+      row?.node.querySelector<HTMLElement>(rowStop)?.focus({ preventScroll: true });
+      row?.node.scrollIntoView({ block: "center" });
     },
     fold: () => rowsHere().some((row) => !row.node.hidden && row.fold()),
     bringIn(isMeant) {
       const row = rowsHere().find((one) => !one.node.hidden && isMeant(one.spot));
-      if (row) {
-        unfold(row);
-        row.node.scrollIntoView({ block: "nearest" });
-      }
+      row?.node.scrollIntoView({ block: "nearest" });
     },
   };
 }

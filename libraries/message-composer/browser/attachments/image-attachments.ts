@@ -158,7 +158,7 @@ export function choosePictures(given: Given): ChosenPictures {
     }
     namesOfDrawn.set(taken, file.name);
     put([...pictures(), taken]);
-    return !areFiles && (await isMoving(file).catch(() => false))
+    return !areFiles && (await isMoving(file))
       ? word("pictures.still", { name: file.name })
       : undefined;
   }
@@ -174,7 +174,6 @@ export function choosePictures(given: Given): ChosenPictures {
             tell([...told.add(said)].join(" "));
           }
         })
-        .catch(reportError)
         .finally(() => {
           coming -= 1;
         });

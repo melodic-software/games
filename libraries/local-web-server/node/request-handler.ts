@@ -7,7 +7,7 @@ import { inspect } from "node:util";
 import { LocalFile, pour, sendFile } from "./file-at.ts";
 import { Refusal } from "./http-error.ts";
 import words from "./local-web-server.en.json" with { type: "json" };
-import { isForSocket, isReading, refuseStrangers } from "./same-origin.ts";
+import { isReading, refuseStrangers } from "./same-origin.ts";
 
 export interface Asked {
   /**
@@ -83,9 +83,6 @@ export async function sendAnswer(
   }
 }
 
-export const hasSockets = ({ answers }: Given): boolean =>
-  Object.keys(answers).some((address) => address.startsWith(`${forSockets} `));
-
 export async function joinSocket(
   given: Given,
   request: IncomingMessage,
@@ -94,17 +91,11 @@ export async function joinSocket(
 ): Promise<void> {
   page.on("error", () => page.destroy());
   try {
-    const program = isForSocket(request) ? await answerTo(given, request, forSockets) : undefined;
+    const isForSocket = request.headers.upgrade?.toLowerCase() === "websocket";
+    const program = isForSocket ? await answerTo(given, request, forSockets) : undefined;
     if (!(program instanceof Duplex)) {
       throw new Refusal(words.nothingHere, http.HTTP_STATUS_NOT_FOUND);
     }
-    page.once("close", () => program.destroy());
-    if (page.destroyed) {
-      program.destroy();
-      return;
-    }
-    program.write(headOf(request), "latin1");
-    const isJoined = await hasAgreed(program);
     program.on("error", () => page.destroy());
     program.once("close", () => {
       if (program.readableEnded) {
@@ -113,11 +104,13 @@ export async function joinSocket(
         page.destroy();
       }
     });
-    if (program.destroyed) {
-      page.destroy();
+    page.once("close", () => program.destroy());
+    if (page.destroyed) {
+      program.destroy();
       return;
     }
-    if (isJoined) {
+    program.write(headOf(request), "latin1");
+    if (await hasAgreed(program)) {
       program.write(head);
       page.pipe(program);
     } else {
