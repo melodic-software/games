@@ -13,14 +13,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [pictures-with]
+        part: [count]
     steps:
       - name: Check out Repair
         uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: 2aac38d9a190b3fd701608918849b7bbf6da7dc0
+          ref: eb9e7e143a59e8ae45a13f34e7a13f281ace621d
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -37,31 +37,40 @@ jobs:
           NEEDS_ALL_BROWSERS: "true"
         run: |
           mkdir -p "$RUNNER_TEMP/pictures"
-          cat > node/shots.browser.test.ts <<'EOF'
+          cat > node/count.browser.test.ts <<'EOF'
           import { test } from "node:test";
-          import { newProfile } from "./fixtures/ordinary-browsers.ts";
+          import { kinds, newProfile } from "./fixtures/ordinary-browsers.ts";
           import { personAt } from "./fixtures/person.ts";
           import { serveWithTool } from "./fixtures/served-site.ts";
           import { comment } from "./fixtures/stage.ts";
-          const shot = (page, name) => page.screenshot({ path: process.env.RUNNER_TEMP + "/pictures/" + name + ".png" });
-          for (const [name, size, media] of [["1280-light", { width: 1280, height: 800 }, {}], ["1280-dark", { width: 1280, height: 800 }, { colorScheme: "dark" }], ["390", { width: 390, height: 844 }, {}], ["zoom-200", { width: 640, height: 400 }, {}], ["forced", { width: 1280, height: 800 }, { forcedColors: "active" }]]) test(name, { timeout: 90000 }, async () => {
+          for (const kind of kinds) test(kind, { timeout: 120000 }, async () => {
             await using cleanUp = new AsyncDisposableStack();
             const { url } = await serveWithTool(cleanUp);
-            const profile = await newProfile("chromium", cleanUp, { viewport: size }); await profile.grantPermissions(["clipboard-read", "clipboard-write"]);
+            const profile = await newProfile(kind, cleanUp);
             const page = await profile.newPage();
-            await page.emulateMedia(media); await page.goto(url + "page");
-            if (name.endsWith("dark")) await page.addStyleTag({ content: "html, body { background: #101418; color: #eee }" });
+            await page.goto(url + "page");
             const person = await personAt(page); await comment(page, person, "#save"); await person.shows(["1"]);
-            const right = async () => { const { x, y } = await person.pinAt("1"); await page.mouse.click(x, y, { button: "right" }); };
-            await right(); await person.press("Copy as text"); await page.waitForTimeout(400); await shot(page, name + "-5-copied");
-            await right(); await person.click("[role=menuitem]"); await page.waitForTimeout(500); await person.press("Copy as text"); await page.waitForTimeout(500); await shot(page, name + "-6-open-copied");
-            await person.press("Send now"); await page.waitForTimeout(1200); await right(); await person.click("[role=menuitem]"); await page.waitForTimeout(600); await shot(page, name + "-8-open-sent"); await person.press("Close"); await page.waitForTimeout(300); await comment(page, person, "h1"); const last = (await person.numbers()).at(-1); void last;
-            { const { x, y } = await person.pinAt("2"); await page.mouse.click(x, y, { button: "right" }); } await person.press("Delete"); await page.waitForTimeout(500); await shot(page, name + "-7-deleted");
+            await page.waitForTimeout(500);
+            const list = () => person.look((root) => [...root.querySelectorAll("button, input, textarea, select, summary, a[href], [role], [title], [aria-description]")].filter((o) => o.checkVisibility()).map((o) => { const b = o.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, in: root.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest("button, input, textarea, a, summary, [title]") === o, tag: o.localName, role: o.getAttribute("role"), text: o.textContent.replaceAll(/\s+/g, " ").trim().slice(0, 60), kbd: [...o.querySelectorAll("kbd")].map((k) => k.textContent).join(), label: o.ariaLabel, title: o.title, says: o.ariaDescription, keys: o.getAttribute("aria-keyshortcuts") }; }));
+            const all = await list();
+            if (kind === "chromium") for (const { x, y, ...one } of all) console.log("CONTROL " + JSON.stringify(one));
+            await person.look((root) => { const tip = root.querySelector(".tip"); globalThis.opened = []; tip.addEventListener("toggle", (e) => { if (e.newState === "open") globalThis.opened.push(tip.textContent.slice(0, 40)); }); });
+            const points = all.filter((o) => o.in).sort((a, b) => a.y - b.y || a.x - b.x);
+            const count = async (name, each) => {
+              await page.mouse.move(5, 5); await page.waitForTimeout(700); await page.evaluate(() => { globalThis.opened.length = 0; });
+              const from = Date.now();
+              for (const [at, { x, y }] of points.entries()) { await page.mouse.move(x, y); const due = from + (at + 1) * each; await page.waitForTimeout(Math.max(0, due - Date.now())); }
+              const took = Date.now() - from; await page.mouse.move(5, 5); await page.waitForTimeout(600);
+              console.log("COUNT " + JSON.stringify({ kind, name, controls: points.length, took, opened: await page.evaluate(() => globalThis.opened) }));
+            };
+            await count("path of 2 s", 2000 / points.length);
+            await count("half a second on each", 500);
+            await person.press("Settings"); await person.sees("Theme");
+            if (kind === "chromium") for (const { x, y, ...one } of await list()) console.log("SETTINGS " + JSON.stringify(one));
           });
           EOF
           case "$PART" in
-            pictures-with) node --test node/shots.browser.test.ts ;;
-            menus) node --test --test-concurrency=2 node/context-menus.browser.test.ts ../../libraries/design-system/browser/controls/*.browser.test.ts ;;
+            count) node --test --test-concurrency=1 node/count.browser.test.ts ;;
           esac
       - name: Keep the pictures
         if: ${{ !cancelled() }}
