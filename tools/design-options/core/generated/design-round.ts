@@ -56,7 +56,7 @@ export interface Piece {
   height: number;
 }
 /**
- * The running game beside the pictures. It must answer design-round-message/1. Left out, the round has pictures, films and sounds only.
+ * The running game beside the pictures. It must answer design-round-message/1. Left out, the round has pictures, videos and sounds only.
  */
 export interface Game {
   name: string;

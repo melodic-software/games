@@ -94,6 +94,7 @@ test(
         customLogger: { ...createLogger("silent"), warn: (words) => told.push(words) },
         plugins: [
           forVite("talks", { answers: { "WEBSOCKET /talk": program.reach } }),
+          forVite("answers", { answers: { "WEBSOCKET /answer": program.reach } }),
           forVite("only-reads", { answers: { "GET /only-read": () => "read" } }),
         ],
         optimizeDeps: { noDiscovery: true },
@@ -104,19 +105,25 @@ test(
     };
     assert.equal(site.listenerCount("upgrade"), 0);
     await open(true);
+    assert.equal(told.length, 2);
     assert.match(
-      told.join("\n"),
+      told[0] ?? "",
       /^"talks" cannot open WebSocket connections, .*server: { middlewareMode: { server } }\.$/,
     );
-    const { middlewares } = await open({ server: site });
-    assert.equal(told.length, 1);
+    const vite = await open({ server: site });
+    assert.equal(told.length, 2);
     assert.equal(site.listenerCount("upgrade"), 1, "a plugin that only reads takes no sockets");
-    site.on("request", middlewares).listen(0, "127.0.0.1");
+    await vite.restart();
+    assert.equal(site.listenerCount("upgrade"), 1, "a second start takes the place of the first");
+    site.on("request", vite.middlewares).listen(0, "127.0.0.1");
     context.after(() => site.close());
     await once(site, "listening");
     const address = `http://127.0.0.1:${(site.address() as AddressInfo).port}/`;
     const socket = await askForSocket(address, "/talk");
-    assert.ok(typeof socket === "object", "a socket");
+    const other = await askForSocket(address, "/answer");
+    assert.ok(typeof socket === "object" && typeof other === "object", "two sockets");
     socket.destroy();
+    other.destroy();
+    assert.equal(await askForSocket(address, "/elsewhere"), 404, "no socket is left open");
   },
 );

@@ -91,7 +91,8 @@ export async function joinSocket(
 ): Promise<void> {
   page.on("error", () => page.destroy());
   try {
-    const program = await answerTo(given, request, forSockets);
+    const isForSocket = request.headers.upgrade?.toLowerCase() === "websocket";
+    const program = isForSocket ? await answerTo(given, request, forSockets) : undefined;
     if (!(program instanceof Duplex)) {
       throw new Refusal(words.nothingHere, http.HTTP_STATUS_NOT_FOUND);
     }
@@ -109,15 +110,37 @@ export async function joinSocket(
       return;
     }
     program.write(headOf(request), "latin1");
-    program.write(head);
-    page.pipe(program).pipe(page);
+    if (await hasAgreed(program)) {
+      program.write(head);
+      page.pipe(program);
+    } else {
+      page.resume();
+      program.end();
+    }
+    program.pipe(page);
   } catch (error) {
+    if (page.destroyed) {
+      return;
+    }
     const status = error instanceof Refusal ? error.status : http.HTTP_STATUS_INTERNAL_SERVER_ERROR;
     if (!(error instanceof Refusal)) {
       process.emitWarning(inspect(error));
     }
     page.end(`HTTP/1.1 ${status} ${STATUS_CODES[status]}\r\nconnection: close\r\n\r\n`);
   }
+}
+const agreement = "HTTP/1.1 101 ";
+
+async function hasAgreed(program: Duplex): Promise<boolean> {
+  let begun = Buffer.alloc(0);
+  for await (const piece of program.iterator({ destroyOnReturn: false })) {
+    begun = Buffer.concat([begun, piece]);
+    if (begun.length >= agreement.length) {
+      break;
+    }
+  }
+  program.unshift(begun);
+  return begun.toString("latin1").startsWith(agreement);
 }
 function headOf({ method, url, rawHeaders }: IncomingMessage): string {
   const lines = rawHeaders.flatMap((name, at) =>

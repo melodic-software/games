@@ -115,7 +115,7 @@
       "type": "object",
       "additionalProperties": false,
       "required": ["name", "address"],
-      "description": "The running game beside the pictures. It must answer design-round-message/1. Left out, the round has pictures, films and sounds only.",
+      "description": "The running game beside the pictures. It must answer design-round-message/1. Left out, the round has pictures, videos and sounds only.",
       "properties": {
         "name": {
           "type": "string",

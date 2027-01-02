@@ -59,6 +59,59 @@ for (const forcedColors of ["none", "active"] as const) {
   );
 }
 
+test("In forced colors a wrong field looked like every other.", inBrowser, async (t) => {
+  const page = await openControls(t, { set: "light" });
+  await page.emulateMedia({ forcedColors: "active" });
+  const [wrong, right] = await Promise.all(
+    ["Wrong", "Name"].map((name) =>
+      page
+        .getByRole("textbox", { name })
+        .first()
+        .evaluate((one) => getComputedStyle(one).borderStyle),
+    ),
+  );
+  assert.notEqual(wrong, right);
+});
+
+test("The ring went while the keyboard held a button down.", inBrowser, async (t) => {
+  const page = await openControls(t);
+  const save = page.getByRole("button", { name: "Save" }).first();
+  await page.keyboard.press("Shift");
+  await save.focus();
+  await page.keyboard.down(" ");
+  const held = await save.evaluate((one) => [
+    one.matches(":active"),
+    getComputedStyle(one).clipPath,
+  ]);
+  assert.deepEqual(held, [true, "none"]);
+});
+
+test("a search is cleared by a sign in the color of its words", inBrowser, async (t) => {
+  const page = await openControls(t, { set: "light" });
+  const search = page.getByRole("searchbox").first();
+  await search.hover();
+  const { x = 0, y = 0, width = 0, height = 0 } = (await search.boundingBox()) ?? {};
+  const clip = { x: x + width - 36, y: y + 6, width: 30, height: height - 12 };
+  const picture = (await page.screenshot({ clip })).toString("base64");
+  const seen = await page.evaluate(async (data) => {
+    const image = await createImageBitmap(await (await fetch(data)).blob());
+    const pen = new OffscreenCanvas(image.width, image.height).getContext("2d");
+    pen?.drawImage(image, 0, 0);
+    const colors = pen?.getImageData(0, 0, image.width, image.height).data ?? [];
+    const pixels = Array.from({ length: colors.length / 4 }, (_, at) => [
+      colors[4 * at] ?? 0,
+      colors[4 * at + 2] ?? 0,
+    ]);
+    return {
+      dark: pixels.filter(([red = 0]) => red < 120).length > 10,
+      blue: pixels.filter(([red = 0, blue = 0]) => blue - red > 40).length,
+    };
+  }, `data:image/png;base64,${picture}`);
+  assert.deepEqual(seen, { dark: true, blue: 0 });
+  await page.mouse.click(x + width - 21, y + height / 2);
+  assert.equal(await search.inputValue(), "");
+});
+
 test("each drawing stands in the middle of its square", inBrowser, async (t) => {
   const page = await openControls(t);
   const off = await page.evaluate(async (names) => {

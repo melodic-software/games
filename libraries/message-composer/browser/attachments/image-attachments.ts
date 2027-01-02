@@ -52,7 +52,9 @@ function smallPicture(picture: Blob): HTMLElement {
   );
   return canvas;
 }
-const nameOf = (file: Blob): string => (file instanceof File ? file.name : file.type);
+const namesOfDrawn = new WeakMap<Blob, string>();
+const nameOf = (file: Blob): string =>
+  file instanceof File ? file.name : (namesOfDrawn.get(file) ?? file.type);
 
 export function smallFile(file: Blob): readonly HTMLElement[] {
   const name = make("span", { class: "writing-name" }, nameOf(file));
@@ -154,6 +156,7 @@ export function choosePictures(given: Given): ChosenPictures {
     if (chosen.length >= most) {
       return word(`${noun}.most`, { most });
     }
+    namesOfDrawn.set(taken, file.name);
     put([...pictures(), taken]);
     return !areFiles && (await isMoving(file))
       ? word("pictures.still", { name: file.name })

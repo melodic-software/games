@@ -27,11 +27,24 @@
 }
 .request-head {
   display: flex;
-  align-items: center;
-  gap: var(--space-near);
-}
-.request-head:has(.request-about:empty) {
   align-items: baseline;
+  gap: var(--space);
+}
+.desk[data-small] .name:has(> .request-in-header:not([hidden])):not(:has(.collapse)) {
+  align-items: baseline;
+}
+.desk[data-small] .name:has(> .request-in-header:not([hidden])) > .presence {
+  &::before {
+    content: "\200b";
+    width: 0;
+  }
+  &::before,
+  & > .presence-icon {
+    grid-area: 1 / 1;
+  }
+}
+.request-head:has(> .collapse) {
+  align-items: center;
 }
 .request-head > div {
   flex: 1;
@@ -41,6 +54,11 @@
   font-size: var(--large);
   line-height: 1.25;
   text-wrap: pretty;
+}
+.request-title,
+.request-name {
+  margin-left: calc(-1 * var(--space-tight));
+  padding-left: var(--space-tight);
 }
 .request-title,
 .request-name,
@@ -180,7 +198,7 @@
   align-items: center;
   gap: var(--space-near);
 }
-.request-foot > .collapse {
+.request .collapse {
   gap: var(--space-tight);
 }
 .request-foot > .button {
@@ -190,6 +208,9 @@
 }
 .request-foot > .button[disabled] {
   visibility: hidden;
+}
+.request-in-footer:has(> [data-sent]) {
+  display: none;
 }
 .request-core.is-list > .button {
   justify-self: end;
@@ -227,22 +248,8 @@
   gap: var(--space-near);
 }
 .own-words {
+  --key: calc(2.25 * var(--u));
   scroll-margin: var(--space-near);
-  field-sizing: content;
-  width: 100%;
-  min-height: calc(2.25 * var(--u));
-  max-height: calc(4lh + 20px);
-  padding: calc((2.25 * var(--u) - 1lh) / 2) var(--space-near);
-  border: 0;
-  border-radius: var(--round);
-  resize: none;
-  background: var(--sheet);
-  color: var(--on-sheet);
-  box-shadow: var(--edge-line);
-}
-.own-words::placeholder {
-  color: var(--on-sheet-soft);
-  opacity: 1;
 }
 .about-options,
 .request-lines {
