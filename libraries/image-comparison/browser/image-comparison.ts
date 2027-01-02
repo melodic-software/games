@@ -5,7 +5,7 @@ import type { Looking } from "./pan-zoom.ts";
 import { type ComparedPicture, type Mark, Pane } from "./pane.ts";
 import { listenToPicture } from "./pane-gestures.ts";
 import { word } from "./strings.ts";
-import type { Lens, Spot } from "./view-modes/lens.ts";
+import type { Lens, Look, Spot } from "./view-modes/lens.ts";
 import { plainLens } from "./view-modes/lenses.ts";
 
 const styles = new URL("./image-comparison.css", import.meta.url).href;
@@ -15,6 +15,8 @@ interface Given {
   readonly choose: (name: string, spot: Spot) => void;
   readonly matched: () => void;
   readonly isBare?: boolean;
+  readonly isEven?: boolean;
+  readonly hasOverscroll?: boolean;
 }
 export interface Shown {
   /** Names of the pictures to show, in order. */
@@ -111,9 +113,24 @@ export class PictureTable {
     return this.#isNear;
   }
 
+  /** Moves the pictures as a drag does, by shares of their windows. */
+  slide(right: number, down: number): void {
+    const [pane] = this.#seen;
+    this.#given.looking.slide(right, down, pane && this.#startIn(pane));
+  }
+
   /** Where a spot of a picture is in the window of the browser now. Undefined if it is not seen. */
   placeOf(name: string, spot: Spot): Spot | undefined {
     return this.#seen.find((pane) => pane.name === name)?.placeOf(spot);
+  }
+
+  /** The zoom at which one pixel of a picture takes one pixel of the window. */
+  fullSizeOf(name: string): number {
+    const { clientWidth: width, clientHeight: height } = this.node;
+    const places = this.#arrangeIn({ width, height }, this.#shown, true);
+    const place = places[this.#seen.findIndex((pane) => pane.name === name)];
+    const size = this.#sizes.get(name);
+    return place?.picture && size ? size.width / place.picture.width : 1;
   }
 
   get lens(): Lens {
@@ -192,10 +209,18 @@ export class PictureTable {
     return this.#panes.filter(({ name }) => this.#shown.names.includes(name));
   }
 
+  #startIn(pane: Pane): Look {
+    const { looking, hasOverscroll } = this.#given;
+    return hasOverscroll && !looking.isLoose
+      ? { ...pane.lookNow, isOverscrolled: true }
+      : looking.goal;
+  }
+
   #paneOf(picture: ComparedPicture): Pane {
     const pane = new Pane(picture);
     listenToPicture(pane, {
       looking: this.#given.looking,
+      startIn: (held) => this.#startIn(held),
       point: (from, spot) => {
         for (const other of this.#seen.filter((one) => one !== from)) {
           other.cross(spot);
@@ -221,7 +246,11 @@ export class PictureTable {
     this.#given.matched();
   }
 
-  #arrangeIn(room: Room, { names, chosen, largest = chosen }: Shown): Place[] {
+  #arrangeIn(
+    room: Room,
+    { names, chosen, largest = chosen }: Shown,
+    isFilling = (this.#isNear || this.#given.isEven === true) && !this.#lens.turns,
+  ): Place[] {
     const panes = this.#panes.filter(({ name }) => names.includes(name));
     return arrange({
       room,
@@ -232,7 +261,7 @@ export class PictureTable {
       }),
       gap: gapInUnits * unitOf(this.node),
       chosen: panes.findIndex(({ name }) => name === largest),
-      isFilling: this.#isNear && !this.#lens.turns,
+      isFilling,
     });
   }
 

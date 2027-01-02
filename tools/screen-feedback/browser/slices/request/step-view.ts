@@ -1,13 +1,13 @@
-import { lever, make } from "@melodic-software/design-system";
+import { make, radioGroup } from "@melodic-software/design-system";
 
 import type { Answers, Change, Missing, Settings } from "#core/answering.ts";
 import { saidTo } from "#core/answering.ts";
 import type { FeedbackRequest, Question, Step } from "#core/generated/feedback-request.ts";
 import type { Setting } from "#core/page-value.ts";
-import { pageAt } from "#core/url.ts";
 
 import type { Desk } from "../../slice.ts";
 import { word } from "../../strings.ts";
+import { isHere } from "../../surface/describe.ts";
 import { viewOf } from "./kinds.ts";
 import { tunesOf } from "./tunes.ts";
 
@@ -34,12 +34,13 @@ export interface StepView {
   readonly compares: boolean;
   show(answers: Answers, onPage: Settings, isBefore: boolean): void;
   pick(index: number): boolean;
-  fieldOf(question: string): HTMLElement | undefined;
+  asksForWords(): boolean;
+  fieldFor(missing: Missing): HTMLElement | undefined;
   hintFor(missing: Missing): string;
 }
 
-function compareLever(compare: StepActs["compare"]) {
-  return lever<"before" | "now">({
+function compareRadioGroup(compare: StepActs["compare"]) {
+  return radioGroup<"before" | "now">({
     name: word("request.compare"),
     options: [
       { value: "before", words: word("request.before"), help: word("request.beforeHelp") },
@@ -50,13 +51,13 @@ function compareLever(compare: StepActs["compare"]) {
     look: "small",
   });
 }
-function linkTo(page: string | undefined): HTMLElement[] {
-  const url = page === undefined ? undefined : new URL(page, location.href).href;
-  if (url === undefined || pageAt(url) === pageAt(location.href)) {
-    return [];
+function linkTo(page: string | undefined): HTMLAnchorElement | undefined {
+  if (page === undefined) {
+    return undefined;
   }
-  const face = { class: "cap small", href: url, title: word("request.openPageHelp") };
-  return [make("a", face, word("request.openPage"))];
+  const href = new URL(page, location.href).href;
+  const face = { class: "button small", href, title: word("request.openPageHelp") };
+  return make("a", face, make("span", {}, word("request.openPage")));
 }
 const paragraphs = (...all: readonly (string | false | undefined)[]): HTMLElement[] =>
   all.flatMap((words) => (words ? [make("p", { class: "lines" }, words)] : []));
@@ -83,8 +84,9 @@ export function stepView({ screen, request, step, isFirst, acts }: Given): StepV
     return { question, view, node };
   });
   const tunes = tunesOf({ screen, values: request.values ?? {}, step, tune: acts.tune });
-  const compare = step.before && compareLever(acts.compare);
+  const compare = step.before && compareRadioGroup(acts.compare);
   compare?.node.classList.add("compare");
+  const link = linkTo(step.page);
   const isElsewhere = (words: string | undefined): string | undefined =>
     words === title || words === about ? undefined : words;
   return {
@@ -94,7 +96,7 @@ export function stepView({ screen, request, step, isFirst, acts }: Given): StepV
       ...(compare ? [compare.node] : []),
       ...views.map(({ node }) => node),
       ...tunes.nodes,
-      ...linkTo(step.page),
+      ...(link ? [link] : []),
     ],
     more: [
       ...(isFirst && request.purpose
@@ -113,13 +115,24 @@ export function stepView({ screen, request, step, isFirst, acts }: Given): StepV
         view.show(saidTo(answers, question.id), onPage);
       }
       tunes.show(answers, onPage);
+      if (link) {
+        link.hidden = isHere(link.href);
+      }
     },
     pick(index) {
       const pick = views.find(({ view }) => view.pick)?.view.pick;
       pick?.(index);
       return pick !== undefined;
     },
-    fieldOf: (wanted) => views.find(({ question }) => question.id === wanted)?.view.field,
+    asksForWords: () => views.some(({ view }) => view.asksForWords?.()),
+    fieldFor(missing) {
+      if (missing.is === "text") {
+        return views.find(({ question }) => question.id === missing.question)?.view.field;
+      }
+      const [first] = views;
+      const isTextFirst = missing.is === "everything" && first?.question.kind === "text";
+      return isTextFirst ? first.view.field : undefined;
+    },
     hintFor(missing) {
       switch (missing.is) {
         case "text":

@@ -1,14 +1,14 @@
 import type { Values } from "@melodic-software/tuning-values/value.ts";
 
-/** One set of values that was saved under a name. */
-export interface SavedSet {
+/** Values that were saved under a name. */
+export interface Preset {
   readonly name: string;
   readonly values: Values;
 }
-/** Where sets are kept. The panel does not know where that is. */
-export interface SetStore {
+/** Where presets are kept. The panel does not know where that is. */
+export interface PresetStore {
   /** Letters that fit in a name. */
   readonly longestName: number;
-  list(subject: string): Promise<readonly SavedSet[]>;
-  save(subject: string, set: SavedSet): Promise<unknown>;
+  list(subject: string): Promise<readonly Preset[]>;
+  save(subject: string, preset: Preset): Promise<unknown>;
 }

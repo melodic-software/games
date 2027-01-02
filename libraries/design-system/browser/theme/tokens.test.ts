@@ -27,7 +27,7 @@ const words: Pairs = {
   "on-sheet": ["sheet", "sheet-lit"],
   "on-sheet-soft": ["sheet"],
   "sheet-alarm": ["sheet"],
-  "on-alarm": ["alarm"],
+  "on-alarm": ["alarm", "paint"],
   "on-mark": ["other", "best", "usable", "changed", "ink", "alarm-edge"],
   best: ["glass", "table"],
   usable: ["paint", "glass", "table", "table-lit"],
@@ -36,10 +36,13 @@ const words: Pairs = {
 };
 const shapes: Pairs = {
   focus: ["paint", "paint-deep", "slot", "table"],
-  "sheet-focus": ["sheet"],
+  "sheet-focus": ["sheet", "sheet-lit", "cap"],
+  "sheet-alarm": ["sheet", "sheet-lit"],
+  "on-paint": ["paint", "glass", "slot"],
   "paint-edge": ["paint", "paint-deep", "slot", "table", "glass", "cap", "sheet"],
   "sheet-edge": ["sheet"],
-  "alarm-edge": ["paint", "glass"],
+  "alarm-edge": ["paint", "glass", "glass-lit"],
+  changed: ["slot"],
   best: ["paint"],
   other: ["paint", "glass"],
   "lamp-on": ["cap-down"],
@@ -79,6 +82,10 @@ test("only a sign or a mark has a color, so everything else fits to every page",
   assert.deepEqual(colored, []);
 });
 
+test("where every ground is light, one red means wrong", () => {
+  assert.equal(light["alarm-edge"], light["sheet-alarm"]);
+});
+
 const module = dirname(import.meta.dirname);
 const files = globSync("**/*.{css,ts}", { cwd: module, exclude: ["examples/**", "**/*.test.ts"] });
 const read = (path: string): string => readFileSync(join(module, path), "utf8");
@@ -100,7 +107,7 @@ test("a page in a single file gets the whole look with it", () => {
   assert.match(text, /:root \{ --paint: #/);
   assert.match(text, /\(prefers-color-scheme: light\) \{ :root \{ --paint: #/);
   assert.match(text, /:root,\s+\.wears-theme \{\s+--words: "Screen Words"/);
-  assert.match(text, /\.cap \{/);
+  assert.match(text, /\.button \{/);
   assert.equal(text.match(/base64,/g)?.length, 3);
   assert.doesNotMatch(text, /url\((?!"data:)/, "nothing is loaded from elsewhere");
   assert.doesNotMatch(lookText({ hasFigures: false }), /font-family: "Screen Figures"/);

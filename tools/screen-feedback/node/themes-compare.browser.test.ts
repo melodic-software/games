@@ -63,14 +63,20 @@ test(
     await keeps({ shadow: 110 });
     await page.keyboard.press("Escape");
     await person.sees("Colors from");
-    await person.pressByKeyboard("Changed");
+    await person.pressByKeyboard("Modified");
     await lists(person, ["Shadow"]);
     await person.goToKey("Find a value");
     await person.write("nothing such");
     await person.sees('No value is called "nothing such".');
     await person.pressByKeyboard("Show every value");
-    await person.pressByKeyboard("Changed");
+    await person.pressByKeyboard("Modified");
     await lists(person, ["Shadow"]);
+    await person.goToKey("Shadow");
+    await page.keyboard.press("ArrowLeft");
+    await keeps({ shadow: 100 });
+    await lists(person, ["Shadow"]);
+    await page.keyboard.press("Tab");
+    await lists(person, []);
   },
 );
 
@@ -85,8 +91,19 @@ test("two looks are compared, and each is worn whole", inBrowser, async () => {
   await keeps({ theme: "Light", shadow: 110 });
   await page.keyboard.press("b");
   await person.sees("Hold to see B");
+  await person.seesKey("Complementary");
+  const [tray = 0, foot = 0] = await person.look((root) => {
+    const own = root.querySelector(".compare-tray:not([hidden])");
+    return [own, own?.parentElement].map((one) => {
+      const { paddingLeft = "", paddingRight = "" } = one ? getComputedStyle(one) : {};
+      return (
+        (one?.clientWidth ?? 0) - Number.parseFloat(paddingLeft) - Number.parseFloat(paddingRight)
+      );
+    });
+  });
+  assert.ok(tray > 0 && Math.abs(foot - tray) <= 1, `the presets take ${tray} of ${foot}`);
   assert.equal(await groundOf(person), "#f3f5ee");
-  await person.pressByKeyboard("Put another set in B");
+  await person.pressByKeyboard("Put another preset in B");
   await person.pressByKeyboard("Neutral");
   await person.goToKey("Shadow");
   await page.keyboard.down("x");
@@ -94,12 +111,12 @@ test("two looks are compared, and each is worn whole", inBrowser, async () => {
   await keeps({ theme: "Light", shadow: 110 });
   await page.keyboard.up("x");
   await wears(light);
-  await person.look((root) => root.querySelector<HTMLElement>(".set-b")?.focus());
+  await person.look((root) => root.querySelector<HTMLElement>(".slot-b")?.focus());
   await page.keyboard.press("Enter");
   await wears(neutral);
   await person.sees("Neutral: built-in");
   await keeps({});
-  await person.look((root) => root.querySelector<HTMLElement>(".set-a")?.focus());
+  await person.look((root) => root.querySelector<HTMLElement>(".slot-a")?.focus());
   await page.keyboard.press("Enter");
   await wears(light);
   await keeps({ theme: "Light", shadow: 110 });

@@ -1,13 +1,13 @@
 import { type IncomingMessage, type ServerResponse, STATUS_CODES } from "node:http";
 import { constants as http } from "node:http2";
-import { Duplex, Readable } from "node:stream";
+import { Duplex, finished, Readable } from "node:stream";
 import type { ReadableStream } from "node:stream/web";
 import { inspect } from "node:util";
 
 import { LocalFile, pour, sendFile } from "./file-at.ts";
 import { Refusal } from "./http-error.ts";
 import words from "./local-web-server.en.json" with { type: "json" };
-import { isReading, refuseStrangers } from "./same-origin.ts";
+import { isForSocket, isReading, refuseStrangers } from "./same-origin.ts";
 
 export interface Asked {
   /**
@@ -44,6 +44,12 @@ export interface Given {
   readonly answers: Answers;
   /** Addresses that the pages of other servers may read as well, such as a script that they load. */
   readonly openToAll?: readonly string[];
+  /**
+   * A word such as "rank-pictures", for a page at http://rank-pictures.localhost. A browser keeps its
+   * cookies and its storage apart from those of every other local page. Other programs may not find
+   * that address.
+   */
+  readonly name?: string;
   /** The most that a page can send at once. */
   readonly largestBytes?: number;
 }
@@ -77,7 +83,9 @@ export async function sendAnswer(
   }
 }
 
-/** One WebSocket connection of a page, joined under the same rules to the program that answers it. */
+export const hasSockets = ({ answers }: Given): boolean =>
+  Object.keys(answers).some((address) => address.startsWith(`${forSockets} `));
+
 export async function joinSocket(
   given: Given,
   request: IncomingMessage,
@@ -86,27 +94,63 @@ export async function joinSocket(
 ): Promise<void> {
   page.on("error", () => page.destroy());
   try {
-    const program = await answerTo(given, request, forSockets);
+    const program = isForSocket(request) ? await answerTo(given, request, forSockets) : undefined;
     if (!(program instanceof Duplex)) {
       throw new Refusal(words.nothingHere, http.HTTP_STATUS_NOT_FOUND);
     }
-    program.on("error", () => page.destroy());
-    program.once("close", () => page.destroy());
     page.once("close", () => program.destroy());
     if (page.destroyed) {
       program.destroy();
       return;
     }
     program.write(headOf(request), "latin1");
-    program.write(head);
-    page.pipe(program).pipe(page);
+    const isJoined = await hasAgreed(program);
+    program.on("error", () => page.destroy());
+    program.once("close", () => {
+      if (program.readableEnded) {
+        finished(page, { readable: false }, () => page.destroy());
+      } else {
+        page.destroy();
+      }
+    });
+    if (program.destroyed) {
+      page.destroy();
+      return;
+    }
+    if (isJoined) {
+      program.write(head);
+      page.pipe(program);
+    } else {
+      page.resume();
+      program.end();
+    }
+    program.pipe(page);
   } catch (error) {
+    if (page.destroyed) {
+      return;
+    }
     const status = error instanceof Refusal ? error.status : http.HTTP_STATUS_INTERNAL_SERVER_ERROR;
     if (!(error instanceof Refusal)) {
       process.emitWarning(inspect(error));
     }
     page.end(`HTTP/1.1 ${status} ${STATUS_CODES[status]}\r\nconnection: close\r\n\r\n`);
   }
+}
+const agreement = "HTTP/1.1 101 ";
+
+async function hasAgreed(program: Duplex): Promise<boolean> {
+  let begun = Buffer.alloc(0);
+  for await (const piece of program.iterator({ destroyOnReturn: false })) {
+    begun = Buffer.concat([begun, piece]);
+    if (begun.length >= agreement.length) {
+      break;
+    }
+  }
+  if (begun.length < agreement.length) {
+    throw new Error("The program ended before it answered.");
+  }
+  program.unshift(begun);
+  return begun.toString("latin1").startsWith(agreement);
 }
 function headOf({ method, url, rawHeaders }: IncomingMessage): string {
   const lines = rawHeaders.flatMap((name, at) =>
@@ -133,7 +177,7 @@ const isOpenToAll = ({ openToAll = [] }: Given, { url = "" }: IncomingMessage): 
 async function answerTo(given: Given, request: IncomingMessage, method: string): Promise<unknown> {
   const { answers, largestBytes = 2_000_000 } = given;
   const { path, query, isPlace } = placeIn(request.url ?? "");
-  refuseStrangers(request, isOpenToAll(given, request));
+  refuseStrangers(request, isOpenToAll(given, request), given.name);
   const found = isPlace ? findAnswer(answers, `${method} ${path}`) : undefined;
   return found?.answer({
     rest: found.rest,

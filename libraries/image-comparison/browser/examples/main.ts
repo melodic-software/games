@@ -1,13 +1,20 @@
-import { cap, lever, make, openScreen, quietKey, say } from "@melodic-software/design-system";
+import {
+  button,
+  make,
+  openScreen,
+  quietButton,
+  radioGroup,
+  say,
+} from "@melodic-software/design-system";
 import {
   closest,
   type Lens,
   Looking,
   type Mark,
-  outlineLens,
   PictureTable,
   plainLens,
   repeatLens,
+  silhouetteLens,
   squintLens,
 } from "@melodic-software/image-comparison";
 
@@ -34,9 +41,9 @@ const table = new PictureTable({
   },
   matched: () => show(),
 });
-const lenses: readonly Lens[] = [plainLens, squintLens, outlineLens, repeatLens];
+const lenses: readonly Lens[] = [plainLens, squintLens, silhouetteLens, repeatLens];
 const help = make("p", { role: "status" });
-const choice = lever({
+const choice = radioGroup({
   name: "Way to look",
   options: lenses.map(({ id, words }) => ({ value: id, words })),
   now: plainLens.id,
@@ -50,7 +57,7 @@ const bar = make(
   { class: "bar panel takes-hands" },
   choice.node,
   ...verdicts.map((mark) =>
-    cap(
+    button(
       { words: mark.words, icon: mark.icon },
       () => {
         marks.set(chosen, mark);
@@ -60,9 +67,9 @@ const bar = make(
     ),
   ),
   make("hr"),
-  quietKey({ words: "Closer", icon: "search" }, () => looking.zoomAt(closerBy)),
-  quietKey({ words: "Whole", icon: "back" }, () => looking.showWhole()),
-  quietKey({ words: "Same spot", shortcut: "M", icon: "spot" }, startMatching),
+  quietButton({ words: "Closer", icon: "search" }, () => looking.zoomAt(closerBy)),
+  quietButton({ words: "Whole", icon: "back" }, () => looking.showWhole()),
+  quietButton({ words: "Same spot", shortcut: "M", icon: "spot" }, startMatching),
   help,
 );
 screen.add(table.node, bar);

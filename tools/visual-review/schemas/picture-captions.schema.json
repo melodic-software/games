@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PictureCaptions",
+  "description": "What a person reads about pictures before and after a change, and in which order they come.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "title", "changes"],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "format": {
+      "const": "picture-captions"
+    },
+    "version": {
+      "const": 1
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "description": "What changes, such as: Door with a bell.",
+      "maxLength": 60
+    },
+    "changes": {
+      "type": "array",
+      "description": "The pictures, those to look at first at the top. Pictures without an entry follow if they changed.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["picture"],
+        "properties": {
+          "picture": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The name of the file without its ending, such as panel/open. Without dark-, light- or forced- at the front of its name, it stands for all colors."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What is seen. Left out, it is the name of the picture.",
+            "maxLength": 60
+          },
+          "words": {
+            "type": "string",
+            "description": "What is different, and why, in one or two sentences."
+          },
+          "area": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["x", "y", "width", "height"],
+            "description": "Where to look when the change is small, in pixels of the picture. The page opens there, and 0 shows the whole.",
+            "properties": {
+              "x": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "y": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "width": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

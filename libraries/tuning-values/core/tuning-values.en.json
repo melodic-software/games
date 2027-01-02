@@ -4,9 +4,9 @@
   "value.range": "From {$least} to {$most}.",
   "value.waits": "It takes effect the next time this starts.",
 
-  "history.putBack": "{$count} put back",
-  "history.set": "Set \"{$name}\"",
-  "history.copy": "Copy of {$set}",
+  "history.putBack": "{$count} reset",
+  "history.preset": "Preset \"{$name}\"",
+  "history.copy": "Copy of {$slot}",
 
-  "sets.start": "Start"
+  "presets.start": "Start"
 }

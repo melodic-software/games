@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, statSync, utimesSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -69,6 +69,18 @@ sessionSuite("in the browser", newIn(inBrowser));
 
 randomRuns("in memory", async () => memoryStorage(), 500);
 randomRuns("in the browser", newIn(inBrowser), 50);
+
+test("a file that the disk has no room for is refused, and takes up none", async () => {
+  const path = newPath();
+  using storage = folderStorage(path);
+  async function* untilFull(): AsyncGenerator<Uint8Array> {
+    yield Buffer.from("One");
+    throw Object.assign(new Error("The disk is full."), { code: "ENOSPC" });
+  }
+  const kept = storage.keepFile({ id: id(1), name: "a.bin", content: untilFull() });
+  await assert.rejects(kept, { reason: "file-unreadable" });
+  assert.deepEqual(readdirSync(join(dirname(path), "files")), []);
+});
 
 test("only the person can read a file, and its name is good on every computer", async () => {
   using storage = folderStorage(newPath());

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://raw.githubusercontent.com/melodic-software/tools/main/libraries/command-runtime/schemas/tool.schema.json",
+  "summary": "Show a person pictures, before and after a change or by themselves, and hear the answer to each",
+  "shellOnly": true,
+  "input": {
+    "type": "object",
+    "required": ["after"],
+    "properties": {
+      "before": {
+        "type": "string",
+        "path": true,
+        "description": "The folder with the pictures before the change, such as one from capture. Left out, those of --after are shown by themselves."
+      },
+      "after": {
+        "type": "string",
+        "path": true,
+        "description": "The folder with the pictures. Runs until Ctrl+C. The person approves each one or requests changes with words and marks, and sends all at once: run screen-feedback listen in the same working copy to hear it. Files with the same name as in --before make a pair, and of these only what changed is shown. It can be the same folder when the names end in -before and -after. Names that begin with dark-, light- or forced- are one picture in several colors."
+      },
+      "captions": {
+        "reads": "picture-captions/1",
+        "description": "A title, a few words for each picture, and where to look. Without it, each picture has its name."
+      },
+      "open": {
+        "type": "boolean",
+        "default": false,
+        "description": "Open the page in a window on the screen of the person, as screen-feedback open does. Only when they asked for it: without it, the link is printed and they open it themselves."
+      },
+      "port": {
+        "type": "integer",
+        "minimum": 1024,
+        "maximum": 65535,
+        "default": 4660,
+        "description": "Where the page is served, on this computer only. The browser keeps unsent words for this port, so stay with one."
+      }
+    }
+  },
+  "writes": "tool-event/1"
+}

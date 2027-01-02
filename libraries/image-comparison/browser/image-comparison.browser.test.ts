@@ -5,11 +5,12 @@ import type { AddressInfo } from "node:net";
 import test, { after, type TestContext } from "node:test";
 
 import { onScreen, type Page } from "@melodic-software/browser-fixtures";
+import { offMiddle } from "@melodic-software/browser-fixtures/ink.ts";
 
 const { inBrowser, openPage } = await onScreen(`${import.meta.dirname}`);
 
-async function openTable(t: TestContext): Promise<Page> {
-  const page = await openPage(t, { width: 1366, height: 768 });
+async function openTable(t: TestContext, scale?: number): Promise<Page> {
+  const page = await openPage(t, { width: 1366, height: 768, scale });
   await page.locator(".pane:not([data-loading])").nth(2).waitFor();
   return page;
 }
@@ -37,6 +38,7 @@ interface Asked {
   readonly picture: string;
   readonly look?: string;
   readonly bare?: string;
+  readonly overscroll?: string;
 }
 const addressOf = (picture: string): string =>
   `http://127.0.0.1:${(anotherSite.address() as AddressInfo).port}/${picture}`;
@@ -96,7 +98,7 @@ test("every way to look changes what is seen, and the picture comes back", inBro
     (await page.locator(".pane").first().screenshot()).toString("base64");
   const plain = await seen();
   const looks = new Set([plain]);
-  for (const name of ["Squint", "Outline", "Repeat"]) {
+  for (const name of ["Squint", "Silhouette", "Repeat"]) {
     await page.getByRole("radio", { name }).click();
     await page.locator(`.pane[data-lens="${name.toLowerCase()}"]`).first().waitFor();
     looks.add(await seen());
@@ -185,6 +187,51 @@ test("a page can put a pin on the spot that was clicked, also close up", inBrows
   assert.deepEqual(pin, [hand.x, hand.y]);
   assert.equal(beside, undefined, "a spot that is not seen has no place");
 });
+
+for (const [overscroll, wanted, wantedInWhole] of [
+  ["", [0, 0], [0.5, 0.5]],
+  ["yes", [0.5, 0.5], [0, 0]],
+] as const) {
+  test(`a drag brings the corner of a picture to ${wanted} of its window`, inBrowser, async (t) => {
+    const page = await openPicture(t, {
+      picture: "open.svg",
+      bare: "yes",
+      ...(overscroll && { overscroll }),
+    });
+    const corner = () =>
+      page.evaluate(() => {
+        const pane = document.querySelector("[data-screen]")?.shadowRoot?.querySelector(".pane");
+        const [frame, picture] = [pane, pane?.querySelector("canvas")].map(
+          (one) => one?.getBoundingClientRect() ?? new DOMRect(),
+        ) as [DOMRect, DOMRect];
+        return [
+          (picture.left - frame.left) / frame.width,
+          (picture.top - frame.top) / frame.height,
+        ].map((share) => Number(share.toFixed(2)));
+      });
+    await page.evaluate(() => Reflect.get(globalThis, "looking").put({ x: 0.5, y: 0.5, zoom: 6 }));
+    const { x, y, width, height } = (await page.locator(".pane").boundingBox()) as DOMRect;
+    const middle = { x: x + width / 2, y: y + height / 2 };
+    const drag = async (): Promise<void> => {
+      await page.mouse.move(middle.x, middle.y);
+      await page.mouse.down();
+      await page.mouse.move(middle.x + 9999, middle.y + 9999, { steps: 2 });
+      await page.mouse.up();
+    };
+    const goal = (): Promise<number[]> =>
+      page.evaluate(() => {
+        const { x: across, y: down } = Reflect.get(globalThis, "looking").goal;
+        return [across, down];
+      });
+    await drag();
+    assert.deepEqual(await corner(), wanted);
+    await page.mouse.move(middle.x, middle.y);
+    await page.mouse.wheel(0, 4000);
+    assert.deepEqual(await goal(), [0.5, 0.5], "the whole picture is in the middle again");
+    await drag();
+    assert.deepEqual(await goal(), wantedInWhole, "the whole picture moves as far as it may");
+  });
+}
 
 test(
   "a picture comes in the copy that fits, and in a larger one close up",
@@ -295,20 +342,24 @@ test(
   },
 );
 
-test("A picture from another site had no outline, and nobody was told.", inBrowser, async (t) => {
-  const open = await openPicture(t, { picture: "open.svg" });
-  await open.locator(".pane canvas").waitFor();
-  assert.ok(await open.locator(".pane-no-lens").isHidden());
-  const closed = await openPicture(t, { picture: "closed.svg" });
-  await closed.getByText("Outline cannot be shown for this picture.").waitFor();
-  const width = await closed
-    .locator(".pane img")
-    .evaluate((one: HTMLImageElement) => one.naturalWidth);
-  assert.equal(width, 400, "the picture itself is there");
-});
+test(
+  "A picture from another site had no silhouette, and nobody was told.",
+  inBrowser,
+  async (t) => {
+    const open = await openPicture(t, { picture: "open.svg" });
+    await open.locator(".pane canvas").waitFor();
+    assert.ok(await open.locator(".pane-no-lens").isHidden());
+    const closed = await openPicture(t, { picture: "closed.svg" });
+    await closed.getByText("Silhouette cannot be shown for this picture.").waitFor();
+    const width = await closed
+      .locator(".pane img")
+      .evaluate((one: HTMLImageElement) => one.naturalWidth);
+    assert.equal(width, 400, "the picture itself is there");
+  },
+);
 
 test(
-  "An outline had wrong colors when the look named them in another way.",
+  "A silhouette had wrong colors when the look named them in another way.",
   inBrowser,
   async (t) => {
     const picture = "open.svg";
@@ -344,3 +395,13 @@ test("The gap between two legs that reach the lower edge was filled.", inBrowser
   });
   assert.deepEqual(Object.fromEntries(reds), { besideLegs: 255, gap: 255, leg: 0, foot: 0 });
 });
+
+for (const scale of [1, 1.25, 1.5, 2]) {
+  test(
+    `the letter of a picture is in the middle of its badge at ${scale}`,
+    inBrowser,
+    async (t) => {
+      assert.deepEqual(await offMiddle(await openTable(t, scale)), []);
+    },
+  );
+}

@@ -30,7 +30,7 @@
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: start;
 }
-.callout-head .quiet {
+.callout-head .quiet-button {
   min-width: calc(var(--target) - 0.25 * var(--u));
   min-height: var(--first-line);
   padding: 0 var(--space-tight);
@@ -56,8 +56,6 @@
 }
 .callout-letter,
 .callout-badge {
-  display: grid;
-  place-content: center;
   min-width: 24px;
   height: 24px;
   padding: 0 0.3em;
@@ -66,7 +64,6 @@
   color: var(--on-ink);
   font-size: var(--small);
   font-weight: 760;
-  line-height: 1;
 }
 .callout-letter.is-note,
 .callout-badge.is-note {

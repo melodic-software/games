@@ -11,7 +11,7 @@ const versionOf = ({ code }: Bundle): string =>
 export async function hostedFiles(name: string): Promise<ReadonlyMap<string, string>> {
   const camera = await bundleWithLicenses("picture/page-picture.ts", { isModule: true });
   const picture = `${name}-picture-${versionOf(camera)}.js`;
-  const reader = await bundleWithLicenses("files-of-author.ts", { isModule: true });
+  const reader = await bundleWithLicenses("files-of-page.ts", { isModule: true });
   const files = `${name}-files-${versionOf(reader)}.js`;
   const whole = await bundleWithLicenses("hosted.ts", { isModule: true, picture, files });
   const tool = `${name}-${versionOf(whole)}.js`;

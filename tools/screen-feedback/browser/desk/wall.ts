@@ -141,9 +141,10 @@ const noPress = {
 };
 const controlAt = (target: EventTarget | null): Element | null =>
   target instanceof Element ? (target.closest("button") ?? target) : null;
+const namedBy = (target: EventTarget): HTMLElement | null =>
+  (target instanceof Element && target.closest("label")?.control) || null;
 function isToggle(target: EventTarget): boolean {
-  const named = target instanceof Element ? target.closest("label")?.control : undefined;
-  const control = named ?? target;
+  const control = namedBy(target) ?? target;
   return control instanceof HTMLInputElement && ["checkbox", "radio"].includes(control.type);
 }
 const nameOf = (control: Element): string => control.ariaLabel ?? control.textContent;
@@ -163,6 +164,7 @@ interface Given {
   readonly takesKey: (event: KeyboardEvent) => boolean;
   readonly takesPointer: (event: Event) => boolean;
   readonly letsGo: (event: Event) => boolean;
+  readonly sharesKeys?: boolean | undefined;
   readonly signal: AbortSignal;
 }
 
@@ -175,6 +177,7 @@ export function buildWall({
   takesKey,
   takesPointer,
   letsGo,
+  sharesKeys = false,
   signal,
 }: Given) {
   door.pressedInTool ??= new Set();
@@ -199,6 +202,7 @@ export function buildWall({
     return pressedInTool.has(code) || isInside;
   }
 
+  let clickedByLabel: HTMLElement | null = null;
   let held: Element | null = null;
   for (const type of ["gotpointercapture", "lostpointercapture"]) {
     root.addEventListener(
@@ -227,6 +231,9 @@ export function buildWall({
     }
     if (event instanceof MouseEvent && !(event.type === "click" && event.detail === 0)) {
       return root.elementFromPoint(event.clientX, event.clientY);
+    }
+    if (event.type === "click" && clickedByLabel) {
+      return clickedByLabel;
     }
     return event.type === "focusout" || event.type === "blur" ? hadFocus : root.activeElement;
   }
@@ -262,6 +269,9 @@ export function buildWall({
     );
   }
   function noteBeginning(event: Event, isInside: boolean): void {
+    if (["pointerdown", "keydown"].includes(event.type)) {
+      clickedByLabel = null;
+    }
     if (event instanceof PointerEvent && event.type === "pointerdown") {
       notePress(event, isInside);
     } else if (event instanceof KeyboardEvent && event.type === "keydown" && !event.repeat) {
@@ -305,6 +315,8 @@ export function buildWall({
   function passOn(event: Event): void {
     const target = targetOf(event) ?? root;
     if (event.type === "click" && isToggle(target)) {
+      const named = namedBy(target);
+      clickedByLabel = named === target ? null : named;
       return;
     }
     const isKept = target.dispatchEvent(copyOf(event));
@@ -332,6 +344,19 @@ export function buildWall({
       event.preventDefault();
     }
   }
+  function takeIn(event: Event, isInside: boolean): void {
+    const isShared =
+      sharesKeys && isInside && event.type === "keydown" && host.dataset["focus"] !== "writing";
+    if (!isShared) {
+      event.stopImmediatePropagation();
+    }
+    if (isInside && !onlyStopped.includes(event.type)) {
+      passOn(event);
+    }
+    if (isShared && event.defaultPrevented) {
+      event.stopImmediatePropagation();
+    }
+  }
   function guard(event: Event): void {
     if (!event.isTrusted) {
       return;
@@ -348,12 +373,8 @@ export function buildWall({
       takeAway(event);
       return;
     }
-    if (!isForTool(event, isInside)) {
-      return;
-    }
-    event.stopImmediatePropagation();
-    if (isInside && !onlyStopped.includes(event.type)) {
-      passOn(event);
+    if (isForTool(event, isInside)) {
+      takeIn(event, isInside);
     }
   }
   door.guard = guard;

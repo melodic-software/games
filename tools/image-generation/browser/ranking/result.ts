@@ -1,4 +1,4 @@
-import { cap, make, say } from "@melodic-software/design-system";
+import { button, make, say } from "@melodic-software/design-system";
 
 import { pictureAddress } from "./api-client.ts";
 import { heart } from "./heart.ts";
@@ -17,11 +17,11 @@ const wholeInPercent = 100;
 const partName = (place: Part["place"]): string =>
   place === "alone" ? word("result.alone") : placeName(place);
 
-function partsOf({ places, alone, refused }: Score): Part[] {
+function partsOf({ places, alone, rejected }: Score): Part[] {
   const parts: Part[] = [
     ...places.map((count, index) => ({ place: index + 1, count })),
     { place: "alone", count: alone },
-    { place: 0, count: refused },
+    { place: 0, count: rejected },
   ];
   return parts.filter(({ count }) => count > 0);
 }
@@ -33,14 +33,14 @@ function drawPart({ place, count }: Part): HTMLElement {
   return part;
 }
 
-function drawMaker(score: Score, most: number): HTMLElement {
-  const { maker, favorites, shown } = score;
+function drawGenerator(score: Score, most: number): HTMLElement {
+  const { generator, favorites, shown } = score;
   const parts = make("span", { class: "parts" }, ...partsOf(score).map(drawPart));
   parts.style.width = `${(shown / most) * wholeInPercent}%`;
   return make(
     "div",
-    { class: "maker" },
-    make("span", { class: "name" }, nameOf(maker)),
+    { class: "generator" },
+    make("span", { class: "name" }, nameOf(generator)),
     make("span", {}, parts),
     make(
       "span",
@@ -51,9 +51,9 @@ function drawMaker(score: Score, most: number): HTMLElement {
   );
 }
 
-function drawBarKey(makers: readonly Score[]): HTMLElement[] {
-  const places = Math.max(0, ...makers.map((score) => score.places.length));
-  const drawn = new Set(makers.flatMap(partsOf).map(({ place }) => place));
+function drawBarKey(generators: readonly Score[]): HTMLElement[] {
+  const places = Math.max(0, ...generators.map((score) => score.places.length));
+  const drawn = new Set(generators.flatMap(partsOf).map(({ place }) => place));
   const inOrder = [
     ...Array.from({ length: places }, (_none, index) => index + 1),
     "alone",
@@ -65,14 +65,14 @@ function drawBarKey(makers: readonly Score[]): HTMLElement[] {
 }
 
 function drawPicture(
-  { id, maker, place, favorite }: RevealedPicture,
+  { id, generator, place, favorite }: RevealedPicture,
   _index: number,
   { length }: readonly RevealedPicture[],
 ): HTMLElement {
   const hasPlace = length > 1 || place === 0;
-  const looks = [...(place === 0 ? ["refused"] : []), ...(favorite ? ["favorite"] : [])];
+  const looks = [...(place === 0 ? ["rejected"] : []), ...(favorite ? ["favorite"] : [])];
   const src = pictureAddress(id);
-  const image = make("img", { src, alt: word("picture.by", { maker: nameOf(maker) }) });
+  const image = make("img", { src, alt: word("picture.by", { generator: nameOf(generator) }) });
   return make(
     "figure",
     { class: looks.join(" "), "data-place": place },
@@ -82,7 +82,7 @@ function drawPicture(
       {},
       hasPlace ? make("span", { class: "place-name" }, placeName(place)) : undefined,
       heart(),
-      make("span", {}, nameOf(maker)),
+      make("span", {}, nameOf(generator)),
     ),
   );
 }
@@ -101,7 +101,7 @@ function drawGroup(liking: Liking, sets: readonly RevealedSet[], take: Take): HT
     liking === "skipped"
       ? [
           make("p", {}, sets.map(({ name }) => nameOf(name)).join(", ")),
-          cap(askAgain, () => take({ does: "ask-skipped-again" })),
+          button(askAgain, () => take({ does: "ask-skipped-again" })),
         ]
       : [make("div", { class: "sets" }, ...sets.map(drawSet))];
   return make(
@@ -112,9 +112,9 @@ function drawGroup(liking: Liking, sets: readonly RevealedSet[], take: Take): HT
   );
 }
 
-function drawHead({ sets, makers }: Reveal): HTMLElement {
+function drawHead({ sets, generators }: Reveal): HTMLElement {
   const { headline, proof, rest } = verdictOn(sets);
-  const most = Math.max(...makers.map(({ shown }) => shown));
+  const most = Math.max(...generators.map(({ shown }) => shown));
   return make(
     "header",
     { class: "result-head" },
@@ -129,8 +129,8 @@ function drawHead({ sets, makers }: Reveal): HTMLElement {
     make(
       "section",
       {},
-      ...makers.map((maker) => drawMaker(maker, most)),
-      make("ul", { class: "bar-key" }, ...drawBarKey(makers)),
+      ...generators.map((generator) => drawGenerator(generator, most)),
+      make("ul", { class: "bar-key" }, ...drawBarKey(generators)),
     ),
   );
 }

@@ -6,16 +6,23 @@ export async function openPage<Result>(
   context: TestContext,
   start: (port: number) => Promise<Result>,
 ) {
-  const said = Promise.withResolvers<string>();
-  context.mock.method(console, "error", (words: string) => said.resolve(words));
+  const said = Promise.withResolvers<string | undefined>();
+  context.mock.method(console, "error", (words: string) => {
+    const [found] = /http:\S+/.exec(words) ?? [];
+    if (found) {
+      said.resolve(found);
+    }
+  });
   const ending = start(0);
-  const address = /http:\S+/.exec(await Promise.race([said.promise, ending.then(String)]))?.[0];
+  const address = await Promise.race([said.promise, ending.then(() => undefined)]);
   assert.ok(address);
-  const get = (path: string): Promise<Response> => fetch(new URL(path, address));
+  const reachable = new URL(address);
+  reachable.hostname = "127.0.0.1";
+  const get = (path: string): Promise<Response> => fetch(new URL(path, reachable));
   const post = (path: string, body: unknown): Promise<Response> =>
-    fetch(new URL(path, address), {
+    fetch(new URL(path, reachable), {
       method: "POST",
-      headers: { "content-type": "application/json", origin: new URL(address).origin },
+      headers: { "content-type": "application/json", origin: reachable.origin },
       body: JSON.stringify(body),
     });
   context.after(() => post("finish", {}).catch(() => undefined));

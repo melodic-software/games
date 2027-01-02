@@ -41,6 +41,16 @@
   color: var(--on-glass-soft);
   font-weight: 500;
 }
+.gone-question {
+  color: var(--on-glass-soft);
+  font-size: calc(0.9375 * var(--u));
+  line-height: 1.4;
+}
+.said h3 {
+  flex: 1 0 100%;
+  font-size: calc(1.125 * var(--u));
+  line-height: 1.2;
+}
 .said-more {
   margin-top: calc(0.25 * var(--u));
 }
@@ -75,11 +85,10 @@
   line-height: 1.2;
 }
 .last-words .field {
-  field-sizing: content;
-  flex: 0 1 auto;
-  min-height: calc(8 * var(--u));
+  --rows: 6;
+  flex: none;
 }
-.last-words .cap.go {
+.last-words .button.go {
   flex: none;
   text-wrap: balance;
   min-height: calc(3 * var(--u));
@@ -229,10 +238,12 @@
     overflow: auto;
   }
   .said-place {
+    min-height: auto;
     overflow: visible;
     mask-image: none;
   }
   .last-words {
+    min-height: auto;
     overflow: visible;
   }
 }

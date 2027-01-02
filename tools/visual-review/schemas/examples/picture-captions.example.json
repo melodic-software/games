@@ -1,0 +1,21 @@
+{
+  "format": "picture-captions",
+  "version": 1,
+  "title": "Door with a bell",
+  "changes": [
+    {
+      "picture": "door",
+      "title": "Front door",
+      "words": "The bell is brass. It was black, and nobody saw it at night.",
+      "area": {
+        "x": 40,
+        "y": 20,
+        "width": 16,
+        "height": 16
+      }
+    },
+    {
+      "picture": "garden/gate"
+    }
+  ]
+}

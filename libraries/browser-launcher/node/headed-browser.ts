@@ -15,7 +15,8 @@ export interface HeadedBrowser {
 /**
  * A visible browser that a person works in: its pages can take the real mouse. Its profile is
  * temporary and goes away even after `kill -9`. A program that drives a page by itself uses
- * browserNamed.
+ * browserNamed. On Windows every program of this computer can control the window through its port,
+ * so nobody should sign in to an account there.
  */
 export async function startHeadedBrowser(cleanUp: AsyncDisposableStack): Promise<HeadedBrowser> {
   if (isInWsl()) {
@@ -28,7 +29,11 @@ export async function startHeadedBrowser(cleanUp: AsyncDisposableStack): Promise
 
 const isInWsl = (): boolean => process.platform === "linux" && /microsoft/i.test(release());
 
-/** A browser that runs already, by its debugging address or its Playwright endpoint. It keeps its settings, and the clean-up only lets go of it. */
+/**
+ * A browser that runs already. An address with http or ws speaks the debugging protocol of Chromium.
+ * Anything else is the endpoint of a Playwright session on this computer: the path of its socket.
+ * The browser keeps its settings, and the clean-up only lets go of it.
+ */
 export async function joinHeadedBrowser(
   address: string,
   cleanUp: AsyncDisposableStack,

@@ -1,12 +1,12 @@
-import type { DesignAnswer, Place } from "./answer.ts";
+import { type AnsweredOption, type DesignAnswer, isSamePlace, type Place } from "./answer.ts";
 import type { Game, Piece } from "./generated/design-round.ts";
 
 export type { Piece };
 
-/** One picture, film or sound as the page gets it. */
+/** One picture, video or sound as the page gets it. */
 export interface PlannedShow {
   readonly name: string;
-  readonly kind: "picture" | "film" | "sound";
+  readonly kind: "picture" | "video" | "sound";
   /** As the answers name it. */
   readonly file: string;
   readonly address: string;
@@ -100,6 +100,25 @@ export const everyOption = ({ questions }: Pick<Plan, "questions">): readonly Pl
 /** Those that Yes, Almost or No can be said to. */
 export const askedOptions = (plan: Pick<Plan, "questions">): readonly PlacedOption[] =>
   everyOption(plan).filter(({ option }) => !option.isToday);
+
+/** An option that stands in the answer, although the round no longer has it. */
+export interface GoneOption {
+  /** What was asked, in words. */
+  readonly question: string;
+  readonly place: Place;
+  readonly own: AnsweredOption;
+}
+export function goneFrom(
+  plan: Pick<Plan, "questions">,
+  answer: DesignAnswer,
+): readonly GoneOption[] {
+  const every = everyOption(plan);
+  return answer.questions
+    .flatMap(({ id, question, options }) =>
+      options.map((own) => ({ question, place: { question: id, option: own.id }, own })),
+    )
+    .filter(({ place }) => !every.some((one) => isSamePlace(one.place, place)));
+}
 
 export const todayIn = ({ options }: PlannedQuestion): PlannedOption | undefined =>
   options.find(({ isToday }) => isToday);

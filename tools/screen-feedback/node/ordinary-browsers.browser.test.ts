@@ -182,13 +182,13 @@ for (const kind of kinds) {
         if (key === "Settings") {
           await person.press(key);
         }
-        const scrolling = await person.look(
-          (root) =>
-            [...root.querySelectorAll(".collapsible, .settings-body")].filter(
+        const isScrolling = (): Promise<boolean> =>
+          person.look((root) =>
+            [...root.querySelectorAll(".collapsible, .settings-body")].some(
               (one) => one.scrollHeight > one.clientHeight,
-            ).length,
-        );
-        assert.ok(scrolling > 0, key);
+            ),
+          );
+        assert.equal(await lastValue(isScrolling, true), true, key);
         await person.goToKey(key);
         for (let left = 6; left > 0; left -= 1) {
           await page.keyboard.press("Tab");
@@ -621,6 +621,29 @@ for (const kind of kinds) {
       },
     );
 
+    test("a picture shows what is in a shadow root as the page does", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { open, service, profile } = await openHosted(kind, cleanUp, automatic);
+      const { page, person } = await open("/page");
+      await page.evaluate(() => {
+        const host = document.createElement("div");
+        host.innerHTML = '<b slot="picture"></b>';
+        host.attachShadow({ mode: "open" }).innerHTML = `<style>
+          :host { --own: #00aaff }
+          main { position: fixed; left: 700px; top: 400px; width: 200px; padding: 30px; background: var(--own) }
+          ::slotted(b) { display: block; height: 40px; background: #ff00aa }
+        </style><main><slot name="picture"></slot></main>`;
+        document.body.append(host);
+      });
+      await pointOn(page, person, 500, 300);
+      await person.write("Look");
+      await page.keyboard.press("Control+Enter");
+      await person.sees("Sent");
+      const picture = await pictureThatCame(service, profile);
+      const [own, slotted] = ["#00aaff", "#ff00aa"].map((color) => picture.count(color));
+      assert.deepEqual({ own, slotted }, { own: 260 * 100 - 200 * 40, slotted: 200 * 40 });
+    });
+
     test("a page that shows a private part in spite of all gets no picture", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const { open, service } = await openHosted(kind, cleanUp, automatic);
@@ -699,6 +722,36 @@ for (const kind of kinds) {
       assert.ok(count("#663399") > 0.98 * width * height);
     });
 
+    test(
+      "a picture goes along without what cannot be seen in it, or not at all",
+      here,
+      async () => {
+        await using cleanUp = new AsyncDisposableStack();
+        const { open, service } = await openHosted(kind, cleanUp);
+        const { page, person } = await open("/page");
+        await pointAt(page, person, "#save");
+        await person.write("Look");
+        await person.goToKey("Comment");
+        await person.look((root) => {
+          const drawing = `<svg xmlns="http://www.w3.org/2000/svg" width="8" height="6"><script>1</script><rect width="8" height="6"/></svg>`;
+          const dataTransfer = new DataTransfer();
+          dataTransfer.items.add(new File([drawing], "plan.svg", { type: "image/svg+xml" }));
+          dataTransfer.items.add(new File(["no browser opens this"], "photo.heic"));
+          const options = { dataTransfer, bubbles: true, composed: true, cancelable: true };
+          root.activeElement?.dispatchEvent(new DragEvent("drop", options));
+        });
+        await person.sees("Not added: photo.heic.");
+        await person.seesNoLonger("Saving file");
+        await page.keyboard.press("Control+Enter");
+        await person.sees("Sent. Thank you.");
+        const [{ attachments = [] } = assert.fail("Nothing came.")] = service.entries;
+        assert.deepEqual(
+          attachments.map(({ mimeType }) => mimeType),
+          ["image/webp"],
+        );
+      },
+    );
+
     test("only pictures can be added, and the tool says so", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const { open, service } = await openHosted(kind, cleanUp, automatic);
@@ -707,7 +760,7 @@ for (const kind of kinds) {
       await pointAt(page, person, "#save");
       await person.write("Look");
       await dropPlan(person);
-      await person.sees("Only PNG, JPEG and WebP pictures can go with it.");
+      await person.sees("Only pictures can go with it.");
       await page.keyboard.press("Control+Enter");
       await person.sees("Sent, but not all pictures: comment 1");
       assert.deepEqual(

@@ -30,7 +30,7 @@ async function stageWithAnswers(cleanUp: AsyncDisposableStack) {
     await ask({ word: "reply", replies: [one] });
   }
   await person.sees("How green?");
-  return { page, person };
+  return { page, person, ask };
 }
 
 suite("finding a comment in the list", () => {
@@ -72,6 +72,15 @@ suite("finding a comment in the list", () => {
       await person.press("All");
       await person.press("Sort");
       await page.waitForTimeout(400);
+      const order = (name: string): Promise<string | undefined> =>
+        person.look(
+          (root, words) =>
+            [...root.querySelectorAll<HTMLElement>(".menu-row")].find((one) =>
+              one.textContent?.startsWith(words),
+            )?.title,
+          name,
+        );
+      assert.equal(await order("Last updated"), "", "its name says it all");
       await person.press("Group by status");
       assert.deepEqual(await listAtLast(person, ["Read", "3", "Question", "2", "Resolved", "1"]), [
         "Read",
@@ -93,6 +102,40 @@ suite("finding a comment in the list", () => {
       assert.deepEqual(await listAtLast(again, ["2", "1", "3"]), ["2", "1", "3"]);
     },
   );
+
+  for (const textSize of [100, 160]) {
+    test(
+      `numbers and headings start below the first key, text ${textSize} %`,
+      inBrowser,
+      async () => {
+        await using cleanUp = new AsyncDisposableStack();
+        const { page, person, ask } = await stageWithAnswers(cleanUp);
+        await ask({ word: "set", scope: "user", name: "textSize", value: textSize });
+        await person.press("All");
+        await person.press("Sort");
+        await page.waitForTimeout(400);
+        await person.press("Group by status");
+        await listAtLast(person, ["Read", "3", "Question", "2", "Resolved", "1"]);
+        const startsOf = (place: string): Promise<number[]> =>
+          person.look(
+            (root, all) =>
+              [...root.querySelectorAll(all)].map((one) => {
+                const padding = Number.parseFloat(getComputedStyle(one).paddingLeft);
+                return one.getBoundingClientRect().x + (one.matches("h3, .page") ? padding : 0);
+              }),
+            place,
+          );
+        const [line = 0] = await startsOf(".filters .radio-group");
+        const starts = await startsOf(".threads :is(.page, .number)");
+        assert.equal(starts.length, 6);
+        assert.deepEqual(
+          starts.filter((start) => Math.abs(start - line) > 0.5),
+          [],
+          `beside ${line}`,
+        );
+      },
+    );
+  }
 
   test(
     "Unread has the replies that nobody has read, and one key marks all as read",

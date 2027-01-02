@@ -7,6 +7,7 @@ interface Given {
 export interface KeptFocus {
   letGo(): void;
   bringBack(): void;
+  regain(): void;
 }
 
 export function keepFocus({ root, isLeaving, isWriting }: Given): KeptFocus {
@@ -37,6 +38,7 @@ export function keepFocus({ root, isLeaving, isWriting }: Given): KeptFocus {
     true,
   );
   return {
+    regain,
     letGo(): void {
       const { activeElement } = root;
       const focused = activeElement instanceof HTMLElement ? activeElement : undefined;

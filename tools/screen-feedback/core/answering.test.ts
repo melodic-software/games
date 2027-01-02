@@ -90,10 +90,31 @@ test("what a step sets shows from that step on", () => {
 });
 
 test("a person goes on at the first step that is still open", () => {
-  assert.equal(stepToGoOn(choose, []), 0);
+  assert.equal(stepToGoOn(choose, [], words), 0);
   const first: Answers = [{ question: "layout", isSkipped: true }];
-  assert.equal(stepToGoOn(choose, first), 1);
-  assert.equal(stepToGoOn(choose, withTuned(first, "gap", [12, 12])), 2);
+  assert.equal(stepToGoOn(choose, first, words), 1);
+  assert.equal(stepToGoOn(choose, withTuned(first, "gap", [12, 12]), words), 2);
+});
+
+test("a comment alone keeps its step open until a later step is answered", () => {
+  const marked: Answers = [{ question: "layout", comments: ["c1"] }];
+  assert.equal(stepToGoOn(choose, marked, words), 0);
+  assert.equal(stepToGoOn(choose, withSaid(marked, "layout", { answer: "cards" }), words), 1);
+  assert.equal(stepToGoOn(choose, withTuned(marked, "gap", [12, 12]), words), 2);
+  const shown: Answers = [{ question: "where", comments: ["c1"] }];
+  const asked = { ...guide, steps: [stepOf(guide, 2)] } satisfies FeedbackRequest;
+  assert.equal(stepToGoOn(asked, withSaid(shown, "again", { text: "A reminder" }), words), 1);
+});
+
+test("an answer that lacks its words keeps its step open", () => {
+  const begun = withSaid([], "sign-off", { answer: "request-changes" });
+  assert.equal(stepToGoOn(approve, begun, words), 0);
+  assert.equal(stepToGoOn(approve, withSaid(begun, "sign-off", { text: "Larger" }), words), 1);
+  assert.equal(stepToGoOn(approve, withSaid(begun, "sign-off", { comments: ["c1"] }), words), 1);
+  assert.equal(
+    stepToGoOn(approve, withSaid(begun, "sign-off", { comments: ["silent"] }), words),
+    0,
+  );
 });
 
 test("only what differs from the sent answers goes out again", () => {

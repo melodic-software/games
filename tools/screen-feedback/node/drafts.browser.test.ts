@@ -101,7 +101,7 @@ suite("a small panel with a draft", () => {
     await person.press("Send now");
     await person.seesNoKey("Send all");
     const at = await person.look((root) => {
-      const key = [...root.querySelectorAll(".send .cap")].find((one) => one.checkVisibility());
+      const key = [...root.querySelectorAll(".send .button")].find((one) => one.checkVisibility());
       const { x = 0, y = 0, width = 0, height = 0 } = key?.getBoundingClientRect() ?? {};
       return { x: x + width / 2, y: y + height / 2 };
     });

@@ -6,6 +6,8 @@ export interface Spot {
 /** Where everyone looks, and how far in. */
 export interface Look extends Spot {
   readonly zoom: number;
+  /** Moved by hand, so that an edge of the picture may come to the middle of its window. */
+  readonly isOverscrolled?: boolean | undefined;
 }
 /** A window on the table, and where in it the whole picture is now. All in pixels. */
 export interface Framed {
@@ -22,7 +24,7 @@ export interface Layer {
   readonly node: HTMLElement;
   draw(framed: Framed): void;
 }
-/** A way to look at every picture at once, such as its outline, or wrapped around a ball. */
+/** A way to look at every picture at once, such as its silhouette, or wrapped around a ball. */
 export interface Lens {
   readonly id: string;
   readonly words: string;

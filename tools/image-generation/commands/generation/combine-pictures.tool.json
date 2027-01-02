@@ -1,17 +1,17 @@
 {
   "$schema": "https://raw.githubusercontent.com/melodic-software/tools/main/libraries/command-runtime/schemas/tool.schema.json",
-  "summary": "Ask the makers to join the pictures that were picked into one",
+  "summary": "Ask the generators to join the pictures that were picked into one",
   "input": {
     "type": "object",
     "required": ["round", "pick", "folder"],
     "properties": {
       "round": {
         "description": "The round that the pick is about.",
-        "reads": ["image-round/2", "image-round/1"]
+        "reads": "image-round/3"
       },
       "pick": {
         "description": "Which pictures to join, and what to keep from each.",
-        "reads": "image-pick/1"
+        "reads": "image-pick/2"
       },
       "folder": {
         "type": "string",
@@ -21,7 +21,7 @@
     }
   },
   "settings": {
-    "makers": {
+    "generators": {
       "type": "array",
       "minItems": 1,
       "uniqueItems": true,
@@ -36,13 +36,13 @@
       "type": "integer",
       "minimum": 1,
       "maximum": 9,
-      "description": "How often each maker is asked. With a single maker, ask for several, or there is nothing to choose from.",
+      "description": "How often each generator is asked. With a single generator, ask for several, or there is nothing to choose from.",
       "default": 1
     },
     "patience": {
       "type": "integer",
       "minimum": 10,
-      "description": "Seconds per pass before a maker is stopped (multiplied by 1 + looks for claude-redrawing).",
+      "description": "Seconds per pass before a generator is stopped (multiplied by 1 + looks for claude-redrawing).",
       "default": 600
     },
     "models": {
@@ -51,7 +51,7 @@
         "type": "string",
         "minLength": 1
       },
-      "description": "The model of each maker by name, such as {\"codex\": \"<model>\"}. One that is left out chooses itself.",
+      "description": "The model of each generator by name, such as {\"codex\": \"<model>\"}. One that is left out chooses itself.",
       "default": {}
     },
     "weekMustStay": {
@@ -73,5 +73,5 @@
       "default": 3
     }
   },
-  "writes": "image-round/2"
+  "writes": "image-round/3"
 }

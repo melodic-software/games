@@ -1,5 +1,5 @@
 import {
-  cap,
+  button,
   type KeyAction,
   make,
   type PartsScreen,
@@ -10,9 +10,9 @@ import { helpOf, readShort, type Values } from "@melodic-software/tuning-values/
 import { otherSlot, type Spot, ValueBook } from "@melodic-software/tuning-values/value-store.ts";
 
 import { type CompareTray, compareTray } from "./compare-tray.ts";
-import { findKey, keysOfSets, type PanelKeys, usualKeys } from "./keyboard-shortcuts.ts";
+import { findKey, keysOfSlots, type PanelKeys, usualKeys } from "./keyboard-shortcuts.ts";
 import type { PanelState } from "./panel-types.ts";
-import type { SetStore } from "./presets/preset-store.ts";
+import type { PresetStore } from "./presets/preset-store.ts";
 import { type Finder, finder } from "./search-field.ts";
 import { word } from "./strings.ts";
 import { rowStyles } from "./value-editors/value-row.ts";
@@ -27,7 +27,7 @@ interface Given {
   readonly wish: () => void;
   readonly goTo?: (spot: Spot) => void;
   readonly keys?: Partial<PanelKeys>;
-  readonly store?: Pick<SetStore, "list"> | undefined;
+  readonly store?: Pick<PresetStore, "list"> | undefined;
   readonly showBoth?: ((subject: string, isOn: boolean) => void) | undefined;
   readonly first?: HTMLElement | undefined;
   readonly startsOpen?: (group: string) => boolean;
@@ -47,6 +47,7 @@ export interface ValueEditor {
   toggleBoth(): void;
   pointAt(spot: Spot | undefined): void;
   stepBack(): boolean;
+  follow(values: Values, name?: string): void;
   show(): void;
 }
 
@@ -67,7 +68,7 @@ export function valueEditor(screen: Pick<PartsScreen, "wear">, given: Given): Va
     shortcut: keys.find,
     sought: () => {
       state.part = undefined;
-      list.seek();
+      list.show();
       wish();
     },
     goToFirst: () => list.goToFirst(),
@@ -75,16 +76,20 @@ export function valueEditor(screen: Pick<PartsScreen, "wear">, given: Given): Va
   const list = valueList({ screen, state, find }, { first, goTo, startsOpen, pointedAt: pointAt });
   const tray = compareTray({ state, store, keys, showBoth });
   const help = make("p", { class: "value-help" });
-  const compare = cap(
-    { words: word("sets.compare"), shortcut: keys.compare.toUpperCase() },
+  const compare = button(
+    { words: word("compare.title"), shortcut: keys.compare.toUpperCase() },
     toggleCompare,
     "small",
     "latch",
   );
 
-  compare.title = word("press.compare");
+  compare.title = word("compare.two");
 
   function holdAgain(spot: Spot): void {
+    if (spot.subject !== state.subject) {
+      tray.endBoth();
+      state.subject = spot.subject;
+    }
     find.clear();
     list.hold(spot);
   }
@@ -106,7 +111,7 @@ export function valueEditor(screen: Pick<PartsScreen, "wear">, given: Given): Va
     if (isComparing && book.isDifferent(pointed)) {
       const other = otherSlot[book.activeOf(pointed.subject)];
       words.push(
-        word("values.otherHas", { set: other, setting: readShort(value, book.other(pointed)) }),
+        word("values.otherHas", { slot: other, setting: readShort(value, book.other(pointed)) }),
       );
     }
     say(help, words.join(" "));
@@ -146,11 +151,11 @@ export function valueEditor(screen: Pick<PartsScreen, "wear">, given: Given): Va
   explain();
   book.onChange((subject) => {
     const values = book.valuesOf(subject);
-    if (peeked && tray.isPeeking) {
+    if (peeked && tray.peekedSubject === subject) {
       hasPeeked = true;
       peeked(values);
     } else {
-      if (hasPeeked) {
+      if (hasPeeked && !tray.peekedSubject) {
         hasPeeked = false;
         peeked?.(undefined);
       }
@@ -168,7 +173,7 @@ export function valueEditor(screen: Pick<PartsScreen, "wear">, given: Given): Va
     compare,
     keys: [
       findKey(keys, find.focus),
-      ...keysOfSets(keys, {
+      ...keysOfSlots(keys, {
         compare: toggleCompare,
         peek: tray.peek,
         both: showBoth && toggleBoth,
@@ -195,6 +200,10 @@ export function valueEditor(screen: Pick<PartsScreen, "wear">, given: Given): Va
         }
       }
       return isNarrowed;
+    },
+    follow(values, name) {
+      tray.peek(false);
+      book.follow(values, name);
     },
     show,
   };

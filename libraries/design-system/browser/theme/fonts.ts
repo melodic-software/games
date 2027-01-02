@@ -45,6 +45,7 @@ export const letterRules = (
 
 let loading: Promise<void> | undefined;
 
+/** Loads the letters once for the page. The first call decides where they come from. */
 export function loadLetters(
   sourceOf: (file: URL) => string | BufferSource = ({ href }) => `url("${href}")`,
 ): Promise<void> {

@@ -1,4 +1,4 @@
-import { cap, clamp, type IconName, icon, make, say } from "@melodic-software/design-system";
+import { button, clamp, type IconName, icon, make, say } from "@melodic-software/design-system";
 
 import type { Place } from "./arrange.ts";
 import { word } from "./strings.ts";
@@ -64,14 +64,14 @@ export class Pane {
       "div",
       { class: "pane-trouble", hidden: true },
       make("p", {}, word("pictures.notLoaded")),
-      cap({ words: word("pictures.again"), icon: "reset" }, () => this.#load(), "small"),
+      button({ words: word("pictures.again"), icon: "reset" }, () => this.#load(), "small"),
     );
     this.node = make(
       "figure",
       { class: "pane" },
       this.#image,
       this.#cross,
-      make("figcaption", {}, make("b", {}, name), this.#mark),
+      make("figcaption", {}, make("b", { class: "badge" }, name), this.#mark),
       this.#noLens,
       this.#trouble,
     );
@@ -197,13 +197,20 @@ export class Pane {
     return { x: (x - center) * share, y: (y - center) * share };
   }
 
+  /** Where this picture is looked at in fact: the shared look, kept within its edges. */
+  get lookNow(): Look {
+    const { left, top, wide, high, width, height } = this.#framed();
+    const { x, y } = this.#shift;
+    return { ...this.#look, x: (width / 2 - left) / wide - x, y: (height / 2 - top) / high - y };
+  }
+
   #framed(): Framed {
     const { width, height, picture = this.#place } = this.#place;
     const { x, y, zoom } = this.#look;
     const [wide, high] = [picture.width * zoom, picture.height * zoom];
-    const isMatched = this.matched !== undefined;
+    const isAnywhere = this.matched !== undefined || this.#look.isOverscrolled;
     const keep = (spot: number, share: number): number => {
-      if (isMatched) {
+      if (isAnywhere) {
         return spot;
       }
       return share >= center ? center : clamp(spot, share, 1 - share);

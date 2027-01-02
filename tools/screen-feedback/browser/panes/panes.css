@@ -9,13 +9,7 @@
 .collapsible:not([data-way]):has(.pane > .editor:not([hidden]))
   :is(.lists, .comments, .files-window),
 .collapsible:not([data-way])
-  :is(
-    .pane-edge,
-    .pane-collapse,
-    .pane-title,
-    .pane > header,
-    .files-window:not(.own-window) > header
-  ) {
+  :is(.pane-edge, .pane-title, .pane > header, .files-window:not(.own-window) > header) {
   display: none;
 }
 .collapsible[data-way] {
@@ -64,9 +58,13 @@
   min-height: 0;
 }
 [data-way] :is(.comments, .editor, .all-files) {
-  margin: calc(-1 * var(--ring));
-  padding: var(--ring);
+  margin: calc(-1 * var(--ring-room));
+  padding: var(--ring-room);
   overflow: hidden auto;
+}
+[data-way] .editor {
+  margin-inline: calc(-1 * var(--space)) calc(-1 * var(--around));
+  padding-inline: var(--space) var(--around);
 }
 [data-way] .all-files {
   flex: 0 1 auto;
@@ -74,11 +72,23 @@
 [data-way] .editor-body {
   gap: var(--space-near);
 }
+.pane-collapse,
 .pane-earlier {
   display: none;
 }
-[data-way] .pane-earlier:not([hidden]) {
+[data-way] :is(.pane-collapse, .pane-earlier:not([hidden])) {
   display: inline-flex;
+}
+[data-way] .pane-collapse {
+  --before-ink: calc(0.2 * var(--u));
+  position: relative;
+  z-index: 2;
+  margin-left: calc(-1 * var(--space-near));
+  padding-right: calc(var(--space-near) + var(--before-ink));
+  padding-left: calc(var(--space-near) - var(--before-ink));
+}
+[data-way="across"] .pane-collapse {
+  --before-ink: calc(0.32 * var(--u));
 }
 [data-way="across"] .pane-earlier .icon {
   rotate: -90deg;
@@ -90,6 +100,8 @@
   rotate: -90deg;
 }
 .pane-edge {
+  position: relative;
+  z-index: 1;
   flex: none;
   display: grid;
   place-content: center;

@@ -1,11 +1,11 @@
 import {
-  cap,
+  button,
   type KeyAction,
-  type Lever,
-  lever,
   make,
+  type RadioGroup,
+  radioGroup,
   say,
-  wheel,
+  thumbwheel,
 } from "@melodic-software/design-system";
 import {
   closest,
@@ -47,13 +47,13 @@ export function lookingTools({ table, looking, counted, tell }: Given) {
   let onTable = 1;
   let lenses: readonly Lens[] = [];
   let counts: readonly { readonly value: string; readonly words: string }[] = [];
-  let lensLever: Lever<string> | undefined;
-  let countLever: Lever<string> | undefined;
+  let lensRadioGroup: RadioGroup<string> | undefined;
+  let countRadioGroup: RadioGroup<string> | undefined;
   let fading: ReturnType<typeof setTimeout> | undefined;
   const lensSlot = make("div");
   const countSlot = make("div");
   const help = make("p", { class: "notice lens-help", role: "status", hidden: true });
-  const zoom = wheel({
+  const zoom = thumbwheel({
     name: word("look.zoom"),
     ribsAcross,
     keys: {
@@ -67,8 +67,12 @@ export function lookingTools({ table, looking, counted, tell }: Given) {
     turn: (ribs) => looking.zoomAt(2 ** (ribs / ribsPerDouble)),
   });
   const zoomWords = make("span", { class: "zoom-words figures" });
-  const whole = cap({ words: word("look.fit"), shortcut: "0" }, () => looking.showWhole(), "small");
-  const match = cap({ words: word("look.match"), shortcut: "M" }, toggleMatching, "small");
+  const whole = button(
+    { words: word("look.fit"), shortcut: "0" },
+    () => looking.showWhole(),
+    "small",
+  );
+  const match = button({ words: word("look.match"), shortcut: "M" }, toggleMatching, "small");
   match.title = word("look.match.help");
 
   const stopLooking = looking.onChange(({ zoom: near }) => {
@@ -97,7 +101,7 @@ export function lookingTools({ table, looking, counted, tell }: Given) {
     if (lens) {
       table.stopMatching();
       table.wear(lens);
-      lensLever?.show(id);
+      lensRadioGroup?.show(id);
       match.disabled = lens.turns ?? false;
       showMatching();
       explain(lens === lenses[0] ? "" : lens.help);
@@ -230,7 +234,7 @@ export function lookingTools({ table, looking, counted, tell }: Given) {
     },
     showCount(count: number): void {
       onTable = count;
-      countLever?.show(`${count}`);
+      countRadioGroup?.show(`${count}`);
     },
     meet(pictures: number, given: readonly Lens[]): void {
       lenses = given;
@@ -242,21 +246,21 @@ export function lookingTools({ table, looking, counted, tell }: Given) {
           : []),
         ...(pictures > 1 ? [{ value: `${pictures}`, words: word("look.all") }] : []),
       ];
-      countLever = lever({
+      countRadioGroup = radioGroup({
         name: word("look.howMany"),
         now: `${pictures}`,
         options: counts,
         choose: (value) => want(Number(value)),
       });
       const [first] = lenses;
-      lensLever = lever({
+      lensRadioGroup = radioGroup({
         name: word("look.what"),
         now: first?.id ?? "",
         options: lenses.map(({ id, words }) => ({ value: id, words })),
         choose: wear,
       });
-      countSlot.replaceChildren(countLever.node);
-      lensSlot.replaceChildren(lensLever.node);
+      countSlot.replaceChildren(countRadioGroup.node);
+      lensSlot.replaceChildren(lensRadioGroup.node);
       wear(first?.id ?? "");
     },
   };

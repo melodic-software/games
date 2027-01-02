@@ -30,24 +30,57 @@ for (const width of [1280, 390]) {
   });
 }
 
-test("the themes stand first in the settings, and Settings closes them", inBrowser, async () => {
-  await using cleanUp = new AsyncDisposableStack();
-  const { page, person } = await stageWith(cleanUp, cards);
-  await person.press("Settings");
-  const first = await person.look(
-    (root) => root.querySelector(".settings:not([hidden]) :is(button, input)")?.textContent,
+test(
+  "the themes stand first in the settings, and Settings goes back to them",
+  inBrowser,
+  async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { person } = await stageWith(cleanUp, cards);
+    await person.press("Settings");
+    const first = await person.look(
+      (root) => root.querySelector(".settings:not([hidden]) :is(button, input)")?.textContent,
+    );
+    assert.equal(first, "Themes");
+    await person.pressByKeyboard("Themes");
+    await person.sees("Contrast: AA");
+    const isLatched = (): Promise<string | null | undefined> =>
+      person.look(
+        (root) => root.querySelector('.opens-window[aria-label="Settings"]')?.ariaPressed,
+      );
+    assert.equal(await isLatched(), "true");
+    await person.press("Settings");
+    await person.seesNoLonger("Contrast: AA");
+    await person.sees("Reset layout");
+    assert.equal(await isLatched(), "true");
+    await person.pressByKeyboard("Themes");
+    await person.sees("Contrast: AA");
+    await person.press("Settings");
+    await person.press("Settings");
+    await person.seesNoLonger("Reset layout");
+    assert.equal(await isLatched(), "false");
+  },
+);
+
+for (const reducedMotion of ["reduce", "no-preference"] as const) {
+  test(
+    `by keyboard too the way back leads to the settings, motion ${reducedMotion}`,
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person } = await stageWith(cleanUp, cards);
+      await page.emulateMedia({ reducedMotion });
+      await person.press("Settings");
+      await person.pressByKeyboard("Themes");
+      await person.sees("Contrast: AA");
+      await person.pressByKeyboard("Settings");
+      await person.seesNoLonger("Contrast: AA");
+      const focused = await person.look((root) => root.activeElement?.ariaLabel);
+      assert.equal(focused, "Settings", "the focus stays on the key");
+      await person.pressByKeyboard("Themes");
+      await person.sees("Contrast: AA");
+    },
   );
-  assert.equal(first, "Themes");
-  await person.pressByKeyboard("Themes");
-  await person.sees("Contrast: AA");
-  const isLatched = (): Promise<string | null | undefined> =>
-    person.look((root) => root.querySelector('.opens-window[aria-label="Settings"]')?.ariaPressed);
-  assert.equal(await isLatched(), "true");
-  await person.press("Settings");
-  await person.seesNoLonger("Contrast: AA");
-  assert.equal(await isLatched(), "false");
-  await page.keyboard.press("Escape");
-});
+}
 
 test("a request has no key for the themes in its head", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();

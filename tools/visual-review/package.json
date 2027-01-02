@@ -1,0 +1,22 @@
+{
+  "name": "@melodic-software/visual-review",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test --test-concurrency=4"
+  },
+  "dependencies": {
+    "@melodic-software/browser-launcher": "*",
+    "@melodic-software/design-system": "*",
+    "@melodic-software/image-comparison": "*",
+    "@melodic-software/local-web-server": "*",
+    "@melodic-software/localization": "*",
+    "@melodic-software/screen-feedback": "*"
+  },
+  "devDependencies": {
+    "@melodic-software/browser-fixtures": "*",
+    "vite": "8.4.5"
+  }
+}

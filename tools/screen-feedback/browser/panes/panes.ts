@@ -3,7 +3,7 @@ import { followDrag, make, type OwnIcon, say, unitOf } from "@melodic-software/d
 import type { WindowPlacement } from "../../core/generated/feedback-settings.ts";
 import { sizesAfterPull, type Way } from "../../core/panes.ts";
 import { isAway } from "../controls.ts";
-import { quietKey } from "../keys.ts";
+import { quietButton } from "../keys.ts";
 import { word } from "../strings.ts";
 
 const leastTexts = 8;
@@ -38,7 +38,7 @@ function openPane(
   let isCollapsed = false;
   let given = "";
   let content: string | undefined = name;
-  const collapse = quietKey(
+  const collapse = quietButton(
     { words: "", icon: "down", name: title, class: "collapse pane-collapse" },
     () => {
       setCollapsed(!isCollapsed);
@@ -47,7 +47,7 @@ function openPane(
       }
     },
   );
-  const move = quietKey(
+  const move = quietButton(
     { words: "", icon: earlier, name: word("panes.earlier", { title }), class: "pane-earlier" },
     moveEarlier,
   );
@@ -75,14 +75,23 @@ function openPane(
     name,
     title,
     node,
-    keys: [collapse, move],
     heading,
+    putKeysAround(title: HTMLElement): void {
+      title.before(collapse);
+      title.after(move);
+    },
     keep,
     setSize,
     size: (): number => size,
     isOpen: (): boolean => content !== undefined && !(node.hidden || isAway(node) || isCollapsed),
     count: (count: number): void => say(heading, word("panes.count", { title, count })),
     setCollapsed,
+    setHidden(isHidden: boolean): void {
+      if (isHidden !== node.hidden) {
+        node.hidden = isHidden;
+        changed();
+      }
+    },
     showMove(isFirst: boolean, way: Way | undefined): void {
       const isFocused = move.matches(":focus");
       move.hidden = isFirst;

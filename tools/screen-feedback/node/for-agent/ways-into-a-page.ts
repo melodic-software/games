@@ -12,7 +12,9 @@ export const waysIntoPage = `How the tool gets into a page:
       nothing of it. Another server in Node gives the answers of node/http-handler.ts to
       serveLocally(), and its pages load ${scriptOfTool} with the first script tag, only while
       developing. serveLocally() lets a page run no scripts until the Response of that page has a
-      "content-security-policy" of its own; "" allows all. It works on this computer, over http: no other device reaches it.
+      "content-security-policy" of its own; "" allows all. With data-shares-keys on that tag, the page hears
+      the keys that the tool has no use for, except while the person writes in it.
+      It works on this computer, over http: no other device reaches it.
       .shared-files/tools is a part of https://github.com/melodic-software/tools that shared-files.json
       fetches: "package.json", "package-lock.json", "libraries" and "tools/screen-feedback" are its
       "paths". A whole checkout does as well. It needs Node 24, and its packages once:
@@ -28,7 +30,8 @@ export const waysIntoPage = `How the tool gets into a page:
         {"id":"<uuid>","repository":"example/app","message":"Wider","pagePath":"/","viewport":"1280x720",
          "targetNumber":12,"attachments":[{"filename":"picture-1.png","mimeType":"image/png","bytesBase64":"..."}]}
       "id", "repository" and "message" are always there, "targetNumber" with data-issue-number="12",
-      and at most ${pictureLimits.most} pictures of ${pictureLimits.mostBytes / 1000} kB each. The same "id" can come again: store it once. Any JSON with
+      and at most ${pictureLimits.most} pictures of ${pictureLimits.mostBytes / 1024 / 1024} MB each, as PNG or WebP. What a
+      camera wrote into a photo, such as the place, is gone. The same "id" can come again: store it once. Any JSON with
       a status of 200 to 299 accepts it; 400, 413 or 422 refuses it, and everything else is tried again.
       The person should know who can read it: data-notice="Everybody can read this."
       data-request="/visit.json" and data-callouts="/hints.json" name files of the same site, written as

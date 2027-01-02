@@ -11,6 +11,8 @@
   },
   "exports": {
     "./adapter.ts": "./browser/adapter.ts",
+    "./caller-folder.ts": "./node/caller-folder.ts",
+    "./command.ts": "./commands/screen-feedback.ts",
     "./http-handler.ts": "./node/http-handler.ts",
     "./in-page.ts": "./browser/in-page.ts",
     "./vite-plugin.ts": "./node/vite-plugin.ts"
@@ -38,6 +40,7 @@
     "ws": "8.23.4"
   },
   "devDependencies": {
+    "@melodic-software/browser-fixtures": "*",
     "@types/culori": "4.0.1",
     "@types/jsonld": "1.5.15",
     "@types/ws": "8.18.2",

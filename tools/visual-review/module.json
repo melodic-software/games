@@ -1,0 +1,14 @@
+{
+  "$schema": "../repository-linter/schemas/module.schema.json",
+  "summary": "Show a person pictures, such as before and after a change, and hear the answer",
+  "useWhen": [
+    "A person should see what a change looks like, and say yes or what is wrong",
+    "You have pictures in folders, such as from capture, and were about to build a page for them or to send them one by one",
+    "Small changes have to be found: zoom and pan move both pictures alike"
+  ],
+  "pieces": {
+    "command": {
+      "test": ["node", "--test"]
+    }
+  }
+}

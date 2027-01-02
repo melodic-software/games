@@ -1,4 +1,4 @@
-import { cap, keepDrafts, make, openScreen, reasonOf } from "@melodic-software/design-system";
+import { button, keepDrafts, make, openScreen, reasonOf } from "@melodic-software/design-system";
 import { languageNow } from "@melodic-software/localization";
 
 import { askOpening, askResult, finish } from "./api-client.ts";
@@ -11,10 +11,10 @@ import { picking } from "./picking.ts";
 import { word } from "./strings.ts";
 
 const screen = openScreen({
-  name: "choose-pictures",
+  name: "pick-pictures",
   styles: [new URL("./page.css", import.meta.url).href],
 });
-const drafts = keepDrafts("choose-pictures ");
+const drafts = keepDrafts("pick-pictures ");
 let page: HTMLElement | undefined;
 let judging: ReturnType<typeof picking> | undefined;
 
@@ -33,7 +33,7 @@ function putTrouble(title: string, words: string): void {
       { class: "message" },
       make("h1", { class: "title" }, title),
       make("p", {}, words),
-      cap(again, () => location.reload(), "go"),
+      button(again, () => location.reload(), "go"),
     ),
     title,
   );

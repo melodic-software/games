@@ -1,4 +1,4 @@
-import { endsAboveKeyboard, make } from "@melodic-software/design-system";
+import { endsAboveKeyboard, make, tellFocus } from "@melodic-software/design-system";
 
 import { fromBase64 } from "../base64.ts";
 
@@ -13,6 +13,7 @@ interface Look {
 export function openHost({ name, parts, own }: Look, signal: AbortSignal, removed: () => void) {
   const host = make("div", { [sign]: name, popover: "manual" });
   const root = host.attachShadow({ mode: "closed" });
+  tellFocus(root);
   const theme = new CSSStyleSheet();
   const ownStyle = sheetOf(textOf(own.href));
   const partSheets = parts.map(({ href }) => sheetOf(textOf(href)));

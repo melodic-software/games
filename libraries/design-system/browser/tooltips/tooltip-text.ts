@@ -1,3 +1,5 @@
+import { nativeControls } from "../dom/native-controls.ts";
+
 interface Seen {
   readonly name: string;
   readonly words: string;
@@ -13,20 +15,21 @@ interface Given {
 
 const withExplanation = ":is([title], [aria-description]):not(iframe)";
 const valueHolders = "select, textarea";
-const controls = "a[href], button, input, select, summary, textarea, [role]";
+const controls = `${nativeControls}, [role]`;
 const becameOf = new WeakMap<Element, Given | "nothing">();
 
 const plain = (words: string): string => words.replaceAll(/\s+/g, " ").trim();
 
 export function linesOf(seen: Seen): Lines | undefined {
-  const [name, words, description] = [seen.name, seen.words, seen.description].map(plain);
-  const unwritten = plain(seen.unwrittenKey ?? "");
-  const first =
-    name && (name !== words || unwritten)
-      ? { name, key: plain(seen.key) || unwritten }
-      : { name: "", key: "" };
-  const second = description && ![name, words].includes(description) ? description : "";
-  return first.name || second ? { ...first, description: second } : undefined;
+  const name = plain(seen.name);
+  const words = plain(seen.words);
+  const key = plain(seen.key) ? "" : plain(seen.unwrittenKey ?? "");
+  const isNew = (line: string): boolean => line !== "" && !` ${words} `.includes(` ${line} `);
+  const [explanation = ""] = [plain(seen.description), name].filter(isNew);
+  const hasWords = /\p{L}/u.test(words);
+  const shownName = !hasWords && isNew(name) ? name : "";
+  const lines = { name: shownName, key, description: explanation === shownName ? "" : explanation };
+  return Object.values(lines).some((line) => line !== "") ? lines : undefined;
 }
 
 function visibleTexts(node: Element): { readonly holder: Element; readonly words: string }[] {
@@ -51,12 +54,18 @@ function spokenWords(node: Element): string {
   return plain([...words, ...pictures].join(" "));
 }
 
-function labelOf(control: HTMLElement): string {
+function labelWords(control: HTMLElement): string {
   const labels = "labels" in control ? (control.labels as NodeListOf<HTMLElement> | null) : null;
-  const saidBy = (nodes: Iterable<Element>): string => [...nodes].map(spokenWords).join(" ");
-  const names = [control.ariaLabel ?? "", saidBy(labels ?? []), control.getAttribute("alt") ?? ""];
+  return [...(labels ?? [])].map(spokenWords).join(" ");
+}
+
+function labelOf(control: HTMLElement): string {
+  const names = [control.ariaLabel ?? "", labelWords(control), control.getAttribute("alt") ?? ""];
   return names.map(plain).find((name) => name !== "") ?? "";
 }
+
+const hintIn = (control: HTMLElement): string =>
+  control.matches(":placeholder-shown") ? (control.getAttribute("placeholder") ?? "") : "";
 
 export function readLines(control: HTMLElement): Lines | undefined {
   const texts = visibleTexts(control);
@@ -67,7 +76,7 @@ export function readLines(control: HTMLElement): Lines | undefined {
       .join(" ");
   return linesOf({
     name: labelOf(control),
-    words: join(false),
+    words: [join(false), labelWords(control), hintIn(control)].join(" "),
     key: join(true),
     description: control.ariaDescription ?? "",
     unwrittenKey: control.getAttribute("aria-keyshortcuts") ?? "",
@@ -82,7 +91,6 @@ function controlAt(target: EventTarget | null | undefined): HTMLElement | undefi
   return node instanceof HTMLElement ? node : undefined;
 }
 
-/** A region says how the keyboard moves it. A mouse is over it wherever it is over nothing else. */
 export function controlUnder(target: EventTarget | null | undefined): HTMLElement | undefined {
   const control = controlAt(target);
   return control?.getAttribute("role") === "region" ? undefined : control;

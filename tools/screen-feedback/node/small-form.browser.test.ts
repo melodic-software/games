@@ -39,7 +39,46 @@ const unseen = ({ person }: Person, wanted: readonly string[]): Promise<string[]
     )
     .then((seen) => wanted.filter((words) => !seen.some((one) => one.startsWith(words))));
 
+const countsIn = ({ person }: Person) =>
+  person.look((root) =>
+    [...root.querySelectorAll(".desk .count-badge")]
+      .filter((one) => one.checkVisibility({ visibilityProperty: true }))
+      .map((one) => one.closest("button")?.textContent),
+  );
+
 suite("the panel while a request is open", { concurrency: 3 }, () => {
+  test("The Details of a finished request took a row below Send all.", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const stage = await asked(cleanUp, "approve", atRow);
+    const { person } = stage;
+    await person.press("Approve");
+    await person.press("Send");
+    await person.sees("Sent. Thank you.");
+    await commentOnRow(stage, "Wider");
+    await person.seesKey("Send now");
+    const { details, title, sign, inFoot } = await person.look((root) => {
+      const middlesOf = (selector: string): number[] =>
+        [...root.querySelectorAll(selector)]
+          .filter((one) => one.checkVisibility({ visibilityProperty: true }))
+          .map((one) => {
+            const { top, bottom } = one.getBoundingClientRect();
+            return Math.round((top + bottom) / 2);
+          });
+      return {
+        details: middlesOf(".request .collapse"),
+        title: middlesOf(".request-title"),
+        sign: middlesOf(".desk .presence svg"),
+        inFoot: middlesOf(".desk > footer button"),
+      };
+    });
+    assert.equal(details.length, 1);
+    assert.ok(Math.abs((details[0] ?? 0) - (title[0] ?? 0)) <= 1, "beside its title");
+    assert.ok(Math.abs((details[0] ?? 0) - (sign[0] ?? 0)) <= 1, "on one line with the sign");
+    assert.ok(Math.max(...inFoot) - Math.min(...inFoot) <= 1, inFoot.join());
+    await person.click(".request .collapse");
+    await person.seesKey("Ask a question");
+  });
+
   test("it is as high as the question, and a hint moves nothing in it", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const stage = await asked(cleanUp, "approve", atRow);
@@ -52,8 +91,25 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
     const { panel, hint, keys } = await boxes(stage);
     assert.deepEqual(panel, before.panel);
     assert.ok(hint.height > 0 && hint.bottom < panel.top, "the hint stands above the panel");
-    const [lever, approve, changes] = keys.map(({ top, bottom }) => (top + bottom) / 2);
-    assert.ok(approve === changes && Math.abs(Number(lever) - Number(approve)) < 4, "one row");
+    const [kinds, approve, changes] = keys.map(({ top, bottom }) => (top + bottom) / 2);
+    assert.ok(approve === changes && Math.abs(Number(kinds) - Number(approve)) < 4, "one row");
+  });
+
+  test("its keys stay in one row with up to 99 comments", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const stage = await asked(cleanUp, "approve", atRow);
+    await commentOnRow(stage, "Wider");
+    await stage.person.press("Add");
+    await stage.person.seesNoLonger("Send now");
+    assert.deepEqual(await countsIn(stage), ["Details1"]);
+    const middles = await stage.person.look((root) => {
+      root.querySelector(".request-foot .count-badge")?.replaceChildren("99");
+      return [...root.querySelectorAll(".desk > footer button")]
+        .filter((one) => one.checkVisibility())
+        .map((one) => one.getBoundingClientRect())
+        .map(({ top, bottom }) => (top + bottom) / 2);
+    });
+    assert.ok(middles.length > 2 && Math.max(...middles) - Math.min(...middles) <= 1, `${middles}`);
   });
 
   test("it stays small after sending, until the person opens it", inBrowser, async () => {
@@ -76,6 +132,9 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
     await person.pressSlowly("Details");
 
     await commentOnRow(stage, "Too dark");
+    await person.pressSlowly("Add");
+    await person.seesKey("Send all");
+    assert.deepEqual(await countsIn(stage), ["1"]);
     await person.press("Send all");
     await person.seesNoKey("Send all");
   });
@@ -142,21 +201,36 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
     assert.deepEqual(await unseen(stage, ["Is it good", "Approve", "Comment", "Send"]), []);
   });
 
-  test("it says that there is a draft, and leads to it", inBrowser, async () => {
+  for (const size of [
+    { width: 1280, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    test(`at ${size.width} px it says once that there is a draft`, inBrowser, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const stage = await asked(cleanUp, "approve", atRow, size);
+      const { person, page } = stage;
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      const before = await boxes(stage);
+      await commentOnRow(stage, "Too dark");
+      await person.pressSlowly("Add");
+      await person.seesNoKey("Send now");
+      assert.deepEqual(await countsIn(stage), ["Details1"]);
+      const after = await boxes(stage);
+      assert.equal(after.panel.height, before.panel.height);
+      assert.deepEqual(await unseen(stage, ["Details", "Send", "Approve"]), []);
+    });
+  }
+
+  test("the details lead to a draft", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const stage = await asked(cleanUp, "approve", atRow);
     const { person, page } = stage;
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    await person.seesNoKey("Drafts: 0");
     await commentOnRow(stage, "Too dark");
     await person.pressSlowly("Add");
     await person.seesNoKey("Send now");
-    await person.seesKey("Drafts: 1");
-    const small = await boxes(stage);
-    assert.ok(small.panel.height < 190, `${small.panel.height} pixels high`);
-    await person.seesNoKey("Send all");
-    assert.deepEqual(await unseen(stage, ["Drafts: 1", "Send", "Approve"]), []);
-    await person.pressSlowly("Drafts: 1");
+    await person.pressSlowly("Details");
+    await person.click(".thread");
     await person.seesKey("Send now");
     assert.equal(await person.words("Comment"), "Too dark");
     assert.deepEqual(await unseen(stage, ["Approve"]), []);
@@ -272,7 +346,7 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
       );
     const [details, filters] = await placesOf(".request-rest", ".filters");
     assert.ok(Math.abs(Number(details?.right) - Number(filters?.right)) < 1, "one right edge");
-    await person.press("Drafts: 1");
+    await person.click(".thread");
     await person.seesKey("Send now");
     const [title, name, keys] = await placesOf(".request-title", ".request-name", ".desk .keys");
     assert.equal(name?.left, title?.left);
@@ -284,6 +358,16 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
     const stage = await asked(cleanUp, "choose");
     const { person, ask } = stage;
     const details = async () => (await boxes(stage)).keys.at(-1);
+    const placeOf = (selector: string) =>
+      person.look((root, wanted) => {
+        const key = [...root.querySelectorAll(wanted)].find((one) => one.checkVisibility());
+        const { left = 0, top = 0, bottom = 0 } = key?.getBoundingClientRect() ?? {};
+        return { left, top, bottom };
+      }, selector);
+    const isApart = async (pressed: Awaited<ReturnType<typeof placeOf>>): Promise<boolean> => {
+      const { top = 0, bottom = 0 } = (await details()) ?? {};
+      return bottom > 0 && (bottom <= pressed.top || top >= pressed.bottom);
+    };
     await person.press("Cards");
     await person.press("Next");
     await person.press("Keep 12 px");
@@ -291,15 +375,16 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
     await person.press("Next");
     await person.sees("Check before you send");
     assert.deepEqual(await details(), before);
+    const sendsAll = await placeOf(".request-core > .button");
     await person.press("Send 2 answers");
     await person.sees("Sent. Thank you.");
-    assert.deepEqual(await details(), before);
+    assert.ok(await isApart(sendsAll));
 
     await ask({ word: "request", request: request("approve", atRow) });
     await person.press("Approve");
-    const beforeSending = await details();
+    const sends = await placeOf(".request-foot > .button");
     await person.press("Send");
     await person.sees("Sent. Thank you.");
-    assert.deepEqual(await details(), beforeSending);
+    assert.ok(await isApart(sends));
   });
 });

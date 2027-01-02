@@ -7,9 +7,9 @@ test("A pressed key stood lower than the keys beside it.", inBrowser, async (t) 
   const page = await openExample(t);
   const keys = await page.evaluate(async () => {
     const parts: typeof import("../index.ts") = Reflect.get(globalThis, "parts");
-    const { cap, make, openScreen, setLatched } = parts;
+    const { button, make, openScreen, setLatched } = parts;
     const screen = openScreen({ name: "test" });
-    const all = ["One", "Two", "Three"].map((words) => cap({ words }, () => undefined));
+    const all = ["One", "Two", "Three"].map((words) => button({ words }, () => undefined));
     setLatched(all[1] as HTMLElement, true);
     all[2]?.classList.add("down");
     screen.add(make("div", { style: "display: flex; gap: 8px; padding: 20px" }, ...all));
@@ -27,7 +27,7 @@ test("A pressed key stood lower than the keys beside it.", inBrowser, async (t) 
 test("Letters of the shortcuts were too small to read.", inBrowser, async (t) => {
   const page = await openExample(t);
   const key = await page
-    .locator(".cap kbd")
+    .locator(".button kbd")
     .first()
     .evaluate((one) => {
       const { width, height } = one.getBoundingClientRect();
@@ -39,8 +39,9 @@ test("Letters of the shortcuts were too small to read.", inBrowser, async (t) =>
 test("a key that is held steers on, and switches the lamp only once", inBrowser, async (t) => {
   const page = await openExample(t);
   const lamp = page.getByRole("button", { name: "Lamp" });
-  const wheel = page.getByRole("slider", { name: "Direction of the light" });
-  const turned = async (): Promise<number> => Number(await wheel.getAttribute("aria-valuenow"));
+  const thumbwheel = page.getByRole("slider", { name: "Direction of the light" });
+  const turned = async (): Promise<number> =>
+    Number(await thumbwheel.getAttribute("aria-valuenow"));
   const before = await turned();
   for (const key of ["Space", "ArrowRight"]) {
     await page.keyboard.down(key);
@@ -59,7 +60,7 @@ test(
     const page = await openExample(t);
     const seen = await page.evaluate(async () => {
       const parts: typeof import("../index.ts") = Reflect.get(globalThis, "parts");
-      const { cap, make, openScreen, quietKey, tokenOf } = parts;
+      const { button, make, openScreen, quietButton, tokenOf } = parts;
       document.head.append(
         make("style", {}, "div, p { color: red; display: none; font-size: 99px }"),
       );
@@ -76,10 +77,12 @@ test(
         own: [tokenOf(words, "paint"), tokenOf(words, "lift")],
         words: [now.color, now.display, Number.parseFloat(now.fontSize) < 30],
         keys: [
-          cap({ words: "Ring", class: "last" }, () => undefined, "small", "go").matches(
-            ".cap.small.go.last",
+          button({ words: "Ring", class: "last" }, () => undefined, "small", "go").matches(
+            ".button.small.go.last",
           ),
-          quietKey({ words: "Ring", class: "last" }, () => undefined).matches(".quiet.last"),
+          quietButton({ words: "Ring", class: "last" }, () => undefined).matches(
+            ".quiet-button.last",
+          ),
         ],
         letters: [...document.fonts].map(({ family, status }) => `${family} ${status}`),
       };
@@ -239,44 +242,48 @@ test("a screen on top covers one that was opened later", inBrowser, async (t) =>
   assert.equal(topmost, "top");
 });
 
-test("long words stand under each other only where a lever is too narrow", inBrowser, async (t) => {
-  const page = await openExample(t);
-  const rows = await page.evaluate(async () => {
-    const { lever, make, openScreen }: typeof import("../index.ts") = Reflect.get(
-      globalThis,
-      "parts",
-    );
-    const screen = openScreen({ name: "test" });
-    const words = lever({
-      name: "Weather",
-      options: [
-        { value: "clear", words: "Clear" },
-        { value: "storm", words: "Thunderstorms" },
-      ],
-      now: "clear",
-      choose: () => undefined,
-      look: "roomy",
+test(
+  "long words stand under each other only where a radio group is too narrow",
+  inBrowser,
+  async (t) => {
+    const page = await openExample(t);
+    const rows = await page.evaluate(async () => {
+      const { radioGroup, make, openScreen }: typeof import("../index.ts") = Reflect.get(
+        globalThis,
+        "parts",
+      );
+      const screen = openScreen({ name: "test" });
+      const words = radioGroup({
+        name: "Weather",
+        options: [
+          { value: "clear", words: "Clear" },
+          { value: "storm", words: "Thunderstorms" },
+        ],
+        now: "clear",
+        choose: () => undefined,
+        look: "roomy",
+      });
+      const place = make("div", { style: "width: 600px" }, words.node);
+      screen.add(place);
+      await screen.ready;
+      const count = (): number =>
+        new Set(
+          [...words.node.querySelectorAll("button")].map((one) => one.getBoundingClientRect().top),
+        ).size;
+      words.show("storm");
+      const wide = count();
+      place.style.width = "150px";
+      dispatchEvent(new Event("resize"));
+      return [wide, count()];
     });
-    const place = make("div", { style: "width: 600px" }, words.node);
-    screen.add(place);
-    await screen.ready;
-    const count = (): number =>
-      new Set(
-        [...words.node.querySelectorAll("button")].map((one) => one.getBoundingClientRect().top),
-      ).size;
-    words.show("storm");
-    const wide = count();
-    place.style.width = "150px";
-    dispatchEvent(new Event("resize"));
-    return [wide, count()];
-  });
-  assert.deepEqual(rows, [1, 2]);
-});
+    assert.deepEqual(rows, [1, 2]);
+  },
+);
 
 test("A key in a closed root of another page had no way to its styles.", inBrowser, async (t) => {
   const page = await openExample(t);
   const seen = await page.evaluate(async () => {
-    const { cap, make, partStyles }: typeof import("../index.ts") = Reflect.get(
+    const { button, make, partStyles }: typeof import("../index.ts") = Reflect.get(
       globalThis,
       "parts",
     );
@@ -288,13 +295,27 @@ test("A key in a closed root of another page had no way to its styles.", inBrows
         return new CSSStyleSheet().replace(await answer.text());
       }),
     );
-    const key = cap({ words: "Ring" }, () => undefined);
+    const key = button({ words: "Ring" }, () => undefined);
     root.append(key);
     document.body.append(host);
     const { display, borderTopWidth } = getComputedStyle(key);
     return [display, borderTopWidth];
   });
   assert.deepEqual(seen, ["inline-flex", "0px"]);
+});
+
+test("The ring around a title was square.", inBrowser, async (t) => {
+  const page = await openExample(t);
+  const corner = await page.evaluate(async () => {
+    const { make, openScreen }: typeof import("../index.ts") = Reflect.get(globalThis, "parts");
+    const screen = openScreen({ name: "test" });
+    await screen.ready;
+    const title = make("h2", { tabindex: -1 }, "Which one?");
+    screen.add(title);
+    title.focus({ focusVisible: true } as FocusOptions);
+    return Number.parseFloat(getComputedStyle(title).borderTopLeftRadius);
+  });
+  assert.ok(corner > 2, `${corner}`);
 });
 
 for (const [colorScheme, file] of [
@@ -348,3 +369,37 @@ test("what a canvas shows follows the computer from light to dark", inBrowser, a
   );
   assert.notEqual(await shown(), before);
 });
+
+test(
+  "In the colors of the system a key that is held down looked as if it was not.",
+  inBrowser,
+  async (t) => {
+    const page = await openExample(t);
+    await page.emulateMedia({ forcedColors: "active" });
+    const key = await page.evaluateHandle(async () => {
+      const { button, make, openScreen }: typeof import("../index.ts") = Reflect.get(
+        globalThis,
+        "parts",
+      );
+      const screen = openScreen({ name: "test" });
+      const held = button({ words: "Hold" }, () => undefined);
+      held.classList.add("down");
+      const other = button({ words: "Leave" }, () => undefined);
+      const middle = "position: absolute; left: 50%; top: 50%";
+      screen.add(make("div", { style: middle }, held, other));
+      await screen.ready;
+      return held;
+    });
+    const faceOf = () => key.evaluate((one) => getComputedStyle(one).backgroundColor);
+    const face = await faceOf();
+    const atRest = await key.evaluate((one) => {
+      const other = one.nextElementSibling;
+      return other && getComputedStyle(other).backgroundColor;
+    });
+    assert.notEqual(face, atRest);
+    await key.hover();
+    await key.evaluate((one) => Promise.all(one.getAnimations().map(({ finished }) => finished)));
+    assert.ok(await key.evaluate((one) => one.matches(":hover")));
+    assert.equal(await faceOf(), face);
+  },
+);

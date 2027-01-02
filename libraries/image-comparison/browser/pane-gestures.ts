@@ -1,11 +1,12 @@
 import type { Looking } from "./pan-zoom.ts";
 import type { Pane } from "./pane.ts";
-import type { Spot } from "./view-modes/lens.ts";
+import type { Look, Spot } from "./view-modes/lens.ts";
 
 interface Doing {
   readonly looking: Looking;
   readonly point: (pane: Pane, spot: Spot | undefined) => void;
   readonly click: (pane: Pane, spot: Spot) => void;
+  readonly startIn: (pane: Pane) => Look;
 }
 
 const shortestDrag = 4;
@@ -16,7 +17,7 @@ const isOnButton = ({ target }: Event): boolean =>
   target instanceof Element && target.closest("button") !== null;
 
 /** What a hand does on one picture: point, click, drag, turn the wheel. */
-export function listenToPicture(pane: Pane, { looking, point, click }: Doing): void {
+export function listenToPicture(pane: Pane, { looking, point, click, startIn }: Doing): void {
   const { node } = pane;
   node.addEventListener("pointermove", (event) =>
     point(pane, pane.sharedSpotAt(event.clientX, event.clientY)),
@@ -46,15 +47,15 @@ export function listenToPicture(pane: Pane, { looking, point, click }: Doing): v
       return;
     }
     node.setPointerCapture(event.pointerId);
-    const start = looking.goal;
+    const start = startIn(pane);
     let isDragged = false;
     const move = (moved: PointerEvent): void => {
       const [right, down] = [moved.clientX - event.clientX, moved.clientY - event.clientY];
       isDragged ||= Math.hypot(right, down) > shortestDrag;
-      if (isDragged && (start.zoom > 1 || looking.isLoose)) {
+      if (isDragged && (start.zoom > 1 || start.isOverscrolled || looking.isLoose)) {
         const share = pane.shareOf(right, down);
         node.classList.add("held");
-        looking.put({ x: start.x - share.x, y: start.y - share.y, zoom: start.zoom });
+        looking.put({ ...start, x: start.x - share.x, y: start.y - share.y });
       }
     };
     const release = (): void => {
