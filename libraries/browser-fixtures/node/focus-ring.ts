@@ -1,7 +1,7 @@
 import type { Page } from "playwright-core";
 import { PNG } from "pngjs";
 
-import { type Color, colorAt, contrast } from "./contrast.ts";
+import { apart, type Color, colorAt, contrast } from "./contrast.ts";
 import type { Box, Picture } from "./ink.ts";
 import { pictureOf } from "./picture-of-page.ts";
 
@@ -10,8 +10,6 @@ type Side = (typeof sides)[number];
 
 const isIn = ({ width, height }: Picture, x: number, y: number): boolean =>
   x >= 0 && y >= 0 && x < width && y < height;
-const apart = (one: Color, other: Color): number =>
-  Math.max(...one.map((part, at) => Math.abs(part - (other[at] ?? 0))));
 interface Band {
   readonly width: number;
   readonly color: Color;

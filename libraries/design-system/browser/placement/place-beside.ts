@@ -111,7 +111,10 @@ export function besidePlace(card: Card, around: Surroundings): Placed {
   if (isClearOf([...keys, ...clear])) {
     return usual;
   }
-  const leastRoom = { width: least.width + 2 * gap, height: least.height + 2 * gap };
+  const leastRoom = {
+    width: Math.min(least.width, card.width) + 2 * gap,
+    height: Math.min(least.height, card.height) + 2 * gap,
+  };
   const roomsBeside = (things: readonly Box[], rooms: readonly Box[]): readonly Box[] =>
     things.reduce((all, thing) => {
       const without = largestRoomsWithout(all, thing, leastRoom);
