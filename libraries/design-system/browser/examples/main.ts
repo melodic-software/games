@@ -133,7 +133,7 @@ passedBy.show(passed.length);
 
 const more = cap({ words: "Signals", icon: "down" }, () =>
   openMenu(more, "Signals", [
-    { words: "Two short", note: "Come closer", choose: () => say(answer, "Two short.") },
+    { words: "Two short", note: "Zoom in", choose: () => say(answer, "Two short.") },
     { words: "One long", note: "Stay away", choose: () => say(answer, "One long.") },
   ]),
 );
@@ -193,7 +193,7 @@ const log = make(
 const bar = make(
   "div",
   { class: "bar panel takes-hands" },
-  quietKey({ words: "Keys", shortcut: "K", icon: "keys" }, () => help.open()),
+  quietKey({ words: "Keyboard shortcuts", shortcut: "K", icon: "keys" }, () => help.open()),
   make("hr"),
   make("span", { class: "notice" }, "Press a control. The light follows."),
 );

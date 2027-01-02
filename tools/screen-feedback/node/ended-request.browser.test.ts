@@ -51,7 +51,7 @@ suite("a request that ends before its answers are sent", { concurrency: 4 }, () 
     await person.press("Something else, or a few words more");
     await person.write("Both of them");
     await ask({ word: "request", request: request("choose", { id: "cards-2", title: "Again" }) });
-    await person.sees(`A newer request has taken the place of "${title}".`);
+    await person.sees(`A newer request replaced "${title}".`);
     await stage.page.keyboard.type("2");
     await person.press("Details");
     await person.sees('"Both of them"');

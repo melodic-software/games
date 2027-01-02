@@ -56,7 +56,7 @@ It ends one minute after its last page was closed.
       On WSL it is Chrome of Windows, elsewhere Chromium on this computer, both with an empty
       profile. When Chrome of Windows cannot open, no other browser takes its place, and the answer
       says why: repair that, or name a browser that is open with --attach.
-      A page that is shown already is not loaded again: the person reloads it, and loses no words.
+      A page that is shown already is not reloaded: the person reloads it, and loses no words.
       --attach uses a browser that is already open: its debugging URL (http://127.0.0.1:9222),
       or the "endpoint" that "playwright-cli list --all --json" shows for a session.
   screen-feedback listen [--timeout <seconds>]
