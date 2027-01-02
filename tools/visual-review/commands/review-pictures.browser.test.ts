@@ -7,6 +7,7 @@ import { promisify } from "node:util";
 
 import { onScreen } from "@melodic-software/browser-fixtures";
 
+import { askedAbout } from "../core/review.ts";
 import { coveredControls, coveredSpots, unreachableSpots } from "../node/fixtures/covered-spots.ts";
 import { startReview } from "../node/fixtures/started-review.ts";
 import { copyWorkingCopy } from "../node/fixtures/working-copy.ts";
@@ -143,13 +144,16 @@ for (const [port, width, height] of [
 
 test("the link leads to the question that is open, also halfway", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
-  const { data, page, tool, press, choose, shows } = await openReview(cleanUp, { port: 4670 });
+  const { data, page, press, choose, shows } = await openReview(cleanUp, { port: 4670 });
   await shows("Front door");
   await choose("Approve");
   await press("Next");
   await shows("garden/gate");
   await page.route("**/review", async (route) => {
-    await tool.getByText("Is this change right?").waitFor();
+    await page.waitForFunction(
+      (attribute) => document.documentElement.getAttribute(attribute) === "2",
+      askedAbout,
+    );
     await route.continue();
   });
   await page.goto("about:blank");
