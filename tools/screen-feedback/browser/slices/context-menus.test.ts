@@ -430,6 +430,7 @@ const pageStates: readonly PageState[] = [
     [commentWithMarks(5), send, ({ desk, view }) => desk.session.hide([...view().comments.keys()])],
     [],
   ],
+  ["whose only comment the filter leaves out", [commentWithMarks(5), send, answer("done")], []],
   ["whose only mark is out of view", [commentWithMarks(11), send], []],
   ["whose only mark has lost its place", [commentWithMarks(12), send], []],
   [

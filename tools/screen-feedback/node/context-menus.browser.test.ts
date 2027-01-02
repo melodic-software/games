@@ -182,13 +182,16 @@ for (const kind of kinds) {
           const { url } = await serveWithTool(cleanUp);
           const options = { viewport: { width, height }, deviceScaleFactor };
           const page = await (await newProfile(kind, cleanUp, options)).newPage();
-          await page.goto(`${url}bays`);
+          await page.goto(`${url}long`);
+          await page.evaluate(() => {
+            const rows = Array.from({ length: 60 }, (_, at) => `<p>Row ${at + 1}</p>`);
+            document.body.insertAdjacentHTML("afterbegin", rows.join(""));
+          });
           const person = await personAt(page);
           const rows = rowsOf(person);
-          await page.addStyleTag({ content: "table { width: 100% }" });
+          await person.press("Collapse");
           const scrolled: number[] = [];
           for (const share of [0.35, 0.5, 0.65]) {
-            await person.press("Collapse");
             await page.evaluate(() => scrollTo({ top: 300, behavior: "instant" }));
             await useTool(page, person, "Point");
             const at = { x: Math.round(width * 0.8), y: Math.round(height * share) };
@@ -456,10 +459,10 @@ for (const kind of kinds) {
       const { page, person } = await openWithComment(cleanUp);
       await comment(page, person, "h1");
       await person.shows(["1", "2"]);
-      async function deleteBoth(): Promise<void> {
+      async function deleteBoth(...others: readonly string[]): Promise<void> {
         for (const [number, left] of [
-          ["2", ["1"]],
-          ["1", []],
+          ["2", ["1", ...others]],
+          ["1", others],
         ] as const) {
           await rightClick(page, await person.pinAt(number));
           await restAfterChoosing(page, person, "Delete");
@@ -476,7 +479,7 @@ for (const kind of kinds) {
       const note = await middle(page, "p");
       await person.mark(note.x, note.y);
       await person.write("Third");
-      await deleteBoth();
+      await deleteBoth("3");
       await person.look((root) => root.querySelector<HTMLElement>(".editor textarea")?.focus());
       await page.keyboard.press("Control+z");
       await person.shows(["1", "3"]);
@@ -667,7 +670,8 @@ test("a long press opens the menu of the page and of a mark just put down", {
   await pressLong(page, person, { at: heading, wanted: ["Comment here", "Whole page"] });
   await restAfterChoosing(page, person, "Comment here");
   await person.sees("Add");
-  assert.deepEqual((await person.numbers()).length, 1, "the finger drew nothing");
+  const marks = await person.look((root) => root.querySelectorAll(".mark").length);
+  assert.equal(marks, 1, "the finger drew nothing");
   await pressLong(page, person, { at: heading, wanted: ofNew });
   await restAfterChoosing(page, person, "Delete");
   await person.seesNoLonger("Add");

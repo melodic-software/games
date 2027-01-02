@@ -142,7 +142,7 @@ for (const kind of kinds) {
         assert.ok(apart <= mostPixelsApart, `${edge}: ${apart} pixels apart`);
       }
       const start = words.ink.left / deviceScaleFactor - card.left;
-      assert.ok(Math.abs(start - (spaces[0] ?? 0)) < 3, `${start} before the words`);
+      assert.ok(Math.abs(start - (spaces[0] ?? 0)) < 2, `${start} before the words`);
     });
   }
   test(`the number of a comment stands in the middle of its circle in ${kind}`, {
