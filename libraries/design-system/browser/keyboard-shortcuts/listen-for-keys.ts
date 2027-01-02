@@ -1,8 +1,16 @@
-import { actionFor, type Holder, isPressHeard, type KeyAction } from "./key-actions.ts";
+import { actionFor, type Holder, isHolder, isPressHeard, type KeyAction } from "./key-actions.ts";
 
-function holderOf(target: EventTarget | undefined): Holder {
+const toldBy = (target: EventTarget | null | undefined): Holder | undefined => {
+  const told = target instanceof HTMLElement ? target.dataset["focus"] : undefined;
+  return isHolder(told) ? told : undefined;
+};
+function holderOf(target: EventTarget | null | undefined): Holder {
   if (!(target instanceof HTMLElement)) {
     return "nothing";
+  }
+  const told = toldBy(target);
+  if (told) {
+    return told;
   }
   const role = target.getAttribute("role");
   const isTyping =
@@ -61,12 +69,7 @@ function stopOutside(event: KeyboardEvent, keeper: ShadowRoot): void {
     event.stopImmediatePropagation();
   }
 }
-let heldBack: KeyboardEvent | undefined;
-function hear(event: KeyboardEvent): void {
-  heldBack = keepers.size === 0 && isHostOfHiddenFocus(event.target) ? event : undefined;
-  if (heldBack) {
-    return;
-  }
+function offerToAll(event: KeyboardEvent): void {
   const [last] = [...keepers].slice(-1);
   if (last && !last[1].hearsInTurn) {
     stopOutside(event, last[0]);
@@ -76,9 +79,17 @@ function hear(event: KeyboardEvent): void {
     allOf(({ hearsInTurn }) => !hearsInTurn),
   );
 }
+let heldBack: KeyboardEvent | undefined;
+function hear(event: KeyboardEvent): void {
+  heldBack = keepers.size === 0 && isHostOfHiddenFocus(event.target) ? event : undefined;
+  if (!heldBack) {
+    offerToAll(event);
+  }
+}
 function hearLetGo(event: KeyboardEvent): void {
-  if (!isHostOfHiddenFocus(event.target) && event === heldBack) {
-    hear(event);
+  const isLeft = toldBy(event.target) !== undefined && !event.defaultPrevented;
+  if (event === heldBack && (isLeft || !isHostOfHiddenFocus(event.target))) {
+    offerToAll(event);
   }
 }
 function startHearing(): void {
@@ -97,6 +108,20 @@ function stopInTurn(root: ShadowRoot, signal: AbortSignal): void {
     }
   };
   addEventListener("keydown", hearLast, { capture: true, signal });
+}
+
+/**
+ * For a part with a closed shadow root. A screen of the page cannot see what has the focus in there, so
+ * it would leave every key to the part. With this, it takes those that the part does not need.
+ */
+export function tellFocus(root: ShadowRoot): void {
+  const { dataset } = root.host as HTMLElement;
+  root.addEventListener("focusin", ({ target }) => {
+    dataset["focus"] = holderOf(target);
+  });
+  root.addEventListener("focusout", () => {
+    delete dataset["focus"];
+  });
 }
 
 /**

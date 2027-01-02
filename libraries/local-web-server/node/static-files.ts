@@ -27,6 +27,13 @@ export interface Pages {
   readonly allows?: Readonly<Partial<Record<`${string}-src`, readonly string[]>>>;
 }
 
+/** Each folder that a page can ask for, and the address in front of its files. */
+export const homesOf = ({ folder, folders = {}, packages = {} }: Pages) => [
+  [folder, ""] as const,
+  ...Object.entries(folders).map(([name, home]) => [home, `${name}/`] as const),
+  ...placesOf(packages).homes,
+];
+
 const usual: Readonly<Record<string, readonly string[]>> = {
   "default-src": ["'none'"],
   "script-src": ["'self'"],
@@ -51,9 +58,8 @@ export function pagesFrom({
   if (basename(start) !== start) {
     throw new RangeError(words.startBelow.replace("{start}", start));
   }
-  const { homes: ofPackages, imports } = placesOf(packages);
-  const further = Object.entries(folders).map(([name, home]) => [home, `${name}/`] as const);
-  const homes = [...further, ...ofPackages];
+  const { imports } = placesOf(packages);
+  const [, ...homes] = homesOf({ folder, start, folders, packages });
 
   function rulesWith(...scripts: readonly string[]): string {
     const added: Pages["allows"] = {

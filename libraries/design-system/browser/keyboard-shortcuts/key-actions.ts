@@ -31,6 +31,9 @@ const ownKeys: Readonly<Record<Holder, RegExp>> = {
   nothing: /^$/,
 };
 
+export const isHolder = (name: string | undefined): name is Holder =>
+  name !== undefined && Object.hasOwn(ownKeys, name);
+
 function nameOfPress({ key, ctrlKey, metaKey, shiftKey }: Press): string {
   const isLetter = /^[a-z]$/i.test(key);
   const isShifted = shiftKey && (isLetter || key.length > 1);

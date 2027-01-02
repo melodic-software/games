@@ -17,7 +17,6 @@
   },
   "devDependencies": {
     "@melodic-software/browser-fixtures": "*",
-    "@melodic-software/command-runner": "*",
     "vite": "8.4.5"
   }
 }

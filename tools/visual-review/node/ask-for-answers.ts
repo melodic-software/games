@@ -33,6 +33,7 @@ export function requestFor({ title, isCompared, changes }: Review, seen: string)
       id: idOf(change, index),
       title: inOneLine(change.title),
       page: hashOf(change.picture),
+      ...(index === 0 && { text: word("ask.marks") }),
       ...(isMoving && { sets: { change: String(index + 1) } }),
       questions: [
         {

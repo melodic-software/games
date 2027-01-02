@@ -29,6 +29,14 @@ test("each change is asked about once, under a name that says which", () => {
   });
 });
 
+test("the first question says that marks are possible, and the others do not repeat it", () => {
+  const { steps } = requestFor(reviewOf("door", "gate"), "");
+  assert.deepEqual(
+    steps.map(({ text }) => text),
+    ["You can also mark a spot in a picture and comment on it.", undefined],
+  );
+});
+
 test("a single change needs no way to others", () => {
   const { steps, values } = requestFor(reviewOf("door"), "");
   assert.deepEqual([values, steps[0].sets], [undefined, undefined]);

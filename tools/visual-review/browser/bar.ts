@@ -72,7 +72,7 @@ export function openBar({ viewer, count, step, chooseScheme }: Given) {
   );
   const on = cap({ words: word("change.next"), icon: next, shortcut: "→" }, () => step(1), "small");
   const change = cap(
-    { words: word("zoom.change"), icon: "search", shortcut: "C" },
+    { words: word("zoom.change"), icon: "search", shortcut: "G" },
     viewer.showChange,
     "small",
   );
@@ -113,16 +113,16 @@ export function openBar({ viewer, count, step, chooseScheme }: Given) {
       press: () => showOnly("both"),
     },
     {
-      keys: ["c"],
-      shown: "C",
+      keys: ["g"],
+      shown: "G",
       does: word("zoom.change"),
       group: pictures,
       isReady: () => viewer.hasArea,
       press: viewer.showChange,
     },
     {
-      keys: ["1"],
-      shown: "1",
+      keys: ["z"],
+      shown: "Z",
       does: word("zoom.fullSize"),
       group: pictures,
       press: viewer.showFullSize,
@@ -183,7 +183,7 @@ export function openBar({ viewer, count, step, chooseScheme }: Given) {
         () => looking.zoomAt(zoomStep),
         "small",
       ),
-      cap({ words: word("zoom.fullSize"), shortcut: "1" }, viewer.showFullSize, "small"),
+      cap({ words: word("zoom.fullSize"), shortcut: "Z" }, viewer.showFullSize, "small"),
       cap({ words: word("zoom.fit"), shortcut: "0" }, () => looking.showWhole(), "small"),
     ),
     views.node,

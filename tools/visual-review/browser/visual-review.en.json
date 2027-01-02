@@ -34,6 +34,7 @@
   "page.notOpened": "The pictures could not be shown",
   "ask.change": "Is this change right?",
   "ask.picture": "Is this picture right?",
+  "ask.marks": "You can also mark a spot in a picture and comment on it.",
   "ask.approve": "Approve",
   "ask.requestChanges": "Request changes"
 }

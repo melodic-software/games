@@ -2,7 +2,10 @@ import { randomUUID } from "node:crypto";
 
 import type { Answers } from "@melodic-software/local-web-server";
 import { callerFolder } from "@melodic-software/screen-feedback/caller-folder.ts";
-import { screenFeedback, scriptOfTool } from "@melodic-software/screen-feedback/http-handler.ts";
+import {
+  preloadScreenFeedback,
+  scriptOfTool,
+} from "@melodic-software/screen-feedback/http-handler.ts";
 
 import { word } from "../browser/strings.ts";
 import { requestFor } from "../node/ask-for-answers.ts";
@@ -53,28 +56,27 @@ const eventOf = (
 export async function run(given: Given, { tell }: Doors): Promise<ToolEvent> {
   const { captions, open: isOpened, ...folders } = given;
   const stopped = untilStopped();
-  const joined = Promise.withResolvers<void>();
   const title = captions?.title ?? word(given.before ? "page.title" : "page.title.pictures");
+  using feedback = await preloadScreenFeedback(callerFolder);
   const { server, review, seen } = await serveReview({
     ...folders,
     title,
     captions: captions?.changes ?? [],
-    feedback: isOpened ? withoutTool : screenFeedback(callerFolder, joined.resolve),
+    feedback: isOpened ? { ...feedback.answers, ...withoutTool } : feedback.answers,
   });
   await using _served = server;
   const { address } = server;
   const count = review.changes.length;
   const request = count > 0 ? requestFor(review, seen) : undefined;
+  if (request) {
+    await ask(address, request);
+  }
   const about = { address, changes: count, ...(request && { request: request.id }) };
   console.error(`Open ${address} (${title}). Ctrl+C ends it.`);
   const heard = `The answers come from "screen-feedback listen" in ${callerFolder}.`;
   tell(eventOf("opened", `${title}, ${count} to look at, is at ${address} ${heard}`, about));
-  const fail = (error: Error): void => console.error(error.message);
   if (isOpened) {
-    await openInWindow(address).then(joined.resolve, fail);
-  }
-  if (request) {
-    joined.promise.then(() => ask(address, request)).catch(fail);
+    await openInWindow(address).catch((error: Error) => console.error(error.message));
   }
   await stopped;
   return eventOf("closed", `${title} is closed.`, about);

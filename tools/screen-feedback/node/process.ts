@@ -18,6 +18,7 @@ import { folderStorage, StoreInUse } from "./folder-storage.ts";
 import { explain, whyNotOpen } from "./for-agent/explain.ts";
 import { forAgent } from "./for-agent/for-agent.ts";
 import { hints, nextOf } from "./for-agent/hints.ts";
+import { holders } from "./holders.ts";
 import { filesOfLog, NotUsable, readLog, writeLog } from "./log-file.ts";
 import { ordinaryTabs } from "./ordinary-tabs.ts";
 import { NoPage } from "./places-on-page.ts";
@@ -56,10 +57,11 @@ export async function runProcess(
   let tabsInWindow = 0;
   function changed(): void {
     clearTimeout(timer);
-    const isNoneOpen = tabsInWindow + ordinary.count() === 0;
+    const isNoneOpen = tabsInWindow + ordinary.count() + held.count() === 0;
     timer = isNoneOpen ? setTimeout(() => ended.abort(whyEnded.noPage), idle) : undefined;
   }
   cleanUp.defer(() => clearTimeout(timer));
+  const held = holders(changed);
   const ordinary = ordinaryTabs({ openTab: () => openTab(ended.signal), changed });
   const window = windowOfPerson({
     build,
@@ -73,7 +75,13 @@ export async function runProcess(
   await window.ready;
 
   const handle = handlerOf({ agent, settings, window, ordinary, slices, ended, storage });
-  const server = createServer((request, response) => void serve(handle, request, response));
+  const server = createServer((request, response) => {
+    if (request.method === "GET") {
+      held.add(response);
+    } else {
+      void serve(handle, request, response);
+    }
+  });
   server.on("upgrade", ordinary.join);
   rmSync(socket, { force: true });
   server.listen(socket);
@@ -81,6 +89,7 @@ export async function runProcess(
   cleanUp.defer(async () => {
     server.close();
     ordinary.close();
+    held.close();
     server.closeIdleConnections();
     await once(server, "close");
   });

@@ -57,6 +57,47 @@ test(
   },
 );
 
+test(
+  "A closed part that says what has its focus leaves the other keys to the page.",
+  inBrowser,
+  async (t) => {
+    const page = await openExample(t);
+    await page.evaluate(() => {
+      const { openScreen, tellFocus }: typeof import("../index.ts") = Reflect.get(
+        globalThis,
+        "parts",
+      );
+      const press = (): unknown => Reflect.get(globalThis, "heard").push("screen");
+      openScreen({ name: "screen" }).listen([
+        { keys: ["y", "1", "Enter"], shown: "", does: "", group: "", press },
+      ]);
+      const other = document.createElement("div");
+      const root = other.attachShadow({ mode: "closed" });
+      root.innerHTML = "<textarea></textarea><h2 tabindex='-1'></h2><button></button>";
+      tellFocus(root);
+      root.addEventListener("keydown", (event) => {
+        if (event instanceof KeyboardEvent && event.key === "1") {
+          event.preventDefault();
+        }
+      });
+      document.body.append(other);
+      const focusInside = (selector: string) => root.querySelector<HTMLElement>(selector)?.focus();
+      Object.assign(globalThis, { focusInside });
+    });
+    const focus = (selector: string): Promise<void> =>
+      page.evaluate((wanted) => Reflect.get(globalThis, "focusInside")(wanted), selector);
+    const isTaken = async (key: string): Promise<boolean> =>
+      (await heardAfter(page, key)).includes("screen");
+    await focus("textarea");
+    assert.equal(await isTaken("y"), false, "a letter that is written");
+    await focus("h2");
+    assert.equal(await isTaken("y"), true);
+    assert.equal(await isTaken("1"), false, "a key that the part has used");
+    await focus("button");
+    assert.deepEqual([await isTaken("Enter"), await isTaken("y")], [false, true]);
+  },
+);
+
 test("The key of an open menu opened it again.", inBrowser, async (t) => {
   const page = await openExample(t);
   const signals = page.getByRole("button", { name: "Signals" });

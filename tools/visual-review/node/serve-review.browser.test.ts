@@ -116,7 +116,7 @@ test("the wheel and the way to the change move both pictures alike", inBrowser, 
   const [one, other] = await offsets();
   assert.ok((one?.[2] ?? 0) > (whole?.width ?? 0));
   assert.deepEqual(one, other);
-  await page.keyboard.press("c");
+  await page.keyboard.press("g");
   await page.waitForFunction(
     (wide) => (document.querySelector(".pane img")?.getBoundingClientRect().width ?? 0) > wide * 2,
     size.width,
@@ -133,7 +133,7 @@ test("one key switches between before and after in the same place", inBrowser, a
     const source = await page.locator(".pane img").first().getAttribute("src");
     return { source, count: others.length + 1, place: [box?.left, box?.top, box?.width] };
   };
-  await page.keyboard.press("1");
+  await page.keyboard.press("z");
   await reaches(page, size.width);
   await page.keyboard.press("t");
   await showsPair(page, "Front door", 1);
@@ -189,7 +189,7 @@ test(
         .evaluate((tool) => getComputedStyle(tool).getPropertyValue("--paint"));
     const before = await paint();
     assert.notEqual(before, "");
-    await page.keyboard.press("1");
+    await page.keyboard.press("z");
     await reaches(page, size.width);
     await page.waitForTimeout(500);
     assert.equal(await paint(), before);

@@ -6,10 +6,10 @@ import { fileURLToPath } from "node:url";
 import { wrongRequest } from "@melodic-software/browser-launcher/command-error.ts";
 import {
   type Answers,
-  fileAt,
   type LocalServer,
-  pagesFrom,
+  preloadPages,
   serveLocally,
+  typeOfFile,
 } from "@melodic-software/local-web-server";
 
 import type { Review } from "../core/review.ts";
@@ -48,7 +48,10 @@ function picturesIn(folder: string, side: Side): ReadonlyMap<string, string> {
 const addressOf = (side: string, name: string): string =>
   [side, ...name.split("/")].map(encodeURIComponent).join("/");
 
-/** Serves the page that shows each picture before and after, side by side. */
+/**
+ * Serves the page that shows each picture before and after, side by side. All that it needs is read
+ * before it opens, so nothing that changes on the disk afterwards changes or breaks it.
+ */
 export async function serveReview({
   title,
   captions,
@@ -65,9 +68,11 @@ export async function serveReview({
     after: picturesIn(folders.after, "after"),
   };
   const shown = new Map(
-    sides.flatMap((side) => [...files[side]].map(([name, file]) => [addressOf(side, name), file])),
+    sides.flatMap((side) =>
+      [...files[side]].map(([name, file]) => [`${side}/${name}`, readFileSync(file)] as const),
+    ),
   );
-  const bytesOf = (side: Side, name: string) => readFileSync(files[side].get(name) ?? "");
+  const bytesOf = (side: Side, name: string) => shown.get(`${side}/${name}`) ?? Buffer.of();
   const review: Review = {
     title,
     isCompared: folders.before !== undefined,
@@ -83,7 +88,7 @@ export async function serveReview({
     port,
     answers: {
       ...feedback,
-      "GET /": pagesFrom({
+      "GET /": await preloadPages({
         folder: join(import.meta.dirname, "../browser"),
         start: "index.html",
         folders: { core },
@@ -96,14 +101,15 @@ export async function serveReview({
         },
       }),
       "GET /review": () => review,
-      "GET /pictures/": ({ rest }) => fileAt(shown.get(rest)),
+      "GET /pictures/": ({ rest }) => {
+        const picture = shown.get(rest as `${Side}/${string}`);
+        return picture && new Response(picture, { headers: { "content-type": typeOfFile(rest) } });
+      },
     },
   });
   const seen = createHash("sha256");
-  for (const side of sides) {
-    for (const name of files[side].keys()) {
-      seen.update(bytesOf(side, name));
-    }
+  for (const picture of shown.values()) {
+    seen.update(picture);
   }
   return { server, review, seen: seen.digest("hex") };
 }

@@ -3,15 +3,12 @@ import { once } from "node:events";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import { fileURLToPath } from "node:url";
-
-import { searchForWorkspaceRoot } from "vite";
 
 import type { PictureCaptions } from "../generated/picture-captions.ts";
 import { makeFolders } from "./two-folders.ts";
+import { repository } from "./working-copy.ts";
 
-const toolbox = fileURLToPath(import.meta.resolve("@melodic-software/command-runner/toolbox.ts"));
-const repository = searchForWorkspaceRoot(import.meta.dirname);
+const toolbox = "tools/command-runner/commands/toolbox.ts";
 const example: PictureCaptions = JSON.parse(
   readFileSync(
     join(import.meta.dirname, "../../schemas/examples/picture-captions.example.json"),
@@ -22,7 +19,11 @@ const example: PictureCaptions = JSON.parse(
 /** The real command, with a page of its own and a history that is gone afterwards. */
 export function startReview(
   cleanUp: AsyncDisposableStack,
-  { port, changes = example.changes }: { port: number; changes?: PictureCaptions["changes"] },
+  {
+    port,
+    changes = example.changes,
+    root = repository,
+  }: { port: number; changes?: PictureCaptions["changes"]; root?: string },
 ) {
   const { folder, before, after } = makeFolders(cleanUp);
   const captions = join(folder, "captions.json");
@@ -35,7 +36,16 @@ export function startReview(
   const words = ["--before", before, "--after", after, "--captions", captions];
   const program = spawn(
     process.execPath,
-    [toolbox, "--root", repository, "review-pictures", ...words, "--port", String(port), "--json"],
+    [
+      join(root, toolbox),
+      "--root",
+      root,
+      "review-pictures",
+      ...words,
+      "--port",
+      String(port),
+      "--json",
+    ],
     { cwd: folder, env },
   );
   const ended = once(program, "exit");

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
+import { rmSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -8,39 +9,61 @@ import { onScreen } from "@melodic-software/browser-fixtures";
 
 import { coveredSpots } from "../node/fixtures/covered-spots.ts";
 import { startReview } from "../node/fixtures/started-review.ts";
+import { copyWorkingCopy } from "../node/fixtures/working-copy.ts";
 
 const { inBrowser, openPage } = await onScreen(import.meta.dirname);
 const feedback = fileURLToPath(import.meta.resolve("@melodic-software/screen-feedback/command.ts"));
+
+async function openReview(
+  cleanUp: AsyncDisposableStack,
+  given: Parameters<typeof startReview>[1],
+  beforeOpen: () => void = () => undefined,
+) {
+  const { folder, env, nextEvent } = startReview(cleanUp, given);
+  const command = async (...words: readonly string[]) => {
+    const all = [feedback, ...words];
+    const { stdout } = await promisify(execFile)(process.execPath, all, { cwd: folder, env });
+    return JSON.parse(stdout);
+  };
+  const { data } = await nextEvent();
+  cleanUp.defer(async () => void (await command("close")));
+  beforeOpen();
+  const ends = { after: (tidy: () => Promise<void>): void => cleanUp.defer(tidy) };
+  const page = await openPage(ends, { width: 1280, height: 720, page: data.address });
+  await page.addInitScript(() => {
+    const { attachShadow } = Element.prototype;
+    Element.prototype.attachShadow = function (options) {
+      return attachShadow.call(this, { ...options, mode: "open" });
+    };
+  });
+  await page.reload();
+  const tool = page.locator("[data-screen-feedback]");
+  return {
+    data,
+    command,
+    page,
+    tool,
+    press: (name: string | RegExp): Promise<void> =>
+      tool.getByRole("button", { name }).first().click(),
+    choose: (option: string): Promise<void> =>
+      tool.locator("label").filter({ hasText: option }).first().click(),
+    shows: (name: string): Promise<void> =>
+      page.locator("[data-screen]").getByRole("heading", { level: 1, name }).waitFor(),
+    hasPictures: (count: number): Promise<unknown> =>
+      page.waitForFunction(
+        (wanted) => document.querySelectorAll(".pane:not([data-loading]) img").length === wanted,
+        count,
+      ),
+  };
+}
 
 test(
   "each picture is answered on the page, and the agent hears one result",
   inBrowser,
   async () => {
     await using cleanUp = new AsyncDisposableStack();
-    const { folder, env, nextEvent } = startReview(cleanUp, { port: 4663 });
-    const command = async (...words: readonly string[]) => {
-      const all = [feedback, ...words];
-      const { stdout } = await promisify(execFile)(process.execPath, all, { cwd: folder, env });
-      return JSON.parse(stdout);
-    };
-    const { data } = await nextEvent();
-    cleanUp.defer(async () => void (await command("close")));
-    const ends = { after: (tidy: () => Promise<void>): void => cleanUp.defer(tidy) };
-    const page = await openPage(ends, { width: 1280, height: 720, page: data.address });
-    await page.addInitScript(() => {
-      const { attachShadow } = Element.prototype;
-      Element.prototype.attachShadow = function (options) {
-        return attachShadow.call(this, { ...options, mode: "open" });
-      };
-    });
-    await page.reload();
-    const tool = page.locator("[data-screen-feedback]");
-    const press = (name: string | RegExp): Promise<void> =>
-      tool.getByRole("button", { name }).first().click();
-    const choose = (option: string): Promise<void> =>
-      tool.locator("label").filter({ hasText: option }).first().click();
-    const shows = (name: string): Promise<void> =>
-      page.locator("[data-screen]").getByRole("heading", { level: 1, name }).waitFor();
+    const review = await openReview(cleanUp, { port: 4663 });
+    const { data, command, page, tool, press, choose, shows } = review;
 
     for (const [width, height] of [
       [1920, 1000],
@@ -50,6 +73,7 @@ test(
       await page.setViewportSize({ width, height });
       await page.reload();
       await tool.getByText("Is this change right?").waitFor();
+      await tool.getByText("You can also mark a spot").waitFor();
       await shows("Front door");
       await page.locator(".pane:not([data-loading]) img").nth(1).waitFor();
       assert.deepEqual([width, ...(await coveredSpots(page))], [width, 0, 0]);
@@ -85,5 +109,70 @@ test(
         { question: "4-window", answer: "approve" },
       ],
     });
+  },
+);
+
+test(
+  "the page works when the working copy it came from is gone before it is opened",
+  inBrowser,
+  async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const root = copyWorkingCopy(cleanUp);
+    const { data, command, page, tool, press, choose, shows, hasPictures } = await openReview(
+      cleanUp,
+      { port: 4664, root },
+      () => rmSync(root, { recursive: true }),
+    );
+    await shows("Front door");
+    await hasPictures(2);
+    await page.reload();
+    for (const next of ["garden/gate", "lamp", "window"]) {
+      await choose("Approve");
+      await press("Next");
+      await shows(next);
+    }
+    await choose("Approve");
+    await press("Next");
+    await press(/^Send/);
+    await tool.getByText("Sent. Thank you.").waitFor();
+    const { batches } = await command("listen", "--timeout", "10");
+    const [response] = batches.flatMap(({ responses = [] }) => responses);
+    assert.deepEqual(
+      [response.request, response.isFinished, response.answers.length],
+      [data.request, true, 4],
+    );
+  },
+);
+
+test(
+  "letters written in an answer stay there, and act on the pictures once the answer is given",
+  inBrowser,
+  async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, tool, press, choose, shows, hasPictures } = await openReview(cleanUp, {
+      port: 4665,
+    });
+    await shows("Front door");
+    await hasPictures(2);
+    await choose("Request changes");
+    await press("Next");
+    const field = tool.getByRole("textbox").first();
+    await field.focus();
+    const written = "The gate is too dark, zoom + 10 - 2 steps";
+    await page.keyboard.type(written);
+    assert.equal(await field.inputValue(), written);
+    await hasPictures(2);
+    await shows("Front door");
+    await page.keyboard.press("Enter");
+    await shows("garden/gate");
+    await hasPictures(2);
+    await page.keyboard.press("t");
+    await hasPictures(1);
+    await page.keyboard.press("s");
+    await hasPictures(2);
+    await page.keyboard.press("1");
+    await tool.getByRole("radio", { name: "Approve" }).and(tool.locator(":checked")).waitFor();
+    await page.keyboard.press("t");
+    await hasPictures(1);
   },
 );

@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setTimeout } from "node:timers/promises";
 
 import type { Slice } from "../browser/slice.ts";
 import { callouts } from "../browser/slices/callouts/callouts.ts";
@@ -11,7 +12,7 @@ import { version } from "../browser/slices/version/version.ts";
 import { slicesWithAgent } from "../browser/slices.ts";
 import { changedRequest } from "../core/fixtures/changed-request.ts";
 import { acknowledged, comment, sent } from "../core/fixtures/conversation.ts";
-import { callProcess } from "./call-process.ts";
+import { callProcess, holdSession } from "./call-process.ts";
 import { makeStore, storeIn } from "./find-store.ts";
 import { buildOnce } from "./fixtures/build-once.ts";
 import { helpWith } from "./for-agent/help.ts";
@@ -44,6 +45,23 @@ test(
     assert.deepEqual(readdirSync(repository), [".git"]);
   },
 );
+
+test("a program that holds the session keeps it open without a page", limit, async (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "process-"));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  process.env.XDG_CONFIG_HOME = join(folder, "config");
+  const store = storeIn(join(folder, "state"));
+  makeStore(store, folder);
+  const started = Promise.withResolvers<void>();
+  const running = runProcess(store, { started: started.resolve, idle: 200 });
+  await started.promise;
+  const held = await holdSession(store);
+  await setTimeout(600);
+  assert.equal(typeof (await callProcess(store, { word: "comments" })), "object");
+  held[Symbol.dispose]();
+  await running;
+  assert.equal(await callProcess(store, { word: "comments" }), "never started");
+});
 
 test("the process refuses the command of a part that is missing, and nothing names it", async (t) => {
   const folder = mkdtempSync(join(tmpdir(), "process-"));
