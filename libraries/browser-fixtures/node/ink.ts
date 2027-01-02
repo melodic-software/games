@@ -12,7 +12,6 @@ export interface Sign {
   readonly kind: "letter" | "icon";
   readonly control: number;
   readonly face: Box;
-  readonly isPainted: boolean;
   readonly box: Box;
   readonly words: Box;
   readonly isAlone: boolean;
@@ -22,15 +21,11 @@ export interface Picture {
   readonly height: number;
   readonly data: Uint8Array;
 }
-interface Ink {
-  readonly face: Box;
-  readonly ink: Box;
-}
 
 const channels = 4;
-const edgeJump = 40;
-const leastFace = 0.2;
+const leastContrast = 40;
 const leastInk = 0.15;
+const beside = 2;
 
 type Color = readonly number[];
 interface Span {
@@ -50,92 +45,70 @@ function mostFrequent(colors: readonly Color[]): Color {
   const [most] = [...times].reduce((best, one) => (one[1] > best[1] ? one : best), ["", 0]);
   return most.split(",").map(Number);
 }
+const closest = (colors: readonly Color[], to: Color): Color =>
+  colors.reduce(
+    (best, color) => (apart(color, to) < apart(best, to) ? color : best),
+    colors[0] ?? to,
+  );
 
-interface Face extends Span {
-  readonly colors: ReadonlyMap<number, Color>;
-}
-function faceAcross(lines: readonly (readonly Color[])[], from: number): Face {
-  const start = mostFrequent(lines.flat());
-  const colors = new Map<number, Color>();
+function strongestRun(shares: readonly number[]): Span {
+  const top = shares.indexOf(Math.max(...shares));
   const reach = (step: 1 | -1): number => {
-    let color = start;
-    let at = Math.floor(lines.length / 2) - (step === 1 ? 1 : 0);
-    for (;;) {
-      const line = lines[at + step] ?? [];
-      const near = line.filter((one) => apart(one, color) < edgeJump);
-      if (near.length === 0 || near.length < leastFace * line.length) {
-        break;
-      }
+    let at = top;
+    while ((shares[at + step] ?? 0) > leastInk) {
       at += step;
-      color = mostFrequent(near);
-      colors.set(from + at, color);
     }
-    const [next, beyond] = [lines[at + step], lines[at + 2 * step]].map((line) =>
-      line ? apart(color, mostFrequent(line)) : 0,
-    );
-    return at + (next && beyond && next < beyond ? step * (1 - next / beyond) : 0);
+    return at;
   };
-  return { from: from + reach(-1), to: from + reach(1) + 1, colors };
+  return { from: reach(-1), to: reach(1) };
 }
+const wholeRun = (shares: readonly number[]): Span => ({
+  from: shares.findIndex((share) => share > leastInk),
+  to: shares.findLastIndex((share) => share > leastInk),
+});
 
 export function inkIn(
   { width, height, data }: Picture,
-  {
-    whole,
-    sign,
-    isPainted,
-  }: { readonly whole: Box; readonly sign: Box; readonly isPainted: boolean },
-): Ink | undefined {
-  const across = {
-    from: Math.max(0, Math.round(whole.left)),
-    to: Math.min(width, Math.round(whole.right)),
-  };
-  const down = {
-    from: Math.max(0, Math.round(whole.top)),
-    to: Math.min(height, Math.round(whole.bottom)),
-  };
+  { face, sign, isLetter }: { readonly face: Box; readonly sign: Box; readonly isLetter: boolean },
+): Box | undefined {
   const colorAt = (x: number, y: number): Color => {
     const at = (y * width + x) * channels;
     return [...data.subarray(at, at + channels - 1)];
   };
-  const rows = faceAcross(
-    range(down).map((y) => range(across).map((x) => colorAt(x, y))),
-    down.from,
+  const columns = range({
+    from: Math.max(0, Math.ceil(face.left), Math.floor(sign.left)),
+    to: Math.min(width, Math.floor(face.right), Math.ceil(sign.right)),
+  });
+  const rows = range({
+    from: Math.max(0, Math.ceil(face.top), Math.floor(sign.top)),
+    to: Math.min(height, Math.floor(face.bottom), Math.ceil(sign.bottom)),
+  });
+  const wider = range({
+    from: Math.max(0, Math.ceil(face.left), Math.floor(sign.left) - beside),
+    to: Math.min(width, Math.floor(face.right), Math.ceil(sign.right) + beside),
+  });
+  const lines = rows.map((y) => wider.map((x) => colorAt(x, y)));
+  const usual = mostFrequent(lines.flat());
+  const grounds = lines.map((line) => closest(line, usual));
+  const strengths = rows.map((y, at) =>
+    columns.map((x) => apart(colorAt(x, y), grounds[at] ?? usual)),
   );
-  const tall = isPainted ? rows : { from: whole.top, to: whole.bottom };
-  const ownRows = range({ from: Math.ceil(tall.from), to: Math.floor(tall.to) });
-
-  const inside = ownRows.flatMap((y) =>
-    range({ from: Math.floor(sign.left), to: Math.ceil(sign.right) })
-      .filter((x) => x >= across.from && x < across.to)
-      .map((x) => ({ x, y, strength: apart(colorAt(x, y), rows.colors.get(y) ?? colorAt(x, y)) })),
-  );
-  const strongest = inside.reduce((best, { strength }) => Math.max(best, strength), 0);
-  if (strongest < edgeJump) {
+  const strongest = Math.max(0, ...strengths.flat());
+  if (strongest < leastContrast) {
     return undefined;
   }
-  const endsOf = (place: "x" | "y"): readonly [number, number] => {
-    const shares = new Map<number, number>();
-    for (const pixel of inside) {
-      const share = Math.max(shares.get(pixel[place]) ?? 0, pixel.strength / strongest);
-      shares.set(pixel[place], share);
-    }
-    const drawn = [...shares].filter(([, share]) => share > leastInk).toSorted(([a], [b]) => a - b);
-    const [first = [0, 0], last = [0, 0]] = [drawn.at(0), drawn.at(-1)];
-    return [first[0] + 1 - first[1], last[0] + last[1]];
-  };
-  const [[left, right], [top, bottom]] = [endsOf("x"), endsOf("y")];
-
-  const empty = ownRows.filter((y) => y + 1 <= top || y >= bottom);
-  const columns = faceAcross(
-    range(across).map((x) => empty.map((y) => colorAt(x, y))),
-    across.from,
-  );
-  const wide = isPainted && empty.length > 0 ? columns : { from: whole.left, to: whole.right };
-  return {
-    face: { left: wide.from, top: tall.from, right: wide.to, bottom: tall.to },
-    ink: { left, top, right, bottom },
-  };
+  const down = strengths.map((line) => Math.max(...line) / strongest);
+  const tall = isLetter ? strongestRun(down) : wholeRun(down);
+  const own = strengths.slice(tall.from, tall.to + 1);
+  const across = columns.map((_, at) => Math.max(...own.map((line) => line[at] ?? 0)) / strongest);
+  const wide = wholeRun(across);
+  const endsOf = (places: readonly number[], shares: readonly number[], { from, to }: Span) => [
+    (places[from] ?? 0) + 1 - (shares[from] ?? 0),
+    (places[to] ?? 0) + (shares[to] ?? 0),
+  ];
+  const [top = 0, bottom = 0] = endsOf(rows, down, tall);
+  const [left = 0, right = 0] = endsOf(columns, across, wide);
+  return { left, top, right, bottom };
 }
 
 export function signsIn(start: Document | ShadowRoot = document): Sign[] {
@@ -148,8 +121,7 @@ export function signsIn(start: Document | ShadowRoot = document): Sign[] {
       one.shadowRoot ? rootsOf(one.shadowRoot) : [],
     ),
   ];
-  const isClear = (color: string): boolean =>
-    color === "transparent" || /(,\s*0|\/\s*0%?)\)$/.test(color);
+  const isClear = (color: string): boolean => /transparent|^$|(,\s*0|\/\s*0%?)\)/.test(color);
   const hasFace = (one: Element): boolean => {
     const { backgroundColor, boxShadow } = getComputedStyle(one);
     return !isClear(backgroundColor) || boxShadow.includes("inset");
@@ -171,6 +143,45 @@ export function signsIn(start: Document | ShadowRoot = document): Sign[] {
       return justifyContent === "center" || textAlign === "center";
     });
   const boxOf = ({ left, top, right, bottom }: DOMRect) => ({ left, top, right, bottom });
+  const insetsOf = (one: Element): Box[] => {
+    const { boxShadow, borderTopWidth, borderBottomWidth, borderLeftWidth, borderRightWidth } =
+      getComputedStyle(one);
+    const [top = 0, bottom = 0, left = 0, right = 0] = [
+      borderTopWidth,
+      borderBottomWidth,
+      borderLeftWidth,
+      borderRightWidth,
+    ].map(Number.parseFloat);
+    const shadows = boxShadow.split(/,(?![^(]*\))/).flatMap((shadow) => {
+      const [x = 0, y = 0, blur = 0, spread = 0] = (
+        shadow.replace(/\w+\(.*?\)/, "").match(/-?[\d.]+(?=px)/g) ?? []
+      ).map(Number);
+      const isEdge = shadow.includes("inset") && blur === 0 && !isClear(shadow);
+      return isEdge
+        ? [{ left: spread + x, top: spread + y, right: spread - x, bottom: spread - y }]
+        : [];
+    });
+    return [{ left: 0, top: 0, right: 0, bottom: 0 }, ...shadows].map((edge) => ({
+      left: left + edge.left,
+      top: top + edge.top,
+      right: right + edge.right,
+      bottom: bottom + edge.bottom,
+    }));
+  };
+  const visibleFaceOf = (face: Element): Box => {
+    const slides = face.ariaChecked === "true" && !hasFace(face);
+    const painted = (slides && face.parentElement?.querySelector(".lever-cap")) || face;
+    const { left, top, right, bottom } = painted.getBoundingClientRect();
+    const insets = insetsOf(painted);
+    const snapped = (edge: number): number =>
+      Math.round(edge * devicePixelRatio) / devicePixelRatio;
+    return {
+      left: snapped(left) + Math.max(...insets.map((edge) => edge.left)),
+      top: snapped(top) + Math.max(...insets.map((edge) => edge.top)),
+      right: snapped(right) - Math.max(...insets.map((edge) => edge.right)),
+      bottom: snapped(bottom) - Math.max(...insets.map((edge) => edge.bottom)),
+    };
+  };
   const isSeen = (one: Element, { left, top, right, bottom }: DOMRect): boolean => {
     const root = one.getRootNode() as Document | ShadowRoot;
     const front = root.elementFromPoint((left + right) / 2, (top + bottom) / 2);
@@ -202,8 +213,7 @@ export function signsIn(start: Document | ShadowRoot = document): Sign[] {
         name: [says, face.getAttribute("class") || face.localName].join(),
         kind,
         control: controls.indexOf(control),
-        face: boxOf(face.getBoundingClientRect()),
-        isPainted: hasFace(face) || face.matches("[aria-checked=true]"),
+        face: visibleFaceOf(face),
         box: boxOf(box),
         words: boxOf(words),
         isAlone: isOnly(face) && isCentered(one, face),
@@ -237,7 +247,8 @@ export function signsIn(start: Document | ShadowRoot = document): Sign[] {
   });
 }
 
-export interface Measured extends Sign, Ink {
+export interface Measured extends Sign {
+  readonly ink: Box;
   readonly down: number;
   readonly across: number | undefined;
 }
@@ -251,18 +262,15 @@ export function measureInk(picture: Uint8Array, scale: number, signs: readonly S
     bottom: bottom * scale,
   });
   return signs.flatMap((sign) => {
-    const { isPainted } = sign;
-    const whole = scaled(sign.face);
-    const found = inkIn(image, { whole, sign: scaled(sign.box), isPainted });
-    const words = sign.isAlone && inkIn(image, { whole, sign: scaled(sign.words), isPainted });
-    if (!found) {
+    const face = scaled(sign.face);
+    const isLetter = sign.kind === "letter";
+    const ink = inkIn(image, { face, sign: scaled(sign.box), isLetter });
+    const words = sign.isAlone && inkIn(image, { face, sign: scaled(sign.words), isLetter: false });
+    if (!ink) {
       return [];
     }
-    const { face, ink } = found;
     const down = (ink.top + ink.bottom - face.top - face.bottom) / 2;
-    const across = words
-      ? (words.ink.left + words.ink.right - face.left - face.right) / 2
-      : undefined;
+    const across = words ? (words.left + words.right - face.left - face.right) / 2 : undefined;
     return [{ ...sign, face, ink, down, across }];
   });
 }
