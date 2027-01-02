@@ -86,7 +86,7 @@ test("In a closed root a menu went away before its row was chosen.", inBrowser, 
       globalThis,
       "parts",
     );
-    const host = make("div", { style: "position: fixed; left: 40px; top: 300px" });
+    const host = make("div");
     const root = host.attachShadow({ mode: "closed" });
     root.adoptedStyleSheets = await Promise.all(
       partStyles.map(async ({ href }) => {
@@ -100,7 +100,10 @@ test("In a closed root a menu went away before its row was chosen.", inBrowser, 
     const key = cap({ words: "Sort" }, () => openMenu(key, "Sort", [{ words: "Newest", choose }]));
     root.append(key);
     document.body.append(host);
-    Object.assign(globalThis, { key, hasMenu: () => root.querySelector(".menu") !== null });
+    const takePresses = (takes: boolean): void =>
+      host.style.setProperty("--screen-hands", takes ? "auto" : "none");
+    const hasMenu = (): boolean => root.querySelector(".menu") !== null;
+    Object.assign(globalThis, { key, hasMenu, takePresses });
     key.click();
     const { left, top, width, height } = (
       root.querySelector(".menu-row") as Element
@@ -109,8 +112,10 @@ test("In a closed root a menu went away before its row was chosen.", inBrowser, 
   });
   await page.mouse.click(row.x, row.y);
   assert.equal(await page.title(), "chosen");
-  await page.evaluate("key.click()");
-  assert.equal(await page.evaluate("hasMenu()"), true);
-  await page.mouse.click(2, 2);
-  assert.equal(await page.evaluate("hasMenu()"), false);
+  for (const isOnHost of [true, false]) {
+    await page.evaluate(`takePresses(${isOnHost}); key.click()`);
+    assert.equal(await page.evaluate("hasMenu()"), true);
+    await page.mouse.click(1300, 740);
+    assert.equal(await page.evaluate("hasMenu()"), false, `on the host: ${isOnHost}`);
+  }
 });

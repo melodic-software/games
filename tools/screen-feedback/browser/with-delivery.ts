@@ -1,7 +1,6 @@
 import type { Offered } from "../core/check-request.ts";
 import type { Sharing } from "../core/contracts.ts";
 import { type Delivery, openDeliveries, patienceMilliseconds } from "../core/deliver.ts";
-import { limits } from "../core/limits.ts";
 import { memoryStorage } from "../core/memory-storage.ts";
 import { openSettings } from "../core/open-settings.ts";
 import { openSession } from "../core/session.ts";
@@ -72,7 +71,7 @@ export function openWithDelivery(given: Destination, around: Around): void {
     ([{ sharing, readFile }, { openTab, agent }]) => {
       const deliveries = openDeliveries({
         agent,
-        delivery: given.delivery((id) => readFile(id, limits.fileBytes)),
+        delivery: given.delivery((id) => readFile(id)),
         onTheWay: onTheWayIn(storageName, patienceMilliseconds),
         alone: (act) => inOneTab("delivery", sharing, act),
         changed: shownDelivery.tell,

@@ -238,12 +238,13 @@ export function createDiskEtagCache(options: DiskEtagCacheOptions = {}): EtagCac
         await rm(filePath, { force: true }).catch(() => undefined);
         return;
       }
-      await writeAtomicFile0600(filePath, serialized);
-      await evictOldestEntries(cacheDir, maxEntries, fileName);
+      await writeAtomicFile0600(filePath, serialized)
+        .then(() => evictOldestEntries(cacheDir, maxEntries, fileName))
+        .catch(() => undefined);
     },
 
     async delete(key) {
-      await rm(join(cacheDir, etagCacheFileName(key)), { force: true });
+      await rm(join(cacheDir, etagCacheFileName(key)), { force: true }).catch(() => undefined);
     },
   };
 }

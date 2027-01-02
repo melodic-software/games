@@ -1,0 +1,6 @@
+SPDX-FileCopyrightText: Melodic Software
+SPDX-License-Identifier: MIT
+digitalSourceType: algorithmicMedia
+madeWith: ImageMagick 7.1.2-18
+madeFrom: magick -size 8x6 xc:red
+sha256: 3b55c86ccee4943fdbe6751319da8c930fdbb8f81ba6e1a55640c14e744f29f7
