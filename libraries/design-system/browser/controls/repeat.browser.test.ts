@@ -1,28 +1,30 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { onScreen } from "@melodic-software/browser-fixtures";
+import { inBrowser, openControls } from "#open-example.ts";
 
-const folder = `${import.meta.dirname}/../..`;
 const drawn = (): Promise<void> =>
   new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
 for (const kind of ["plain", "frames", "emulated"] as const) {
-  test(`repeat ${kind}`, async (t) => {
+  test(`repeat ${kind}`, inBrowser, async (t) => {
     const failed: string[] = [];
     const once = async (at: number): Promise<void> => {
-      const { openPage } = await onScreen(folder);
-      const scale = kind === "emulated" ? undefined : 2;
-      const page = await openPage(t, { width: 1366, height: 768, scale });
+      const own = kind === "emulated" ? {} : { scale: 2 + (at + 1) / 1e6 };
+      const page = await openControls(t, { set: "light", ...own });
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+      });
       if (kind === "frames") {
         await page.evaluate(drawn);
       }
       await page.screenshot().catch((error: Error) => {
         failed.push(`${at} ${error.message.slice(0, 90)}`);
       });
+      await page.close();
     };
     for (let at = 0; at < 40; at += 4) {
       await Promise.all([0, 1, 2, 3].map((more) => once(at + more)));
     }
-    assert.deepEqual([kind, failed.length, failed.slice(0, 4)], [kind, -1, []]);
+    assert.fail(`${kind} failed ${failed.length} times ${failed.slice(0, 3).join()}`);
   });
 }
