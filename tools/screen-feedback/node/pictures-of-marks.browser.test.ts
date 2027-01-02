@@ -74,12 +74,26 @@ test("a picture shows the marks that the person sees, and no handle", inBrowser,
   await person.press("Take a screenshot");
   await person.press("Visible page");
   await person.sees("The whole page");
+  const seenNow = (): Promise<unknown> =>
+    person.look((root) => ({
+      rows: [...root.querySelectorAll(".thread")].map((one) => one.textContent),
+      told: [...root.querySelectorAll(".told")].map((one) => one.textContent).filter(Boolean),
+      editor: root.querySelector<HTMLElement>(".editor")?.hidden,
+    }));
+  const atSend: unknown[] = [await seenNow()];
   await person.press("Send all");
+  atSend.push(await seenNow());
   await person.seesAllSent();
+  atSend.push(await seenNow());
 
   const [, two, whole] = await Promise.all(
     ["c1", "c2", "c3"].map(async (comment) => (await ask({ word: "comments", comment })).comment),
-  );
+  ).catch(async (error: unknown) => {
+    const first = [await seenNow(), await ask({ word: "comments" })];
+    await new Promise((later) => setTimeout(later, 3000));
+    const later = [await seenNow(), await ask({ word: "comments" })];
+    throw new Error(`SEEN ${String(error)} ${JSON.stringify({ atSend, first, later })}`);
+  });
   const see = async (path: string) => shownIn(await seePicture(browser, path));
   const none = { rectangle: false, ellipse: false, handles: false };
   assert.deepEqual(await see(two.screenshots[0].unmarked), none);
