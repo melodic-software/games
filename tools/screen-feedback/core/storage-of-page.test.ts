@@ -7,7 +7,7 @@ import { commentAtPlace, markedPlaceOf } from "./marked-place.ts";
 import { storageOfPage } from "./storage-of-page.ts";
 import { textOf, withText } from "./text.ts";
 
-const ship = { name: "Ship", place: { at: [1, 2] } };
+const ship = { name: "Ship", anchor: { at: [1, 2] } };
 const on = (text: string, kind?: string): Comment =>
   commentAtPlace("http://localhost/", ship, { text, ...(kind !== undefined && { kind }) });
 

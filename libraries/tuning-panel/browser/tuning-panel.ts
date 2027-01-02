@@ -310,6 +310,7 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
     valuesOf: (subject, slot) => book.valuesOf(subject, slot),
     dispose() {
       seen.disconnect();
+      over.abort();
       subjects.dispose();
       list.dispose();
       history.dispose();
