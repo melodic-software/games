@@ -269,6 +269,24 @@ for (const kind of kinds) {
       },
     );
 
+    test("Escape leads back to a comment that was drawn anew meanwhile", limits, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person, rows } = await openWithComment(cleanUp);
+      await person.look((root) => {
+        const row = root.querySelector<HTMLElement>(".thread");
+        Object.assign(globalThis, { row });
+        row?.focus();
+      });
+      await page.keyboard.press("Shift+F10");
+      assert.deepEqual(await valueAtLast(rows, inList), inList);
+      await page.evaluate(() => document.querySelector("#save")?.remove());
+      const isSame = () => page.evaluate(() => Reflect.get(globalThis, "row").isConnected);
+      assert.equal(await valueAtLast(isSame, false), false);
+      await page.keyboard.press("Escape");
+      assert.deepEqual(await rows(), []);
+      assert.equal(await person.look((root) => root.activeElement?.matches(".thread")), true);
+    });
+
     test("while a tool is on, the page offers to comment there", limits, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const { page, person, rows } = await openWithComment(cleanUp);

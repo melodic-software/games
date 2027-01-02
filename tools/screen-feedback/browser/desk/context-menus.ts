@@ -32,7 +32,17 @@ export function openContextMenus({ root, actions, onPage, view, signal }: Given)
   let menu: Element | null = null;
   let focusBefore: HTMLElement | undefined;
 
-  const giveFocusBack = (): void => focusBefore?.focus({ preventScroll: true });
+  let findAgain = (): HTMLElement | undefined => undefined;
+
+  function giveFocusBack(): void {
+    const before = focusBefore?.isConnected ? focusBefore : findAgain();
+    before?.focus({ preventScroll: true });
+  }
+  function keyOfThing({ about, id }: ContextThing): HTMLElement | undefined {
+    const place = `[data-context-menu="${about}"][data-context-id="${CSS.escape(id)}"]`;
+    const element = root.querySelector<HTMLElement>(place);
+    return element ? keyOf(element) : undefined;
+  }
   function open(thing: ContextThing, beside: HTMLElement, at?: PointInWindow): boolean {
     const now = view();
     if (!now) {
@@ -51,6 +61,7 @@ export function openContextMenus({ root, actions, onPage, view, signal }: Given)
       (one) => one.about.includes(thing.about) && one.nameOf?.(thing, now),
     );
     focusBefore = focusedNow(root);
+    findAgain = () => keyOfThing(thing);
     const withFocus = rows.map((row) => ({
       ...row,
       choose(): void {
@@ -58,7 +69,7 @@ export function openContextMenus({ root, actions, onPage, view, signal }: Given)
         row.choose();
       },
     }));
-    close = openMenu(beside, names.find(Boolean) || "", withFocus, { at });
+    close = openMenu(beside, names.find(Boolean) || "", withFocus, { at, findAgain });
     menu = root.querySelector("[role=menu]");
     return true;
   }

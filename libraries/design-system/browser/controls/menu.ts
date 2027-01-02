@@ -19,6 +19,8 @@ export interface MenuRow {
 export interface MenuOptions {
   readonly note?: string | undefined;
   readonly at?: PointInWindow | undefined;
+  /** Finds the key again where it was drawn anew while the menu was open. */
+  readonly findAgain?: (() => HTMLElement | undefined) | undefined;
 }
 
 const closings = new WeakMap<HTMLElement, () => void>();
@@ -37,7 +39,7 @@ export function openMenu(
   beside: HTMLElement,
   name: string,
   rows: readonly MenuRow[],
-  { note, at }: MenuOptions = {},
+  { note, at, findAgain }: MenuOptions = {},
 ): () => void {
   const closeAgain = closings.get(beside);
   if (closeAgain) {
@@ -49,6 +51,7 @@ export function openMenu(
   const listening = new AbortController();
   const root = rootOf(beside);
   const focusBefore = focusedNow(root);
+  const keyNow = (): HTMLElement => (beside.isConnected ? beside : (findAgain?.() ?? beside));
   const close = (): void => {
     if (listening.signal.aborted) {
       return;
@@ -60,8 +63,9 @@ export function openMenu(
   };
   const goBack = (): void => {
     close();
-    beside.focus({ preventScroll: true });
-    if (root.activeElement !== beside) {
+    const key = keyNow();
+    key.focus({ preventScroll: true });
+    if (root.activeElement !== key) {
       focusBefore?.focus({ preventScroll: true });
     }
   };
@@ -128,7 +132,7 @@ export function openMenu(
   placeBesideButton(node, place ?? beside, { firstRow: keys[0] });
   const before = whereUnpressed(beside);
   const closeIfKeyMoved = (): void => {
-    const now = whereUnpressed(beside);
+    const now = whereUnpressed(keyNow());
     if (now.every((pixels, at) => Math.abs(pixels - (before[at] ?? 0)) <= 1)) {
       return;
     }
