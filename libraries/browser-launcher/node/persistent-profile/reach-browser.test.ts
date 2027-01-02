@@ -10,6 +10,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { type AddressInfo, createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
@@ -47,7 +48,7 @@ function reachWith(t: TestContext, ending: string) {
     rmSync(join(folder, "SingletonLock"), { force: true });
     symlinkSync(`some-computer-${processId}`, join(folder, "SingletonLock"));
   };
-  return { begin, countStarts, lockBy };
+  return { folder, begin, countStarts, lockBy };
 }
 
 test("A window was handed over to a starting browser again and again.", async (t) => {
@@ -63,4 +64,21 @@ test("Two browsers that started at the same moment ended the tool.", async (t) =
   const { begin } = reachWith(t, "exit 21");
   const [code] = await once(begin(), "close");
   assert.equal(code, 1);
+});
+
+test("A tool connected to the browser that was ending, not to the one with its window.", async (t) => {
+  const { folder, begin, countStarts, lockBy } = reachWith(t, "exec sleep 2");
+  let connections = 0;
+  const ending = createServer((socket) => {
+    connections += 1;
+    socket.destroy();
+  });
+  t.after(() => ending.close());
+  await once(ending.listen(0, "127.0.0.1"), "listening");
+  lockBy(process.pid);
+  const { port } = ending.address() as AddressInfo;
+  writeFileSync(join(folder, "DevToolsActivePort"), `${port}\n/devtools/browser/old`);
+  begin();
+  await countStarts(1);
+  assert.equal(connections, 0);
 });
