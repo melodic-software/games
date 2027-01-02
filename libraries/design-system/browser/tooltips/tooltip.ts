@@ -9,7 +9,7 @@ import { readLines, takeTitle } from "./tooltip-text.ts";
 const nameMilliseconds = 700;
 const explanationMilliseconds = 1500;
 const crossingMilliseconds = 300;
-const textSources = ["title", "aria-label", "aria-description"];
+const textSources = ["title", "aria-label", "aria-description", "aria-keyshortcuts"];
 const closingKinds = ["pointerdown", "keydown", "wheel"] as const;
 
 function isInView(control: HTMLElement): boolean {

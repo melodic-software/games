@@ -6,7 +6,8 @@
   "license": "MIT",
   "exports": {
     ".": "./node/index.ts",
-    "./opening-cases.ts": "./node/fixtures/opening-cases.ts"
+    "./opening-cases.ts": "./node/fixtures/opening-cases.ts",
+    "./working-copy.ts": "./node/fixtures/working-copy.ts"
   },
   "scripts": {
     "test": "node --test --test-concurrency=4"

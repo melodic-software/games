@@ -230,10 +230,5 @@ if (repository && !values["files-only"]) {
   await Promise.all([testing, serving]);
 }
 report.print();
-const { problems, gaps } = report;
-process.stdout.write(
-  problems.length > 0
-    ? `\nREFUSED: ${problems.length} to correct.\n`
-    : `\nGOOD, apart from ${gaps.size} things that were not checked.\n`,
-);
-process.exitCode = problems.length > 0 ? 1 : 0;
+process.stdout.write(`\n${report.summarize()}\n`);
+process.exitCode = report.problems.length > 0 ? 1 : 0;
