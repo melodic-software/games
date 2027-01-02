@@ -13,15 +13,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part:
-          [parts-before-1, parts-before-2, parts-with-1, parts-with-2, parts-with-3, with, without]
+        part: [part-before, part-with]
     steps:
       - name: Check out Repair
         uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: 0a6bbaae629405b22fffff3c89e15e41c5cd54f1
+          ref: 98e8bb3ad1ef809e5c3c8aa179f211d12d9517d2
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -48,7 +47,7 @@ jobs:
           open(p,'w').write(s)
           EOF
           case "$PART" in
-            parts-before*) git checkout -q origin/feat/screen-feedback-joined -- browser node/documents.ts node/picture.ts ../../libraries/design-system/browser ;;
+            part-before|parts-before*) git checkout -q origin/feat/screen-feedback-joined -- browser node/documents.ts node/picture.ts ../../libraries/design-system/browser ;;
             hang|*without) git checkout -q 5fc9fc6729ccc82e2d48eb02ad1acfe25a42f39a -- browser/desk/conversation.ts browser/desk/desk.ts browser/desk/editor.ts browser/desk/own-window.ts browser/desk/panel.ts browser/desk/desk.css browser/open-feedback.ts browser/panes/panes.css browser/slice.ts browser/slices/callouts/callouts.ts node/documents.ts ../../libraries/design-system/browser/placement/place-beside.ts ../../libraries/design-system/browser/controls/zoom-view.ts ../../libraries/design-system/browser/index.ts node/picture.ts browser/dock/dock.ts ;;
             errors-editor) sed -i 's/watchSizes(() =>/new ResizeObserver(() =>/' browser/desk/editor.ts ;;
             errors-callouts) sed -i 's/watchSizes(follow)/new ResizeObserver((all) => follow(all.map(({ target }) => target)))/' browser/slices/callouts/callouts.ts ;;
@@ -165,6 +164,27 @@ jobs:
             await person.press("In the panel").catch(() => undefined);
           });
           EOF
+          cat > node/part.browser.test.ts <<'EOF'
+          import { test } from "node:test";
+          import { onceFrom } from "./fixtures/build-once.ts";
+          import { leftOut } from "./fixtures/left-out.ts";
+          import { openLoop } from "./fixtures/loop.ts";
+          import { personAt } from "./fixtures/person.ts";
+          import { byMouse, nowhere } from "./fixtures/ways.ts";
+          for (const [at, { name }] of leftOut.entries()) if (name === "settings" || name === "themesKey" || name === "comments") test(name + at, { timeout: 60000 }, async () => {
+            await using cleanUp = new AsyncDisposableStack();
+            const loop = await openLoop(cleanUp, [], onceFrom("../node/fixtures/driven-without-one.ts"));
+            const page = await loop.open("/next?without=" + at);
+            const person = await personAt(page);
+            await person.seesKey("Collapse");
+            const look = async (when) => { await page.screenshot({ path: process.env.RUNNER_TEMP + "/pictures/" + at + "-" + name + "-" + when + ".png" }); console.log("PART", at, name, when, JSON.stringify(await person.look((root) => ({ focus: root.activeElement?.outerHTML.slice(0, 60), boxes: [".desk", ".collapsible", ".settings-body", ".lists", ".editor", ".editor-body", ".editor footer", ".desk > footer"].map((one) => { const found = [...root.querySelectorAll(one)].find((x) => x.checkVisibility()); const b = found?.getBoundingClientRect(); return b && [one, Math.round(b.y), Math.round(b.height), found.scrollTop, found.scrollHeight - found.clientHeight]; }) })))); };
+            await look("1-open");
+            await page.keyboard.press("Alt+Shift+F"); await person.mayMark(); await look("2-may-mark");
+            await byMouse(page, [{ x: 60, y: 200 }, { x: 160, y: 260 }], nowhere);
+            await person.sees("Add"); await look("3-marked"); await person.write("Too narrow"); await look("4-written");
+            await person.press("Send now"); await page.waitForTimeout(600); await look("5-sent");
+          });
+          EOF
           cat > node/shots.browser.test.ts <<'EOF'
           import { test } from "node:test";
           import { about, stageAt } from "./fixtures/callouts.ts";
@@ -195,6 +215,7 @@ jobs:
           });
           EOF
           case "$PART" in
+            part-*) node --test node/part.browser.test.ts ;;
             parts*) (while :; do :; done) & (while :; do :; done) & for i in 1 2 3 4 5 6 7 8; do timeout 300 node --test node/parts.browser.test.ts > out.txt 2>&1 || true; grep -E 'STUCK|^ *✖|ℹ (pass|fail)' out.txt; done ;;
             ring) node --test node/ring.browser.test.ts ;;
             hang) node --test "node/hang.browser.test.ts" ;;
