@@ -3,7 +3,6 @@ import type { PictureLimits } from "./limits.ts";
 const sentKind = "image/webp";
 const drawing = "image/svg+xml";
 const usualSide = 512;
-const longestDrawn = 4096;
 const tries = [
   { share: 1, quality: 0.85 },
   { share: 1, quality: 0.6 },
@@ -44,12 +43,9 @@ async function decodeDrawing(picture: Blob): Promise<ImageBitmap> {
   try {
     image.src = address;
     await image.decode();
-    const width = image.naturalWidth || usualSide;
-    const height = image.naturalHeight || usualSide;
-    const share = Math.min(1, longestDrawn / Math.max(width, height));
     const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(width * share));
-    canvas.height = Math.max(1, Math.round(height * share));
+    canvas.width = image.naturalWidth || usualSide;
+    canvas.height = image.naturalHeight || usualSide;
     canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height);
     return await createImageBitmap(canvas);
   } finally {
@@ -57,6 +53,7 @@ async function decodeDrawing(picture: Blob): Promise<ImageBitmap> {
   }
 }
 
+/** Fails like `decodePicture`. Nothing, when the picture does not fit into the limits. */
 export async function redrawPicture(file: File, limits: PictureLimits): Promise<Blob | undefined> {
   const picture = await decodePicture(file);
   try {

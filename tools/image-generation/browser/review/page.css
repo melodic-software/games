@@ -493,7 +493,7 @@
   line-height: 1.35;
 }
 @media (forced-colors: active) {
-  .verdict[aria-pressed="true"]:is(.best, .usable, .rejected) {
+  .verdict[aria-pressed="true"]:is(.best, .usable, .no) {
     background: Highlight;
     color: HighlightText;
   }

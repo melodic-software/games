@@ -113,6 +113,7 @@ function makeTooltip() {
     closeShown();
   }
   function reveal(control: HTMLElement, isWhole: boolean, isByKeyboard = false): boolean {
+    stay();
     node.inert = isByKeyboard;
     isExplained = isWhole;
     shown = show(control, isWhole) ? control : undefined;
@@ -144,7 +145,6 @@ function makeTooltip() {
       clearTimeout(opening);
       coming = control;
       opening = window.setTimeout(() => {
-        stay();
         reveal(control, false, isByKeyboard);
         opening = window.setTimeout(() => {
           coming = undefined;

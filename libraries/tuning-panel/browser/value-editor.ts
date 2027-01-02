@@ -202,7 +202,6 @@ export function valueEditor(screen: Pick<PartsScreen, "wear">, given: Given): Va
       return isNarrowed;
     },
     follow(values, name) {
-      tray.peek(false);
       book.follow(values, name);
     },
     show,
