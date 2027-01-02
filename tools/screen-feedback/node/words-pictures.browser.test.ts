@@ -124,6 +124,13 @@ for (const width of [1280, 390]) {
       });
       await person.sees("Its place is");
     });
+    await step("04-details", async () => {
+      await comment(page, person, "h1");
+      await person.press("2");
+      await person.press("Technical details that go along");
+      await person.sees("zoom");
+    });
+    await step("04-closed", () => page.keyboard.press("Escape"));
     await step(
       "03-mark-all-read",
       async () => {
@@ -132,11 +139,6 @@ for (const width of [1280, 390]) {
       },
       2000,
     );
-    await step("04-details", async () => {
-      await comment(page, person, "h1");
-      await person.press("2");
-      await person.press("Technical details that go along");
-    });
     await step(
       "05-others",
       async () => {
