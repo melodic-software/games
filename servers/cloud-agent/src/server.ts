@@ -94,7 +94,7 @@ const ContextReposSchema = z
   );
 
 const START_GUIDANCE =
-  "On a public repository, assume anyone can read the task and the result. If refused, the reasons say what to do. Wait for the run with github-wait.";
+  "On a public repository, assume anyone can read the title, the task and the result. If refused, the reasons say what to do. Wait for the run with github-wait.";
 
 const BRANCH_PURPOSE: Readonly<Record<BoundedRunKind, string>> = Object.freeze({
   readonlyRun:
