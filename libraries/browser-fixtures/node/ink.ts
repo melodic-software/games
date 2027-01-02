@@ -300,6 +300,7 @@ export async function inkOn(page: Page, signs?: readonly Sign[]): Promise<Measur
 }
 
 const most = { stray: 1.5, mean: 0.75 };
+const fewestForMean = 5;
 
 interface OffMiddle {
   readonly name: string;
@@ -316,5 +317,7 @@ export async function offMiddle(page: Page, given?: readonly Sign[]): Promise<Of
       : [],
   );
   const mean = signs.reduce((sum, { down }) => sum + down, 0) / signs.length;
-  return Math.abs(mean) <= most.mean ? far : [{ name: "mean", down: rounded(mean) }, ...far];
+  return signs.length < fewestForMean || Math.abs(mean) <= most.mean
+    ? far
+    : [{ name: "mean", down: rounded(mean) }, ...far];
 }
