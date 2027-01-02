@@ -5,7 +5,7 @@
  */
 export interface ImageRanking {
   format: "image-ranking";
-  version: 2;
+  version: 3;
   /**
    * Name of the round.
    */
@@ -27,10 +27,10 @@ export interface ImageRanking {
    */
   state: "done" | "skipped" | "begun";
   /**
-   * The best one first. With nothing refused, the last of several fell into place by itself, so nobody said that it is good enough.
+   * The best one first. With nothing rejected, the last of several fell into place by itself, so nobody said that it is good enough.
    */
   ranked: {
-    maker: string;
+    generator: string;
     /**
      * The picture itself.
      */
@@ -40,8 +40,8 @@ export interface ImageRanking {
   /**
    * Pictures that are not good enough. They have no order among themselves.
    */
-  refused: {
-    maker: string;
+  rejected: {
+    generator: string;
     /**
      * The picture itself.
      */

@@ -8,8 +8,8 @@ import { imageSizeFromFile } from "image-size/fromFile";
 import type { Picture } from "../candidates/round-file.ts";
 import {
   type Doors,
-  type Maker,
-  type MakerSettings,
+  type GeneratorSettings,
+  type ImageGenerator,
   MissingHere,
   millisecondsPerSecond,
   type Order,
@@ -17,8 +17,8 @@ import {
 } from "./provider.ts";
 
 interface Ask extends Pick<Order, "words" | "shape" | "references"> {
-  readonly maker: Maker;
-  readonly settings: MakerSettings;
+  readonly generator: ImageGenerator;
+  readonly settings: GeneratorSettings;
   readonly patience: number;
   readonly claimPlace: () => Promise<string>;
 }
@@ -26,14 +26,17 @@ interface Answer {
   readonly picture: Picture;
 }
 
-const modelFor = ({ name }: Maker, { models }: MakerSettings): string | undefined =>
+const modelFor = ({ name }: ImageGenerator, { models }: GeneratorSettings): string | undefined =>
   Object.hasOwn(models, name) ? models[name] : undefined;
 
-/** Total seconds allowed for a maker, scaling per pass for multi-pass makers. */
-export const patienceFor = (maker: Maker, patience: number, settings: MakerSettings): number =>
-  patience * (maker.passesFor ? Math.max(1, maker.passesFor(settings)) : 1);
+/** Total seconds allowed for a generator, scaling per pass for multi-pass generators. */
+export const patienceFor = (
+  generator: ImageGenerator,
+  patience: number,
+  settings: GeneratorSettings,
+): number => patience * (generator.passesFor ? Math.max(1, generator.passesFor(settings)) : 1);
 
-export function refuseBlind({ looksAt }: Maker, pictures: number): void {
+export function refuseBlind({ looksAt }: ImageGenerator, pictures: number): void {
   if (pictures > looksAt) {
     throw new Error(
       `It cannot look at ${pictures === 1 ? "a picture" : `${pictures} pictures`}, only at ${looksAt}. It was not asked.`,
@@ -63,14 +66,14 @@ const copiesOf = (references: readonly string[], folder: string): Promise<string
     }),
   );
 
-/** Asks one maker for one picture, and never replaces a file. */
-export async function askMaker(ask: Ask, doors: Doors): Promise<Answer> {
-  const { maker, words, shape, patience, claimPlace } = ask;
+/** Asks one generator for one picture, and never replaces a file. */
+export async function askGenerator(ask: Ask, doors: Doors): Promise<Answer> {
+  const { generator, words, shape, patience, claimPlace } = ask;
   const { weekMustStay, forget, looks } = ask.settings;
-  refuseBlind(maker, ask.references.length);
-  const model = modelFor(maker, ask.settings);
+  refuseBlind(generator, ask.references.length);
+  const model = modelFor(generator, ask.settings);
   const workFolder = await mkdtemp(join(tmpdir(), "picture-"));
-  const limit = patienceFor(maker, patience, ask.settings);
+  const limit = patienceFor(generator, patience, ask.settings);
   const started = Date.now();
   const deadline = started + limit * millisecondsPerSecond;
   const signal = AbortSignal.timeout(limit * millisecondsPerSecond);
@@ -88,7 +91,7 @@ export async function askMaker(ask: Ask, doors: Doors): Promise<Answer> {
       deadline,
     };
     const order: Order = { ...asked, ...(model ? { model } : {}) };
-    const { file, source, origin, terms } = await maker.make(order, doors);
+    const { file, source, origin, terms } = await generator.make(order, doors);
     const { width, height } = await imageSizeFromFile(file);
     const seconds = Math.round((Date.now() - started) / millisecondsPerSecond);
     const place = await claimPlace();
@@ -98,7 +101,7 @@ export async function askMaker(ask: Ask, doors: Doors): Promise<Answer> {
       return kept;
     };
     const picture = {
-      maker: maker.name,
+      generator: generator.name,
       file: await keep(file),
       ...(source ? { source: await keep(source) } : {}),
       width,
@@ -117,9 +120,9 @@ export async function askMaker(ask: Ask, doors: Doors): Promise<Answer> {
   }
 }
 
-export function headlineFor(maker: string, error: Error): string {
+export function headlineFor(generator: string, error: Error): string {
   if (error instanceof OutOfUsage) {
-    return `!!! ${maker.toUpperCase()} IS OUT OF USAGE !!!`;
+    return `!!! ${generator.toUpperCase()} IS OUT OF USAGE !!!`;
   }
-  return error instanceof MissingHere ? `Going on without ${maker}.` : `${maker} failed.`;
+  return error instanceof MissingHere ? `Going on without ${generator}.` : `${generator} failed.`;
 }
