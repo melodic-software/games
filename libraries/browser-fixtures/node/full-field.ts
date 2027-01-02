@@ -29,6 +29,9 @@ export function fullFieldsIn(start: Document | ShadowRoot = document): FullField
       const isFull = field.scrollHeight > field.clientHeight;
       const { paddingBottom, lineHeight } = getComputedStyle(field);
       const line = Number.parseFloat(lineHeight);
+      if (Number.isNaN(line)) {
+        throw new Error(`The lines of the field "${field.ariaLabel}" have no height of their own.`);
+      }
       const rest = (field.clientHeight - Number.parseFloat(paddingBottom)) % line;
       const cut = Math.min(rest, line - rest);
       field.value = before;

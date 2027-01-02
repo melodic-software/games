@@ -38,18 +38,22 @@ interface Shown {
 
 const longestSmallSide = 240;
 
+let drawingSmall: Promise<void> = Promise.resolve();
+
 function smallPicture(picture: Blob): HTMLElement {
   const canvas = make("canvas");
-  decodePicture(picture).then(
-    (drawn) => {
+  drawingSmall = drawingSmall.then(async () => {
+    try {
+      const drawn = await decodePicture(picture);
       const share = Math.min(1, longestSmallSide / Math.max(drawn.width, drawn.height));
       canvas.width = Math.max(1, Math.round(drawn.width * share));
       canvas.height = Math.max(1, Math.round(drawn.height * share));
       canvas.getContext("2d")?.drawImage(drawn, 0, 0, canvas.width, canvas.height);
       drawn.close();
-    },
-    () => canvas.remove(),
-  );
+    } catch {
+      canvas.remove();
+    }
+  });
   return canvas;
 }
 const namesOfDrawn = new WeakMap<Blob, string>();
