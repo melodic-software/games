@@ -7,6 +7,14 @@ const sharedRule = "libraries/design-system/browser/overlay/overlay.css";
 const exceptions: Readonly<Record<string, string>> = {
   "libraries/design-system/browser/controls/forced-colors.css :focus-visible, .takes-ring:has(:focus-visible)":
     "In forced colors the system says the color, and the same rule draws the ring.",
+  "tools/screen-feedback/browser/launcher.css button:focus-visible":
+    "This key stands on a page before the styles of the design system are loaded.",
+  "tools/screen-feedback/browser/dock/dock.css .docked[data-held]":
+    "It shows the window that a hand moves. Nothing in it has the focus meanwhile.",
+  "tools/screen-feedback/browser/dock/dock.css .landing":
+    "It shows where the window will land, and is never focused.",
+  "tools/screen-feedback/browser/dock/dock.css .dock-goal":
+    "It shows a place for the window that a hand moves, and is never focused.",
   "libraries/image-comparison/browser/image-comparison.css .pane-cross":
     "It shows the same spot in each picture, and is never focused.",
   "tools/design-options/browser/navigation/navigation.css .round > :is(.overview, .beside, .stage, .playing, .result)":

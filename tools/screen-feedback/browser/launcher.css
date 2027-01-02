@@ -1,0 +1,70 @@
+/* biome-ignore-start lint/complexity/noImportantStyles: false-positive: the browser and the page both style the element that holds the launcher */
+:host {
+  overflow: visible !important;
+  border: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: none !important;
+  width: auto !important;
+  height: auto !important;
+  max-width: none !important;
+  max-height: none !important;
+  pointer-events: none !important;
+  font:
+    14px / 1.4 system-ui,
+    sans-serif !important;
+  color-scheme: light dark;
+}
+/* biome-ignore-end lint/complexity/noImportantStyles: false-positive: the browser and the page both style the element that holds the launcher */
+.launcher {
+  position: fixed;
+  display: grid;
+  gap: 8px;
+}
+.launcher[data-corner^="bottom"] {
+  bottom: 12px;
+}
+.launcher[data-corner^="top"] {
+  top: 12px;
+}
+.launcher[data-corner$="right"] {
+  right: 12px;
+  justify-items: end;
+}
+.launcher[data-corner$="left"] {
+  left: 12px;
+  justify-items: start;
+}
+button,
+p {
+  direction: ltr;
+  border: 1px solid GrayText;
+  border-radius: 8px;
+  background: Canvas;
+  color: CanvasText;
+  font: inherit;
+}
+button {
+  pointer-events: auto;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 14px;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  button:hover {
+    border-color: CanvasText;
+  }
+}
+button:focus-visible {
+  outline: 3px solid Highlight;
+  outline-offset: 2px;
+}
+p {
+  max-width: 260px;
+  margin: 0;
+  padding: 8px 12px;
+}
+p:empty {
+  display: none;
+}
