@@ -22,6 +22,7 @@ $lockFile = Join-Path $Folder 'lockfile'
 if ($Desktop) { Add-Type -Path (Join-Path $PSScriptRoot 'hidden-desktop.cs') }
 
 function Clear-LastRun {
+    Remove-Item -LiteralPath $lockFile -Force -ErrorAction Ignore
     if (Test-Path -LiteralPath $lockFile) { return }
     Remove-Item -LiteralPath $portFile -Force -ErrorAction Ignore
     Get-ChildItem -LiteralPath $Folder -Directory -Depth 1 -Filter 'Sessions*' -ErrorAction Ignore |

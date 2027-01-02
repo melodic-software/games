@@ -47,9 +47,9 @@ jobs:
         shell: bash
         timeout-minutes: 15
         run: |
-          git checkout 49b653bd -- node/browsers/windows-host/reach-browser.ps1
+          git checkout f80751b5 -- node/browsers/windows-host/reach-browser.ps1
           for round in 1 2 3; do
-            PERSISTENT_BROWSER=windows-chrome node --test --test-timeout=240000 --test-name-pattern="started again and again" node/persistent-profile/persistent-profile.test.ts || echo "FAILED BEFORE THE REPAIR, AS IT SHOULD"
+            PERSISTENT_BROWSER=windows-chrome node --test --test-timeout=240000 --test-name-pattern="person closed" node/persistent-profile/persistent-profile.test.ts || echo "FAILED BEFORE THE REPAIR, AS IT SHOULD"
           done
   test-on-linux:
     name: Test On Linux ${{ matrix.part }}

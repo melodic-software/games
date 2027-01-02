@@ -54,6 +54,20 @@ test("a browser that cannot be cleared is named, and the others are cleared", ()
   assert.ok(!existsSync(folder));
 });
 
+test("An agent could clear every site whose name ends in com.", () => {
+  const { stdout, stderr } = clearOn(
+    "a Linux desktop",
+    `for (const site of ["com", "*.com", "https://com/", "localhost", "[::1]", "127.0.0.1"]) {
+  await run({ site, all: false }).then(() => console.log("cleared"), ({ exitCode }) => console.log(exitCode));
+}`,
+  );
+  assert.deepEqual(
+    stdout.trim().split("\n"),
+    ["2", "2", "2", "cleared", "cleared", "cleared"],
+    stderr,
+  );
+});
+
 test("A site in another spelling matched nothing, and was told to be cleared.", () => {
   const { stdout, stderr } = clearOn(
     "a Linux desktop",
