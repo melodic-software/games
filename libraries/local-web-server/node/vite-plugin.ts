@@ -6,6 +6,7 @@ import {
   findAnswer,
   forSockets,
   type Given,
+  hasSockets,
   joinSocket,
   methods,
   placeIn,
@@ -62,23 +63,24 @@ export interface VitePlugin {
 /**
  * The same answers under the same rules, for a page that Vite serves. All other addresses stay with Vite.
  * Leave Vite's `https` off: with it, every save is refused. In middleware mode WebSocket connections
- * need your server in `server.middlewareMode.server`.
+ * need your server in `server.middlewareMode.server`. One to an address without an answer is refused,
+ * unless something else listens for connections there too, such as Vite itself while its `ws` is on.
  */
 export function forVite(name: string, given: Given): VitePlugin {
   const isOurs = ({ url = "" }: IncomingMessage, ...asked: readonly string[]): boolean => {
     const { path } = placeIn(url);
     return asked.some((method) => findAnswer(given.answers, `${method} ${path}`));
   };
-  const hasSockets = Object.keys(given.answers).some((one) => one.startsWith(`${forSockets} `));
+  const isForSockets = hasSockets(given);
   const use = ({ middlewares, httpServer, config }: Server): void => {
     const { middlewareMode } = config.server;
     const joined = typeof middlewareMode === "object" ? middlewareMode.server : httpServer;
-    if (hasSockets && joined) {
+    if (isForSockets && joined) {
       joinServer(joined, name, {
         isOwner: (request) => isOurs(request, forSockets),
         join: (request, socket, head) => void joinSocket(given, request, socket, head),
       });
-    } else if (hasSockets) {
+    } else if (isForSockets) {
       config.logger.warn(words.noServerToJoin.replace("{name}", name));
     }
     middlewares.use((request, response, next) => {

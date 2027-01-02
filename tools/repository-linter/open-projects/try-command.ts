@@ -16,6 +16,8 @@ const saysLeftOut =
 /** Node writes the reason behind a test that it left out. */
 const reasonLeftOut = /(?:\([\d.]+ms\) #|# (?:SKIP|TODO)) (?!(?:SKIP|TODO)$)(.+)$/;
 
+const lacksBrowser = /\bno browser\b|playwright-core install/i;
+
 interface Command {
   readonly words: string[];
   readonly isTest?: boolean;
@@ -100,6 +102,9 @@ function nameWhatWasNotTested(
   const counts = lines.filter((line) => saysLeftOut.test(line));
   if (counts.length > 0) {
     const reasons = lines.flatMap((line) => reasonLeftOut.exec(line)?.[1] ?? []);
+    if (reasons.some((reason) => lacksBrowser.test(reason))) {
+      report.missBrowser(owner);
+    }
     const told = [...counts.map((line) => line.replace(/^\W+/, "")), ...reasons];
     report.cannotCheck(
       owner,

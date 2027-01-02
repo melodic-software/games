@@ -1,6 +1,6 @@
-/** What the page and the program behind it say to each other. Makers appear only in NamedRound. */
+/** What the page and the program behind it say to each other. Generators appear only in NamedRound. */
 
-export const verdicts = ["best", "usable", "no"] as const;
+export const verdicts = ["best", "usable", "rejected"] as const;
 export type Verdict = (typeof verdicts)[number];
 
 /** A person chooses a picture with one of the number keys from 1 on. */
@@ -32,7 +32,7 @@ interface Shown {
 export interface RoundToJudge extends Subject, Judgment {
   readonly name: string;
   readonly words: string;
-  /** How many makers gave less than they were asked for. */
+  /** How many generators gave less than they were asked for. */
   readonly missing: number;
   readonly pictures: readonly (Judged & Shown)[];
 }
@@ -41,7 +41,8 @@ export interface Opening {
   /** Where the module is that knows more lenses. */
   readonly lenses?: string | undefined;
 }
-export type NamedPicture = Judged & Shown & { readonly verdict: Verdict; readonly maker: string };
+export type NamedPicture = Judged &
+  Shown & { readonly verdict: Verdict; readonly generator: string };
 export interface NamedRound extends Subject {
   readonly remark: string;
   readonly pictures: readonly NamedPicture[];

@@ -30,11 +30,13 @@ function whyNoWindow(): string | false {
   if (existsSync(lock) && readFileSync(lock, "utf8").trim() === "1") {
     return "This system lets no program start the sandbox of Chromium";
   }
-  return process.platform === "linux" ? whyNoChromium() : "A window without a screen needs Linux";
+  return process.platform === "linux"
+    ? whyNoChromium({ headed: true })
+    : "A window without a screen needs Linux";
 }
 
 function installChromiumWithoutScreen(folder: string): void {
-  const chromium = findNewestChromium() ?? "";
+  const chromium = findNewestChromium({ headed: true }) ?? "";
   const path = join(folder, chromium.slice(chromium.lastIndexOf("chromium-")));
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, `#!/bin/sh\nexec "${chromium}" --ozone-platform=headless "$@"\n`, {

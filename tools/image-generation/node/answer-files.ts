@@ -1,25 +1,28 @@
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
-import { withTodaysNames } from "@melodic-software/command-runtime/format-names.ts";
-
 import { writeWhole } from "./atomic-write.ts";
 import { jsonFrom } from "./json-from.ts";
 
-interface Kind<Answer> {
+interface Saved {
+  readonly format: string;
+  readonly version: number;
+  readonly round: string;
+}
+interface Kind<Answer extends Saved> {
   readonly folder: string;
   readonly by: string;
-  readonly format: string;
-  readonly understand: (kept: Record<string, unknown>) => Answer | undefined;
+  readonly format: Answer["format"];
+  readonly version: Answer["version"];
   readonly withPaths: (answer: Answer, move: (path: string) => string) => Answer;
 }
 
 /** What one person said about each round, one file for a round. Takes and gives full paths. */
-export function openAnswerFiles<Answer extends { readonly round: string }>({
+export function openAnswerFiles<Answer extends Saved>({
   folder,
   by,
   format,
-  understand,
+  version,
   withPaths,
 }: Kind<Answer>) {
   const pathOf = (round: string): string => join(folder, `${round}.${by}.json`);
@@ -30,12 +33,16 @@ export function openAnswerFiles<Answer extends { readonly round: string }>({
       if (!existsSync(path)) {
         return undefined;
       }
-      const kept = withTodaysNames(jsonFrom(readFileSync(path, "utf8")));
-      const answer = kept?.format === format ? understand(kept) : undefined;
-      if (!answer) {
+      const kept = jsonFrom(readFileSync(path, "utf8"));
+      if (kept?.["format"] !== format) {
         throw new Error(`${path} is no ${format}. Move it away, or choose another folder.`);
       }
-      return withPaths(answer, (file) => resolve(folder, file));
+      if (kept["version"] !== version) {
+        throw new Error(
+          `${path} is ${format}/${kept["version"]}, but ${format}/${version} is needed. Move it away, or choose another folder.`,
+        );
+      }
+      return withPaths(kept as unknown as Answer, (file) => resolve(folder, file));
     },
     write(answer: Answer): void {
       writeWhole(

@@ -247,9 +247,6 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     if (!isOpen && [name, rest].some((one) => one.contains(activeElement))) {
       details.focus();
     }
-    if (isOpen) {
-      expand();
-    }
     refresh();
   }
   const moveTo = (step: number): void => {
@@ -610,6 +607,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     });
     kept.follow(now.answers, stored);
     asked = begin(now, kept);
+    goQuiet();
     isEarlierTold = now.isFinished;
     offerCommentKinds(asked.request.commentKinds);
     if (!now.isFinished) {
