@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -6,6 +5,7 @@ import type { PictureCopies } from "@melodic-software/image-resizing";
 import {
   fileAt,
   type LocalServer,
+  pageAt,
   pagesFrom,
   serveLocally,
 } from "@melodic-software/local-web-server";
@@ -13,7 +13,6 @@ import {
 import { inGameAddress, type Opening, type Plan, showsAddress } from "../core/plan.ts";
 import { withTwin } from "../core/twin-host.ts";
 import type { Answers } from "./answer-files.ts";
-import { framedPage } from "./framed-page.ts";
 import type { ShowFile } from "./plan-round.ts";
 import type { RunningGame } from "./start-game.ts";
 
@@ -26,7 +25,6 @@ interface Given {
   readonly port: number;
 }
 
-const asPage = { "content-type": "text/html; charset=utf-8" };
 const core = fileURLToPath(new URL(".", import.meta.resolve("../core/plan.ts")));
 
 export function serveRound({
@@ -74,9 +72,7 @@ export function serveRound({
       }),
       [`GET ${showsAddress}`]: async ({ rest, query }) => {
         const show = shows[Number(rest)];
-        return show?.kind === "page"
-          ? new Response(framedPage(await readFile(show.file, "utf8")), { headers: asPage })
-          : fileAt(await fileOf(show, query));
+        return show?.kind === "page" ? pageAt(show.file) : fileAt(await fileOf(show, query));
       },
       "GET /game": () => game?.state(),
       "POST /opening": async (): Promise<Opening> => ({ ...(await answers.open()), plan: itsPlan }),

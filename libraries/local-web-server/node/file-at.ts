@@ -78,6 +78,10 @@ export function fileAt(path: string | undefined): LocalFile | undefined {
   return new LocalFile(path, { "content-type": /^text|json$/.test(type) ? text : type });
 }
 
+/** A whole page that runs, just as it lies on the disk, for an address in "onlyInFrames". Anywhere else nothing in it runs. */
+export const pageAt = (path: string): LocalFile =>
+  new LocalFile(path, { "content-type": typeOfFile(path) });
+
 export async function sendFile(
   { path, headers }: LocalFile,
   request: IncomingMessage,

@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { rmSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 
 import { openRound, post, sendAnswer } from "./fixtures/fake-page.ts";
+import { roundOfPages } from "./fixtures/small-pages.ts";
 import { openPracticeRound } from "./fixtures/temporary-round.ts";
 
 const round = openPracticeRound();
@@ -53,4 +56,19 @@ test("A second page at the same port ended without a reason.", async () => {
   const other = openPracticeRound();
   const { port } = new URL(home);
   await assert.rejects(other.start("--port", port), /runs at port \d+ already/);
+});
+
+test("A page was changed on its way to the browser, or its missing file was a fault.", async () => {
+  const ofPages = openPracticeRound(roundOfPages());
+  const file = join(ofPages.folder, "pages/harbor.html");
+  const noDoctypeNorText = Buffer.from("<title>Quay</title><h1>Quay \xe9</h1>\r\n", "latin1");
+  ofPages.put(file, noDoctypeNorText);
+  ofPages.put(join(ofPages.folder, "pages/other.html"), "");
+  const address = `${await ofPages.start()}shows/0`;
+  const inFrame = { headers: { "sec-fetch-dest": "iframe" } };
+  const got = await fetch(address, inFrame);
+  assert.equal(got.headers.get("content-type"), "text/html; charset=utf-8");
+  assert.deepEqual(Buffer.from(await got.arrayBuffer()), noDoctypeNorText);
+  rmSync(file);
+  assert.equal((await fetch(address, inFrame)).status, 404);
 });

@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
+import { createServer } from "node:net";
 import test, { describe } from "node:test";
 
 import { ask, serve, withNetwork } from "./fixtures/ask.ts";
+import { serveLocally } from "./serve-locally.ts";
 
 describe("a page that somebody else wrote", withNetwork, async () => {
   const { address } = await serve(
@@ -26,6 +29,23 @@ describe("a page that somebody else wrote", withNetwork, async () => {
         new RegExp(`frame-ancestors http://localhost:${port} http://127`),
       );
     }
+  });
+
+  test("Another program at [::1] answered for a page, because a browser looks for localhost there first.", async (t) => {
+    const { port } = new URL(address);
+    const headers = { ...inFrame, "sec-fetch-site": "cross-site", host: `localhost:${port}` };
+    assert.equal((await ask(`http://[::1]:${port}/`, "/pages/1", { headers })).text, "harbor");
+
+    const other = createServer().listen(0, "::1");
+    await once(other, "listening");
+    t.after(() => other.close());
+    const taken = (other.address() as { port: number }).port;
+    const given = { port: taken, answers: {} };
+    await assert.rejects(serveLocally({ ...given, onlyInFrames: ["/pages/1"] }), {
+      message: `Something runs at port ${taken} already. Open it, or choose another port.`,
+    });
+    await using free = await serveLocally(given);
+    assert.equal(free.address, `http://127.0.0.1:${taken}/`, "the refusal holds no port");
   });
 
   test("In a window of its own it could go anywhere.", async () => {

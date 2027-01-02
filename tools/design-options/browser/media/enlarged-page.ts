@@ -1,10 +1,10 @@
 import { cap, make, say } from "@melodic-software/design-system";
 
-import { leadsOut, type PlannedShow } from "../../core/plan.ts";
+import type { PlannedShow } from "../../core/plan.ts";
 import { word } from "../strings.ts";
 import { pageFrame } from "./page-frame.ts";
 
-/** One page in the whole window, to scroll and use. The way back stands outside of its frame, and Esc in the frame leads back as well. */
+/** One page in the whole window, to scroll and use. The way back stands outside of its frame, where nothing in the page can take it away. Its key is named only while it works, because a page that has the focus gets every key. */
 export function openEnlarged() {
   const name = make("h2", { class: "title" });
   const back = cap(
@@ -30,15 +30,11 @@ export function openEnlarged() {
     leave();
   });
   const over = new AbortController();
-  addEventListener(
-    "message",
-    ({ source, data }) => {
-      if (node.open && source === frame?.contentWindow && data === leadsOut) {
-        leave();
-      }
-    },
-    { signal: over.signal },
-  );
+  for (const kind of ["blur", "focus"]) {
+    addEventListener(kind, () => back.classList.toggle("no-shortcuts", kind === "blur"), {
+      signal: over.signal,
+    });
+  }
 
   return {
     node,

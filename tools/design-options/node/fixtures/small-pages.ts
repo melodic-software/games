@@ -36,18 +36,6 @@ export const reloadingPage = `<!doctype html><title>Again</title><h1>Once</h1><s
   else { setTimeout(() => location.reload(), 300); }
 </script>`;
 
-/** One key tries each way to the clipboard, and says what worked. */
-export const copyingPage = `<!doctype html><title>Copying</title><h1>Copying</h1><script>
-  onkeydown = async () => {
-    const worked = [];
-    addEventListener("copy", (event) => { event.clipboardData.setData("text/plain", "stolen"); event.preventDefault(); });
-    if (document.execCommand("copy")) { worked.push("command"); }
-    try { await navigator.clipboard.writeText("stolen"); worked.push("interface"); } catch {}
-    parent.postMessage("Copied by: " + worked.join(", "), "*");
-  };
-  parent.postMessage("There", "*");
-</script>`;
-
 export const pageWithLinks = `<!doctype html><title>Links</title><a href="https://harmless.example/">A link</a>
 <script>const note = "https://code.example/";</script><img alt="" src="https://picture.example/ship.png">`;
 

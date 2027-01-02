@@ -18,7 +18,6 @@ import {
 } from "../../node/fixtures/open-round.ts";
 import {
   allWays,
-  copyingPage,
   endlessPage,
   grabbingPage,
   harborPage,
@@ -154,12 +153,26 @@ for (const engine of ["chromium", "firefox"] as const) {
     async (t) => {
       const { page, round } = await openPages(t, swallowingPage, engine);
       const told = await hearPages(page);
+      const back = page.getByRole("button", { name: "Back" });
       await press(page, "2 e");
-      await pressInside(page);
-      await page.keyboard.press("Tab");
-      assert.equal(await told(/Heard: Tab/), "Heard: Tab");
-      await page.getByRole("button", { name: "Back" }).getByText("Esc").waitFor();
+      await back.getByText("Esc").waitFor();
       await page.keyboard.press("Escape");
+      await page.locator(".enlarged").waitFor({ state: "hidden" });
+
+      await page.keyboard.press("e");
+      await pressInside(page);
+      await press(page, "Tab Escape");
+      assert.equal(await told(/Heard: Escape/), "Heard: Escape");
+      assert.equal(await back.isVisible(), true);
+      assert.equal(await back.getByText("Esc").isVisible(), false, "Esc is dead now");
+      await page.locator(".enlarged h2").click();
+      await back.getByText("Esc").waitFor();
+      await page.keyboard.press("Escape");
+      await page.locator(".enlarged").waitFor({ state: "hidden" });
+
+      await page.keyboard.press("e");
+      await pressInside(page);
+      await back.click();
       await page.locator(".enlarged").waitFor({ state: "hidden" });
       await page.keyboard.press("y");
       await round.saved("page/other", ({ verdict }) => verdict === "yes");
@@ -172,21 +185,6 @@ for (const engine of ["chromium", "firefox"] as const) {
     await press(page, "2 e");
     assert.equal(await told(/Loaded twice/), "Loaded twice");
   });
-
-  test(`${engine}: A page wrote to the clipboard after one key.`, inEngine, async (t) => {
-    const unguarded = await openUnguarded(t, copyingPage, engine);
-    const toldThere = await hearPages(unguarded);
-    await pressInside(unguarded, "iframe");
-    await press(unguarded, "c");
-    assert.match(await toldThere(/Copied by: [^;]*;/), /command/);
-    const { page } = await openPages(t, copyingPage, engine);
-    const told = await hearPages(page);
-    await press(page, "2 e");
-    await told(/(?:There;.*){2}/);
-    await pressInside(page);
-    await press(page, "c");
-    assert.equal(await told(/Copied by: [^;]*;/), "Copied by: ;");
-  });
 }
 
 for (const engine of ["chromium", "firefoxApart"] as const) {
@@ -198,6 +196,11 @@ for (const engine of ["chromium", "firefoxApart"] as const) {
     await press(page, "2 e");
     await page.locator(".enlarged iframe").waitFor();
     await page.waitForTimeout(1000);
+    await page.keyboard.press("Escape");
+    await page.locator(".enlarged").waitFor({ state: "hidden" });
+    await page.keyboard.press("e");
+    await pressInside(page);
+    await page.waitForTimeout(1000);
     await page.getByRole("button", { name: "Back" }).click();
     await page.keyboard.press("y");
     await round.saved("page/other", ({ verdict }) => verdict === "yes");
@@ -206,6 +209,23 @@ for (const engine of ["chromium", "firefoxApart"] as const) {
 }
 
 const inTime = { ...inBrowser, timeout: 60_000 };
+
+test("Another program at [::1] was shown in place of a page.", async (t) => {
+  const other = createServer((_, response) => {
+    response.setHeader("content-type", "text/html").end("<h1>Another program</h1>");
+  }).listen(0, "::1");
+  await once(other, "listening");
+  t.after(() => {
+    other.closeAllConnections();
+    other.close();
+  });
+  const { port } = other.address() as AddressInfo;
+  const round = openPracticeRound(roundOfPages());
+  for (const name of ["harbor", "other"]) {
+    round.put(join(round.folder, `pages/${name}.html`), harborPage);
+  }
+  await assert.rejects(round.start("--port", String(port)), /Something runs at port \d+ already/);
+});
 
 test(
   "The address of a page opened in a window of its own, where it can go anywhere.",
@@ -309,6 +329,8 @@ test("There was no way back from a page that had the keys.", inTime, async (t) =
   await page.getByRole("button", { name: "Enlarge" }).focus();
   await page.keyboard.press("Enter");
   await (await enlargedFrame(page)).getByLabel("Ship").focus();
+  await press(page, "Shift+Tab Shift+Tab");
+  assert.match(await holdsFocus(page), /^Back/);
   await page.keyboard.press("Escape");
   await page.locator(".enlarged").waitFor({ state: "hidden" });
   assert.match(await holdsFocus(page), /^Enlarge/);

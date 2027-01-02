@@ -45,10 +45,9 @@ export interface Told {
 
 /** A browser lets no page choose its host or its address as it is written. This does. */
 export function ask(address: string, path: string, given: Given = {}): Promise<Told> {
-  const { hostname, port } = new URL(address);
   const { method = "GET", headers = {}, body } = given;
   return new Promise((resolve, reject) => {
-    const asking = request({ hostname, port, path, method, headers }, (response) => {
+    const asking = request(address, { path, method, headers }, (response) => {
       buffer(response).then(
         (content) =>
           resolve({

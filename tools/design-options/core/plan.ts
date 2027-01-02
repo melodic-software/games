@@ -77,8 +77,6 @@ export interface Sent {
 /** Where a show is fetched, by its number in the round. */
 export const showsAddress = "/shows/";
 export const inGameAddress = "/in-game.ts";
-/** What a page in a frame says when Esc is pressed in it. */
-export const leadsOut = "design-round: back";
 /** How it goes with the server of the game. */
 export interface GameState {
   readonly isStarting: boolean;

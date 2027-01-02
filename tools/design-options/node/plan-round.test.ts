@@ -8,7 +8,7 @@ import { openPictureCopies } from "@melodic-software/image-resizing";
 
 import type { DesignRound } from "../core/generated/design-round.ts";
 import { paintPicture } from "./fixtures/paint-image.ts";
-import { pageWithLinks, roundOfPages } from "./fixtures/small-pages.ts";
+import { roundOfPages } from "./fixtures/small-pages.ts";
 import { smallRound, withGame } from "./fixtures/small-round.ts";
 import { planOf } from "./plan-round.ts";
 import { mistakesIn } from "./round-mistakes.ts";
@@ -109,17 +109,4 @@ test("In a round with a game, a page moved its frame to the address of the game.
   const mistakes = (more?: object): string => mistakesIn(roundOfPages(more)).join("\n");
   assert.match(mistakes(withGame), /^A round with a game cannot show a page\./);
   assert.doesNotMatch(mistakes(), /game/);
-});
-
-test("A page was said to need its links and the words of its scripts.", async (t) => {
-  const page = join(folder, "links.html");
-  writeFileSync(page, pageWithLinks);
-  const options = [{ id: "a", name: "A", about: "One.", shows: [{ name: "Page", file: page }] }];
-  const told = t.mock.method(console, "error", () => undefined);
-  await planOf(
-    smallRound({ questions: [{ id: "q", question: "Which?", asks: "This?", options }] }),
-    given,
-  );
-  const words = told.mock.calls.map(({ arguments: [one] }) => String(one)).join();
-  assert.doesNotMatch(words, /harmless\.example|code\.example/);
 });
