@@ -30,7 +30,7 @@ test("an object that a page draws has its own name, and a part of an element has
         "sf:covers": covers,
       }),
     );
-  assert.equal(nameOn(objectNamed("Front wheel")), "Front wheel");
+  assert.equal(nameOn(objectNamed({ name: "Front wheel" })), "Front wheel");
   const part = { selector: [{ type: "CssSelector", value: "#model > path" }] } as const;
   assert.equal(nameOn({ selector: [...part.selector] }), "A point in model");
 });

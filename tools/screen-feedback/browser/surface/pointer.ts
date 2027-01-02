@@ -14,7 +14,7 @@ import { line } from "./line.ts";
 import { passMark } from "./pass-mark.ts";
 import type { Finder } from "./resolve.ts";
 import { thingAt } from "./things.ts";
-import { thingDrawnAt, withThing } from "./things-drawn.ts";
+import { thingDrawnAt, withThingAt, withThings } from "./things-drawn.ts";
 
 const step = 16;
 const restOfPress: readonly string[] = [
@@ -151,11 +151,14 @@ export function openPointer({
       rest();
     }
   }
+  const onObjects = (mark: Mark, done: Stroke, element: Element): Mark =>
+    isClick(done)
+      ? withThingAt(mark, things, { element, point: done[0] })
+      : withThings(mark, things);
   function passWith(used: Tool, done: Stroke, first: Element, isJoining: boolean): void {
     const said = isClick(done) ? own.describe(first) : undefined;
     const plain = said ? undefined : used.mark(done, first, host);
-    const thing = isClick(done) ? thingDrawnAt(things, first, done[0]) : undefined;
-    const mark = plain && thing ? withThing(plain, thing) : plain;
+    const mark = plain && onObjects(plain, done, first);
     pass(
       said ? { target: said.target } : mark && own.withCovered(mark, done),
       isJoining,

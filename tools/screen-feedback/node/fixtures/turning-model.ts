@@ -3,7 +3,7 @@ import type { Page } from "playwright-core";
 import type { Adapter } from "../../browser/adapter.ts";
 import type { Point } from "../../core/shapes.ts";
 
-type Spot = readonly [number, number, number];
+export type Spot = readonly [number, number, number];
 interface Side {
   readonly name: string;
   readonly color: string;
@@ -18,6 +18,7 @@ export interface Model {
   show(view: Partial<View>): void;
   replace(version: number, withoutSide: string): void;
   onScreen(spot: Spot): Point;
+  spotAt(point: Point): Spot | undefined;
   view: View;
 }
 interface World {
@@ -113,6 +114,10 @@ export const startModel = (page: Page): Promise<void> =>
     const model: Model = {
       view: first,
       onScreen,
+      spotAt(point) {
+        const spots = sides.filter(isFacing).map((side) => spotUnder(point, side));
+        return spots.find((spot) => spot !== undefined);
+      },
       show(view) {
         model.view = { ...model.view, ...view };
         paint();
@@ -179,3 +184,5 @@ export const replaceModel = (page: Page, version: number, withoutSide: string): 
   ] as const);
 export const onScreen = (page: Page, spot: Spot): Promise<Point> =>
   page.evaluate((one) => (globalThis as unknown as World).model.onScreen(one), spot);
+export const spotAt = (page: Page, point: Point): Promise<Spot | undefined> =>
+  page.evaluate((one) => (globalThis as unknown as World).model.spotAt(one), point);
