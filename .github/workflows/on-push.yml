@@ -20,7 +20,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: 7dd37fac7e1c5c51e0022140a90cf8beba4ab18d
+          ref: 2a711f937dd441260ba1581aae4ab0fb90499274
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -54,7 +54,7 @@ jobs:
             const person = await personAt(page); await comment(page, person, "#save"); await person.shows(["1"]);
             const right = async () => { const { x, y } = await person.pinAt("1"); await page.mouse.click(x, y, { button: "right" }); };
             await right(); await person.press("Copy as text"); await page.waitForTimeout(400); await shot(page, name + "-5-copied");
-            await right(); await person.press("Open"); await page.waitForTimeout(500); await person.press("Copy as text"); await page.waitForTimeout(500); await shot(page, name + "-6-open-copied");
+            await right(); await person.click("[role=menuitem]"); await page.waitForTimeout(500); await person.press("Copy as text"); await page.waitForTimeout(500); await shot(page, name + "-6-open-copied");
             await person.press("Close"); await page.waitForTimeout(300);
             await right(); await person.press("Delete"); await page.waitForTimeout(500); await shot(page, name + "-7-deleted");
           });
