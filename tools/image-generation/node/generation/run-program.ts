@@ -29,7 +29,7 @@ export const onlyNeeded = (source: NodeJS.ProcessEnv = process.env): NodeJS.Proc
 
 const graceMs = 3000;
 
-/** Runs the program of a maker in the folder of its order. When the order stops, it answers only once the program has ended. */
+/** Runs the program of a generator in the folder of its order. When the order stops, it answers only once the program has ended. */
 export async function runProgram(
   program: string,
   args: readonly string[],

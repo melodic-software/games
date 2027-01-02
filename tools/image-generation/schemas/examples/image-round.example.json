@@ -1,6 +1,6 @@
 {
   "format": "image-round",
-  "version": 2,
+  "version": 3,
   "name": "brass-orchard-1",
   "brief": {
     "format": "image-brief",
@@ -12,23 +12,23 @@
   },
   "pictures": [
     {
-      "maker": "ink",
+      "generator": "ink",
       "file": "ink.png",
       "width": 1536,
       "height": 1024,
-      "origin": "Example, no real maker",
+      "origin": "Example, no real generator",
       "terms": "Example",
       "seconds": 41
     },
     {
-      "maker": "chalk",
+      "generator": "chalk",
       "file": "chalk.jpg",
       "width": 1344,
       "height": 896,
-      "origin": "Example, no real maker",
+      "origin": "Example, no real generator",
       "terms": "Example",
       "seconds": 30
     }
   ],
-  "missing": [{ "maker": "clay", "why": "No usage left this week.", "outOfUsage": true }]
+  "missing": [{ "generator": "clay", "why": "No usage left this week.", "outOfUsage": true }]
 }

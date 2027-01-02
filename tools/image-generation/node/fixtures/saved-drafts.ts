@@ -5,10 +5,14 @@ import type { Opening } from "../../browser/review/messages.ts";
 
 const opening = await fetch("/rounds");
 const { rounds }: Opening = await opening.json();
-const drafts = keepDrafts("choose-pictures ");
+const drafts = keepDrafts("pick-pictures ");
 for (const { name, pictures } of rounds) {
   const marks = pictures.map(({ mark }) => mark);
-  const judged = marks.map((mark, index) => ({ mark, verdict: index ? "no" : "best", note: "" }));
+  const judged = marks.map((mark, index) => ({
+    mark,
+    verdict: index ? "rejected" : "best",
+    note: "",
+  }));
   const key = [name, ...marks.toSorted()].join(" ");
   drafts.putDraft(key, JSON.stringify({ remark: "", pictures: judged }));
 }

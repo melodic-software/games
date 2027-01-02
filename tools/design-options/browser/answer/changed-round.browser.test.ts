@@ -63,7 +63,7 @@ test("Taken words for an option that is gone were lost.", inBrowser, async (t) =
   await takeThem(page).click();
   await round.saved("water/foam", ({ words }) => words === "Softer foam.");
   await round.saved("water/glints", ({ verdict }) => verdict === "no");
-  const gone = page.locator(".said-question", { hasText: "No longer asked" });
+  const gone = page.locator(".said-question", { hasText: "Removed options" });
   await page.getByRole("button", { name: "See the result" }).click();
   await gone.getByText("Softer foam.").waitFor();
   await gone.getByRole("heading", { name: "foam", exact: true }).waitFor();
@@ -175,7 +175,7 @@ test("Nothing led to resumed words for an option that is gone.", inBrowser, asyn
   await page
     .getByText("You also spoke about options that are no longer part of the round.")
     .waitFor();
-  await page.getByRole("button", { name: "See what you said" }).click();
+  await page.getByRole("button", { name: "Review your answers" }).click();
   const words = page.locator(".said-question").getByText("Too white.");
   await words.waitFor();
   assert.ok(await words.evaluate((node) => node.getBoundingClientRect().bottom <= innerHeight));
@@ -191,7 +191,7 @@ test(
     await page.goto("about:blank");
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(await restartWith(round, "today", "glints"));
-    await page.getByRole("button", { name: "See what you said" }).click();
+    await page.getByRole("button", { name: "Review your answers" }).click();
     await page.locator(".said-question").getByText("Too white.").waitFor();
     const [panel] = await boxesOf(page, ".last-words");
     const said = await boxesOf(page, ".said-question");

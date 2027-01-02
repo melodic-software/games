@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/melodic-software/tools/main/libraries/command-runtime/schemas/tool.schema.json",
-  "summary": "Add up rankings over time, by kind of picture and by maker",
+  "summary": "Add up rankings over time, by kind of picture and by generator",
   "input": {
     "type": "object",
     "required": ["rankings"],
@@ -8,7 +8,10 @@
       "rankings": {
         "type": "array",
         "minItems": 1,
-        "items": { "type": "string", "reads": ["image-ranking/2", "image-ranking/1"] },
+        "items": {
+          "type": "string",
+          "reads": "image-ranking/3"
+        },
         "description": "Repeat for each ranking."
       },
       "by": {
@@ -19,5 +22,5 @@
       }
     }
   },
-  "writes": "image-ranking-tally/2"
+  "writes": "image-ranking-tally/3"
 }
