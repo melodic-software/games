@@ -32,7 +32,8 @@ function Open-Browser {
     else { Start-Process -FilePath $program -ArgumentList $allWords -PassThru }
 }
 
-function Find-BrowserBefore([datetime]$Moment) {
+function Find-BrowserBefore {
+    param([datetime]$Moment)
     Get-CimInstance Win32_Process -Filter "Name = '$File'" |
         Where-Object { "$($_.CommandLine)".Contains($Folder) -and $_.CommandLine -notlike '*--type=*' } |
         ForEach-Object { Get-Process -Id $_.ProcessId -ErrorAction Ignore } |
