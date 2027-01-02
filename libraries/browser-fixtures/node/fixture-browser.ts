@@ -15,7 +15,7 @@ interface Given {
   readonly width: number;
   readonly height: number;
   readonly page?: string;
-  readonly scale?: number;
+  readonly scale?: number | undefined;
 }
 interface Abilities {
   readonly webGpu?: boolean;

@@ -30,7 +30,7 @@ export async function openControls(
     width: 1366,
     height: 1000,
     page: `fixtures/controls.html?set=${set}`,
-    ...(scale && { scale }),
+    scale,
   });
   await page.locator("body[data-ready]").waitFor({ state: "attached" });
   return page;

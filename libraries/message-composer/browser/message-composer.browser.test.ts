@@ -11,7 +11,7 @@ import type { WritingBox } from "./index.ts";
 
 const { inBrowser, openPage } = await onScreen(import.meta.dirname);
 
-const openBox = (t: TestContext, scale = 1): Promise<Page> =>
+const openBox = (t: TestContext, scale?: number): Promise<Page> =>
   openPage(t, { width: 500, height: 400, scale, page: "fixtures/failed-send.html" });
 const fieldOf = (page: Page) => page.getByRole("textbox", { name: "Your idea" });
 const keyOf = (page: Page) => page.getByRole("button", { name: "Send" });
