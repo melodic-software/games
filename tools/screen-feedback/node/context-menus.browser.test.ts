@@ -99,6 +99,8 @@ for (const kind of kinds) {
       await person.shows(["1"]);
       await rightClick(page, heading);
       await person.press("Comment here");
+      await person.write("Larger");
+      await person.press("Add");
       await person.shows(["1", "2"]);
       assert.deepEqual(await heard(), []);
     });
