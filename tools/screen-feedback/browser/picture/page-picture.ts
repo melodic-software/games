@@ -73,7 +73,11 @@ function hideSecrets(copy: Document): void {
     style.setProperty("animation", "none", "important");
     style.setProperty("opacity", "0", "important");
   }
-  const isSeen = (one: Element): boolean => copy.defaultView?.getComputedStyle(one).opacity !== "0";
+  const outsideEverySlot = "";
+  const isSeen = (one: Element): boolean => {
+    const opacity = copy.defaultView?.getComputedStyle(one).opacity;
+    return opacity !== "0" && opacity !== outsideEverySlot;
+  };
   if (hidden.some(isSeen)) {
     throw new StillSeen();
   }
