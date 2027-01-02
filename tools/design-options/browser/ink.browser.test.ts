@@ -46,4 +46,15 @@ test("Words ran to the edge of a field, and went on a held key.", inBrowser, asy
   await page.locator(".cell .pane").first().click();
   await page.locator(".pin-card .field").waitFor();
   assert.deepEqual(await fullFieldFaults(page), [], "a spot");
+  await page.emulateMedia({ forcedColors: "active" });
+  const pin = page.locator('.pin[aria-pressed="true"]');
+  const lookOf = (): Promise<readonly string[]> =>
+    pin.evaluate((one) => {
+      const { color, backgroundColor } = getComputedStyle(one);
+      return [color, backgroundColor];
+    });
+  const atRest = await lookOf();
+  await pin.hover();
+  await page.waitForTimeout(300);
+  assert.deepEqual(await lookOf(), atRest, "a chosen spot under the mouse");
 });

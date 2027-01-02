@@ -7,6 +7,10 @@ export const colorAt = ({ width, data }: Picture, x: number, y: number): Color =
   return [data[at] ?? 0, data[at + 1] ?? 0, data[at + 2] ?? 0];
 };
 
+/** The largest difference in one of the three channels. */
+export const apart = (one: Color, other: Color): number =>
+  Math.max(...one.map((part, at) => Math.abs(part - (other[at] ?? 0))));
+
 const lightnessOf = (color: Color): number => {
   const [red = 0, green = 0, blue = 0] = color
     .map((part) => part / 255)
