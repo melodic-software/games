@@ -32,6 +32,7 @@ import type { Stroke } from "../core/sides.ts";
 import type { PageSeen } from "../core/theme-colors.ts";
 import type { DocumentSession, UnstoredFile } from "../core/wire.ts";
 import type { AdapterHere } from "./adapters/hear-adapter.ts";
+import type { ContextThing } from "./context-menu-of.ts";
 import type { Files } from "./desk/files.ts";
 import type { Mark as MarkOnPage } from "./surface/draw-marks.ts";
 import type { PageTrial } from "./surface/page-trial.ts";
@@ -184,14 +185,6 @@ export interface PanelWindow extends Shown {
   opened?(): void;
 }
 export type Contribution = PanelPart | PanelWindow;
-export interface ContextThing {
-  readonly about: "mark" | "comment" | "callout" | "page";
-  readonly id: string;
-  /** The mark that was clicked, where its comment has several. */
-  readonly target?: string;
-  /** The comments of the other marks at the same point. */
-  readonly others?: readonly string[];
-}
 /** One action. It alone decides where it applies: no row where it would change nothing now. */
 export interface ContextAction {
   readonly place: "context-menu";

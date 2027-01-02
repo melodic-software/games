@@ -16,10 +16,11 @@ import { knownComments } from "../../core/query.ts";
 import { shownAfter } from "../../core/session-state.ts";
 import { textOf } from "../../core/text.ts";
 import type { DocumentSession } from "../../core/wire.ts";
-import { rowsFor } from "../context-menu-of.ts";
+import type { ContextThing } from "../context-menu-of.ts";
 import { openDrafts } from "../desk/drafts.ts";
 import { picturesAtOnce } from "../desk/fixtures/pictures.ts";
-import type { Connection, ContextThing, View } from "../slice.ts";
+import { rowsFor } from "../rows-for.ts";
+import type { Connection, View } from "../slice.ts";
 import { actionToCopy } from "./copy/copy-comment.ts";
 import { actionsOnMarks } from "./marks/actions-on-marks.ts";
 import { actionsOnComment } from "./thread/actions-on-comment.ts";
@@ -543,14 +544,15 @@ test("whatever happened before, a menu has the rows of the table, and is never e
 });
 
 const heldIn = ({ drafts, view }: Stage): unknown =>
-  [...new Map([...view().drafts, drafts.now()?.item ?? []].flat().map((one) => [one.id, one]))]
-    .filter(([, item]) => item.motivation === "commenting" || textOf(item) !== "")
-    .map(([one, item]) => [
-      one,
-      textOf(item),
-      item.target.map((mark) => (typeof mark === "string" ? mark : mark.id)),
-    ])
-    .toSorted();
+  Object.fromEntries(
+    [...new Map([...view().drafts, drafts.now()?.item ?? []].flat().map((one) => [one.id, one]))]
+      .filter(([, item]) => item.motivation === "commenting" || textOf(item) !== "")
+      .map(([one, item]) => [
+        one,
+        textOf(item),
+        item.target.map((mark) => (typeof mark === "string" ? mark : mark.id)),
+      ]),
+  );
 test("whatever happened before, each row changes something, and Undo takes a deletion back", async () => {
   await fc.assert(
     fc.asyncProperty(sequence, fc.nat(), fc.nat(), async (steps, ofThings, ofRows) => {

@@ -551,7 +551,7 @@ test("one mark of a comment that is not open is deleted, and comes back, while a
   assert.equal(drafts.now()?.item.id, openNow);
   await drafts.undo();
   await settled();
-  assert.deepEqual(marksNow(stored.get(first.id)).toSorted(), before.toSorted());
+  assert.deepEqual(marksNow(stored.get(first.id)), before);
   assert.equal(drafts.lastDeletion(), undefined);
   assert.equal(drafts.now()?.item.id, openNow);
   await drafts.redo();

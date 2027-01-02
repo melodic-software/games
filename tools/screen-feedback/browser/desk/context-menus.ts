@@ -7,8 +7,9 @@ import {
   type PointInWindow,
 } from "@melodic-software/design-system";
 
-import { rowsFor, thingOf } from "../context-menu-of.ts";
-import type { ContextAction, ContextThing, View } from "../slice.ts";
+import { type ContextThing, thingOf } from "../context-menu-of.ts";
+import { rowsFor } from "../rows-for.ts";
+import type { ContextAction, View } from "../slice.ts";
 
 export interface OnPage {
   /** What the tools to mark with offer at a point of the page. */

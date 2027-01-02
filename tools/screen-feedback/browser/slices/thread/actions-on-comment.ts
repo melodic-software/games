@@ -6,8 +6,9 @@ import type { Comment, Reply } from "#core/generated/feedback-log.ts";
 import { newestSent, threadIdOf } from "#core/log.ts";
 import { whyNotSent } from "#core/sendable.ts";
 
+import type { ContextThing } from "../../context-menu-of.ts";
 import { placeToShow } from "../../place-to-show.ts";
-import type { ContextAction, ContextThing, Desk, View } from "../../slice.ts";
+import type { ContextAction, Desk, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
 
 type Calls = "pass" | "withdraw";
