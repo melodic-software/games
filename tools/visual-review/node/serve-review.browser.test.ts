@@ -42,6 +42,13 @@ async function openReview(cleanUp: AsyncDisposableStack, { width, height } = sma
   const ends = { after: (tidy: () => Promise<void>): void => cleanUp.defer(tidy) };
   const page = await openPage(ends, { width, height, page: server.address });
   await showsPair(page, "Front door", 2);
+  await page.waitForFunction(
+    ({ width, height }) => {
+      const corner = document.elementFromPoint(width - 40, height - 40);
+      return corner?.closest("[data-screen-feedback]");
+    },
+    { width, height },
+  );
   return { page, size: folders.size };
 }
 async function showsPair(page: Page, title: string, count: number): Promise<void> {
@@ -139,10 +146,6 @@ for (const view of [smallWindow, { width: 1920, height: 1000 }, { width: 800, he
     async () => {
       await using cleanUp = new AsyncDisposableStack();
       const { page } = await openReview(cleanUp, view);
-      await page.waitForFunction(({ width, height }) => {
-        const corner = document.elementFromPoint(width - 40, height - 40);
-        return corner?.closest("[data-screen-feedback]");
-      }, view);
       const covered = await page.evaluate(() => {
         const steps = Array.from({ length: 40 }, (_, step) => (step + 0.5) / 40);
         return [...document.querySelectorAll(".pane img")].map((image) => {
