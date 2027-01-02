@@ -106,8 +106,8 @@ function obeyLate(command: Command, at: number): boolean {
   const before = fallen;
   fallen = undefined;
   const meaning = lateMeaning(command, before, at);
-  if (before && meaning === "refuses") {
-    change(session.refuseFallen(before.set), session.current());
+  if (before && meaning === "rejects") {
+    change(session.rejectFallen(before.set), session.current());
   }
   return meaning !== "not-late";
 }
