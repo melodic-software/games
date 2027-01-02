@@ -1,0 +1,50 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Title screen</title>
+<style>
+body {
+  margin: 0;
+  overflow: hidden;
+}
+</style>
+<canvas id="room"></canvas>
+<script>
+const canvas = document.querySelector("canvas");
+const names = ["Lantern", "Ladder", "Barrel", "Rope", "Anchor"];
+let seed = Number(new URLSearchParams(location.search).get("seed") ?? 41);
+let things = [];
+function build() {
+  let last = seed;
+  const next = () => {
+    last = (last * 48_271) % 2_147_483_647;
+    return last / 2_147_483_647;
+  };
+  things = names.map((name, index) => ({
+    name,
+    box: { x: 20 + 160 * index + 60 * next(), y: 20 + 200 * next(), width: 80, height: 80 },
+  }));
+  Object.assign(canvas, { width: innerWidth, height: innerHeight });
+  const pen = canvas.getContext("2d");
+  for (const [index, { box }] of things.entries()) {
+    pen.fillStyle = `hsl(${70 * index} 60% 50%)`;
+    pen.fillRect(box.x, box.y, box.width, box.height);
+  }
+}
+const has = ({ x, y, width, height }, point) =>
+  point.x >= x && point.x <= x + width && point.y >= y && point.y <= y + height;
+globalThis.screenFeedback = {
+  objects: {
+    hitTest: (point) => things.find(({ box }) => has(box, point)),
+    getByName: (name) => things.find((one) => one.name === name),
+  },
+  state: {
+    read: () => ({ description: `Room of seed ${seed}`, now: { seed } }),
+    restore(now) {
+      ({ seed } = now);
+      build();
+    },
+  },
+};
+globalThis.room = () => ({ seed, things });
+build();
+</script>

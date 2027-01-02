@@ -74,12 +74,17 @@ export const newReply = (comment: string): Reply => ({
   body: [{ type: "TextualBody", purpose: "replying", value: "" }],
 });
 
-export const newRequest = (page: string, request: FeedbackRequest, created: string): Request => ({
+export const newRequest = (
+  page: string,
+  request: FeedbackRequest,
+  created: string,
+  agent?: string,
+): Request => ({
   "@context": contextOfRequests,
   id: newIdAlsoOnPlainHttp(),
   type: "Annotation",
   motivation: "questioning",
-  creator: { type: "Software" },
+  creator: { type: "Software", ...(agent !== undefined && { name: agent }) },
   created,
   target: [{ type: "SpecificResource", source: page }],
   "sf:request": request,

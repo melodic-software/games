@@ -1,9 +1,11 @@
 import { type Fit, isAlike, patternAlike } from "../../core/alike.ts";
 import { drawnAround, drawnWithin, isAround } from "../../core/around.ts";
 import type { Target } from "../../core/generated/feedback-log.ts";
+import { type Moved, movedWith } from "../../core/moved-with.ts";
 import { coveredBy, readSelectors, type Selectors, thingsOf } from "../../core/selectors.ts";
-import type { Drawing, Shape } from "../../core/shapes.ts";
-import type { DrawnObjects } from "../adapter.ts";
+import { type Box, cornersOf, type Drawing, type Shape } from "../../core/shapes.ts";
+import type { DrawnThing } from "../adapters/check-handed-over.ts";
+import type { ObjectsHere } from "../adapters/hear-adapter.ts";
 import {
   describeWords,
   hasRow,
@@ -17,7 +19,7 @@ import {
   selectorsFor,
 } from "./describe.ts";
 import { type PageText, readPage } from "./page-text.ts";
-import { seenBoxOf } from "./things.ts";
+import { rectAround, seenBoxOf } from "./things.ts";
 
 type Read = ReturnType<typeof readSelectors>;
 type Quote = NonNullable<Read["quote"]>;
@@ -36,6 +38,7 @@ export interface Place {
   readonly parts: readonly [Part, ...Part[]];
   readonly drawing?: Drawing;
   readonly bringIntoView?: () => void;
+  readonly show?: () => Promise<void>;
 }
 export type FindOwn = (source: string, selectors: Selectors) => Place | undefined;
 type Marked = Pick<Target, "source" | "selector" | "sf:covers">;
@@ -217,7 +220,7 @@ const asUnsure = (found: Found | undefined): Found | undefined =>
 
 const restPerSearch = 9;
 
-export function openFinder(findOwn: FindOwn, things: DrawnObjects) {
+export function openFinder(findOwn: FindOwn, things: ObjectsHere) {
   const known = new Map<string, Known>();
   const unsure = new Map<string, Found | undefined>();
   let text: PageText | undefined;
@@ -364,12 +367,16 @@ export function openFinder(findOwn: FindOwn, things: DrawnObjects) {
       if (!first) {
         return undefined;
       }
-      const [name] = coveredBy(marked).objects;
-      if (name !== undefined) {
-        const { shape: _, ...part } = first;
-        const thing = things.getByName(name);
-        return thing
-          ? { isSure: first.isSure, parts: [{ ...part, boxes: [DOMRect.fromRect(thing.box)] }] }
+      const { objects } = coveredBy(marked);
+      const [object] = objects;
+      if (object) {
+        const now = objects.flatMap(({ name, anchor, was }) => {
+          const thing = things.getByName({ name, anchor });
+          return thing ? [{ thing, was }] : [];
+        });
+        const { name, anchor } = object;
+        return now.length === objects.length
+          ? { ...placeOfDrawn(first, now), show: () => things.show({ name, anchor }) }
           : { isSure: false, parts: [first] };
       }
       const parts = [first, ...others] as const;
@@ -383,6 +390,32 @@ export function openFinder(findOwn: FindOwn, things: DrawnObjects) {
   };
 }
 export type Finder = ReturnType<typeof openFinder>;
+
+interface ObjectNow {
+  readonly thing: DrawnThing;
+  readonly was: Shape | undefined;
+}
+const pointsOf = ({ x, y, width, height }: Box) =>
+  width === 0 && height === 0 ? [{ x, y }] : cornersOf({ x, y }, { x: x + width, y: y + height });
+const movesOf = ({ thing, was }: ObjectNow): readonly Moved[] =>
+  pointsOf(thing.box).flatMap((now, at) => {
+    const before = was?.points[at];
+    return before ? [{ was: before, now }] : [];
+  });
+
+function placeOfDrawn({ shape, ...part }: Part, objects: readonly ObjectNow[]): Place {
+  const [only] = objects;
+  const [first, ...others] = objects.flatMap(movesOf);
+  const drawing: Drawing | undefined = shape &&
+    first && { kind: shape.kind, points: movedWith(shape.points, [first, ...others]) };
+  const isHidden = objects.every(({ thing }) => thing.isHidden);
+  const points = drawing?.points ?? (only && pointsOf(only.thing.box)) ?? [];
+  return {
+    isSure: part.isSure,
+    parts: [{ ...part, boxes: isHidden ? [] : [rectAround(points)] }],
+    ...(drawing ? { drawing } : points.length === 1 && { drawing: { kind: "point", points } }),
+  };
+}
 
 function drawnOn(parts: Place["parts"]): Drawing | undefined {
   const [first, ...others] = parts.flatMap(({ shape, boxes: [now] }) =>

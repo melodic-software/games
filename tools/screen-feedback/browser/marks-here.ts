@@ -15,7 +15,9 @@ import { askedMark, type Mark } from "./surface/draw-marks.ts";
 const framesOf = ({ scope }: Target): FramesAround | readonly [] =>
   typeof scope === "object" ? scope : [];
 const nameOf = (frames: FramesAround | readonly []): string =>
-  JSON.stringify(frames.map(({ source, selector }) => [pageAt(source), selector]));
+  JSON.stringify(
+    frames.map(({ source, selector }) => [pageAt(source), readSelectors(selector).path]),
+  );
 
 const marksOf = (
   comment: Comment,

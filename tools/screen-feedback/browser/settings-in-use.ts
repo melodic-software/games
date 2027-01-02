@@ -4,6 +4,7 @@ import { lookNames } from "../core/look-rules.ts";
 import type { SettingName } from "../core/settings.ts";
 import type { PanelSlice, Slice } from "./slice.ts";
 
+const settingsOfPictures: readonly SettingName[] = ["screenshots", "controls.screenshot"];
 const settingsOfKernel: readonly SettingName[] = [
   "theme",
   ...lookNames,
@@ -33,4 +34,8 @@ function settingsIn(one: Slice): readonly SettingName[] {
 export const settingsInUse = (
   slices: readonly Slice[],
   details: readonly RecordedName[] = namesOfRecorded,
-): readonly SettingName[] => [...settingsOfKernel, ...details, ...slices.flatMap(settingsIn)];
+  takesPictures = true,
+): readonly SettingName[] =>
+  [...settingsOfKernel, ...details, ...slices.flatMap(settingsIn)].filter(
+    (name) => takesPictures || !settingsOfPictures.includes(name),
+  );

@@ -36,27 +36,28 @@ function markedOn(target: Place): string {
   const time = seconds === undefined ? "" : ` at ${seconds} s`;
   const drawn = shape ? `${articles[shape.kind]} ${shape.kind}` : "";
   const things = thingsOf(target);
-  if (shape && (things.length > 1 || isAround(shape))) {
+  const { parts, namesOfObjects } = coveredBy(target);
+  const inside = [...parts, ...namesOfObjects];
+  if (shape && inside.length === 0 && (things.length > 1 || isAround(shape))) {
     const container = things.length > 1 ? `, in ${path}` : "";
     return `${drawn} around ${things.map((one) => thingOf(one)).join(" and ")}${container}${time}`;
   }
-  const { parts, objects } = coveredBy(target);
-  const inside = [...parts, ...objects];
-  const on = inside.length > 0 ? ` on ${inside.join(" and ")}` : "";
-  return `${drawn && `${drawn} in `}${thingOf(selector, inside.length === 0)}${on}${time}`;
+  return `${drawn && `${drawn} in `}${thingOf(selector, inside.length === 0)}${onAll(inside)}${time}`;
 }
+const onAll = (names: readonly string[]): string =>
+  names.length > 0 ? ` on ${names.join(" and ")}` : "";
+const endOf = (end: Pick<Target, "selector" | "sf:covers">): string =>
+  thingOf(end.selector) + onAll(coveredBy(end).namesOfObjects);
 
 function aboutTarget(comment: Comment, target: Target, claims: ClaimsById): string {
   const from = originOf(comment, target);
-  const what = from
-    ? `an arrow from ${thingOf(from.selector)} to ${thingOf(target.selector)}`
-    : markedOn(target);
+  const what = from ? `an arrow from ${endOf(from)} to ${endOf(target)}` : markedOn(target);
   const isDrawn = from !== undefined || readSelectors(target.selector).shape !== undefined;
   return withFrames(what + claimedBy(target, isDrawn, claims), target);
 }
 function withFrames(what: string, { scope }: Place): string {
   const frames = typeof scope === "object" ? scope : [];
-  const outside = frames.map(({ selector }) => `in the frame ${readSelectors(selector).path}`);
+  const outside = frames.map(({ selector }) => `in the frame ${thingOf(selector)}`);
   return [what, ...outside].join(", ");
 }
 export const aboutPlace = (place: Place): string => withFrames(markedOn(place), place);

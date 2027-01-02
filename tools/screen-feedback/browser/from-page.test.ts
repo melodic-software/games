@@ -22,7 +22,7 @@ const callout: NewCallout = {
 };
 
 test("what a page gives is recorded once, and ends when it is no longer given", async () => {
-  const { agent } = await openSession(memoryStorage(), openSettings(memorySettings()));
+  const { agent, agentNamed } = await openSession(memoryStorage(), openSettings(memorySettings()));
   const recordedBy = async (given: FromPage, at = page): Promise<string[]> => {
     const { length } = (await agent.read()).events;
     await showFromPage(agent, at, given);
@@ -34,5 +34,7 @@ test("what a page gives is recorded once, and ends when it is no longer given", 
   assert.deepEqual(await recordedBy(structuredClone(given)), []);
   assert.deepEqual(await recordedBy({ ...given, request: second }), ["requested"]);
   assert.deepEqual(await recordedBy({}, "https://example.org/"), [], "a step is on that page");
+  await agentNamed("Planner").request(page, second);
   assert.deepEqual(await recordedBy({}), ["request-withdrawn", "callouts-replaced"]);
+  assert.deepEqual(await recordedBy({}), [], "what an agent with a name asks is not the page's");
 });

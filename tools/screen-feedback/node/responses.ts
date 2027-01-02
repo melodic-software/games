@@ -1,5 +1,6 @@
 import { stripVTControlCharacters } from "node:util";
 
+import type { Seen } from "../core/contracts.ts";
 import { withoutSecretsIn } from "../core/url.ts";
 import { hints } from "./for-agent/hints.ts";
 
@@ -10,6 +11,7 @@ export interface Response {
   readonly answer: Readonly<Record<string, unknown>>;
   readonly next?: readonly string[];
 }
+export type ResponseLine = Response | { readonly seen: Seen };
 export const refusal = (
   refused: string,
   next?: readonly string[],

@@ -18,6 +18,7 @@ import {
   type Taken,
   towardsMiddle,
 } from "../../core/docking.ts";
+import { riseAbove } from "../../core/free-corner.ts";
 import type { WindowPlacement } from "../../core/generated/feedback-settings.ts";
 import type { Box, Point } from "../../core/shapes.ts";
 import { arrows } from "../keys.ts";
@@ -94,6 +95,7 @@ export function openDock({
   const says = make("output", { class: "dock-says" });
   const signs = make("div", { class: "docking-signs" }, ...goals, preview, says);
   let start = startAtFirst;
+  let clear: Box | undefined;
   let kept: WindowPlacement = {};
   let passing: WindowPlacement = {};
   let given = "";
@@ -181,6 +183,8 @@ export function openDock({
     const isAtFoot = isSheet() || position.startsWith("bottom");
     dressed({ position, isCollapsed: isCollapsed(), isAtFoot });
     node.style.setProperty("--own-height", `${node.offsetHeight}px`);
+    const rise = isSheet() && isCollapsed() ? riseAbove(clear, node.offsetHeight, roomNow()) : 0;
+    node.style.setProperty("--rise", rise > 0 ? `${rise}px` : null);
     if (position === "mark") {
       standAtMark?.();
     } else {
@@ -426,9 +430,10 @@ export function openDock({
     stepAside,
     expandForNow,
     collapseForNow,
-    startAt(position: DockedPosition): void {
-      if (position !== start) {
+    startAt(position: DockedPosition, leavesFree: Box | undefined): void {
+      if (position !== start || JSON.stringify(leavesFree) !== JSON.stringify(clear)) {
         start = position;
+        clear = leavesFree;
         dress();
       }
     },

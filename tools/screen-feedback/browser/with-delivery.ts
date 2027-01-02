@@ -29,11 +29,11 @@ export interface Destination {
   readonly notice?: string;
   readonly version?: string;
   readonly settings?: Given;
+  readonly loadCamera?: LoadCamera;
   delivery(readFile: ReadFile): Delivery;
 }
 interface Around extends Pick<Ways, "shown" | "opening" | "isExpanded"> {
   readonly storageName: string;
-  readonly loadCamera: LoadCamera;
   readonly wasPassword: WasPassword;
   readonly isPointing: boolean;
   readonly isAsked: boolean;
@@ -44,9 +44,9 @@ const ownPictures = pictureLimits.most - 1;
 const untilThePageEnds = new AbortController().signal;
 
 export function openWithDelivery(given: Destination, around: Around): void {
-  const { storageName, loadCamera, wasPassword, isPointing, isAsked, shown, opening } = around;
+  const { storageName, wasPassword, isPointing, isAsked, shown, opening } = around;
   const { isExpanded = false } = around;
-  const { destination, notice = word("delivery.ready"), version } = given;
+  const { destination, notice = word("delivery.ready"), version, loadCamera } = given;
   const settings = openSettings(localSettings({ screenshots: "on-request", ...given.settings }));
   onSettingsElsewhere(settings.readAgain);
 
@@ -105,19 +105,20 @@ export function openWithDelivery(given: Destination, around: Around): void {
       inOneTab("page", sharing, () => showFromPage(agent, urlHere(), given)),
     )
     .catch(reportError);
-  const takePicture = pictureFrom(loadCamera, { wasPassword });
+  const takePicture = loadCamera && pictureFrom(loadCamera, { wasPassword });
   const tab = opened.then(({ openTab }) => openTab(untilThePageEnds));
   if (isPointing) {
     void tab.then(({ useTool }) => useTool(toolsIn(slices)[0].name));
   }
   openFeedback({
-    session: () => ({ ...sessionInPage(tab), takePicture }),
+    session: () => ({ ...sessionInPage(tab), ...(takePicture && { takePicture }) }),
     adapter: hearAdapter(),
     slices,
     hasAgent: false,
     hasReplies: ownDelivery.onReply !== undefined,
     hasRepository: false,
     marksFrames: true,
+    isOutermost: true,
     details: ["browser"],
     ...(version !== undefined && { version }),
     files: { ...pictureLimits, most: ownPictures },

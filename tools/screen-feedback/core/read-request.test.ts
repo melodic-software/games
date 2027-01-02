@@ -176,3 +176,15 @@ test("every pattern of the schema is told in words", () => {
     assert.doesNotMatch(words, /[\\^$[\]{}*+|]/);
   }
 });
+
+test("a long list of steps is read, and one that is too long is refused", () => {
+  const stepsOf = (count: number): Changes => ({
+    steps: Array.from({ length: count }, (_, at) => ({
+      id: `item-${at}`,
+      questions: [{ id: `item-${at}`, question: "Keep it?", kind: "text" }],
+    })),
+  });
+  const long = changedRequest("approve", stepsOf(60));
+  assert.deepEqual(readRequest(JSON.stringify(long), offered), long);
+  assert.deepEqual(placesIn(refusalAfter("approve", stepsOf(61))), ["steps"]);
+});

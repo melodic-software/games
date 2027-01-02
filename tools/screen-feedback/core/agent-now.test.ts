@@ -25,8 +25,19 @@ import { emptyState, merge } from "./log.ts";
 import { memoryStorage } from "./memory-storage.ts";
 
 const nobody: Presence = { isListening: false, lastHeard: at(0) };
-const now = (minute: number, events: readonly LogEvent[], presence: Presence = nobody): AgentNow =>
-  agentNow({ presence, events, state: merge(emptyState, events) }, Date.parse(at(minute)));
+const now = (
+  minute: number,
+  events: readonly LogEvent[],
+  ...presences: readonly Presence[]
+): AgentNow =>
+  agentNow(
+    {
+      presences: presences.length > 0 ? presences : [nobody],
+      events,
+      state: merge(emptyState, events),
+    },
+    Date.parse(at(minute)),
+  );
 const listening = (minute: number): Presence => ({ isListening: true, lastHeard: at(minute) });
 const step = { text: "Running all tests", at: at(14) };
 
@@ -45,10 +56,25 @@ test("before anything was sent, only the connection counts", () => {
 
 test("where no agent was yet, no time of one is told", async () => {
   const { openTab } = await openWithOneTab(memoryStorage());
-  const { presence } = windowIn(openTab())();
-  assert.deepEqual(now(3, [], presence), { is: "offline" });
-  assert.deepEqual(now(11, [first], presence), { is: "sent", since: at(10) });
-  assert.deepEqual(now(59, finished, presence), { is: "offline", lastActive: at(14) });
+  const { presences } = windowIn(openTab())();
+  assert.deepEqual(presences, []);
+  const unseen: Presence = { isListening: false };
+  assert.deepEqual(now(3, [], unseen), { is: "offline" });
+  assert.deepEqual(now(11, [first], unseen), { is: "sent", since: at(10) });
+  assert.deepEqual(now(59, finished, unseen), { is: "offline", lastActive: at(14) });
+});
+
+test("an answer waits for the agent that asked, whoever else listens", () => {
+  const asked = requested(1, "cards-1", page, "Planner");
+  const answered = [asked, sent(10, response(2, 1, [{ question: "layout", answer: "cards" }]))];
+  const painter = { ...listening(9), agent: "Painter" };
+  const planner = { ...listening(9), agent: "Planner" };
+  assert.equal(now(11, answered, painter).is, "sent");
+  assert.equal(now(11, answered, painter, planner).is, "available");
+  assert.equal(now(11, [first], painter).is, "available", "a comment is for everyone");
+  const busy = { ...painter, step: { text: "Mixing", at: at(10) } };
+  const step = { text: "Mixing" };
+  assert.deepEqual(now(11, [asked], planner, busy), { is: "working", since: at(10), step });
 });
 
 test("what nobody has read says since when, and when an agent was last active", () => {

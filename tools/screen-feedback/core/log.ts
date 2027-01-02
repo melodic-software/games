@@ -21,6 +21,7 @@ interface Said<One extends Item = Comment | Reply> {
   readonly item: One;
   readonly batch: string;
   readonly readAt?: string;
+  readonly readBy?: string;
   readonly order: string;
 }
 interface AgentSaid {
@@ -247,15 +248,16 @@ function sentBatch({ batches }: Draft, id: string): SentBatch {
   return batch;
 }
 
-function addReceipt(draft: Draft, { batch, at }: Acknowledged): boolean {
+function addReceipt(draft: Draft, { batch, at, agent }: Acknowledged): boolean {
   const isNew = (message: AnyMessage): boolean =>
     isUnacknowledged(message) && message.batch === batch;
   const changed = [...sentBatch(draft, batch).threads].flatMap((id) => {
     const thread = draft.threads.get(id);
     return thread?.messages.some(isNew) ? [[id, thread] as const] : [];
   });
+  const receipt = { readAt: at, ...(agent !== undefined && { readBy: agent }) };
   for (const [id, thread] of changed) {
-    const read = thread.messages.map((one) => (isNew(one) ? { ...one, readAt: at } : one));
+    const read = thread.messages.map((one) => (isNew(one) ? { ...one, ...receipt } : one));
     draft.threads.set(id, { ...thread, messages: read } as AnyThread);
   }
   return changed.length > 0;

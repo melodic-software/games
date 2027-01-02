@@ -49,6 +49,7 @@ interface Given
     | "hasRepository"
     | "settingsInUse"
     | "pictureGaps"
+    | "takesPictures"
   > {
   readonly files: Desk["fileLimits"];
   readonly root: ShadowRoot;
@@ -81,6 +82,7 @@ export function openDesk({
   settingsInUse,
   files: fileLimits,
   pictureGaps,
+  takesPictures,
   left: leftBefore,
   keptFocus,
 }: Given) {
@@ -178,6 +180,7 @@ export function openDesk({
     hasRepository,
     settingsInUse,
     fileLimits,
+    takesPictures,
     ...(pictureGaps !== undefined && { pictureGaps }),
   };
   const keepPlacement: KeepPlacement = (window, change) => keepSetting(`windows.${window}`, change);
