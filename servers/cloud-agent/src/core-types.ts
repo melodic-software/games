@@ -24,6 +24,7 @@ export const DEFAULT_REF = "main";
 
 export interface StartCloudRunInput {
   readonly repository: string;
+  readonly title: string;
   readonly task: string;
   readonly contextRepos?: readonly string[] | undefined;
   readonly branch?: string | undefined;

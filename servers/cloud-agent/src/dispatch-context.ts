@@ -12,7 +12,7 @@ const BOUNDED_RUN_MODE = Object.freeze({
 
 export type BoundedRunKind = keyof typeof BOUNDED_RUN_MODE;
 
-const RUN_MODE_TAG = /\[mode=([A-Za-z0-9._-]+)\]/i;
+const RUN_MODE_TAG = /\[mode=([A-Za-z0-9._-]+)\]\s*$/i;
 const READONLY_MODES: ReadonlySet<string> = new Set([
   BOUNDED_RUN_MODE.readonlyRun,
   ...ALLOWED_VERIFY_MODES,
@@ -46,6 +46,7 @@ export function matchesBoundedRunMode(options: {
 }
 
 const WORKFLOW_INPUT = Object.freeze({
+  title: "task_title",
   task: "task_instructions",
   branch: "base_branch",
   closesIssue: "closes_issue",
@@ -69,6 +70,7 @@ const OPTION_BY_MANAGED_INPUT: ReadonlyMap<string, string> = new Map([
 ]);
 
 export const MAX_PROMPT_CHARS = 4_000;
+export const MAX_TITLE_CHARS = 60;
 const PROMPT_INPUT_KEYS: readonly string[] = Object.freeze([
   "prompt",
   "task",
@@ -79,6 +81,7 @@ const MAX_CONTEXT_REPOS = 5;
 const MAX_PREFETCH_URLS = 10;
 
 const UNSAFE_URL_CHARS = /[\0\r\n]/;
+const CONTROL_CHARS = /\p{Cc}/u;
 
 function assertPromptInputsWithinLimit(inputs: Readonly<Record<string, string>>): void {
   for (const key of PROMPT_INPUT_KEYS) {
@@ -246,11 +249,26 @@ export function assertNoWorkflowOptions(request: {
   }
 }
 
-export function buildTaskInputs(
-  task: string,
-  branch?: string,
-  closesIssue?: number,
-): Record<string, string> {
+function assertValidTitle(title: string): string {
+  const trimmed = title.trim();
+  if (trimmed === "" || trimmed.length > MAX_TITLE_CHARS || CONTROL_CHARS.test(trimmed)) {
+    throw new CloudAgentError(
+      "USAGE",
+      `Invalid title (${trimmed.length} characters): expected one line of 1 to ${MAX_TITLE_CHARS} characters.`,
+      'Name the task in the imperative mood, such as "Find all dead links", and put the details in the task.',
+    );
+  }
+  return trimmed;
+}
+
+export function buildTaskInputs(options: {
+  readonly title: string;
+  readonly task: string;
+  readonly branch?: string | undefined;
+  readonly closesIssue?: number | undefined;
+}): Record<string, string> {
+  const { task, branch, closesIssue } = options;
+  const title = assertValidTitle(options.title);
   if (task.trim() === "" || task.length > MAX_PROMPT_CHARS) {
     throw new CloudAgentError(
       "USAGE",
@@ -258,6 +276,7 @@ export function buildTaskInputs(
     );
   }
   return {
+    [WORKFLOW_INPUT.title]: title,
     [WORKFLOW_INPUT.task]: task,
     ...(branch === undefined ? {} : { [WORKFLOW_INPUT.branch]: branch }),
     ...(closesIssue === undefined ? {} : { [WORKFLOW_INPUT.closesIssue]: String(closesIssue) }),

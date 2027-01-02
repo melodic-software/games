@@ -25,7 +25,7 @@ const CONFIG: ResolvedCloudAgentConfig = {
   draftPrRun: { workflow: "fixed.yml", maxActivePerRepository: 1 },
 };
 const OPT_INS = { allowDispatch: true, allowDelete: true };
-const START = { repository: TEST_REPOSITORY, task: "Look around" };
+const START = { repository: TEST_REPOSITORY, title: "Check the title", task: "Look around" };
 const DISPATCH = { repository: TEST_REPOSITORY, workflow: TEST_WORKFLOW };
 const ISSUE = { repository: TEST_REPOSITORY, title: "Task", body: "" };
 const RUN = { repository: TEST_REPOSITORY, runId: 7 };
@@ -225,7 +225,7 @@ describe("starting a run in a fixed mode", () => {
       assert.deepEqual(result, answer);
       assert.equal(
         github.calls.at(-1),
-        `gh.dispatch:${TEST_REPOSITORY}:fixed.yml@${TEST_REF}:{"task_instructions":"Look around","capability":"pr","mode":"${mode}"}`,
+        `gh.dispatch:${TEST_REPOSITORY}:fixed.yml@${TEST_REF}:{"task_title":"Check the title","task_instructions":"Look around","capability":"pr","mode":"${mode}"}`,
       );
     });
   }
@@ -243,7 +243,7 @@ describe("starting a run in a fixed mode", () => {
     });
     assert.equal(
       github.calls.at(-1),
-      `gh.dispatch:${TEST_REPOSITORY}:fixed.yml@${TEST_REF}:{"task_instructions":"Look around","context_repos":"${TEST_CONTEXT_REPOSITORY}","context_repo_ids":"1001","mode":"draft-pr"}`,
+      `gh.dispatch:${TEST_REPOSITORY}:fixed.yml@${TEST_REF}:{"task_title":"Check the title","task_instructions":"Look around","context_repos":"${TEST_CONTEXT_REPOSITORY}","context_repo_ids":"1001","mode":"draft-pr"}`,
     );
   });
 
@@ -272,7 +272,11 @@ describe("starting a run in a fixed mode", () => {
       );
     }
     assert.deepEqual(consoleCalls, []);
-    await service.startBoundedRun("readonlyRun", { ...START, task: "a".repeat(4_000) });
+    await service.startBoundedRun("readonlyRun", {
+      ...START,
+      title: "Check the title",
+      task: "a".repeat(4_000),
+    });
     assert.deepEqual(consoleCalls, ["dispatch"]);
   });
 

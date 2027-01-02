@@ -43,8 +43,15 @@ interface Answer {
   readonly contextRepositoriesAllowed?: boolean | null;
 }
 
-const START_INPUT = { repository: TEST_REPOSITORY, task: "Look around" };
-const START_ARGV = ["--repo", TEST_REPOSITORY, "--task", "Look around"];
+const START_INPUT = { repository: TEST_REPOSITORY, title: "Check the title", task: "Look around" };
+const START_ARGV = [
+  "--repo",
+  TEST_REPOSITORY,
+  "--title",
+  "Check the title",
+  "--task",
+  "Look around",
+];
 
 const SCENARIOS: readonly Scenario[] = [
   {
@@ -272,14 +279,14 @@ describe("accepted starts over MCP and the CLI", () => {
       const branchInput = branch === undefined ? "" : `"base_branch":"${branch}",`;
       assert.equal(
         overCli.calls.at(-1),
-        `gh.dispatch:${TEST_REPOSITORY}:${TEST_WORKFLOW}@${TEST_REF}:{"task_instructions":"${START_INPUT.task}",${branchInput}"context_repos":"${TEST_CONTEXT_REPOSITORY}","context_repo_ids":"1001","mode":"${mode}"}`,
+        `gh.dispatch:${TEST_REPOSITORY}:${TEST_WORKFLOW}@${TEST_REF}:{"task_title":"Check the title","task_instructions":"${START_INPUT.task}",${branchInput}"context_repos":"${TEST_CONTEXT_REPOSITORY}","context_repo_ids":"1001","mode":"${mode}"}`,
       );
     });
   }
 
   it("lists --branch for both start commands in the help text, and no --run-tests", () => {
-    assert.match(HELP_TEXT, /start-readonly .*\[--branch <name>\]/);
-    assert.match(HELP_TEXT, /start-draft-pr .*\[--branch <name>\]/);
+    assert.match(HELP_TEXT, /start-readonly .*\n.*\[--branch <name>\]/);
+    assert.match(HELP_TEXT, /start-draft-pr .*\n.*\[--branch <name>\]/);
     assert.doesNotMatch(HELP_TEXT, /run-tests/);
   });
 

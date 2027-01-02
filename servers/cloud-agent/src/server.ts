@@ -30,7 +30,7 @@ import {
   type CreateCloudAgentServiceOptions,
   createCloudAgentService,
 } from "./core.ts";
-import { type BoundedRunKind, MAX_PROMPT_CHARS } from "./dispatch-context.ts";
+import { type BoundedRunKind, MAX_PROMPT_CHARS, MAX_TITLE_CHARS } from "./dispatch-context.ts";
 import { DISPATCH_TOOL_NAME } from "./placement-policy.ts";
 
 export const SERVER_NAME = "cloud-agent-mcp";
@@ -216,6 +216,11 @@ export function createCloudAgentServer(options: CreateCloudAgentServerOptions): 
                 : description,
             inputSchema: {
               repository: RepositorySchema,
+              title: z
+                .string()
+                .describe(
+                  `Title of the task in the imperative mood, at most ${MAX_TITLE_CHARS} characters, such as "Find all dead links". The run name starts with it.`,
+                ),
               task: z.string().describe(`${TASK_BRIEF} In 1 to ${MAX_PROMPT_CHARS} characters.`),
               contextRepos: ContextReposSchema.describe(
                 "Optional read-only context repositories. Each needs the same owner and must be allowlisted.",
@@ -225,10 +230,11 @@ export function createCloudAgentServer(options: CreateCloudAgentServerOptions): 
             },
             annotations: DISPATCH_ANNOTATIONS,
           },
-          ({ repository, task, contextRepos, branch, closesIssue }) =>
+          ({ repository, title, task, contextRepos, branch, closesIssue }) =>
             runTool((service) =>
               service.startBoundedRun(kind, {
                 repository,
+                title,
                 task,
                 contextRepos,
                 branch,

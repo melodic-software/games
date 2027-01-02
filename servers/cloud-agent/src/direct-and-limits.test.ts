@@ -96,6 +96,7 @@ describe("Problem 3: direct-github write routing and pre-dispatch fallback", () 
 
     const started = await service.startBoundedRun("readonlyRun", {
       repository: TEST_REPOSITORY,
+      title: "Check the title",
       task: "Inspect code",
     });
     assert.equal(started.runId, TEST_RUN_ID);
