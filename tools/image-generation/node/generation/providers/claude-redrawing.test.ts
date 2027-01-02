@@ -6,7 +6,7 @@ import test, { type TestContext } from "node:test";
 import { onlyPrograms, scratch } from "../../fixtures/only-programs.ts";
 import { drawingOf, photographing } from "../../fixtures/pretend-claude.ts";
 import type { Order } from "../provider.ts";
-import { askMaker, patienceFor } from "../request-image.ts";
+import { askGenerator, patienceFor } from "../request-image.ts";
 import * as claudeRedrawing from "./claude-redrawing.ts";
 import { make } from "./claude-redrawing.ts";
 
@@ -94,7 +94,7 @@ test("a redrawing stops when it is content, and keeps the last drawing that load
   }
 });
 
-test("each redrawing look names its turn and remaining seconds, and askMaker scales patience per pass", async (context) => {
+test("each redrawing look names its turn and remaining seconds, and askGenerator scales patience per pass", async (context) => {
   context.mock.method(console, "error", () => {});
   const settings = { models: {}, weekMustStay: 0, forget: false, looks: 3 };
   assert.equal(patienceFor(claudeRedrawing, 600, settings), 2400);
@@ -116,9 +116,9 @@ test("each redrawing look names its turn and remaining seconds, and askMaker sca
     `- Refine edges\n${drawingOf("two")}`,
   ]);
   const place = join(mkdtempSync(join(scratch, "scaled-")), "out");
-  await askMaker(
+  await askGenerator(
     {
-      maker: claudeRedrawing,
+      generator: claudeRedrawing,
       words: "A paper lantern",
       shape: "3:2",
       references: [],

@@ -158,15 +158,17 @@ export class Judging {
     this.#tell();
   }
 
-  get canRefuseAll(): boolean {
-    return this.round.pictures.every(({ verdict }) => verdict === undefined || verdict === "no");
+  get canRejectAll(): boolean {
+    return this.round.pictures.every(
+      ({ verdict }) => verdict === undefined || verdict === "rejected",
+    );
   }
 
-  refuseAll(): void {
-    if (this.canRefuseAll) {
+  rejectAll(): void {
+    if (this.canRejectAll) {
       this.#remember();
       for (const picture of this.round.pictures) {
-        picture.verdict = "no";
+        picture.verdict = "rejected";
       }
       this.#edited(this.round);
       this.go({ round: this.#step.round });

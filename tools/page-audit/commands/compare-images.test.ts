@@ -224,5 +224,8 @@ test("compared-pictures/1 loads as compared-images/1", async () => {
   const older = saved("older.json", { ...example, format: "compared-pictures" });
   const opened = formats.open(older, "compared-images/1");
   assert.equal(opened.format, "compared-images");
-  assert.deepEqual(opened, formats.open(saved("newer.json", example), "compared-images/1"));
+  const newer = saved("newer.json", example);
+  assert.deepEqual(opened, formats.open(newer, "compared-images/1"));
+  const pointer = "#/pictures/0/name";
+  assert.equal(formats.pathAt(`${older}${pointer}`), formats.pathAt(`${newer}${pointer}`));
 });

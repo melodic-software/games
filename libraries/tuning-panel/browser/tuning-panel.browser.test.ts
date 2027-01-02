@@ -4,7 +4,7 @@ import test, { type TestContext } from "node:test";
 import type { Page } from "@melodic-software/browser-fixtures";
 import type { PartsScreen } from "@melodic-software/design-system";
 
-import { inBrowser, openPage, openPanel } from "./fixtures/open-example.ts";
+import { inBrowser, openEditor, openPage, openPanel } from "./fixtures/open-example.ts";
 
 async function compareKites(t: TestContext): Promise<Page> {
   const page = await openPage(t, { width: 1366, height: 768 });
@@ -54,6 +54,93 @@ test("A value that was found in another list could not be reached.", inBrowser, 
   assert.equal(await page.locator(".finder input").inputValue(), "", "the search is over");
   assert.ok(await page.locator(".value-list").getByText("Crumbs").first().isVisible());
 });
+
+test("The editor alone found a value and lost it again.", inBrowser, async (t) => {
+  const page = await openEditor(t);
+  const hasFocus = (label: string) =>
+    page.waitForFunction(
+      (words) => {
+        const row = document
+          .querySelector("[data-screen]")
+          ?.shadowRoot?.activeElement?.closest(".row");
+        return row?.textContent?.includes(words) && row.checkVisibility();
+      },
+      label,
+      { timeout: 5000 },
+    );
+  assert.equal(await page.locator(".value-list .row").first().isVisible(), false, "folded");
+  const search = page.locator(".finder input");
+  await search.press("Tab");
+  await page.locator(".group-head:focus").first().waitFor({ timeout: 5000 });
+  await search.fill("value 2");
+  await search.press("Enter");
+  await hasFocus("Value 2");
+  await search.fill("crumbs");
+  await page.getByRole("button", { name: "Go to Toaster" }).click();
+  await hasFocus("Crumbs");
+  assert.equal(await search.inputValue(), "", "the search is over");
+});
+
+test("Comparing left the value that differs in its folded group.", inBrowser, async (t) => {
+  const page = await openEditor(t);
+  await page.evaluate(() => {
+    const { state }: import("./value-editor.ts").ValueEditor = Reflect.get(globalThis, "editor");
+    const [, id = ""] = state.book.idsOf("Stapler");
+    state.book.set({ subject: "Stapler", id }, 7);
+  });
+  const row = page.locator(".value-list .row").nth(1);
+  assert.equal(await row.isVisible(), false, "folded");
+  await page.getByRole("button", { name: "Compare" }).click();
+  await row.waitFor({ timeout: 5000 });
+});
+
+test("the editor alone tells a look at the other slot from a change", inBrowser, async (t) => {
+  const page = await openEditor(t);
+  const happened = () => page.evaluate(() => Reflect.get(globalThis, "happened") as string[]);
+  const set = (subject: string) =>
+    page.evaluate((subject) => {
+      const { state }: import("./value-editor.ts").ValueEditor = Reflect.get(globalThis, "editor");
+      const [id = ""] = state.book.idsOf(subject);
+      state.book.set({ subject, id }, 7);
+    }, subject);
+  await set("Stapler");
+  await page.getByRole("button", { name: "Compare" }).click();
+  await page.getByRole("button", { name: "Hold to see B" }).hover();
+  await page.mouse.down();
+  await set("Toaster");
+  await page.mouse.up();
+  assert.deepEqual(await happened(), ["Stapler", "peeked", "Toaster", "back", "Stapler"]);
+});
+
+test(
+  "What came from elsewhere went into the slot that was only looked at.",
+  inBrowser,
+  async (t) => {
+    const page = await openEditor(t);
+    await page.evaluate(() => {
+      const { state }: import("./value-editor.ts").ValueEditor = Reflect.get(globalThis, "editor");
+      const [id = ""] = state.book.idsOf("Stapler");
+      state.book.set({ subject: "Stapler", id }, 7);
+    });
+    await page.getByRole("button", { name: "Compare" }).click();
+    await page.getByRole("button", { name: "Hold to see B" }).hover();
+    await page.mouse.down();
+    await page.evaluate(() => {
+      const { follow, state }: import("./value-editor.ts").ValueEditor = Reflect.get(
+        globalThis,
+        "editor",
+      );
+      follow(state.book.valuesOf("Stapler"), "Gale");
+    });
+    await page.mouse.up();
+    const slots = await page.evaluate(() => {
+      const { state }: import("./value-editor.ts").ValueEditor = Reflect.get(globalThis, "editor");
+      const { book } = state;
+      return [book.activeOf("Stapler"), book.nameOf("Stapler", "A"), book.nameOf("Stapler", "B")];
+    });
+    assert.deepEqual(slots, ["A", "Gale", ""]);
+  },
+);
 
 test(
   "a number that is typed goes to the nearest step, and one key takes it back",
@@ -243,6 +330,42 @@ test("A row of its own showed the start from before startHere.", inBrowser, asyn
     return [back?.title, back?.textContent, notch?.style.left];
   });
   assert.deepEqual(seen, ["Reset Value 1 to 8", "8", "80%"]);
+});
+
+test("a color on auto shows the one it follows, and stays on auto", inBrowser, async (t) => {
+  const page = await openPanel(t, { count: 1 });
+  await page.evaluate(() => {
+    const { screen, ValueBook, valueRow }: typeof import("./index.ts") & { screen: PartsScreen } =
+      Reflect.get(globalThis, "parts");
+    const color = { kind: "color", label: "Paint", group: "All", auto: "#0aa0aa" } as const;
+    const paint = { ...color, start: "auto", now: "auto" };
+    const book = new ValueBook([
+      { format: "values", version: 1, subject: "Kite", values: { paint } },
+    ]);
+    const spot = { subject: "Kite", id: "paint" };
+    const { node, show } = valueRow(screen, { book, spot });
+    book.onChange(show);
+    show();
+    screen.root.append(node);
+    Object.assign(globalThis, { paintNow: () => book.now(spot) });
+  });
+  const written = page.getByLabel("Paint as a written color");
+  const seen = async (): Promise<unknown[]> => [
+    await written.inputValue(),
+    await page.evaluate("paintNow()"),
+  ];
+  assert.deepEqual(await seen(), ["#0aa0aa", "auto"]);
+  await written.focus();
+  await page.keyboard.press("Enter");
+  assert.deepEqual(await seen(), ["#0aa0aa", "auto"]);
+  for (const [words, setting] of [
+    ["#ff0000", "#ff0000"],
+    ["auto", "auto"],
+  ] as const) {
+    await written.fill(words);
+    await page.keyboard.press("Enter");
+    assert.deepEqual(await seen(), [setting === "auto" ? "#0aa0aa" : setting, setting]);
+  }
 });
 
 test("a game can turn the panel, and hears where it stands", inBrowser, async (t) => {

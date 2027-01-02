@@ -70,6 +70,7 @@ export function openResult({ plan, go, write, finish }: Given) {
     { "aria-label": word("result.elseName"), placeholder: word("result.ask") },
     write,
   );
+  field.classList.add("growing");
   const kept = make("div", { class: "kept" });
   const open = make("div", { class: "still-open" });
   const node = make(

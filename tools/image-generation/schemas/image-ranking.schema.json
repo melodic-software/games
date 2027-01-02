@@ -4,10 +4,10 @@
   "description": "How one person ranked the pictures of one round, by gut feeling. A first reaction, not a judgment with reasons.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["format", "version", "round", "kind", "by", "at", "state", "ranked", "refused"],
+  "required": ["format", "version", "round", "kind", "by", "at", "state", "ranked", "rejected"],
   "properties": {
     "format": { "const": "image-ranking" },
-    "version": { "const": 2 },
+    "version": { "const": 3 },
     "round": { "type": "string", "minLength": 1, "description": "Name of the round." },
     "kind": { "type": "string", "description": "Kind of picture, from the round's brief." },
     "by": {
@@ -26,27 +26,27 @@
     },
     "ranked": {
       "type": "array",
-      "description": "The best one first. With nothing refused, the last of several fell into place by itself, so nobody said that it is good enough.",
+      "description": "The best one first. With nothing rejected, the last of several fell into place by itself, so nobody said that it is good enough.",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["maker", "file", "favorite"],
+        "required": ["generator", "file", "favorite"],
         "properties": {
-          "maker": { "type": "string" },
+          "generator": { "type": "string" },
           "file": { "type": "string", "path": true, "description": "The picture itself." },
           "favorite": { "type": "boolean" }
         }
       }
     },
-    "refused": {
+    "rejected": {
       "type": "array",
       "description": "Pictures that are not good enough. They have no order among themselves.",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["maker", "file"],
+        "required": ["generator", "file"],
         "properties": {
-          "maker": { "type": "string" },
+          "generator": { "type": "string" },
           "file": { "type": "string", "path": true, "description": "The picture itself." }
         }
       }

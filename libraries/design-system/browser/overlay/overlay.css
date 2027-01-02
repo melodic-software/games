@@ -59,6 +59,19 @@ button {
   text-align: inherit;
   cursor: pointer;
 }
+input[type="range"] {
+  accent-color: var(--on-paint);
+}
+input[type="search"]::-webkit-search-cancel-button {
+  --line: transparent 43%, currentColor 43% 57%, transparent 57%;
+  appearance: none;
+  width: var(--u);
+  height: var(--u);
+  background:
+    linear-gradient(45deg, var(--line)) center / 50% 50% no-repeat,
+    linear-gradient(-45deg, var(--line)) center / 50% 50% no-repeat;
+  cursor: pointer;
+}
 h1,
 h2,
 h3 {
@@ -115,7 +128,10 @@ a {
 :focus-visible,
 .takes-ring:has(:focus-visible) {
   outline: var(--ring-width) solid var(--focus);
-  outline-offset: var(--ring-gap);
+  outline-offset: calc(var(--ring-gap) + var(--edge-outside, 0px));
+}
+:where(:focus-visible) {
+  border-radius: var(--round);
 }
 .takes-ring :focus-visible {
   outline: none;
