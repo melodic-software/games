@@ -4,10 +4,12 @@ interface FullField {
   readonly name: string;
   readonly above: number;
   readonly below: number;
+  readonly cut: number;
 }
 const leastSpace = 2;
+const mostCut = 1.5;
 
-/** The space above and below the words of each field for lines that has more of them than it shows. */
+/** The space around the words of each field for lines that has more of them than it shows. */
 export function fullFieldsIn(start: Document | ShadowRoot = document): FullField[] {
   const rootsOf = (root: Document | ShadowRoot): (Document | ShadowRoot)[] => [
     root,
@@ -25,12 +27,16 @@ export function fullFieldsIn(start: Document | ShadowRoot = document): FullField
       const above = field.clientTop;
       const below = field.offsetHeight - above - field.clientHeight;
       const isFull = field.scrollHeight > field.clientHeight;
+      const { paddingBottom, lineHeight } = getComputedStyle(field);
+      const line = Number.parseFloat(lineHeight);
+      const rest = (field.clientHeight - Number.parseFloat(paddingBottom)) % line;
+      const cut = Math.min(rest, line - rest);
       field.value = before;
-      return isFull ? [{ name: field.ariaLabel ?? "", above, below }] : [];
+      return isFull ? [{ name: field.ariaLabel ?? "", above, below, cut }] : [];
     });
 }
 
-/** The fields for lines in which the words run to the edge once there are too many of them. */
+/** The fields for lines in which the words run to the edge, or a line is cut, once there are too many of them. */
 export async function fullFieldFaults(
   page: Page,
   look: (find: typeof fullFieldsIn) => Promise<FullField[]> = (find) =>
@@ -40,5 +46,7 @@ export async function fullFieldFaults(
   if (fields.length === 0) {
     throw new Error("No field was full.");
   }
-  return fields.filter(({ above, below }) => Math.min(above, below) < leastSpace);
+  return fields.filter(
+    ({ above, below, cut }) => Math.min(above, below) < leastSpace || cut > mostCut,
+  );
 }
