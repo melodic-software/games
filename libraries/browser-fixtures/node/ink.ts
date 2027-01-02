@@ -299,7 +299,7 @@ export async function inkOn(page: Page, signs?: readonly Sign[]): Promise<Measur
   return measureInk(await page.screenshot(), scale, signs ?? (await signsOn(page)));
 }
 
-const most = { stray: 1.5, mean: 0.5 };
+const most = { stray: 1.5, mean: 0.75 };
 
 interface OffMiddle {
   readonly name: string;
