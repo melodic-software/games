@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { rmSync } from "node:fs";
+import { readdirSync, readFileSync, rmSync } from "node:fs";
+import { basename, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import { onScreen } from "@melodic-software/browser-fixtures";
+import { onScreen, type Page } from "@melodic-software/browser-fixtures";
 import { copyWithTools } from "@melodic-software/local-web-server/working-copy.ts";
 
 import { coveredControls, coveredSpots, unreachableSpots } from "../node/fixtures/covered-spots.ts";
@@ -104,6 +105,53 @@ test(
         { question: "4-window", answer: "approve" },
       ],
     });
+  },
+);
+
+const pixelsOf = (page: Page, file: string, colors: readonly string[]): Promise<number[]> =>
+  page.evaluate(
+    async ([content, wanted]) => {
+      const picture = await createImageBitmap(new Blob([Uint8Array.fromBase64(content)]));
+      const pen = new OffscreenCanvas(picture.width, picture.height).getContext("2d");
+      pen?.drawImage(picture, 0, 0);
+      const { data } = pen?.getImageData(0, 0, picture.width, picture.height) ?? { data: [] };
+      const count = new Map<string, number>();
+      for (let at = 0; at < data.length; at += 4) {
+        const color = `${data[at]} ${data[at + 1]} ${data[at + 2]}`;
+        count.set(color, (count.get(color) ?? 0) + 1);
+      }
+      return wanted.map((color) => count.get(color) ?? 0);
+    },
+    [readFileSync(file).toString("base64"), colors] as const,
+  );
+
+test(
+  "a marked spot brings a screenshot with both pictures, and a reload stays at its change",
+  inBrowser,
+  async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const review = await openReview(cleanUp, { port: 4670 });
+    const { command, page, tool, press, shows, hasPictures } = review;
+    await shows("Front door");
+    await hasPictures(2);
+    await press("Point");
+    await page.locator(".pane img").last().click();
+    await page.keyboard.type("Too bright.");
+    const add = tool.locator("button").filter({ hasText: /^Add/ }).first();
+    await add.click();
+    await add.waitFor({ state: "hidden" });
+
+    const { store } = await command("comments");
+    const files = readdirSync(join(store, "files"), { recursive: true, encoding: "utf8" });
+    const unmarked = files.find((file) => basename(file) === "page.png") ?? assert.fail();
+    const teal = "0 128 128";
+    const peru = "205 133 63";
+    const pixels = await pixelsOf(page, join(store, "files", unmarked), [teal, peru]);
+    assert.ok(Math.min(...pixels) > 50_000, `before and after: ${pixels.join(", ")}`);
+
+    await page.reload();
+    await tool.getByText("1/4").waitFor();
+    await shows("Front door");
   },
 );
 
