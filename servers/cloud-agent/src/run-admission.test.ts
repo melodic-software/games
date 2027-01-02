@@ -272,11 +272,7 @@ describe("starting a run in a fixed mode", () => {
       );
     }
     assert.deepEqual(consoleCalls, []);
-    await service.startBoundedRun("readonlyRun", {
-      ...START,
-      title: "Check the title",
-      task: "a".repeat(4_000),
-    });
+    await service.startBoundedRun("readonlyRun", { ...START, task: "a".repeat(4_000) });
     assert.deepEqual(consoleCalls, ["dispatch"]);
   });
 
