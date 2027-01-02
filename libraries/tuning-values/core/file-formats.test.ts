@@ -33,3 +33,16 @@ test("an id of digits only is refused in both formats, because it would lose its
   assert.throws(() => open({ ...values, values: { 2: billow } }, "values/1"), /must match pattern/);
   assert.throws(() => open(shapedBy("1"), "scene-objects/1"), /must match pattern/);
 });
+
+test("A file could not say that a color is automatic, or said so with something else.", () => {
+  const color = { kind: "color", label: "Sail", group: "Kites", start: "#1f3f8f", now: "#1f3f8f" };
+  const openWith = (given: object, one: object = color) =>
+    open({ ...values, values: { sail: { ...one, ...given } } }, "values/1");
+  openWith({});
+  openWith({ auto: "#0aa0aa" });
+  openWith({ auto: "#0aa0aa", start: "auto", now: "auto" });
+  assert.throws(() => openWith({ now: "auto" }), /must match pattern/);
+  assert.throws(() => openWith({ auto: "#0aa0aa", now: "teal" }), /must match pattern/);
+  assert.throws(() => openWith({ auto: "url(https://elsewhere.example)" }), /must match pattern/);
+  assert.throws(() => openWith({ auto: "#0aa0aa" }, values.values.billow), /auto/);
+});

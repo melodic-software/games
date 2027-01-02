@@ -157,7 +157,7 @@ export function openWritingBox(given: Given): WritingBox {
     make(
       "button",
       { type: "button", class: "writing-send", onclick: () => void sendWritten(deliver) },
-      words,
+      make("span", { class: "cap-words" }, words),
     ),
   );
   const add = chosen?.add ?? [];

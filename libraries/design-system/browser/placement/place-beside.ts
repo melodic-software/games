@@ -214,7 +214,6 @@ export function keepInside(node: HTMLElement, { room, gap }: Omit<Surroundings, 
   node.style.top = `${Math.round(fitIn(node.offsetTop, node.offsetHeight, stretch))}px`;
 }
 
-/** Outside of the whole list, so that no other row is covered. */
 export function placeBesideRow(node: HTMLElement, row: HTMLElement, list: HTMLElement): void {
   sizeWithAllRoom(node);
   const { left, right, top, bottom } = list.getBoundingClientRect();

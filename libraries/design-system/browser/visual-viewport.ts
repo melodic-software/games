@@ -27,10 +27,6 @@ export function staysInView(node: HTMLElement): () => void {
   };
 }
 
-/**
- * Lets a layer end above the keyboard of the screen, which covers a page without telling it. While
- * two fingers enlarge the page, nothing is covered. Answers with a way to let go of it.
- */
 export function endsAboveKeyboard(layer: HTMLElement): () => void {
   const seen = globalThis.visualViewport;
   if (!seen) {
@@ -46,6 +42,7 @@ export function endsAboveKeyboard(layer: HTMLElement): () => void {
   return () => {
     seen.removeEventListener("resize", place);
     seen.removeEventListener("scroll", place);
+    layer.style.removeProperty("--screen-inset");
   };
 }
 

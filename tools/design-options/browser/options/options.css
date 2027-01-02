@@ -32,21 +32,20 @@
   height: auto;
 }
 .option[aria-current="true"] {
-  outline: calc(0.15625 * var(--u)) solid var(--on-paint);
-  outline-offset: calc(0.0625 * var(--u));
+  --ring-gap: calc(2 * var(--frame-width));
+  box-shadow: 0 0 0 var(--frame-width) var(--on-paint);
 }
 .option b {
   position: absolute;
   left: 0;
   bottom: 0;
   min-width: calc(1.125 * var(--u));
-  padding: calc(0.0625 * var(--u)) calc(0.25 * var(--u));
+  height: calc(1.125 * var(--u));
+  padding: 0 calc(0.25 * var(--u));
   border-radius: 0 calc(0.1875 * var(--u)) 0 calc(0.1875 * var(--u));
   background: var(--slot);
   font-size: calc(0.875 * var(--u));
   font-weight: 760;
-  line-height: 1.1;
-  text-align: center;
 }
 [data-verdict="yes"] {
   --verdict: var(--best);
@@ -103,13 +102,12 @@
   position: absolute;
   left: 0;
   top: 0;
-  padding: calc(0.125 * var(--u)) calc(0.5 * var(--u));
+  padding: 0.5em calc(0.5 * var(--u));
   border-radius: var(--round) 0;
   background: var(--glass);
   color: var(--on-glass);
   font-size: max(12px, calc(0.8125 * var(--u)));
   font-weight: 700;
-  line-height: 1.4;
 }
 .tile .small-picture {
   aspect-ratio: 16 / 9;
@@ -209,5 +207,10 @@
   .beside header {
     flex-wrap: wrap;
     gap: calc(1 * var(--u));
+  }
+}
+@media (forced-colors: active) {
+  .option[aria-current="true"]:not(:focus-visible) {
+    outline: 2px solid Highlight;
   }
 }

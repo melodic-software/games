@@ -109,10 +109,6 @@
 .compare + .question .choices {
   margin-left: auto;
 }
-.request label:has(:focus-visible) {
-  outline: 3px solid var(--focus);
-  outline-offset: 1px;
-}
 .options {
   display: grid;
   gap: 1px;
@@ -125,7 +121,7 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-items: baseline;
   gap: var(--space-near);
-  padding: var(--space-near);
+  padding: var(--space-near) var(--space-near) calc(var(--space-near) + var(--lift-small));
   border-radius: var(--round);
 }
 .option:has(:checked) {
@@ -285,19 +281,17 @@
 }
 .pin.tag {
   position: absolute;
-  padding: var(--space-hair) var(--space-near);
+  padding: 0.5em var(--space-near);
   border-radius: var(--round) var(--round) 0 0;
   background: var(--go);
   color: var(--on-go);
   font-size: var(--small);
-  white-space: nowrap;
 }
 [data-small] .request-core {
-  --ring: 6px;
   flex: 0 1 auto;
   min-height: calc(3 * var(--u));
-  margin: calc(-1 * var(--ring));
-  padding: var(--ring);
+  margin: calc(-1 * var(--ring-room));
+  padding: var(--ring-room);
   overflow: hidden auto;
 }
 [data-small] :is(.request-in-front, footer) .told {

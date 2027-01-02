@@ -59,8 +59,8 @@
   min-height: 0;
 }
 [data-way] :is(.comments, .editor, .all-files) {
-  margin: calc(-1 * var(--ring));
-  padding: var(--ring);
+  margin: calc(-1 * var(--ring-room));
+  padding: var(--ring-room);
   overflow: hidden auto;
 }
 [data-way] .all-files {

@@ -320,3 +320,31 @@ test("a canvas can paint with every color of the light set", inBrowser, async (t
   });
   assert.deepEqual(refused, []);
 });
+
+test(
+  "In the colors of the system a key that is held down looked as if it was not.",
+  inBrowser,
+  async (t) => {
+    const page = await openExample(t);
+    await page.emulateMedia({ forcedColors: "active" });
+    const key = await page.evaluateHandle(async () => {
+      const { cap, make, openScreen }: typeof import("../index.ts") = Reflect.get(
+        globalThis,
+        "parts",
+      );
+      const screen = openScreen({ name: "test" });
+      const held = cap({ words: "Hold" }, () => undefined);
+      held.classList.add("down");
+      const middle = "position: absolute; left: 50%; top: 50%";
+      screen.add(make("div", { style: middle }, held));
+      await screen.ready;
+      return held;
+    });
+    const faceOf = () => key.evaluate((one) => getComputedStyle(one).backgroundColor);
+    const face = await faceOf();
+    await key.hover();
+    await key.evaluate((one) => Promise.all(one.getAnimations().map(({ finished }) => finished)));
+    assert.ok(await key.evaluate((one) => one.matches(":hover")));
+    assert.equal(await faceOf(), face);
+  },
+);

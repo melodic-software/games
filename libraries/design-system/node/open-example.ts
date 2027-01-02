@@ -22,6 +22,20 @@ export async function openExample(
   return page;
 }
 
+export async function openControls(
+  t: TestContext,
+  given: { readonly scale?: number; readonly colorScheme?: "light" | "dark" } = {},
+): Promise<Page> {
+  const page = await openPage(t, {
+    width: 1366,
+    height: 1000,
+    page: "fixtures/controls.html",
+    ...given,
+  });
+  await page.locator(".controls").waitFor();
+  return page;
+}
+
 export async function heardAfter(page: Page, ...keys: readonly string[]): Promise<string[]> {
   for (const key of keys) {
     await page.keyboard.press(key);

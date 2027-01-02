@@ -5,7 +5,7 @@ import test from "node:test";
 
 import type { Page } from "playwright-core";
 
-import { goOnceReached } from "./go-once-reached.ts";
+import { answers, goOnceReached } from "./go-once-reached.ts";
 
 const patience = AbortSignal.timeout(10_000);
 
@@ -45,4 +45,22 @@ test("a page that nobody serves is refused at once", async () => {
   const { page, left } = browserThatSays("net::ERR_CONNECTION_REFUSED", "never said");
   await assert.rejects(goOnceReached(page, `http://127.0.0.1:${port}`, { patience }), /REFUSED/);
   assert.deepEqual(left, ["never said"]);
+});
+
+test("A page with a name of its own was waited for until the patience ended.", async ({ mock }) => {
+  const { createServer: serve } = await import("node:http");
+  await using server = serve((_, response) => response.end("ours"));
+  await once(server.listen(0, "127.0.0.1"), "listening");
+  const { port } = server.address() as AddressInfo;
+  const realFetch = globalThis.fetch;
+  const ownPatience = AbortSignal.timeout(5000);
+  mock.method(globalThis, "fetch", async (place: string, options: RequestInit) => {
+    if (place.includes("kites")) {
+      await once(options.signal as AbortSignal, "abort");
+      throw new Error("No answer about this name");
+    }
+    return realFetch(place, options);
+  });
+  assert.ok(await answers(`http://kites.localhost:${port}/`, ownPatience));
+  assert.equal(ownPatience.aborted, false);
 });

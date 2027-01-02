@@ -4,7 +4,6 @@
   border-radius: var(--round);
   touch-action: none;
   cursor: pointer;
-  outline-offset: 0;
 }
 .fader.small {
   height: calc(1.375 * var(--u));

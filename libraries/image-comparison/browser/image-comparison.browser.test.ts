@@ -5,11 +5,12 @@ import type { AddressInfo } from "node:net";
 import test, { after, type TestContext } from "node:test";
 
 import { onScreen, type Page } from "@melodic-software/browser-fixtures";
+import { offMiddle } from "@melodic-software/browser-fixtures/ink.ts";
 
 const { inBrowser, openPage } = await onScreen(`${import.meta.dirname}`);
 
-async function openTable(t: TestContext): Promise<Page> {
-  const page = await openPage(t, { width: 1366, height: 768 });
+async function openTable(t: TestContext, scale = 1): Promise<Page> {
+  const page = await openPage(t, { width: 1366, height: 768, scale });
   await page.locator(".pane:not([data-loading])").nth(2).waitFor();
   return page;
 }
@@ -322,3 +323,13 @@ test("The gap between two legs that reach the lower edge was filled.", inBrowser
   });
   assert.deepEqual(Object.fromEntries(reds), { besideLegs: 255, gap: 255, leg: 0, foot: 0 });
 });
+
+for (const scale of [1, 1.25, 1.5, 2]) {
+  test(
+    `the letter of a picture is in the middle of its badge at ${scale}`,
+    inBrowser,
+    async (t) => {
+      assert.deepEqual(await offMiddle(await openTable(t, scale)), []);
+    },
+  );
+}

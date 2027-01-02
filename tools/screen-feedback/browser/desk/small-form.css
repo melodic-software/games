@@ -62,7 +62,7 @@
 }
 .collapsible:has(> .behind-key:not([hidden])) > .small-header {
   position: sticky;
-  top: calc(-1 * var(--ring));
+  top: calc(-1 * var(--ring-room));
   z-index: 2;
   background: var(--paint);
 }

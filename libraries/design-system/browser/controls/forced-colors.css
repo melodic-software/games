@@ -1,4 +1,3 @@
-/* https://drafts.csswg.org/css-color-adjust-1/#forced-colors-mode: shadows are gone, and only system colors show a state. */
 @media (forced-colors: active) {
   :is(.panel, .sheet, .tip, .notice, .glass) {
     border: 1px solid CanvasText;
@@ -7,8 +6,12 @@
   :is(.cap, .lever, .count-badge, textarea, input:not([type="radio"], [type="checkbox"])) {
     border: 1px solid ButtonBorder;
   }
+  :is(.cap, .lever, kbd) {
+    --lift: 0px;
+    --lift-small: 1px;
+  }
   .cap:is([aria-pressed="true"], .down),
-  .cap[aria-pressed="true"]:not([disabled]):hover,
+  .cap:is([aria-pressed="true"], .down):not([disabled]):hover,
   .quiet[aria-pressed="true"],
   .quiet[aria-pressed="true"]:not([disabled]):hover {
     forced-color-adjust: none;
@@ -42,7 +45,8 @@
     background: none;
     color: HighlightText;
   }
-  :focus-visible {
+  :focus-visible,
+  .takes-ring:has(:focus-visible) {
     outline-color: CanvasText;
   }
   .fader-run::before {

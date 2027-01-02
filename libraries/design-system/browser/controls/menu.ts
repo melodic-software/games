@@ -47,12 +47,6 @@ export function openMenu(
     close();
     beside.focus({ preventScroll: true });
   };
-  const leave = (event: Event): void => {
-    const path = event.composedPath();
-    if (!path.includes(node) && !path.includes(beside)) {
-      close();
-    }
-  };
   const keys = rows.map(({ words, help, note, isOn, isOff = false, choose }) => {
     const key = make(
       "button",
@@ -76,7 +70,7 @@ export function openMenu(
           choose();
         },
       },
-      words,
+      make("span", {}, words),
       note ? make("small", { class: "menu-note" }, note) : undefined,
     );
     if (isOn !== undefined) {
@@ -126,11 +120,30 @@ export function openMenu(
       close();
     }
   };
+  const closeUnlessAt = (event: Event, ...kept: readonly EventTarget[]): void => {
+    const path = event.composedPath();
+    if (!kept.some((one) => path.includes(one))) {
+      close();
+    }
+  };
   const { signal } = listening;
   for (const scrollsIn of [root, window]) {
     scrollsIn.addEventListener("scroll", closeIfKeyMoved, { capture: true, passive: true, signal });
-    scrollsIn.addEventListener("pointerdown", leave, { capture: true, signal });
   }
+  let lastInRoot: Event | undefined;
+  const leaveInRoot = (event: Event): void => {
+    lastInRoot = event;
+    closeUnlessAt(event, node, beside);
+  };
+  const leaveOnHost = (event: Event): void => {
+    if (event !== lastInRoot) {
+      close();
+    }
+  };
+  const leaveOutside = (event: Event): void => closeUnlessAt(event, root.host);
+  root.addEventListener("pointerdown", leaveInRoot, { capture: true, signal });
+  root.host.addEventListener("pointerdown", leaveOnHost, { signal });
+  addEventListener("pointerdown", leaveOutside, { capture: true, signal });
   addEventListener("resize", closeIfKeyMoved, { signal });
   addEventListener("blur", close, { signal });
   beside.setAttribute("aria-expanded", "true");

@@ -56,8 +56,6 @@
 }
 .callout-letter,
 .callout-badge {
-  display: grid;
-  place-content: center;
   min-width: 24px;
   height: 24px;
   padding: 0 0.3em;
@@ -66,7 +64,6 @@
   color: var(--on-ink);
   font-size: var(--small);
   font-weight: 760;
-  line-height: 1;
 }
 .callout-letter.is-note,
 .callout-badge.is-note {
