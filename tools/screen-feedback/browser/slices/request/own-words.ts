@@ -44,7 +44,7 @@ export function leadToWords(
         return;
       }
       field.focus();
-      requestAnimationFrame(() => {
+      setTimeout(() => {
         if (options.matches(":focus-within")) {
           field.focus();
         }
