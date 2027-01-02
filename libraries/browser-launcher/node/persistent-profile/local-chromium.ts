@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import type { PersistentProfile } from "../browser-adapter.ts";
 import { drawInSoftware, name } from "../browsers/local-chromium.ts";
 import { installedChromium } from "../newest-chromium.ts";
+import { keepSessionCookiesFromStart } from "./session-cookies.ts";
 
 const reachScript = fileURLToPath(import.meta.resolve("./reach-browser.ts"));
 
@@ -20,6 +21,7 @@ export function persistentProfile(
   return {
     folder,
     reachBrowser(words) {
+      keepSessionCookiesFromStart(folder);
       const all = ["--password-store=basic", drawInSoftware, ...words];
       return {
         program: process.execPath,

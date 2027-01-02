@@ -8,6 +8,32 @@ concurrency:
   group: measure-sign-ins-on-windows
   cancel-in-progress: true
 jobs:
+  test-windows:
+    name: Test Windows ${{ matrix.part }}
+    if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
+    runs-on: windows-2025
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+          cache: npm
+      - name: Install packages
+        run: npm ci --ignore-scripts
+      - name: Run many rounds with Chrome on Windows
+        shell: bash
+        working-directory: libraries/browser-launcher
+        run: node/many-rounds.sh new 2 on-windows
   test-linux-before:
     name: Test Linux ${{ matrix.version }} ${{ matrix.part }}
     if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
@@ -17,7 +43,7 @@ jobs:
       fail-fast: false
       matrix:
         part: [1, 2, 3, 4]
-        version: [new, waits]
+        version: [new, unrepaired]
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -48,20 +48,26 @@ const addressOf = (host: string): string =>
 before(async () => {
   await once(site.listen(0, "127.0.0.1"), "listening");
 });
-after(() => {
+const everyWindow = new AsyncDisposableStack();
+after(async () => {
+  await everyWindow.disposeAsync();
   site.close();
   site.closeAllConnections();
   rmSync(scratch, { recursive: true, force: true, maxRetries: 50 });
 });
 
 const tell = (text: string): boolean => process.stderr.write(`WITNESS ${text}\n`);
-function startPreference({ folder }: PersistentProfile): string {
-  try {
-    const text = readFileSync(join(folder, "Toolbox", "Preferences"), "utf8");
-    return String(JSON.parse(text).session?.restore_on_startup);
-  } catch (error) {
-    return String(error).slice(0, 80);
-  }
+function isSettingSaved({ folder }: PersistentProfile): string {
+  return ["Preferences", "Secure Preferences"]
+    .map((file) => {
+      try {
+        const text = readFileSync(join(folder, "Toolbox", file), "utf8");
+        return String(JSON.parse(text).session?.restore_on_startup);
+      } catch {
+        return "missing";
+      }
+    })
+    .join("/");
 }
 async function pagesOf({ folder }: PersistentProfile): Promise<string> {
   try {
@@ -77,7 +83,7 @@ async function pagesOf({ folder }: PersistentProfile): Promise<string> {
 }
 
 async function open(profile: PersistentProfile) {
-  const cleanUp = new AsyncDisposableStack();
+  const cleanUp = everyWindow.use(new AsyncDisposableStack());
   const window = await openPersistentWindow(profile, cleanUp).catch(async (error) => {
     tell(`not opened: ${String(error).slice(0, 90)}; ${await pagesOf(profile)}`);
     throw error;
@@ -94,8 +100,7 @@ const isRunning = ({ folder }: PersistentProfile): boolean =>
   );
 
 async function untilEnded(profile: PersistentProfile): Promise<void> {
-  const begun = Date.now();
-  const deadline = begun + 20_000;
+  const deadline = Date.now() + 20_000;
   while (isRunning(profile) && Date.now() < deadline) {
     await pause(50);
   }
@@ -138,12 +143,8 @@ describe(`the persistent profile of ${browser}`, { skip: noBrowser }, () => {
     await first.end();
     await second.end();
     await untilEnded(profile);
-    const atOnce = startPreference(profile);
-    if (process.env["WAIT_FOR_PREFERENCE"]) {
-      await pause(1500);
-    }
-    tell(`preference ${atOnce} then ${startPreference(profile)}`);
 
+    tell(`preference ${isSettingSaved(profile)}`);
     const later = await open(profile);
     assert.equal(later.context.pages().length, 1);
     assert.equal(await keptAt(later.page), all);
@@ -154,6 +155,26 @@ describe(`the persistent profile of ${browser}`, { skip: noBrowser }, () => {
     const last = await open(profile);
     assert.equal(await keptAt(last.page), ",1,1");
     await last.end();
+    await untilEnded(profile);
+  });
+
+  test("A lost setting let no session sign-in last from then on.", async () => {
+    const profile = await newProfile();
+    const first = await open(profile);
+    await signIn(first.page);
+    await first.end();
+    await untilEnded(profile);
+    const preferences = join(profile.folder, "Toolbox", "Preferences");
+    const read = () => JSON.parse(readFileSync(preferences, "utf8"));
+    writeFileSync(preferences, JSON.stringify({ ...read(), session: {} }));
+
+    const later = await open(profile);
+    const deadline = Date.now() + patienceMs / 2;
+    while (!read().session?.restore_on_startup && Date.now() < deadline) {
+      await pause(50);
+    }
+    assert.equal(read().session?.restore_on_startup, 1);
+    await later.end();
     await untilEnded(profile);
   });
 
