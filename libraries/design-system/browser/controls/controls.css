@@ -8,7 +8,7 @@
 }
 :where(kbd, .badge, .count-badge),
 :where(.button, .quiet-button, .menu-row, .badge) > *,
-:where(.button-words, .radio-group small) {
+:where(.button-words) {
   text-box: trim-both cap alphabetic;
 }
 :where(.button > span, .radio-group.roomy .button-words) {
@@ -311,7 +311,7 @@ kbd {
   top: calc(-0.1875 * var(--u));
 }
 .radio-group small {
-  margin-top: var(--space-near);
+  margin-top: var(--space-tight);
   color: var(--changed);
   font-size: calc(0.75 * var(--u));
   font-weight: 600;
@@ -332,9 +332,6 @@ kbd {
 }
 .radio-group.roomy {
   grid-template-columns: repeat(var(--stops), minmax(0, 1fr));
-}
-.radio-group.roomy small {
-  margin-block: calc(0.1875 * var(--u)) calc(0.3125 * var(--u));
 }
 .radio-group.roomy button {
   min-height: calc(2.375 * var(--u));
