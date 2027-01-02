@@ -44,6 +44,32 @@ test("the example program fits its contract", () => {
   assert.ok(new Ajv2020().validate(schema, program));
 });
 
+test("a schema may carry notes that begin with x-, and no other unknown word", async () => {
+  const repo = join(scratch, "notes");
+  const schemas = join(repo, "libraries/items/schemas");
+  mkdirSync(schemas, { recursive: true });
+  const describe = (name: string, size: object): void => {
+    const properties = { format: { const: name }, version: { const: 1 }, size };
+    writeFileSync(
+      join(schemas, `${name}.schema.json`),
+      JSON.stringify({ type: "object", properties }),
+    );
+  };
+  describe("with-notes", { type: "integer", "x-group": "Text", "x-unit": "px" });
+  describe("with-same-note", { type: "integer", "x-unit": "%" });
+  describe("with-property", {
+    type: "object",
+    properties: { "x-rate.limit": { type: "integer" } },
+  });
+  describe("with-slip", { type: "integer", lowest: 3 });
+  const { problems, check } = await openFormats(repo, { checksEach: true });
+  assert.equal(problems.length, 1, problems.join("\n"));
+  assert.match(problems[0] ?? "", /with-slip.*unknown keyword: "lowest"/);
+  const sized = (size: unknown) => ({ format: "with-notes", version: 1, size });
+  assert.doesNotThrow(() => check(sized(3), "with-notes/1", "It"));
+  assert.throws(() => check(sized("3"), "with-notes/1", "It"), /is not valid with-notes/);
+});
+
 test("PBT: JSON pointer escaping, path round-trips, and format/version rejection invariants", async () => {
   const repo = join(scratch, "repo");
   const schemasDir = join(repo, "libraries/items/schemas");

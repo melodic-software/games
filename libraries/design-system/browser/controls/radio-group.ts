@@ -1,9 +1,12 @@
 import { make } from "../dom/element.ts";
+import { type IconName, icon } from "./icon.ts";
 import { stacking } from "./radio-group-layout.ts";
 
 interface Option<Value extends string> {
   readonly value: Value;
   readonly words: string;
+  readonly help?: string;
+  readonly icon?: IconName;
 }
 interface Given<Value extends string> {
   readonly name: string;
@@ -12,13 +15,13 @@ interface Given<Value extends string> {
   readonly choose: (value: Value) => void;
   readonly look?: "small" | "roomy";
 }
-export interface Lever<Value extends string> {
+export interface RadioGroup<Value extends string> {
   readonly node: HTMLElement;
   show(value: Value): void;
   dispose(): void;
   /** A few small words under one of the choices. */
   note(value: Value, words: string): void;
-  /** A small letter on the word that the other set has chosen. */
+  /** A small letter on the word that the other one in a comparison has chosen. */
   mark(letter: string, value: Value | undefined): void;
 }
 
@@ -29,25 +32,26 @@ const steps: Readonly<Record<string, number>> = {
   ArrowUp: -1,
 };
 
-/** One pale cap in a dark slot. It slides to whichever word is chosen. */
-export function lever<Value extends string>(given: Given<Value>): Lever<Value> {
+/** One pale thumb in a dark slot. It slides to whichever word is chosen. */
+export function radioGroup<Value extends string>(given: Given<Value>): RadioGroup<Value> {
   const { name, options, choose, look } = given;
   let now = given.now;
   const placeOf = (value: Value): number => options.findIndex((option) => option.value === value);
-  const cap = make("span", { class: "lever-cap" });
+  const thumb = make("span", { class: "radio-group-thumb" });
   const notes = options.map(() => make("small", { hidden: true }));
-  const stops = options.map(({ value, words }, index) =>
+  const stops = options.map(({ value, words, help, icon: picture }, index) =>
     make(
       "button",
-      { type: "button", role: "radio", onclick: () => pick(value) },
-      words,
+      { type: "button", role: "radio", title: help, onclick: () => pick(value) },
+      picture && icon(picture),
+      make("span", { class: "button-words" }, words),
       notes[index],
     ),
   );
   const node = make(
     "div",
-    { class: look ? `lever ${look}` : "lever", role: "radiogroup", "aria-label": name },
-    cap,
+    { class: look ? `radio-group ${look}` : "radio-group", role: "radiogroup", "aria-label": name },
+    thumb,
     ...stops,
   );
   node.style.setProperty("--stops", String(options.length));
@@ -98,9 +102,9 @@ export function lever<Value extends string>(given: Given<Value>): Lever<Value> {
     mark(letter, value) {
       stops.forEach((stop, index) => {
         if (options[index]?.value === value) {
-          stop.dataset["other"] = letter;
+          stop.dataset.other = letter;
         } else {
-          delete stop.dataset["other"];
+          delete stop.dataset.other;
         }
       });
     },

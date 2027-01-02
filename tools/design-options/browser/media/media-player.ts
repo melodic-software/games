@@ -1,4 +1,12 @@
-import { cap, clamp, icon, isStill, make, say, setLatched } from "@melodic-software/design-system";
+import {
+  button,
+  clamp,
+  icon,
+  isStill,
+  make,
+  say,
+  setLatched,
+} from "@melodic-software/design-system";
 
 import type { PlannedShow } from "../../core/plan.ts";
 import { word } from "../strings.ts";
@@ -37,10 +45,10 @@ function boxOf(screen: HTMLElement, media: HTMLMediaElement | undefined): DOMRec
   );
 }
 
-/** A film or a sound in the place of a picture. A click in it says something about that moment. */
+/** A video or a sound in the place of a picture. A click in it says something about that moment. */
 export function openPlayer({ clicked }: Given) {
   const screen = make("div", { class: "player-screen" });
-  const playKey = make("button", { type: "button", class: "cap square", onclick: turn });
+  const playKey = make("button", { type: "button", class: "button square", onclick: turn });
   const run = make("input", {
     type: "range",
     class: "player-run",
@@ -50,7 +58,7 @@ export function openPlayer({ clicked }: Given) {
     "aria-label": word("player.place"),
   });
   const time = make("span", { class: "player-time figures" });
-  const soundKey = cap({ words: word("player.sound") }, hush, "small", "latch");
+  const soundKey = button({ words: word("player.sound") }, hush, "small", "latch");
   const node = make(
     "figure",
     { class: "player", hidden: true },

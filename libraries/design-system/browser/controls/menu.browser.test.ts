@@ -3,6 +3,48 @@ import test from "node:test";
 
 import { inBrowser, openExample } from "#open-example.ts";
 
+const window = { width: 1366, height: 768 };
+for (const { width, height } of [window, { width: 320, height: 568 }]) {
+  const title = `At ${width} x ${height} the explanation of a row stands beside the menu, over no row.`;
+  test(title, inBrowser, async (t) => {
+    const page = await openExample(t, { width, height });
+    await page.evaluate(async () => {
+      const { button, make, openMenu, openScreen }: typeof import("../index.ts") = Reflect.get(
+        globalThis,
+        "parts",
+      );
+      const screen = openScreen({ name: "test" });
+      await screen.ready;
+      const rows = ["Number", "Newest first", "Order of the agent"].map((words) => ({
+        words,
+        help: `${words}: in this order the comments stand below each other`,
+        choose: () => undefined,
+      }));
+      const key = button({ words: "Sort" }, () => openMenu(key, "Sort", rows));
+      const middle = "position: absolute; left: 50%; top: 50%; translate: -50% -50%";
+      screen.add(make("div", { style: middle }, key));
+    });
+    await page.getByRole("button", { name: "Sort" }).click();
+    const [menu, tip] = [page.getByRole("menu"), page.locator('[data-screen="test"] .tip')];
+    for (const name of ["Newest first", "Order of the agent"]) {
+      await menu.getByRole("menuitem", { name, exact: true }).hover();
+      await tip.getByText(`${name}:`).waitFor();
+      const [list, card] = [await menu.boundingBox(), await tip.boundingBox()];
+      assert.ok(list && card);
+      const isApart =
+        card.x >= list.x + list.width ||
+        card.x + card.width <= list.x ||
+        card.y >= list.y + list.height ||
+        card.y + card.height <= list.y;
+      assert.ok(isApart, JSON.stringify({ list, card }));
+      assert.ok(card.x >= 0 && card.y >= 0);
+      assert.ok(card.x + card.width <= width && card.y + card.height <= height);
+    }
+    await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "detached" });
+  });
+}
+
 test("A long menu began above the window, and was wider than a phone.", inBrowser, async (t) => {
   const page = await openExample(t);
   for (const [width, height] of [
@@ -11,7 +53,7 @@ test("A long menu began above the window, and was wider than a phone.", inBrowse
   ] as const) {
     await page.setViewportSize({ width, height });
     const free = await page.evaluate(async () => {
-      const { cap, make, openMenu, openScreen }: typeof import("../index.ts") = Reflect.get(
+      const { button, make, openMenu, openScreen }: typeof import("../index.ts") = Reflect.get(
         globalThis,
         "parts",
       );
@@ -22,7 +64,7 @@ test("A long menu began above the window, and was wider than a phone.", inBrowse
         words: `Place ${at + 1}`,
         choose: () => undefined,
       }));
-      const key = cap({ words: "Place" }, () => openMenu(key, "Places", rows));
+      const key = button({ words: "Place" }, () => openMenu(key, "Places", rows));
       const middle = "position: absolute; left: 50%; top: 50%; translate: -50% -50%";
       const place = make("div", { style: middle }, key);
       screen.add(place);
@@ -34,5 +76,75 @@ test("A long menu began above the window, and was wider than a phone.", inBrowse
     });
     const least = Math.min(...free);
     assert.ok(least >= 8, `${width} x ${height}: ${free.join(", ")} px to the edges`);
+  }
+});
+
+test("What closed a menu closed half of the next one.", inBrowser, async (t) => {
+  const page = await openExample(t);
+  const seen = await page.evaluate(async () => {
+    const { button, openMenu, openScreen }: typeof import("../index.ts") = Reflect.get(
+      globalThis,
+      "parts",
+    );
+    const screen = openScreen({ name: "test" });
+    await screen.ready;
+    const closers: (() => void)[] = [];
+    const rows = [{ words: "Newest", choose: () => undefined }];
+    const key = button({ words: "Sort" }, () => {
+      closers.push(openMenu(key, "Sort", rows));
+    });
+    screen.add(key);
+    const menu = () => screen.root.querySelector(".menu");
+    key.click();
+    menu()?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    key.click();
+    closers[0]?.();
+    const second = [menu() !== null, key.ariaExpanded];
+    key.click();
+    return [...second, menu() !== null];
+  });
+  assert.deepEqual(seen, [true, "true", false]);
+});
+
+test("In a closed root a menu went away before its row was chosen.", inBrowser, async (t) => {
+  const page = await openExample(t);
+  const row = await page.evaluate(async () => {
+    const { button, make, openMenu, partStyles }: typeof import("../index.ts") = Reflect.get(
+      globalThis,
+      "parts",
+    );
+    const host = make("div");
+    const root = host.attachShadow({ mode: "closed" });
+    root.adoptedStyleSheets = await Promise.all(
+      partStyles.map(async ({ href }) => {
+        const answer = await fetch(href, { headers: { accept: "text/css" } });
+        return new CSSStyleSheet().replace(await answer.text());
+      }),
+    );
+    const choose = (): void => {
+      document.title = "chosen";
+    };
+    const key = button({ words: "Sort" }, () =>
+      openMenu(key, "Sort", [{ words: "Newest", choose }]),
+    );
+    root.append(key);
+    document.body.append(host);
+    const takePresses = (takes: boolean): void =>
+      host.style.setProperty("--screen-hands", takes ? "auto" : "none");
+    const hasMenu = (): boolean => root.querySelector(".menu") !== null;
+    Object.assign(globalThis, { key, hasMenu, takePresses });
+    key.click();
+    const { left, top, width, height } = (
+      root.querySelector(".menu-row") as Element
+    ).getBoundingClientRect();
+    return { x: left + width / 2, y: top + height / 2 };
+  });
+  await page.mouse.click(row.x, row.y);
+  assert.equal(await page.title(), "chosen");
+  for (const isOnHost of [true, false]) {
+    await page.evaluate(`takePresses(${isOnHost}); key.click()`);
+    assert.equal(await page.evaluate("hasMenu()"), true);
+    await page.mouse.click(1300, 740);
+    assert.equal(await page.evaluate("hasMenu()"), false, `on the host: ${isOnHost}`);
   }
 });

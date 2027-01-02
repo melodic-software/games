@@ -1,6 +1,8 @@
 export {
   digits,
+  fitting,
   readShort,
+  type Setting,
   shortUnit,
   type Value,
   type Values,
@@ -10,7 +12,8 @@ export { type Changed, ValueBook } from "@melodic-software/tuning-values/value-s
 
 export type { PanelKeys } from "./keyboard-shortcuts.ts";
 export type { ShapedPart } from "./panel-types.ts";
-export { savedSets } from "./presets/preset-client.ts";
-export type { SavedSet, SetStore } from "./presets/preset-store.ts";
+export { savedPresets } from "./presets/preset-client.ts";
+export type { Preset, PresetStore } from "./presets/preset-store.ts";
 export { openValuePanel, type ValuePanel } from "./tuning-panel.ts";
-export { type Row, valueRow } from "./value-editors/value-row.ts";
+export { type ValueEditor, valueEditor } from "./value-editor.ts";
+export { type Row, rowStop, valueRow } from "./value-editors/value-row.ts";

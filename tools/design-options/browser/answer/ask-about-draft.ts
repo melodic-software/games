@@ -1,4 +1,4 @@
-import { cap, make } from "@melodic-software/design-system";
+import { button, make } from "@melodic-software/design-system";
 import { languageNow } from "@melodic-software/localization";
 
 import type { DesignAnswer } from "../../core/answer.ts";
@@ -35,7 +35,7 @@ export function askAboutDraft({ draft, saved, isAgain, hang }: Given): Promise<C
     resolve(choice);
   };
   const time = new Intl.DateTimeFormat(languageNow(), { dateStyle: "medium", timeStyle: "short" });
-  const later = cap({ words: word("draft.later"), shortcut: word("key.esc") }, () =>
+  const later = button({ words: word("draft.later"), shortcut: word("key.esc") }, () =>
     decide("later"),
   );
   later.classList.add("last");
@@ -49,8 +49,8 @@ export function askAboutDraft({ draft, saved, isAgain, hang }: Given): Promise<C
     make(
       "footer",
       {},
-      cap({ words: word("draft.take") }, () => decide("take"), "go"),
-      cap({ words: word("draft.drop") }, () => decide("drop")),
+      button({ words: word("draft.take") }, () => decide("take"), "go"),
+      button({ words: word("draft.drop") }, () => decide("drop")),
       later,
     ),
   );

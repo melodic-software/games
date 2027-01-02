@@ -92,7 +92,7 @@ export function writtenField({ name, unit, inputMode, beside, read, take }: Give
   return {
     node: make(
       "label",
-      { class: "number-window glass" },
+      { class: "number-window glass takes-ring" },
       input,
       unit === undefined ? undefined : make("span", { class: "unit", translate: "no" }, unit),
     ),
