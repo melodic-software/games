@@ -15,6 +15,7 @@ export interface Sign {
   readonly box: Box;
   readonly words: Box;
   readonly isAlone: boolean;
+  readonly hasOtherRows: boolean;
 }
 export interface Picture {
   readonly width: number;
@@ -210,14 +211,11 @@ export function signsIn(start: Document | ShadowRoot = document): Sign[] {
         const { top, bottom, width } = other.getBoundingClientRect();
         return width > 0 && bottom > top && (bottom <= box.top || top >= box.bottom);
       });
-    if (
-      !face ||
-      isLink ||
-      isUnchosen ||
-      !isSeen(one, box) ||
-      face.clientHeight > tallest ||
-      hasOtherRows()
-    ) {
+    if (!face || isLink || isUnchosen || !isSeen(one, box) || face.clientHeight > tallest) {
+      return [];
+    }
+    const isInRows = hasOtherRows();
+    if (isInRows && (face.querySelector("svg") || !isCentered(one, face))) {
       return [];
     }
     const control = face.closest("button, label, a, summary") ?? face;
@@ -234,6 +232,7 @@ export function signsIn(start: Document | ShadowRoot = document): Sign[] {
         box: boxOf(box),
         words: boxOf(words),
         isAlone: isOnly(face) && isCentered(one, face),
+        hasOtherRows: isInRows,
       },
     ];
   };
@@ -310,11 +309,30 @@ interface OffMiddle {
   readonly name: string;
   readonly down?: number;
   readonly across?: number;
+  readonly rows?: number;
 }
 const rounded = (pixels: number): number => Math.round(pixels * 10) / 10;
 
+function rowsOffMiddle(signs: readonly Measured[]): OffMiddle[] {
+  const controls = Map.groupBy(
+    signs.filter(({ hasOtherRows }) => hasOtherRows),
+    ({ control }) => control,
+  );
+  return [...controls.values()].flatMap((rows) => {
+    const [first] = rows;
+    if (!first || rows.length === 1) {
+      return [];
+    }
+    const top = Math.min(...rows.map(({ ink }) => ink.top));
+    const bottom = Math.max(...rows.map(({ ink }) => ink.bottom));
+    const down = (top + bottom - first.face.top - first.face.bottom) / 2;
+    return Math.abs(down) > most.stray ? [{ name: first.name, rows: rounded(down) }] : [];
+  });
+}
+
 export async function offMiddle(page: Page, given?: readonly Sign[]): Promise<OffMiddle[]> {
-  const signs = await inkOn(page, given);
+  const all = await inkOn(page, given);
+  const signs = all.filter(({ hasOtherRows }) => !hasOtherRows);
   const far = signs.flatMap(({ name, down, across = 0 }) =>
     Math.max(Math.abs(down), Math.abs(across)) > most.stray
       ? [{ name, down: rounded(down), across: rounded(across) }]
@@ -322,6 +340,6 @@ export async function offMiddle(page: Page, given?: readonly Sign[]): Promise<Of
   );
   const mean = signs.reduce((sum, { down }) => sum + down, 0) / signs.length;
   return signs.length < fewestForMean || Math.abs(mean) <= most.mean
-    ? far
-    : [{ name: "mean", down: rounded(mean) }, ...far];
+    ? [...far, ...rowsOffMiddle(all)]
+    : [{ name: "mean", down: rounded(mean) }, ...far, ...rowsOffMiddle(all)];
 }

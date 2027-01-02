@@ -17,6 +17,26 @@ for (const scale of [1, 1.25, 1.5, 2]) {
     }
   });
 }
+test("both lines of a list with changes stand in the middle of its tab", inBrowser, async (t) => {
+  const page = await openPanel(t, { count: 2, scale: 2 });
+  const number = page.locator(".value-panel .number-window input").first();
+  await number.fill("10");
+  await number.press("Enter");
+  await page.getByRole("radio", { name: /1 changed/ }).waitFor();
+  assert.deepEqual(await offMiddle(page), []);
+});
+test("the pointer changes no field", inBrowser, async (t) => {
+  const page = await openPanel(t, { count: 2 });
+  for (const field of await page
+    .locator(".value-panel .number-window, .value-panel .finder")
+    .all()) {
+    const ground = (): Promise<string> =>
+      field.evaluate((one) => getComputedStyle(one).backgroundColor);
+    const atRest = await ground();
+    await field.hover();
+    assert.equal(await ground(), atRest);
+  }
+});
 for (const scale of [1, 2]) {
   test(`every field has the same ring at ${scale}`, inBrowser, async (t) => {
     const page = await openPanel(t, { count: 2, scale });
