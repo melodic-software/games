@@ -67,6 +67,13 @@ for (const [width, height, colorScheme] of [
     await show("2-writing");
     await person.press("Change this");
     await show("3-kind");
+    const row = await person.look((root) => {
+      const { right = 0, bottom = 0 } = root.querySelector(".kind")?.getBoundingClientRect() ?? {};
+      return { x: right - 60, y: bottom - 12 };
+    });
+    await page.mouse.move(row.x, row.y);
+    await page.waitForTimeout(1000);
+    await show("3-tooltip");
     await person.press("Add");
     await person.seesNoKey("Add");
     await at(0.2, 0.3);

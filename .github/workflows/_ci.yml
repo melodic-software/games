@@ -240,6 +240,17 @@ jobs:
         run: npx playwright-core install --with-deps --no-shell chromium
       - name: Run the test
         run: node --test --test-reporter=spec tools/design-options/browser/answer/show-round.browser.test.ts
+      - name: Show the round as it was before
+        run: |
+          before=20f1e9d4aeb29573cb35cad2699e231627dc2591
+          answer=tools/design-options/browser/answer
+          cp "$answer/show-before.browser.test.ts" "$RUNNER_TEMP/"
+          git fetch --quiet --depth=1 origin "$before"
+          rm -rf tools/design-options/browser tools/design-options/core tools/design-options/node
+          git checkout "$before" -- tools/design-options
+          git show "HEAD:tools/design-options/node/fixtures/temporary-round.ts" > tools/design-options/node/fixtures/temporary-round.ts
+          cp "$RUNNER_TEMP/show-before.browser.test.ts" "$answer/"
+          node --test --test-reporter=spec "$answer/show-before.browser.test.ts"
 
   check-servers:
     name: Check Servers
