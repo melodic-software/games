@@ -77,7 +77,7 @@
   overflow-wrap: anywhere;
   unicode-bidi: plaintext;
 }
-.request-others > .quiet {
+.request-others > .quiet-button {
   flex: none;
 }
 .request-core {

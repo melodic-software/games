@@ -2,7 +2,7 @@ import { make, say } from "@melodic-software/design-system";
 
 import type { RequestNow } from "#core/request-now.ts";
 
-import { quietKey } from "../../keys.ts";
+import { quietButton } from "../../keys.ts";
 import { word } from "../../strings.ts";
 
 const nameOf = ({ agent }: RequestNow): string => agent ?? word("request.someAgent");
@@ -26,7 +26,7 @@ export function otherRequests(turnTo: (request: string) => void) {
   let next: RequestNow | undefined;
   const who = make("p", { class: "request-who" });
   const label = make("span", {});
-  const key = quietKey({ words: "", help: "" }, () => {
+  const key = quietButton({ words: "", help: "" }, () => {
     if (next) {
       turnTo(next.request.id);
     }
