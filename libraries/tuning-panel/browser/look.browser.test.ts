@@ -36,6 +36,14 @@ for (const look of ["dark", "light", "forced"] as const) {
     await page.keyboard.press("Escape");
     await page.keyboard.press("b");
     await shoot(page, `${look}-tuning-panel-4-compare`);
+    await page
+      .getByRole("button", { name: /^Side by side/ })
+      .first()
+      .hover();
+    await page.mouse.down();
+    await shoot(page, `${look}-tuning-panel-6-held`);
+    await page.mouse.move(600, 700);
+    await page.mouse.up();
     await page.keyboard.press("Escape");
     await page.keyboard.press("?");
     await shoot(page, `${look}-tuning-panel-5-help`);

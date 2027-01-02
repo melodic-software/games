@@ -35,5 +35,13 @@ for (const look of ["dark", "light", "forced"] as const) {
     await shoot(page, `${look}-design-options-2-chosen`);
     await page.keyboard.press("?");
     await shoot(page, `${look}-design-options-3-help`);
+    await page.keyboard.press("Escape");
+    await page
+      .locator("textarea:visible")
+      .first()
+      .fill(
+        Array.from({ length: 8 }, (_, at) => `Line ${at + 1} of what I want to say`).join("\n"),
+      );
+    await shoot(page, `${look}-design-options-4-words`);
   });
 }
