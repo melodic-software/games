@@ -122,6 +122,7 @@ export function openPracticeRound(round: DesignRound = smallRound()) {
   };
   return {
     folder,
+    roundFile,
     answerFile,
     start,
     stop,

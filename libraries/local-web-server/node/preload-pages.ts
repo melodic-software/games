@@ -1,5 +1,5 @@
-import { readdir, readFile } from "node:fs/promises";
-import { join } from "node:path";
+import { readdir, readFile, realpath, stat } from "node:fs/promises";
+import { join, sep } from "node:path";
 
 import { LocalFile } from "./file-at.ts";
 import type { Answer } from "./request-handler.ts";
@@ -7,15 +7,26 @@ import { homesOf, type Pages, pagesFrom } from "./static-files.ts";
 
 const isLeftOut = (name: string): boolean => name.startsWith(".") || name === "node_modules";
 
-async function filesBelow(folder: string, before: string): Promise<readonly string[]> {
-  const entries = await readdir(folder, { withFileTypes: true });
-  const found = entries
-    .filter(({ name }) => !isLeftOut(name))
-    .map((entry) =>
-      entry.isDirectory()
-        ? filesBelow(join(folder, entry.name), `${before}${entry.name}/`)
-        : [`${before}${entry.name}`],
-    );
+async function filesBelow(
+  folder: string,
+  before: string,
+  above: readonly string[] = [],
+): Promise<readonly string[]> {
+  const home = await realpath(folder);
+  const [root = home] = above;
+  const isInside = `${home}${sep}`.startsWith(`${root}${sep}`);
+  if (!isInside || above.includes(home)) {
+    return [];
+  }
+  const names = (await readdir(home)).filter((name) => !isLeftOut(name));
+  const found = names.map(async (name) => {
+    const path = join(home, name);
+    const entry = await stat(path).catch(() => undefined);
+    if (entry?.isDirectory()) {
+      return filesBelow(path, `${before}${name}/`, [...above, home]);
+    }
+    return entry?.isFile() ? [`${before}${name}`] : [];
+  });
   return (await Promise.all(found)).flat();
 }
 
@@ -39,6 +50,13 @@ export async function preloadPages(pages: Pages): Promise<Answer> {
       loaded.set(name, () => new Response(content, { headers }));
     }
   }
-  await Promise.all(names.flat().map(load));
+  function keepFailure(name: string, error: unknown): void {
+    loaded.set(name, () => {
+      throw error;
+    });
+  }
+  await Promise.all(
+    names.flat().map((name) => load(name).catch((error: unknown) => keepFailure(name, error))),
+  );
   return ({ rest }) => loaded.get(rest || pages.start)?.();
 }

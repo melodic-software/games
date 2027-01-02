@@ -6,10 +6,10 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
 import { onScreen } from "@melodic-software/browser-fixtures";
+import { copyWithTools } from "@melodic-software/local-web-server/working-copy.ts";
 
 import { coveredControls, coveredSpots, unreachableSpots } from "../node/fixtures/covered-spots.ts";
 import { startReview } from "../node/fixtures/started-review.ts";
-import { copyWorkingCopy } from "../node/fixtures/working-copy.ts";
 
 const { inBrowser, openPage } = await onScreen(import.meta.dirname);
 const feedback = fileURLToPath(import.meta.resolve("@melodic-software/screen-feedback/command.ts"));
@@ -146,7 +146,7 @@ test(
   inBrowser,
   async () => {
     await using cleanUp = new AsyncDisposableStack();
-    const root = copyWorkingCopy(cleanUp);
+    const { root } = copyWithTools(cleanUp, "tools/visual-review", "tools/screen-feedback");
     const { data, command, page, tool, press, choose, shows, hasPictures } = await openReview(
       cleanUp,
       { port: 4664, root },

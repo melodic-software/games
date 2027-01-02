@@ -4,10 +4,12 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 
+import { searchForWorkspaceRoot } from "vite";
+
 import type { PictureCaptions } from "../generated/picture-captions.ts";
 import { makeFolders } from "./two-folders.ts";
-import { repository } from "./working-copy.ts";
 
+const repository = searchForWorkspaceRoot(import.meta.dirname);
 const toolbox = "tools/command-runner/commands/toolbox.ts";
 const example: PictureCaptions = JSON.parse(
   readFileSync(
