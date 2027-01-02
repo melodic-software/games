@@ -58,7 +58,7 @@ A folder of a module that says where its code runs, such as `browser` or `node`.
 
 ### Spot
 
-A marked point. In a design answer it says what to keep or change in a picture, film or sound; in a tuning panel it names one value of one subject.
+A marked point. In a design answer it says what to keep or change in a picture, video or sound; in a tuning panel it names one value of one subject.
 
 ### Target
 
