@@ -270,6 +270,9 @@ export function markLayer({
         return;
       }
       await goTo(found);
+      if (lookAt(one.mark, finder, host)?.state === "hidden") {
+        await found.show?.();
+      }
       if (withoutFlash) {
         placeAnew();
         return;

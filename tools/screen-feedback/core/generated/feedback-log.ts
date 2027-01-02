@@ -61,6 +61,12 @@ type WhyNoScreenshot =
  */
 type Breadcrumb = Opened | Used | Dragged | Chose | Pressed;
 /**
+ * What the mark is around or on, apart from the element in the selector. An element with the shape as drawn on it is one of several things that the mark is around. An element without a shape is the part of the element that was clicked. A FragmentSelector for https://melodicsoftware.com/ns/screen-feedback#object is an object that the application draws there. Its refinedBy tells where it was in the shape that is drawn, and the shape moves along with it. A string is the id of a callout. A callout is here when more than half of it lies in the mark, when more than half of the mark lies on it, or when the comment replies to it.
+ *
+ * @minItems 1
+ */
+type Covers = [Iri | { selector: Selectors }, ...(Iri | { selector: Selectors })[]];
+/**
  * Id of the comment or the request that began the thread.
  *
  * @minItems 1
@@ -262,12 +268,7 @@ export interface Target {
    * The first target of a snapshot holds it, the others name it.
    */
   state?: Snapshot | Iri;
-  /**
-   * What the mark is around or on, apart from the element in the selector. An element with the shape as drawn on it is one of several things that the mark is around. An element without a shape is the part of the element that was clicked. A FragmentSelector for https://melodicsoftware.com/ns/screen-feedback#object is an object that the application draws there. A string is the id of a callout. A callout is here when more than half of it lies in the mark, when more than half of the mark lies on it, or when the comment replies to it.
-   *
-   * @minItems 1
-   */
-  "sf:covers"?: [Iri | { selector: Selectors }, ...(Iri | { selector: Selectors })[]];
+  "sf:covers"?: Covers;
 }
 /**
  * The element that shows a document in another one. Two frames can show the same URL, or none.
@@ -299,6 +300,10 @@ interface FragmentSelector {
   refinedBy?: SvgSelector;
   "sf:isAmbiguous"?: IsAmbiguous;
   "sf:isUniqueWithoutNumbers"?: IsUniqueWithoutNumbers;
+  /**
+   * For an object that the application draws: what the application itself stores to find the place again, as JSON text, such as the point in the coordinates of a model.
+   */
+  "sf:anchor"?: string;
 }
 export interface TextQuoteSelector {
   type: "TextQuoteSelector";
@@ -519,6 +524,7 @@ export interface Origin {
   source: string;
   scope?: Scope;
   selector?: Selectors;
+  "sf:covers"?: Covers;
   "sf:target": Iri;
 }
 export interface Reply {

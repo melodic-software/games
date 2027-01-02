@@ -325,7 +325,8 @@
                         {
                           "type": "FragmentSelector",
                           "conformsTo": "https://melodicsoftware.com/ns/screen-feedback#object",
-                          "value": "crate-1"
+                          "value": "crate-1",
+                          "sf:anchor": "{\"at\":[1.2,0,3.4]}"
                         }
                       ]
                     }

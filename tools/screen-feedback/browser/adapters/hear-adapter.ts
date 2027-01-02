@@ -1,15 +1,31 @@
 import type { Setting, Values } from "@melodic-software/tuning-values/value.ts";
 
 import type { PageState } from "../../core/details.ts";
+import type { Point } from "../../core/shapes.ts";
 import type { Adapter, DrawnObjects, Feedback, ListOfPage } from "../adapter.ts";
-import { checkedDrawing, checkedLists, checkedState, checkedValues } from "./check-handed-over.ts";
+import {
+  checkedDrawing,
+  checkedLists,
+  checkedState,
+  checkedValues,
+  type DrawnThing,
+} from "./check-handed-over.ts";
 import { handedOver } from "./handed-over.ts";
 import { type OpenPart, openPart } from "./open-part.ts";
 
 type OfferedPart = "state" | "values" | "lists" | "screenshot";
+interface ObjectNamed {
+  readonly name: string;
+  readonly anchor: string | undefined;
+}
+export interface ObjectsHere {
+  hitTest(point: Point): DrawnThing | undefined;
+  getByName(object: ObjectNamed): DrawnThing | undefined;
+  show(object: ObjectNamed): Promise<void>;
+}
 export interface AdapterHere {
   pause(isHeld: boolean): void;
-  readonly objects: DrawnObjects;
+  readonly objects: ObjectsHere;
   offers(part: OfferedPart): boolean;
   readState(): PageState | undefined;
   restoreState(now: PageState["now"]): Promise<void>;
@@ -21,7 +37,10 @@ export interface AdapterHere {
   onChange(hear: () => void): void;
   connect(feedback: Feedback): void;
 }
-type Drawing = ReturnType<DrawnObjects["hitTest"]>;
+type Drawing = Parameters<typeof checkedDrawing>[0];
+type Wanted = Parameters<DrawnObjects["getByName"]>;
+const wantedBy = ({ name, anchor }: ObjectNamed): Wanted =>
+  anchor === undefined ? [name] : [name, JSON.parse(anchor)];
 
 export function hearAdapter(): AdapterHere {
   const open = new Map<Adapter, OpenPart>();
@@ -53,12 +72,12 @@ export function hearAdapter(): AdapterHere {
   const partWith = (kind: OfferedPart): OpenPart | undefined =>
     parts().find(({ adapter }) => adapter[kind] !== undefined);
 
-  function firstDrawing(find: (among: DrawnObjects) => Drawing): Drawing {
+  function firstWith(find: (among: DrawnObjects) => Drawing) {
     for (const { adapter, askUntilFaulty } of parts()) {
       const { objects } = adapter;
-      const found = askUntilFaulty("objects", () => objects && checkedDrawing(find(objects)));
-      if (found) {
-        return found;
+      const drawn = askUntilFaulty("objects", () => objects && checkedDrawing(find(objects)));
+      if (drawn) {
+        return { objects, drawn };
       }
     }
     return undefined;
@@ -84,8 +103,16 @@ export function hearAdapter(): AdapterHere {
       }
     },
     objects: {
-      hitTest: (point) => firstDrawing((objects) => objects.hitTest(point)),
-      getByName: (wanted) => firstDrawing((objects) => objects.getByName(wanted)),
+      hitTest: (point) => firstWith((objects) => objects.hitTest(point))?.drawn,
+      getByName: (object) => firstWith((objects) => objects.getByName(...wantedBy(object)))?.drawn,
+      async show(object) {
+        const wanted = wantedBy(object);
+        try {
+          await firstWith((objects) => objects.getByName(...wanted))?.objects?.show?.(...wanted);
+        } catch (error) {
+          reportError(error);
+        }
+      },
     },
     offers: (kind) => partWith(kind) !== undefined,
     readState() {

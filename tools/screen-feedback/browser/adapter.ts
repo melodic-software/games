@@ -3,11 +3,31 @@ import type { Setting, Values } from "@melodic-software/tuning-values/value.ts";
 import type { Box, Point } from "../core/shapes.ts";
 
 type Json = string | number | boolean | null | readonly Json[] | { readonly [name: string]: Json };
-export interface DrawnObjects {
-  hitTest(point: Point): { readonly name: string; readonly box: Box } | undefined;
-  getByName(name: string): { readonly name: string; readonly box: Box } | undefined;
+interface NamedBox {
+  readonly name: string;
+  readonly box: Box;
 }
-/** "description" says the state in one sentence of plain words. "now" is what "restore" needs. */
+/**
+ * "name" is what a person calls the object, and stands in the title of the comment. "anchor" is the
+ * page's own, such as the point in the coordinates of a model. It is kept with the comment, and
+ * "getByName" gets it back to say where that is now. A box without a size is a point there. For a
+ * rectangle, an ellipse, an arrow or a free drawing the tool asks about several of its points, and
+ * the mark moves, turns and grows with them.
+ * "isHidden" says that the place is still there but not in sight, as on the far side of a model.
+ * "show" turns to a place that is not in sight, when a person asks for it: call "changed" as you
+ * draw, and let its promise end when the place is there.
+ * Give undefined for a place that is gone, as in a new version of the model, and for one that is
+ * not yours: several parts of a page can use the same name.
+ */
+export interface DrawnObjects {
+  hitTest(point: Point): (NamedBox & { readonly anchor?: Json }) | undefined;
+  getByName(name: string, anchor?: Json): (NamedBox & { readonly isHidden?: boolean }) | undefined;
+  show?(name: string, anchor?: Json): void | Promise<void>;
+}
+/**
+ * "description" says the state in one sentence of plain words, such as which version of a model is
+ * shown. Each comment keeps it. "now" is what "restore" needs.
+ */
 export interface StateNow {
   readonly description: string;
   readonly now: Json;
