@@ -46,7 +46,16 @@ refuses(
     put(root, fly, '\nexport const relay = "ws://127.0.0.1:4730/room";');
   },
 );
-accepts("different ports, and one port twice in its own file", (root) => {
+refuses(
+  "one port for two entries of a list of ports",
+  /ports\.json:2 claims port 4730, as \S+ports\.json:3 does/,
+  (root) =>
+    put(root, "libraries/paper/core/ports.json", '{\n  "page": 4730,\n  "relay": 4730\n}\n'),
+);
+refuses("one port for two scripts of a manifest", /package\.json:\d+ claims port 4730/, (root) =>
+  put(root, "package.json", { scripts: { play: "vite --port=4730", serve: "node a --port 4730" } }),
+);
+accepts("different ports, and one port twice in one file of code", (root) => {
   put(root, fold, `${claim} export const relayPort = 4730;`);
   put(root, fly, "export const usualPort = 4731;");
 });
@@ -64,7 +73,8 @@ accepts("ports in tests, fixtures and generated code", (root) => {
   }
 });
 
-const named = (source: string, path = "some.ts"): number[] => [...portsIn(path, source).keys()];
+const named = (source: string, path = "some.ts"): number[] =>
+  portsIn(path, source).map(({ port }) => port);
 
 test("code claims a port where it gives the port a name", () => {
   for (const code of [

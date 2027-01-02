@@ -74,18 +74,32 @@ function nodesNamingPorts(path: string, source: string): Node[] {
   return mentionsPort ? [...nodesIn(path, source)].map(({ node }) => node) : [];
 }
 
-/** Each port that a file claims, with the line of its first claim. */
-export function portsIn(path: string, source: string): Map<number, number> {
-  const claims = path.endsWith(".json")
-    ? portsInJson(path, source).map((port) => ({ port, start: source.indexOf(String(port)) }))
-    : nodesNamingPorts(path, source).flatMap((node) =>
-        [...portsNamedBy(node), ...portsInAddresses(node)].map((port) => ({
-          port,
-          start: node.start,
-        })),
-      );
-  return new Map(claims.reverse().map(({ port, start }) => [port, lineOf(source, start)]));
+interface PortClaim {
+  readonly port: number;
+  readonly line: number;
 }
+
+function claimsInJson(path: string, source: string): PortClaim[] {
+  const next = new Map<number, number>();
+  return portsInJson(path, source).map((port) => {
+    const start = source.indexOf(String(port), next.get(port));
+    next.set(port, start + 1);
+    return { port, line: lineOf(source, start) };
+  });
+}
+
+function claimsInCode(path: string, source: string): PortClaim[] {
+  const claims = nodesNamingPorts(path, source).flatMap((node) =>
+    [...portsNamedBy(node), ...portsInAddresses(node)].map((port) => ({
+      port,
+      line: lineOf(source, node.start),
+    })),
+  );
+  return [...Map.groupBy(claims, ({ port }) => port).values()].flatMap(([first]) => first ?? []);
+}
+
+export const portsIn = (path: string, source: string): PortClaim[] =>
+  path.endsWith(".json") ? claimsInJson(path, source) : claimsInCode(path, source);
 
 interface FilesWithPorts extends CodeFiles, Pick<Repository, "selection"> {
   readonly settings: Pick<Settings, "vendorDirectories">;
@@ -95,7 +109,7 @@ interface FilesWithPorts extends CodeFiles, Pick<Repository, "selection"> {
 export function checkPorts(held: FilesWithPorts, report: Report): void {
   const { root, files, selection, settings } = held;
   const claimsIn = (path: string) =>
-    [...portsIn(path, readText(root, path))].map(([port, line]) => ({
+    portsIn(path, readText(root, path)).map(({ port, line }) => ({
       port,
       where: `${path}:${line}`,
     }));
@@ -109,10 +123,10 @@ export function checkPorts(held: FilesWithPorts, report: Report): void {
   for (const [port, places] of Map.groupBy(claims, (claim) => claim.port)) {
     if (places.length > 1) {
       const all = places.map(({ where }) => where);
-      for (const where of all) {
+      for (const [index, where] of all.entries()) {
         report.refuse(
           where,
-          `claims port ${port}, as ${all.filter((other) => other !== where).join(", ")} does`,
+          `claims port ${port}, as ${all.toSpliced(index, 1).join(", ")} does`,
           "Give each program its own port. If it is one program, keep the port in one file and import it",
         );
       }
