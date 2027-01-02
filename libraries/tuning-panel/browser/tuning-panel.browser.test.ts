@@ -4,7 +4,7 @@ import test, { type TestContext } from "node:test";
 import type { Page } from "@melodic-software/browser-fixtures";
 import type { PartsScreen } from "@melodic-software/design-system";
 
-import { inBrowser, openPage, openPanel } from "./fixtures/open-example.ts";
+import { inBrowser, openEditor, openPage, openPanel } from "./fixtures/open-example.ts";
 
 async function compareKites(t: TestContext): Promise<Page> {
   const page = await openPage(t, { width: 1366, height: 768 });
@@ -53,6 +53,42 @@ test("A value that was found in another list could not be reached.", inBrowser, 
   await page.locator(".radio-group [aria-checked=true]", { hasText: "Toaster" }).waitFor();
   assert.equal(await page.locator(".finder input").inputValue(), "", "the search is over");
   assert.ok(await page.locator(".value-list").getByText("Crumbs").first().isVisible());
+});
+
+test("The editor alone found a value and lost it again.", inBrowser, async (t) => {
+  const page = await openEditor(t);
+  const hasFocus = (label: string) =>
+    page.waitForFunction(
+      (words) => {
+        const row = document
+          .querySelector("[data-screen]")
+          ?.shadowRoot?.activeElement?.closest(".row");
+        return row?.textContent?.includes(words) && row.checkVisibility();
+      },
+      label,
+      { timeout: 5000 },
+    );
+  assert.equal(await page.locator(".value-list .row").first().isVisible(), false, "folded");
+  const search = page.locator(".finder input");
+  await search.fill("value 2");
+  await search.press("Enter");
+  await hasFocus("Value 2");
+  await search.fill("crumbs");
+  await page.getByRole("button", { name: "Go to Toaster" }).click();
+  await hasFocus("Crumbs");
+  assert.equal(await search.inputValue(), "", "the search is over");
+});
+
+test("the editor alone tells a look at the other slot from a change", inBrowser, async (t) => {
+  const page = await openEditor(t);
+  const happened = () => page.evaluate(() => Reflect.get(globalThis, "happened") as string[]);
+  await page.getByRole("button", { name: "Compare" }).click();
+  const look = page.getByRole("button", { name: "Hold to see B" });
+  await look.hover();
+  await page.mouse.down();
+  assert.deepEqual(await happened(), ["peeked"]);
+  await page.mouse.up();
+  assert.deepEqual(await happened(), ["peeked", "back", "Stapler"]);
 });
 
 test(
