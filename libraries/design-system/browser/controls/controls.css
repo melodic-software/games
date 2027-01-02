@@ -24,6 +24,7 @@ kbd {
   --lift: 0px;
   min-width: 1.6667em;
   height: 1.6667em;
+  margin-top: var(--lift);
   padding: var(--frame) var(--space-tight) max(var(--frame), var(--lift));
   border-radius: 0.25em;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 45%, transparent);

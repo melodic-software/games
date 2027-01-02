@@ -334,12 +334,13 @@ button.key-row:hover {
   font-size: var(--u);
   font-weight: 680;
 }
-.rank-keys {
-  display: inline-flex;
-  gap: calc(0.25 * var(--u));
+.key-row > span {
+  text-box: trim-both cap alphabetic;
 }
-.plus {
-  margin: 0 calc(0.3 * var(--u));
+.row-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(0.25 * var(--u));
 }
 .guide[data-form="bar"] {
   flex-wrap: wrap;

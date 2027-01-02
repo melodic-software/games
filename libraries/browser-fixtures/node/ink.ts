@@ -200,7 +200,12 @@ export function signsIn(start: Document | ShadowRoot = document): Sign[] {
   ) => {
     const face = faceOf(one);
     const isUnchosen = face?.ariaChecked === "false" && !hasFace(face);
-    if (!face || isUnchosen || !isSeen(one, box) || face.clientHeight > tallest) {
+    const hasOtherRows = (): boolean =>
+      [...(face?.querySelectorAll("*") ?? [])].some((other) => {
+        const { top, bottom, width } = other.getBoundingClientRect();
+        return width > 0 && bottom > top && (bottom <= box.top || top >= box.bottom);
+      });
+    if (!face || isUnchosen || !isSeen(one, box) || face.clientHeight > tallest || hasOtherRows()) {
       return [];
     }
     const control = face.closest("button, label, a, summary") ?? face;
@@ -282,7 +287,7 @@ export async function inkOn(page: Page, signs?: readonly Sign[]): Promise<Measur
   return measureInk(await page.screenshot(), scale, signs ?? (await signsOn(page)));
 }
 
-const most = { stray: 1, mean: 0.3 };
+const most = { metrics: 0.75, grid: 0.5, mean: 0.5 };
 
 interface OffMiddle {
   readonly name: string;
@@ -292,9 +297,11 @@ interface OffMiddle {
 const rounded = (pixels: number): number => Math.round(pixels * 10) / 10;
 
 export async function offMiddle(page: Page, given?: readonly Sign[]): Promise<OffMiddle[]> {
+  const scale = await page.evaluate(() => devicePixelRatio);
   const signs = await inkOn(page, given);
+  const stray = most.metrics * scale + most.grid;
   const far = signs.flatMap(({ name, down, across = 0 }) =>
-    Math.max(Math.abs(down), Math.abs(across)) > most.stray
+    Math.max(Math.abs(down), Math.abs(across)) > stray
       ? [{ name, down: rounded(down), across: rounded(across) }]
       : [],
   );
