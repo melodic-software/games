@@ -1,6 +1,7 @@
 import type { Page } from "playwright-core";
 import { PNG } from "pngjs";
 
+import { contrast, type Color as Rgb, colorAt as rgbAt } from "./contrast.ts";
 import { pictureOf } from "./picture-of-page.ts";
 
 export interface Box {
@@ -191,9 +192,22 @@ export function signsIn(start: Document | ShadowRoot = document): Sign[] {
   };
   const isSeen = (one: Element, { left, top, right, bottom }: DOMRect): boolean => {
     const root = one.getRootNode() as Document | ShadowRoot;
-    const front = root.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+    const [x, y] = [(left + right) / 2, (top + bottom) / 2];
+    const front = root.elementFromPoint(x, y);
+    const isScrolledAway = (holder: Element | null): boolean => {
+      if (!holder) {
+        return false;
+      }
+      const edge = holder.getBoundingClientRect();
+      const isOutside = x < edge.left || x > edge.right || y < edge.top || y > edge.bottom;
+      return (
+        (isOutside && getComputedStyle(holder).overflowY !== "visible") ||
+        isScrolledAway(holder.parentElement)
+      );
+    };
     return (
       right > left &&
+      !isScrolledAway(one.parentElement) &&
       one.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
       front !== null &&
       (front.contains(one) || one.contains(front))
@@ -302,6 +316,31 @@ export async function inkOn(page: Page, signs?: readonly Sign[]): Promise<Measur
   });
   const places = signs ?? (await signsOn(page));
   return measureInk(await pictureOf(page), scale, places);
+}
+
+interface Faint {
+  readonly name: string;
+  readonly contrast: number;
+}
+const leastOfIcon = 3;
+
+/** The drawings of which not one pixel stands out enough from what is around it. */
+export async function faintIcons(page: Page, given?: readonly Sign[]): Promise<Faint[]> {
+  const scale = await page.evaluate(() => devicePixelRatio);
+  const signs = (given ?? (await signsOn(page))).filter(({ kind }) => kind === "icon");
+  if (signs.length === 0) {
+    throw new Error("No drawing is seen.");
+  }
+  const picture = PNG.sync.read(Buffer.from(await pictureOf(page)));
+  return signs.flatMap(({ name, box }) => {
+    const across = range({ from: Math.floor(box.left * scale), to: Math.ceil(box.right * scale) });
+    const down = range({ from: Math.floor(box.top * scale), to: Math.ceil(box.bottom * scale) });
+    const colors = down.flatMap((y) => across.map((x) => rgbAt(picture, x, y)));
+    const [red = 0, green = 0, blue = 0] = mostFrequent(colors);
+    const ground: Rgb = [red, green, blue];
+    const best = Math.max(...colors.map((color) => contrast(color, ground)));
+    return best < leastOfIcon ? [{ name, contrast: Math.round(best * 10) / 10 }] : [];
+  });
 }
 
 const most = { stray: 1.5, mean: 0.75 };

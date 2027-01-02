@@ -493,6 +493,16 @@ test("a mouse can go onto the tooltip and read on", inBrowser, async (t) => {
   assert.equal(await isOpen(page), true);
 });
 
+test("What a key had opened went when the mouse came to read it.", inBrowser, async (t) => {
+  const page = await openWithMouse(t);
+  await page.keyboard.press("Tab");
+  await page.clock.runFor(wait);
+  await moveTo(page, save);
+  await moveTo(page, await onTooltip(page));
+  await page.clock.runFor(longAfter);
+  assert.equal(await isOpen(page), true);
+});
+
 test(
   "What the keyboard had opened took the press of the button under it.",
   inBrowser,

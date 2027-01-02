@@ -251,6 +251,11 @@
 .ranked .button.number {
   background: var(--place);
 }
+@media (forced-colors: active) {
+  .ranked .button.number {
+    background: Highlight;
+  }
+}
 .refused .frame {
   opacity: 0.35;
 }

@@ -3,10 +3,10 @@ import type { Game, Piece } from "./generated/design-round.ts";
 
 export type { Piece };
 
-/** One picture, film or sound as the page gets it. */
+/** One picture, video or sound as the page gets it. */
 export interface PlannedShow {
   readonly name: string;
-  readonly kind: "picture" | "film" | "sound";
+  readonly kind: "picture" | "video" | "sound";
   /** As the answers name it. */
   readonly file: string;
   readonly address: string;

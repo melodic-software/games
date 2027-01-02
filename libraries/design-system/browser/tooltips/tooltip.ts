@@ -149,7 +149,7 @@ function makeTooltip() {
         reveal(control, false, isByKeyboard);
         opening = window.setTimeout(() => {
           coming = undefined;
-          reveal(control, true, isByKeyboard);
+          reveal(control, true, node.inert);
         }, explanationMilliseconds - nameMilliseconds);
       }, nameMilliseconds);
     },
@@ -157,7 +157,10 @@ function makeTooltip() {
       stay();
       closing = window.setTimeout(closeShown, crossingMilliseconds);
     },
-    stay,
+    stay(): void {
+      stay();
+      node.inert = false;
+    },
     remove(): void {
       close();
       texts.disconnect();
