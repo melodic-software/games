@@ -149,12 +149,25 @@ const placesIn = (step: Step): string[] => [
   ...questionsIn(step).map(({ id }) => `question ${id}`),
   ...tunesIn(step).map((value) => `value ${value}`),
 ];
+const isOnlyComments = (one: AnswerToRequest): boolean =>
+  "question" in one && !("isSkipped" in one) && one.answer === undefined && one.text === undefined;
+/** A comment goes with its question at once, so alone it is an answer only where a mark is asked for. */
 export function stepToGoOn({ steps }: FeedbackRequest, answers: Answers): number {
   const known = alone(answers);
   if (known.size === 0) {
     return 0;
   }
-  const next = steps.findIndex((step) => placesIn(step).some((place) => !known.has(place)));
+  const marks = new Set(
+    steps.flatMap(questionsIn).flatMap(({ kind, id }) => (kind === "mark" ? `question ${id}` : [])),
+  );
+  const isDone = (place: string): boolean => {
+    const one = known.get(place);
+    return one !== undefined && (marks.has(place) || !isOnlyComments(one));
+  };
+  const last = steps.findLastIndex((step) => placesIn(step).some(isDone));
+  const next = steps.findIndex((step, index) =>
+    placesIn(step).some((place) => !(index < last ? known.has(place) : isDone(place))),
+  );
   return next < 0 ? steps.length : next;
 }
 

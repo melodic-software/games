@@ -96,6 +96,16 @@ test("a person goes on at the first step that is still open", () => {
   assert.equal(stepToGoOn(choose, withTuned(first, "gap", [12, 12])), 2);
 });
 
+test("a comment alone keeps its step open until a later step is answered", () => {
+  const marked: Answers = [{ question: "layout", comments: ["c1"] }];
+  assert.equal(stepToGoOn(choose, marked), 0);
+  assert.equal(stepToGoOn(choose, withSaid(marked, "layout", { answer: "cards" })), 1);
+  assert.equal(stepToGoOn(choose, withTuned(marked, "gap", [12, 12])), 2);
+  const shown: Answers = [{ question: "where", comments: ["c1"] }];
+  const wanted = { ...guide, steps: [stepOf(guide, 2)] } satisfies FeedbackRequest;
+  assert.equal(stepToGoOn(wanted, withSaid(shown, "again", { text: "A reminder" })), 1);
+});
+
 test("only what differs from the sent answers goes out again", () => {
   const sent: Answers = [
     { question: "layout", answer: "cards" },
