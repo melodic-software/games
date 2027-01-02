@@ -1,0 +1,74 @@
+name: On Push
+on:
+  push:
+    branches: [measure/sign-ins-on-windows]
+permissions:
+  contents: read
+concurrency:
+  group: measure-sign-ins-on-windows
+  cancel-in-progress: true
+jobs:
+  test-on-windows:
+    name: Test On Windows
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: package.json
+          cache: npm
+      - name: Install packages
+        run: npm ci --ignore-scripts
+      - name: Test the persistent profile five times
+        working-directory: libraries/browser-launcher
+        shell: bash
+        env:
+          PERSISTENT_BROWSER: windows-chrome
+          PERSISTENT_ACCOUNT_WAIT_MS: "60000"
+        run: |
+          bad=0
+          for round in 1 2 3 4 5; do
+            node --test --test-timeout=240000 node/persistent-profile/persistent-profile.test.ts || bad=$((bad + 1))
+          done
+          echo "ROUNDS THAT FAILED: $bad of 5"
+          exit "$bad"
+  test-from-wsl:
+    name: Test From WSL
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - name: Install a Linux
+        shell: pwsh
+        run: |
+          wsl --version
+          wsl --install -d Ubuntu-24.04 --no-launch
+          ubuntu2404.exe install --root
+          wsl -d Ubuntu-24.04 -- uname -a
+      - name: Test the persistent profile from there
+        shell: pwsh
+        run: |
+          $script = @'
+          set -eu
+          cd /root
+          git clone -q --depth 1 --branch measure/sign-ins-on-windows https://github.com/melodic-software/tools.git
+          cd tools
+          version=$(curl -fsSL https://nodejs.org/dist/latest-v24.x/SHASUMS256.txt | grep -o 'node-v[0-9.]*-linux-x64.tar.gz' | head -1)
+          curl -fsSL "https://nodejs.org/dist/latest-v24.x/$version" | tar -xz -C /usr/local --strip-components=1
+          node --version
+          npm ci --ignore-scripts --no-audit --no-fund | tail -1
+          cd libraries/browser-launcher
+          bad=0
+          for round in 1 2 3 4 5; do
+            PERSISTENT_BROWSER=windows-chrome PERSISTENT_ACCOUNT_WAIT_MS=60000 node --test --test-timeout=240000 node/persistent-profile/persistent-profile.test.ts || bad=$((bad + 1))
+          done
+          echo "ROUNDS THAT FAILED: $bad of 5"
+          exit "$bad"
+          '@
+          $script.Replace("`r", "") | Set-Content -NoNewline -Path run.sh
+          wsl -d Ubuntu-24.04 -- bash -c "tr -d '\r' < run.sh > /root/run.sh; bash /root/run.sh"
+          exit $LASTEXITCODE
