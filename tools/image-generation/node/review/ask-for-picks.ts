@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import {
   fileAt,
   openInDefaultBrowser,
-  pagesFrom,
+  preloadPages,
   serveLocally,
 } from "@melodic-software/local-web-server";
 
@@ -48,7 +48,7 @@ export async function askForPicks({
   const finished = Promise.withResolvers<ImagePickTally>();
   const start = "index.html";
   const module = lenses && fileURLToPath(lenses.module);
-  const pages = pagesFrom({
+  const pages = await preloadPages({
     folder: join(import.meta.dirname, "../../browser/review"),
     start,
     packages: { ...packages, ...lenses?.packages },
@@ -59,7 +59,7 @@ export async function askForPicks({
     answers: {
       "GET /": pages,
       ...(module && {
-        "GET /lenses/": pagesFrom({ folder: dirname(module), start: basename(module) }),
+        "GET /lenses/": await preloadPages({ folder: dirname(module), start: basename(module) }),
       }),
       "GET /pictures/": ({ rest }) => fileAt(table.pictureOf(rest)),
       "GET /rounds": (): Opening => ({
