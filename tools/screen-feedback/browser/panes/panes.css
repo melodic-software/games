@@ -42,6 +42,7 @@
 }
 [data-way="down"] .pane[data-empty] {
   padding-top: var(--space-near);
+  padding-left: calc(var(--u) + 2 * var(--space-near));
 }
 .pane:not([data-empty]) > .pane-title,
 [data-way] .pane[data-collapsed] > :not(header, .editor, .files-window),

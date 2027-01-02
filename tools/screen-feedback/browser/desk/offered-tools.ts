@@ -4,11 +4,7 @@ import { quietButton } from "../keys.ts";
 import type { PanelPart, Tool } from "../slice.ts";
 import { word } from "../strings.ts";
 
-const more: OwnIcon = {
-  name: "more",
-  lines:
-    "M2.9 8a.6.6 0 1 0 1.2 0 .6.6 0 1 0-1.2 0M7.4 8a.6.6 0 1 0 1.2 0 .6.6 0 1 0-1.2 0M11.9 8a.6.6 0 1 0 1.2 0 .6.6 0 1 0-1.2 0",
-};
+const more: OwnIcon = { name: "more", lines: "M3.500 8h.1M8 8h.1M12.500 8h.1" };
 type Names = readonly Tool["name"][];
 
 export function offeredTools(parts: readonly PanelPart[]) {

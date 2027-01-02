@@ -11,11 +11,11 @@ import { writtenField } from "./text-field.ts";
 export function colorControl(book: ValueBook, spot: Spot): Control {
   const { label } = book.valueOf(spot);
   const seen = (one: Spot): string => colorOf(book.valueOf(one), book.now(one));
-  const otherSwatch = make("i", { class: "swatch-other sample", hidden: true });
+  const otherSwatch = make("i", { class: "swatch-other", hidden: true });
   const swatch = make(
     "button",
     { type: "button", class: "swatch", "aria-expanded": "false", onclick: () => turnMixer() },
-    make("span", { class: "swatch-paint sample" }),
+    make("span", { class: "swatch-paint" }),
     otherSwatch,
     icon("down"),
   );

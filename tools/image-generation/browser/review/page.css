@@ -296,8 +296,7 @@
 }
 .judge-words .field {
   display: block;
-  --field-above: calc(0.3375 * var(--u));
-  height: calc(2lh + 2 * var(--field-above) - 2px);
+  height: calc(3.375 * var(--u));
   padding-right: calc(2.25 * var(--u));
   font-size: var(--body);
 }
