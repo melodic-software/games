@@ -59,6 +59,9 @@ refuses(
 refuses("one port for two scripts of a manifest", /package\.json:\d+ claims port 4730/, (root) =>
   put(root, "package.json", { scripts: { play: "vite --port=4730", serve: "node a --port 4730" } }),
 );
+refuses("one port for two scripts on one line", /package\.json:1 claims port 4730/, (root) =>
+  put(root, "package.json", '{ "scripts": { "a": "x --port 4730", "b": "y --port 4730" } }\n'),
+);
 accepts("one port twice in one script", (root) =>
   put(root, "package.json", { scripts: { serve: "node a --port 4730 || node b --port 4730" } }),
 );

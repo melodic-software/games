@@ -83,9 +83,9 @@ function claimsInJson(path: string, source: string): PortClaim[] {
 }
 
 const claimsInScripts = (source: string): PortClaim[] =>
-  source.split("\n").flatMap((script, index) => {
+  [...source.matchAll(/"(?:[^"\\]|\\.)*"/g)].flatMap(({ 0: script, index }) => {
     const ports = [...script.matchAll(/ --port[ =](\d+)/g)].map(([, port]) => Number(port));
-    return [...new Set(ports)].map((port) => ({ port, line: index + 1 }));
+    return [...new Set(ports)].map((port) => ({ port, line: lineOf(source, index) }));
   });
 
 function claimsInCode(path: string, source: string): PortClaim[] {
