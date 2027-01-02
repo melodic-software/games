@@ -22,7 +22,6 @@ interface Pages {
   readonly kept: Map<string, Settings>;
   readonly slots: Record<Slot, { name: string; settings: Settings }>;
   active: Slot;
-  revision: number;
 }
 interface Change {
   readonly subject: string;
@@ -37,7 +36,6 @@ interface Touch {
   readonly at: number;
 }
 interface Sent {
-  readonly revision: number;
   readonly slot: Slot;
   readonly settings: Settings;
   readonly lastBefore: Change | undefined;
@@ -81,7 +79,6 @@ export class ValueBook {
       this.#pages.set(list.subject, {
         list,
         active: "A",
-        revision: 0,
         kept: new Map([[startName, startOf(list)]]),
         slots: { A: { name: startName, settings }, B: { name: startName, settings } },
       });
@@ -250,7 +247,6 @@ export class ValueBook {
     this.#changes.splice(0, Number.POSITIVE_INFINITY, ...left);
     this.#open = undefined;
     pages.list = list;
-    pages.revision += 1;
     pages.kept.set(name, startOf(list));
     pages.slots[pages.active] = { name, settings: settingsIn(list) };
     this.#touched.delete(subject);
@@ -322,7 +318,6 @@ export class ValueBook {
     const slot = this.activeOf(subject);
     const { done, ahead } = this.#changesOf(subject, slot);
     return {
-      revision: this.#pagesOf(subject).revision,
       slot,
       settings: this.settingsOf(subject),
       lastBefore: done.at(-1),
@@ -345,12 +340,10 @@ export class ValueBook {
     };
   }
 
-  #rename(subject: string, name: string, sent: Sent): void {
-    const { revision, slot, lastBefore, nextThen } = sent;
+  #rename(subject: string, name: string, { slot, lastBefore, nextThen }: Sent): void {
     const { done, ahead } = this.#changesOf(subject, slot);
     const all = [...done, ...ahead];
-    const isFromElsewhere = revision !== this.#pagesOf(subject).revision;
-    if (isFromElsewhere || (lastBefore && !all.includes(lastBefore))) {
+    if (lastBefore && !all.includes(lastBefore)) {
       return;
     }
     const later = lastBefore ? all.slice(all.indexOf(lastBefore) + 1) : all;

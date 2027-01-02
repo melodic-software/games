@@ -129,7 +129,7 @@ export function colorMixer({ name, known, change, settle }: Given): ColorMixer {
         ...colors.map((color) => {
           const swatch = make("button", {
             type: "button",
-            class: "mixer-color sample",
+            class: "mixer-color",
             title: color,
             "aria-label": word("color.use", { color }),
             onclick: () => {
