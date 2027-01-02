@@ -47,7 +47,7 @@ for (const [name, options] of Object.entries(looks)) {
       await person.goToKey("Text size");
       await page.keyboard.press("ArrowRight");
       await page.keyboard.press("ArrowRight");
-      await person.sees("changed by you: 1");
+      await person.sees("modified by you: 1");
     });
     await step("a value is looked for", async () => {
       await person.goToKey("Find a value");

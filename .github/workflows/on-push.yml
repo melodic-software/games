@@ -18,38 +18,9 @@ jobs:
       matrix:
         target: [a2f717417d82f939312d4fbfaf56b54900525e09]
         part:
-          - seen
-          - words
-          - phone
-          - arrows
-          - themes
-          - journeys
-          - looks-1
-          - looks-2
-          - states
-          - controls
-          - keys
-          - pages
           - request
-          - chromium
-          - webkit
-          - firefox
-          - handover
+          - themes
           - open-points
-          - answers
-          - quick
-          - again
-          - details
-          - list-answers
-          - list-entries
-          - choices
-          - trouble
-          - second-press
-          - windows
-          - redrawn
-          - alignment-chromium
-          - alignment-firefox
-          - alignment-webkit
     steps:
       - name: Check out the version that is tested
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

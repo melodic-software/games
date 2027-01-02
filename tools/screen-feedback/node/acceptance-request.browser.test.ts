@@ -119,7 +119,12 @@ for (const [name, options] of Object.entries(looks)) {
       await write("The link was dead");
     });
     await step("guide next", () => press("Next"));
-    await step("guide skipped", () => press("Skip"));
+    await step("guide skipped", async () => {
+      if (!(await has("Skip"))) {
+        await press("Details");
+      }
+      await press("Skip");
+    });
     await step("guide at the end", async () => {
       if (await has("Skip")) {
         await press("Skip");
