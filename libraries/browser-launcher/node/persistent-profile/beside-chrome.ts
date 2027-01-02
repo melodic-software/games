@@ -97,7 +97,7 @@ function openRecord() {
       await pause(500);
       look();
       watcher.close();
-      return [...changed].toSorted();
+      return [...changed].toSorted((one, other) => one.localeCompare(other));
     },
   };
 }
