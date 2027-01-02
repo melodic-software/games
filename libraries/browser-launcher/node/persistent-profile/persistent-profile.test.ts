@@ -9,7 +9,7 @@ import { join } from "node:path";
 import test, { after, before, describe } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
 
-import type { Page } from "playwright-core";
+import type { Frame, Page } from "playwright-core";
 
 import type { PersistentProfile } from "../browser-adapter.ts";
 import { convertPath, findWindows } from "../browsers/windows-host/launcher.ts";
@@ -65,6 +65,13 @@ async function open(profile: PersistentProfile) {
   return { context, page, end: () => cleanUp.disposeAsync() };
 }
 
+async function listPages({ context, page }: Awaited<ReturnType<typeof open>>): Promise<string[]> {
+  const session = await context.newCDPSession(page);
+  const { targetInfos } = await session.send("Target.getTargets");
+  await session.detach();
+  return targetInfos.filter(({ type }) => type === "page").map(({ url }) => url);
+}
+
 const isRunning = ({ folder }: PersistentProfile): boolean =>
   ["SingletonLock", "lockfile"].some((lock) =>
     lstatSync(join(folder, lock), { throwIfNoEntry: false }),
@@ -78,9 +85,8 @@ async function untilEnded(profile: PersistentProfile): Promise<void> {
   assert.ok(!isRunning(profile), "The browser stayed open");
 }
 
-async function signIn(page: Page, host = "app.site.localhost"): Promise<void> {
-  await page.goto(`${addressOf(host)}/sign-in`);
-  await page.evaluate(async () => {
+async function keepToken(frame: Frame): Promise<void> {
+  await frame.evaluate(async () => {
     localStorage.setItem("token", "1");
     const opening = indexedDB.open("token");
     await new Promise((resolve) => {
@@ -90,12 +96,38 @@ async function signIn(page: Page, host = "app.site.localhost"): Promise<void> {
   });
 }
 
-async function keptAt(page: Page, host = "app.site.localhost"): Promise<string> {
-  await page.goto(addressOf(host));
-  return page.evaluate(async () => {
+async function keptIn(frame: Frame): Promise<string> {
+  return frame.evaluate(async () => {
     const databases = await indexedDB.databases();
     return [document.title, localStorage.getItem("token"), databases.length].join();
   });
+}
+
+async function signIn(page: Page, host = "app.site.localhost"): Promise<void> {
+  await page.goto(`${addressOf(host)}/sign-in`);
+  await keepToken(page.mainFrame());
+}
+
+async function keptAt(page: Page, host = "app.site.localhost"): Promise<string> {
+  await page.goto(addressOf(host));
+  return keptIn(page.mainFrame());
+}
+
+async function frameInside(page: Page, outer: string, host: string): Promise<Frame> {
+  await page.goto(addressOf(outer));
+  await page.evaluate(
+    (address) =>
+      new Promise((resolve) => {
+        const frame = document.createElement("iframe");
+        frame.onload = resolve;
+        frame.src = address;
+        document.body.append(frame);
+      }),
+    addressOf(host),
+  );
+  const [, frame] = page.frames();
+  assert.ok(frame);
+  return frame;
 }
 const all = "lasting=1; session=1,1,1";
 const nothing = ",,0";
@@ -181,10 +213,7 @@ describe(`the persistent profile of ${browser}`, { skip: noBrowser }, () => {
   test("after kill -9 the windows of a tool go away, and no other", async () => {
     const profile = await newProfile();
     const other = await open(profile);
-    const session = await other.context.newCDPSession(other.page);
-    const countPages = async (): Promise<number> =>
-      (await session.send("Target.getTargets")).targetInfos.filter(({ type }) => type === "page")
-        .length;
+    const countPages = async (): Promise<number> => (await listPages(other)).length;
     const tool = join(import.meta.dirname, "fixtures", "persistent-tool.ts");
     const killed = spawn(process.execPath, [tool, browser, profile.parent], {
       stdio: ["ignore", "pipe", "inherit"],
@@ -209,6 +238,38 @@ describe(`the persistent profile of ${browser}`, { skip: noBrowser }, () => {
     await session.send("Target.createTarget", { url: addressOf("app.site.localhost") });
     await tab;
     await end();
+    await untilEnded(profile);
+  });
+
+  test("A tab that came together with the window stayed, and kept the browser running.", async () => {
+    const profile = await newProfile();
+    const withTab: PersistentProfile = {
+      ...profile,
+      reachBrowser: (words, cleanUp) =>
+        profile.reachBrowser([...words, addressOf("app.site.localhost")], cleanUp),
+    };
+    const { context, page, end } = await open(withTab);
+    const isThere = (): boolean => context.pages().length === 2;
+    await (isThere() || context.waitForEvent("page", { timeout: patienceMs }));
+    assert.equal(context.pages()[0], page);
+    await end();
+    await untilEnded(profile);
+  });
+
+  test("The pages of a browser that the person closed came back, and kept the next one running.", async () => {
+    const profile = await newProfile();
+    const [first, second] = [await open(profile), await open(profile)];
+    for (const { page } of [first, second]) {
+      await signIn(page);
+    }
+    const whole = await first.context.browser()?.newBrowserCDPSession();
+    await whole?.send("Browser.close").catch(() => undefined);
+    await untilEnded(profile);
+
+    const later = await open(profile);
+    assert.deepEqual(await listPages(later), ["about:blank"]);
+    assert.equal(await keptAt(later.page), all);
+    await later.end();
     await untilEnded(profile);
   });
 
@@ -295,6 +356,21 @@ describe(`the persistent profile of ${browser}`, { skip: noBrowser }, () => {
       [await keptAt(page, host), await keptAt(page, below), await keptAt(page, other)],
       [nothing, nothing, all],
     );
+    await end();
+    await untilEnded(profile);
+  });
+
+  test("What a site had stored inside another site was still there after clearing.", async () => {
+    const profile = await newProfile();
+    const { page, end } = await open(profile);
+    const outer = "outer.localhost";
+    const [cleared, other] = ["app.site.localhost", "notsite.localhost"] as const;
+    for (const host of [cleared, other]) {
+      await keepToken(await frameInside(page, outer, host));
+    }
+    await clearSite(profile, "site.localhost");
+    assert.equal(await keptIn(await frameInside(page, outer, cleared)), nothing);
+    assert.equal(await keptIn(await frameInside(page, outer, other)), ",1,1");
     await end();
     await untilEnded(profile);
   });

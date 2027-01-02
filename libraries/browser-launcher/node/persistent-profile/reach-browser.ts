@@ -1,9 +1,10 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { mkdirSync, openSync, readFileSync, readlinkSync } from "node:fs";
+import { globSync, mkdirSync, openSync, readFileSync, readlinkSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 
 import { linesOf } from "./lines-of.ts";
+import { profileDirectory } from "./session-cookies.ts";
 
 const ASKED_EVERY_MS = 20;
 const PROFILE_IN_USE = 21;
@@ -12,8 +13,18 @@ const [program = "", folder = "", ...words] = process.argv.slice(2);
 const log = join(folder, "start.log");
 let takenBy: number | undefined;
 
+function forgetLastPages(): void {
+  const inProfile = join(folder, profileDirectory);
+  for (const kept of globSync("Sessions*", { cwd: inProfile })) {
+    rmSync(join(inProfile, kept), { recursive: true, force: true });
+  }
+}
+
 function startBrowser(): ChildProcess {
   mkdirSync(folder, { recursive: true, mode: 0o700 });
+  if (runningBrowser() === undefined) {
+    forgetLastPages();
+  }
   const given = [`--user-data-dir=${folder}`, "--remote-debugging-port=0", ...words];
   const stdio = ["ignore", "ignore", openSync(log, "w")] as const;
   const started = spawn(program, given, { detached: true, stdio: [...stdio] });

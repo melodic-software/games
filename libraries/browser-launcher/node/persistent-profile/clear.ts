@@ -11,6 +11,7 @@ import { openPersistentWindow } from "./open-window.ts";
 
 const ANSWER_LIMIT_MS = 5000;
 const CLOSING_LIMIT_MS = 10_000;
+const CLEARING_LIMIT_MS = 10_000;
 const ASKED_EVERY_MS = 50;
 const locks = ["SingletonLock", "lockfile"];
 
@@ -31,7 +32,6 @@ async function closeBrowser(profile: PersistentProfile): Promise<void> {
   }
 }
 
-/** Closes every window of the profile, and deletes all that the browser has kept there. */
 export async function clearEverything(profile: PersistentProfile): Promise<void> {
   if (isLocked(profile.folder)) {
     await closeBrowser(profile);
@@ -40,29 +40,53 @@ export async function clearEverything(profile: PersistentProfile): Promise<void>
 }
 
 interface SiteGroup {
-  readonly origins: readonly { readonly origin: string }[];
+  readonly groupingKey: string;
+  readonly origins: readonly { readonly origin: string; readonly isPartitioned: boolean }[];
 }
 interface PagesOfBrowser {
   addWebUiListener(event: string, hear: (groups: readonly SiteGroup[]) => void): void;
   sendWithPromise(message: string): Promise<unknown>;
 }
+declare const chrome: { send(message: string, given: readonly string[]): void };
 
-async function listOriginsIfTold(page: Page): Promise<string[] | undefined> {
+type IsOfSite = (host: string) => boolean;
+
+async function listStorage(page: Page, isOfSite: IsOfSite) {
   await page.goto("chrome://settings/content/all");
-  return page.evaluate(async (limit) => {
+  const groups = await page.evaluate(async (limit) => {
     const script = "chrome://resources/js/cr.js";
     const { addWebUiListener, sendWithPromise }: PagesOfBrowser = await import(script);
-    return new Promise<string[] | undefined>((resolve) => {
+    return new Promise<readonly SiteGroup[] | undefined>((resolve) => {
       setTimeout(resolve, limit);
-      addWebUiListener("onStorageListFetched", (groups) =>
-        resolve(groups.flatMap(({ origins }) => origins.map(({ origin }) => origin))),
-      );
+      addWebUiListener("onStorageListFetched", resolve);
       void sendWithPromise("getAllSites");
     });
   }, ANSWER_LIMIT_MS);
+  return groups
+    ?.flatMap(({ groupingKey, origins }) => origins.map((one) => ({ ...one, groupingKey })))
+    .filter(({ origin }) => isOfSite(new URL(origin).hostname));
 }
 
-async function clearCookies(session: CDPSession, isOfSite: (host: string) => boolean) {
+async function clearInsideOtherSites(page: Page, isOfSite: IsOfSite): Promise<void> {
+  const deadline = Date.now() + CLEARING_LIMIT_MS;
+  while (true) {
+    const listed = await listStorage(page, isOfSite);
+    const kept = listed?.filter(({ isPartitioned }) => isPartitioned !== false);
+    if (kept?.length === 0) {
+      return;
+    }
+    if (!kept || Date.now() > deadline) {
+      throw new Failure(1, "What the site stored inside other sites is still there. Try again.");
+    }
+    await page.evaluate((all) => {
+      for (const { origin, groupingKey } of all) {
+        chrome.send("clearPartitionedUsage", [origin, groupingKey]);
+      }
+    }, kept);
+  }
+}
+
+async function clearCookies(session: CDPSession, isOfSite: IsOfSite) {
   const { cookies } = await session.send("Storage.getCookies");
   for (const { name, domain, path, partitionKey } of cookies) {
     if (isOfSite(domain)) {
@@ -72,7 +96,6 @@ async function clearCookies(session: CDPSession, isOfSite: (host: string) => boo
   }
 }
 
-/** Clears one host with the names below it. Windows stay open. */
 export async function clearSite(profile: PersistentProfile, host: string): Promise<void> {
   if (!existsSync(profile.folder)) {
     return;
@@ -80,16 +103,17 @@ export async function clearSite(profile: PersistentProfile, host: string): Promi
   await using cleanUp = new AsyncDisposableStack();
   const browser = await openPersistentWindow(profile, cleanUp);
   const [page] = browser.contexts().flatMap((context) => context.pages());
-  const origins = page && (await listOriginsIfTold(page));
-  if (!origins) {
+  const isOfSite = (one: string): boolean => `.${one.replace(/^\./, "")}`.endsWith(`.${host}`);
+  const listed = page && (await listStorage(page, isOfSite));
+  if (!listed) {
     throw missingHere(
-      `The browser of ${profile.folder} does not tell which sites it keeps. Clear all, or delete the site in the settings of that browser.`,
+      `The browser of ${profile.folder} does not tell which sites it keeps. Run clear-browsing-data --all in a shell, or delete the site in the settings of that browser.`,
     );
   }
-  const isOfSite = (one: string): boolean => `.${one.replace(/^\./, "")}`.endsWith(`.${host}`);
   const session = await page.context().newCDPSession(page);
   await clearCookies(session, isOfSite);
-  for (const origin of origins.filter((one) => isOfSite(new URL(one).hostname))) {
+  for (const { origin } of listed) {
     await session.send("Storage.clearDataForOrigin", { origin, storageTypes: "all" });
   }
+  await clearInsideOtherSites(page, isOfSite);
 }
