@@ -27,7 +27,7 @@ const words: Pairs = {
   "on-sheet-soft": ["sheet"],
   "sheet-alarm": ["sheet"],
   "on-alarm": ["alarm", "paint"],
-  "on-mark": ["other"],
+  "on-mark": ["other", "best", "alarm-edge"],
   best: ["glass", "table"],
   usable: ["glass", "table"],
   no: ["glass", "table"],
@@ -37,7 +37,7 @@ const shapes: Pairs = {
   focus: ["paint", "paint-deep", "slot", "table"],
   "sheet-focus": ["sheet", "sheet-lit", "cap"],
   "sheet-alarm": ["sheet", "sheet-lit"],
-  "on-paint": ["paint", "slot"],
+  "on-paint": ["paint", "glass", "slot"],
   cap: ["paint", "slot"],
   "alarm-edge": ["paint", "glass", "glass-lit"],
   changed: ["slot"],
@@ -47,7 +47,7 @@ const lightWords: Pairs = {
   ...words,
   "on-paint": ["paint", "paint-lit", "paint-deep", "slot", "table-lit"],
   "on-cap": ["cap", "cap-lit", "cap-down"],
-  "on-mark": ["other", "best", "usable", "changed", "ink"],
+  "on-mark": ["other", "best", "usable", "changed", "ink", "alarm-edge"],
   usable: ["paint", "glass", "table", "table-lit"],
 };
 const lightShapes: Pairs = {
@@ -76,6 +76,10 @@ test("Words were too pale to read on what was behind them.", () => {
 test("words and the edges of controls are seen in the light set too", () => {
   assert.deepEqual(tooPale(lightWords, readable, light), []);
   assert.deepEqual(tooPale(lightShapes, visible, light), []);
+});
+
+test("where every ground is light, one red means wrong", () => {
+  assert.equal(light["alarm-edge"], light["sheet-alarm"]);
 });
 
 const module = dirname(import.meta.dirname);

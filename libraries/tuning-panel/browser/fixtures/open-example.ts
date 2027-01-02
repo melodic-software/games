@@ -9,18 +9,19 @@ interface Given {
   readonly height?: number;
   readonly scale?: number | undefined;
   readonly count: number;
+  readonly set?: "light" | "dark";
 }
 
 /** A panel for a test, with two lists of so many values. */
 export async function openPanel(
   t: TestContext,
-  { width = 1366, height = 768, scale, count }: Given,
+  { width = 1366, height = 768, scale, count, set = "dark" }: Given,
 ): Promise<Page> {
   const page = await openPage(t, {
     width,
     height,
     scale,
-    page: `fixtures/two-lists.html?count=${count}`,
+    page: `fixtures/two-lists.html?count=${count}&set=${set}`,
   });
   await page.locator(".value-panel").waitFor();
   return page;
