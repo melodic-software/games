@@ -43,7 +43,7 @@ test("a new version is not loaded before all words are kept", inBrowser, async (
   signal("SIGSTOP");
   cleanUp.defer(() => signal("SIGCONT"));
   await person.write(" small");
-  await person.press("Load");
+  await person.press("Reload");
   await setTimeout(300);
   assert.equal(await page.evaluate(() => Reflect.has(window, "stays")), true);
   const loaded = page.waitForEvent("load");

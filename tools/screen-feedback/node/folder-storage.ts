@@ -6,6 +6,7 @@ import { pipeline } from "node:stream/promises";
 
 import type { Storage } from "../core/contracts.ts";
 import { folderOfFile, nameOfFiles, portableName } from "../core/copy-of-log.ts";
+import { Refused } from "../core/refused.ts";
 
 export class StoreInUse extends Error {}
 export class UnknownVersion extends Error {}
@@ -14,6 +15,7 @@ const knownVersion = 2;
 
 const onlyOwner = 0o600;
 const databaseIsLocked = 5;
+const diskIsFull = "ENOSPC";
 
 const onlyOwnerFolder = 0o700;
 const dayMilliseconds = 86_400_000;
@@ -141,11 +143,18 @@ export function folderStorage(path: string): FolderStorage {
         mode: onlyOwner,
         flush: true,
       });
-      await pipeline(content, to);
+      try {
+        await pipeline(content, to);
+      } catch (error) {
+        await rm(incoming, { recursive: true, force: true });
+        throw (error as { code?: string }).code === diskIsFull
+          ? new Refused("file-unreadable", id)
+          : error;
+      }
       await rm(folder, { recursive: true, force: true });
       await rename(incoming, folder);
     },
-    async readFile(id, mostBytes) {
+    async readFile(id, mostBytes = Number.POSITIVE_INFINITY) {
       const at = pathOf(id);
       return at !== undefined && (await stat(at)).size <= mostBytes ? readFile(at) : undefined;
     },

@@ -409,7 +409,7 @@ interface Pressed {
   at: Time;
   action: "key";
   /**
-   * Such as Enter or Ctrl+S. A letter alone is told as character, because it can be a part of typed text.
+   * Such as Enter or Ctrl+S. A letter alone is recorded as character, because it can be a part of typed text.
    */
   key: string;
 }
@@ -637,7 +637,7 @@ interface SkippedValue {
   isSkipped: true;
 }
 /**
- * The agent has stored the batch on its side.
+ * The agent has read the batch.
  */
 export interface Acknowledged {
   type: "acknowledged";
@@ -678,7 +678,7 @@ interface Objection {
   body: [Message, ...Message[]];
 }
 /**
- * Takes the place of all callouts that the page showed before.
+ * Replaces all callouts that the page showed before.
  */
 export interface CalloutsReplaced {
   type: "callouts-replaced";
@@ -755,7 +755,7 @@ interface Link {
   "sf:target"?: string;
 }
 /**
- * The newest request about a page takes the place of the one before.
+ * The newest request about a page replaces the one before.
  */
 export interface Requested {
   type: "requested";

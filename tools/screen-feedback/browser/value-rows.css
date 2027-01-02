@@ -4,7 +4,7 @@
   overflow: hidden;
 }
 .collapsible > .settings {
-  flex: 0 1 auto;
+  flex: 0 999 auto;
   display: flex;
   flex-direction: column;
   min-width: 0;

@@ -2,5 +2,5 @@
   "noAnswer": "This is no answer to a round.",
   "anotherRound": "This answer belongs to another round.",
   "openedElsewhere": "This page was opened again in another window.",
-  "unreadable": "{file} cannot be read. Move it away, then load this page again."
+  "unreadable": "{file} cannot be read. Move it away, then reload this page."
 }

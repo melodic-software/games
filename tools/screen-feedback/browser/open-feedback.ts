@@ -287,12 +287,12 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     const pageState = adapter.readState();
     return detailsFor(joined, { settings, recent, browser: browserNow(zoom), pageState });
   }
-  function openCalloutsBeside({ panel, editor, mark, placeEditor }: ReturnType<typeof openDesk>) {
+  function openCalloutsBeside({ panel, windows, mark, placeEditor }: ReturnType<typeof openDesk>) {
     return calloutSlice?.openCallouts({
       screen: host.screen,
       host: host.host,
       panel,
-      editor,
+      windows,
       comment: ({ target, where }) =>
         mark({
           mark: { target },
@@ -473,6 +473,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   function removed(): void {
     if (isStanding(door)) {
       host.raise();
+      focus.regain();
     } else {
       start(ways, leave());
     }

@@ -250,7 +250,7 @@
   flex: none;
 }
 .editor > .editor-body {
-  --around: 6px;
+  --around: max(6px, calc(0.3125 * var(--u)));
   flex: 0 1 auto;
   display: flex;
   flex-direction: column;
@@ -258,6 +258,7 @@
   min-height: 0;
   margin: calc(-1 * var(--around));
   padding: var(--around);
+  scroll-padding-block: var(--around);
   overflow: hidden auto;
 }
 .desk {
@@ -343,7 +344,7 @@
   rotate: 180deg;
 }
 .collapsible {
-  --ring: 4px;
+  --ring: max(5px, calc(0.3125 * var(--u)));
   flex: 1 1 auto;
   display: grid;
   align-content: start;

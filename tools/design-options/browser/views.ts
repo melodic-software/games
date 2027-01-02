@@ -63,7 +63,7 @@ export function openViews(given: Given) {
     next: goOn,
   });
   const spots = openSpots({ plan, session, seenAt, goTo: wall.goTo });
-  const overview = openOverview({ plan, go, goToQuestion, begin: goOn });
+  const overview = openOverview({ plan, go, goToQuestion, begin: goOn, seeGone });
   const beside = openBeside({ go, showMoment, next: goOn });
   const result = openResult({
     plan,
@@ -114,6 +114,10 @@ export function openViews(given: Given) {
     const isInStage =
       seen && seen.x >= left && seen.x <= right && seen.y >= top && seen.y <= bottom;
     return isInStage ? seen : undefined;
+  }
+  function seeGone(): void {
+    show("result");
+    result.goToGone();
   }
   const stepNow = (): Step =>
     places.stepFrom(view === "start" || view === "beside" ? view : "answering", at.place);

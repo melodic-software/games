@@ -123,7 +123,7 @@ test("taking one change back leaves the others, and all back is exactly the star
   assert.equal(book.now(wind), 12);
   book.resetMany("kites", ["windSpeed", "billow", "gusts"]);
   assert.deepEqual(book.settingsOf("kites"), start);
-  assert.equal(book.history.last, "3 put back");
+  assert.equal(book.history.last, "3 reset");
   book.goTo(book.history.place - 1);
   assert.equal(book.changed("kites").length, 3, "one step brings all three again");
 });
@@ -168,6 +168,8 @@ test("a color that is automatic shows the one it follows, and stays automatic", 
   );
   assert.deepEqual([fitting(value, "auto"), fitting(sail, "auto")], ["auto", undefined]);
   assert.equal(readSetting(value, "auto"), "#0aa0aa");
+  const notAColor: Value = { ...value, auto: "url(https://elsewhere.example)" };
+  assert.deepEqual([colorOf(notAColor, "auto"), fitting(notAColor, "auto")], ["auto", undefined]);
 });
 
 test("after values are kept, back means back to them", () => {

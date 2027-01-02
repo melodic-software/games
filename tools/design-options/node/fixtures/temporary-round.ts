@@ -125,6 +125,7 @@ export function openPracticeRound(round: DesignRound = smallRound()) {
     answerFile,
     start,
     stop,
+    said: (): string => trouble,
     events,
     answer,
     verdicts: (): Record<string, string> =>
