@@ -6,12 +6,12 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
-  realpathSync,
+  readlinkSync,
   rmSync,
   symlinkSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, relative } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { createInterface } from "node:readline";
 
 const ours = "@melodic-software";
@@ -52,8 +52,8 @@ export function copyWithTool(cleanUp: AsyncDisposableStack, tool: string) {
   }
   for (const name of readdirSync(join(repository, "node_modules", ours))) {
     const link = join("node_modules", ours, name);
-    const folder = relative(realpathSync(repository), realpathSync(join(repository, link)));
-    symlinkSync(join(copy, folder), join(copy, link));
+    const original = resolve(repository, link, "..", readlinkSync(join(repository, link)));
+    symlinkSync(join(copy, relative(repository, original)), join(copy, link));
   }
 
   return {
