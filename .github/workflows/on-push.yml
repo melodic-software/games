@@ -1,0 +1,37 @@
+name: On Push
+on:
+  push:
+    branches: [measure/slow-shard]
+permissions:
+  contents: read
+concurrency:
+  group: measure-slow-shard-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  measure-shard:
+    name: Measure Shard (${{ matrix.attempt }})
+    if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
+    runs-on: ${{ vars.RUNNER_ROLE_HOSTED_BUILD || 'ubuntu-24.04' }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        attempt: [1, 2, 3]
+    steps:
+      - name: Check out the combined drafts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 49d83baab5821b67bc7e974913676865c006a3bf
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+          cache: npm
+      - name: Install packages
+        run: npm ci --ignore-scripts
+      - name: Install the browser
+        run: npx playwright-core install --no-shell chromium
+      - name: Measure the tests of the shard
+        working-directory: tools/screen-feedback
+        run: time node --test --test-shard=2/17 --test-reporter=junit --test-reporter-destination=stdout
