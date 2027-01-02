@@ -19,7 +19,7 @@ import {
   type ResolvedCloudAgentConfig,
 } from "./config.ts";
 import { type CloudAgentService, createCloudAgentService } from "./core.ts";
-import type { BoundedRunKind } from "./dispatch-context.ts";
+import { type BoundedRunKind, MAX_TITLE_CHARS } from "./dispatch-context.ts";
 import { CloudAgentError } from "./errors.ts";
 import type { ConsolePort, FetchPort, GitHubPort } from "./port-types.ts";
 
@@ -73,7 +73,7 @@ Commands:
                  GitHub's secondary limit on writes in a short time cannot be read.
   start-readonly --repo <o/r> --title <text> --task <text> [--context-repo <o/r> ...]
                  [--branch <name>]
-                 The title names the task in the imperative mood, in at most 60 characters.
+                 The title names the task in the imperative mood, in at most ${MAX_TITLE_CHARS} characters.
                  The run name starts with it, for both kinds of run.
                  The agent reads the default branch, or <name>. It gets a sandboxed
                  shell when the config sets readonlyRun.verifyMode, and none otherwise.
