@@ -1,0 +1,97 @@
+name: On Push
+on:
+  push:
+    branches: [measure/visual-review]
+permissions:
+  contents: read
+concurrency:
+  group: measure-visual-review-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  check-pages:
+    name: Check Pages
+    if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
+    runs-on: ${{ vars.RUNNER_ROLE_HOSTED_BUILD || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+          cache: npm
+      - name: Install packages
+        run: npm ci --ignore-scripts
+      - name: Install the browser
+        run: npx playwright-core install --with-deps chromium firefox webkit
+      - name: Test the screenshots
+        if: ${{ !cancelled() }}
+        run: |
+          cd tools/screen-feedback && NEEDS_ALL_BROWSERS=true node --test --test-concurrency=2 --test-name-pattern="shadow root|shows nothing private|private part" node/ordinary-browsers.browser.test.ts 2>&1 | grep -v "﹣"
+      - name: Test the review
+        if: ${{ !cancelled() }}
+        run: |
+          cd tools/visual-review && node --test --test-concurrency=1 commands/review-pictures.browser.test.ts node/serve-review.browser.test.ts
+  measure-cover:
+    name: Measure Cover
+    if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
+    runs-on: ${{ vars.RUNNER_ROLE_HOSTED_BUILD || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+          cache: npm
+      - name: Install packages
+        run: npm ci --ignore-scripts
+      - name: Install the browser
+        run: npx playwright-core install --with-deps chromium firefox webkit
+      - name: Measure what the tool covers
+        if: ${{ !cancelled() }}
+        run: |
+          cd tools/visual-review && LOOK_PICTURES="$RUNNER_TEMP/pictures" node --test commands/measure-cover.browser.test.ts
+      - name: Keep the pictures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pictures
+          path: ${{ runner.temp }}/pictures
+          retention-days: 3
+  check-without-the-change:
+    name: Check Without The Change
+    if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
+    runs-on: ${{ vars.RUNNER_ROLE_HOSTED_BUILD || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+          cache: npm
+      - name: Install packages
+        run: npm ci --ignore-scripts
+      - name: Install the browser
+        run: npx playwright-core install --with-deps chromium firefox webkit
+      - name: Test the pages without the repairs
+        if: ${{ !cancelled() }}
+        run: |
+          git fetch --depth 1 origin cba843a09556f63c5b8ac20d40ee49463a036ea3
+          git checkout FETCH_HEAD -- tools/screen-feedback/browser/picture/page-picture.ts tools/screen-feedback/core/answering.ts tools/screen-feedback/browser/slices/request/request.ts
+          (cd tools/screen-feedback && NEEDS_ALL_BROWSERS=true node --test --test-name-pattern="what is in a shadow root" node/ordinary-browsers.browser.test.ts) || echo "EXPECTED: the test fails without the repair"
+          (cd tools/visual-review && node --test --test-name-pattern="marked spot|lacks its words" commands/review-pictures.browser.test.ts) || echo "EXPECTED: the test fails without the repair"
+      - name: Test the steps without the repairs
+        if: ${{ !cancelled() }}
+        run: |
+          (cd tools/screen-feedback && node --test --test-name-pattern="comment alone|lacks its words" core/answering.test.ts) || echo "EXPECTED: the test fails without the repair"
