@@ -85,8 +85,10 @@ export interface Drafts {
   canRedo(): boolean;
   redo(): Promise<void>;
   clearMarks(): void;
+  deleteMark(id: string, target: string): void;
   deleteDraft(id?: string): void;
-  lastDeleted(): string | undefined;
+  /** What was deleted last, as long as Undo brings back just this. */
+  lastDeletion(): object | undefined;
   write(words: string): void;
   revise(item: Comment | Reply): void;
   attach(id: string, file: UnstoredFile & { readonly type: string }): void;
@@ -96,7 +98,7 @@ export interface Drafts {
   add(): Promise<boolean>;
   areKept(id?: string): Promise<boolean>;
   discard(id: string): Promise<void>;
-  send(): Promise<string | undefined>;
+  send(id?: string): Promise<string | undefined>;
   sendAll(sendable: () => readonly string[]): Promise<void>;
   latest<One extends Comment | Reply>(item: One): One;
 }
@@ -132,6 +134,7 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   tellTrouble(words: string, at?: HTMLElement): void;
   tellDone(words: string, anchor: Anchor, action?: NoticeAction): void;
   openThread(comment: string): void;
+  edit(comment: string): void;
   listed(comments: readonly KnownComment[]): void;
   focusPanel(): void;
   letFocusGo(): void;
@@ -181,19 +184,28 @@ export interface PanelWindow extends Shown {
   opened?(): void;
 }
 export type Contribution = PanelPart | PanelWindow;
-export interface ContextActions {
+export interface ContextThing {
+  readonly about: "mark" | "comment" | "callout" | "page";
+  readonly id: string;
+  /** The mark that was clicked, where its comment has several. */
+  readonly target?: string;
+  /** The comments of the other marks at the same point. */
+  readonly others?: readonly string[];
+}
+/** One action. It alone decides where it applies: no row where it would change nothing now. */
+export interface ContextAction {
   readonly place: "context-menu";
-  readonly about: readonly string[];
+  readonly about: readonly ContextThing["about"][];
   readonly section: "open" | "change" | "remove";
-  nameOf?(id: string, view: View): string | undefined;
-  actionsOn(id: string, view: View, anchor: Anchor): readonly MenuRow[];
+  nameOf?(thing: ContextThing, view: View): string | undefined;
+  rowsOn(thing: ContextThing, view: View, anchor: Anchor): readonly MenuRow[];
 }
 export interface ConversationKey {
   readonly place: "conversation";
   readonly node: HTMLElement;
   show(comment: string, view: View): void;
 }
-export type Part = Contribution | ContextActions | ConversationKey;
+export type Part = Contribution | ContextAction | ConversationKey;
 export interface PanelSlice<Call extends keyof PanelCalls = keyof PanelCalls> {
   (desk: Desk<Call>): Contribution | readonly Part[];
   readonly settings?: readonly SettingName[];
@@ -214,6 +226,7 @@ export interface CalloutsOnPage {
 }
 interface ShownCallouts extends CalloutsOnPage {
   readonly node: HTMLElement;
+  readonly contextActions: readonly ContextAction[];
   show(view: View, isNews: boolean): void;
   heard(places: Places): void;
   moved(all: readonly MovedMark[]): void;

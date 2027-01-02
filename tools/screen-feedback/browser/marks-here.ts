@@ -17,14 +17,11 @@ const framesOf = ({ scope }: Target): FramesAround | readonly [] =>
 const nameOf = (frames: FramesAround | readonly []): string =>
   JSON.stringify(frames.map(({ source, selector }) => [pageAt(source), selector]));
 
-const marksOf = (
-  comment: Comment,
-  { number, ...about }: Omit<Mark, "numbered" | "target" | "from"> & { readonly number?: number },
-): Mark[] =>
+const marksOf = (comment: Comment, about: Omit<Mark, "comment" | "target" | "from">): Mark[] =>
   comment.target.map((target) => ({
     target,
     from: originOf(comment, target),
-    ...(number !== undefined && { numbered: { number, comment: comment.id } }),
+    comment: comment.id,
     ...about,
   }));
 

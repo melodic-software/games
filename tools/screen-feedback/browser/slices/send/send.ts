@@ -111,7 +111,18 @@ const sendAllKey: PanelSlice = ({ screen, drafts, explain, focusPanel, openThrea
       focusPanel();
     }
   }
+  type Waiting = (typeof waiting)[number];
+  const notOnItsWay = ({ item }: Waiting): boolean => !drafts.isBeingSent(item.id);
   return [
+    {
+      place: "context-menu",
+      about: ["page"],
+      section: "open",
+      rowsOn: (_, { connection }) =>
+        connection === "connected" && waiting.some((one) => !one.reason && notOnItsWay(one))
+          ? [{ words: word("send.all"), help: word("send.allHelp"), choose: () => void sendAll() }]
+          : [],
+    },
     {
       node: wayOut,
       place: "body",
@@ -129,9 +140,9 @@ const sendAllKey: PanelSlice = ({ screen, drafts, explain, focusPanel, openThrea
       node: row,
       place: "footer",
       show() {
-        const isToSend = ({ reason }: (typeof waiting)[number]): boolean =>
+        const isToSend = ({ reason }: Waiting): boolean =>
           reason === undefined || reason === "too-long";
-        const all = waiting.filter((one) => isToSend(one) && !drafts.isBeingSent(one.item.id));
+        const all = waiting.filter((one) => isToSend(one) && notOnItsWay(one));
         const { length } = all;
         toSend = [...new Set(all.map(({ item }) => threadIdOf(item)))];
         count.show(length);

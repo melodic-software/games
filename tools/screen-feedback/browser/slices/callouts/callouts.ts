@@ -1,5 +1,6 @@
 import {
   keepInside,
+  type MenuRow,
   make,
   placeBeside,
   say,
@@ -14,8 +15,16 @@ import { answerTo as answerOf } from "#core/own-targets.ts";
 import { type Box, isTouching, pathOf, sidesOf } from "#core/shapes.ts";
 
 import { calloutsHere } from "../../callouts-here.ts";
+import { contextMenuOf } from "../../context-menu-of.ts";
 import { quietButton } from "../../keys.ts";
-import type { Answering, AroundCallouts, CalloutSlice, CalloutsOnPage, View } from "../../slice.ts";
+import type {
+  Answering,
+  AroundCallouts,
+  CalloutSlice,
+  CalloutsOnPage,
+  ContextAction,
+  View,
+} from "../../slice.ts";
 import { word } from "../../strings.ts";
 import { boxOf } from "../../surface/box-of.ts";
 import { urlHere } from "../../surface/describe.ts";
@@ -33,6 +42,7 @@ import {
 
 interface Shown {
   readonly callout: Callout;
+  readonly letter: string;
   readonly target: string;
   readonly card: HTMLElement;
   readonly trouble: HTMLElement;
@@ -173,7 +183,12 @@ function openCallouts(around: AroundCallouts) {
     trouble.hidden = true;
     const card = make(
       "section",
-      { class: "callout panel takes-hands", role: "note", "aria-label": name },
+      {
+        class: "callout panel takes-hands",
+        role: "note",
+        "aria-label": name,
+        ...contextMenuOf("callout", id),
+      },
       make(
         "header",
         { class: "callout-head" },
@@ -213,12 +228,13 @@ function openCallouts(around: AroundCallouts) {
         class: `badge callout-badge${kind}`,
         title: name,
         "aria-label": `${name}: ${claimOf(callout)}`,
+        ...contextMenuOf("callout", id),
       },
       make("span", {}, letter),
     );
     badge.addEventListener("click", () => toggle(id));
     const target = callout.target[0].id;
-    return { callout, target, card, trouble, badge, line: line("callout-line") };
+    return { callout, letter, target, card, trouble, badge, line: line("callout-line") };
   }
   const shownWith = (id: string): Shown | undefined =>
     shown.find(({ callout }) => callout.id === id);
@@ -581,6 +597,38 @@ function openCallouts(around: AroundCallouts) {
     telling = setTimeout(() => say(news, words), restMilliseconds);
   }
 
+  const nameOfShown = ({ card }: Shown): string => card.ariaLabel ?? "";
+  const actionOn = (rowOn: (one: Shown, view: View) => MenuRow | undefined): ContextAction => ({
+    place: "context-menu",
+    about: ["callout"],
+    section: "open",
+    nameOf({ id }) {
+      const one = shownWith(id);
+      return one && nameOfShown(one);
+    },
+    rowsOn({ id }, view) {
+      const one = shownWith(id);
+      const row = one && rowOn(one, view);
+      return row ? [row] : [];
+    },
+  });
+  const contextActions = [
+    actionOn(({ callout: { id }, card }) =>
+      isSeen(card)
+        ? { words: word("panel.collapse"), choose: () => close(id) }
+        : { words: word("menu.open"), choose: () => open(id) },
+    ),
+    actionOn(({ callout, letter }) => ({
+      words: word("callout.comment", { letter }),
+      choose: () => comment(answerTo(callout)),
+    })),
+    actionOn(({ target }, { connection }) =>
+      places.get(target) === "hidden" && connection === "connected"
+        ? { words: word("thread.showPlace"), choose: () => goTo(target) }
+        : undefined,
+    ),
+  ];
+
   const onPage: CalloutsOnPage = {
     calloutAt: (element) =>
       shown.find(({ card, badge }) => card.contains(element) || badge === element)?.callout,
@@ -609,6 +657,7 @@ function openCallouts(around: AroundCallouts) {
   return {
     ...onPage,
     node,
+    contextActions,
     show(view: View, isNews: boolean): void {
       node.toggleAttribute("data-not-shown", !view.settings.now.marks);
       const all = calloutsHere(view);

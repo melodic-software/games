@@ -15,7 +15,7 @@ function actOf({ ctrlKey, metaKey, altKey, shiftKey, key }: KeyboardEvent): Act 
 }
 
 export function undoByKey(root: ShadowRoot, drafts: Desk["drafts"]) {
-  let deletedBeforeLastAct: string | undefined;
+  let deletionBeforeLastAct: object | undefined;
   const isPossible = { undo: drafts.canUndo, redo: drafts.canRedo };
   function takes(event: KeyboardEvent): boolean {
     const act = actOf(event);
@@ -30,7 +30,7 @@ export function undoByKey(root: ShadowRoot, drafts: Desk["drafts"]) {
     root.addEventListener(
       type,
       () => {
-        deletedBeforeLastAct = drafts.lastDeleted();
+        deletionBeforeLastAct = drafts.lastDeletion();
       },
       true,
     );
@@ -43,8 +43,8 @@ export function undoByKey(root: ShadowRoot, drafts: Desk["drafts"]) {
   return {
     takes,
     takesAfterDeletion(event: KeyboardEvent): boolean {
-      const deleted = drafts.lastDeleted();
-      const isLastAct = deleted !== undefined && deleted !== deletedBeforeLastAct;
+      const deletion = drafts.lastDeletion();
+      const isLastAct = deletion !== undefined && deletion !== deletionBeforeLastAct;
       return isLastAct && !writtenOn(event.composedPath()) && takes(event);
     },
   };

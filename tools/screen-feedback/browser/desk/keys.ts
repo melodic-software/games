@@ -74,6 +74,7 @@ export function openKeys(given: Given) {
       }
       event.preventDefault();
       if (key === "Escape") {
+        desk?.contextMenus.closes();
         closeInnermost();
       } else {
         pointing.press(event, desk?.drafts.waitsFor() === "area");

@@ -8,8 +8,9 @@ import { quietButton } from "../../keys.ts";
 import type { PanelPart, PanelSlice } from "../../slice.ts";
 import { seen } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
+import { actionsOnMarks } from "./actions-on-marks.ts";
 
-const marksKey: PanelSlice<"hide"> = ({ keepSetting, session }) => {
+const marksKey: PanelSlice<"hide"> = ({ drafts, keepSetting, session }) => {
   let areShown = true;
   let known: { readonly marked: number; readonly callouts: string } | undefined;
   const node = quietButton(
@@ -44,41 +45,7 @@ const marksKey: PanelSlice<"hide"> = ({ keepSetting, session }) => {
       setLatched(node, areShown);
     },
   };
-  return [
-    key,
-    {
-      place: "context-menu",
-      about: ["page"],
-      section: "change",
-      actionsOn: () => [
-        {
-          words: word(areShown ? "menu.hideMarks" : "marks.show"),
-          help: word("marks.showHelp"),
-          choose: () => keepSetting("marks", !areShown),
-        },
-      ],
-    },
-    {
-      place: "context-menu",
-      about: ["mark", "comment"],
-      section: "change",
-      actionsOn(id, { hiddenComments, comments, places, settings }) {
-        const targets = comments.get(id)?.comment.target ?? [];
-        const canHide = settings.now.marks && targets.some((one) => places[one.id] === "shown");
-        const isHidden = hiddenComments.includes(id);
-        const others = hiddenComments.filter((one) => one !== id);
-        return canHide
-          ? [
-              {
-                words: word(isHidden ? "mark.show" : "mark.hide"),
-                help: word("mark.hideHelp"),
-                choose: () => session.hide(isHidden ? others : [...others, id]),
-              },
-            ]
-          : [];
-      },
-    },
-  ];
+  return [key, ...actionsOnMarks({ drafts, keepSetting, session })];
 };
 
 export const marks: PanelSlice<"hide"> = Object.assign(marksKey, {

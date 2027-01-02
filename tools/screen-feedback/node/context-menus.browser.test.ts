@@ -3,6 +3,8 @@ import { suite, test } from "node:test";
 
 import type { Page } from "playwright-core";
 
+import type { Box } from "../core/shapes.ts";
+import { about, stageAt } from "./fixtures/callouts.ts";
 import { kinds, newProfile, whyNot } from "./fixtures/ordinary-browsers.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import type { Point } from "./fixtures/places.ts";
@@ -14,9 +16,21 @@ const rowsOf = (person: Person) => (): Promise<(string | null)[]> =>
   person.look((root) =>
     [...root.querySelectorAll("[role=menu] .menu-row > span")].map((one) => one.textContent),
   );
-const onMark = ["Open", "Hide this mark", "Copy as text", "Delete"];
-const inList = ["Open", "Show the place", "Hide this mark", "Copy as text", "Delete"];
-const onPage = ["Comment here", "Whole page", "Hide marks"];
+const onMark = ["Open", "Send now", "Hide this mark", "Copy as text", "Delete"];
+const inList = ["Open", "Send now", "Show the place", "Hide this mark", "Copy as text", "Delete"];
+const onPage = ["Comment here", "Whole page", "Send all", "Hide marks", "Undo"];
+async function restAfterChoosing(page: Page, person: Person, words: string): Promise<Point> {
+  const at = await person.look((root, wanted) => {
+    const row = [...root.querySelectorAll("[role=menuitem]")].find(
+      (one) => one.querySelector("span")?.textContent === wanted,
+    );
+    const { x, y, width, height } = row?.getBoundingClientRect() ?? new DOMRect();
+    return row && { x: x + width / 2, y: y + height / 2 };
+  }, words);
+  assert.ok(at, `The menu has no "${words}"`);
+  await page.mouse.click(at.x, at.y);
+  return at;
+}
 const rightClick = (page: Page, { x, y }: Point): Promise<void> =>
   page.mouse.click(x, y, { button: "right" });
 
@@ -32,12 +46,16 @@ async function heardByPage(page: Page): Promise<() => Promise<string[]>> {
   return () => page.evaluate(() => Reflect.get(globalThis, "rightClicked") as string[]);
 }
 
-const noticeOf = (person: Person): Promise<{ words: string; at: Point } | undefined> =>
+const noticeOf = (person: Person): Promise<(Box & { words: string }) | undefined> =>
   person.look((root) => {
     const notice = root.querySelector(".notice");
-    const { x = 0, y = 0 } = notice?.getBoundingClientRect() ?? {};
-    return notice ? { words: notice.textContent, at: { x, y } } : undefined;
+    const { x = 0, y = 0, width = 0, height = 0 } = notice?.getBoundingClientRect() ?? {};
+    return notice ? { words: notice.textContent, x, y, width, height } : undefined;
   });
+const wordsOfNotice = (person: Person) => async () => (await noticeOf(person))?.words;
+const gapTo = ({ x, y, width, height }: Box, point: Point): number =>
+  Math.max(x - point.x, point.x - x - width, y - point.y, point.y - y - height);
+const secondsOfNotice = 5;
 const focusedOnPage = (page: Page): Promise<string | undefined> =>
   page.evaluate(() => document.activeElement?.id);
 
@@ -64,18 +82,115 @@ for (const kind of kinds) {
         const pin = await person.pinAt("1");
         await rightClick(page, pin);
         assert.deepEqual(await valueAtLast(rows, onMark), onMark);
-        await person.press("Delete");
+        const pointer = await restAfterChoosing(page, person, "Delete");
         await person.shows([]);
         assert.deepEqual(await rows(), []);
-        const { words, at } = (await noticeOf(person)) ?? assert.fail("It says nothing");
-        assert.equal(words, "DeletedUndo");
-        assert.ok(Math.hypot(at.x - pin.x, at.y - pin.y) < 20, JSON.stringify({ at, pin }));
+        const notice = (await noticeOf(person)) ?? assert.fail("It says nothing");
+        assert.equal(notice.words, "Comment deletedUndo");
+        const gap = gapTo(notice, pointer);
+        assert.ok(gap > 0 && gap < 60, `${gap} pixels from the pointer`);
         await person.press("Undo");
         await person.shows(["1"]);
         assert.deepEqual(await person.numbers(), ["1"]);
         assert.equal(await noticeOf(person), undefined);
+        await person.seesNoLonger("Send now");
       },
     );
+
+    test(
+      "a mark just put down goes by a right-click at the same place, and comes back",
+      limits,
+      async () => {
+        await using cleanUp = new AsyncDisposableStack();
+        const { url } = await serveWithTool(cleanUp);
+        const page = await (await newProfile(kind, cleanUp)).newPage();
+        await page.goto(`${url}page`);
+        const person = await personAt(page);
+        const rows = rowsOf(person);
+        const ofNew = ["Hide this mark", "Delete"];
+        for (const name of ["Point", "Rectangle"]) {
+          await useTool(page, person, name);
+          const at = await middle(page, "#save");
+          await person.mark(at.x, at.y);
+          await rightClick(page, at);
+          assert.deepEqual(await valueAtLast(rows, ofNew), ofNew, name);
+          await restAfterChoosing(page, person, "Delete");
+          await person.seesNoLonger("Add");
+          const words = wordsOfNotice(person);
+          assert.equal(await valueAtLast(words, "Mark deletedUndo"), "Mark deletedUndo");
+          await page.keyboard.press("Control+z");
+          await person.sees("Add");
+          assert.equal(await words(), undefined, "what is undone is not offered again");
+          await rightClick(page, at);
+          await valueAtLast(rows, ofNew);
+          await restAfterChoosing(page, person, "Delete");
+          await person.seesNoLonger("Add");
+          await page.keyboard.press("Escape");
+          assert.equal(await words(), undefined);
+        }
+      },
+    );
+
+    test("the notice goes while the pointer rests where it clicked", limits, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person } = await openWithComment(cleanUp);
+      const words = wordsOfNotice(person);
+      const deleteIt = async (): Promise<Point> => {
+        await rightClick(page, await person.pinAt("1"));
+        const at = await restAfterChoosing(page, person, "Delete");
+        await person.shows([]);
+        return at;
+      };
+      await deleteIt();
+      await page.waitForTimeout((secondsOfNotice - 1) * 1000);
+      assert.equal(await words(), "Comment deletedUndo");
+      await page.waitForTimeout(1500);
+      assert.equal(await words(), undefined);
+      await page.keyboard.press("Control+z");
+      await person.shows(["1"]);
+
+      await useTool(page, person, "Rectangle");
+      await deleteIt();
+      assert.equal(await words(), "Comment deletedUndo");
+      await page.mouse.click(600, 600);
+      assert.equal(await words(), undefined, "a press on the page closes it, with a tool on too");
+    });
+
+    test("the browser opens its own menu only where it copies and pastes", limits, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { url } = await serveWithTool(cleanUp);
+      const page = await (await newProfile(kind, cleanUp)).newPage();
+      await page.addInitScript(() => {
+        const stopped: boolean[] = [];
+        Object.assign(globalThis, { stopped });
+        addEventListener(
+          "contextmenu",
+          (event) => setTimeout(() => stopped.push(event.defaultPrevented)),
+          true,
+        );
+      });
+      await page.goto(`${url}page`);
+      const person = await personAt(page);
+      await comment(page, person, "#save");
+      const isStopped = () =>
+        page.evaluate(() => (Reflect.get(globalThis, "stopped") as boolean[]).splice(0));
+      const middleOf = (selector: string): Promise<Point> =>
+        person.look((root, wanted) => {
+          const one = [...root.querySelectorAll(wanted)].find((each) => each.checkVisibility());
+          const { x, y, width, height } = one?.getBoundingClientRect() ?? new DOMRect();
+          return { x: x + width / 2, y: y + height / 2 };
+        }, selector);
+      for (const [selector, wanted] of [
+        [".desk .title", true],
+        [".thread", true],
+        ["[aria-label=Settings]", true],
+        ["input, textarea", false],
+      ] as const) {
+        await rightClick(page, await middleOf(selector));
+        await page.keyboard.press("Escape");
+        assert.deepEqual(await valueAtLast(isStopped, [wanted]), [wanted], selector);
+      }
+    });
 
     test("Ctrl+Z on the page undoes a deletion that was the last act", limits, async () => {
       await using cleanUp = new AsyncDisposableStack();
@@ -88,15 +203,13 @@ for (const kind of kinds) {
       const undone = () => page.evaluate(() => Reflect.get(globalThis, "undone") as string[]);
       async function deleteIt(): Promise<void> {
         await rightClick(page, await person.pinAt("1"));
-        await person.press("Delete");
+        await restAfterChoosing(page, person, "Delete");
         await person.shows([]);
       }
       await deleteIt();
       await page.keyboard.press("Control+z");
       await person.shows(["1"]);
       assert.deepEqual(await undone(), []);
-      await person.press("Close");
-      await person.seesNoLonger("Send now");
       await deleteIt();
       await page.focus("#note");
       await page.keyboard.press("Control+z");
@@ -114,12 +227,12 @@ for (const kind of kinds) {
       if (kind === "chromium") {
         await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
       }
-      const words = async () => (await noticeOf(person))?.words;
+      const words = wordsOfNotice(person);
       await rightClick(page, await person.pinAt("1"));
-      await person.press("Copy as text");
+      await restAfterChoosing(page, person, "Copy as text");
       assert.equal(await valueAtLast(words, "Copied"), "Copied");
       await rightClick(page, await person.pinAt("1"));
-      await person.click("[role=menuitem]");
+      await restAfterChoosing(page, person, "Open");
       await person.write(" and there");
       await person.press("Copy as text");
       assert.equal(await valueAtLast(words, "Copied"), "Copied");
@@ -129,7 +242,7 @@ for (const kind of kinds) {
       }
       await person.press("Add");
       await person.seesNoLonger("Send now");
-      assert.equal((await noticeOf(person))?.words, "Copied", "a key under it was pressed");
+      assert.equal(await words(), undefined, "a press beside it closes it");
     });
 
     test(
@@ -145,7 +258,7 @@ for (const kind of kinds) {
           await page.keyboard.press(keys);
           assert.deepEqual(await valueAtLast(rows, inList), inList, keys);
           await page.keyboard.press("ArrowDown");
-          assert.equal(await person.focused(), "Show the place");
+          assert.equal(await person.focused(), "Send now");
           await page.keyboard.press("Escape");
           assert.deepEqual(await rows(), []);
           const isBack = await person.look((root) => root.activeElement?.matches(".thread"));
@@ -177,7 +290,7 @@ for (const kind of kinds) {
         assert.equal(await focusedOnPage(page), "note", "the focus is back where it was");
       }
       await rightClick(page, heading);
-      await person.press("Comment here");
+      await restAfterChoosing(page, person, "Comment here");
       await person.write("Larger");
       await person.press("Add");
       await person.shows(["1", "2"]);
@@ -202,6 +315,32 @@ for (const kind of kinds) {
   });
 }
 
+test("a callout has a menu with its own actions", {
+  skip: whyNot("chromium"),
+  timeout: 60_000,
+}, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { page, person, showCallouts } = await stageAt(cleanUp, "/bays");
+  await showCallouts(about("#row-1"));
+  await person.sees("About #row-1");
+  const middleOf = (selector: string): Promise<Point> =>
+    person.look((root, wanted) => {
+      const { x, y, width } = root.querySelector(wanted)?.getBoundingClientRect() ?? new DOMRect();
+      return { x: x + width / 2, y: y + 8 };
+    }, selector);
+  const rows = rowsOf(person);
+  const ofCard = ["Collapse", "Comment on callout A"];
+  await rightClick(page, await middleOf(".callout"));
+  assert.deepEqual(await valueAtLast(rows, ofCard), ofCard);
+  await restAfterChoosing(page, person, "Collapse");
+  await person.seesNoLonger("About #row-1");
+  const ofBadge = ["Open", "Comment on callout A"];
+  await rightClick(page, await middleOf(".callout-badge"));
+  assert.deepEqual(await valueAtLast(rows, ofBadge), ofBadge);
+  await restAfterChoosing(page, person, "Comment on callout A");
+  await person.sees("Add");
+});
+
 test("a long press opens the menu of a mark and presses nothing", {
   skip: whyNot("chromium"),
   timeout: 60_000,
@@ -225,7 +364,7 @@ test("a long press opens the menu of a mark and presses nothing", {
   await driver.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await page.waitForTimeout(300);
   assert.deepEqual(await rowsOf(person)(), onMark, "the finger that lifts chooses nothing");
-  await person.press("Hide this mark");
+  await restAfterChoosing(page, person, "Hide this mark");
   await person.shows([]);
   assert.deepEqual(await person.numbers(), []);
 });

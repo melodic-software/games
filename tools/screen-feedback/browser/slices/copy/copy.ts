@@ -1,4 +1,4 @@
-import { type Anchor, make, type OwnIcon, say } from "@melodic-software/design-system";
+import { make, type OwnIcon, say } from "@melodic-software/design-system";
 import { strToU8, zipSync } from "fflate";
 
 import { hasBody, timeNow } from "#core/annotation.ts";
@@ -13,12 +13,14 @@ import {
 } from "#core/copy-of-log.ts";
 import { attachmentsOf } from "#core/files.ts";
 import type { LogEvent } from "#core/generated/feedback-log.ts";
+import type { KnownComment } from "#core/query.ts";
 import { Refused } from "#core/refused.ts";
 
 import { quietButton } from "../../keys.ts";
 import type { PanelSlice, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
 import { commentsAsText } from "./as-text.ts";
+import { actionToCopy, copyComment } from "./copy-comment.ts";
 
 const saving: OwnIcon = {
   name: "save",
@@ -96,23 +98,11 @@ export const copy: PanelSlice<never> = ({ drafts, files, explain, tellDone }) =>
       say(told, word("copy.notCopied"));
     }
   }
-  async function copyOne(id: string, anchor: Anchor): Promise<void> {
-    await drafts.areKept(id);
-    const known = last?.comments.get(id);
-    if (!known) {
-      return;
-    }
-    try {
-      await navigator.clipboard.writeText(commentsAsText([known]));
-      tellDone(word("copy.copied"), anchor);
-    } catch {
-      tellDone(word("copy.oneNotCopied"), anchor);
-    }
-  }
-  let opened = "";
+  const copyOne = copyComment({ drafts, tellDone });
+  let opened: KnownComment | undefined;
   const openedKey = quietButton(
     { words: "", icon: sheets, name: word("copy.text"), help: word("copy.oneHelp") },
-    () => void copyOne(opened, openedKey),
+    () => opened && void copyOne(opened, openedKey),
   );
   const run = (act: () => Promise<void>) => (): void => {
     say(told, "");
@@ -143,26 +133,10 @@ export const copy: PanelSlice<never> = ({ drafts, files, explain, tellDone }) =>
       node: openedKey,
       place: "conversation",
       show(comment, view) {
-        last = view;
-        opened = comment;
-        openedKey.disabled = !view.comments.has(comment);
+        opened = view.comments.get(comment);
+        openedKey.disabled = !opened;
       },
     },
-    {
-      place: "context-menu",
-      about: ["mark", "comment"],
-      section: "change",
-      actionsOn(id, { comments }, anchor) {
-        return comments.has(id)
-          ? [
-              {
-                words: word("copy.text"),
-                help: word("copy.oneHelp"),
-                choose: () => void copyOne(id, anchor),
-              },
-            ]
-          : [];
-      },
-    },
+    actionToCopy({ drafts, tellDone }),
   ];
 };

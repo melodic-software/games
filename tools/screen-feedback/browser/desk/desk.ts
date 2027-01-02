@@ -17,12 +17,20 @@ import { scrollThatUncovers } from "../../core/uncover.ts";
 import type { DocumentSession, LeftBehind } from "../../core/wire.ts";
 import { openFileView } from "../file-view/file-view.ts";
 import { whyNotSaved, wordsForPerson } from "../refused-words.ts";
-import type { CalloutsOnPage, Desk, Draft, PanelSlice, PictureKind, View } from "../slice.ts";
+import type {
+  CalloutsOnPage,
+  ContextAction,
+  Desk,
+  Draft,
+  PanelSlice,
+  PictureKind,
+  View,
+} from "../slice.ts";
 import { commentOnPage, isHere } from "../surface/describe.ts";
 import { lookAt, whereIs } from "../surface/look-at.ts";
 import type { Finder } from "../surface/resolve.ts";
 import { warnOfLoss } from "../warn-of-loss.ts";
-import { type MarksAt, openContextMenus } from "./context-menus.ts";
+import { type OnPage, openContextMenus } from "./context-menus.ts";
 import { conversation, openConversation } from "./conversation.ts";
 import { openDrafts } from "./drafts.ts";
 import { openFiles, takeFilesOn } from "./files.ts";
@@ -61,7 +69,8 @@ interface Given
   readonly boxesOfCallouts: CalloutsOnPage["boxes"];
   readonly left: LeftBehind | undefined;
   readonly keptFocus: () => KeptFocus;
-  readonly marksAt: MarksAt;
+  readonly onPage: OnPage;
+  readonly actionsOnCallouts: () => readonly ContextAction[];
   readonly signal: AbortSignal;
 }
 
@@ -86,7 +95,8 @@ export function openDesk({
   pictureGaps,
   left: leftBefore,
   keptFocus,
-  marksAt,
+  onPage,
+  actionsOnCallouts,
   signal,
 }: Given) {
   let view: View | undefined;
@@ -155,6 +165,7 @@ export function openDesk({
     tellTrouble: (words, at) => panel.tellTrouble(words, at),
     tellDone: (words, anchor, action) => notices.tell(words, anchor, action),
     openThread,
+    edit: editComment,
     listed(comments): void {
       listed = comments;
       panel.count();
@@ -187,11 +198,12 @@ export function openDesk({
   };
   const keepPlacement: KeepPlacement = (window, change) => keepSetting(`windows.${window}`, change);
   const parts = slices.flatMap((slice) => slice(desk));
-  const notices = openNotices();
+  const notices = openNotices({ root, signal });
+  const contextActions = parts.filter((part) => part.place === "context-menu");
   const contextMenus = openContextMenus({
     root,
-    parts: parts.filter((part) => part.place === "context-menu"),
-    marksAt,
+    actions: () => [...contextActions, ...actionsOnCallouts()],
+    onPage,
     view: () => view,
     signal,
   });
@@ -291,6 +303,12 @@ export function openDesk({
       session.pass({ type: "go-to", target: known.comment.target[0].id });
     } else if (known) {
       drafts.begin({ item: known.drafts.at(-1) ?? newReply(id), ...placeOf(known.comment) });
+    }
+  }
+  function editComment(id: string): void {
+    const { comment } = view?.comments.get(id) ?? {};
+    if (comment) {
+      drafts.begin({ item: comment, ...placeOf(comment) });
     }
   }
   function followWriting(): { readonly isOver: boolean } {
@@ -422,7 +440,13 @@ export function openDesk({
       }
     },
     openThread,
-    contextMenus,
+    contextMenus: {
+      ...contextMenus,
+      closes(): boolean {
+        notices.close();
+        return contextMenus.closes();
+      },
+    },
     letSee,
     drafts,
     focus: panel.focus,
@@ -440,7 +464,6 @@ export function openDesk({
       editor.stop();
       panel.stop();
       fileView.stop();
-      notices.close();
     },
   };
 }

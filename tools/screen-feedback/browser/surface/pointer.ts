@@ -25,6 +25,14 @@ const restOfPress: readonly string[] = [
   "contextmenu",
   "touchend",
 ];
+const rightPress: readonly string[] = [
+  "pointerdown",
+  "mousedown",
+  "pointerup",
+  "mouseup",
+  "auxclick",
+  "contextmenu",
+];
 const inWindow = ({ x, y }: Point): Point => ({
   x: Math.min(innerWidth - 1, Math.max(0, x)),
   y: Math.min(innerHeight - 1, Math.max(0, y)),
@@ -39,7 +47,9 @@ interface Given {
   readonly tools: readonly Tool[];
   readonly marksFrames: boolean;
   readonly commentAt: (point: Point) => string | undefined;
-  readonly contextMenus: { openAt(point: Point): void; closes(): boolean } | undefined;
+  readonly contextMenus:
+    | { openAt(point: Point): void; isOnThing(point: Point): boolean; closes(): boolean }
+    | undefined;
   readonly signal: AbortSignal;
 }
 
@@ -69,6 +79,7 @@ export function openPointer({
   let start: { readonly thing: Element; readonly corner: Point } | undefined;
   let isPressed = false;
   let isPressEnding = false;
+  let isRightPressOnThing = false;
   let isHeld = false;
   let isShiftHeld = false;
   let at: Point = { x: innerWidth / 2, y: innerHeight / 2 };
@@ -268,6 +279,21 @@ export function openPointer({
     }
   }
 
+  function takesRightPress(event: Event): boolean {
+    if (!(event instanceof MouseEvent && rightPress.includes(event.type))) {
+      return false;
+    }
+    const { type, button, clientX: x, clientY: y } = event;
+    if (type === "pointerdown") {
+      isRightPressOnThing = button === 2 && contextMenus?.isOnThing({ x, y }) === true;
+    }
+    if (isRightPressOnThing && type === "contextmenu") {
+      contextMenus?.closes();
+      contextMenus?.openAt({ x, y });
+    }
+    return isRightPressOnThing;
+  }
+
   const isFrame = (target: EventTarget | null): boolean => target instanceof HTMLIFrameElement;
   addEventListener(
     "pointerout",
@@ -300,8 +326,9 @@ export function openPointer({
     takesPointer(event: Event): boolean {
       isPressEnding &&= event.type !== "pointerdown";
       if (!tool) {
-        const isTaken = isPressEnding && restOfPress.includes(event.type);
-        if (isTaken) {
+        const isEnd = isPressEnding && restOfPress.includes(event.type);
+        const isTaken = isEnd || takesRightPress(event);
+        if (isTaken && event.type !== "pointerdown") {
           stopDefault(event);
         }
         return isTaken;
@@ -315,7 +342,9 @@ export function openPointer({
     },
     rowsAt: (point: Point): readonly MenuRow[] =>
       tools.flatMap((one) =>
-        one.inPageMenu ? [{ ...one.inPageMenu, choose: () => markAt(one, point) }] : [],
+        one.inPageMenu && thingHere(point)
+          ? [{ ...one.inPageMenu, choose: () => markAt(one, point) }]
+          : [],
       ),
     press(event: KeyboardEvent, isForArea: boolean): void {
       const { key, shiftKey } = event;

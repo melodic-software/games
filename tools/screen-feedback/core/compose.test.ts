@@ -7,6 +7,7 @@ import {
   type Mark,
   withMark,
   withMarkChanged,
+  withoutMark,
   withoutStep,
 } from "./compose.ts";
 import { at, comment, id, page, reply, target, withdrawn } from "./fixtures/conversation.ts";
@@ -91,6 +92,14 @@ test("each arrow says which mark it points at, and goes with it", () => {
   assert.deepEqual([undone.target, undone.body], [one.target, [from(31)]]);
   const without = withoutStep(undone, { before: undefined, after: one });
   assert.deepEqual([hasMark(without), without.body], [false, []]);
+});
+
+test("a mark that goes takes what is only about it, and its snapshot stays for the others", () => {
+  const two = withMark(clicked, mark(32), joining);
+  const one = withoutMark(two, id(31));
+  assert.deepEqual([targetsOf(one), one.target[0].state], [[id(32)], snapshot]);
+  assert.equal(hasMark(withoutMark(one, id(32))), false);
+  assert.deepEqual(targetsOf(withoutStep(one, { before: two, after: one })), [id(31), id(32)]);
 });
 
 test("a comment holds each snapshot once", () => {

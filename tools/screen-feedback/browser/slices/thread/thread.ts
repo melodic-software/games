@@ -12,13 +12,14 @@ import { hasUnreadReply, isStep, timeOfLastReply } from "#core/unread-reply.ts";
 import { contextMenuOf } from "../../context-menu-of.ts";
 import { quietButton } from "../../keys.ts";
 import { nameOfMark, nameOfPage } from "../../name-of-mark.ts";
+import { placeToShow } from "../../place-to-show.ts";
 import { openRows } from "../../rows.ts";
 import { saidIn } from "../../said-in.ts";
 import type { Drafts, PanelSlice, View } from "../../slice.ts";
 import { iconOfComment } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
 import { isHere } from "../../surface/describe.ts";
-import { waysToComment, waysToRemoveComment, wayToPlace } from "./actions-on-comment.ts";
+import { actionsOnComment } from "./actions-on-comment.ts";
 import { openFind } from "./find.ts";
 
 const styles = new URL("./thread.css", import.meta.url).href;
@@ -126,9 +127,7 @@ const threadList: PanelSlice<Calls> = (desk) => {
         tellNews(view);
       },
     },
-    waysToComment(desk),
-    wayToPlace(desk),
-    waysToRemoveComment(desk),
+    ...actionsOnComment(desk),
   ];
 };
 
@@ -231,14 +230,14 @@ const rowOf =
     { latest, now, isBeingSent }: Pick<Drafts, "latest" | "now" | "isBeingSent">,
   ): ((known: KnownComment) => Row) =>
   (known) => {
-    const { number, comment, page, status, thread: sent, drafts } = known;
+    const { number, comment, status, thread: sent, drafts } = known;
     const opened = now()?.item;
     const items = [...(sent?.messages.map(({ item }) => item) ?? []), ...drafts];
     const reply = newestReply(known);
     const targetThatIs = (state: PlaceState): string | undefined =>
       comment.target.find(({ id }) => places[id] === state)?.id;
     const unsure = targetThatIs("unsure");
-    const toShow = unsure ?? targetThatIs("hidden") ?? targetThatIs("shown");
+    const toShow = placeToShow(known, places);
     const isGone = toShow === undefined && targetThatIs("gone") !== undefined;
     return {
       id: comment.id,
@@ -247,7 +246,7 @@ const rowOf =
       text: shownOf(comment),
       status: drafts.some(({ id }) => isBeingSent(id)) ? "sending" : status,
       ...(reply && { reply }),
-      ...(toShow !== undefined && isHere(page) && { targetToShow: toShow }),
+      ...(toShow !== undefined && { targetToShow: toShow }),
       ...(unsure !== undefined && { trouble: "unsure" }),
       ...(isGone && { trouble: "gone" }),
       lacks: lacking(saidByPerson(known).map(latest), drafts),
