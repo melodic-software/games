@@ -40,9 +40,15 @@ export function leadToWords(
   );
   return {
     chosen() {
-      if (!isByArrow) {
-        field.focus();
+      if (isByArrow) {
+        return;
       }
+      field.focus();
+      requestAnimationFrame(() => {
+        if (options.matches(":focus-within")) {
+          field.focus();
+        }
+      });
     },
   };
 }

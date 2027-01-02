@@ -101,10 +101,10 @@ for (const kind of kinds) {
           return option?.getBoundingClientRect().toJSON() as DOMRect;
         });
         await page.touchscreen.tap(x + 10, y + 10);
-        await person.seesKey(field);
       } else {
-        await person.pressSlowly("Request changes");
+        await person.press("Request changes");
       }
+      assert.equal(await valueAtLast(person.focused, field), field);
       await page.keyboard.type(words);
       const { isHintAtField, ...seen } = await asRead(person);
       assert.deepEqual(seen, goneOn);
