@@ -76,7 +76,9 @@ export function tryRules(
   async function lookAtStaged(root: string): Promise<Report | undefined> {
     askGit(root, "add", "--all");
     const changed = ["diff", "--cached", "--name-only", "--no-renames", "-z", goodTree];
-    const paths = askGit(root, ...changed).split("\0");
+    const paths = askGit(root, ...changed)
+      .split("\0")
+      .filter(Boolean);
     return paths.includes(settingsFile)
       ? undefined
       : look(root, { outgoing: onlyTheBranch(root), selection: new Selection(paths) });

@@ -13,5 +13,7 @@
   "noError": "An answer threw something that is no error.",
   "noRefusal": "A refusal has a status from 400 to 599, not {status}.",
   "startBelow": "The start page has to lie directly in the folder of the page, not at {start}.",
+  "notOwnAddress": "Only an address of a local server is opened, not {address}.",
+  "openByHand": "If the page did not open by itself, open it by hand.",
   "portTaken": "Something runs at port {port} already. Open it, or choose another port."
 }

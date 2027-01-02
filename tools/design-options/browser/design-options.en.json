@@ -24,6 +24,8 @@
   "overview.goOn": "Go on",
   "overview.before": "Good to know",
   "overview.more": "More",
+  "overview.gone": "You also spoke about options that are no longer part of the round.",
+  "overview.seeGone": "See what you said",
   "overview.question": "{$number}. {$question}",
 
   "option.live": "Real game",
@@ -90,6 +92,8 @@
   "game.share": "{$percent}%",
 
   "result.title": "What you said",
+  "result.gone": "No longer asked",
+  "result.gone.why": "These options are no longer part of the round. What you said about them stays.",
   "result.kept": "What you keep",
   "result.from": "from {$name}",
   "result.else": "Anything else?",
@@ -115,6 +119,7 @@
 
   "trouble.notSaved": "Not saved yet. {$reason}",
   "trouble.takenOver": "This page is open in a newer window. What you say here is kept in this browser, but not saved.",
+  "trouble.takenOver.noRoom": "This page is open in a newer window, and this browser has no room left for your words. Copy them before you go on here.",
   "trouble.goOnHere": "Go on here",
   "trouble.takenOver.practice": "This page is open in a newer window. In practice, what you say here is lost.",
   "trouble.goOnHere.practice": "Practice anew here",
@@ -122,6 +127,7 @@
   "draft.name": "Answers that were not saved",
   "draft.title": "These answers were not saved",
   "draft.about": "You gave them on {$when} in a window that was not the newest one. Nothing that is saved gets lost: if you take them, your words are added below the saved ones, and a different answer replaces the saved one.",
+  "draft.more": "You wrote more since you were asked. This is all of it.",
   "draft.saved": "Saved now:",
   "draft.answer": "{$name}, your answer",
   "draft.keep": "{$name}, what you would keep",

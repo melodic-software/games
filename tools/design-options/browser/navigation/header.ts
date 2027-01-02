@@ -1,6 +1,6 @@
 import { cap, make, quietKey, say } from "@melodic-software/design-system";
 
-import type { DesignAnswer, Place } from "../../core/answer.ts";
+import { type DesignAnswer, hasBegun, type Place } from "../../core/answer.ts";
 import { pageKey } from "../../core/marks.ts";
 import { progressIn } from "../../core/navigation.ts";
 import type { Plan, PlannedQuestion } from "../../core/plan.ts";
@@ -133,8 +133,7 @@ export function openStrip({ plan, goToQuestion, ...given }: Given) {
       keys.hidden = isPlaying;
       startKey.hidden = isPlaying || view === "start";
       gameKeys.hidden = !isPlaying;
-      resultKey.hidden =
-        isPlaying || view === "result" || progressIn(plan.questions, answer).done === 0;
+      resultKey.hidden = isPlaying || view === "result" || !hasBegun(answer);
       backKey.hidden = !isPlaying && view !== "result";
     },
   };
