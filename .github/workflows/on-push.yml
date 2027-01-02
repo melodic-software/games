@@ -8,8 +8,8 @@ concurrency:
   group: measure-words-pictures
   cancel-in-progress: true
 jobs:
-  take-pictures:
-    name: Take Pictures
+  run-walk:
+    name: Run Walk
     if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
     runs-on: ${{ vars.RUNNER_ROLE_HOSTED_BUILD || 'ubuntu-24.04' }}
     timeout-minutes: 20
