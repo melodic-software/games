@@ -192,6 +192,25 @@ test("the person hears that a moving picture stands still", inBrowser, async (t)
   assert.equal(await picturesOf(page).count(), 1);
 });
 
+test("A file that went while it was read kept every later one out.", inBrowser, async (t) => {
+  const page = await openBox(t);
+  await page.evaluate((base64) => {
+    const { takeFiles }: WritingBox = Reflect.get(globalThis, "box");
+    const bytes = Uint8Array.from(atob(base64), (letter) => letter.charCodeAt(0));
+    const [gone, next] = ["gone.gif", "next.gif"].map(
+      (name) => new File([bytes], name, { type: "image/gif" }),
+    );
+    if (gone && next) {
+      gone.slice = () => {
+        throw new DOMException("The file is gone.", "NotReadableError");
+      };
+      takeFiles([gone, next]);
+    }
+  }, redIn("gif"));
+  await picturesOf(page).nth(1).waitFor();
+  assert.equal(await picturesOf(page).count(), 2);
+});
+
 test("Every picture that could be opened was called by its type.", inBrowser, async (t) => {
   const page = await openBox(t);
   await page.evaluate(async () => {

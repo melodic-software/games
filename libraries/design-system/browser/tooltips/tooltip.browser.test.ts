@@ -141,6 +141,7 @@ test("a tooltip names a key that is not written on the control", () => {
     key: "",
     description: "Draws",
   });
+  assert.equal(linesOf({ ...seen, key: "D", description: "" }), undefined);
 });
 
 test("A tooltip said again what stood on the control.", () => {
@@ -437,6 +438,16 @@ test("a mouse can go onto the tooltip and read on", inBrowser, async (t) => {
   assert.equal(await isOpen(page), false);
   await page.clock.runFor(1);
   assert.equal(await isOpen(page), true);
+  await moveTo(page, await onTooltip(page));
+  await page.clock.runFor(longAfter);
+  assert.equal(await isOpen(page), true);
+});
+
+test("What a key had opened went when the mouse came to read it.", inBrowser, async (t) => {
+  const page = await openWithMouse(t);
+  await page.keyboard.press("Tab");
+  await page.clock.runFor(wait);
+  await moveTo(page, save);
   await moveTo(page, await onTooltip(page));
   await page.clock.runFor(longAfter);
   assert.equal(await isOpen(page), true);

@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { type AddressInfo, connect, createServer } from "node:net";
+import { join } from "node:path";
 import { Duplex } from "node:stream";
 import test, { describe } from "node:test";
 
-import { ask, withNetwork } from "./fixtures/ask.ts";
+import { ask, newFolder, withNetwork } from "./fixtures/ask.ts";
 import { askForSocket, openEcho } from "./fixtures/socket.ts";
 import { serveLocally } from "./index.ts";
 
@@ -98,6 +99,25 @@ describe("a WebSocket connection", withNetwork, () => {
       assert.match(answer, new RegExp(`^HTTP/1\\.1 ${status} `));
     }
     assert.deepEqual(heard.match(/^GET \S+/gm), ["GET /talk"]);
+  });
+
+  test("A page was cut off without a word when its program did not run.", async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const answers = { "WEBSOCKET /talk": () => connect(join(newFolder(), "tool.sock")) };
+    const { address } = cleanUp.use(await serveLocally({ port: 0, answers }));
+    const warned = once(process, "warning");
+    assert.equal(await askForSocket(address, "/talk"), 500);
+    const [{ message }] = await warned;
+    assert.match(message, /ENOENT/);
+  });
+
+  test("A server without sockets refused a request that offered another protocol.", async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { address } = cleanUp.use(
+      await serveLocally({ port: 0, answers: { "GET /value": () => 1 } }),
+    );
+    const headers = { connection: "upgrade", upgrade: "h2c" };
+    assert.equal((await ask(address, "/value", { headers })).status, 200);
   });
 
   test("Another page talked to the program.", async () => {

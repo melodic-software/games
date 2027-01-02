@@ -20,11 +20,10 @@ const plain = (words: string): string => words.replaceAll(/\s+/g, " ").trim();
 
 export function linesOf(seen: Seen): Lines | undefined {
   const [name, words, description] = [seen.name, seen.words, seen.description].map(plain);
-  const unwritten = plain(seen.unwrittenKey ?? "");
+  const key = plain(seen.key);
+  const unwritten = key ? "" : plain(seen.unwrittenKey ?? "");
   const first =
-    name && (name !== words || unwritten)
-      ? { name, key: plain(seen.key) || unwritten }
-      : { name: "", key: "" };
+    name && (name !== words || unwritten) ? { name, key: key || unwritten } : { name: "", key: "" };
   const second = description && ![name, words].includes(description) ? description : "";
   return first.name || second ? { ...first, description: second } : undefined;
 }

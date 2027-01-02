@@ -47,7 +47,7 @@ test("The list of keys had keys that did nothing in this round.", () => {
   assert.equal(new Set(all).size, all.length, "One key must not mean two things.");
 });
 
-test("A round of films or sounds alone has no key that comes closer", () => {
+test("A round of videos or sounds alone has no key that comes closer", () => {
   const shows = [plannedShow("song", { kind: "sound", widths: [] })];
   const round = planWith(plannedQuestion([plannedOption("a", { shows })]));
   assert.ok(!keysOf(round).includes("Z"));

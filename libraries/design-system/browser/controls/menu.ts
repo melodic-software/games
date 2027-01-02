@@ -38,6 +38,9 @@ export function openMenu(
   }
   const listening = new AbortController();
   const close = (): void => {
+    if (listening.signal.aborted) {
+      return;
+    }
     node.remove();
     closings.delete(beside);
     listening.abort();

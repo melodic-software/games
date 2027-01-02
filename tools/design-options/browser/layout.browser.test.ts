@@ -176,6 +176,31 @@ test(
   },
 );
 
+test("In a narrow window a field covered its hint.", inBrowser, async (t) => {
+  const { page } = await openRoundPage(t);
+  await press(page, "2");
+  for (const [width, height] of [
+    [1280, 720],
+    [1000, 700],
+    [700, 900],
+    [390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.waitForTimeout(300);
+    const fields = await boxesOf(page, ".labeled .field");
+    const others = await boxesOf(
+      page,
+      ".labeled small, .labeled > span:first-child, .answer footer",
+    );
+    assert.equal(fields.length, 2);
+    assert.deepEqual(
+      others.filter((other) => fields.some((field) => doMeet(field, other))),
+      [],
+      `${width}x${height}`,
+    );
+  }
+});
+
 test("The last page cut off the edges of what was chosen.", inBrowser, async (t) => {
   const { page } = await openRoundPage(t);
   await press(page, "2 y 3 n r");

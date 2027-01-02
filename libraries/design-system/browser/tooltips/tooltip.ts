@@ -131,7 +131,10 @@ function makeTooltip() {
       clearTimeout(closing);
       closing = window.setTimeout(close, leaveMilliseconds);
     },
-    stay: (): void => clearTimeout(closing),
+    stay(): void {
+      clearTimeout(closing);
+      node.inert = false;
+    },
     remove(): void {
       close();
       texts.disconnect();
