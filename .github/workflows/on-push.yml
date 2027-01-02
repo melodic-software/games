@@ -25,7 +25,10 @@ jobs:
           fetch-depth: 0
       - name: Go to the state before
         if: ${{ matrix.state == 'before' }}
-        run: git checkout origin/main -- libraries tools/design-options tools/image-generation tools/page-audit tools/command-runner package.json package-lock.json
+        run: |
+          rm -rf libraries tools
+          git checkout origin/main -- libraries tools package.json package-lock.json
+          git checkout "$GITHUB_SHA" -- libraries/message-composer/browser/look.browser.test.ts libraries/tuning-panel/browser/look.browser.test.ts tools/design-options/browser/look.browser.test.ts tools/image-generation/commands/review/look.test.ts
       - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
