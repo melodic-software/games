@@ -58,9 +58,6 @@
 .row > .number-window {
   grid-area: window;
 }
-.number-window:hover {
-  background: var(--glass-lit);
-}
 .number-window input {
   flex: 1;
   align-self: stretch;
