@@ -108,6 +108,7 @@ export function openDrafts(given: Given): OwnDrafts {
   const filesOfUndone = new Map<string, UnstoredFile>();
   let lastTurned: string | undefined;
   let timesBegun = 0;
+  let lastDeletion: Step | undefined;
 
   const isWanted = (item: Comment | Reply): boolean =>
     !deleted.has(item.id) && (isWorthKeeping(item) || (added.has(item.id) && isWorthSending(item)));
@@ -799,7 +800,17 @@ export function openDrafts(given: Given): OwnDrafts {
         setMarks(after);
       }
     },
-    deleteDraft: deleteOne,
+    deleteDraft(id) {
+      const stepBefore = steps.at(-1);
+      deleteOne(id);
+      const step = steps.at(-1);
+      lastDeletion = step === stepBefore ? undefined : step;
+    },
+    lastDeleted() {
+      const id = lastDeletion?.item.id;
+      const isLast = draft === undefined && steps.at(-1) === lastDeletion;
+      return id !== undefined && isLast && deleted.has(id) ? id : undefined;
+    },
     mark(made) {
       const editing = draft?.item.motivation === "commenting" ? draft.item : undefined;
       if (!("isChange" in made.gesture)) {

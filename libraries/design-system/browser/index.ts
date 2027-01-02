@@ -5,6 +5,7 @@ export { hearContextMenus, isMenuKey, type PointInWindow } from "./controls/cont
 export { type CountBadge, countBadge } from "./controls/count-badge.ts";
 export { type IconName, icon, type OwnIcon } from "./controls/icon.ts";
 export { type MenuRow, openMenu } from "./controls/menu.ts";
+export { type Anchor, type NoticeAction, openNotices } from "./controls/notice.ts";
 export { type RadioGroup, radioGroup } from "./controls/radio-group.ts";
 export { type ResetButton, resetButton } from "./controls/reset-button.ts";
 export { followDrag } from "./controls/sliders/drag.ts";
@@ -13,6 +14,7 @@ export { type SliderWithReset, sliderWithReset } from "./controls/sliders/slider
 export { thumbwheel } from "./controls/sliders/thumbwheel.ts";
 export { openZoomPlace, type ZoomPlace } from "./controls/zoom-view.ts";
 export { make, say } from "./dom/element.ts";
+export { focusedNow } from "./dom/shadow-root.ts";
 export { type Drafts, keepDrafts } from "./drafts/drafts.ts";
 export { hasStopped, reasonOf } from "./error-message.ts";
 export { hasTouchKeys, isEnterToSend } from "./keyboard-shortcuts/enter-to-send.ts";

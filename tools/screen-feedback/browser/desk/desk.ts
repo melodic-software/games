@@ -1,3 +1,5 @@
+import { openNotices } from "@melodic-software/design-system";
+
 import { pageOf } from "../../core/about.ts";
 import { newIdAlsoOnPlainHttp, newReply } from "../../core/annotation.ts";
 import type { CommentKinds } from "../../core/comment-kinds.ts";
@@ -149,6 +151,7 @@ export function openDesk({
     settings,
     keepSetting,
     tellTrouble: (words, at) => panel.tellTrouble(words, at),
+    tellDone: (words, anchor, action) => notices.tell(words, anchor, action),
     openThread,
     listed(comments): void {
       listed = comments;
@@ -181,6 +184,7 @@ export function openDesk({
   };
   const keepPlacement: KeepPlacement = (window, change) => keepSetting(`windows.${window}`, change);
   const parts = slices.flatMap((slice) => slice(desk));
+  const notices = openNotices();
   const contextMenus = openContextMenus({
     root,
     parts: parts.filter((part) => part.place === "context-menu"),
@@ -189,7 +193,7 @@ export function openDesk({
     signal,
   });
   const panel = openPanel(
-    parts.filter((part) => part.place !== "context-menu"),
+    parts.filter((part) => part.place !== "context-menu" && part.place !== "conversation"),
     {
       root,
       keepPlacement,
@@ -199,6 +203,7 @@ export function openDesk({
     },
   );
   const editor = openConversation(desk, {
+    keys: parts.filter((part) => part.place === "conversation"),
     home: panel.home,
     boxesOfCallouts,
     keepPlacement,
@@ -310,6 +315,7 @@ export function openDesk({
       returnFocus.go();
     }
     followOpened();
+    notices.check();
   }
   function followOpened(): void {
     const next = JSON.stringify([written?.item.id, drafts.timesBegun()]);
@@ -353,7 +359,7 @@ export function openDesk({
     show(next: View): void {
       if (!view) {
         panel.enter();
-        root.append(late.node, fileView.node);
+        root.append(late.node, fileView.node, notices.node);
         editor.enter();
       }
       const { connection: before = "connected", tool: toolBefore } = view ?? {};
@@ -424,13 +430,14 @@ export function openDesk({
     placeEditor: editor.place,
     expand: panel.expand,
     letsGo: late.letsGo,
-    undoesByKey: undoByKey(root, drafts),
+    undo: undoByKey(root, drafts),
     leftBehind: (): LeftBehind => ({ ...drafts.leftBehind(), responses: responses.all() }),
     stop(): void {
       warn(false);
       editor.stop();
       panel.stop();
       fileView.stop();
+      notices.close();
     },
   };
 }

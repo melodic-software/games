@@ -22,7 +22,7 @@ const wordsIn = (field: Element): string[] =>
     .map((text) => text.trim())
     .filter(({ length }) => length >= fewestLetters);
 
-function writtenOn([target]: readonly EventTarget[]): Element | undefined {
+export function writtenOn([target]: readonly EventTarget[]): Element | undefined {
   if (!(target instanceof Element)) {
     return undefined;
   }

@@ -1,4 +1,5 @@
 import {
+  focusedNow,
   hearContextMenus,
   type MenuRow,
   make,
@@ -25,6 +26,7 @@ export function openContextMenus({ root, parts, marksAt, view, signal }: Given) 
   root.append(pagePlace);
   let close = (): void => undefined;
   let menu: Element | null = null;
+  let focusBefore: HTMLElement | undefined;
 
   function open(beside: HTMLElement, rowsBefore: readonly MenuRow[], at?: PointInWindow): boolean {
     const now = view();
@@ -32,11 +34,16 @@ export function openContextMenus({ root, parts, marksAt, view, signal }: Given) 
     const own = sections.flatMap((section) =>
       parts.filter((part) => part.about.includes(about) && part.section === section),
     );
-    const rows = now ? [...rowsBefore, ...own.flatMap((part) => part.actionsOn(id, now))] : [];
+    const box = at ? new DOMRect(at.x, at.y) : beside.getBoundingClientRect();
+    const anchor = { getBoundingClientRect: () => box };
+    const rows = now
+      ? [...rowsBefore, ...own.flatMap((part) => part.actionsOn(id, now, anchor))]
+      : [];
     if (!now || rows.length === 0) {
       return false;
     }
     const name = own.map((part) => part.nameOf?.(id, now)).find(Boolean) ?? "";
+    focusBefore = focusedNow(root);
     close = openMenu(keyOf(beside), name, rows, { at });
     menu = root.querySelector("[role=menu]");
     return true;
@@ -67,6 +74,7 @@ export function openContextMenus({ root, parts, marksAt, view, signal }: Given) 
       const isOpen = menu?.isConnected === true;
       if (isOpen) {
         close();
+        focusBefore?.focus({ preventScroll: true });
       }
       return isOpen;
     },

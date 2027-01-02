@@ -1,5 +1,5 @@
 import { make } from "../dom/element.ts";
-import { focusedIn, rootOf } from "../dom/shadow-root.ts";
+import { focusedIn, focusedNow, rootOf } from "../dom/shadow-root.ts";
 import { placeBesideButton } from "../placement/place-beside.ts";
 import type { PointInWindow } from "./context-menu.ts";
 
@@ -45,6 +45,8 @@ export function openMenu(
     }
   }
   const listening = new AbortController();
+  const root = rootOf(beside);
+  const focusBefore = focusedNow(root);
   const close = (): void => {
     node.remove();
     closings.delete(beside);
@@ -54,6 +56,9 @@ export function openMenu(
   const goBack = (): void => {
     close();
     beside.focus({ preventScroll: true });
+    if (root.activeElement !== beside) {
+      focusBefore?.focus({ preventScroll: true });
+    }
   };
   const keys = rows.map(({ words, help, note, isOn, isOff = false, choose }) => {
     const key = make(
@@ -112,7 +117,6 @@ export function openMenu(
       goBack();
     }
   });
-  const root = rootOf(beside);
   root.append(node);
   closings.set(beside, close);
   const place = at && { getBoundingClientRect: () => new DOMRect(at.x, at.y) };

@@ -1,4 +1,5 @@
 import type { Desk } from "../slice.ts";
+import { writtenOn } from "../surface/typed-now.ts";
 
 type Act = "undo" | "redo";
 
@@ -14,6 +15,7 @@ function actOf({ ctrlKey, metaKey, altKey, shiftKey, key }: KeyboardEvent): Act 
 }
 
 export function undoByKey(root: ShadowRoot, drafts: Desk["drafts"]) {
+  let deletedBeforeLastAct: string | undefined;
   const isPossible = { undo: drafts.canUndo, redo: drafts.canRedo };
   function takes(event: KeyboardEvent): boolean {
     const act = actOf(event);
@@ -24,10 +26,26 @@ export function undoByKey(root: ShadowRoot, drafts: Desk["drafts"]) {
     void drafts[act]();
     return true;
   }
+  for (const type of ["pointerdown", "keydown"]) {
+    root.addEventListener(
+      type,
+      () => {
+        deletedBeforeLastAct = drafts.lastDeleted();
+      },
+      true,
+    );
+  }
   root.addEventListener("keydown", (event) => {
     if (!(event.target instanceof HTMLTextAreaElement)) {
       takes(event as KeyboardEvent);
     }
   });
-  return takes;
+  return {
+    takes,
+    takesAfterDeletion(event: KeyboardEvent): boolean {
+      const deleted = drafts.lastDeleted();
+      const isLastAct = deleted !== undefined && deleted !== deletedBeforeLastAct;
+      return isLastAct && !writtenOn(event.composedPath()) && takes(event);
+    },
+  };
 }

@@ -15,6 +15,12 @@ export function focusedIn(node: Node): Element | null {
   return isShadow(root) ? root.activeElement : null;
 }
 
+/** What has the keyboard, in the screen or on the page around it. */
+export function focusedNow(root: ShadowRoot): HTMLElement | undefined {
+  const focused = root.activeElement ?? document.activeElement;
+  return focused instanceof HTMLElement ? focused : undefined;
+}
+
 /** The host of a screen, asked from a part inside it or from the host itself. */
 export function hostOf(node: Node): Element {
   const root = node.getRootNode();

@@ -4,7 +4,7 @@ import { threadIdOf } from "../../core/log.ts";
 import { timeOfLastReply } from "../../core/unread-reply.ts";
 import { quietButton } from "../keys.ts";
 import type { PaneOffer } from "../panes/panes.ts";
-import type { CalloutsOnPage, Desk, View } from "../slice.ts";
+import type { CalloutsOnPage, ConversationKey, Desk, View } from "../slice.ts";
 import { word } from "../strings.ts";
 import { hasPlaceHere } from "../surface/describe.ts";
 import { openEditor } from "./editor.ts";
@@ -23,6 +23,7 @@ interface Around {
   readonly keepPlacement: KeepPlacement;
   readonly neighborsOf: (opened: string) => Neighbors;
   readonly kindsNow: () => CommentKinds | undefined;
+  readonly keys: readonly ConversationKey[];
 }
 
 function keysBetween(
@@ -77,10 +78,10 @@ function markRead({ drafts, session }: Desk<"markRead">, { comments, lastRead }:
 
 export function openConversation(
   desk: Desk<"useTool" | "withdraw" | "pass" | "hide" | "markRead">,
-  { home, boxesOfCallouts, keepPlacement, neighborsOf, kindsNow }: Around,
+  { home, boxesOfCallouts, keepPlacement, neighborsOf, kindsNow, keys }: Around,
 ) {
   const between = keysBetween(desk, neighborsOf);
-  const editor = openEditor(desk, { root: home.root, boxesOfCallouts, kindsNow });
+  const editor = openEditor(desk, { root: home.root, boxesOfCallouts, kindsNow, keys });
   const { node, handle, place: standAtMark } = editor;
   const pane = home.paneOf(conversation.name);
   pane.node.append(pane.heading);

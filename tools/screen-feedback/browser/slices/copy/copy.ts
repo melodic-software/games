@@ -1,4 +1,4 @@
-import { make, type OwnIcon, say } from "@melodic-software/design-system";
+import { type Anchor, make, type OwnIcon, say } from "@melodic-software/design-system";
 import { strToU8, zipSync } from "fflate";
 
 import { hasBody, timeNow } from "#core/annotation.ts";
@@ -42,7 +42,7 @@ function download(content: Uint8Array<ArrayBuffer>, name: string): void {
   setTimeout(() => URL.revokeObjectURL(address), patienceMilliseconds);
 }
 
-export const copy: PanelSlice<never> = ({ drafts, files, explain, tellTrouble }) => {
+export const copy: PanelSlice<never> = ({ drafts, files, explain, tellDone }) => {
   let last: View | undefined;
   const told = make("p", { class: "told", role: "status" });
 
@@ -96,6 +96,24 @@ export const copy: PanelSlice<never> = ({ drafts, files, explain, tellTrouble })
       say(told, word("copy.notCopied"));
     }
   }
+  async function copyOne(id: string, anchor: Anchor): Promise<void> {
+    await drafts.areKept(id);
+    const known = last?.comments.get(id);
+    if (!known) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(commentsAsText([known]));
+      tellDone(word("copy.copied"), anchor);
+    } catch {
+      tellDone(word("copy.oneNotCopied"), anchor);
+    }
+  }
+  let opened = "";
+  const openedKey = quietButton(
+    { words: "", icon: sheets, name: word("copy.text"), help: word("copy.oneHelp") },
+    () => void copyOne(opened, openedKey),
+  );
   const run = (act: () => Promise<void>) => (): void => {
     say(told, "");
     act().catch((error: unknown) => say(told, explain(error)));
@@ -122,21 +140,25 @@ export const copy: PanelSlice<never> = ({ drafts, files, explain, tellTrouble })
       },
     },
     {
+      node: openedKey,
+      place: "conversation",
+      show(comment, view) {
+        last = view;
+        opened = comment;
+        openedKey.disabled = !view.comments.has(comment);
+      },
+    },
+    {
       place: "context-menu",
       about: ["mark", "comment"],
       section: "change",
-      actionsOn(id, { comments }) {
-        const known = comments.get(id);
-        return known
+      actionsOn(id, { comments }, anchor) {
+        return comments.has(id)
           ? [
               {
                 words: word("copy.text"),
                 help: word("copy.oneHelp"),
-                choose() {
-                  navigator.clipboard
-                    .writeText(commentsAsText([known]))
-                    .catch(() => tellTrouble(word("copy.oneNotCopied")));
-                },
+                choose: () => void copyOne(id, anchor),
               },
             ]
           : [];

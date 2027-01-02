@@ -39,18 +39,27 @@ export const waysToRemoveComment = ({
   drafts,
   session,
   tellTrouble,
+  tellDone,
   explain,
 }: Desk<"withdraw">): ContextActions => ({
   ...onComment,
   section: "remove",
-  actionsOn(id, { comments }) {
+  actionsOn(id, { comments }, anchor) {
     const known = comments.get(id);
     if (!known || known.status === "withdrawn") {
       return [];
     }
     const draft = known.drafts.at(-1);
     if (draft) {
-      const choose = (): void => drafts.deleteDraft(draft.id);
+      const choose = (): void => {
+        drafts.deleteDraft(draft.id);
+        tellDone(word("menu.deleted"), anchor, {
+          words: word("marks.undo"),
+          help: word("undo.help"),
+          isOffered: () => drafts.lastDeleted() === draft.id,
+          act: () => void drafts.undo(),
+        });
+      };
       return [{ words: word("write.delete"), help: word("write.deleteHelp"), choose }];
     }
     const choose = (): void => {

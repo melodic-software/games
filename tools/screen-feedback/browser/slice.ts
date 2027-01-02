@@ -1,4 +1,10 @@
-import type { IconName, MenuRow, OwnIcon } from "@melodic-software/design-system";
+import type {
+  Anchor,
+  IconName,
+  MenuRow,
+  NoticeAction,
+  OwnIcon,
+} from "@melodic-software/design-system";
 import type { FileLimits, PictureLimits } from "@melodic-software/message-composer";
 
 import type { LookValues } from "../core/built-in.ts";
@@ -79,6 +85,7 @@ export interface Drafts {
   redo(): Promise<void>;
   clearMarks(): void;
   deleteDraft(id?: string): void;
+  lastDeleted(): string | undefined;
   write(words: string): void;
   revise(item: Comment | Reply): void;
   attach(id: string, file: UnstoredFile & { readonly type: string }): void;
@@ -122,6 +129,7 @@ export interface Desk<Call extends keyof PanelCalls = keyof PanelCalls> {
   settings(): Values;
   keepSetting(name: string, value: unknown): void;
   tellTrouble(words: string, at?: HTMLElement): void;
+  tellDone(words: string, anchor: Anchor, action?: NoticeAction): void;
   openThread(comment: string): void;
   listed(comments: readonly KnownComment[]): void;
   focusPanel(): void;
@@ -176,10 +184,16 @@ export interface ContextActions {
   readonly about: readonly string[];
   readonly section: "open" | "change" | "remove";
   nameOf?(id: string, view: View): string | undefined;
-  actionsOn(id: string, view: View): readonly MenuRow[];
+  actionsOn(id: string, view: View, anchor: Anchor): readonly MenuRow[];
 }
+export interface ConversationKey {
+  readonly place: "conversation";
+  readonly node: HTMLElement;
+  show(comment: string, view: View): void;
+}
+export type Part = Contribution | ContextActions | ConversationKey;
 export interface PanelSlice<Call extends keyof PanelCalls = keyof PanelCalls> {
-  (desk: Desk<Call>): Contribution | readonly (Contribution | ContextActions)[];
+  (desk: Desk<Call>): Contribution | readonly Part[];
   readonly settings?: readonly SettingName[];
   readonly inside?: readonly PanelSlice[];
 }

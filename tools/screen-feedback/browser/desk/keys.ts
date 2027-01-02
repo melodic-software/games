@@ -65,7 +65,7 @@ export function openKeys(given: Given) {
     },
     takesKey(event: KeyboardEvent): boolean {
       const { ctrlKey, metaKey, altKey, key } = event;
-      if (isOn() && desk?.undoesByKey(event)) {
+      if (isOn() ? desk?.undo.takes(event) : desk?.undo.takesAfterDeletion(event)) {
         return true;
       }
       const isForBrowser = key === "Tab" || (/^F\d+$/.test(key) && !isMenuKey(event));

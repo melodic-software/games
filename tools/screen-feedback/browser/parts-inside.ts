@@ -1,6 +1,6 @@
-import type { ContextActions, Contribution, Desk, PanelPart, PanelSlice, View } from "./slice.ts";
+import type { Desk, PanelPart, PanelSlice, Part, View } from "./slice.ts";
 
-const isInside = (part: Contribution | ContextActions): part is PanelPart =>
+const isInside = (part: Part): part is PanelPart =>
   part.place === "first" || part.place === "body" || part.place === "header";
 
 export function partsInside(slices: readonly PanelSlice[], desk: Desk) {

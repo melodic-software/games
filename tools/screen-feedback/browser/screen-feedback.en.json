@@ -256,6 +256,7 @@
   "copy.oneNotCopied": "Not copied. Use Copy as text in Settings instead.",
   "menu.comment": "Comment {$number}",
   "menu.open": "Open",
+  "menu.deleted": "Deleted",
   "menu.withdraw": "Withdraw",
   "menu.withdrawHelp": "The agent hears that this no longer counts",
   "menu.page": "Page",

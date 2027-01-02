@@ -32,6 +32,15 @@ async function heardByPage(page: Page): Promise<() => Promise<string[]>> {
   return () => page.evaluate(() => Reflect.get(globalThis, "rightClicked") as string[]);
 }
 
+const noticeOf = (person: Person): Promise<{ words: string; at: Point } | undefined> =>
+  person.look((root) => {
+    const notice = root.querySelector(".notice");
+    const { x = 0, y = 0 } = notice?.getBoundingClientRect() ?? {};
+    return notice ? { words: notice.textContent, at: { x, y } } : undefined;
+  });
+const focusedOnPage = (page: Page): Promise<string | undefined> =>
+  page.evaluate(() => document.activeElement?.id);
+
 for (const kind of kinds) {
   suite(`context menus in ${kind}`, { skip: whyNot(kind) }, () => {
     async function openWithComment(cleanUp: AsyncDisposableStack) {
@@ -52,17 +61,73 @@ for (const kind of kinds) {
       async () => {
         await using cleanUp = new AsyncDisposableStack();
         const { page, person, rows } = await openWithComment(cleanUp);
-        await rightClick(page, await person.pinAt("1"));
+        const pin = await person.pinAt("1");
+        await rightClick(page, pin);
         assert.deepEqual(await valueAtLast(rows, onMark), onMark);
         await person.press("Delete");
         await person.shows([]);
         assert.deepEqual(await rows(), []);
-        await person.press("Settings");
+        const { words, at } = (await noticeOf(person)) ?? assert.fail("It says nothing");
+        assert.equal(words, "DeletedUndo");
+        assert.ok(Math.hypot(at.x - pin.x, at.y - pin.y) < 20, JSON.stringify({ at, pin }));
         await person.press("Undo");
         await person.shows(["1"]);
         assert.deepEqual(await person.numbers(), ["1"]);
+        assert.equal(await noticeOf(person), undefined);
       },
     );
+
+    test("Ctrl+Z on the page undoes a deletion that was the last act", limits, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person } = await openWithComment(cleanUp);
+      await page.evaluate(() => {
+        const undone: string[] = [];
+        Object.assign(globalThis, { undone });
+        document.addEventListener("keydown", ({ key }) => key === "z" && undone.push(key));
+      });
+      const undone = () => page.evaluate(() => Reflect.get(globalThis, "undone") as string[]);
+      async function deleteIt(): Promise<void> {
+        await rightClick(page, await person.pinAt("1"));
+        await person.press("Delete");
+        await person.shows([]);
+      }
+      await deleteIt();
+      await page.keyboard.press("Control+z");
+      await person.shows(["1"]);
+      assert.deepEqual(await undone(), []);
+      await person.press("Close");
+      await person.seesNoLonger("Send now");
+      await deleteIt();
+      await page.focus("#note");
+      await page.keyboard.press("Control+z");
+      assert.deepEqual(await undone(), ["z"], "a field of the page keeps its own undo");
+      await person.press("Settings");
+      await page.mouse.click(600, 20);
+      await page.keyboard.press("Control+z");
+      assert.deepEqual(await undone(), ["z", "z"], "after another act the key is of the page");
+      assert.deepEqual(await person.numbers(), []);
+    });
+
+    test("one comment is copied from its menu and from itself", limits, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person } = await openWithComment(cleanUp);
+      if (kind === "chromium") {
+        await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+      }
+      const words = async () => (await noticeOf(person))?.words;
+      await rightClick(page, await person.pinAt("1"));
+      await person.press("Copy as text");
+      assert.equal(await valueAtLast(words, "Copied"), "Copied");
+      await rightClick(page, await person.pinAt("1"));
+      await person.press("Open");
+      await person.write(" and there");
+      await person.press("Copy as text");
+      assert.equal(await valueAtLast(words, "Copied"), "Copied");
+      if (kind === "chromium") {
+        const copied = await page.evaluate(() => navigator.clipboard.readText());
+        assert.equal(copied.split("\n")[1], "1. Save: Here and there (Draft)");
+      }
+    });
 
     test(
       "the keyboard opens the menu of a comment in the list, and Escape leads back",
@@ -97,6 +162,17 @@ for (const kind of kinds) {
       await page.mouse.click(600, 600);
       assert.deepEqual(await rows(), [], "a press beside it only closes it");
       await person.shows(["1"]);
+      await page.focus("#note");
+      for (const open of [
+        () => rightClick(page, heading),
+        () => page.keyboard.press("Shift+F10"),
+      ]) {
+        await open();
+        await valueAtLast(rows, onPage);
+        await page.keyboard.press("Escape");
+        assert.deepEqual(await rows(), []);
+        assert.equal(await focusedOnPage(page), "note", "the focus is back where it was");
+      }
       await rightClick(page, heading);
       await person.press("Comment here");
       await person.write("Larger");
