@@ -12,6 +12,7 @@ const rule = [
   "PRIMARY: Windows records each write and each delete in the folder of the ordinary profile (User Data, Default) and in its registry key (PreferenceMACs, Default), with the process.",
   "One of them by a process of our tests, or of the browser that they start, means: we are the cause. None, while writes of the ordinary Chrome are recorded in each round beside our tests, means: we are not.",
   "A process belongs to our tests when it, or one above it, is the program that runs them, or when its own user data folder is one of the tests. A write by a process of neither side is named, and the question stays open until it is explained.",
+  "Everywhere else in the watched places our tests may write in one place only: the registry key PreferenceMACs, Toolbox, which bears the name of their own profile. Any other place, above all a file in User Data, is a finding.",
   "Control: a process of our tree plants a file, a value and a delete. All three must be recorded as ours on every machine, or the run is void.",
   "SECONDARY, description only: which names change in (a) an ordinary Chrome alone and (b) the same Chrome beside our tests. Hashes of all extensions that were there after the warm-up count as one kind when they change together.",
   "A round in which the tests fail is a finding of its own, and its output is kept.",
@@ -147,6 +148,8 @@ function withBatchAsOne(changed: readonly string[], extensions: readonly string[
 
 const isOfProfile = ({ place }: Write): boolean =>
   /\\User Data\\Default(\\|$)|\\PreferenceMACs\\Default(\\| |$)/i.test(place);
+const coarseOf = (place: string): string =>
+  /(?:User Data|PreferenceMACs)(?:\\[^\\|]+)?/i.exec(place)?.[0].trim() ?? place;
 function countBy(all: readonly string[]): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const one of all) {
@@ -180,9 +183,9 @@ type Audit = ReturnType<typeof openAudit>;
 function tellWrites(when: string, writes: readonly Write[]): void {
   const own = writes.filter(isOfProfile);
   const others = own.filter(({ writer }) => writer !== "person");
-  const beside = writes.filter((one) => !isOfProfile(one));
   say(`WRITES ${when} ${JSON.stringify(countBy(own.map(({ writer }) => writer)))}`);
-  say(`WRITES ELSEWHERE ${when} ${JSON.stringify(countBy(beside.map(({ writer }) => writer)))}`);
+  const places = writes.map(({ writer, place }) => `${writer} ${coarseOf(place)}`);
+  say(`PLACES ${when} ${JSON.stringify(countBy(places))}`);
   for (const line of Object.keys(countBy(others.map((one) => JSON.stringify(one)))).slice(0, 40)) {
     say(`WRITER ${when} ${line}`);
   }
