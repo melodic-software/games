@@ -10,6 +10,7 @@ declare const VERSION: number;
 export const drivenWays: Omit<Ways, "slices"> = {
   session: (around) => sessionOverDriver(NAMES, { ...around, version: VERSION }),
   adapter: pageWorld(NAMES.world),
+  hasAgent: true,
   hasReplies: true,
   hasRepository: true,
   marksFrames: false,

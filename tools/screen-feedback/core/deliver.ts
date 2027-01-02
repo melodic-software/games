@@ -1,4 +1,4 @@
-import type { Item } from "./annotation.ts";
+import type { DeliveredReply, Item } from "./annotation.ts";
 import type { AgentSession } from "./contracts.ts";
 import { threadIdOf } from "./log.ts";
 import type { WaitingBatch } from "./query.ts";
@@ -20,12 +20,16 @@ interface Waiting {
 }
 /**
  * "send" gives a request up after the 30 seconds of patienceMilliseconds, or later when its pictures
- * need longer on a slow line. Then the same is sent again, with the same "id". What the person changes and sends later has another one. "request" is the id
- * that the page gave the request that an answer or a question belongs to.
+ * need longer on a slow line. Then the same is sent again, with the same "id". What the person
+ * changes and sends later has another one. "request" is the id that the page gave the request that
+ * an answer or a question belongs to. A delivery that also brings replies has "onReply": it calls
+ * "hear" with each reply to what this person sent, and with nobody else's. The same reply can come
+ * again and is shown once. A reply to what this browser did not send is not shown.
  */
 export interface Delivery {
   send(one: Waiting, isLeaving: boolean): Promise<Arrival>;
   outlivesPage(one: Waiting): boolean;
+  onReply?(hear: (reply: DeliveredReply) => void): void;
 }
 export interface Deliveries {
   readonly isSending: boolean;

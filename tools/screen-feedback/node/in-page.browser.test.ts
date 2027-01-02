@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { suite, test } from "node:test";
 
 import { browserNamed } from "@melodic-software/browser-launcher";
 
+import type { DeliveredReply } from "../core/annotation.ts";
 import { changedRequest } from "../core/fixtures/changed-request.ts";
 import type { FeedbackRequest } from "../core/generated/feedback-request.ts";
 import { bundle } from "./bundle.ts";
@@ -22,14 +24,20 @@ async function pageThatSends(cleanUp: AsyncDisposableStack) {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const came: Report[] = [];
   await page.exposeFunction("sendReport", (report: Report) => void came.push(report));
-  async function open(how: { readonly isOffline: boolean; readonly asked?: FeedbackRequest }) {
+  async function open(how: {
+    readonly isOffline: boolean;
+    readonly bringsReplies?: boolean;
+    readonly asked?: FeedbackRequest;
+  }) {
     await page.goto(`${site}/next`);
     await page.evaluate((given) => Object.assign(globalThis, given), how);
     await page.addScriptTag({ content: script, type: "module" });
     await page.waitForSelector("[data-screen-feedback]", { state: "attached" });
     return personAt(page);
   }
-  return { came, open };
+  const say = (reply: DeliveredReply): Promise<unknown> =>
+    page.evaluate((detail) => dispatchEvent(new CustomEvent("reply", { detail })), reply);
+  return { came, open, say };
 }
 
 suite("a page that sends with its own function", () => {
@@ -56,6 +64,29 @@ suite("a page that sends with its own function", () => {
     assert.equal(report?.text, "Wider");
     assert.equal(report.pictures.length, 1);
     assert.ok((report.pictures[0] ?? 0) > 1000);
+  });
+
+  test("it brings a reply to the comment, and none without onReply", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { came, open, say } = await pageThatSends(cleanUp);
+    const person = await open({ isOffline: false, bringsReplies: true });
+    await person.press("Expand");
+    await person.press("Whole page");
+    await person.write("Wider");
+    await person.press("Add");
+    await person.press("Send all");
+    await person.sees("Sent. Thank you.");
+    const [{ id: inReplyTo } = assert.fail("Nothing came.")] = came;
+    const words = "By how much?";
+    await say({ id: randomUUID(), inReplyTo, status: "question", text: words });
+    await person.sees(words);
+    const filters = (at: typeof person): Promise<number> =>
+      at.look((root) => root.querySelectorAll(".thread-list > .filters").length);
+    assert.equal(await filters(person), 1);
+
+    const without = await open({ isOffline: false });
+    await without.sees("Your comments go to the people who make this page.");
+    assert.equal(await filters(without), 0);
   });
 
   test("it learns which of its requests an answer belongs to", inBrowser, async () => {

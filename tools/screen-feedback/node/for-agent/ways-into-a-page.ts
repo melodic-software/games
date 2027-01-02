@@ -18,19 +18,36 @@ export const waysIntoPage = `How the tool gets into a page:
       "paths". A whole checkout does as well. It needs Node 24, and its packages once:
         npm ci --prefix .shared-files/tools --workspace tools/screen-feedback --omit=dev --ignore-scripts
       What is said is kept in the folder of this user, not in the repository.
-  A page that is online loads one script, and a service gets what is sent. No agent hears it, and the
-      person sees no answer in the page:
+  A page that is online loads one script, and a service gets what is sent. No agent hears it there, and
+      the person sees a reply only with data-replies:
         node .shared-files/tools/tools/screen-feedback/node/build-hosted.ts public/screen-feedback.js
         <script src="/screen-feedback.js" data-repository="example/app"></script>
       The other files that it writes belong beside that one. Each comment is one POST in JSON to
       /v1/intake, or to the address in data-endpoint. On another site, that address has to allow this
       one, with cookies and the header content-type (CORS).
         {"id":"<uuid>","repository":"example/app","message":"Wider","pagePath":"/","viewport":"1280x720",
-         "targetNumber":12,"attachments":[{"filename":"picture-1.png","mimeType":"image/png","bytesBase64":"..."}]}
+         "targetNumber":12,"attachments":[{"filename":"picture-1.png","mimeType":"image/png","bytesBase64":"..."}],
+         "pageState":{"level":3}}
       "id", "repository" and "message" are always there, "targetNumber" with data-issue-number="12",
+      "pageState" when the page hands over its state (browser/adapter.ts),
       and at most ${pictureLimits.most} pictures of ${pictureLimits.mostBytes / 1024 / 1024} MB each, as PNG or WebP. What a
       camera wrote into a photo, such as the place, is gone. The same "id" can come again: store it once. Any JSON with
       a status of 200 to 299 accepts it; 400, 413 or 422 refuses it, and everything else is tried again.
+      "pageState" leads back to the moment of the comment: open the page at "pagePath" and run
+        globalThis.screenFeedback.state.restore(pageState)
+      A service that keeps it says so in its answer: {"pageState":true}. Without that the console shows
+      one error, and the comments after it come without the data and say so. A service that refuses
+      "pageState" gets the comment without it. Of a page that is left, large
+      parts follow: pictures in an entry with "-pictures" after the "id", the state with "-state".
+      data-replies="/v1/replies" is the address of an event stream (EventSource, with cookies) that
+      brings the replies to the person. Each message is one reply, and "inReplyTo" is the "id"
+      of the comment:
+        data: {"id":"<new uuid>","inReplyTo":"<uuid>","status":"question","text":"Which one?"}
+      "status" is in-progress, done, question or declined; the last two need "text". Send all replies to
+      this person each time the stream opens: the same "id" is shown once. Only the service knows who
+      asks: send nobody the replies to another person. The tool shows no reply to a comment that was not
+      sent from this browser. A browser holds six connections to a site over HTTP/1.1, and each tab
+      needs one: use HTTP/2, or close the stream and let "retry:" say when the browser asks again.
       The person should know who can read it: data-notice="Everybody can read this."
       data-request="/visit.json" and data-callouts="/hints.json" name files of the same site, written as
       for the commands request and callouts. build-hosted.ts checks them with --request and --callouts.

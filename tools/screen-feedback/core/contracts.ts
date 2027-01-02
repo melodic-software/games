@@ -1,4 +1,4 @@
-import type { Item, NewAgentReply, Some } from "./annotation.ts";
+import type { DeliveredReply, Item, NewAgentReply, Some } from "./annotation.ts";
 import type { NewCallout } from "./callout.ts";
 import type { ThemeChange } from "./change-themes.ts";
 import type { FilterName, SortingName } from "./comment-list.ts";
@@ -156,6 +156,7 @@ export interface AgentSession {
   acknowledge(batch: string): Promise<void>;
   tellProgress(text: string): Promise<void>;
   reply(replies: Some<NewAgentReply>): Promise<void>;
+  takeReply(reply: DeliveredReply): Promise<void>;
   request(page: string, request: FeedbackRequest): Promise<Request>;
   withdraw(request: string): Promise<void>;
   showCallouts(page: string, callouts: readonly NewCallout[]): Promise<readonly Callout[]>;

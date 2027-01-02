@@ -11,6 +11,7 @@ test("each part of the script tag arrives in its field", () => {
     notice: "Only we read this.",
     request: "/first-visit.json",
     callouts: "callouts.json",
+    replies: "/v1/replies",
     textSize: "120",
     commentKinds: "fix=Fix, idea=Good idea",
     theme: "High contrast",
@@ -19,6 +20,7 @@ test("each part of the script tag arrives in its field", () => {
   };
   assert.deepEqual(readTag(written), {
     intake: { endpoint: "/v1/intake", repository: "example/app", kind: "issue", issueNumber: 12 },
+    replies: "/v1/replies",
     version: "3f2a91c",
     notice: "Only we read this.",
     files: { request: "/first-visit.json", callouts: "callouts.json" },

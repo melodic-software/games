@@ -16,6 +16,7 @@ openFeedback({
   session: (around) => ({ ...sessionOverSocket(beside("session"), around), takePicture }),
   adapter: hearAdapter(),
   slices: slicesWithAgent,
+  hasAgent: true,
   hasReplies: true,
   hasRepository: true,
   marksFrames: true,

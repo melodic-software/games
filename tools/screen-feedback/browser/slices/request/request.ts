@@ -58,7 +58,7 @@ const threadOf = ({ state }: View, id: string): RequestThread | undefined => {
 
 export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
   const { screen, session, drafts, explain, pointAt, expand, focusPanel, toolsToMarkWith } = desk;
-  const { offerCommentKinds, offerTools, standSmall, hasReplies } = desk;
+  const { offerCommentKinds, offerTools, standSmall, hasAgent } = desk;
   screen.wear(new URL("./request.css", import.meta.url).href);
   let view: View | undefined;
   let asked: Asked | undefined;
@@ -93,7 +93,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
   const askBack = quietButton(
     {
       words: word("request.askBack"),
-      help: word(hasReplies ? "request.askBackHelp" : "request.askMakersHelp"),
+      help: word(hasAgent ? "request.askBackHelp" : "request.askMakersHelp"),
     },
     () => {
       if (asked) {
@@ -146,7 +146,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
   );
   const foot = make("div", { class: "request-foot" }, details, nextKey);
   const head = make("div", { class: "request-head" }, make("div", {}, title, about), place);
-  const window = word(hasReplies ? "request.window" : "request.windowOfMakers");
+  const window = word(hasAgent ? "request.window" : "request.windowOfMakers");
   const seats = seatsOf({
     label: window,
     name,
@@ -416,7 +416,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
       buildStep(now);
     } else if (phase === "check") {
       say(title, word("request.check"));
-      say(about, word(hasReplies ? "request.checkMore" : "request.forMakers"));
+      say(about, word(hasAgent ? "request.checkMore" : "request.forMakers"));
       more.replaceChildren();
       core.replaceChildren(list, sendKey);
     } else {
@@ -531,7 +531,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
       more.replaceChildren(lineList(lines(asked)));
       say(about, aboutSent(asked));
     }
-    about.title = phase === "sent" && hasReplies && isRead(asked) ? word("request.readHelp") : "";
+    about.title = phase === "sent" && hasAgent && isRead(asked) ? word("request.readHelp") : "";
     const canGoOn = missingNow() === undefined;
     nextKey.classList.toggle("go", canGoOn);
     sendKey.classList.toggle("go", canGoOn);
@@ -544,7 +544,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     say(told, messageNow(goesOut));
   }
   function aboutSent(now: Asked): string {
-    if (!hasReplies) {
+    if (!hasAgent) {
       return word("request.forMakers");
     }
     return isRead(now) ? word("request.read") : "";

@@ -4,6 +4,7 @@ import type { FilesOfPage } from "./files-of-page.ts";
 
 export interface Tag {
   readonly intake: Intake;
+  readonly replies?: string;
   readonly version?: string;
   readonly notice?: string;
   readonly files: FilesOfPage;
@@ -17,10 +18,11 @@ const isNumberOfIssue = /^[1-9]\d*$/;
  * query and its fragment is hidden, their names stay. A path that has typed words, such as
  * /search/words, goes along as it is. "request" and "callouts" are files of the same site, a
  * request to the person and explanations of the page, in the formats of the commands with these
- * names. build-hosted.ts checks them.
+ * names. build-hosted.ts checks them. "replies" is the address of an event stream with the replies
+ * to what this person sent.
  */
 export function readTag(written: Readonly<Record<string, string | undefined>>): Tag {
-  const { repository, issueNumber, version, notice, request, callouts, ...rest } = written;
+  const { repository, issueNumber, version, notice, request, callouts, replies, ...rest } = written;
   const { endpoint = "/v1/intake", ...others } = rest;
   const given = Object.entries(others).map(([name, text = ""]) => readWritten(name, text));
   const mistakes = [
@@ -41,6 +43,7 @@ export function readTag(written: Readonly<Record<string, string | undefined>>): 
         ? { kind: "new-issue" }
         : { kind: "issue", issueNumber: Number(issueNumber) }),
     },
+    ...(replies !== undefined && { replies }),
     ...(version !== undefined && { version }),
     ...(notice !== undefined && { notice }),
     files: {

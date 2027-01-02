@@ -22,6 +22,7 @@ export interface Entry {
   readonly pagePath?: string;
   readonly viewport?: string;
   readonly attachments?: readonly Attachment[];
+  readonly pageState?: unknown;
 }
 export interface Answer {
   readonly status: number;
@@ -72,7 +73,10 @@ function mistakesIn(entry: Entry): readonly string[] {
 export function smallService() {
   const entries: Entry[] = [];
   const waitingFaults: Fault[] = [];
-  const takes = { pictures: true };
+  const takes: { pictures: boolean; state: "kept" | "ignored" | "refused" } = {
+    pictures: true,
+    state: "kept",
+  };
   const nameOf = ({ id, repository, targetNumber }: Entry): string =>
     [repository, targetNumber, id].join();
   function store(entry: Entry): Answer {
@@ -83,10 +87,17 @@ export function smallService() {
     if (entry.attachments && !takes.pictures) {
       return json(400, { ok: false, errors: ["Attachments are not enabled on this ingress"] });
     }
-    if (!entries.some((one) => nameOf(one) === nameOf(entry))) {
-      entries.push(entry);
+    if (entry.pageState !== undefined && takes.state === "refused") {
+      return json(400, { ok: false, errors: ["pageState is not known here"] });
     }
-    return json(201, { ok: true, id: nameOf(entry) });
+    const { pageState, ...others } = entry;
+    const known = entries.find((one) => nameOf(one) === nameOf(entry));
+    const stored: Entry = known ?? (takes.state === "kept" ? entry : others);
+    if (!known) {
+      entries.push(stored);
+    }
+    const isStateKept = pageState !== undefined && stored.pageState !== undefined;
+    return json(201, { ok: true, id: nameOf(entry), ...(isStateKept && { pageState: true }) });
   }
   return {
     entries,
