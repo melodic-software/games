@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { type AddressInfo, connect, createServer } from "node:net";
 import { Duplex } from "node:stream";
 import test, { describe } from "node:test";
 
@@ -25,7 +26,10 @@ describe("a WebSocket connection", withNetwork, () => {
     const serving = cleanUp.use(new AsyncDisposableStack());
     serving.use(server);
     const page = isSocket(await askForSocket(address, "/talk?tab=1"));
-    assert.match(program.heard[0] ?? "", /^GET \/talk\?tab=1 HTTP\/1\.1\r\n.*upgrade: echo\r\n/is);
+    assert.match(
+      program.heard[0] ?? "",
+      /^GET \/talk\?tab=1 HTTP\/1\.1\r\n.*upgrade: websocket\r\n/is,
+    );
     page.write("kite");
     const [echo] = await once(page, "data");
     assert.equal(String(echo), "kite");
@@ -64,6 +68,36 @@ describe("a WebSocket connection", withNetwork, () => {
       heard += piece.length;
     }
     assert.equal(heard, last.length);
+  });
+
+  test("A program that declined a page still heard its next request.", patience, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    let heard = "";
+    const program = createServer((socket) => {
+      socket.write("HTTP/1.1 426 Upgrade Required\r\ncontent-length: 0\r\n\r\n");
+      socket.on("data", (piece) => {
+        heard += String(piece);
+      });
+    }).listen(0, "127.0.0.1");
+    cleanUp.defer(() => void program.close());
+    await once(program, "listening");
+    const { port } = program.address() as AddressInfo;
+    const answers = { "WEBSOCKET /talk": () => connect(port, "127.0.0.1") };
+    const { address } = cleanUp.use(await serveLocally({ port: 0, answers }));
+    const { host, port: own } = new URL(address);
+    for (const [kind, status] of [
+      ["websocket", 426],
+      ["h2c", 404],
+    ] as const) {
+      const page = connect(Number(own), "127.0.0.1");
+      const asked = [`host: ${host}`, `origin: http://${host}`, "connection: upgrade"].join("\r\n");
+      page.write(`GET /talk HTTP/1.1\r\n${asked}\r\nupgrade: ${kind}\r\n\r\n`);
+      page.write(`GET /secret HTTP/1.1\r\nhost: ${host}\r\n\r\n`);
+      page.end();
+      const answer = (await page.toArray()).join("");
+      assert.match(answer, new RegExp(`^HTTP/1\\.1 ${status} `));
+    }
+    assert.deepEqual(heard.match(/^GET \S+/gm), ["GET /talk"]);
   });
 
   test("Another page talked to the program.", async () => {

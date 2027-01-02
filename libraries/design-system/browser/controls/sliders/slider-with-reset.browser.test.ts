@@ -22,7 +22,7 @@ test("The grip stood above the middle of its track.", inBrowser, async (t) => {
   const run = page.getByRole("slider", { name: "Strength of the light" });
   const offMiddle = await run.evaluate((one) => {
     const [track, grip] = [".slider-run", ".slider-thumb"].map((part) => {
-      const { top, bottom } = one.querySelector(part)?.getBoundingClientRect() ?? new DOMRect();
+      const { top, bottom } = (one.querySelector(part) as HTMLElement).getBoundingClientRect();
       return (top + bottom) / 2;
     });
     return Math.abs(Number(grip) - Number(track));
