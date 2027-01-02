@@ -13,14 +13,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [without, with, ring]
+        part:
+          [parts-before-1, parts-before-2, parts-with-1, parts-with-2, parts-with-3, with, without]
     steps:
       - name: Check out Repair
         uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: 75c5c1584d8528e7b1d8cf5e93c788754817e2b5
+          ref: 0a6bbaae629405b22fffff3c89e15e41c5cd54f1
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -36,7 +37,18 @@ jobs:
           PART: ${{ matrix.part }}
         run: |
           mkdir -p "$RUNNER_TEMP/pictures"
+          python3 - <<'EOF'
+          import re
+          p='node/parts.browser.test.ts'; s=open(p).read()
+          s=s.replace('const [batch] = (await loop.ask({ word: "listen" })).batches;','''const heard = loop.ask({ word: "listen" });
+                  const slow = setTimeout(async () => console.log("STUCK", name, JSON.stringify(await person.look((root) => ({ downs: Reflect.get(globalThis, "downs"), focus: root.activeElement?.outerHTML.slice(0, 120), keys: [...root.querySelectorAll(".editor button, .editor textarea")].filter((one) => one.checkVisibility()).map((one) => { const b = one.getBoundingClientRect(); return [one.ariaLabel ?? one.textContent ?? "", Math.round(b.x), Math.round(b.y), Math.round(b.width), Math.round(b.height), one.value]; }), editor: root.querySelector(".editor")?.outerHTML.slice(0, 300), words: [...root.querySelectorAll("[role=alert], .told")].map((one) => one.textContent) })))), 4000);
+                  const [batch] = (await heard).batches; clearTimeout(slow);''')
+          s=s.replace('await person.write("Too narrow");','''await person.write("Too narrow");
+                  await person.look((root) => { const downs = []; Reflect.set(globalThis, "downs", downs); for (const type of ["pointerdown", "click"]) addEventListener(type, (event) => downs.push([type, event.clientX, event.clientY, (event.composedPath()[0]).outerHTML?.slice(0, 100)]), true); });''')
+          open(p,'w').write(s)
+          EOF
           case "$PART" in
+            parts-before*) git checkout -q origin/feat/screen-feedback-joined -- browser node/documents.ts node/picture.ts ../../libraries/design-system/browser ;;
             hang|*without) git checkout -q 5fc9fc6729ccc82e2d48eb02ad1acfe25a42f39a -- browser/desk/conversation.ts browser/desk/desk.ts browser/desk/editor.ts browser/desk/own-window.ts browser/desk/panel.ts browser/desk/desk.css browser/open-feedback.ts browser/panes/panes.css browser/slice.ts browser/slices/callouts/callouts.ts node/documents.ts ../../libraries/design-system/browser/placement/place-beside.ts ../../libraries/design-system/browser/controls/zoom-view.ts ../../libraries/design-system/browser/index.ts node/picture.ts browser/dock/dock.ts ;;
             errors-editor) sed -i 's/watchSizes(() =>/new ResizeObserver(() =>/' browser/desk/editor.ts ;;
             errors-callouts) sed -i 's/watchSizes(follow)/new ResizeObserver((all) => follow(all.map(({ target }) => target)))/' browser/slices/callouts/callouts.ts ;;
@@ -183,6 +195,7 @@ jobs:
           });
           EOF
           case "$PART" in
+            parts*) (while :; do :; done) & (while :; do :; done) & for i in 1 2 3 4 5 6 7 8; do timeout 300 node --test node/parts.browser.test.ts > out.txt 2>&1 || true; grep -E 'STUCK|^ *✖|ℹ (pass|fail)' out.txt; done ;;
             ring) node --test node/ring.browser.test.ts ;;
             hang) node --test "node/hang.browser.test.ts" ;;
             errors*) node --test node/errors.browser.test.ts ;;
