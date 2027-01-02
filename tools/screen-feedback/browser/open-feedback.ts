@@ -81,6 +81,8 @@ export interface Ways {
   readonly pictureGaps?: string;
   readonly takesOnePicture?: boolean;
   readonly takesFocus?: boolean;
+  /** The page hears the keys that the tool has no use for, except while a person writes in the tool. */
+  readonly sharesKeys?: boolean;
   readonly isExpanded?: boolean;
   readonly shown?: () => void;
   readonly opening?: Opening;
@@ -262,6 +264,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     ...keys,
     takesPointer: pointing.takesPointer,
     letsGo,
+    sharesKeys: ways.sharesKeys,
     signal,
   });
   const closeTooltips = openTips(host.root);

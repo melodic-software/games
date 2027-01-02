@@ -73,7 +73,7 @@ export function openBar({ viewer, count, step, chooseScheme }: Given) {
   const on = cap({ words: word("change.next"), icon: next, shortcut: "→" }, () => step(1), "small");
   const change = cap(
     { words: word("zoom.change"), icon: "search", shortcut: "G" },
-    viewer.showChange,
+    viewer.zoomToChange,
     "small",
   );
   const steps = make("div", { class: "keys" }, back, place, on);
@@ -118,7 +118,7 @@ export function openBar({ viewer, count, step, chooseScheme }: Given) {
       does: word("zoom.change"),
       group: pictures,
       isReady: () => viewer.hasArea,
-      press: viewer.showChange,
+      press: viewer.zoomToChange,
     },
     {
       keys: ["z"],

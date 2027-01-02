@@ -19,7 +19,7 @@
   "zoom.further": "Zoom out",
   "zoom.fit": "Fit",
   "zoom.fullSize": "Full size",
-  "zoom.change": "Show the change",
+  "zoom.change": "Zoom to change",
   "zoom.percent": "{$percent} %",
   "zoom.help": "Click a picture for full size, and again for the whole. The wheel zooms, a drag moves both.",
   "keys.changes": "Changes",

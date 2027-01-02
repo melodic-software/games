@@ -12,7 +12,9 @@ export const waysIntoPage = `How the tool gets into a page:
       nothing of it. Another server in Node gives the answers of node/http-handler.ts to
       serveLocally(), and its pages load ${scriptOfTool} with the first script tag, only while
       developing. serveLocally() lets a page run no scripts until the Response of that page has a
-      "content-security-policy" of its own; "" allows all. It works on this computer, over http: no other device reaches it.
+      "content-security-policy" of its own; "" allows all. With data-shares-keys on that tag, the page hears
+      the keys that the tool has no use for, except while the person writes in it.
+      It works on this computer, over http: no other device reaches it.
       .shared-files/tools is a part of https://github.com/melodic-software/tools that shared-files.json
       fetches: "package.json", "package-lock.json", "libraries" and "tools/screen-feedback" are its
       "paths". A whole checkout does as well. It needs Node 24, and its packages once:

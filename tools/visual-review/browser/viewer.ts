@@ -129,7 +129,7 @@ export function openViewer({ screen, changed }: Given) {
       }
     },
     showFullSize: (): void => goTo(full(), looking.goal),
-    showChange(): void {
+    zoomToChange(): void {
       const [picture] = shown;
       if (area && picture) {
         const { x, y, width, height } = area;

@@ -163,6 +163,7 @@ interface Given {
   readonly takesKey: (event: KeyboardEvent) => boolean;
   readonly takesPointer: (event: Event) => boolean;
   readonly letsGo: (event: Event) => boolean;
+  readonly sharesKeys?: boolean | undefined;
   readonly signal: AbortSignal;
 }
 
@@ -175,6 +176,7 @@ export function buildWall({
   takesKey,
   takesPointer,
   letsGo,
+  sharesKeys = false,
   signal,
 }: Given) {
   door.pressedInTool ??= new Set();
@@ -332,6 +334,19 @@ export function buildWall({
       event.preventDefault();
     }
   }
+  function takeIn(event: Event, isInside: boolean): void {
+    const isShared =
+      sharesKeys && isInside && event.type === "keydown" && host.dataset["focus"] !== "writing";
+    if (!isShared) {
+      event.stopImmediatePropagation();
+    }
+    if (isInside && !onlyStopped.includes(event.type)) {
+      passOn(event);
+    }
+    if (isShared && event.defaultPrevented) {
+      event.stopImmediatePropagation();
+    }
+  }
   function guard(event: Event): void {
     if (!event.isTrusted) {
       return;
@@ -348,12 +363,8 @@ export function buildWall({
       takeAway(event);
       return;
     }
-    if (!isForTool(event, isInside)) {
-      return;
-    }
-    event.stopImmediatePropagation();
-    if (isInside && !onlyStopped.includes(event.type)) {
-      passOn(event);
+    if (isForTool(event, isInside)) {
+      takeIn(event, isInside);
     }
   }
   door.guard = guard;
