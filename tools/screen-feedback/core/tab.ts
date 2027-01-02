@@ -1,14 +1,34 @@
-import type { Some } from "./annotation.ts";
-import type { FrameMark, Push, SessionState } from "./contracts.ts";
-import type { Action } from "./generated/feedback-log.ts";
-import { limits } from "./limits.ts";
+import type { Item } from "./annotation.ts";
+import {
+  type FilterName,
+  filterAtStart,
+  type SortingName,
+  sortingAtStart,
+} from "./comment-list.ts";
+import type { FrameMark, MovedMark, Passed, Places, Push, SessionState } from "./contracts.ts";
+import { contentOf, type Edit, marksOf } from "./edit.ts";
+import { type Happened, nothingRecent, withEvent } from "./recent.ts";
 
 export function newTab() {
   const documents = new Set<(push: Push) => void>();
-  let editor: AbortSignal | undefined;
-  let actions: readonly Action[] = [];
+  let writing: Edit | undefined;
+  let unsaved: readonly Edit[] = [];
+  const lastKept = new Map<string, Edit<Item>>();
+  let tool: string | undefined;
+  let hiddenComments: readonly string[] = [];
+  let filter = filterAtStart;
+  let sorting = sortingAtStart;
+  let places: Places = {};
+  let recent = nothingRecent;
+  let isOutdated = false;
 
-  const isEditorOpen = (): boolean => editor !== undefined;
+  const isEditorOpen = (): boolean => writing !== undefined && documents.size > 0;
+
+  function withOutcome(edit: Edit): Edit {
+    const last = lastKept.get(edit.item.id);
+    const isNotHeard = last && last.basedOn === edit.basedOn;
+    return isNotHeard ? { ...edit, basedOn: contentOf(last.item) } : edit;
+  }
 
   function tell(push: Push): void {
     for (const hear of documents) {
@@ -16,43 +36,98 @@ export function newTab() {
     }
   }
 
-  function setEditor(now: AbortSignal | undefined): void {
-    editor = now;
-    tell({ type: "editor", isOpen: isEditorOpen() });
+  function setOutdated(next: boolean): void {
+    if (next !== isOutdated) {
+      isOutdated = next;
+      tell({ type: "version", isOutdated });
+    }
   }
 
   return {
     tell,
     isEditorOpen,
+    loaded: (): void => setOutdated(false),
+    changed: (): void => setOutdated(true),
     open(
       hear: (push: Push) => void,
       signal: AbortSignal,
-      shared: Omit<SessionState, "isEditorOpen" | "actions">,
+      shared: Omit<
+        SessionState,
+        | "writing"
+        | "unsaved"
+        | "tool"
+        | "hiddenComments"
+        | "filter"
+        | "sorting"
+        | "isOutdated"
+        | "recent"
+      >,
     ): void {
-      hear({
-        type: "session-state",
-        sessionState: { ...shared, isEditorOpen: isEditorOpen(), actions },
-      });
       documents.add(hear);
+      const own = {
+        recent,
+        isOutdated,
+        unsaved,
+        hiddenComments,
+        filter,
+        sorting,
+        ...(writing && { writing }),
+        ...(tool !== undefined && { tool }),
+      };
+      hear({ type: "session-state", sessionState: { ...shared, ...own } });
       whenEnded(signal, () => documents.delete(hear));
     },
-    openEditor(signal: AbortSignal): void {
-      setEditor(signal);
-      whenEnded(signal, () => {
-        if (editor === signal) {
-          setEditor(undefined);
-        }
-      });
+    kept(edit: Edit<Item>): void {
+      lastKept.set(edit.item.id, edit);
+      writing &&= withOutcome(writing);
+      unsaved = unsaved.map(withOutcome);
+    },
+    dropped: (id: string): void => void lastKept.delete(id),
+    setUnsaved(next: readonly Edit[]): void {
+      unsaved = next.map(withOutcome);
+    },
+    setWriting(next: Edit | undefined): void {
+      const before = marksIn(writing);
+      writing = next && withOutcome(next);
+      if (marksIn(writing) !== before) {
+        tell({ type: "editor", ...(writing && { writing }) });
+      }
+    },
+    useTool(next: string | undefined): void {
+      tool = next;
+      tell({ type: "tool", ...(tool !== undefined && { tool }) });
+    },
+    tellHappened(happened: Happened): void {
+      recent = withEvent(recent, happened);
+      tell({ type: "happened", happened });
+    },
+    hide(next: readonly string[]): void {
+      hiddenComments = next;
+      tell({ type: "hidden", hiddenComments });
+    },
+    filter(next: FilterName): void {
+      filter = next;
+      tell({ type: "filter", filter });
+    },
+    sort(next: SortingName): void {
+      sorting = next;
+      tell({ type: "sorting", sorting });
     },
     passMark: (made: FrameMark): void => tell({ type: "mark", made }),
-    note(added: Some<Action>): void {
-      actions = [...actions, ...added].slice(-limits.actions);
-      tell({ type: "actions", actions });
+    passMoved: (moved: MovedMark): void => tell({ type: "moved", moved }),
+    passPlaces(told: Places): void {
+      places = { ...places, ...told };
+      tell({ type: "places", places: told });
     },
+    places: (): Places => (documents.size > 0 ? places : {}),
+    pass: (push: Passed): void => tell(push),
   };
 }
 
-function whenEnded(signal: AbortSignal, act: () => void): void {
+const marksIn = (writing: Edit | undefined): string | undefined =>
+  writing && JSON.stringify([writing.item.id, marksOf(writing.item)]);
+
+export function whenEnded(signal: AbortSignal, act: () => void): void {
   if (signal.aborted) {
     act();
   } else {
