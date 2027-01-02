@@ -47,36 +47,35 @@ const countsIn = ({ person }: Person) =>
   );
 
 suite("the panel while a request is open", { concurrency: 3 }, () => {
-  test(
-    "The Details of a finished request took a row below Send all, beside nothing of its own.",
-    inBrowser,
-    async () => {
-      await using cleanUp = new AsyncDisposableStack();
-      const stage = await asked(cleanUp, "approve", atRow);
-      const { person } = stage;
-      await person.press("Approve");
-      await person.press("Send");
-      await person.sees("Sent. Thank you.");
-      await commentOnRow(stage, "Wider");
-      await person.seesKey("Send now");
-      const { ofRequest, inFoot } = await person.look((root) => {
-        const middlesOf = (selector: string): number[] =>
-          [...root.querySelectorAll(selector)]
-            .filter((one) => one.checkVisibility({ visibilityProperty: true }))
-            .map((one) => {
-              const { top, bottom } = one.getBoundingClientRect();
-              return Math.round((top + bottom) / 2);
-            });
-        return {
-          ofRequest: middlesOf(".request button"),
-          inFoot: middlesOf(".desk > footer button"),
-        };
-      });
-      assert.equal(ofRequest.length, 3, "withdraw, close and details");
-      assert.equal(new Set(ofRequest).size, 1, ofRequest.join());
-      assert.ok(Math.max(...inFoot) - Math.min(...inFoot) <= 1, inFoot.join());
-    },
-  );
+  test("The Details of a finished request took a row below Send all.", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const stage = await asked(cleanUp, "approve", atRow);
+    const { person } = stage;
+    await person.press("Approve");
+    await person.press("Send");
+    await person.sees("Sent. Thank you.");
+    await commentOnRow(stage, "Wider");
+    await person.seesKey("Send now");
+    const { details, title, inFoot } = await person.look((root) => {
+      const middlesOf = (selector: string): number[] =>
+        [...root.querySelectorAll(selector)]
+          .filter((one) => one.checkVisibility({ visibilityProperty: true }))
+          .map((one) => {
+            const { top, bottom } = one.getBoundingClientRect();
+            return Math.round((top + bottom) / 2);
+          });
+      return {
+        details: middlesOf(".request .collapse"),
+        title: middlesOf(".request-title"),
+        inFoot: middlesOf(".desk > footer button"),
+      };
+    });
+    assert.equal(details.length, 1);
+    assert.ok(Math.abs((details[0] ?? 0) - (title[0] ?? 0)) <= 3, "beside its title");
+    assert.ok(Math.max(...inFoot) - Math.min(...inFoot) <= 1, inFoot.join());
+    await person.click(".request .collapse");
+    await person.seesKey("Ask a question");
+  });
 
   test("it is as high as the question, and a hint moves nothing in it", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
@@ -340,6 +339,16 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
     const stage = await asked(cleanUp, "choose");
     const { person, ask } = stage;
     const details = async () => (await boxes(stage)).keys.at(-1);
+    const placeOf = (selector: string) =>
+      person.look((root, wanted) => {
+        const key = [...root.querySelectorAll(wanted)].find((one) => one.checkVisibility());
+        const { left = 0, top = 0, bottom = 0 } = key?.getBoundingClientRect() ?? {};
+        return { left, top, bottom };
+      }, selector);
+    const isApart = async (pressed: Awaited<ReturnType<typeof placeOf>>): Promise<boolean> => {
+      const { top = 0, bottom = 0 } = (await details()) ?? {};
+      return bottom > 0 && (bottom <= pressed.top || top >= pressed.bottom);
+    };
     await person.press("Cards");
     await person.press("Next");
     await person.press("Keep 12 px");
@@ -347,15 +356,16 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
     await person.press("Next");
     await person.sees("Check before you send");
     assert.deepEqual(await details(), before);
+    const sendsAll = await placeOf(".request-core > .button");
     await person.press("Send 2 answers");
     await person.sees("Sent. Thank you.");
-    assert.deepEqual(await details(), before);
+    assert.ok(await isApart(sendsAll));
 
     await ask({ word: "request", request: request("approve", atRow) });
     await person.press("Approve");
-    const beforeSending = await details();
+    const sends = await placeOf(".request-foot > .button");
     await person.press("Send");
     await person.sees("Sent. Thank you.");
-    assert.deepEqual(await details(), beforeSending);
+    assert.ok(await isApart(sends));
   });
 });

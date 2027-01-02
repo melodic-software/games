@@ -145,11 +145,12 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     () => void close(),
   );
   const foot = make("div", { class: "request-foot" }, details, nextKey);
+  const head = make("div", { class: "request-head" }, make("div", {}, title, about), place);
   const window = word(hasReplies ? "request.window" : "request.windowOfMakers");
   const seats = seatsOf({
     label: window,
     name,
-    head: make("div", { class: "request-head" }, make("div", {}, title, about), place),
+    head,
     front: [news, talk.newest, core, told],
     rest,
     foot,
@@ -399,7 +400,12 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     const isSent = phase === "sent";
     nextKey.disabled = phase !== "step";
     sendKey.disabled = isSent;
-    foot.replaceChildren(...(isSent ? [] : [details, isShort() ? sendKey : nextKey]));
+    if (isSent) {
+      head.append(details);
+      foot.replaceChildren();
+    } else {
+      foot.replaceChildren(details, isShort() ? sendKey : nextKey);
+    }
     foot.toggleAttribute("data-sent", isSent);
     back.disabled = !(phase === "check" || (phase === "step" && stepNow() > 0));
     back.hidden = isSent;
@@ -418,7 +424,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
       core.replaceChildren(list, sendKey);
     } else {
       say(title, word("request.sent"));
-      core.replaceChildren(withdrawKey, closeKey, details);
+      core.replaceChildren(withdrawKey, closeKey);
     }
     offerTools(phase === "sent" ? undefined : now.request.tools);
     seats.show(true);
