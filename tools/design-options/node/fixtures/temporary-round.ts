@@ -16,6 +16,7 @@ import type { DesignRoundEvent } from "../../core/generated/design-round-event.t
 import type { ToolEvent } from "../../core/generated/tool-event.ts";
 import { type Color, paintPicture } from "./paint-image.ts";
 import { smallRound } from "./small-round.ts";
+import { pathWithMagick } from "./stand-in-magick.ts";
 import { toneOf } from "./tone.ts";
 
 const repository = searchForWorkspaceRoot(import.meta.dirname);
@@ -34,6 +35,7 @@ const colors: Readonly<Record<string, Color>> = {
   buttercup: [250, 220, 30],
 };
 
+const pictureSize = { width: 64, height: 36 };
 const tones = { marimba: 220, didgeridoo: 110 };
 
 export type HeardEvent = ToolEvent & { readonly data: DesignRoundEvent };
@@ -69,7 +71,7 @@ export function openPracticeRound(round: DesignRound = smallRound()) {
     const file = join(folder, "pictures", `${name}.png`);
     writeFileSync(
       file,
-      paintPicture({ width: 64, height: 36 }, () => color),
+      paintPicture(pictureSize, () => color),
     );
   }
   for (const [name, hertz] of Object.entries(tones)) {
@@ -88,7 +90,11 @@ export function openPracticeRound(round: DesignRound = smallRound()) {
     const words = ["open-design-round", "--round", roundFile, "--port", port, "--json", ...more];
     const started = spawn(process.execPath, [toolbox, "--root", repository, ...words], {
       cwd: folder,
-      env: { ...process.env, XDG_CONFIG_HOME: join(folder, "no-settings") },
+      env: {
+        ...process.env,
+        ...(round.isBlind && { PATH: pathWithMagick(folder, pictureSize) }),
+        XDG_CONFIG_HOME: join(folder, "no-settings"),
+      },
       stdio: ["ignore", "pipe", "pipe"],
     });
     program = started;

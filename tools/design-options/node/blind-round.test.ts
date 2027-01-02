@@ -5,17 +5,10 @@ import { test } from "node:test";
 
 import { Ajv2020 } from "ajv/dist/2020.js";
 
-import { answerTo } from "../core/answer.ts";
 import type { BlindOpening, LetterPreference } from "../core/blind-round.ts";
 import type { DesignAnswer } from "../core/generated/design-answer.ts";
 import { openBlind, openRound, post, sendBlind } from "./fixtures/fake-page.ts";
-import {
-  blindRound,
-  hiddenWords,
-  manyOptions,
-  smallRound,
-  variedRound,
-} from "./fixtures/small-round.ts";
+import { blindRound, hiddenWords, manyOptions, variedRound } from "./fixtures/small-round.ts";
 import { openPracticeRound, type PracticeRound } from "./fixtures/temporary-round.ts";
 
 const tie: LetterPreference = { says: "no-difference" };
@@ -300,6 +293,9 @@ test("A change of a question that was answered lost the choice and the words.", 
     "it asks something else": blindRound({
       questions: [{ ...water, question: "Which water is worse?" }, frog],
     }),
+    "it points at something else": blindRound({
+      questions: [{ ...water, moment: "Look at the frog." }, frog],
+    }),
   };
   const said = [
     { preference: tie, words: "" },
@@ -317,7 +313,7 @@ test("A change of a question that was answered lost the choice and the words.", 
     const kept = round.answer();
     for (const [what, next] of Object.entries(changes)) {
       round.change(next as ReturnType<typeof blindRound>);
-      await assert.rejects(round.start(), /changed after that\. Give the round another id/, what);
+      await assert.rejects(round.start(), /changed after that\. Undo this change, or give/, what);
       assert.deepEqual(round.answer(), kept, what);
     }
   }
@@ -386,12 +382,23 @@ test("A blind round began with an answer that had the names in it.", async () =>
   );
 });
 
-test("A round with names lost what was said while it was blind.", async () => {
+test("A begun blind round was opened with names, and then went on as blind.", async () => {
   const round = openPracticeRound(blindRound());
   const home = await round.start();
-  await pageOf(home, await openBlind(home))({}, tie);
-  const kept = round.answer() ?? null;
-  assert.deepEqual(answerTo(smallRound(), "owner", kept).comparisons, kept?.comparisons);
+  const isRefused = async (when: string): Promise<void> => {
+    await round.stop();
+    const kept = round.answer();
+    round.change(blindRound({ isBlind: undefined }));
+    await assert.rejects(round.start(), /begun blind, so it cannot be opened with names/, when);
+    assert.deepEqual(round.answer(), kept, when);
+    round.change(blindRound());
+    await round.start();
+  };
+  await isRefused("before the first answer");
+  await pageOf(home, await openBlind(home))({}, prefer("A"));
+  await isRefused("after an answer");
+  await pageOf(home, await openBlind(home))({ isFinished: true }, prefer("A"), tie);
+  await isRefused("after the end");
 });
 
 function swapPictures({ folder }: PracticeRound): void {
@@ -410,7 +417,7 @@ test("Pictures were swapped after an answer, and the result named the wrong opti
   const kept = round.answer();
   await round.stop();
   swapPictures(round);
-  await assert.rejects(round.start(), /changed after that\. Give the round another id/);
+  await assert.rejects(round.start(), /changed after that\. Undo this change, or give/);
   assert.deepEqual(round.answer(), kept);
   swapPictures(round);
   await round.start();
@@ -429,7 +436,60 @@ test("Pictures were swapped while the page was open, and its choice was taken.",
   assert.equal((await say({}, prefer("A"))).status, 200);
   swapPictures(round);
   assert.equal((await say({}, prefer("B"))).status, 409);
-  assert.match(await (await post(`${home}opening`, {})).text(), /Give the round another id/);
+});
+
+test("A round could not go on, and only the person heard of it.", async () => {
+  const round = openPracticeRound(blindRound());
+  const home = await round.start();
+  const blocked = () => round.events().filter(({ name }) => name === "design-round.blocked");
+  const first = pageOf(home, await openBlind(home));
+  swapPictures(round);
+  assert.equal((await first({}, prefer("A"))).status, 409);
+  const say = pageOf(home, await openBlind(home));
+  await say({}, prefer("A"));
+  assert.deepEqual(blocked(), [], "without an answer the round goes on");
+
+  swapPictures(round);
+  const why =
+    "Something was answered, and its questions, options or files were changed after that.";
+  const told = `This round cannot go on. ${why} What was said before is saved, and whoever waits for it knows.`;
+  assert.deepEqual(await say({}, prefer("B")), { status: 409, text: told });
+  for (const _again of [1, 2]) {
+    assert.equal(await (await post(`${home}opening`, {})).text(), told);
+  }
+  await round.heard(({ name }) => name === "design-round.blocked");
+  const [event, ...others] = blocked();
+  assert.deepEqual(others, [], "it is told once");
+  assert.equal(
+    event?.text,
+    `Frog Hop, round 2 cannot go on. ${why} Undo this change, or give the round another id, and open it again. The answer: ${event?.data.file}`,
+  );
+  assert.deepEqual([event?.data.answered, event?.data.isFinished], [1, false]);
+  assert.deepEqual(
+    hiddenWords.filter((word) => JSON.stringify(event).includes(word)),
+    [],
+  );
+
+  swapPictures(round);
+  const back = pageOf(home, await openBlind(home));
+  assert.equal((await back({}, prefer("B"))).status, 200, "the change was undone");
+  swapPictures(round);
+  await back({}, prefer("A"));
+  await round.stop();
+  assert.equal(blocked().length, 2, "another change is told again");
+});
+
+test("Practice said that it cannot go on, though it only begins anew.", async () => {
+  const round = openPracticeRound(blindRound());
+  const home = await round.start("--practice");
+  const say = pageOf(home, await openBlind(home));
+  await say({}, prefer("A"));
+  swapPictures(round);
+  const { status, text } = await say({}, prefer("B"));
+  assert.deepEqual([status, /options have changed/.test(text)], [409, true]);
+  await openBlind(home);
+  await round.stop();
+  assert.ok(round.events().every(({ name }) => name !== "design-round.blocked"));
 });
 
 test("What no page of this round sent was told of new letters, and was written down.", async () => {
@@ -563,7 +623,10 @@ test("The terminal named the file of an option before the end.", async (t) => {
   const statuses = await Promise.all(
     addressesIn(opening).map(async (address) => (await fetch(new URL(address, home))).status),
   );
-  assert.equal(statuses.filter((status) => status === 500).length, 3);
+  assert.deepEqual(
+    [404, 500].map((refused) => statuses.filter((status) => status === refused).length),
+    [2, 1],
+  );
   assert.equal((await pageOf(home, opening)({}, tie)).status, 503);
   await round.stop();
   assert.match(round.said(), /EACCES/);

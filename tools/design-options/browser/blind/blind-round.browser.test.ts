@@ -11,6 +11,7 @@ import {
   openPage,
   openRoundPage,
   press,
+  untilLoaded,
   viewOf,
 } from "../../node/fixtures/open-round.ts";
 import { blindRound, smallRound, variedRound } from "../../node/fixtures/small-round.ts";
@@ -23,6 +24,7 @@ test("The page named an option before the end, or did not name it after.", inBro
   const { round, page } = await openRoundPage(t, blindRound());
   const seen = [await allOnPage(page)];
   await page.getByRole("button", { name: "Begin" }).click();
+  await untilLoaded(page);
   await page.getByRole("button", { name: "Prefer B" }).click();
   await page.getByRole("status").getByText("You prefer B.").waitFor();
   await page.getByRole("textbox", { name: "Your words" }).fill("It is calm.");
@@ -32,6 +34,7 @@ test("The page named an option before the end, or did not name it after.", inBro
   seen.push(await allOnPage(page));
   await page.getByRole("button", { name: "Back to the question" }).click();
   await page.getByRole("button", { name: "Next question" }).click();
+  await untilLoaded(page);
   await page.getByRole("button", { name: "No difference" }).click();
   await page.getByText("You see no difference.").waitFor();
   seen.push(await allOnPage(page));
@@ -191,6 +194,7 @@ test(
       return heading !== undefined && strip !== undefined && heading.top >= strip.bottom;
     };
     await page.getByRole("button", { name: "Begin" }).click();
+    await untilLoaded(page);
     await page.getByRole("button", { name: "Prefer C" }).click();
     await page.getByRole("button", { name: "Next question" }).click();
     assert.ok(await headingIsSeen("Which sky do you like more?"));
@@ -310,6 +314,7 @@ test("On a narrow page the closer view lost the place in the question.", inBrows
   await look.click();
   await page.getByRole("button", { name: "Back to the question" }).click();
   assert.ok((await place()) >= 250, "after a click");
+  await untilLoaded(page);
   await page.getByRole("button", { name: "Prefer C" }).click();
   await page.getByRole("button", { name: "Next question" }).click();
   await page.getByRole("heading", { name: "Which sky do you like more?" }).waitFor();
@@ -362,7 +367,7 @@ const played = (page: Page): Promise<boolean[]> =>
     .evaluateAll((all) => all.map((one) => !(one as HTMLAudioElement).paused).filter(Boolean));
 const waysTo: Readonly<Record<string, string>> = {
   start: "",
-  question: "Enter PageUp",
+  question: "Enter PageUp 0",
   closer: "Enter PageUp z",
   check: "Enter 1 Enter 1 Enter 1 Enter",
   reveal: "Enter 1 Enter 1 Enter 1 Enter Enter",
@@ -387,11 +392,18 @@ for (const [view, keys] of Object.entries(waysTo)) {
       if (keys.includes("1")) {
         await round.kept(({ comparisons = [] }) => comparisons.every((one) => one.preference));
       }
+      if (view === "question") {
+        await page.getByText("You can change it until you finish.").waitFor();
+        await round.kept(({ comparisons }) => comparisons?.at(-1)?.preference !== null);
+      }
       const kept = round.answer();
 
       const newer = await openPage(t, page.url());
       await page.getByText("What you choose here is not saved.").waitFor();
       assert.deepEqual(await played(page), []);
+      if (["question", "closer"].includes(view)) {
+        assert.equal(await page.locator(`.blind-${view} .blind-told`).textContent(), "");
+      }
       const main = page.locator(".round > main:not([hidden])");
       assert.equal(await main.evaluate((node) => (node as HTMLElement).inert), true);
       await press(page, "1 Enter w x");

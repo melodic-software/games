@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdtempSync, rmSync, statSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -115,5 +115,57 @@ test(
     }
     chmodSync(file, 0o600);
     assert.equal(measure(await ask(), "%w")[0], 160);
+  },
+);
+
+test("A copy kept words that were hidden in its picture.", withImageMagick, async () => {
+  const file = join(folder, "words.jpg");
+  const size = { width: 60, height: 30 };
+  paint(file, size);
+  const picture = readFileSync(file);
+  const exif = Buffer.from("49492a0008000000010012010300010000000600000000000000", "hex");
+  const sections = [
+    Buffer.concat([Buffer.from("Exif\0\0"), exif]),
+    Buffer.from(
+      "http://ns.adobe.com/xap/1.0/\0<x:xmpmeta xmlns:x='adobe:ns:meta/'>Maker</x:xmpmeta>",
+    ),
+  ].map((content) => {
+    const head = Buffer.from([0xff, 0xe1, 0, 0]);
+    head.writeUInt16BE(content.length + 2, 2);
+    return Buffer.concat([head, content]);
+  });
+  writeFileSync(file, Buffer.concat([picture.subarray(0, 2), ...sections, picture.subarray(2)]));
+  assert.ok(readFileSync(file).includes("Maker"));
+  const copy = (await copies.copyOf({ file, size }, 0)) ?? "";
+  const content = readFileSync(copy);
+  assert.ok(!["Maker", "EXIF", "XMP"].some((words) => content.includes(words)));
+});
+
+test(
+  "A copy that failed was never made again, or the next one took the place of another.",
+  withImageMagick,
+  async () => {
+    const own = openPictureCopies(join(folder, "after-failure"));
+    const [broken, dark, light] = ["broken", "dark", "light"].map((name) =>
+      join(folder, `${name}.png`),
+    ) as [string, string, string];
+    writeFileSync(broken, "no picture");
+    paintGray(dark, 40);
+    paintGray(light, 200);
+    const ask = (file: string) => own.copyOf({ file, size: small }, 160);
+    const [none, first] = await Promise.all([ask(broken), ask(dark)]);
+    assert.equal(none, undefined);
+    const second = await ask(light);
+    assert.ok(meanOf(second) - meanOf(first) > 100, "both are kept");
+    assert.notEqual(await ask(dark), second);
+
+    const { PATH } = process.env;
+    const late = { file: dark, size: small };
+    process.env["PATH"] = folder;
+    const without = await own.copyOf(late, 320).finally(() => {
+      process.env["PATH"] = PATH;
+    });
+    assert.equal(without, undefined, "nothing can make a copy");
+    assert.equal(measure(await own.copyOf(late, 320), "%w")[0], 320, "it is tried again");
   },
 );

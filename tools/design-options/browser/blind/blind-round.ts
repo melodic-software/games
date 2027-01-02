@@ -159,6 +159,9 @@ export async function openBlindRound({ screen, opening, trouble, tell }: Given):
     }
   }
   function obstacleNow(sight: Sight): string | undefined {
+    if (isStopped) {
+      return "";
+    }
     if (sight === "missing") {
       return word("blind.fileMissing");
     }
@@ -279,6 +282,7 @@ export async function openBlindRound({ screen, opening, trouble, tell }: Given):
   function stop(): void {
     isStopped = true;
     waitForFiles(false);
+    drawQuestion();
     for (const node of [steps.node, ...Object.values(pages)]) {
       node.inert = true;
       for (const media of node.querySelectorAll<HTMLMediaElement>("audio, video")) {

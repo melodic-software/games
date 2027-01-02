@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/melodic-software/tools/main/libraries/command-runtime/schemas/tool.schema.json",
-  "summary": "Open the page of a design round: pictures beside the running game, and answers with words and spots",
+  "summary": "Let a person choose between pictures, web pages or game looks, also without knowing which is which",
   "input": {
     "type": "object",
     "required": ["round"],

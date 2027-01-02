@@ -53,7 +53,6 @@ export function answerTo(round: Asked, by: string, before: DesignAnswer | null):
     isFinished: before?.isFinished ?? false,
     questions: [...questions, ...others],
     words: before?.words ?? "",
-    ...(before?.comparisons && { comparisons: before.comparisons }),
     ...(before?.notes !== undefined && { notes: before.notes }),
   };
 }

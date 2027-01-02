@@ -17,6 +17,12 @@ function inDrawnOrder(question: PlannedQuestion, comparisons: Comparisons): Lett
   );
 }
 
+/** What a person sees of a question, apart from its options. */
+export const seenOf = (one: PlannedQuestion): Omit<PlannedQuestion, "options"> => {
+  const { id, question, asks, moment, closeUp, moments } = one;
+  return { id, question, asks, moment, ...(closeUp && { closeUp }), moments };
+};
+
 /** The plan with letters for all that says which option is which. */
 export function hiddenPlan(plan: Plan, { edition, comparisons }: DrawnAnswer): Plan {
   function hideShow(show: PlannedShow, name: string): PlannedShow {
@@ -49,18 +55,10 @@ export function hiddenPlan(plan: Plan, { edition, comparisons }: DrawnAnswer): P
       ),
     };
   }
-  const hideQuestion = (question: PlannedQuestion): PlannedQuestion => {
-    const { id, question: words, asks, moment, closeUp, moments } = question;
-    return {
-      id,
-      question: words,
-      asks,
-      moment,
-      ...(closeUp && { closeUp }),
-      moments,
-      options: inDrawnOrder(question, comparisons).map(hideOption),
-    };
-  };
+  const hideQuestion = (question: PlannedQuestion): PlannedQuestion => ({
+    ...seenOf(question),
+    options: inDrawnOrder(question, comparisons).map(hideOption),
+  });
   const { id, title, by, purpose, before, more, isPractice, questions } = plan;
   return {
     id,

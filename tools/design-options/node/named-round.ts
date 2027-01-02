@@ -4,6 +4,7 @@ import { answerTo, type DesignAnswer } from "../core/answer.ts";
 import type { Opening, Plan } from "../core/plan.ts";
 import { openEvents } from "./answer-events.ts";
 import { keepAnswers } from "./answer-files.ts";
+import { BlockedRound } from "./blocked-round.ts";
 import type { OpenedRound, RoundGiven } from "./plan-round.ts";
 import type { RunningGame } from "./start-game.ts";
 
@@ -40,6 +41,9 @@ export async function openNamedRound(given: Given): Promise<OpenedRound> {
     saved: events.hear,
   });
   const before = plan.isPractice ? null : await answers.now().catch(() => null);
+  if (before?.comparisons) {
+    throw new BlockedRound(given, "It was begun blind, so it cannot be opened with names.");
+  }
   if (before) {
     begin(before);
   }

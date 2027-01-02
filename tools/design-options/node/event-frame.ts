@@ -24,7 +24,7 @@ interface Kind extends Omit<EventsGiven, "file"> {
 const usualPauseMilliseconds = 6000;
 
 export const roundEvent = (
-  what: "answered" | "finished" | "closed",
+  what: "answered" | "finished" | "blocked" | "closed",
   text: string,
   data: DesignRoundEvent,
 ): ToolEvent => ({
@@ -52,6 +52,7 @@ export function openEventFrame({
   let told: DesignAnswer | undefined;
   let now: DesignAnswer | undefined;
   let timer: NodeJS.Timeout | undefined;
+  let isBlocked = false;
 
   function tellChanges(): void {
     clearTimeout(timer);
@@ -65,6 +66,7 @@ export function openEventFrame({
       tellChanges();
       told = answer;
       now = answer;
+      isBlocked = false;
     },
     hear(answer: DesignAnswer): void {
       now = answer;
@@ -73,6 +75,12 @@ export function openEventFrame({
         tellChanges();
       } else {
         timer = setTimeout(tellChanges, pauseMilliseconds);
+      }
+    },
+    block(text: string): void {
+      if (!isBlocked) {
+        isBlocked = true;
+        tell(roundEvent("blocked", text, dataOf(now)));
       }
     },
     close(): ToolEvent {

@@ -15,6 +15,7 @@ import {
 } from "./blind-draw.ts";
 import { openBlindEvents } from "./blind-events.ts";
 import { hiddenPlan, revealOf } from "./blind-plan.ts";
+import { BlockedRound } from "./blocked-round.ts";
 import words from "./design-options.en.json" with { type: "json" };
 import { watchFiles } from "./file-watch.ts";
 import { newsOf } from "./page-news.ts";
@@ -37,12 +38,18 @@ export async function openBlindRound(given: RoundGiven): Promise<OpenedRound> {
   }
   async function prepared(before: DesignAnswer | null): Promise<DrawnAnswer> {
     const fingerprint = await fingerprintFor(before);
-    const obstacle = before && obstacleIn(fingerprint, before);
+    const obstacle = before && !plan.isPractice && obstacleIn(fingerprint, before);
     if (obstacle) {
-      const all = `This round cannot be shown. ${obstacle} Give the round another id. The answer: ${file}`;
-      throw Object.assign(new Refusal(all), { exitCode: 2 });
+      throw new BlockedRound(given, obstacle);
     }
     return withDraw(plan, fingerprint, before);
+  }
+  function tellBlocked(error: unknown): never {
+    if (error instanceof BlockedRound) {
+      events.block(error.message);
+      throw new Refusal(words.blocked.replace("{reason}", error.reason), takenOver);
+    }
+    throw error;
   }
   function remember(answer: DesignAnswer | null): DrawnAnswer {
     const drawn = answer as DrawnAnswer;
@@ -82,7 +89,7 @@ export async function openBlindRound(given: RoundGiven): Promise<OpenedRound> {
     isBlind: true,
     shows: drawnShows,
     async open(): Promise<BlindOpening> {
-      const { visit, answer } = await answers.open();
+      const { visit, answer } = await answers.open().catch(tellBlocked);
       const drawn = begin(answer);
       return {
         isBlind: true,
@@ -103,6 +110,7 @@ export async function openBlindRound(given: RoundGiven): Promise<OpenedRound> {
       }
       const drawn = await drawnFor(edition).catch(async (refusal: unknown) => {
         await answers.noteRefusedOnce({ edition, sent: said });
+        await answers.prepare().catch(tellBlocked);
         throw refusal;
       });
       const answer = fromPage(said, drawn);

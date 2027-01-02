@@ -63,6 +63,30 @@ test("A picture that cannot be read was found only on the page, as a letter with
   }
 });
 
+test("Without a copy, a blind round showed what was cut away from a picture.", async () => {
+  const shows = [{ name: "Drawn", file, crop: { left: 0, top: 0, width: 1, height: 0.5 } }];
+  const options = ["a", "b"].map((id) => ({ id, name: id, about: "One.", shows }));
+  const questions = [{ id: "q", question: "Which?", asks: "?", options }];
+  const withCopies = (canMake: boolean) => ({
+    ...given,
+    copies: {
+      ...given.copies,
+      canMake: () => Promise.resolve(canMake),
+      sizeOf: () => Promise.resolve(undefined),
+    },
+  });
+  const blind = blindRound({ questions });
+  await assert.rejects(planOf(blind, withCopies(false)), /needs ImageMagick 7.+Install it/);
+  await assert.rejects(planOf(blind, withCopies(true)), /gray\.png cannot be copied/);
+
+  const tone = join(folder, "tone.wav");
+  writeFileSync(tone, "a sound");
+  const sounds = options.map((one) => ({ ...one, shows: [{ name: "Call", file: tone }] }));
+  const ofSounds = blindRound({ questions: [{ ...questions[0], options: sounds }] });
+  await planOf(ofSounds, withCopies(false));
+  await planOf(smallRound({ questions }), withCopies(false));
+});
+
 test("Words for a moment that the question does not have are a mistake", () => {
   const [water] = smallRound().questions;
   const [first, ...others] = water?.options ?? [];

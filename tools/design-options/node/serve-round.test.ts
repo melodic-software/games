@@ -3,11 +3,14 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { openPictureCopies } from "@melodic-software/image-resizing";
+
 import { answerTo, optionsOf } from "../core/answer.ts";
 import { openRound, post, sendAnswer } from "./fixtures/fake-page.ts";
 import { roundOfPages } from "./fixtures/small-pages.ts";
 import { smallRound } from "./fixtures/small-round.ts";
-import { openPracticeRound } from "./fixtures/temporary-round.ts";
+import { freePort, openPracticeRound } from "./fixtures/temporary-round.ts";
+import { serveRound } from "./serve-round.ts";
 
 const round = openPracticeRound();
 const home = await round.start();
@@ -54,6 +57,27 @@ test("Only the page, its pictures and the file for the game can be fetched", asy
     [forGame.status, forGame.headers.get("access-control-allow-origin")],
     [200, "*"],
   );
+});
+
+test("A picture was shown whole when the copy of its piece could not be made.", async () => {
+  const address = "/shows/one";
+  const show = {
+    file: join(round.folder, "pictures/today.png"),
+    kind: "picture",
+    piece: { left: 0, top: 0, width: 1, height: 0.5 },
+    size: { width: 64, height: 36 },
+  } as const;
+  const shows = new Map([[address, show]]);
+  const unused = () => assert.fail("Only the picture is asked for.");
+  for (const copyOf of [async () => undefined, () => Promise.reject(new Error("No room."))]) {
+    await using server = await serveRound({
+      round: { isBlind: true, shows, open: unused, save: unused, close: unused },
+      copies: { ...openPictureCopies(round.folder), copyOf },
+      game: undefined,
+      port: await freePort(),
+    });
+    assert.equal((await fetch(new URL(address, server.address))).status, 404);
+  }
 });
 
 test("A second page at the same port ended without a reason.", async () => {
