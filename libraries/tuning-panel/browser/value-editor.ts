@@ -67,7 +67,7 @@ export function valueEditor(screen: Pick<PartsScreen, "wear">, given: Given): Va
     shortcut: keys.find,
     sought: () => {
       state.part = undefined;
-      list.seek();
+      list.show();
       wish();
     },
     goToFirst: () => list.goToFirst(),

@@ -235,6 +235,9 @@ export function valueRows(about: About) {
           event.preventDefault();
         }
       });
+      for (const release of ["pointerup", "pointercancel", "keyup"]) {
+        node.addEventListener(release, showRows);
+      }
     },
     edit(isOpen: boolean): void {
       list.hidden = !isOpen;

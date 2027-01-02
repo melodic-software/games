@@ -53,7 +53,7 @@ export const settingsJourney: Journey = {
 
     await person.pressByKeyboard("Light or dark");
     await person.pressByKeyboard("Light");
-    await person.pressByKeyboard("Put Text size back");
+    await person.pressByKeyboard("Reset Text size");
     await Promise.all([person, other].map((one) => grows(one, normal, 1)));
     const { textSize: _back, ...others } = example;
     await keeps(personFile, { ...others, colorScheme: "light" });

@@ -12,7 +12,7 @@ import { Report } from "../report.ts";
 import { house, type Repository, selectedFiles } from "../repository.ts";
 import { checkDeadCode } from "../rules/dead-code.ts";
 import { isHookInstalled, millisecondsPerSecond, runBeside } from "../run.ts";
-import { readStaged, Selection } from "../selection.ts";
+import { isInIndex, readStaged, Selection } from "../selection.ts";
 import { readSettings, runs, type Settings, settingsFile, WrongSettings } from "../settings.ts";
 
 const help = `Looks at every file, checks types and runs every test.
@@ -137,15 +137,27 @@ function requireSettings(): Settings {
 
 const howToLookAtAll = "Without --before-commit, this command looks at that too";
 
+function nameSettingsNotStaged(differOnDisk: readonly string[]): void {
+  if (differOnDisk.includes(settingsFile) || !isInIndex(root, settingsFile)) {
+    report.cannotCheck(
+      settingsFile,
+      "The staged settings. The working tree has another version, and it was used. Stage it, or restore the staged version",
+    );
+  }
+}
+
 function selectStaged(): Selection {
   const { paths, differOnDisk } = readStaged(root);
+  nameSettingsNotStaged(differOnDisk);
   const selection = paths.includes(settingsFile)
     ? Selection.everythingInIndex
     : new Selection(paths);
-  for (const path of differOnDisk.filter((one) => selection.includes(one))) {
+  for (const path of differOnDisk.filter((one) => one !== settingsFile)) {
     report.cannotCheck(
       path,
-      "What is staged. The file on disk is another version. Stage it again, or put the staged version back",
+      selection.includes(path)
+        ? "The staged version. The working tree has another one. Stage it, or restore the staged version"
+        : "The version in the index. The file has unstaged changes, and the rules used the working tree",
     );
   }
   return selection;

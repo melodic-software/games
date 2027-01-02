@@ -80,7 +80,7 @@ export function openConversation(
   { home, boxesOfCallouts, keepPlacement, neighborsOf, kindsNow }: Around,
 ) {
   const between = keysBetween(desk, neighborsOf);
-  const editor = openEditor(desk, { windowsIn: home.root, boxesOfCallouts, kindsNow });
+  const editor = openEditor(desk, { root: home.root, boxesOfCallouts, kindsNow });
   const { node, handle, place: standAtMark } = editor;
   const pane = home.paneOf(conversation.name);
   pane.node.append(pane.heading);

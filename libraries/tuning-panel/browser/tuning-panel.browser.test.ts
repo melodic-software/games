@@ -195,6 +195,51 @@ test("Undo by key left a value among the changed ones.", inBrowser, async (t) =>
   await page.locator(".list-empty").waitFor();
 });
 
+test("Among the changed values stood one that was back at its start.", inBrowser, async (t) => {
+  const page = await openPanel(t, { count: 1 });
+  const slider = page.getByRole("slider", { name: "Value 1", exact: true });
+  const none = page.locator(".list-empty");
+  const staysInUse = async (): Promise<void> => {
+    await page.evaluate(() => new Promise((drawn) => requestAnimationFrame(drawn)));
+    assert.ok(await slider.isVisible());
+  };
+  await slider.focus();
+  await page.keyboard.type("7");
+  await page.keyboard.press("Enter");
+  await page.locator(".finder .cap").click();
+  await page.keyboard.press("b");
+  await page.locator(".set-b").click();
+  await none.waitFor();
+  await page.locator(".set-a").click();
+  await slider.waitFor();
+
+  const { x, y, width, height } = (await slider.boundingBox()) ?? assert.fail("no slider");
+  const start = x + width / 2;
+  const middle = y + height / 2;
+  await page.mouse.move(start + width / 5, middle);
+  await page.mouse.down();
+  for (const place of [start, start + width / 4, start]) {
+    await page.mouse.move(place, middle);
+    await staysInUse();
+  }
+  assert.equal(await slider.getAttribute("aria-valuenow"), "5");
+  await page.mouse.up();
+  await none.waitFor();
+
+  for (const leave of [() => page.keyboard.press("Tab"), () => page.mouse.click(5, 5)]) {
+    await page.keyboard.press("Control+z");
+    await slider.focus();
+    await page.keyboard.press("Delete");
+    await staysInUse();
+    await leave();
+    await none.waitFor();
+  }
+
+  await page.keyboard.press("Control+z");
+  await page.getByRole("button", { name: "Reset Value 1 to 5" }).click();
+  await none.waitFor();
+});
+
 test("A row of its own showed the start from before startHere.", inBrowser, async (t) => {
   const page = await openPanel(t, { count: 1 });
   const seen = await page.evaluate(() => {
