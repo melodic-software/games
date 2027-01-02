@@ -35,26 +35,21 @@
 }
 .filters {
   position: sticky;
-  top: calc(-1 * var(--ring-room));
+  top: calc(-1 * var(--ring));
   z-index: 1;
   display: grid;
   justify-items: start;
   gap: var(--space-near);
-  margin-top: calc(-1 * var(--ring-room));
-  padding-block: var(--ring-room);
+  margin-top: calc(-1 * var(--ring));
+  padding-block: var(--ring);
   background: var(--paint);
 }
 .filters .lever {
   width: 100%;
 }
-.filters .lever button {
-  grid-auto-flow: column;
-  align-items: center;
-  gap: 0.4em;
-}
 .filters small {
+  display: inline;
   margin: 0;
-  text-box: trim-both cap alphabetic;
   color: inherit;
   font-size: inherit;
 }
@@ -80,7 +75,7 @@
   overflow-wrap: anywhere;
 }
 .thread {
-  --out: min(var(--space-tight), var(--ring-room));
+  --out: min(var(--space-tight), var(--ring));
   min-height: var(--target);
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -123,8 +118,8 @@
     box-shadow: var(--edge-line);
   }
 }
-.threads {
-  --ring-gap: calc(-1 * var(--ring-width));
+.threads :focus-visible {
+  outline-offset: calc(-0.1875 * var(--u));
 }
 .thread-says {
   display: grid;

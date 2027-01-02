@@ -1,4 +1,4 @@
-import { make, say, setWords } from "@melodic-software/design-system";
+import { make, say } from "@melodic-software/design-system";
 
 import type { ActionInList, ListOfPage } from "../../adapter.ts";
 import { quietKey } from "../../keys.ts";
@@ -151,7 +151,7 @@ export const pageLists: PanelSlice = ({ page, screen }) => {
         const next = JSON.stringify([name, disabledReason]);
         if (next !== shown) {
           shown = next;
-          setWords(key, title);
+          say(key, title);
           key.ariaLabel = name;
           key.title = disabledReason ?? name;
           key.ariaDisabled = disabledReason === undefined ? null : "true";

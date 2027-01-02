@@ -15,7 +15,7 @@ function sampleOf({ values }: ThemeOnShelf, page: PageSeen): HTMLElement {
     make(
       "span",
       { class: "theme-sample-line" },
-      make("span", { class: "badge number" }, "2"),
+      make("span", { class: "number" }, "2"),
       make("strong", {}, word("themes.sampleComment")),
       make("span", { class: "theme-sample-state" }, word("status.question")),
     ),
@@ -24,8 +24,8 @@ function sampleOf({ values }: ThemeOnShelf, page: PageSeen): HTMLElement {
     make(
       "span",
       { class: "theme-sample-line" },
-      make("span", { class: "cap small" }, make("span", {}, word("editor.add"))),
-      make("span", { class: "cap small go" }, make("span", {}, word("themes.sampleKey"))),
+      make("span", { class: "cap small" }, word("editor.add")),
+      make("span", { class: "cap small go" }, word("themes.sampleKey")),
     ),
   );
   sample.style.cssText = declarationsOf(lines);

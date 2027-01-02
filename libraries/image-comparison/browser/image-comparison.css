@@ -77,9 +77,10 @@
 }
 .pane figcaption b {
   min-width: calc(2.25 * var(--u));
-  height: 100%;
   font-size: calc(1.375 * var(--u));
+  line-height: calc(2.25 * var(--u));
   font-weight: 780;
+  text-align: center;
 }
 .pane.chosen figcaption b {
   border-radius: var(--round);
@@ -90,9 +91,6 @@
   display: flex;
   align-items: center;
   gap: calc(0.375 * var(--u));
-}
-.pane-mark span {
-  text-box: trim-both cap alphabetic;
 }
 .pane-mark:not(:empty) {
   padding: 0 calc(0.75 * var(--u)) 0 calc(0.5 * var(--u));
@@ -152,6 +150,7 @@
   .pane figcaption b {
     min-width: calc(1.625 * var(--u));
     font-size: calc(1.0625 * var(--u));
+    line-height: calc(1.625 * var(--u));
   }
   .pane-mark span {
     display: none;
