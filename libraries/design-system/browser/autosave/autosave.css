@@ -20,6 +20,8 @@
   }
 }
 .field:focus {
+  outline: calc(0.1875 * var(--u)) solid var(--other);
+  outline-offset: 0;
   background: var(--cap-lit);
 }
 .field[data-draft] {
@@ -35,6 +37,9 @@
 .field[disabled] {
   background: none;
   color: var(--on-cap-off);
+}
+.field[aria-invalid="true"] {
+  outline: calc(0.1875 * var(--u)) solid var(--alarm-edge);
 }
 
 .saving {
@@ -80,8 +85,9 @@
   box-shadow: inset 0 0 0 1px var(--sheet-edge);
   background: var(--cap-lit);
 }
-.field[aria-invalid="true"] {
-  box-shadow: inset 0 0 0 var(--frame-width) var(--sheet-alarm);
+.sheet .field:focus {
+  outline-color: var(--on-sheet);
+  outline-width: calc(0.125 * var(--u));
 }
 .sheet .saving[data-state="failed"],
 .sheet .problem {
