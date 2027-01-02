@@ -58,7 +58,7 @@ for (const width of [1280, 390]) {
       const shown = await person.look((root) =>
         [
           ...root.querySelectorAll(
-            ".tooltip, [role=tooltip], .advice, .help, .value-help, [class*=help]",
+            "[class*=tooltip], [role=tooltip], [popover], .advice, .help, .value-help, [class*=help]",
           ),
         ]
           .filter((one) => one.checkVisibility())
@@ -84,6 +84,18 @@ for (const width of [1280, 390]) {
       await page.mouse.move(x - 2, y);
       await page.mouse.move(x, y);
     }
+    async function hoverLabel(name: string): Promise<void> {
+      const { x, y } = await person.look((root, wanted) => {
+        const label = [...root.querySelectorAll("*")].find(
+          (one) => one.children.length === 0 && one.textContent === wanted && one.checkVisibility(),
+        );
+        label?.scrollIntoView({ block: "center" });
+        const { left, top, height } = label?.getBoundingClientRect() ?? new DOMRect();
+        return { x: left + 4, y: top + height / 2 };
+      }, name);
+      await page.mouse.move(x - 2, y);
+      await page.mouse.move(x, y);
+    }
     await step("01-comment", async () => {
       await comment(page, person, "li >> nth=1");
       await person.press("Send all");
@@ -95,15 +107,34 @@ for (const width of [1280, 390]) {
         replies: [{ comment: "c1", status: "question", text: "How large?" }],
       });
     });
+    await step("02-expanded", async () => {
+      const isCollapsed = await person.look((root) =>
+        [...root.querySelectorAll("button")].some(
+          (one) => one.ariaLabel === "Expand" && one.checkVisibility(),
+        ),
+      );
+      if (isCollapsed) {
+        await person.press("Expand");
+      }
+      await person.sees("How large?");
+    });
     await step("02-uncertain", async () => {
       await page.evaluate(() => {
         document.body.innerHTML = "<h1>Bays</h1><ul><li>Bay</li><li>Bay</li><li>Bay</li></ul>";
       });
       await person.sees("Its place is");
     });
-    await step("03-mark-all-read", () => hover("Mark all as read"), 2000);
+    await step(
+      "03-mark-all-read",
+      async () => {
+        await person.press("Unread 1");
+        await hover("Mark all as read");
+      },
+      2000,
+    );
     await step("04-details", async () => {
-      await person.press("1");
+      await comment(page, person, "h1");
+      await person.press("2");
       await person.press("Technical details that go along");
     });
     await step(
@@ -127,7 +158,11 @@ for (const width of [1280, 390]) {
     await step("08-save-as", () => hover("Save as"), 2000);
     await step("09-customize", () => person.pressByKeyboard("Customize theme"));
     for (const [at, row] of rows.entries()) {
-      await step(`${10 + at}-${row.toLowerCase().replaceAll(" ", "-")}`, () => hover(row), 2000);
+      await step(
+        `${10 + at}-${row.toLowerCase().replaceAll(" ", "-")}`,
+        () => (row === "Accent color" ? hoverLabel(row) : hover(row)),
+        2000,
+      );
     }
     await step("20-set-by-agent", () =>
       ask({ word: "set", scope: "user", name: "primary", value: "#ffffff" }),
