@@ -131,7 +131,7 @@ for (const engine of ["chromium", "firefox"] as const) {
       await page.locator('.round[data-view="start"]').waitFor();
       renameSync(file, aside);
       await page.keyboard.press("Enter");
-      await told.getByText("A file of this round is missing or cannot be read.").waitFor();
+      await told.getByText("A file of this round cannot be shown.").waitFor();
       await press(page, "1 2 0");
       assert.deepEqual(preferencesIn(round), [null]);
       assert.deepEqual(leaksIn(await allOnPage(page)), []);
