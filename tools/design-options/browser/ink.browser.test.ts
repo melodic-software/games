@@ -53,6 +53,8 @@ test("Words ran to the edge of a field, and went on a held key.", inBrowser, asy
       const { color, backgroundColor } = getComputedStyle(one);
       return [color, backgroundColor];
     });
+  await page.mouse.move(1, 1);
+  await page.waitForTimeout(300);
   const atRest = await lookOf();
   await pin.hover();
   await page.waitForTimeout(300);

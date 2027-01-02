@@ -47,9 +47,6 @@
   padding-bottom: var(--space-near);
   border-bottom: 1px solid var(--groove-dark);
 }
-.desk[data-small][data-collapsed] > .collapsible {
-  display: grid;
-}
 .small-header {
   flex: none;
   display: flex;

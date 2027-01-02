@@ -52,7 +52,7 @@ test(
 
 const hasWebkit = existsSync(webkit.executablePath());
 test("a page is taken with the engine of Safari", {
-  skip: withChromium.skip || (!hasWebkit && "WebKit is not installed here"),
+  skip: withChromium.skip || (!hasWebkit && "Run: npx playwright-core install webkit"),
 }, async () => {
   const { graphicsCard, errors } = await tryPage("playground.html", { browser: linuxWebkit });
   assert.deepEqual([graphicsCard, errors], [null, []]);
