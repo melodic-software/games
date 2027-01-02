@@ -27,8 +27,9 @@ for (const size of [
       await person.write("Say which build");
       await site.isAwayDuring(async () => {
         await page.keyboard.press("Control+Enter");
-        await person.seesNoKey("Send now");
+        await person.sees("Not sent yet. Leave this page open.");
       });
+      await person.seesNoKey("Send now");
       await person.seesAllSent();
       const { batches } = (await site.ask({ word: "listen" })) as {
         batches: { id: string; comments: unknown[] }[];
