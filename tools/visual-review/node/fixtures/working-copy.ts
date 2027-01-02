@@ -1,5 +1,6 @@
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -21,7 +22,8 @@ export function copyWorkingCopy(cleanUp: AsyncDisposableStack): string {
   cleanUp.defer(() => rmSync(copy, { recursive: true, force: true }));
   const packages = join(repository, "node_modules");
   const isCopied = (path: string): boolean => ![".git", ".vite"].includes(basename(path));
-  for (const part of ["libraries", "tools", "packages", "package.json"]) {
+  const parts = ["libraries", "tools", "packages", "package.json"];
+  for (const part of parts.filter((one) => existsSync(join(repository, one)))) {
     cpSync(join(repository, part), join(copy, part), {
       recursive: true,
       filter: isCopied,
@@ -32,7 +34,8 @@ export function copyWorkingCopy(cleanUp: AsyncDisposableStack): string {
   for (const name of readdirSync(packages).filter((one) => one !== own)) {
     symlinkSync(join(packages, name), join(copy, "node_modules", name));
   }
-  for (const name of readdirSync(join(packages, own))) {
+  const ours = readdirSync(join(packages, own));
+  for (const name of ours.filter((one) => existsSync(join(packages, own, one)))) {
     const home = relative(repository, realpathSync(join(packages, own, name)));
     symlinkSync(join(copy, home), join(copy, "node_modules", own, name));
   }

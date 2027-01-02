@@ -13,6 +13,11 @@ function holderOf(target: EventTarget | null | undefined): Holder {
     return told;
   }
   const role = target.getAttribute("role");
+  const isChoice =
+    role === "radio" || target.matches("input:is([type='radio'], [type='checkbox'])");
+  if (isChoice) {
+    return "choice";
+  }
   const isTyping =
     target.isContentEditable ||
     target instanceof HTMLTextAreaElement ||
@@ -23,9 +28,6 @@ function holderOf(target: EventTarget | null | undefined): Holder {
   }
   if (role === "slider") {
     return "slider";
-  }
-  if (role === "radio") {
-    return "choice";
   }
   return target instanceof HTMLButtonElement || target instanceof HTMLAnchorElement
     ? "button"

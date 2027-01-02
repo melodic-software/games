@@ -73,7 +73,8 @@ test(
       ]);
       const other = document.createElement("div");
       const root = other.attachShadow({ mode: "closed" });
-      root.innerHTML = "<textarea></textarea><h2 tabindex='-1'></h2><button></button>";
+      root.innerHTML =
+        "<textarea></textarea><h2 tabindex='-1'></h2><button></button><input type='radio' />";
       tellFocus(root);
       root.addEventListener("keydown", (event) => {
         if (event instanceof KeyboardEvent && event.key === "1") {
@@ -93,8 +94,10 @@ test(
     await focus("h2");
     assert.equal(await isTaken("y"), true);
     assert.equal(await isTaken("1"), false, "a key that the part has used");
-    await focus("button");
-    assert.deepEqual([await isTaken("Enter"), await isTaken("y")], [false, true]);
+    for (const control of ["button", "input"]) {
+      await focus(control);
+      assert.deepEqual([await isTaken("Enter"), await isTaken("y")], [false, true], control);
+    }
   },
 );
 

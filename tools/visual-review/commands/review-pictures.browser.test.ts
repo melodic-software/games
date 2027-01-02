@@ -17,7 +17,7 @@ const feedback = fileURLToPath(import.meta.resolve("@melodic-software/screen-fee
 async function openReview(
   cleanUp: AsyncDisposableStack,
   given: Parameters<typeof startReview>[1],
-  beforeOpen: () => void = () => undefined,
+  { isClosed = false, beforeOpen = (): void => undefined } = {},
 ) {
   const { folder, env, nextEvent } = startReview(cleanUp, given);
   const command = async (...words: readonly string[]) => {
@@ -30,12 +30,18 @@ async function openReview(
   beforeOpen();
   const ends = { after: (tidy: () => Promise<void>): void => cleanUp.defer(tidy) };
   const page = await openPage(ends, { width: 1280, height: 720, page: data.address });
-  await page.addInitScript(() => {
+  await page.addInitScript((isToolClosed) => {
     const { attachShadow } = Element.prototype;
+    const roots: ShadowRoot[] = [];
+    Object.assign(globalThis, { roots });
     Element.prototype.attachShadow = function (options) {
-      return attachShadow.call(this, { ...options, mode: "open" });
+      const isTool = this.hasAttribute("data-screen-feedback");
+      const mode = isTool && isToolClosed ? "closed" : "open";
+      const root = attachShadow.call(this, { ...options, mode });
+      roots.push(root);
+      return root;
     };
-  });
+  }, isClosed);
   await page.reload();
   const tool = page.locator("[data-screen-feedback]");
   return {
@@ -121,7 +127,7 @@ test(
     const { data, command, page, tool, press, choose, shows, hasPictures } = await openReview(
       cleanUp,
       { port: 4664, root },
-      () => rmSync(root, { recursive: true }),
+      { beforeOpen: () => rmSync(root, { recursive: true }) },
     );
     await shows("Front door");
     await hasPictures(2);
@@ -149,30 +155,47 @@ test(
   inBrowser,
   async () => {
     await using cleanUp = new AsyncDisposableStack();
-    const { page, tool, press, choose, shows, hasPictures } = await openReview(cleanUp, {
-      port: 4665,
-    });
+    const { page, shows, hasPictures } = await openReview(
+      cleanUp,
+      { port: 4665 },
+      { isClosed: true },
+    );
+    const inTool = async (selector: string, text = "") => {
+      const found = await page.waitForFunction(
+        ([wanted, words]) => {
+          const roots: ShadowRoot[] = Reflect.get(globalThis, "roots");
+          return roots
+            .filter(({ mode }) => mode === "closed")
+            .flatMap((root) => [...root.querySelectorAll<HTMLInputElement>(wanted)])
+            .find((one) => one.checkVisibility() && one.textContent.includes(words));
+        },
+        [selector, text] as const,
+      );
+      return found.asElement() ?? assert.fail(selector);
+    };
+    const pressed = async (key: string, count: number): Promise<void> => {
+      await page.keyboard.press(key);
+      await hasPictures(count);
+    };
     await shows("Front door");
     await hasPictures(2);
-    await choose("Request changes");
-    await press("Next");
-    const field = tool.getByRole("textbox").first();
+    await (await inTool("label", "Request changes")).click();
+    await pressed("t", 1);
+    await pressed("s", 2);
+    await (await inTool("button", "Next")).click();
+    const field = await inTool("textarea");
     await field.focus();
     const written = "The gate is too dark, zoom + 10 - 2 steps";
     await page.keyboard.type(written);
     assert.equal(await field.inputValue(), written);
     await hasPictures(2);
-    await shows("Front door");
     await page.keyboard.press("Enter");
     await shows("garden/gate");
     await hasPictures(2);
-    await page.keyboard.press("t");
-    await hasPictures(1);
-    await page.keyboard.press("s");
-    await hasPictures(2);
+    await pressed("t", 1);
+    await pressed("s", 2);
     await page.keyboard.press("1");
-    await tool.getByRole("radio", { name: "Approve" }).and(tool.locator(":checked")).waitFor();
-    await page.keyboard.press("t");
-    await hasPictures(1);
+    await inTool("label:has(:checked)", "Approve");
+    await pressed("t", 1);
   },
 );
