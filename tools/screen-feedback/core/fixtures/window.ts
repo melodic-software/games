@@ -37,6 +37,7 @@ function whoSeesAll(tab: PersonSession) {
     },
   };
 }
+export type Person = ReturnType<typeof whoSeesAll>;
 
 export function windowIn(
   tab: Pick<PersonSession, "open">,

@@ -1,0 +1,129 @@
+import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { basename, join } from "node:path";
+
+import type { Theme } from "../core/built-in.ts";
+import { NotSet } from "../core/open-settings.ts";
+import { fileNameOf, readTheme, textOfTheme } from "../core/theme-file.ts";
+import { watchFolder } from "./watch-folder.ts";
+import { behindLinks, textIn, writeAside } from "./write-aside.ts";
+
+interface ThemeFile {
+  readonly path: string;
+  readonly place: string;
+  readonly theme: Theme | undefined;
+  readonly before: Theme | undefined;
+  readonly mistakes: readonly string[];
+}
+
+const ending = ".json";
+const isTheme = (name: string): boolean => name.endsWith(ending);
+
+function namesIn(folder: string): string[] {
+  try {
+    return readdirSync(folder).filter(isTheme).sort();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+      return [];
+    }
+    throw error;
+  }
+}
+
+export function themeFiles(folder: string) {
+  const lastGood = new Map<string, Theme>();
+
+  function readFile(name: string): ThemeFile | undefined {
+    const path = join(folder, name);
+    const place = `${basename(folder)}/${name}`;
+    const before = lastGood.get(path);
+    let text: string | undefined;
+    try {
+      text = textIn(path);
+    } catch (error) {
+      const mistakes = [`${place}: ${(error as Error).message}`];
+      return { path, place, theme: undefined, before, mistakes };
+    }
+    if (text === undefined) {
+      return undefined;
+    }
+    const { theme, mistakes = [] } = readTheme(text, place);
+    if (theme) {
+      lastGood.set(path, theme);
+    }
+    return { path, place, theme, before, mistakes };
+  }
+  function readAll(): ThemeFile[] {
+    const files = namesIn(folder).flatMap((name) => readFile(name) ?? []);
+    for (const path of lastGood.keys()) {
+      if (!files.some((file) => file.path === path)) {
+        lastGood.delete(path);
+      }
+    }
+    return files;
+  }
+
+  function filesNamed(name: string): ThemeFile[] {
+    const files = readAll();
+    const broken = files.find(({ theme, before }) => !theme && before?.name === name);
+    if (broken) {
+      throw new NotSet(`${broken.mistakes.join(" ")} Correct it first.`);
+    }
+    return files.filter(({ theme }) => theme?.name === name);
+  }
+
+  function writeNew(theme: Theme): void {
+    mkdirSync(folder, { recursive: true });
+    const wished = fileNameOf(theme.name);
+    for (let count = 1; ; count += 1) {
+      const path = join(folder, `${wished}${count === 1 ? "" : `-${count}`}${ending}`);
+      if (!existsSync(path) && writeAside(path, () => newTextFor(path, theme))) {
+        return;
+      }
+    }
+  }
+  const newTextFor = (path: string, theme: Theme): string | undefined =>
+    existsSync(path) ? undefined : textOfTheme(theme);
+
+  return {
+    read(): { themes: readonly Theme[]; mistakes: readonly string[] } {
+      const found = readAll().map(({ theme, before, ...file }) => ({
+        ...file,
+        theme: theme ?? before,
+      }));
+      const byName = Map.groupBy(found, ({ theme }) => theme?.name);
+      byName.delete(undefined);
+      const several = [...byName].flatMap(([name, files]) => {
+        const places = files.map(({ place }) => place);
+        return files.length > 1
+          ? [`${places.join(" and ")} have the same name, "${name}". The first one counts.`]
+          : [];
+      });
+      return {
+        themes: [...byName.values()].flatMap(([first]) => first?.theme ?? []),
+        mistakes: [...found.flatMap(({ mistakes }) => mistakes), ...several],
+      };
+    },
+    keep(theme: Theme): void {
+      const [file] = filesNamed(theme.name);
+      if (!file) {
+        writeNew(theme);
+        return;
+      }
+      writeAside(behindLinks(file.path), () => {
+        const isStillIt = readFile(basename(file.path))?.theme?.name === theme.name;
+        if (!isStillIt) {
+          throw new NotSet(`${file.place} was just changed. Try again.`);
+        }
+        return textOfTheme(theme);
+      });
+    },
+    drop(name: string): void {
+      for (const { path } of filesNamed(name)) {
+        rmSync(path, { force: true });
+      }
+    },
+    watch(changed: () => void, cleanUp: AsyncDisposableStack): void {
+      watchFolder({ folder, isWanted: isTheme, changed }, cleanUp);
+    },
+  };
+}

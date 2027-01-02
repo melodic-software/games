@@ -46,6 +46,7 @@ jobs:
               "scope-map": {
                 "check-edge": "code",
                 "check-modules": "code",
+                "check-browsers": "code",
                 "check-servers": "servers"
               }
             }

@@ -1,0 +1,59 @@
+import type { Refused } from "../../core/refused.ts";
+import type { Request } from "../requests.ts";
+import { exitCodes, type Failed, type Response, reasonOf, refusal } from "../responses.ts";
+import { hints } from "./hints.ts";
+
+export function whyNotOpen(
+  error: Failed,
+  { attach }: Extract<Request, { word: "open" }>,
+): Response {
+  const { exitCode } = error;
+  const said = `The page is not open: ${reasonOf(error)}`;
+  const canAttach = exitCode === exitCodes.missingHere && !attach;
+  return refusal(canAttach ? `${said} ${hints.inOpenBrowser}` : said, undefined, exitCode);
+}
+
+export function explain(
+  { reason, about, others }: Refused,
+  keyOf: (comment: string) => string,
+): Response {
+  switch (reason) {
+    case "batch-not-acknowledged":
+      return refusal(
+        "The person has said something that you have not read. Read and acknowledge it first. Nothing was changed.",
+        ["listen"],
+      );
+    case "batch-unknown":
+      return refusal(`There is no batch ${about}.`, ["listen"]);
+    case "comment-withdrawn":
+      return refusal(`The person took comment ${keyOf(about)} back. Nothing was stored.`, [
+        "listen",
+      ]);
+    case "request-withdrawn":
+      return refusal(`Request ${keyOf(about)} is withdrawn. Nothing was stored.`, ["listen"]);
+    case "no-words":
+      return refusal(`Say why for comment ${keyOf(about)}. Nothing was stored.`);
+    case "comment-unknown":
+      return refusal(
+        `Comment ${keyOf(about)} is not in the log: it is still a draft, or the history was cleared. Nothing was stored.`,
+        ["listen"],
+      );
+    case "has-draft":
+      return refusal(
+        `The person has drafts for ${[about, ...others].map(keyOf).join(", ")}. Ask them to send or delete these. Nothing was deleted.`,
+        ["listen"],
+      );
+    case "not-set":
+      return refusal(about, ["settings"]);
+    case "nothing-said":
+      return refusal(
+        `The person has said nothing about ${keyOf(about)} yet, so there is nothing to answer. Nothing was stored.`,
+        ["listen"],
+      );
+    case "too-long":
+    case "changed-elsewhere":
+    case "file-unreadable":
+    case "no-picture":
+      return refusal(`${reason}: ${about}`);
+  }
+}
