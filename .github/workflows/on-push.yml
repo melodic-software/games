@@ -41,16 +41,6 @@ jobs:
           done
           echo "ROUNDS THAT FAILED: $bad of 5"
           exit "$bad"
-      - name: Test with the script before the repair
-        if: ${{ !cancelled() }}
-        working-directory: libraries/browser-launcher
-        shell: bash
-        timeout-minutes: 15
-        run: |
-          git checkout f80751b5 -- node/browsers/windows-host/reach-browser.ps1
-          for round in 1 2 3; do
-            PERSISTENT_BROWSER=windows-chrome node --test --test-timeout=240000 --test-name-pattern="person closed" node/persistent-profile/persistent-profile.test.ts || echo "FAILED BEFORE THE REPAIR, AS IT SHOULD"
-          done
   test-on-linux:
     name: Test On Linux ${{ matrix.part }}
     if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
@@ -87,10 +77,14 @@ jobs:
           echo "ROUNDS THAT FAILED: $bad of 5"
           exit "$bad"
   test-from-wsl:
-    name: Test From Linux In Windows
+    name: Test From Linux In Windows ${{ matrix.part }}
     if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
     runs-on: windows-2025
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
     steps:
       - name: Install a Linux
         shell: pwsh
