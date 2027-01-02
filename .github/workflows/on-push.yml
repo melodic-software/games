@@ -1,0 +1,92 @@
+name: On Push
+on:
+  push:
+    branches: [measure/waiting-drafts]
+permissions:
+  contents: read
+concurrency:
+  group: measure-waiting-drafts-${{ github.sha }}
+  cancel-in-progress: false
+jobs:
+  take-pictures:
+    name: Take Pictures (${{ matrix.number }})
+    if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
+    runs-on: ${{ vars.RUNNER_ROLE_HOSTED_BUILD || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - number: 354
+            head: e86bc6820cedf537d597cd763fda91a0caccf879
+            base: a08dea3819b896f8220a586c3587248e13ef36e9
+            tool: screen-feedback
+          - number: 359
+            head: 49415046c2eacc2be396baeca149d5492abb15f2
+            base: 74f27fe453ce0783a761d4998db0b634d93fc9ab
+            tool: screen-feedback
+          - number: 362
+            head: 74f27fe453ce0783a761d4998db0b634d93fc9ab
+            base: a08dea3819b896f8220a586c3587248e13ef36e9
+            tool: screen-feedback
+          - number: 366
+            head: ddf6726ad2f87a2f38b218b9c51b249c90b733b4
+            base: a08dea3819b896f8220a586c3587248e13ef36e9
+            tool: screen-feedback
+          - number: 372
+            head: 4cee9be12b3a596061dd6eca32f755210356efb4
+            base: a08dea3819b896f8220a586c3587248e13ef36e9
+            tool: design-options
+          - number: 399
+            head: 0a122e94a6c438f34d1e9b1f4e03b33c797b7b53
+            base: a08dea3819b896f8220a586c3587248e13ef36e9
+            tool: screen-feedback
+          - number: 400
+            head: 49c4c899c1382c3613cdeb8aa106d15c5dcd152b
+            base: a08dea3819b896f8220a586c3587248e13ef36e9
+            tool: screen-feedback
+    steps:
+      - name: Check out the draft
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ matrix.head }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+          cache: npm
+      - name: Install packages
+        run: npm ci --ignore-scripts
+      - name: Install the browser
+        run: npx playwright-core install --with-deps chromium
+      - name: Look at the pages
+        env:
+          BASE: ${{ matrix.base }}
+          NUMBER: ${{ matrix.number }}
+          TOOL: ${{ matrix.tool }}
+          TESTS: ${{ github.sha }}
+          LOOK_PICTURES: ${{ runner.temp }}/pictures
+        run: |
+          look() {
+            git show "$TESTS:docs/look/look-$NUMBER.browser.test.ts" > "tools/$TOOL/node/look-$NUMBER.browser.test.ts"
+            (cd "tools/$TOOL" && LOOK_SIDE="$1" node --test "node/look-$NUMBER.browser.test.ts") || true
+          }
+          look after
+          if [ "$TOOL" = design-options ]; then
+            git checkout --force --detach "$BASE"
+            npm ci --ignore-scripts
+          else
+            git diff --name-only --no-renames --diff-filter=MD "$BASE" HEAD -- tools/screen-feedback libraries |
+              grep -v 'fixtures/\|\.test\.ts$' | xargs git checkout "$BASE" --
+          fi
+          git status --short | head -60
+          look before
+      - name: Keep the pictures
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pictures-${{ matrix.number }}
+          path: ${{ runner.temp }}/pictures
+          retention-days: 3
