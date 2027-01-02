@@ -14,7 +14,7 @@ footer {
 }
 @media (width < 900px) {
   footer {
-    --feedback-height: calc(14 * var(--u) + 12px);
+    --feedback-height: calc(17 * var(--u) + 12px);
     padding-right: var(--space);
     padding-bottom: var(--feedback-height);
   }

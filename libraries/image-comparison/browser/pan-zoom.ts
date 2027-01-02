@@ -11,8 +11,7 @@ const zoomLikeOneShift = 10;
 
 function kept({ x, y, zoom, isOverscrolled }: Look, isLoose: boolean): Look {
   const near = clamp(zoom, 1, closest);
-  const fromEdge = isOverscrolled ? Math.max(0, 1.5 / near - 1) : 0.5 / near;
-  const half = isLoose ? 0 : fromEdge;
+  const half = isLoose || isOverscrolled ? 0 : 0.5 / near;
   const spot = { x: clamp(x, half, 1 - half), y: clamp(y, half, 1 - half) };
   return { ...spot, zoom: near, isOverscrolled };
 }
@@ -79,7 +78,7 @@ export class Looking {
     const next = clamp(zoom * factor, 1, closest);
     const share = zoom / next;
     const spot = { x: held.x + (x - held.x) * share, y: held.y + (y - held.y) * share };
-    this.moveTo({ ...spot, zoom: next, isOverscrolled });
+    this.moveTo({ ...spot, zoom: next, isOverscrolled: isOverscrolled && next > 1 });
   }
 
   slide(right: number, down: number, start = this.#goal): void {

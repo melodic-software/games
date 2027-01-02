@@ -188,9 +188,9 @@ test("a page can put a pin on the spot that was clicked, also close up", inBrows
   assert.equal(beside, undefined, "a spot that is not seen has no place");
 });
 
-for (const [overscroll, wanted] of [
-  ["", [0, 0]],
-  ["yes", [0.5, 0.5]],
+for (const [overscroll, wanted, wantedInWhole] of [
+  ["", [0, 0], [0.5, 0.5]],
+  ["yes", [0.5, 0.5], [0, 0]],
 ] as const) {
   test(`a drag brings the corner of a picture to ${wanted} of its window`, inBrowser, async (t) => {
     const page = await openPicture(t, {
@@ -212,18 +212,24 @@ for (const [overscroll, wanted] of [
     await page.evaluate(() => Reflect.get(globalThis, "looking").put({ x: 0.5, y: 0.5, zoom: 6 }));
     const { x, y, width, height } = (await page.locator(".pane").boundingBox()) as DOMRect;
     const middle = { x: x + width / 2, y: y + height / 2 };
-    await page.mouse.move(middle.x, middle.y);
-    await page.mouse.down();
-    await page.mouse.move(middle.x + 9999, middle.y + 9999, { steps: 2 });
-    await page.mouse.up();
+    const drag = async (): Promise<void> => {
+      await page.mouse.move(middle.x, middle.y);
+      await page.mouse.down();
+      await page.mouse.move(middle.x + 9999, middle.y + 9999, { steps: 2 });
+      await page.mouse.up();
+    };
+    const goal = (): Promise<number[]> =>
+      page.evaluate(() => {
+        const { x: across, y: down } = Reflect.get(globalThis, "looking").goal;
+        return [across, down];
+      });
+    await drag();
     assert.deepEqual(await corner(), wanted);
     await page.mouse.move(middle.x, middle.y);
     await page.mouse.wheel(0, 4000);
-    const { left, top } = await page.evaluate(() => {
-      const { x: across, y: down } = Reflect.get(globalThis, "looking").goal;
-      return { left: across, top: down };
-    });
-    assert.deepEqual([left, top], [0.5, 0.5], "the whole picture is in the middle again");
+    assert.deepEqual(await goal(), [0.5, 0.5], "the whole picture is in the middle again");
+    await drag();
+    assert.deepEqual(await goal(), wantedInWhole, "the whole picture moves as far as it may");
   });
 }
 

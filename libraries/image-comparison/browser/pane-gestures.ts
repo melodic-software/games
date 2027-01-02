@@ -52,7 +52,7 @@ export function listenToPicture(pane: Pane, { looking, point, click, startIn }: 
     const move = (moved: PointerEvent): void => {
       const [right, down] = [moved.clientX - event.clientX, moved.clientY - event.clientY];
       isDragged ||= Math.hypot(right, down) > shortestDrag;
-      if (isDragged && (start.zoom > 1 || looking.isLoose)) {
+      if (isDragged && (start.zoom > 1 || start.isOverscrolled || looking.isLoose)) {
         const share = pane.shareOf(right, down);
         node.classList.add("held");
         looking.put({ ...start, x: start.x - share.x, y: start.y - share.y });
