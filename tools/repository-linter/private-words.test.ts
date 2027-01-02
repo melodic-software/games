@@ -1,12 +1,17 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { closeSync, cpSync, mkdtempSync, openSync, readFileSync } from "node:fs";
+import { cpSync, mkdtempSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 
-import { house } from "./repository.ts";
 import { askGit } from "./run.ts";
-import { addLibraryWithPicture, addTool, commit, put, tryRules } from "./try-rules.ts";
+import {
+  addLibraryWithPicture,
+  addTool,
+  checkBeforePush,
+  commit,
+  put,
+  tryRules,
+} from "./try-rules.ts";
 
 const { accepts, refuses, reportAfter, good, workshop } = tryRules((root) => {
   addLibraryWithPicture(root, "kites");
@@ -145,22 +150,6 @@ test("no rule prints the word, only the line of the list", async () => {
   assert.doesNotMatch(printed, /paper.?moon/i);
 });
 
-function checkBeforePush(root: string, told: string): string {
-  put(root, ".git/told", told);
-  const heard = join(root, ".git/heard");
-  const words = [
-    "tools/repository-linter/commands/check.ts",
-    "--root",
-    root,
-    "--files-only",
-    "--before-push",
-  ];
-  const [input, output] = [openSync(join(root, ".git/told"), "r"), openSync(heard, "w")];
-  spawnSync(process.execPath, words, { cwd: house, stdio: [input, output, "inherit"] });
-  closeSync(input);
-  closeSync(output);
-  return readFileSync(heard, "utf8");
-}
 test("a push is held to the branches it sends, and not to the one that is checked out", () => {
   const root = mkdtempSync(join(workshop, "push-"));
   cpSync(good, root, { recursive: true });

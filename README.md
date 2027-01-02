@@ -16,6 +16,8 @@ The third command fetches the [shared files](https://github.com/melodic-software
 
 What could not be checked is printed as `NOT CHECKED`.
 
+`npm run check` and CI look at every file. The commit hook looks only at what the staged files can affect, and the push hook only at what the files changed by the pushed branches can affect. Both print what they left out as `NOT CHECKED`. `npm run check -- --help` describes these modes.
+
 [`repository-linter.json`](repository-linter.json) says which folders hold modules, and what the rules of the repository linter allow. Every rule runs unless the file turns it off. Its schema explains each setting and each rule.
 
 ## History of the MCP servers

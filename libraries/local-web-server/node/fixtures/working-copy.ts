@@ -11,7 +11,7 @@ import {
   symlinkSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { createInterface } from "node:readline";
 
 const ours = "@melodic-software";
@@ -26,7 +26,9 @@ function findRepository(): string {
 
 /**
  * A copy of this repository with one tool in it and the tools that it uses, whose files a test can
- * change or delete while the tool runs. Starting a command gives the address of the page that it opens.
+ * change or delete while the tool runs. Its links lead into the copy, also where those of the original
+ * are absolute, so that nothing is read from the original unseen. Starting a command gives the address
+ * of the page that it opens.
  */
 export function copyWithTool(cleanUp: AsyncDisposableStack, ...tools: readonly string[]) {
   const repository = findRepository();
@@ -37,6 +39,7 @@ export function copyWithTool(cleanUp: AsyncDisposableStack, ...tools: readonly s
     "package-lock.json",
     "libraries",
     "tools/command-runner",
+    "tools/page-audit",
     ...tools,
   ]) {
     cpSync(join(repository, name), join(copy, name), { recursive: true, verbatimSymlinks: true });
@@ -49,7 +52,8 @@ export function copyWithTool(cleanUp: AsyncDisposableStack, ...tools: readonly s
   }
   for (const name of readdirSync(join(repository, "node_modules", ours))) {
     const link = join("node_modules", ours, name);
-    symlinkSync(readlinkSync(join(repository, link)), join(copy, link));
+    const original = resolve(repository, link, "..", readlinkSync(join(repository, link)));
+    symlinkSync(join(copy, relative(repository, original)), join(copy, link));
   }
 
   return {
