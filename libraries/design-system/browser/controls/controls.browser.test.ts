@@ -164,10 +164,16 @@ test("each drawing stands out on a key at normal resolution", inBrowser, async (
     );
     const keys = names.map((name) => quietButton({ words: "", icon: name, name }, () => undefined));
     const [panel] = [...document.querySelectorAll("*")].flatMap(
-      (one) => one.shadowRoot?.querySelector(".panel") ?? [],
+      (one) => one.shadowRoot?.querySelector<HTMLElement>(".panel") ?? [],
     );
-    panel?.replaceChildren(...keys);
+    if (panel) {
+      panel.style.cssText = "display: flex; flex-wrap: wrap";
+      panel.replaceChildren(...keys);
+      panel.parentElement?.replaceChildren(panel);
+    }
   }, iconNames);
+  const drawn = (await inkOn(page)).filter(({ kind }) => kind === "icon");
+  assert.equal(drawn.length, iconNames.length, "each drawing is seen");
   assert.deepEqual(await faintIcons(page), []);
 });
 

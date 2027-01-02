@@ -12,7 +12,6 @@ interface Given {
   readonly set?: "light" | "dark";
 }
 
-/** The editor without the panel around it, with the same two lists. */
 export async function openEditor(t: TestContext): Promise<Page> {
   const size = { width: 1366, height: 768 };
   const page = await openPage(t, { ...size, page: "fixtures/two-lists.html?count=3&alone" });

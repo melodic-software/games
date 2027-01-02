@@ -564,6 +564,22 @@ test("the tooltip waits for a mouse that comes across the gap", inBrowser, async
   assert.equal(await isOpen(page), false, "whoever stops in the gap does not hold it");
 });
 
+test(
+  "An explanation that came kept the tooltip after the mouse had left.",
+  inBrowser,
+  async (t) => {
+    const page = await openWithMouse(t);
+    await moveTo(page, add);
+    await page.clock.runFor(wait - 100);
+    assert.deepEqual(await seenIn(page), ["Add"]);
+    await moveTo(page, { x: add.x, y: 643 });
+    await page.clock.runFor(crossing - 1);
+    assert.deepEqual(await seenIn(page), ["Add", "Or drop it here"]);
+    await page.clock.runFor(1);
+    assert.equal(await isOpen(page), false);
+  },
+);
+
 test("One tooltip came after the other along a row of pictures.", inBrowser, async (t) => {
   const page = await openWithMouse(t);
   for (const at of [play, add, play]) {
