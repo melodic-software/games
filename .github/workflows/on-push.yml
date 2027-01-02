@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [with, without, pictures-with, pictures-without]
+        part: [tap-with]
     steps:
       - name: Check out Repair
         uses: actions/checkout@v7
@@ -86,24 +86,27 @@ jobs:
           import { newProfile } from "./fixtures/ordinary-browsers.ts";
           import { personAt } from "./fixtures/person.ts";
           import { serveWithTool } from "./fixtures/served-site.ts";
-          for (const [at, pause] of [0, 0, 0, 0, 300, 300, 1000, 1000].entries()) test("tap " + at, { timeout: 60000 }, async () => {
+          for (const isMobile of [false, true]) for (const what of ["page", "Details", "Approve", "Request changes", "Request changes+key", "Request changes+twice", "Request changes+wait"]) test(what + isMobile, { timeout: 60000 }, async () => {
             await using cleanUp = new AsyncDisposableStack();
             const { url, ask } = await serveWithTool(cleanUp);
-            const page = await (await newProfile("webkit", cleanUp, { viewport: { width: 390, height: 844 }, hasTouch: true })).newPage();
+            const profile = await newProfile("webkit", cleanUp, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile });
+            await profile.addInitScript(() => { globalThis.heard = []; for (const type of ["touchstart", "touchend", "touchcancel", "pointerdown", "pointerup", "pointercancel", "mousedown", "mouseup", "click"]) addEventListener(type, (event) => globalThis.heard.push(type + " " + Math.round(event.timeStamp) + " " + (event.cancelable ? "c" : "")), { capture: true, passive: true }); });
+            const page = await profile.newPage();
             await page.emulateMedia({ reducedMotion: "no-preference" });
             await page.goto(url + "page");
             const person = await personAt(page);
             await person.seesKey("Point");
             await ask({ word: "request", request: request("approve", atRow) });
             await person.sees("Is it good to merge?");
-            await page.waitForTimeout(pause);
-            const place = () => person.look((root) => { const b = root.querySelector(".choices label:last-child").getBoundingClientRect(); return [b.x, b.y, b.width, b.height].map(Math.round); });
-            await page.evaluate(() => { globalThis.heard = []; for (const type of ["touchstart", "touchend", "pointerdown", "pointerup", "pointercancel", "mousedown", "click"]) addEventListener(type, (event) => globalThis.heard.push([type, Math.round(event.timeStamp), Math.round(event.clientX ?? 0), Math.round(event.clientY ?? 0), event.composedPath()[0].outerHTML?.slice(0, 30)].join(" ")), true); });
-            const before = await place();
-            await page.touchscreen.tap(before[0] + 10, before[1] + 10);
-            const after = await place();
-            await page.waitForTimeout(800);
-            console.log("TAP", at, pause, JSON.stringify({ before, after, last: await place(), form: await person.look((root) => root.querySelector(".desk").dataset.small + " " + root.querySelectorAll(".choices :checked").length), heard: await page.evaluate(() => globalThis.heard) }));
+            await page.waitForTimeout(700);
+            const [name, then] = what.split("+");
+            const at = name === "page" ? await page.evaluate(() => { const b = document.querySelector("#save").getBoundingClientRect(); return [b.x + 10, b.y + 10]; }) : await person.look((root, name) => { const one = [...root.querySelectorAll(".request :is(label, button)")].find((one) => one.checkVisibility() && one.textContent.includes(name)); const b = one.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }, name);
+            const state = () => person.look((root) => root.querySelector(".desk").dataset.small + " checked " + root.querySelectorAll(".choices :checked").length + " focus " + (root.activeElement?.className ?? "-"));
+            await page.touchscreen.tap(...at);
+            if (then === "key") await page.keyboard.press("Shift");
+            if (then === "twice") { await page.waitForTimeout(700); await page.touchscreen.tap(...at); }
+            await page.waitForTimeout(then === "wait" ? 5000 : 800);
+            console.log("TAP", what, isMobile, JSON.stringify({ at, now: await page.evaluate(() => Math.round(performance.now())), state: await state(), heard: await page.evaluate(() => globalThis.heard) }));
           });
           EOF
           cat > node/room.browser.test.ts <<'EOF'
