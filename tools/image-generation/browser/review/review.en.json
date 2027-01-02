@@ -4,8 +4,8 @@
   "title.finished": "Finished",
 
   "verdict.best": "Best",
-  "verdict.usable": "Could use",
-  "verdict.no": "No",
+  "verdict.usable": "Usable",
+  "verdict.rejected": "Rejected",
   "verdict.count": "{$count} {$verdict}",
 
   "round.first": "{$kind}: {$subject}",
@@ -18,8 +18,8 @@
   "asked.readAll": "Read all",
   "asked.title": "What was asked for",
   "asked.titleOf": "{$round}. What was asked for",
-  "asked.missingOne": "One maker gave less than it was asked for.",
-  "asked.missingMany": "{$count} makers gave less than they were asked for.",
+  "asked.missingOne": "One generator gave less than it was asked for.",
+  "asked.missingMany": "{$count} generators gave less than they were asked for.",
 
   "left.none": "Every picture is judged",
   "left.one": "1 picture left",
@@ -35,7 +35,7 @@
   "judge.notAllJudged": "Some pictures are not judged yet.",
   "judge.bestIs": "{$letter} is the best.",
   "judge.noneGoodEnough": "None was good enough.",
-  "judge.onlyOneBest": "Only one can be Best, so {$letter} is now Could use.",
+  "judge.onlyOneBest": "Only one can be Best, so {$letter} is now Usable.",
   "judge.takenBack": "Taken back.",
   "judge.none": "None is good enough",
   "judge.aboutPicture": "What works in {$letter}, or what does not",
@@ -109,15 +109,15 @@
   "names.finish": "Finish",
   "names.nothing": "No picture",
   "names.large": "See it large in a new tab",
-  "names.pictureBy": "Picture {$letter} by {$maker}",
+  "names.pictureBy": "Picture {$letter} by {$generator}",
 
-  "end.leads": "{$makers} made the best picture",
-  "end.leadsOne": "{$makers} made the best picture in {$wins} of {$rounds} rounds",
-  "end.leadsMany": "{$makers} each made the best picture in {$wins} of {$rounds} rounds",
+  "end.leads": "{$generators} made the best picture",
+  "end.leadsOne": "{$generators} made the best picture in {$wins} of {$rounds} rounds",
+  "end.leadsMany": "{$generators} each made the best picture in {$wins} of {$rounds} rounds",
   "end.noneInRound": "No picture was good enough",
   "end.noneInAny": "No picture was good enough in any round",
   "end.best": "The best picture of {$round}",
-  "end.refused": "Refused picture {$letter}",
+  "end.rejected": "Rejected picture {$letter}",
   "end.nextNone": "Nothing goes on from here. Your notes say what to ask for next time.",
   "end.nextOne": "This one goes on.",
   "end.nextMany": "The {$count} that you kept can be joined into one.",
@@ -132,7 +132,7 @@
   "trouble.savedBefore": "Your picks were saved before that. Start it again to finish.",
 
   "refusal.notAllJudged": "Some pictures of this round are not judged yet.",
-  "refusal.oneBest": "Choose one Best. If none is good enough, choose No for all of them.",
-  "refusal.notAllPicked": "The makers are told when every round is judged.",
+  "refusal.oneBest": "Choose one Best. If none is good enough, choose Rejected for all of them.",
+  "refusal.notAllPicked": "The generators are told when every round is judged.",
   "refusal.strangePicture": "These pictures belong to another round. Reload the page."
 }

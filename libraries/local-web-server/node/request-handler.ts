@@ -7,7 +7,7 @@ import { inspect } from "node:util";
 import { LocalFile, pour, sendFile } from "./file-at.ts";
 import { Refusal } from "./http-error.ts";
 import words from "./local-web-server.en.json" with { type: "json" };
-import { isReading, refuseStrangers } from "./same-origin.ts";
+import { isForSocket, isReading, refuseStrangers } from "./same-origin.ts";
 
 export interface Asked {
   /**
@@ -83,6 +83,9 @@ export async function sendAnswer(
   }
 }
 
+export const hasSockets = ({ answers }: Given): boolean =>
+  Object.keys(answers).some((address) => address.startsWith(`${forSockets} `));
+
 export async function joinSocket(
   given: Given,
   request: IncomingMessage,
@@ -91,10 +94,17 @@ export async function joinSocket(
 ): Promise<void> {
   page.on("error", () => page.destroy());
   try {
-    const program = await answerTo(given, request, forSockets);
+    const program = isForSocket(request) ? await answerTo(given, request, forSockets) : undefined;
     if (!(program instanceof Duplex)) {
       throw new Refusal(words.nothingHere, http.HTTP_STATUS_NOT_FOUND);
     }
+    page.once("close", () => program.destroy());
+    if (page.destroyed) {
+      program.destroy();
+      return;
+    }
+    program.write(headOf(request), "latin1");
+    const isJoined = await hasAgreed(program);
     program.on("error", () => page.destroy());
     program.once("close", () => {
       if (program.readableEnded) {
@@ -103,21 +113,44 @@ export async function joinSocket(
         page.destroy();
       }
     });
-    page.once("close", () => program.destroy());
-    if (page.destroyed) {
-      program.destroy();
+    if (program.destroyed) {
+      page.destroy();
       return;
     }
-    program.write(headOf(request), "latin1");
-    program.write(head);
-    page.pipe(program).pipe(page);
+    if (isJoined) {
+      program.write(head);
+      page.pipe(program);
+    } else {
+      page.resume();
+      program.end();
+    }
+    program.pipe(page);
   } catch (error) {
+    if (page.destroyed) {
+      return;
+    }
     const status = error instanceof Refusal ? error.status : http.HTTP_STATUS_INTERNAL_SERVER_ERROR;
     if (!(error instanceof Refusal)) {
       process.emitWarning(inspect(error));
     }
     page.end(`HTTP/1.1 ${status} ${STATUS_CODES[status]}\r\nconnection: close\r\n\r\n`);
   }
+}
+const agreement = "HTTP/1.1 101 ";
+
+async function hasAgreed(program: Duplex): Promise<boolean> {
+  let begun = Buffer.alloc(0);
+  for await (const piece of program.iterator({ destroyOnReturn: false })) {
+    begun = Buffer.concat([begun, piece]);
+    if (begun.length >= agreement.length) {
+      break;
+    }
+  }
+  if (begun.length < agreement.length) {
+    throw new Error("The program ended before it answered.");
+  }
+  program.unshift(begun);
+  return begun.toString("latin1").startsWith(agreement);
 }
 function headOf({ method, url, rawHeaders }: IncomingMessage): string {
   const lines = rawHeaders.flatMap((name, at) =>

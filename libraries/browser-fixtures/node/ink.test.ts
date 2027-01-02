@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { test } from "node:test";
 
 import { PNG } from "pngjs";
 
-import { type Box, measureInk } from "./ink.ts";
+import { onScreen } from "./fixture-browser.ts";
+import { type Box, measureInk, signsIn } from "./ink.ts";
+
+const { inBrowser, openPage } = await onScreen(join(import.meta.dirname, "fixtures/lamp"));
 
 const size = { width: 40, height: 30 };
 const key = { left: 5, top: 4, right: 35, bottom: 24 };
@@ -62,4 +66,15 @@ test("a row that the letter covers by half counts by half", () => {
 test("what stands below a letter is not its ink", () => {
   const dot = { ...letter, top: 19, bottom: 20 };
   assert.deepEqual(offOn([face, lip, [letter, 20], [dot, 20]], letter, aboveLip), [0, 0]);
+});
+test("A yellow badge had no face, so nobody measured its letter.", inBrowser, async (t) => {
+  const page = await openPage(t, { width: 640, height: 480, page: "index.html" });
+  await page.evaluate(() => {
+    const badge = document.createElement("span");
+    badge.textContent = "A";
+    badge.style.background = "rgb(255, 255, 0)";
+    document.body.replaceChildren(badge);
+  });
+  const signs = await page.evaluate<unknown[]>(`(${signsIn})()`);
+  assert.equal(signs.length, 1);
 });

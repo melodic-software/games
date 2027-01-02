@@ -11,10 +11,10 @@ import { picking } from "./picking.ts";
 import { word } from "./strings.ts";
 
 const screen = openScreen({
-  name: "choose-pictures",
+  name: "pick-pictures",
   styles: [new URL("./page.css", import.meta.url).href],
 });
-const drafts = keepDrafts("choose-pictures ");
+const drafts = keepDrafts("pick-pictures ");
 let page: HTMLElement | undefined;
 let judging: ReturnType<typeof picking> | undefined;
 

@@ -5,7 +5,7 @@ import type { PictureCopies } from "@melodic-software/image-resizing";
 import {
   fileAt,
   type LocalServer,
-  pagesFrom,
+  preloadPages,
   serveLocally,
 } from "@melodic-software/local-web-server";
 
@@ -30,7 +30,7 @@ function originsOf({ address }: RunningGame): readonly string[] {
   return [`http://localhost:${port}`, `http://127.0.0.1:${port}`];
 }
 
-export function serveRound({
+export async function serveRound({
   plan,
   shows,
   answers,
@@ -55,7 +55,7 @@ export function serveRound({
     port,
     openToAll: [inGameAddress],
     answers: {
-      "GET /": pagesFrom({
+      "GET /": await preloadPages({
         folder: join(import.meta.dirname, "../browser"),
         start: "index.html",
         folders: { core },

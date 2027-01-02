@@ -34,7 +34,6 @@ import { type Line, linesOf, whatGoesOut } from "./in-words.ts";
 import { type KeptAnswers, keepAnswers } from "./kept-answers.ts";
 import { hearKeyboard, isTextField } from "./keyboard.ts";
 import { lineList } from "./line-list.ts";
-import { valuesOnPage } from "./page-settings.ts";
 import { requestsPutAway } from "./put-away.ts";
 import { seatsOf } from "./seats.ts";
 import { type StepActs, type StepView, stepView } from "./step-view.ts";
@@ -70,7 +69,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
   let trouble = "";
   let isEarlierTold = true;
   const ended = endedRequests(desk);
-  const onPage = valuesOnPage();
+  const onPage = desk.pageTrial;
   const past = requestsPutAway(session, () => view && show(view));
 
   const title = make("h2", { class: "request-title", tabindex: -1 });
@@ -146,11 +145,12 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     () => void close(),
   );
   const foot = make("div", { class: "request-foot" }, details, nextKey);
+  const head = make("div", { class: "request-head" }, make("div", {}, title, about), place);
   const window = word(hasReplies ? "request.window" : "request.windowOfMakers");
   const seats = seatsOf({
     label: window,
     name,
-    head: make("div", { class: "request-head" }, make("div", {}, title, about), place),
+    head,
     front: [news, talk.newest, core, told],
     rest,
     foot,
@@ -244,9 +244,6 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     const { activeElement } = seats.root();
     if (!isOpen && [name, rest].some((one) => one.contains(activeElement))) {
       details.focus();
-    }
-    if (isOpen) {
-      expand();
     }
     refresh();
   }
@@ -400,7 +397,12 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     const isSent = phase === "sent";
     nextKey.disabled = phase !== "step";
     sendKey.disabled = isSent;
-    foot.replaceChildren(details, isShort() ? sendKey : nextKey);
+    if (isSent) {
+      head.append(details);
+      foot.replaceChildren();
+    } else {
+      foot.replaceChildren(details, isShort() ? sendKey : nextKey);
+    }
     foot.toggleAttribute("data-sent", isSent);
     back.disabled = !(phase === "check" || (phase === "step" && stepNow() > 0));
     back.hidden = isSent;
@@ -603,6 +605,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     });
     kept.follow(now.answers, stored);
     asked = begin(now, kept);
+    goQuiet();
     isEarlierTold = now.isFinished;
     offerCommentKinds(asked.request.commentKinds);
     if (!now.isFinished) {

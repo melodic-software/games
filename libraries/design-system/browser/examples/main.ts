@@ -133,7 +133,7 @@ passedBy.show(passed.length);
 
 const more = button({ words: "Signals", icon: "down" }, () =>
   openMenu(more, "Signals", [
-    { words: "Two short", note: "Zoom in", choose: () => say(answer, "Two short.") },
+    { words: "Two short", note: "Come closer", choose: () => say(answer, "Two short.") },
     { words: "One long", note: "Stay away", choose: () => say(answer, "One long.") },
   ]),
 );

@@ -35,32 +35,35 @@ const ranking: ImageRanking = example("image-ranking");
 const home = mkdtempSync(join(tmpdir(), "rank-pictures-"));
 after(() => rmSync(home, { recursive: true, force: true }));
 
-function roundOf(name: string, makers: readonly string[], kind = "place"): ImageRound {
+function roundOf(name: string, generators: readonly string[], kind = "place"): ImageRound {
   const folder = join(home, "rounds", name);
   mkdirSync(folder, { recursive: true });
-  const pictures = makers.map((maker) => {
-    const file = join(folder, `${maker}.png`);
-    writeFileSync(file, maker);
-    return { ...round.pictures[0], maker, file } as ImageRound["pictures"][number];
+  const pictures = generators.map((generator) => {
+    const file = join(folder, `${generator}.png`);
+    writeFileSync(file, generator);
+    return { ...round.pictures[0], generator, file } as ImageRound["pictures"][number];
   });
   return { ...round, name, brief: { ...round.brief, kind }, pictures };
 }
 const three = roundOf("three-1", ["ink", "chalk", "clay"]);
 const readRanking = (folder: string, name: string): ImageRanking =>
   JSON.parse(readFileSync(join(folder, `${name}.test.json`), "utf8"));
-const total = (makers: Reveal["makers"], key: "favorites" | "shown"): number =>
-  makers.reduce((sum, maker) => sum + maker[key], 0);
-const makerIn = (path = ""): string => readFileSync(path, "utf8");
+const total = (generators: Reveal["generators"], key: "favorites" | "shown"): number =>
+  generators.reduce((sum, generator) => sum + generator[key], 0);
+const generatorIn = (path = ""): string => readFileSync(path, "utf8");
 
 function openTable(name: string, rounds: readonly ImageRound[] = [three]) {
   const rankings = join(home, name);
   const table = openRankingTable({ rounds, rankings, by: "test" });
   const { visit, sets } = table.visit();
   let turn = 0;
-  const idOf = (maker: string): string =>
-    sets[0]?.pictures.find(({ id }) => makerIn(table.pictureOf(id)) === maker)?.id ?? "";
-  const answerWith = (makers: string[], ending: Answer["ending"] = null): Answer => ({
-    presses: makers.map((maker) => ({ picture: idOf(maker), favorite: maker === "chalk" })),
+  const idOf = (generator: string): string =>
+    sets[0]?.pictures.find(({ id }) => generatorIn(table.pictureOf(id)) === generator)?.id ?? "";
+  const answerWith = (generators: string[], ending: Answer["ending"] = null): Answer => ({
+    presses: generators.map((generator) => ({
+      picture: idOf(generator),
+      favorite: generator === "chalk",
+    })),
     ending,
   });
   const save = (answer: Answer): void => {
@@ -76,18 +79,21 @@ test("the page cannot tell who made a picture, and the order changes", () => {
     const { table, sets } = openTable("hidden");
     assert.doesNotMatch(JSON.stringify(sets), /ink|chalk|clay|place|width|height/);
     assert.throws(() => table.reveal(), /when every set is answered/);
-    return makerIn(table.pictureOf(sets[0]?.pictures[0]?.id ?? ""));
+    return generatorIn(table.pictureOf(sets[0]?.pictures[0]?.id ?? ""));
   });
   assert.equal(new Set(firsts).size, 3);
 });
 
 test("a round with more pictures than number keys is refused before anybody ranks it", () => {
-  const makers = Array.from({ length: 10 }, (_none, index) => `maker-${index}`);
+  const generators = Array.from({ length: 10 }, (_none, index) => `generator-${index}`);
   assert.throws(
-    () => openTable("ten", [roundOf("ten-1", makers)]),
+    () => openTable("ten", [roundOf("ten-1", generators)]),
     /^Error: ten-1 has 10 pictures/,
   );
-  assert.equal(openTable("nine", [roundOf("nine-1", makers.slice(1))]).sets[0]?.pictures.length, 9);
+  assert.equal(
+    openTable("nine", [roundOf("nine-1", generators.slice(1))]).sets[0]?.pictures.length,
+    9,
+  );
 });
 
 test("every key is on disk at once, and undoing all of them leaves no file", () => {
@@ -95,21 +101,21 @@ test("every key is on disk at once, and undoing all of them leaves no file", () 
   save(answerWith(["chalk"]));
   assert.deepEqual([read().state, read().ranked.length], ["begun", 1]);
   save(answerWith(["chalk", "clay"]));
-  const { state, kind, ranked, refused } = read();
-  assert.deepEqual([state, kind, refused], ["done", "place", []]);
+  const { state, kind, ranked, rejected } = read();
+  assert.deepEqual([state, kind, rejected], ["done", "place", []]);
   assert.deepEqual(
-    ranked.map(({ maker, favorite }) => [maker, favorite]),
+    ranked.map(({ generator, favorite }) => [generator, favorite]),
     [
       ["chalk", true],
       ["clay", false],
       ["ink", false],
     ],
   );
-  assert.equal(makerIn(resolve(rankings, ranked[0]?.file ?? "")), "chalk");
+  assert.equal(generatorIn(resolve(rankings, ranked[0]?.file ?? "")), "chalk");
   save(answerWith(["chalk"], "none-left"));
   assert.deepEqual(
     read()
-      .refused.map(({ maker }) => maker)
+      .rejected.map(({ generator }) => generator)
       .toSorted((a, b) => a.localeCompare(b)),
     ["clay", "ink"],
   );
@@ -159,9 +165,13 @@ test("rounds that would lose something are refused before the page opens", () =>
   mkdirSync(join(home, "refused"));
   writeFileSync(join(home, "refused/three-1.test.json"), '{"format": "image-pick"}');
   assert.throws(() => open([three]), /is no image-ranking\. /);
+  const older = { format: "image-ranking", version: 2, round: "three-1", ranked: [], refused: [] };
+  writeFileSync(join(home, "refused/three-1.test.json"), JSON.stringify(older));
+  assert.throws(() => open([three]), /is image-ranking\/2, but image-ranking\/3 is needed\. /);
+  assert.deepEqual(readRanking(join(home, "refused"), "three-1"), older);
 });
 
-test("the page shows the same count of makers as the program gives at the end", () => {
+test("the page shows the same count of generators as the program gives at the end", () => {
   const { table, visit, sets } = openTable("counted", [three, roundOf("two-1", ["ink", "clay"])]);
   const changed = sets.map(({ pictures }, set) => ({
     set,
@@ -169,13 +179,13 @@ test("the page shows the same count of makers as the program gives at the end", 
     at: set + 1,
   })) satisfies ChangedSet[];
   table.save({ visit, turn: 1, changed });
-  const { makers } = table.reveal();
-  assert.deepEqual(makers, table.tally().makers);
-  assert.equal(total(makers, "favorites"), 2);
-  assert.equal(total(makers, "shown"), 5);
+  const { generators } = table.reveal();
+  assert.deepEqual(generators, table.tally().generators);
+  assert.equal(total(generators, "favorites"), 2);
+  assert.equal(total(generators, "shown"), 5);
 });
 
-test("the page is served, saves, shows the makers at the end and ends with the count", async (context) => {
+test("the page is served, saves, shows the generators at the end and ends with the count", async (context) => {
   const pair = roundOf("pair-1", ["ink", "chalk"], "still life");
   const { get, ending, post } = await openPage(context, (port) =>
     rankPictures({ rounds: [three, pair], rankings: join(home, "served"), by: "test", port }),
@@ -203,17 +213,17 @@ test("the page is served, saves, shows the makers at the end and ends with the c
       [second, 2],
     ],
   );
-  assert.equal(shown[1]?.pictures[0]?.maker, winner);
+  assert.equal(shown[1]?.pictures[0]?.generator, winner);
   assert.equal((await post("finish", {})).status, 200);
-  const { kinds, makers } = await ending;
+  const { kinds, generators } = await ending;
   assert.deepEqual(
-    kinds.map(({ kind, favorites, refused }) => [kind, favorites, refused]),
+    kinds.map(({ kind, favorites, rejected }) => [kind, favorites, rejected]),
     [
       ["still life", 1, 0],
       ["place", 0, 3],
     ],
   );
-  assert.deepEqual([makers[0]?.maker, makers[0]?.places], [winner, [1]]);
+  assert.deepEqual([generators[0]?.generator, generators[0]?.places], [winner, [1]]);
 });
 
 test(
@@ -250,21 +260,21 @@ test(
     const given = { url: address, folder: join(home, "seen"), steps, size: "1280x720" };
     const { errors } = (await call("capture", given)) as Captured;
     assert.deepEqual(errors, []);
-    const { rankings: counted, makers } = await ending;
+    const { rankings: counted, generators } = await ending;
     assert.equal(counted, 3);
-    assert.equal(total(makers, "shown"), 6);
+    assert.equal(total(generators, "shown"), 6);
     assert.deepEqual(
       readRanking(rankings, "lantern-1").ranked.map(({ favorite }) => favorite),
       [false, true, false],
     );
-    assert.equal(readRanking(rankings, "lantern-2").refused.length, 2);
+    assert.equal(readRanking(rankings, "lantern-2").rejected.length, 2);
     assert.equal(readRanking(rankings, "lantern-3").ranked.length, 1);
   },
 );
 
-test("Two pictures by one maker were taken for one.", () => {
+test("Two pictures by one generator were taken for one.", () => {
   const twice = roundOf("twice-1", ["ink", "chalk"]);
-  const pictures = twice.pictures.map((picture) => ({ ...picture, maker: "ink" }));
+  const pictures = twice.pictures.map((picture) => ({ ...picture, generator: "ink" }));
   const { table, sets, save, rankings } = openTable("own", [{ ...twice, pictures }]);
   const [first = "", second = ""] = sets[0]?.pictures.map(({ id }) => id) ?? [];
   const answer: Answer = { presses: [{ picture: second, favorite: false }], ending: null };
@@ -285,15 +295,22 @@ test("Two pictures by one maker were taken for one.", () => {
   );
 });
 
+test("the count of a ranking is the example of its format", () => {
+  assert.deepEqual(
+    countRankings({ rankings: [ranking], by: ranking.by }),
+    example("image-ranking-tally"),
+  );
+});
+
 test("rankings add up over time, for one person, and only when they are done", () => {
   const wood: ImageRanking = {
     ...ranking,
     kind: "wood",
     ranked: ranking.ranked.toReversed(),
-    refused: [],
+    rejected: [],
   };
-  const alone: ImageRanking = { ...ranking, ranked: ranking.ranked.slice(1), refused: [] };
-  const { rankings, kinds, makers } = countRankings({
+  const alone: ImageRanking = { ...ranking, ranked: ranking.ranked.slice(1), rejected: [] };
+  const { rankings, kinds, generators } = countRankings({
     rankings: [
       ranking,
       wood,
@@ -306,12 +323,12 @@ test("rankings add up over time, for one person, and only when they are done", (
   });
   assert.equal(rankings, 3);
   assert.deepEqual(
-    makers.map(({ maker, shown, alone, places, refused, favorites }) => [
-      maker,
+    generators.map(({ generator, shown, alone, places, rejected, favorites }) => [
+      generator,
       shown,
       alone,
       places,
-      refused,
+      rejected,
       favorites,
     ]),
     [
@@ -321,7 +338,7 @@ test("rankings add up over time, for one person, and only when they are done", (
     ],
   );
   assert.deepEqual(
-    kinds.map(({ kind, rankings, shown, refused }) => [kind, rankings, shown, refused]),
+    kinds.map(({ kind, rankings, shown, rejected }) => [kind, rankings, shown, rejected]),
     [
       ["wood", 1, 2, 0],
       ["place", 2, 4, 1],
@@ -329,24 +346,24 @@ test("rankings add up over time, for one person, and only when they are done", (
   );
 });
 
-test("A maker asked three times at once overtook the others by winning against itself.", () => {
-  const own = (maker: string) => ({ maker, file: `${maker}.png` });
+test("A generator asked three times at once overtook the others by winning against itself.", () => {
+  const own = (generator: string) => ({ generator, file: `${generator}.png` });
   const byInk = [own("ink"), own("ink")].map((one) => ({ ...one, favorite: false }));
-  const { makers } = countRankings({
+  const { generators } = countRankings({
     rankings: [
-      { ...ranking, ranked: byInk, refused: [own("ink")] },
-      { ...ranking, ranked: byInk.slice(1), refused: [own("chalk")] },
-      { ...ranking, ranked: [{ ...own("chalk"), favorite: false }, ...byInk], refused: [] },
+      { ...ranking, ranked: byInk, rejected: [own("ink")] },
+      { ...ranking, ranked: byInk.slice(1), rejected: [own("chalk")] },
+      { ...ranking, ranked: [{ ...own("chalk"), favorite: false }, ...byInk], rejected: [] },
     ],
     by: "test",
   });
   assert.deepEqual(
-    makers.map(({ maker, shown, alone, places, refused }) => [
-      maker,
+    generators.map(({ generator, shown, alone, places, rejected }) => [
+      generator,
       shown,
       alone,
       places,
-      refused,
+      rejected,
     ]),
     [
       ["ink", 6, 2, [1, 1, 1], 1],

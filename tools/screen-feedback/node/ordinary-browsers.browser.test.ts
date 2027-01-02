@@ -182,13 +182,13 @@ for (const kind of kinds) {
         if (key === "Settings") {
           await person.press(key);
         }
-        const scrolling = await person.look(
-          (root) =>
-            [...root.querySelectorAll(".collapsible, .settings-body")].filter(
+        const isScrolling = (): Promise<boolean> =>
+          person.look((root) =>
+            [...root.querySelectorAll(".collapsible, .settings-body")].some(
               (one) => one.scrollHeight > one.clientHeight,
-            ).length,
-        );
-        assert.ok(scrolling > 0, key);
+            ),
+          );
+        assert.equal(await lastValue(isScrolling, true), true, key);
         await person.goToKey(key);
         for (let left = 6; left > 0; left -= 1) {
           await page.keyboard.press("Tab");

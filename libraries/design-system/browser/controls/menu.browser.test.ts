@@ -79,6 +79,33 @@ test("A long menu began above the window, and was wider than a phone.", inBrowse
   }
 });
 
+test("What closed a menu closed half of the next one.", inBrowser, async (t) => {
+  const page = await openExample(t);
+  const seen = await page.evaluate(async () => {
+    const { button, openMenu, openScreen }: typeof import("../index.ts") = Reflect.get(
+      globalThis,
+      "parts",
+    );
+    const screen = openScreen({ name: "test" });
+    await screen.ready;
+    const closers: (() => void)[] = [];
+    const rows = [{ words: "Newest", choose: () => undefined }];
+    const key = button({ words: "Sort" }, () => {
+      closers.push(openMenu(key, "Sort", rows));
+    });
+    screen.add(key);
+    const menu = () => screen.root.querySelector(".menu");
+    key.click();
+    menu()?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    key.click();
+    closers[0]?.();
+    const second = [menu() !== null, key.ariaExpanded];
+    key.click();
+    return [...second, menu() !== null];
+  });
+  assert.deepEqual(seen, [true, "true", false]);
+});
+
 test("In a closed root a menu went away before its row was chosen.", inBrowser, async (t) => {
   const page = await openExample(t);
   const row = await page.evaluate(async () => {

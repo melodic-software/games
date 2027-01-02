@@ -1,35 +1,39 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ImageRankingTally",
-  "description": "Rankings of one person added up, by kind of picture and by maker.",
+  "description": "Rankings of one person added up, by kind of picture and by generator.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["format", "version", "by", "rankings", "kinds", "makers"],
+  "required": ["format", "version", "by", "rankings", "kinds", "generators"],
   "properties": {
     "format": { "const": "image-ranking-tally" },
-    "version": { "const": 2 },
+    "version": { "const": 3 },
     "by": { "type": "string", "description": "Whose rankings were counted." },
     "rankings": { "type": "integer", "minimum": 0, "description": "How many were done." },
     "kinds": {
       "type": "array",
-      "description": "The most liked kind first: most favorites, then fewest refused.",
+      "description": "The most liked kind first: most favorites, then fewest rejected.",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["kind", "rankings", "shown", "favorites", "refused", "makers"],
+        "required": ["kind", "rankings", "shown", "favorites", "rejected", "generators"],
         "properties": {
           "kind": { "type": "string", "description": "Kind of picture, as the briefs name it." },
           "rankings": { "type": "integer", "minimum": 1 },
-          "shown": { "type": "integer", "minimum": 1, "description": "Pictures, by any maker." },
+          "shown": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Pictures, by any generator."
+          },
           "favorites": { "type": "integer", "minimum": 0 },
-          "refused": { "type": "integer", "minimum": 0 },
-          "makers": { "type": "array", "items": { "$ref": "#/$defs/score" } }
+          "rejected": { "type": "integer", "minimum": 0 },
+          "generators": { "type": "array", "items": { "$ref": "#/$defs/score" } }
         }
       }
     },
-    "makers": {
+    "generators": {
       "type": "array",
-      "description": "The best maker first: most first places, then most second places and so on, then fewest refused.",
+      "description": "The best generator first: most first places, then most second places and so on, then fewest rejected.",
       "items": { "$ref": "#/$defs/score" }
     }
   },
@@ -37,21 +41,21 @@
     "score": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["maker", "shown", "alone", "places", "refused", "favorites"],
+      "required": ["generator", "shown", "alone", "places", "rejected", "favorites"],
       "properties": {
-        "maker": { "type": "string" },
+        "generator": { "type": "string" },
         "shown": { "type": "integer", "minimum": 1 },
         "alone": {
           "type": "integer",
           "minimum": 0,
-          "description": "How many of its pictures were kept in sets where no other maker took part. They get no place, because a maker cannot win against itself."
+          "description": "How many of its pictures were kept in sets where no other generator took part. They get no place, because a generator cannot win against itself."
         },
         "places": {
           "type": "array",
           "items": { "type": "integer", "minimum": 0 },
           "description": "How often it came first, second, third and so on."
         },
-        "refused": { "type": "integer", "minimum": 0 },
+        "rejected": { "type": "integer", "minimum": 0 },
         "favorites": { "type": "integer", "minimum": 0 }
       }
     }

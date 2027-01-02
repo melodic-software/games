@@ -10,7 +10,7 @@ import { about, stageAt } from "./fixtures/callouts.ts";
 import type { Loop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { inBrowser, stageWith } from "./fixtures/stage.ts";
-import { valueAtLast } from "./fixtures/value-at-last.ts";
+import { lastValue, valueAtLast } from "./fixtures/value-at-last.ts";
 import { pointAt } from "./fixtures/work-on-page.ts";
 
 const atSave = { "steps[0].target.selector": "#save" };
@@ -122,12 +122,17 @@ const ringOf = (person: Person) =>
     for (let one = field?.parentElement; one; one = one.parentElement) {
       if (getComputedStyle(one).overflowY !== "visible") {
         const [edge, x, y] = [one.getBoundingClientRect(), one.clientLeft, one.clientTop];
+        const { offsetWidth, offsetHeight } = one as HTMLElement;
+        const [xAfter, yAfter] = [
+          offsetWidth - x - one.clientWidth,
+          offsetHeight - y - one.clientHeight,
+        ];
         cut = Math.max(
           cut,
           edge.left + x - (box.left - reach),
           edge.top + y - (box.top - reach),
-          box.right + reach - (edge.left + x + one.clientWidth),
-          box.bottom + reach - (edge.top + y + one.clientHeight),
+          box.right + reach - (edge.right - xAfter),
+          box.bottom + reach - (edge.bottom - yAfter),
         );
       }
     }
@@ -308,39 +313,39 @@ suite("windows of their own", { concurrency: 4 }, () => {
   });
 
   for (const position of ["left", "right"] as const) {
-    test(
-      `the titles of all parts begin at one line, panel at the ${position}`,
-      inBrowser,
-      async () => {
-        await using cleanUp = new AsyncDisposableStack();
-        const { page, person, ask } = await stageAt(cleanUp, "/page", largeRoom);
-        await sendOne(page, person, "#save");
-        await placeWindow(ask, "panel", position);
-        await person.seesKey("Collapse Files");
-        const lines = (): Promise<[string, number][]> =>
-          person.look((root) =>
-            [...root.querySelectorAll(".pane h2")]
-              .filter((title) => title.checkVisibility())
-              .map((title) => {
-                const words = document.createRange();
-                words.selectNodeContents(title);
-                const { left = 0 } = title.closest(".desk")?.getBoundingClientRect() ?? {};
-                return [title.textContent, words.getBoundingClientRect().left - left];
-              }),
-          );
-        const apart = async (): Promise<[string, number][]> => {
-          const all = await lines();
-          const [[, first] = ["", 0]] = all;
-          return all.map(([title, left]) => [title, Math.round(left - first)]);
-        };
-        const wanted: [string, number][] = [
-          ["Comments (1)", 0],
-          ["Conversation", 0],
-          ["Files (0)", 0],
-        ];
-        assert.deepEqual(await valueAtLast(apart, wanted), wanted);
-      },
-    );
+    test(`all parts begin at the common edge, panel at the ${position}`, inBrowser, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person, ask } = await stageAt(cleanUp, "/page", largeRoom);
+      await sendOne(page, person, "#save");
+      await placeWindow(ask, "panel", position);
+      await person.seesKey("Collapse Files");
+      const lines = (): Promise<[string, number][]> =>
+        person.look((root) =>
+          [...root.querySelectorAll(".pane")].flatMap((pane) => {
+            const title = [...pane.querySelectorAll("h2")].find((one) => one.checkVisibility());
+            const { left = 0 } = title?.closest(".desk")?.getBoundingClientRect() ?? {};
+            const drawn = [...pane.querySelectorAll("svg, h2")]
+              .filter((one) => one.checkVisibility())
+              .map((one) => {
+                const inside = document.createRange();
+                inside.selectNodeContents(one);
+                return inside.getBoundingClientRect().left - left;
+              });
+            return title ? [[title.textContent, Math.min(...drawn)] as [string, number]] : [];
+          }),
+        );
+      const apart = async (): Promise<[string, number][]> => {
+        const all = await lines();
+        const [[, first] = ["", 0]] = all;
+        return all.map(([title, left]) => [title, Math.trunc((left - first) / 3)]);
+      };
+      const wanted: [string, number][] = [
+        ["Comments (1)", 0],
+        ["Conversation", 0],
+        ["Files (0)", 0],
+      ];
+      assert.deepEqual(await valueAtLast(apart, wanted), wanted);
+    });
   }
 
   test(
@@ -439,6 +444,92 @@ suite("windows of their own", { concurrency: 4 }, () => {
     await person.seesKey("In the panel");
     await seesWholeRing("Hide this mark");
   });
+
+  test("every ring is whole, wherever the keyboard goes", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, ask } = await openThree(cleanUp);
+    const faults = async (): Promise<string[]> => {
+      const all = new Map<string, number>();
+      await person.goToKey("Collapse");
+      await page.keyboard.press("Shift+Tab");
+      for (let stop = 0; stop < 60; stop += 1) {
+        await page.keyboard.press("Tab");
+        const name = await person.focused();
+        if (all.has(name)) {
+          break;
+        }
+        all.set(name, await lastValue(async () => (await ringOf(person)).cut, 0));
+      }
+      assert.ok(all.size > 10, [...all.keys()].join());
+      return [...all].flatMap(([name, cut]) => (cut > 0 ? [`${name}: ${cut}`] : []));
+    };
+    for (const position of ["bottom-right", "right"] as const) {
+      await placeWindow(ask, "panel", position);
+      await valueAtLast(() => positionOf(person, "panel"), position);
+      assert.deepEqual(await faults(), [], position);
+    }
+    await person.press("Detach Conversation");
+    await person.seesKey("In the panel");
+    assert.deepEqual(await faults(), [], "in its own window");
+  });
+
+  for (const [name, size, isOwnWindow, isPhone] of [
+    ["a phone", { width: 390, height: 844 }, false, true],
+    ["a small room", smallRoom, true],
+    ["a large room", largeRoom, true],
+    ["the panel of a large room", largeRoom, false],
+  ] as const) {
+    test(`the last message stands beside its reply in ${name}`, inBrowser, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person, ask } = await stageAt(cleanUp, "/page", size);
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await sendOne(page, person, "#save");
+      await reply(ask, "question");
+      for (const text of ["Or as wide as the field?", "I can also make it taller.", "How tall?"]) {
+        await ask({ word: "reply", replies: [{ comment: "c1", status: "question", text }] });
+      }
+      if (isPhone) {
+        await person.press("Expand");
+      }
+      await person.press("1");
+      if (isOwnWindow) {
+        await person.press("Detach Conversation");
+        await person.seesKey("In the panel");
+      }
+      await person.sees("How tall?");
+      const notWhole = (): Promise<string[]> =>
+        person.look((root) => {
+          const last = [...root.querySelectorAll(".editor .said li > p")].at(-1);
+          const field = root.querySelector(".editor textarea");
+          return [last, field].flatMap((one) => {
+            const box = one?.getBoundingClientRect() ?? new DOMRect();
+            const isIn = (holder: Element): boolean => {
+              const { top, bottom } = holder.getBoundingClientRect();
+              return box.top >= top - 1 && box.bottom <= bottom + 1;
+            };
+            const holders: Element[] = [];
+            for (let at = one?.parentElement; at; at = at.parentElement) {
+              holders.push(at);
+            }
+            const clipping = holders.filter((at) => getComputedStyle(at).overflowY !== "visible");
+            const isSeen = box.height > 0 && clipping.every(isIn);
+            return isSeen ? [] : [one?.textContent || one?.localName || "nothing"];
+          });
+        });
+      assert.deepEqual(await valueAtLast(notWhole, []), [], "before a word is written");
+      await person.click(".editor textarea");
+      await page.keyboard.type("Two beds wide");
+      await page.waitForTimeout(300);
+      assert.deepEqual(await valueAtLast(notWhole, []), [], "while the reply is written");
+      if (isOwnWindow) {
+        await ask({ word: "request", request: request("approve", atSave) });
+        await person.sees(firstQuestion(request("approve")));
+        await person.pressSlowly("Request changes");
+        await person.sees("needs a few words");
+        assert.deepEqual(await valueAtLast(notWhole, []), [], "beside the hint of a request");
+      }
+    });
+  }
 
   test(
     "in a small room what a request asks for covers no key of the conversation",

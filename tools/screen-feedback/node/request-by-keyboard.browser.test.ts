@@ -3,6 +3,7 @@ import { suite, test } from "node:test";
 
 import { asked, atRow, attribute, request, responsesTo } from "./fixtures/asked.ts";
 import { inBrowser, type Stage } from "./fixtures/callouts.ts";
+import { longerThanAnyWait } from "./fixtures/tooltip.ts";
 import { lastValue, valueAtLast } from "./fixtures/value-at-last.ts";
 
 const focusInWindow = ({ person }: Pick<Stage, "person">) =>
@@ -61,7 +62,7 @@ suite("a request with the keyboard alone", { concurrency: 3 }, () => {
     await ask({ word: "request", request: request("choose", {}) });
     await person.sees("Which layout should this page use?");
     assert.equal(await person.focused(), "Which layout should this page use?");
-    await page.waitForTimeout(600);
+    await page.waitForTimeout(longerThanAnyWait);
     const help = await person.look((root) => root.querySelector(".tip:popover-open")?.textContent);
     await person.pressSlowly("Board");
     const layout = await lastValue(() => attribute(page, "data-control-layout"), "board");
