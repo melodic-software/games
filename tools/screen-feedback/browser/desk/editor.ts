@@ -35,7 +35,7 @@ import { suggestedValues } from "./suggested-values.ts";
 
 const gap = 8;
 const roomBesidePin = 10;
-const leastUnits = { width: 16, height: 13 };
+const leastUnits = { width: 16, height: 11.5 };
 
 interface Around {
   readonly root: ShadowRoot;
