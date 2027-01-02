@@ -43,5 +43,12 @@ for (const look of ["dark", "light", "forced"] as const) {
         Array.from({ length: 8 }, (_, at) => `Line ${at + 1} of what I want to say`).join("\n"),
       );
     await shoot(page, `${look}-design-options-4-words`);
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("r");
+    await page
+      .locator("textarea:visible")
+      .first()
+      .fill(Array.from({ length: 30 }, (_, at) => `Line ${at + 1}`).join("\n"));
+    await shoot(page, `${look}-design-options-5-result`);
   });
 }
