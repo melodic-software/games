@@ -40,9 +40,9 @@ for (const size of [
       await site.ask({ word: "ack", batch: batches[0]?.id ?? "" });
       await site.ask({
         word: "reply",
-        replies: [{ comment: "c1", status: "done", text: "It names the build now" }],
+        replies: [{ comment: "c1", status: "question", text: "By name or by number?" }],
       });
-      await person.sees("It names the build now");
+      await person.sees("By name or by number?");
       assert.ok(await page.evaluate(() => Reflect.get(globalThis, "isSamePage")));
 
       await person.press("Collapse");
