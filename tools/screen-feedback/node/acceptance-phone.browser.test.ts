@@ -119,6 +119,10 @@ for (const kind of kinds) {
         isTouch,
         looks: false,
       });
+      await run.press("Point");
+      await run.person.mayMark();
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(900);
       const request = (example: string) =>
         agent.ask({
           word: "request",
