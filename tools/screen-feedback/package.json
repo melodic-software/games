@@ -4,14 +4,29 @@
   "private": true,
   "type": "module",
   "license": "MIT",
+  "imports": {
+    "#core/*": "./core/*",
+    "#schemas/*": "./schemas/*"
+  },
+  "exports": {
+    "./adapter.ts": "./browser/adapter.ts",
+    "./in-page.ts": "./browser/in-page.ts"
+  },
   "scripts": {
     "test": "node --test --test-concurrency=4"
   },
   "dependencies": {
+    "@floating-ui/dom": "1.8.1",
     "@melodic-software/design-system": "*",
+    "@melodic-software/localization": "*",
+    "@melodic-software/message-composer": "*",
+    "@melodic-software/tuning-panel": "*",
     "@melodic-software/tuning-values": "*",
     "ajv": "8.20.0",
-    "culori": "4.0.2"
+    "culori": "4.0.2",
+    "fflate": "0.8.4",
+    "html2canvas-pro": "2.6.9",
+    "idb": "8.0.4"
   },
   "devDependencies": {
     "@types/culori": "4.0.1",

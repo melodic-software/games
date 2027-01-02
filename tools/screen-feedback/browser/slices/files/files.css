@@ -1,0 +1,45 @@
+.all-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-near);
+  padding: 0;
+  list-style: none;
+}
+.own-window > .all-files {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
+.file {
+  --key: 24px;
+  --from-frame: 5px;
+  width: calc(6 * var(--u));
+  position: relative;
+  font-size: var(--small);
+}
+.file > .opens-file:not(:has(canvas)) {
+  grid-template-rows: minmax(0, 1fr) auto var(--key);
+}
+.file > :is(.number, .quiet-button) {
+  position: absolute;
+  min-width: var(--key);
+  min-height: var(--key);
+  padding: 0;
+}
+.file > .number {
+  top: var(--from-frame);
+  left: var(--from-frame);
+  min-width: max(var(--key), 1.7em);
+}
+.file > .quiet-button {
+  right: var(--from-frame);
+  bottom: var(--from-frame);
+  justify-content: center;
+  background: var(--paint);
+  box-shadow: var(--edge-line);
+}
+@media (forced-colors: active) {
+  .file > .quiet-button {
+    border: 1px solid CanvasText;
+  }
+}
