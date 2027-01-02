@@ -47,11 +47,12 @@ export const copy: PanelSlice<never> = ({ drafts, files, explain }) => {
     const names = namesIn(events);
     const found = [...filesIn(events)].map(async (id) => {
       const label = names.get(id) ?? "picture.png";
-      const file = await files
+      const content = await files
         .whole({ type: "Dataset", id, format: "", label })
+        .then((file) => file?.arrayBuffer())
         .catch(() => undefined);
       const path = `${nameOfFiles}/${folderOfFile(id)}/${portableName(label)}`;
-      return { label, path, bytes: file && new Uint8Array(await file.arrayBuffer()) };
+      return { label, path, bytes: content && new Uint8Array(content) };
     });
     return Promise.all(found);
   }

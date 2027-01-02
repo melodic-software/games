@@ -4,7 +4,11 @@ import type { Item } from "../../core/annotation.ts";
 import { picturesOf } from "../../core/files.ts";
 import { toBase64 } from "../base64.ts";
 
-export const pictureLimits = { most: 3, mostBytes: 500_000, longestSide: 1600 } as const;
+// https://github.com/melodic-software/ci-workflows/blob/main/packages/automation-core/src/capabilities/feedback-ingress/feedback-contract.ts
+const ofReceiver = { most: 3, mostBytes: 2 * 1024 * 1024 } as const;
+// https://github.com/WebKit/WebKit/blob/main/Source/WebCore/html/CanvasBase.cpp
+const largestCanvasOfPhones = { longestSide: 8192 } as const;
+export const pictureLimits = { ...ofReceiver, ...largestCanvasOfPhones } as const;
 
 interface Attachment {
   readonly filename: string;
