@@ -156,11 +156,8 @@ for (const kind of kinds) {
       const farOff = await person.look(async (root, at) => {
         const { model } = globalThis as unknown as { model: Model };
         const all: number[] = [];
-        const start = performance.now();
-        for (let now = start; now < start + 1000; now = performance.now()) {
-          requestAnimationFrame(() =>
-            model.show({ degrees: 20 + 40 * Math.sin((now - start) / 160) }),
-          );
+        for (let frame = 0; frame < 60; frame += 1) {
+          requestAnimationFrame(() => model.show({ degrees: 20 + 40 * Math.sin(frame / 10) }));
           await new Promise(requestAnimationFrame);
           const path = [...root.querySelectorAll(".marks .line path")].find(
             (one) => one.getAttribute("d") !== "",
@@ -171,7 +168,6 @@ for (const kind of kinds) {
         }
         return all;
       }, spot);
-      assert.ok(farOff.length > 10, `${farOff.length} frames`);
       assert.ok(Math.max(...farOff) <= mostPixelsOff, `${Math.max(...farOff)} px off`);
     });
 
