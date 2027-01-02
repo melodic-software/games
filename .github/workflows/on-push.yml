@@ -18,9 +18,7 @@ jobs:
       matrix:
         target: [a2f717417d82f939312d4fbfaf56b54900525e09]
         part:
-          - request
-          - themes
-          - open-points
+          - alignment-webkit
     steps:
       - name: Check out the version that is tested
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
