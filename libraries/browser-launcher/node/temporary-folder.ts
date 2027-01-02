@@ -67,7 +67,7 @@ function endBrowserStartingIn(folder: string): void {
 
 /** Starts a browser of this computer. The clean-up closes it and removes all its files. */
 export function launchSwept(
-  launch: (options: LaunchOptions) => Promise<Browser>,
+  launch: (options: LaunchOptions, folder: string) => Promise<Browser>,
   options: LaunchOptions,
   cleanUp: AsyncDisposableStack,
 ): Promise<Browser> {
@@ -86,13 +86,16 @@ export function launchSwept(
     removeFolder = remove;
     startingIn = folder;
     return startWithin(folder, () =>
-      launch({
-        timeout: BROWSER_START_LIMIT_MS,
-        ...options,
-        handleSIGINT: false,
-        handleSIGTERM: false,
-        handleSIGHUP: false,
-      }),
+      launch(
+        {
+          timeout: BROWSER_START_LIMIT_MS,
+          ...options,
+          handleSIGINT: false,
+          handleSIGTERM: false,
+          handleSIGHUP: false,
+        },
+        folder,
+      ),
     ).finally(() => {
       startingIn = undefined;
     });

@@ -225,6 +225,8 @@ test("a wrong setting is refused before anything starts", { skip: noStandIn }, (
     [{ persistentProfile: "no" }, /true or false/],
     ["null", /settings\.json has to hold an object/],
     ["no JSON", /settings\.json has to hold an object/],
+    ["[]", /settings\.json has to hold an object/],
+    ['{"persistentProfile": false}', /with the settings in it/],
   ] as const) {
     const { message, exitCode, started } = openInWslWithBrokenBrowsers(settings);
     assert.match(message, reason);

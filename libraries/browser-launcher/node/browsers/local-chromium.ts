@@ -1,5 +1,4 @@
 import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 import { type Browser, chromium, type LaunchOptions } from "playwright-core";
@@ -40,9 +39,8 @@ export const startLocalProfile = (
   cleanUp: AsyncDisposableStack,
 ): Promise<Browser> => start(launchProfile, options, cleanUp);
 
-async function launchProfile(options: LaunchOptions): Promise<Browser> {
-  const folderOfLaunchSwept = tmpdir();
-  const profile = mkdtempSync(join(folderOfLaunchSwept, "profile-"));
+async function launchProfile(options: LaunchOptions, folder: string): Promise<Browser> {
+  const profile = mkdtempSync(join(folder, "profile-"));
   const context = await chromium.launchPersistentContext(profile, { ...options, viewport: null });
   if (options.headless !== false) {
     await context.addInitScript(pretendPointerLock);
@@ -51,7 +49,7 @@ async function launchProfile(options: LaunchOptions): Promise<Browser> {
 }
 
 async function start(
-  launch: (options: LaunchOptions) => Promise<Browser>,
+  launch: (options: LaunchOptions, folder: string) => Promise<Browser>,
   options: LaunchOptions,
   cleanUp: AsyncDisposableStack,
 ): Promise<Browser> {

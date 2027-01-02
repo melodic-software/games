@@ -18,14 +18,17 @@ function parse(text: string): unknown {
   }
 }
 
-function read(path: string): { readonly settings?: object } {
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+function read(path: string): object {
   const content = parse(readFileSync(path, "utf8"));
-  if (typeof content !== "object" || content === null) {
+  if (!isRecord(content) || !isRecord(content["settings"])) {
     throw wrongRequest(
-      `${path} has to hold an object of JSON. Correct it, or delete it to use the defaults.`,
+      `${path} has to hold an object of JSON with the settings in it: {"format": "settings", "version": 1, "settings": {}}. Correct it, or delete it to use the defaults.`,
     );
   }
-  return content;
+  return content["settings"];
 }
 
 const areNames = (value: unknown): value is readonly string[] =>
@@ -38,7 +41,7 @@ const usual: HeadedBrowserSettings = {
 
 export function readHeadedBrowserSettings(): HeadedBrowserSettings {
   const path = settingsFileOfPerson();
-  const { settings } = existsSync(path) ? read(path) : {};
+  const settings = existsSync(path) ? read(path) : {};
   const given: Partial<Record<keyof HeadedBrowserSettings, unknown>> = { ...usual, ...settings };
   const { headedBrowsers, persistentProfile } = given;
   if (!areNames(headedBrowsers)) {

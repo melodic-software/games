@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { after } from "node:test";
@@ -40,6 +40,19 @@ await run({ site: "a.test", all: false });
 console.log(JSON.stringify(await run({ all: true })));`,
   );
   assert.equal(JSON.parse(stdout || "{}").name, "browsing-data.cleared", stderr);
+  assert.ok(!existsSync(folder));
+});
+
+test("The lock of a browser that crashed kept every sign-in there.", () => {
+  const folder = keepSecret();
+  const { pid } = spawnSync("true");
+  symlinkSync(`some-computer-${pid}`, join(folder, "SingletonLock"));
+  const { stdout, stderr } = clearOn(
+    "a Linux desktop",
+    "console.log((await run({ all: true })).name);",
+    { PLAYWRIGHT_BROWSERS_PATH: join(state, "no-browsers") },
+  );
+  assert.equal(stdout.trim(), "browsing-data.cleared", stderr);
   assert.ok(!existsSync(folder));
 });
 
