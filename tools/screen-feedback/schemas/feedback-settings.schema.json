@@ -56,9 +56,9 @@
     },
     "reload": {
       "title": "New version",
-      "description": "Loading empties forms. Never while you write here.",
+      "description": "Reloading empties forms. Never while you write here.",
       "default": "ask",
-      "oneOf": [{ "const": "ask", "title": "Asks" }, { "const": "auto", "title": "Loads" }]
+      "oneOf": [{ "const": "ask", "title": "Asks" }, { "const": "auto", "title": "Reloads" }]
     },
     "pause": {
       "title": "Pause motion",

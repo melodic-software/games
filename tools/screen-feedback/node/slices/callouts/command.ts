@@ -101,7 +101,7 @@ export const calloutsCommand: SliceCommand<CalloutsRequest> = {
       said, use "comments".
       [${exampleOfCallout},
        ${exampleOfNote}]
-      They take the place of all callouts that the page had; [] takes them away. Each points to one
+      They replace all callouts that the page had; [] takes them away. Each points to one
       thing: by a CSS "selector" that fits nothing else, by a "quote" of words that stand there
       once, or by both when the quote is all that the thing says. "frame" is the selector of the
       frame that it is in. The page is asked what stands there, so the callout stays with that thing
