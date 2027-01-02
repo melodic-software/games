@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 
 const [, , state = ""] = process.argv;
@@ -12,14 +12,25 @@ writeFileSync(
     `      process.stdout.write(\`FRAMES \${farOff.length} \${Math.max(...farOff)}\\n\`);\n${line}`,
   ),
 );
-for (let round = 1; round <= 12; round += 1) {
-  const words = [
-    "--test",
-    "--test-reporter=spec",
-    "--test-name-pattern=in each frame of a moving",
-    file,
-  ];
-  const { stdout } = spawnSync(process.execPath, words, { encoding: "utf8" });
-  const told = stdout.split("\n").filter((one) => /FRAMES|[✔✖] in each/.test(one));
-  process.stdout.write(`${state} ${round}: ${told.join(" | ")}\n`);
+const words = [
+  "--test",
+  "--test-reporter=spec",
+  "--test-name-pattern=in webkit in each frame",
+  file,
+];
+const count = (): Promise<string> =>
+  new Promise((resolve) => {
+    execFile(process.execPath, words, { encoding: "utf8" }, (_error, stdout) => {
+      resolve(
+        stdout
+          .split("\n")
+          .filter((one) => /FRAMES|[✔✖] in each/.test(one))
+          .slice(0, 2)
+          .join(" | "),
+      );
+    });
+  });
+for (let round = 1; round <= 6; round += 1) {
+  const told = await Promise.all([count(), count(), count(), count()]);
+  process.stdout.write(told.map((one) => `${state} ${round}: ${one}\n`).join(""));
 }

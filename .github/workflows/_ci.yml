@@ -239,6 +239,8 @@ jobs:
       - name: Install the browser
         run: npx playwright-core install --with-deps webkit
       - name: Count the frames before and after the merge
+        env:
+          NEEDS_ALL_BROWSERS: "true"
         run: |
           git fetch --quiet --depth=1 origin 7d99a8c8efe71d315a5c77ffdde50a04fcb35fee
           node tools/screen-feedback/node/count-frames.ts after
