@@ -237,60 +237,13 @@ function faultsOfPin(
 const isInAControl = ({ name }: ReturnType<typeof signsIn>[number]): boolean =>
   /,(cap|quiet|button|kbd|badge|number|count-badge|writing-add|pin)\b/.test(name);
 
-interface Centered {
-  readonly name: string;
-  readonly kind: "letter" | "icon";
-  readonly box: Box;
-  readonly faces: readonly Box[];
-  readonly isAlone: boolean;
-}
-function centeredIn(
-  shot: Buffer,
-  scale: number,
-  signs: readonly ReturnType<typeof signsIn>[number][],
-): Centered[] {
-  return signs.flatMap((sign) => {
-    const [measured] = measureInk(shot, scale, [sign]);
-    const control = {
-      left: sign.face.left * scale,
-      top: sign.face.top * scale,
-      right: sign.face.right * scale,
-      bottom: sign.face.bottom * scale,
-    };
-    const face = measured?.face ?? control;
-    const isCovered = face.bottom - face.top < 0.7 * (control.bottom - control.top);
-    return isCovered ? [] : [{ ...sign, faces: [face, control] }];
-  });
-}
-const nearest = (offsets: readonly number[]): number =>
-  offsets.reduce((best, one) => (Math.abs(one) < Math.abs(best) ? one : best));
-const faultsOfInk = (
-  signs: readonly Centered[],
-  inkOf: Readonly<Record<"letter" | "icon", Look>>,
-  scale: number,
-): string[] =>
-  signs.flatMap(({ name, kind, box, faces, isAlone }) => {
-    const [control] = faces.slice(-1);
-    const whole = control && {
-      left: control.left / scale,
-      top: control.top / scale,
-      right: control.right / scale,
-      bottom: control.bottom / scale,
-    };
-    const [firstCapital, all] = [inkOf[kind](box).ends, whole && inkOf[kind](whole).ends];
-    if (!firstCapital || !all) {
-      return [];
-    }
-    const down = nearest(
-      faces.map((face) => (firstCapital.top + firstCapital.bottom - face.top - face.bottom) / 2),
-    );
-    const across = nearest(
-      faces.map((face) => (all.left + all.right - face.left - face.right) / 2),
-    );
-    return Math.abs(down) > 1 || (isAlone && Math.abs(across) > 1)
+const furthest = 1.5;
+const faultsOfInk = (signs: ReturnType<typeof measureInk>): string[] =>
+  signs.flatMap(({ name, down, across = 0 }) =>
+    Math.abs(down) > furthest || Math.abs(across) > furthest
       ? [`INK of ${name.slice(0, 40)}: ${down.toFixed(1)} down, ${across.toFixed(1)} across`]
-      : [];
-  });
+      : [],
+  );
 
 async function readWhenStill(page: Page, person: Person): Promise<Places> {
   let before = "";
@@ -342,15 +295,7 @@ export async function faultsSeen(page: Page, person: Person): Promise<string[]> 
       throw new Error("Nothing was hidden for the comparison");
     }
     return [
-      ...faultsOfInk(
-        centeredIn(
-          shot,
-          scale,
-          signs.filter(({ kind }) => !isForced || kind === "icon"),
-        ),
-        looks,
-        scale,
-      ),
+      ...faultsOfInk(measureInk(shot, scale, signs)),
       ...places.covered,
       ...(isForced ? [] : places.words.flatMap((one) => faultsOfWords(one, inkIn(without.words)))),
       ...places.icons.flatMap((one) => faultsOfIcon(one, inkIn(without.icons))),

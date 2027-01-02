@@ -27,6 +27,7 @@ jobs:
           - journeys
           - details
           - alignment-firefox
+          - alignment-chromium
           - looks-1
           - windows
           - open-points
