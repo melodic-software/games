@@ -63,12 +63,13 @@ test("the sign that clears a search takes the place of its key hint", inBrowser,
 });
 test("the pointer changes no field", inBrowser, async (t) => {
   const page = await openPanel(t, { count: 2 });
-  for (const field of await page
-    .locator(".value-panel .number-window, .value-panel .finder")
-    .all()) {
+  const painted = await page.locator(".value-panel :is(.number-window, .finder input)").all();
+  assert.ok(painted.length > 1);
+  for (const field of painted) {
     const ground = (): Promise<string> =>
       field.evaluate((one) => getComputedStyle(one).backgroundColor);
     const atRest = await ground();
+    assert.notEqual(atRest, "rgba(0, 0, 0, 0)");
     await field.hover();
     assert.equal(await ground(), atRest);
   }
