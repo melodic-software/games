@@ -10,6 +10,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $askedEveryMilliseconds = 20
 $closingLimit = [TimeSpan]::FromSeconds(3)
+$profileInUse = 21
 $whole = [Threading.CancellationToken]::None
 $asText = [Net.WebSockets.WebSocketMessageType]::Text
 $allWords = "--user-data-dir=`"$Folder`" --remote-debugging-port=0 $Words"
@@ -20,19 +21,21 @@ $lockFile = Join-Path $Folder 'lockfile'
 . (Join-Path $PSScriptRoot 'end-of-run.ps1')
 if ($Desktop) { Add-Type -Path (Join-Path $PSScriptRoot 'hidden-desktop.cs') }
 
-function Clear-LastPage {
+function Clear-LastRun {
     if (Test-Path -LiteralPath $lockFile) { return }
+    Remove-Item -LiteralPath $portFile -Force -ErrorAction Ignore
     Get-ChildItem -LiteralPath $Folder -Directory -Depth 1 -Filter 'Sessions*' -ErrorAction Ignore |
         Remove-Item -Recurse -Force -ErrorAction Ignore
 }
 
 function Open-Browser {
-    Clear-LastPage
+    Clear-LastRun
     if ($Desktop) { [HiddenDesktop]::Start($Desktop, $program, $allWords) }
     else { Start-Process -FilePath $program -ArgumentList $allWords -PassThru }
 }
 
-function Find-BrowserBefore([datetime]$Moment) {
+function Find-BrowserBefore {
+    param([datetime]$Moment)
     Get-CimInstance Win32_Process -Filter "Name = '$File'" |
         Where-Object { "$($_.CommandLine)".Contains($Folder) -and $_.CommandLine -notlike '*--type=*' } |
         ForEach-Object { Get-Process -Id $_.ProcessId -ErrorAction Ignore } |
@@ -65,6 +68,10 @@ try {
         $isOwnPort = (Get-Item $portFile -ErrorAction Ignore).LastWriteTime -gt $startedAt
         if (($hasHandedOver -or $isOwnPort) -and ($socket = Connect-Browser)) { break }
         if ($hasHandedOver) {
+            if ($started.ExitCode) {
+                [Console]::Error.WriteLine("$Title ended with the code $($started.ExitCode) before its window opened.")
+                exit [int]($started.ExitCode -eq $profileInUse)
+            }
             if (-not $takenBy) { $takenBy = Find-BrowserBefore $startedAt }
             if (-not $takenBy -or $takenBy.HasExited) { $started = $null }
         }
