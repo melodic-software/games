@@ -24,24 +24,17 @@
 .changed .row-name {
   font-weight: 720;
 }
-.row-back {
+.row > .row-back {
   grid-area: back;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   gap: calc(0.125 * var(--u));
-  height: calc(1.625 * var(--u));
+  min-height: calc(1.625 * var(--u));
   padding: 0 calc(0.375 * var(--u));
-  border-radius: var(--round);
   color: var(--changed);
   font-size: calc(0.8125 * var(--u));
 }
 .row-back .icon {
   width: calc(0.8125 * var(--u));
   height: calc(0.8125 * var(--u));
-}
-.row-back:hover {
-  background: var(--slot);
 }
 .row:not(.changed) .row-back {
   display: none;
