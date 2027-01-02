@@ -12,7 +12,8 @@ import { inBrowser } from "./fixtures/stage.ts";
 const building = bundle("../node/fixtures/page-without-camera.ts", { isModule: true });
 const longerThanTheSearchForATool = 2000;
 const river = `<!doctype html><title>Pictures</title><body style="margin: 0">
-<button id="river" style="display: block; width: 600px; height: 300px">River at night</button>`;
+<img id="river" alt="River at night" style="display: block"
+  src='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="600" height="300"></svg>'>`;
 
 async function openSite(cleanUp: AsyncDisposableStack) {
   const [script, site, browser] = await Promise.all([
