@@ -13,14 +13,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [count]
+        part: [old, before, after]
     steps:
       - name: Check out Repair
         uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: eb9e7e143a59e8ae45a13f34e7a13f281ace621d
+          ref: f919e7a25a0219529141ab13742a83d2acc4380f
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -37,40 +37,33 @@ jobs:
           NEEDS_ALL_BROWSERS: "true"
         run: |
           mkdir -p "$RUNNER_TEMP/pictures"
-          cat > node/count.browser.test.ts <<'EOF'
+          cat > node/shots.browser.test.ts <<'EOF'
           import { test } from "node:test";
-          import { kinds, newProfile } from "./fixtures/ordinary-browsers.ts";
+          import { newProfile } from "./fixtures/ordinary-browsers.ts";
           import { personAt } from "./fixtures/person.ts";
           import { serveWithTool } from "./fixtures/served-site.ts";
           import { comment } from "./fixtures/stage.ts";
-          for (const kind of kinds) test(kind, { timeout: 120000 }, async () => {
+          for (const [name, size, media] of [["1280-light", { width: 1280, height: 800 }, {}], ["1280-dark", { width: 1280, height: 800 }, { colorScheme: "dark" }], ["390", { width: 390, height: 844 }, {}], ["zoom-200", { width: 640, height: 400 }, {}], ["forced", { width: 1280, height: 800 }, { forcedColors: "active" }]]) test(name, { timeout: 90000 }, async () => {
             await using cleanUp = new AsyncDisposableStack();
             const { url } = await serveWithTool(cleanUp);
-            const profile = await newProfile(kind, cleanUp);
+            const profile = await newProfile("chromium", cleanUp, { viewport: size, deviceScaleFactor: 2 });
             const page = await profile.newPage();
-            await page.goto(url + "page");
+            await page.emulateMedia(media); await page.goto(url + "page");
+            if (name.endsWith("dark")) await page.addStyleTag({ content: "html, body { background: #101418; color: #eee }" });
             const person = await personAt(page); await comment(page, person, "#save"); await person.shows(["1"]);
-            await page.waitForTimeout(500);
-            const list = () => person.look((root) => [...root.querySelectorAll("button, input, textarea, select, summary, a[href], [role], [title], [aria-description]")].filter((o) => o.checkVisibility()).map((o) => { const b = o.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2, in: root.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest("button, input, textarea, a, summary, [title]") === o, tag: o.localName, role: o.getAttribute("role"), text: o.textContent.replaceAll(/\s+/g, " ").trim().slice(0, 60), kbd: [...o.querySelectorAll("kbd")].map((k) => k.textContent).join(), label: o.ariaLabel, title: o.title, says: o.ariaDescription, keys: o.getAttribute("aria-keyshortcuts") }; }));
-            const all = await list();
-            if (kind === "chromium") for (const { x, y, ...one } of all) console.log("CONTROL " + JSON.stringify(one));
-            await person.look((root) => { const tip = root.querySelector(".tip"); globalThis.opened = []; tip.addEventListener("toggle", (e) => { if (e.newState === "open") globalThis.opened.push(tip.textContent.slice(0, 40)); }); });
-            const points = all.filter((o) => o.in).sort((a, b) => a.y - b.y || a.x - b.x);
-            const count = async (name, each) => {
-              await page.mouse.move(5, 5); await page.waitForTimeout(700); await page.evaluate(() => { globalThis.opened.length = 0; });
-              const from = Date.now();
-              for (const [at, { x, y }] of points.entries()) { await page.mouse.move(x, y); const due = from + (at + 1) * each; await page.waitForTimeout(Math.max(0, due - Date.now())); }
-              const took = Date.now() - from; await page.mouse.move(5, 5); await page.waitForTimeout(600);
-              console.log("COUNT " + JSON.stringify({ kind, name, controls: points.length, took, opened: await page.evaluate(() => globalThis.opened) }));
-            };
-            await count("path of 2 s", 2000 / points.length);
-            await count("half a second on each", 500);
-            await person.press("Settings"); await person.sees("Theme");
-            if (kind === "chromium") for (const { x, y, ...one } of await list()) console.log("SETTINGS " + JSON.stringify(one));
+            for (const [label, key] of [["icon", '[aria-label="Sort"]'], ["words", '[role=radio]:nth-of-type(4)'], ["tool", '[aria-keyshortcuts=R]'], ["tab", '[aria-keyshortcuts=C]']]) {
+              const at = await person.look((root, key) => { const b = [...root.querySelectorAll(key)].filter((o) => o.checkVisibility()).at(-1)?.getBoundingClientRect(); return b && { x: b.x + b.width / 2, y: b.y + b.height / 2 }; }, key);
+              if (!at) { console.log("NONE " + name + label); continue; }
+              await page.mouse.move(5, 5); await page.waitForTimeout(600); await page.mouse.move(at.x, at.y);
+              const shot = (when) => page.screenshot({ path: process.env.RUNNER_TEMP + "/pictures/" + name + "-" + label + "-" + when + ".png" });
+              await page.waitForTimeout(900); await shot("0.9"); await page.waitForTimeout(900); await shot("1.8");
+            }
           });
           EOF
           case "$PART" in
-            count) node --test --test-concurrency=1 node/count.browser.test.ts ;;
+            old) git checkout -q eb9e7e143a59e8ae45a13f34e7a13f281ace621d -- browser ../../libraries/design-system/browser && node --test --test-concurrency=1 node/tooltip-waits.browser.test.ts ;;
+            before) git checkout -q eb9e7e143a59e8ae45a13f34e7a13f281ace621d -- browser ../../libraries/design-system/browser && node --test node/shots.browser.test.ts ;;
+            after) node --test node/shots.browser.test.ts ;;
           esac
       - name: Keep the pictures
         if: ${{ !cancelled() }}
