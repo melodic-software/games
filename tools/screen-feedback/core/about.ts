@@ -46,8 +46,8 @@ function markedOn(target: Place): string {
 }
 const onAll = (names: readonly string[]): string =>
   names.length > 0 ? ` on ${names.join(" and ")}` : "";
-const endOf = ({ selector, "sf:covers": covers = [] }: Pick<Target, "selector" | "sf:covers">) =>
-  thingOf(selector) + onAll(coveredBy({ "sf:covers": covers }).namesOfObjects);
+const endOf = (end: Pick<Target, "selector" | "sf:covers">): string =>
+  thingOf(end.selector) + onAll(coveredBy(end).namesOfObjects);
 
 function aboutTarget(comment: Comment, target: Target, claims: ClaimsById): string {
   const from = originOf(comment, target);
