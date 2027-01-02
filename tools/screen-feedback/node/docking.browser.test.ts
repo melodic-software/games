@@ -67,6 +67,42 @@ async function openAt(cleanUp: AsyncDisposableStack, width = 1280, height = 800)
   return { loop, page, person: await personAt(page) };
 }
 
+async function spokenPositions(page: Page) {
+  const driver = await page.context().newCDPSession(page);
+  const { nodes } = await driver.send("Accessibility.getFullAXTree");
+  return nodes
+    .filter(({ role }) => role?.value === "menuitemradio")
+    .map(({ name, properties = [] }) => ({
+      name: String(name?.value),
+      isHere: properties.some(({ name, value }) => name === "checked" && value.value === "true"),
+    }));
+}
+const faultsOfMenu = (person: Person): Promise<string[]> =>
+  person.look((root) => {
+    const menu = root.querySelector(".menu") ?? root.host;
+    const { left, top, right, bottom } = menu.getBoundingClientRect();
+    const faults = {
+      "it is outside the window": Math.min(left, top, innerWidth - right, innerHeight - bottom) < 0,
+      "it scrolls sideways": menu.scrollWidth > menu.clientWidth,
+      "it scrolls": menu.scrollHeight > menu.clientHeight,
+    };
+    return Object.entries(faults).flatMap(([fault, isSo]) => (isSo ? [fault] : []));
+  });
+const faultsOfAreas = (person: Person): Promise<string[]> =>
+  person.look((root) =>
+    [...root.querySelectorAll<HTMLElement>(".position")].flatMap((area) => {
+      const text = document.createRange();
+      text.selectNodeContents(area);
+      const [words, room] = [text.getBoundingClientRect(), area.getBoundingClientRect()];
+      const isCut = words.width > room.width || words.height > room.height;
+      const isSmall = room.width < 24 || room.height < 24;
+      return [
+        ...(isCut ? [`${area.ariaLabel}: ${area.textContent} is cut`] : []),
+        ...(isSmall ? [`${area.ariaLabel} is small`] : []),
+      ];
+    }),
+  );
+
 suite("the positions of the panel", () => {
   test("a drag shows where the panel lands, and there it lands and stays", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
@@ -162,16 +198,89 @@ suite("the positions of the panel", () => {
 
     await person.goToKey("Position");
     await page.keyboard.press("Enter");
-    for (const _ of ["Bottom left", "Top right", "Top left", "Left side"]) {
-      await page.keyboard.press("ArrowDown");
-    }
-    assert.match(await person.focused(), /Left side/);
+    assert.equal(await person.focused(), "Floating", "it begins where the panel is");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    assert.equal(await person.focused(), "Left side");
     await page.keyboard.press("Enter");
     assert.equal(await positionAtLast(person, "left"), "left");
     assert.equal(await person.focused(), "Position");
     const side = await windowNow(person);
     assert.deepEqual([side.x, side.y, side.height], [0, 0, 800]);
   });
+
+  test(
+    "the picture of the positions tells a screen reader and the keys all that a list would",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { page, person } = await openAt(cleanUp);
+      await person.goToKey("Position");
+      await page.keyboard.press("Enter");
+      const spoken = await spokenPositions(page);
+      const all = [
+        "Left side",
+        "Top left",
+        "Bottom left",
+        "Floating",
+        "Top right",
+        "Bottom right",
+        "Right side",
+        "Bottom side",
+      ];
+      assert.deepEqual(
+        spoken.toSorted((one, other) => one.name.localeCompare(other.name)),
+        all
+          .map((name) => ({ name, isHere: name === "Bottom right" }))
+          .toSorted((one, other) => one.name.localeCompare(other.name)),
+      );
+      const passed: string[] = [];
+      await page.keyboard.press("Home");
+      for (const _ of all) {
+        passed.push(await person.focused());
+        await page.keyboard.press("ArrowDown");
+      }
+      assert.deepEqual(passed, all, "the arrow down passes each of them");
+      assert.equal(await person.focused(), all[0], "and begins again");
+      await page.keyboard.press("End");
+      assert.equal(await person.focused(), all.at(-1));
+      await page.keyboard.press("Home");
+      const across: string[] = [];
+      for (const _ of [1, 2, 3, 4, 5]) {
+        across.push(await person.focused());
+        await page.keyboard.press("ArrowRight");
+      }
+      assert.deepEqual(across.toSpliced(1, 1).toSpliced(2, 1), [
+        "Left side",
+        "Floating",
+        "Right side",
+      ]);
+      assert.equal(await person.focused(), "Right side", "at the end it stays");
+      await page.keyboard.press("Escape");
+      assert.equal(await person.focused(), "Position");
+      await person.seesNoKey("Floating");
+      assert.equal(await positionAtLast(person, "bottom-right"), "bottom-right");
+    },
+  );
+
+  for (const [width, height] of [
+    [1600, 900],
+    [640, 400],
+    [480, 640],
+  ] as const) {
+    test(`the picture of the positions fits, ${width} x ${height}`, inBrowser, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { loop, person } = await openAt(cleanUp, width, height);
+      for (const textSize of [100, 160]) {
+        await loop.ask({ word: "set", scope: "user", name: "textSize", value: textSize });
+        await person.press("Position");
+        await person.seesKey("Bottom side");
+        const faults = [...(await faultsOfMenu(person)), ...(await faultsOfAreas(person))];
+        assert.deepEqual(faults, [], `text ${textSize} %`);
+        await person.press("Position");
+      }
+    });
+  }
 
   test("chosen to float, it keeps its distance from each edge", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();

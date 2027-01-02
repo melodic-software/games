@@ -13,6 +13,13 @@ export interface MenuRow {
   readonly choose: () => void;
 }
 
+export interface MenuOptions {
+  readonly note?: string | undefined;
+  /** What stands above the rows. Its menu items are reached as rows are, and call `choose` when they are pressed. */
+  readonly above?: ((choose: Choose) => HTMLElement) | undefined;
+}
+type Choose = (press: MouseEvent, act: () => void) => void;
+
 const closings = new WeakMap<HTMLElement, () => void>();
 
 function whereUnpressed(key: HTMLElement): readonly number[] {
@@ -29,7 +36,7 @@ export function openMenu(
   beside: HTMLElement,
   name: string,
   rows: readonly MenuRow[],
-  note?: string,
+  { note, above }: MenuOptions = {},
 ): () => void {
   const closeAgain = closings.get(beside);
   if (closeAgain) {
@@ -50,7 +57,16 @@ export function openMenu(
     close();
     beside.focus({ preventScroll: true });
   };
-  const keys = rows.map(({ words, help, note, isOn, isOff = false, choose }) => {
+  const choose: Choose = ({ detail }, act) => {
+    const isFromKeyboard = detail === 0;
+    if (isFromKeyboard) {
+      goBack();
+    } else {
+      close();
+    }
+    act();
+  };
+  const keys = rows.map(({ words, help, note, isOn, isOff = false, choose: act }) => {
     const key = make(
       "button",
       {
@@ -58,19 +74,16 @@ export function openMenu(
         class: "menu-row",
         title: help,
         role: isOn === undefined ? "menuitem" : "menuitemcheckbox",
-        onclick: ({ detail }: MouseEvent) => {
+        onclick: (press: MouseEvent) => {
           if (isOff) {
             return;
           }
-          const isFromKeyboard = detail === 0;
-          if (isOn !== undefined) {
-            key.ariaChecked = String(key.ariaChecked !== "true");
-          } else if (isFromKeyboard) {
-            goBack();
+          if (isOn === undefined) {
+            choose(press, act);
           } else {
-            close();
+            key.ariaChecked = String(key.ariaChecked !== "true");
+            act();
           }
-          choose();
         },
       },
       make("span", {}, words),
@@ -84,6 +97,7 @@ export function openMenu(
     }
     return key;
   });
+  const head = above?.(choose);
   const node = make(
     "div",
     {
@@ -92,16 +106,18 @@ export function openMenu(
       "aria-label": name,
       ...(note && { "aria-describedby": "menu-about" }),
     },
+    head,
     ...keys,
     note ? make("small", { class: "menu-note", id: "menu-about" }, note) : undefined,
   );
+  const items = [...node.querySelectorAll<HTMLElement>('[role^="menuitem"]')];
   node.addEventListener("keydown", (event) => {
     event.stopPropagation();
-    const row = keys.indexOf(focusedIn(node) as HTMLButtonElement);
+    const row = items.indexOf(focusedIn(node) as HTMLElement);
     const next = { ArrowDown: row + 1, ArrowUp: row - 1, Home: 0, End: -1 }[event.key];
     if (next !== undefined) {
       event.preventDefault();
-      keys[(next + keys.length) % keys.length]?.focus();
+      items[(next + items.length) % items.length]?.focus();
     } else if (event.key === "Escape" || event.key === "Tab") {
       event.preventDefault();
       goBack();
@@ -110,7 +126,7 @@ export function openMenu(
   const root = rootOf(beside);
   root.append(node);
   closings.set(beside, close);
-  placeBesideButton(node, beside, { firstRow: keys[0] });
+  placeBesideButton(node, beside, { firstRow: keys[0] ?? head });
   const before = whereUnpressed(beside);
   const closeIfKeyMoved = (): void => {
     const now = whereUnpressed(beside);
@@ -150,6 +166,7 @@ export function openMenu(
   addEventListener("resize", closeIfKeyMoved, { signal });
   addEventListener("blur", close, { signal });
   beside.setAttribute("aria-expanded", "true");
-  keys[0]?.focus();
+  const chosen = items.find((item) => item.matches('[role="menuitemradio"][aria-checked="true"]'));
+  (chosen ?? items[0])?.focus();
   return close;
 }

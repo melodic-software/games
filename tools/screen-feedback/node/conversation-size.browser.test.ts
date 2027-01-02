@@ -3,6 +3,7 @@ import { test } from "node:test";
 
 import { stageAt } from "./fixtures/callouts.ts";
 import { inBrowser, standAtMark } from "./fixtures/stage.ts";
+import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 test(
   "in a small window the editor stays inside at each edge, also while it grows",
@@ -73,3 +74,59 @@ test("in a narrow window the panel stays inside while a comment grows", inBrowse
   );
   assert.deepEqual(inside, [true, true, true]);
 });
+
+interface ScrollArea {
+  readonly name: string;
+  readonly inside?: string;
+}
+for (const [size, textSize] of [
+  [{ width: 320, height: 640 }, 100],
+  [{ width: 320, height: 640 }, 160],
+  [{ width: 390, height: 844 }, 100],
+  [{ width: 640, height: 400 }, 100],
+] as const) {
+  const name = `${size.width} x ${size.height}, text ${textSize} %`;
+  test(`an open conversation scrolls in one area, ${name}`, inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, ask } = await stageAt(cleanUp, "/page", size);
+    await ask({ word: "set", scope: "user", name: "textSize", value: textSize });
+    await person.press("Whole page");
+    await person.write("Wider");
+    await page.keyboard.press("Control+Enter");
+    await person.seesNoLonger("Send now");
+    const [{ id }] = (await ask({ word: "listen" })).batches;
+    await ask({ word: "ack", batch: id });
+    const text = "A long answer. ".repeat(60);
+    await ask({ word: "reply", replies: [{ comment: "c1", status: "question", text }] });
+    const isCollapsed = await person.look((root) =>
+      root.querySelector(".desk")?.hasAttribute("data-collapsed"),
+    );
+    if (isCollapsed) {
+      await person.press("Expand");
+    }
+    await person.press("1");
+    await person.seesKey("Send now");
+    const areas = (): Promise<ScrollArea[]> =>
+      person.look((root) => {
+        const doesScroll = (one: Element): boolean =>
+          /auto|scroll/.test(getComputedStyle(one).overflowY) &&
+          one.checkVisibility() &&
+          one.scrollHeight > one.clientHeight + 1;
+        return [...root.querySelectorAll(".desk, .desk *")].filter(doesScroll).map((one) => {
+          let around = one.parentElement;
+          while (around && !doesScroll(around)) {
+            around = around.parentElement;
+          }
+          return { name: one.className, ...(around && { inside: around.className }) };
+        });
+      });
+    assert.deepEqual(await valueAtLast(areas, [{ name: "talk" }]), [{ name: "talk" }]);
+    const reach = await person.look((root) =>
+      [".editor textarea", ".editor footer .go", ".desk > footer .send button"].map((one) => {
+        const { top, bottom } = root.querySelector(one)?.getBoundingClientRect() ?? new DOMRect();
+        return bottom > top && top >= 0 && bottom <= innerHeight;
+      }),
+    );
+    assert.deepEqual(reach, [true, true, true], "the field and the keys are in the window");
+  });
+}

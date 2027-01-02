@@ -206,13 +206,24 @@ async function openThree(cleanUp: AsyncDisposableStack, size = largeRoom) {
   await person.seesKey("Detach Conversation");
   return stage;
 }
+const brokenWords = (person: Person): Promise<(string | null)[]> =>
+  person.look((root) =>
+    [...root.querySelectorAll(".position > span")]
+      .filter((one) => one.getClientRects().length > 0)
+      .filter((one) => {
+        const words = document.createRange();
+        words.selectNodeContents(one);
+        return words.getClientRects().length > 1;
+      })
+      .map((one) => one.textContent),
+  );
 const openPositions = (person: Person, name: Name): Promise<void> =>
   person.click(`${selectors[name]} .position-key`);
-const offRows = (person: Person): Promise<string[]> =>
+const offPositions = (person: Person): Promise<string[]> =>
   person.look((root) =>
-    [...root.querySelectorAll(".menu-row[aria-disabled=true]")].map((row) =>
-      [...row.childNodes].map(({ textContent }) => textContent).join(" "),
-    ),
+    [...root.querySelectorAll<HTMLElement>(".position[aria-disabled=true]")]
+      .filter((one) => `Taken: ${one.textContent}` === (one.ariaDescription || one.title))
+      .map((one) => `${one.ariaLabel} Taken: ${one.textContent}`),
   );
 async function pull(page: Page, person: Person, name: Name, to: Pick<Box, "x" | "y">) {
   const { gripAt } = await reachOf(person, name);
@@ -511,7 +522,10 @@ suite("windows of their own", { concurrency: 4 }, () => {
             for (let at = one?.parentElement; at; at = at.parentElement) {
               holders.push(at);
             }
-            const clipping = holders.filter((at) => getComputedStyle(at).overflowY !== "visible");
+            const clipping = holders.filter((at) => {
+              const { display, overflowY } = getComputedStyle(at);
+              return display !== "contents" && overflowY !== "visible";
+            });
             const isSeen = box.height > 0 && clipping.every(isIn);
             return isSeen ? [] : [one?.textContent || one?.localName || "nothing"];
           });
@@ -530,6 +544,30 @@ suite("windows of their own", { concurrency: 4 }, () => {
       }
     });
   }
+
+  test("older messages stay where they are read while a reply comes", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, person, ask } = await stageAt(cleanUp, "/page", { width: 390, height: 844 });
+    await sendOne(page, person, "#save");
+    await reply(ask, "question");
+    for (const text of ["Or as wide as the field?", "I can also make it taller.", "How tall?"]) {
+      await ask({ word: "reply", replies: [{ comment: "c1", status: "question", text }] });
+    }
+    await person.press("Expand");
+    await person.press("1");
+    await person.sees("How tall?");
+    await person.look((root) => root.querySelector(".talk")?.scrollTo(0, -10_000));
+    const firstAt = (): Promise<number> =>
+      person.look((root) =>
+        Math.round(root.querySelector(".talk .said > li")?.getBoundingClientRect().top ?? 0),
+      );
+    const before = await firstAt();
+    const text = "Or leave it as it is?";
+    await ask({ word: "reply", replies: [{ comment: "c1", status: "question", text }] });
+    await person.sees(text);
+    await page.waitForTimeout(300);
+    assert.equal(await valueAtLast(firstAt, before), before);
+  });
 
   test(
     "in a small room what a request asks for covers no key of the conversation",
@@ -618,15 +656,16 @@ suite("windows of their own", { concurrency: 4 }, () => {
     await valueAtLast(() => positionOf(person, "files"), "bottom-left");
 
     for (const [name, off] of [
-      ["files", ["Bottom right Taken: Panel", "Top right Taken: Conversation"]],
-      ["conversation", ["Bottom right Taken: Panel", "Bottom left Taken: Files"]],
+      ["files", ["Top right Taken: Conversation", "Bottom right Taken: Panel"]],
+      ["conversation", ["Bottom left Taken: Files", "Bottom right Taken: Panel"]],
       ["panel", ["Bottom left Taken: Files", "Top right Taken: Conversation"]],
     ] as const) {
       const before = await positionOf(person, name);
       await openPositions(person, name);
-      assert.deepEqual(await valueAtLast(() => offRows(person), [...off]), off, name);
+      assert.deepEqual(await valueAtLast(() => offPositions(person), [...off]), off, name);
+      assert.deepEqual(await brokenWords(person), [], "each title stands in one line");
       await person.press(off[0].split(" Taken")[0] ?? "");
-      assert.deepEqual(await offRows(person), off, `${name}: the list stays`);
+      assert.deepEqual(await offPositions(person), off, `${name}: the picture stays`);
       assert.equal(await positionOf(person, name), before, name);
       await page.keyboard.press("Escape");
     }

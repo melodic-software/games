@@ -48,7 +48,6 @@
   "dock.cornerHelp": "Docks in this corner",
   "dock.sideHelp": "Takes this whole side, with room for all lists",
   "dock.markHelp": "Stands beside the mark it is about",
-  "dock.panelHelp": "Goes back into the panel",
   "dock.floatingHelp": "Stays where you put it",
   "panes.conversation": "Conversation",
   "panes.count": "{$title} ({$count})",

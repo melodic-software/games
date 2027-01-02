@@ -104,10 +104,6 @@
   background: var(--go);
   box-shadow: 0 0 0 2px var(--paint);
 }
-.quiet-button.has-unread::before {
-  top: 2px;
-  right: 2px;
-}
 .marking .pin {
   touch-action: none;
 }
@@ -182,6 +178,17 @@
 }
 .count-badge {
   color: var(--on-count);
+}
+.panel-collapse {
+  position: relative;
+}
+.panel-collapse > .count-badge {
+  position: absolute;
+  top: calc(-0.375 * var(--u));
+  right: calc(-0.375 * var(--u));
+  background: var(--go);
+  color: var(--on-go);
+  box-shadow: 0 0 0 2px var(--paint);
 }
 .button.go:not([disabled], :focus-visible) {
   outline: 1px solid var(--go-line);
@@ -577,15 +584,15 @@
   overflow-wrap: anywhere;
 }
 .editor-body > .talk {
+  --least: calc(2em + 2 * var(--around));
   flex: 0 1 auto;
   display: flex;
   flex-direction: column-reverse;
-  min-height: calc(2em + 2 * var(--around));
+  min-height: var(--least);
   overflow: auto;
-  overflow-anchor: none;
 }
 .editor-body > .talk:has(> div > .said:not([hidden])) {
-  min-height: calc(4.5em + 2 * var(--around));
+  --least: calc(4.5em + 2 * var(--around));
 }
 .talk > div {
   flex: none;
@@ -611,7 +618,7 @@
     white-space: nowrap;
   }
   .editor.own-window .talk:has(> div > .said:not([hidden])) {
-    min-height: calc(3.2em + 2 * var(--around));
+    --least: calc(3.2em + 2 * var(--around));
   }
   .editor.own-window .talk > div {
     display: flex;
@@ -664,9 +671,21 @@
   .desk:has(.behind-key:not([hidden])) {
     max-height: calc(100vh - 24px);
   }
-  .desk:has(.editor .details:not([hidden])) {
+  .desk:has(.editor .details:not([hidden])),
+  .docked:not([data-collapsed]):has(.editor:not([hidden]) .said:not([hidden])) {
     height: auto;
     min-height: var(--panel-height);
+  }
+  .docked .editor:not(:has(.details:not([hidden]))):has(.said:not([hidden])) {
+    flex: 1 1 auto;
+
+    & > .editor-body {
+      display: contents;
+    }
+    & .talk {
+      flex: 1 1 var(--least);
+      max-height: max-content;
+    }
   }
 }
 .sure {
@@ -747,6 +766,12 @@
   .has-unread::before {
     forced-color-adjust: none;
     background: Highlight;
+    box-shadow: 0 0 0 2px Canvas;
+  }
+  .panel-collapse > .count-badge {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
     box-shadow: 0 0 0 2px Canvas;
   }
 }

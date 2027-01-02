@@ -79,6 +79,63 @@ test("A long menu began above the window, and was wider than a phone.", inBrowse
   }
 });
 
+test("what stands above the rows is reached and chosen as they are", inBrowser, async (t) => {
+  const page = await openExample(t);
+  await page.evaluate(async () => {
+    const { button, make, openMenu, openScreen }: typeof import("../index.ts") = Reflect.get(
+      globalThis,
+      "parts",
+    );
+    const screen = openScreen({ name: "test" });
+    await screen.ready;
+    const choosing = (words: string) => (): void => {
+      document.title = words;
+    };
+    const key = button({ words: "Place" }, () =>
+      openMenu(key, "Places", [{ words: "Below", choose: choosing("Below") }], {
+        above: (choose) =>
+          make(
+            "div",
+            { role: "group" },
+            ...["Left", "Right"].map((words) =>
+              make(
+                "button",
+                {
+                  type: "button",
+                  role: "menuitemradio",
+                  "aria-checked": String(words === "Right"),
+                  onclick: (press: MouseEvent) => choose(press, choosing(words)),
+                },
+                words,
+              ),
+            ),
+          ),
+      }),
+    );
+    screen.add(key);
+  });
+  const key = page.getByRole("button", { name: "Place" });
+  const focused = (): Promise<string> =>
+    page.locator('[data-screen="test"] :focus').evaluate((one) => one.textContent ?? "");
+  await key.focus();
+  await page.keyboard.press("Enter");
+  assert.equal(await focused(), "Right", "it begins at the one that is chosen");
+  await page.keyboard.press("ArrowDown");
+  assert.equal(await focused(), "Below");
+  await page.keyboard.press("ArrowDown");
+  assert.equal(await focused(), "Left");
+  await page.keyboard.press("End");
+  assert.equal(await focused(), "Below");
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Enter");
+  assert.equal(await page.title(), "Left");
+  assert.equal(await focused(), "Place");
+  await key.click();
+  await page.getByRole("menuitemradio", { name: "Right" }).click();
+  assert.equal(await page.title(), "Right");
+  await page.getByRole("menu").waitFor({ state: "detached" });
+});
+
 test("What closed a menu closed half of the next one.", inBrowser, async (t) => {
   const page = await openExample(t);
   const seen = await page.evaluate(async () => {

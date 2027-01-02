@@ -141,6 +141,96 @@
   width: 140px;
   height: 14px;
 }
+.positions {
+  --strip: max(26px, calc(1.6 * var(--u)));
+  --corner: minmax(0, calc(6.75 * var(--u)));
+  display: grid;
+  grid-template:
+    "left top-left middle top-right right" max(28px, calc(2.2 * var(--u)))
+    "left bottom-left middle-low bottom-right right" max(28px, calc(2.2 * var(--u)))
+    "bottom bottom bottom bottom bottom" auto / auto var(--corner) var(--corner) var(--corner) auto;
+  justify-content: center;
+  padding: var(--space-tight);
+  border: 2px solid var(--sheet-edge);
+  border-radius: var(--round);
+}
+.position {
+  --ring-gap: 0px;
+  grid-area: var(--at);
+  display: grid;
+  place-content: center;
+  min-width: var(--strip);
+  min-height: var(--strip);
+  margin: var(--space-tight);
+  border: 1px dashed var(--sheet-edge);
+  border-radius: var(--round);
+  color: var(--on-sheet);
+  font-size: var(--key-letters);
+  font-weight: 640;
+  line-height: 1.1;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.position[data-at="left"] {
+  --at: left;
+}
+.position[data-at="right"] {
+  --at: right;
+}
+.position:is([data-at="left"], [data-at="right"]) > span {
+  writing-mode: vertical-rl;
+}
+.position[data-at="top-left"] {
+  --at: top-left;
+}
+.position[data-at="bottom-left"] {
+  --at: bottom-left;
+}
+.position[data-at="top-right"] {
+  --at: top-right;
+}
+.position[data-at="bottom-right"] {
+  --at: bottom-right;
+}
+.position[data-at="bottom"] {
+  --at: bottom;
+}
+.position[data-at="mark"] {
+  --at: middle;
+}
+.position[data-at="floating"] {
+  --at: middle / middle / middle-low / middle;
+}
+.position[data-at="mark"] + .position[data-at="floating"] {
+  --at: middle-low;
+}
+@media (hover: hover) {
+  .position:hover:not([aria-disabled="true"], [aria-checked="true"]) {
+    border-style: solid;
+    background: var(--sheet-lit);
+  }
+}
+.position[aria-checked="true"] {
+  border-color: transparent;
+  background: var(--count);
+  color: var(--on-count);
+}
+.position[aria-disabled="true"] {
+  border-style: solid;
+  background: var(--cap-down);
+  cursor: default;
+}
+@media (forced-colors: active) {
+  .position[aria-checked="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .position[aria-disabled="true"] {
+    border-color: GrayText;
+    color: GrayText;
+  }
+}
 .grip {
   cursor: grab;
   touch-action: none;

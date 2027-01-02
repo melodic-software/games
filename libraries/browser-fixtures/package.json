@@ -6,6 +6,7 @@
   "license": "MIT",
   "exports": {
     ".": "./node/index.ts",
+    "./contrast.ts": "./node/contrast.ts",
     "./focus-ring.ts": "./node/focus-ring.ts",
     "./forced-colors.ts": "./node/forced-colors.ts",
     "./full-field.ts": "./node/full-field.ts",

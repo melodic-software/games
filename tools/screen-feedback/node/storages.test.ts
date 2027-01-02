@@ -15,7 +15,7 @@ import type { Storage } from "../core/contracts.ts";
 import { contentOf } from "../core/edit.ts";
 import { newAttachment, withAttachment } from "../core/files.ts";
 import { at, comment, id, sent } from "../core/fixtures/conversation.ts";
-import { openWithOneTab, windowIn } from "../core/fixtures/window.ts";
+import { openWithOneTab, type Person, windowIn } from "../core/fixtures/window.ts";
 import type { Comment } from "../core/generated/feedback-log.ts";
 import { memoryStorage } from "../core/memory-storage.ts";
 import { randomRuns } from "./conformance/random-runs.ts";
@@ -247,6 +247,39 @@ test("a window learns that another one has cleared the history", async () => {
   assert.deepEqual(shown().lastRead, {});
   assert.equal(agent.waiting().length, 1);
 });
+
+for (const [end, how] of [
+  ["deleted", (person: Person) => person.drop(id(1))],
+  ["sent", (person: Person) => person.send([id(1)])],
+] as const) {
+  test(`a window lets go of a draft that another one has ${end}`, async () => {
+    const open = inBrowser();
+    using mine = await open();
+    using other = await open();
+    const { person } = await openWithOneTab(mine);
+    const { person: there, agent } = await openWithOneTab(other);
+    const told: string[] = [];
+    there.open(
+      (push) => push.type === "dropped" && told.push(push.id),
+      new AbortController().signal,
+    );
+    const shown = windowIn(there);
+    await person.keep(comment(1, "Wider"));
+    await person.keep(comment(2, "Slow"));
+    await agent.read();
+    assert.deepEqual(
+      shown().drafts.map((one) => one.id),
+      [id(1), id(2)],
+    );
+    await how(person);
+    await agent.read();
+    assert.deepEqual(
+      shown().drafts.map((one) => one.id),
+      [id(2)],
+    );
+    assert.deepEqual(told, [id(1)]);
+  });
+}
 
 test("a write that cannot be finished stores nothing", async () => {
   using storage = folderStorage(newPath());

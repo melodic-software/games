@@ -1,4 +1,4 @@
-import { freePosition, isCorner, type Position, placedApart } from "../../core/docking.ts";
+import { freePosition, isCorner, isSide, type Position, placedApart } from "../../core/docking.ts";
 
 interface Occupant {
   readonly name: string;
@@ -22,7 +22,7 @@ export function openCorners(firstToLast: readonly string[]) {
         position: (): Position =>
           placed().find(([one]) => one === occupant)?.[1] ?? occupant.wants(),
         takenBy: (position: Position): string | undefined =>
-          isCorner(position)
+          isCorner(position) || isSide(position)
             ? others().find(([, taken]) => taken === position)?.[0].title
             : undefined,
         free: (wanted: Position): Position =>
