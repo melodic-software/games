@@ -2,7 +2,7 @@ import { make, openScreen, reasonOf } from "@melodic-software/design-system";
 
 import { askedAbout, hashOf, type Review, type Scheme } from "../core/review.ts";
 import { openBar, wordsOf } from "./bar.ts";
-import { handOver } from "./hand-over.ts";
+import { handOver, lendColors } from "./hand-over.ts";
 import { pairIn, pictureIn } from "./place.ts";
 import { word } from "./strings.ts";
 import { openViewer } from "./viewer.ts";
@@ -94,7 +94,9 @@ function showReview({ title, isCompared, changes }: Review): void {
     }
   }
   const pictures = make("slot", { name: "pictures" });
-  screen.add(make("main", { class: "review" }, viewer.names, pictures, bar.node));
+  const main = make("main", { class: "review" }, viewer.names, pictures, bar.node);
+  screen.add(main);
+  lendColors(main);
   screen.listen(bar.keys);
   const questions = new MutationObserver(followQuestion);
   questions.observe(document.documentElement, { attributeFilter: [askedAbout] });
@@ -108,7 +110,10 @@ function showReview({ title, isCompared, changes }: Review): void {
     { once: true },
   );
   for (const query of [isLight, isForced]) {
-    query.addEventListener("change", openAgain);
+    query.addEventListener("change", () => {
+      lendColors(main);
+      openAgain();
+    });
   }
   follow();
   handOver({

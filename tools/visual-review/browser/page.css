@@ -18,7 +18,7 @@ footer {
     padding-bottom: var(--feedback-height);
   }
 }
-.bar {
+.controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;

@@ -130,7 +130,7 @@ export function openBar({ viewer, count, step, chooseScheme }: Given) {
   ];
   const content = make(
     "div",
-    { class: "bar" },
+    { class: "controls" },
     make("div", { class: "about" }, title, " ", words),
     steps,
     make(

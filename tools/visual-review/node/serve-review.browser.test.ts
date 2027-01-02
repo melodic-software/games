@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { onScreen, type Page } from "@melodic-software/browser-fixtures";
 import { screenFeedback } from "@melodic-software/screen-feedback/http-handler.ts";
 
+import { coveredSpots } from "./fixtures/covered-spots.ts";
 import { makeFolders } from "./fixtures/two-folders.ts";
 import { serveReview } from "./serve-review.ts";
 
@@ -146,6 +147,26 @@ test(
   },
 );
 
+test(
+  "a picture that fills the window does not change the colors of the feedback tool",
+  inBrowser,
+  async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { page, size } = await openReview(cleanUp);
+    const paint = (): Promise<string> =>
+      page
+        .locator("[data-screen-feedback]")
+        .first()
+        .evaluate((tool) => getComputedStyle(tool).getPropertyValue("--paint"));
+    const before = await paint();
+    assert.notEqual(before, "");
+    await page.keyboard.press("1");
+    await reaches(page, size.width);
+    await page.waitForTimeout(500);
+    assert.equal(await paint(), before);
+  },
+);
+
 test("pictures without any from before are not called new", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { page } = await openReview(cleanUp, smallWindow, { isCompared: false });
@@ -161,17 +182,7 @@ for (const view of [smallWindow, { width: 1920, height: 1000 }, { width: 800, he
     async () => {
       await using cleanUp = new AsyncDisposableStack();
       const { page } = await openReview(cleanUp, view);
-      const covered = await page.evaluate(() => {
-        const steps = Array.from({ length: 40 }, (_, step) => (step + 0.5) / 40);
-        return [...document.querySelectorAll(".pane img")].map((image) => {
-          const { left, top, width, height } = image.getBoundingClientRect();
-          return steps
-            .flatMap((x) => steps.map((y) => [left + x * width, top + y * height] as const))
-            .filter(([x, y]) => document.elementFromPoint(x, y)?.closest("[data-screen-feedback]"))
-            .length;
-        });
-      });
-      assert.deepEqual(covered, [0, 0]);
+      assert.deepEqual(await coveredSpots(page), [0, 0]);
     },
   );
 }
