@@ -63,19 +63,22 @@ export function differenceIn(
   const [first, upper] = [left, top].map((edge) => Math.max(0, Math.round(edge * scale)));
   const last = Math.min(one.width, Math.round(right * scale));
   const lower = Math.min(one.height, Math.round(bottom * scale));
-  const rows = new Set<number>();
+  const strongest = new Map<number, number>();
   const strengths: number[] = [];
   for (let y = upper ?? 0; y < lower; y += 1) {
     for (let x = first ?? 0; x < last; x += 1) {
       const [now, before] = [colorAt(one, x, y), colorAt(other, x, y)];
-      if (apart(now, before) > seenApart) {
-        rows.add(y);
+      const far = apart(now, before);
+      if (far > seenApart) {
+        strongest.set(y, Math.max(far, strongest.get(y) ?? 0));
         strengths.push(contrast(now, before));
       }
     }
   }
   strengths.sort((a, b) => b - a);
   const count = strengths.length;
+  const clear = 0.35 * Math.max(...strongest.values());
+  const rows = new Set([...strongest].flatMap(([row, far]) => (far >= clear ? [row] : [])));
   return {
     count,
     rows: largestPart(rows, scale),
@@ -161,10 +164,16 @@ export function faultsOfRing(ring: Partial<Record<Side, Band>>): string[] {
   const bands = Object.values(ring);
   const missing = sides.filter((side) => (ring[side]?.width ?? 0) < 1);
   const colors = new Set(bands.map(({ color }) => color));
+  const partsOf = (color: string): number[] =>
+    [1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16));
+  const channels = [0, 1, 2].map((at) => [...colors].map((color) => partsOf(color)[at] ?? 0));
+  const isOneColor = channels.every((all) => Math.max(...all) - Math.min(...all) <= 12);
   const weakest = Math.min(...bands.map(({ outside, inside }) => Math.max(outside, inside)));
   return [
     ...(missing.length > 0 ? [`the ring is not seen at: ${missing.join(", ")}`] : []),
-    ...(colors.size > 1 ? [`the ring has several colors: ${[...colors].join(", ")}`] : []),
+    ...(colors.size > 1 && !isOneColor
+      ? [`the ring has several colors: ${[...colors].join(", ")}`]
+      : []),
     ...(bands.length > 0 && weakest < 3
       ? [`the ring has a contrast of ${weakest.toFixed(1)}`]
       : []),

@@ -144,6 +144,7 @@ async function rowOf(
   };
   const cells: string[] = [];
   const pictures: Partial<Record<State, Picture>> = {};
+  await person.look((root) => (root.activeElement as HTMLElement | null)?.blur());
   for (const state of states) {
     await enter(state, run, control);
     const shot = await page.screenshot({ clip });

@@ -1,3 +1,4 @@
+import { measureInk, signsIn } from "@melodic-software/browser-fixtures/ink.ts";
 import type { Page } from "playwright-core";
 
 import { type Box, differenceIn, type Picture } from "./acceptance-pixels.ts";
@@ -80,10 +81,21 @@ function readPlaces(root: ShadowRoot): Places {
       const { textOverflow, webkitLineClamp } = getComputedStyle(at);
       return textOverflow === "ellipsis" || !["none", ""].includes(webkitLineClamp);
     });
+  const isPassing = (front: Element, one: Element): boolean =>
+    [front, ...around(front)].some(
+      (at) =>
+        !at.contains(one) &&
+        (at.matches("[role=tooltip], .tooltip, [role=menu], [popover]") ||
+          getComputedStyle(at).position === "sticky"),
+    );
   const frontAt = (one: Element, x: number, y: number): string => {
     const front = root.elementFromPoint(x, y);
     const isOwn = !front || one.contains(front) || front.contains(one);
-    return isOwn || front.closest("[role=tooltip], .tooltip") ? "" : nameOf(front);
+    return isOwn || isPassing(front, one) ? "" : nameOf(front);
+  };
+  const isUnderPassing = (one: Element, { left, top, right, bottom }: Box): boolean => {
+    const front = root.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+    return front !== null && !one.contains(front) && isPassing(front, one);
   };
   const signsOf = (node: Text): Sign[] => {
     const range = document.createRange();
@@ -101,7 +113,9 @@ function readPlaces(root: ShadowRoot): Places {
       if (!(node instanceof Text) || node.data.trim() === "") {
         return [];
       }
-      const signs = signsOf(node).filter((sign) => !isScrolledAway(one, sign));
+      const signs = signsOf(node).filter(
+        (sign) => !isScrolledAway(one, sign) && !isUnderPassing(one, sign),
+      );
       const { fontSize, fontWeight } = getComputedStyle(one);
       const size = Number.parseFloat(fontSize);
       const places = [signs[0], signs.at(-1)].flatMap((sign) => sign ?? []);
@@ -146,6 +160,7 @@ function readPlaces(root: ShadowRoot): Places {
     icons: seen
       .filter((one) => one.matches("svg:not(.marks, .marks *, .lines, .lines *)"))
       .filter((one) => one.parentElement !== null && isWhole(one))
+      .filter((one) => !isUnderPassing(one, one.getBoundingClientRect()))
       .map(thing),
     pins: seen
       .filter((one) => one.matches(".pin") && isWhole(one))
@@ -211,19 +226,29 @@ function faultsOfPin(
   return whole < 0.9 ? [`SEEN NUMBER ${name}: ${Math.round(whole * 100)} % of it is seen`] : [];
 }
 
+const faultsOfInk = (signs: ReturnType<typeof measureInk>): string[] =>
+  signs.flatMap(({ name, down, across = 0 }) =>
+    Math.max(Math.abs(down), Math.abs(across)) > 1
+      ? [`INK of ${name.slice(0, 40)}: ${down.toFixed(1)} down, ${across.toFixed(1)} across`]
+      : [],
+  );
+
 /** What the picture of a page shows of the tool, where its boxes and styles may say something else. */
 export async function faultsSeen(page: Page, person: Person): Promise<string[]> {
-  const pictureWith = async (rules: string): Promise<Picture> => {
+  const shotWith = async (rules: string): Promise<Buffer> => {
     await person.look(wear, rules);
-    return pictureIn(await page.screenshot({ animations: "disabled" }));
+    return page.screenshot({ animations: "disabled" });
   };
+  const pictureWith = async (rules: string): Promise<Picture> => pictureIn(await shotWith(rules));
   const isStill = await page.evaluate(
     () => !document.querySelector("canvas") && (visualViewport?.scale ?? 1) === 1,
   );
   try {
     await person.look(wear, "* { pointer-events: auto !important; }");
     const places = await person.look(readPlaces);
-    const now = await pictureWith(hiding.nothing);
+    const signs = await person.look(signsIn);
+    const shot = await shotWith(hiding.nothing);
+    const now = pictureIn(shot);
     const without = {
       words: await pictureWith(hiding.words),
       icons: await pictureWith(hiding.icons),
@@ -236,6 +261,7 @@ export async function faultsSeen(page: Page, person: Person): Promise<string[]> 
         differenceIn(now, other, box, scale);
     const isForced = await page.evaluate(() => matchMedia("(forced-colors: active)").matches);
     return [
+      ...faultsOfInk(measureInk(shot, scale, signs)),
       ...places.covered,
       ...(isForced ? [] : places.words.flatMap((one) => faultsOfWords(one, inkIn(without.words)))),
       ...places.icons.flatMap((one) => faultsOfIcon(one, inkIn(without.icons))),
