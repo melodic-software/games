@@ -17,7 +17,7 @@ import {
   startModel,
   type View,
 } from "./fixtures/turning-model.ts";
-import { valueAtLast } from "./fixtures/value-at-last.ts";
+import { lastValue, valueAtLast } from "./fixtures/value-at-last.ts";
 
 const mostPixelsOff = 2;
 const [from, over, to]: readonly [Spot, Spot, Spot] = [
@@ -95,7 +95,7 @@ function farOff(now: readonly Point[], wanted: readonly Point[]): number {
 }
 async function isAt(person: Person, wanted: readonly Point[], when: string): Promise<void> {
   const off = async (): Promise<number> => farOff(await pointsNow(person), wanted);
-  const isNear = await valueAtLast(async () => (await off()) <= mostPixelsOff, true);
+  const isNear = await lastValue(async () => (await off()) <= mostPixelsOff, true);
   assert.ok(isNear, `${when}: ${await off()} px off`);
 }
 async function byMouse({ mouse }: Page, [first, ...others]: readonly Point[]): Promise<void> {
