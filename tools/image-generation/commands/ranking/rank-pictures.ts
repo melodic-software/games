@@ -3,7 +3,7 @@ import { join } from "node:path";
 import {
   fileAt,
   openInDefaultBrowser,
-  preloadPages,
+  pagesFrom,
   serveLocally,
 } from "@melodic-software/local-web-server";
 
@@ -37,7 +37,7 @@ export async function run({
     port,
     name: "rank-pictures",
     answers: {
-      "GET /": await preloadPages({ folder, start: "index.html", packages }),
+      "GET /": pagesFrom({ folder, start: "index.html", packages }),
       "GET /pictures/": ({ rest }) => fileAt(table.pictureOf(rest)),
       "GET /result": table.reveal,
       "POST /visits": table.visit,
