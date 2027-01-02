@@ -6,12 +6,12 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
-  readlinkSync,
+  realpathSync,
   rmSync,
   symlinkSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { createInterface } from "node:readline";
 
 const ours = "@melodic-software";
@@ -26,7 +26,9 @@ function findRepository(): string {
 
 /**
  * A copy of this repository with one tool in it, whose files a test can change or delete while the
- * tool runs. Starting a command gives the address of the page that it opens.
+ * tool runs. Its links lead into the copy, also where those of the original are absolute, so that
+ * nothing is read from the original unseen. Starting a command gives the address of the page that it
+ * opens.
  */
 export function copyWithTool(cleanUp: AsyncDisposableStack, tool: string) {
   const repository = findRepository();
@@ -50,7 +52,8 @@ export function copyWithTool(cleanUp: AsyncDisposableStack, tool: string) {
   }
   for (const name of readdirSync(join(repository, "node_modules", ours))) {
     const link = join("node_modules", ours, name);
-    symlinkSync(readlinkSync(join(repository, link)), join(copy, link));
+    const folder = relative(realpathSync(repository), realpathSync(join(repository, link)));
+    symlinkSync(join(copy, folder), join(copy, link));
   }
 
   return {
