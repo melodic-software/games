@@ -1,8 +1,8 @@
 import type { Adapter, PartOfPage } from "../adapter.ts";
 
 const name = "screenFeedback";
-const handing = "screen-feedback:part";
-const asking = "screen-feedback:ask";
+const announcing = "screen-feedback:announce-part";
+const requesting = "screen-feedback:request-parts";
 
 interface Hears {
   added(adapter: Adapter): void;
@@ -46,8 +46,8 @@ export function handedOver({ added, removed }: Hears): () => readonly Adapter[] 
   if (assigned) {
     added(assigned);
   }
-  addEventListener(handing, take, { signal });
-  dispatchEvent(new Event(asking));
-  addEventListener(asking, () => over.abort(), { signal });
+  addEventListener(announcing, take, { signal });
+  dispatchEvent(new Event(requesting));
+  addEventListener(requesting, () => over.abort(), { signal });
   return () => (assigned ? [assigned, ...parts] : [...parts]);
 }

@@ -93,7 +93,7 @@
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
-.question > :is(.lever, .options, .slide) {
+.question > :is(.radio-group, .options, .slide) {
   flex: 1 1 14em;
   min-width: 0;
 }
@@ -105,13 +105,9 @@
   flex-wrap: wrap;
   gap: var(--space-near);
 }
-.question h3 + :is(.choices, .cap),
+.question h3 + :is(.choices, .button),
 .compare + .question .choices {
   margin-left: auto;
-}
-.request label:has(:focus-visible) {
-  outline: 3px solid var(--focus);
-  outline-offset: 1px;
 }
 .options {
   display: grid;
@@ -125,7 +121,7 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-items: baseline;
   gap: var(--space-near);
-  padding: var(--space-near);
+  padding: var(--space-near) var(--space-near) calc(var(--space-near) + var(--lift-small));
   border-radius: var(--round);
 }
 .option:has(:checked) {
@@ -147,7 +143,7 @@
   align-items: center;
   gap: var(--space);
 }
-.slide .fader {
+.slide .slider {
   flex: 1;
 }
 .slide output {
@@ -184,20 +180,23 @@
   align-items: center;
   gap: var(--space-near);
 }
-.request-foot > .cap {
+.request-foot > .collapse {
+  gap: var(--space-tight);
+}
+.request-foot > .button {
   flex: none;
   min-width: calc(5 * var(--u));
   margin-left: auto;
 }
-.request-foot > .cap[disabled] {
+.request-foot > .button[disabled] {
   visibility: hidden;
 }
-.request-core.is-list > .cap {
+.request-core.is-list > .button {
   justify-self: end;
 }
-.choices .cap:has(:checked),
-.tune > .cap[aria-pressed="true"],
-.tune > .cap[aria-pressed="true"]:not([disabled]):hover {
+.choices .button:has(:checked),
+.tune > .button[aria-pressed="true"],
+.tune > .button[aria-pressed="true"]:not([disabled]):hover {
   background: var(--on-paint);
   color: var(--paint);
 }
@@ -273,7 +272,7 @@
   margin: 0 0 var(--space-tight);
   font-weight: 640;
 }
-.request-lines .quiet {
+.request-lines .quiet-button {
   flex: none;
 }
 .line.asked .ink {
@@ -282,19 +281,17 @@
 }
 .pin.tag {
   position: absolute;
-  padding: var(--space-hair) var(--space-near);
+  padding: 0.5em var(--space-near);
   border-radius: var(--round) var(--round) 0 0;
   background: var(--go);
   color: var(--on-go);
   font-size: var(--small);
-  white-space: nowrap;
 }
 [data-small] .request-core {
-  --ring: 6px;
   flex: 0 1 auto;
   min-height: calc(3 * var(--u));
-  margin: calc(-1 * var(--ring));
-  padding: var(--ring);
+  margin: calc(-1 * var(--ring-room));
+  padding: var(--ring-room);
   overflow: hidden auto;
 }
 [data-small] :is(.request-in-front, footer) .told {
@@ -312,7 +309,7 @@
 [data-small]:has(> .collapsible + footer) :is(.request-in-front, footer) .told {
   inset: auto 0 calc(100% + 6px);
 }
-[data-small] > footer:has(.request-foot:not([data-sent])) > .send > .cap {
+[data-small] > footer:has(.request-foot:not([data-sent])) > .send {
   display: none;
 }
 .request-in-title {
@@ -332,9 +329,9 @@
     border: 1px solid ButtonBorder;
   }
   .option:has(:checked),
-  .choices .cap:has(:checked),
-  .tune > .cap[aria-pressed="true"],
-  .tune > .cap[aria-pressed="true"]:not([disabled]):hover {
+  .choices .button:has(:checked),
+  .tune > .button[aria-pressed="true"],
+  .tune > .button[aria-pressed="true"]:not([disabled]):hover {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;

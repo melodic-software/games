@@ -1,14 +1,14 @@
 import {
   type Box,
-  cap,
+  button,
   type HelpRow,
   type KeyAction,
   keepInside,
-  lever,
   make,
   type PartsScreen,
   placeBeside,
-  quietKey,
+  quietButton,
+  radioGroup,
   say,
   unitOf,
   windowBox,
@@ -95,7 +95,7 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
     }
   });
   const title = make("h2", { class: "title" });
-  const subjects = lever({
+  const subjects = radioGroup({
     name: word("values.whose"),
     options: book.subjects.map((subject) => ({ value: subject, words: book.titleOf(subject) })),
     now: state.subject,
@@ -105,13 +105,13 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
     },
     look: "roomy",
   });
-  const everything = cap(
+  const everything = button(
     { words: word("values.all"), shortcut: keys.open.toUpperCase() },
     () => open(),
     "small",
   );
   const sheet = store && saveSheet({ book, subjectNow: () => state.subject }, store);
-  const save = cap(
+  const save = button(
     { words: word("save.save"), shortcut: word("key.control", { key: "S" }) },
     () => sheet?.open(),
     "small",
@@ -131,7 +131,7 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
       "header",
       {},
       title,
-      quietKey(
+      quietButton(
         { words: "", icon: "close", shortcut: word("key.escape"), name: word("values.close") },
         close,
       ),
@@ -164,6 +164,12 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
   const seen = new ResizeObserver(keepGrowingCardInside);
   seen.observe(node);
   const drawing = screen.drawing(show);
+  for (const kind of ["pointerup", "pointercancel", "keyup"]) {
+    addEventListener(kind, () => isOpen() && drawing.wish(), {
+      capture: true,
+      signal: over.signal,
+    });
+  }
   const standing = () => ({ room: room(), gap: cardGapInUnits * unitOf(node) });
 
   function show(): void {
@@ -188,7 +194,7 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
       state.subject = subject;
     }
     state.part = undefined;
-    list.seek();
+    list.show();
     drawing.wish();
     tellChanged();
     arranged();
@@ -213,7 +219,6 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
     isDocked = true;
     goToSide();
     node.hidden = false;
-    list.seek();
     show();
     arranged();
   }
@@ -235,7 +240,6 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
     state.subject = part.subject;
     editor.pointAt(undefined);
     node.hidden = false;
-    list.seek();
     show();
     if (isBeside()) {
       node.classList.add("beside");
@@ -305,8 +309,8 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
     },
     valuesOf: (subject, slot) => book.valuesOf(subject, slot),
     dispose() {
-      over.abort();
       seen.disconnect();
+      over.abort();
       subjects.dispose();
       list.dispose();
       history.dispose();

@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { Report } from "../report.ts";
 import { house } from "../repository.ts";
+import { Selection } from "../selection.ts";
 import { readSettings } from "../settings.ts";
 import { checkCircles } from "./circular-dependencies.ts";
 
@@ -14,7 +15,14 @@ function problemsOfCycle(first: string, second: string): string[] {
     { name: "timing", folder: "libraries/timing", manifest: { [second]: { counting: "*" } } },
   ];
   const modules = packages.map(({ folder }) => folder);
-  const repository = { root: "", files: [], modules, packages, settings: readSettings(house) };
+  const repository = {
+    root: "",
+    files: [],
+    modules,
+    packages,
+    selection: Selection.everything,
+    settings: readSettings(house),
+  };
   const report = new Report();
   checkCircles(repository, report);
   return report.problems.map(({ what }) => what);

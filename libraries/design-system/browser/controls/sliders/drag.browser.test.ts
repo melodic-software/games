@@ -25,8 +25,11 @@ test("After a wheel was turned, the game under it heard no key.", inBrowser, asy
     }
     assert.deepEqual(await heardAfter(page, "w", "a"), ["w", "a"]);
   }
-  const wheel = page.getByRole("slider", { name: "Direction of the light" });
-  await wheel.focus();
-  await wheel.click();
-  assert.ok(await wheel.evaluate((one) => one.matches(":focus")), "who had the keyboard keeps it");
+  const thumbwheel = page.getByRole("slider", { name: "Direction of the light" });
+  await thumbwheel.focus();
+  await thumbwheel.click();
+  assert.ok(
+    await thumbwheel.evaluate((one) => one.matches(":focus")),
+    "who had the keyboard keeps it",
+  );
 });

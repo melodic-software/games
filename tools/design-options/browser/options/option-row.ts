@@ -27,7 +27,7 @@ export function openOptionRow(go: (place: Place) => void) {
         "button",
         { type: "button", class: "option", title: one.option.name, onclick: () => go(one.place) },
         smallPicture(faceOf(one.option), { isClose: true, wide: "80px" }),
-        make("b", {}, String(index + 1)),
+        make("b", { class: "badge" }, String(index + 1)),
         sign,
       );
       return { one, cell, sign };

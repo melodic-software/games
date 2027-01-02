@@ -22,10 +22,10 @@ test("with the colors of the system, edges and states are still seen", inBrowser
       getComputedStyle(root.querySelector(selector) ?? root.host);
     return {
       panelIsFilled: styleOf(".desk").backgroundColor === canvas,
-      edges: [".desk", ".request .cap", ".request .lever"].map(
+      edges: [".desk", ".request .button", ".request .radio-group"].map(
         (selector) => styleOf(selector).borderTopStyle,
       ),
-      isLit: styleOf(".request .lever-cap").backgroundColor === highlight,
+      isLit: styleOf(".request .radio-group-thumb").backgroundColor === highlight,
     };
   });
   assert.deepEqual(seen, { panelIsFilled: true, edges: ["solid", "solid", "solid"], isLit: true });

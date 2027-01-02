@@ -47,9 +47,9 @@
 .line.words .edge {
   stroke-width: 3px;
 }
-.mark.done,
-.mark.declined,
-.mark.withdrawn {
+.mark[data-status="done"],
+.mark[data-status="declined"],
+.mark[data-status="withdrawn"] {
   display: none;
 }
 .cross {
@@ -63,9 +63,6 @@
   filter: drop-shadow(0 0 1px var(--ink-edge));
 }
 .number {
-  flex: none;
-  display: inline-grid;
-  place-content: center;
   min-width: 1.7em;
   height: 1.7em;
   padding: 0 0.3em;
@@ -74,14 +71,13 @@
   color: var(--on-count);
   font-size: var(--small);
   font-weight: 760;
-  line-height: 1;
 }
-.number.draft {
+.number[data-status="draft"] {
   background: none;
   box-shadow: inset 0 0 0 2px var(--count);
   color: inherit;
 }
-.number.done {
+.number[data-status="done"] {
   background: var(--best);
   color: var(--on-mark);
 }
@@ -108,18 +104,18 @@
   background: var(--go);
   box-shadow: 0 0 0 2px var(--paint);
 }
-.quiet.has-unread::before {
+.quiet-button.has-unread::before {
   top: 2px;
   right: 2px;
 }
 .marking .pin {
   touch-action: none;
 }
-.pin.number.done {
+.pin.number[data-status="done"] {
   background: var(--best);
   color: var(--on-mark);
 }
-.pin.number.withdrawn {
+.pin.number[data-status="withdrawn"] {
   background: var(--count);
   color: var(--on-count);
 }
@@ -187,7 +183,7 @@
 .count-badge {
   color: var(--on-count);
 }
-.cap.go:not([disabled], :focus-visible) {
+.button.go:not([disabled], :focus-visible) {
   outline: 1px solid var(--go-line);
   outline-offset: -1px;
 }
@@ -212,19 +208,19 @@
     background: Canvas;
   }
 }
-.cap {
+.button {
   min-height: max(var(--target), calc(2.25 * var(--u) * var(--tall)));
 }
-.cap.square {
+.button.square {
   width: max(var(--target), calc(2.25 * var(--u)));
 }
-.quiet {
+.quiet-button {
   min-width: var(--target);
 }
-.quiet,
-.cap.small,
-.lever.small,
-.lever:not(.small) button {
+.quiet-button,
+.button.small,
+.radio-group.small,
+.radio-group:not(.small) button {
   min-height: max(var(--target), calc(1.875 * var(--u) * var(--tall)));
 }
 .row {
@@ -236,7 +232,7 @@
 .number-window {
   height: var(--row);
 }
-.row .fader {
+.row .slider {
   height: max(calc(var(--target) - var(--around)), calc(1.375 * var(--u) * var(--tall)));
 }
 .headed {
@@ -250,7 +246,7 @@
   flex: none;
 }
 .editor > .editor-body {
-  --around: 6px;
+  --around: max(6px, calc(0.3125 * var(--u)));
   flex: 0 1 auto;
   display: flex;
   flex-direction: column;
@@ -258,6 +254,7 @@
   min-height: 0;
   margin: calc(-1 * var(--around));
   padding: var(--around);
+  scroll-padding-block: var(--around);
   overflow: hidden auto;
 }
 .desk {
@@ -343,14 +340,13 @@
   rotate: 180deg;
 }
 .collapsible {
-  --ring: 4px;
   flex: 1 1 auto;
   display: grid;
   align-content: start;
   gap: var(--space);
   min-width: 0;
-  margin: calc(-1 * var(--ring)) calc(-1 * var(--space));
-  padding: var(--ring) var(--space);
+  margin: calc(-1 * var(--ring-room)) calc(-1 * var(--space));
+  padding: var(--ring-room) var(--space);
   overflow: hidden auto;
 }
 .desk .title {
@@ -391,13 +387,12 @@
 }
 .extras,
 .marks-keys,
-.tools,
-.own-window > header > .quiet:first-child {
+.tools {
   margin-left: calc(-1 * var(--space-near));
 }
-.behind-key:focus-visible,
-.said :focus-visible {
-  outline-offset: calc(-0.1875 * var(--u));
+.behind-key,
+.said {
+  --ring-gap: calc(-1 * var(--ring-width));
 }
 .agent {
   padding: var(--space-tight) var(--space-near);
@@ -508,13 +503,6 @@
 .own-window {
   --first-width: 23;
 }
-.own-window.docked:is([data-position^="top-"], [data-position^="bottom-"]) {
-  --wide: min(
-    max(var(--least-width), var(--width, var(--first-width))) *
-    var(--u),
-    max(var(--least-beside-panel, 20) * var(--u), 100% - var(--panel-beside) - 3 * var(--inset))
-  );
-}
 :is(.desk, .own-window)[data-in-front] {
   z-index: 2;
 }
@@ -554,7 +542,7 @@
   overflow-wrap: anywhere;
   white-space: normal;
 }
-.editor[data-enter="send"] footer .cap:not(.go) kbd {
+.editor[data-enter="send"] footer .button:not(.go) kbd {
   display: none;
 }
 .files {
@@ -660,7 +648,7 @@
 .lists {
   align-items: stretch;
 }
-.lists > .lever {
+.lists > .radio-group {
   flex: 1;
 }
 .opens-file {
@@ -675,6 +663,9 @@
   border-radius: var(--round);
   background: var(--slot);
   box-shadow: var(--edge-line);
+}
+.opens-file:has(canvas) {
+  grid-template-rows: minmax(0, 1fr);
 }
 .opens-file canvas {
   width: 100%;
@@ -696,7 +687,8 @@
   display: none;
 }
 @media (forced-colors: active) {
-  .number {
+  .number,
+  .opens-file {
     border: 1px solid CanvasText;
   }
   .handle::before {

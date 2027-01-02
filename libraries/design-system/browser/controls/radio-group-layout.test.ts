@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { lever } from "./radio-group.ts";
+import { radioGroup } from "./radio-group.ts";
 
-test("disposing a roomy lever stops its window resize measurements", (t) => {
+test("disposing a roomy radio group stops its window resize measurements", (t) => {
   const page = new EventTarget();
   const measure = t.mock.fn(() => []);
   class Part extends EventTarget {
@@ -23,7 +23,7 @@ test("disposing a roomy lever stops its window resize measurements", (t) => {
     Reflect.deleteProperty(globalThis, "addEventListener");
     Reflect.deleteProperty(globalThis, "document");
   });
-  const choice = lever({
+  const choice = radioGroup({
     name: "Color",
     options: [{ value: "blue", words: "Blue" }],
     now: "blue",

@@ -2,7 +2,7 @@ import type { CommentKinds } from "../../core/comment-kinds.ts";
 import type { Neighbors } from "../../core/comment-list.ts";
 import { threadIdOf } from "../../core/log.ts";
 import { timeOfLastReply } from "../../core/unread-reply.ts";
-import { quietKey } from "../keys.ts";
+import { quietButton } from "../keys.ts";
 import type { PaneOffer } from "../panes/panes.ts";
 import type { CalloutsOnPage, Desk, View } from "../slice.ts";
 import { word } from "../strings.ts";
@@ -19,7 +19,7 @@ export const conversation: PaneOffer = {
 
 interface Around {
   readonly home: Home;
-  readonly nodeOfCallout: CalloutsOnPage["nodeOf"];
+  readonly boxesOfCallouts: CalloutsOnPage["boxes"];
   readonly keepPlacement: KeepPlacement;
   readonly neighborsOf: (opened: string) => Neighbors;
   readonly kindsNow: () => CommentKinds | undefined;
@@ -32,14 +32,14 @@ function keysBetween(
   let around: Neighbors = { next: undefined, previous: undefined };
   let target: string | undefined;
   const keyTo = (where: keyof Neighbors): HTMLButtonElement =>
-    quietKey({ words: "", icon: "down", name: word(`editor.${where}`), class: where }, () => {
+    quietButton({ words: "", icon: "down", name: word(`editor.${where}`), class: where }, () => {
       const { comment } = around[where] ?? {};
       if (comment) {
         openThread(comment.id);
       }
     });
   const [previous, next] = [keyTo("previous"), keyTo("next")];
-  const place = quietKey({ words: "", icon: "spot", name: word("thread.showPlace") }, () => {
+  const place = quietButton({ words: "", icon: "spot", name: word("thread.showPlace") }, () => {
     if (target !== undefined) {
       session.pass({ type: "go-to", target });
     }
@@ -77,10 +77,10 @@ function markRead({ drafts, session }: Desk<"markRead">, { comments, lastRead }:
 
 export function openConversation(
   desk: Desk<"useTool" | "withdraw" | "pass" | "hide" | "markRead">,
-  { home, nodeOfCallout, keepPlacement, neighborsOf, kindsNow }: Around,
+  { home, boxesOfCallouts, keepPlacement, neighborsOf, kindsNow }: Around,
 ) {
   const between = keysBetween(desk, neighborsOf);
-  const editor = openEditor(desk, { windowsIn: home.root, nodeOfCallout, kindsNow });
+  const editor = openEditor(desk, { root: home.root, boxesOfCallouts, kindsNow });
   const { node, handle, place: standAtMark } = editor;
   const pane = home.paneOf(conversation.name);
   pane.node.append(pane.heading);
@@ -95,7 +95,7 @@ export function openConversation(
   });
   let shown: View | undefined;
   const seeAgain = (): void => shown && markRead(desk, shown);
-  editor.windowKeys.append(...between.keys, own.pullOut, ...own.keys);
+  editor.windowKeys.prepend(...between.keys, own.pullOut, ...own.keys);
   return {
     ...editor,
     isInPanel: own.isInPanel,

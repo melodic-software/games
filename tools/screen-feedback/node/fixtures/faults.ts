@@ -121,7 +121,7 @@ export function faultsIn(root: ShadowRoot): string[] {
     ),
     ...panels.flatMap((panel) =>
       [...panel.querySelectorAll<HTMLElement>("*")]
-        .filter((one) => isSeen(one) && !one.closest(".unseen, svg, .lever"))
+        .filter((one) => isSeen(one) && !one.closest(".unseen, svg, .radio-group"))
         .filter(({ childNodes }) =>
           [...childNodes].some((node) => node instanceof Text && node.data.trim() !== ""),
         )

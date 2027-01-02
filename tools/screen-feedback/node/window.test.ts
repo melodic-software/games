@@ -5,7 +5,7 @@ import { setImmediate } from "node:timers/promises";
 
 import { chromium } from "playwright-core";
 
-import { windowOfPerson } from "./window.ts";
+import { headedBrowserWindow } from "./window.ts";
 
 test("nothing of a browser that is gone outlives the session", async (t) => {
   let isCleanedUp = false;
@@ -17,7 +17,7 @@ test("nothing of a browser that is gone outlives the session", async (t) => {
     },
   });
   t.mock.method(chromium, "connect", async () => browser);
-  const window = windowOfPerson({
+  const window = headedBrowserWindow({
     build: async () => ({ names: { ask: "", hear: "", world: "" }, world: "" }),
     openTab: () => assert.fail("No page was opened."),
     changed: () => undefined,

@@ -1,13 +1,13 @@
-import { cap, icon, lever, openMenu, setWords } from "@melodic-software/design-system";
+import { button, icon, openMenu, radioGroup, setWords } from "@melodic-software/design-system";
 import { readSetting, type Setting } from "@melodic-software/tuning-values/value.ts";
 import type { Spot, ValueBook } from "@melodic-software/tuning-values/value-store.ts";
 
 import type { Control } from "./control.ts";
 
 const titled = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
-const lettersInOneLever = 24;
+const lettersInOneRadioGroup = 24;
 
-/** A lever for a switch or a few short words, and a list for more. */
+/** A radio group for a switch or a few short words, and a list for more. */
 export function choiceControl(book: ValueBook, spot: Spot): Control {
   const value = book.valueOf(spot);
   const isSwitch = value.kind === "switch";
@@ -23,8 +23,8 @@ export function choiceControl(book: ValueBook, spot: Spot): Control {
     book.settle();
   };
 
-  if (options.map(({ words }) => words).join("").length <= lettersInOneLever) {
-    const { node, show, mark } = lever({
+  if (options.map(({ words }) => words).join("").length <= lettersInOneRadioGroup) {
+    const { node, show, mark } = radioGroup({
       name: value.label,
       options,
       now: String(book.now(spot)),
@@ -52,7 +52,7 @@ export function choiceControl(book: ValueBook, spot: Spot): Control {
         choose: () => choose(option.value),
       })),
     );
-  const key = cap({ words: "" }, openList, "small");
+  const key = button({ words: "" }, openList, "small");
   key.classList.add("row-run", "row-list");
   key.setAttribute("aria-haspopup", "menu");
   key.append(icon("down"));

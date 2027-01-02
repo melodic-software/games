@@ -39,6 +39,13 @@ const unseen = ({ person }: Person, wanted: readonly string[]): Promise<string[]
     )
     .then((seen) => wanted.filter((words) => !seen.some((one) => one.startsWith(words))));
 
+const countsIn = ({ person }: Person) =>
+  person.look((root) =>
+    [...root.querySelectorAll(".desk .count-badge")]
+      .filter((one) => one.checkVisibility({ visibilityProperty: true }))
+      .map((one) => one.closest("button")?.textContent),
+  );
+
 suite("the panel while a request is open", { concurrency: 3 }, () => {
   test("it is as high as the question, and a hint moves nothing in it", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
@@ -52,8 +59,8 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
     const { panel, hint, keys } = await boxes(stage);
     assert.deepEqual(panel, before.panel);
     assert.ok(hint.height > 0 && hint.bottom < panel.top, "the hint stands above the panel");
-    const [lever, approve, changes] = keys.map(({ top, bottom }) => (top + bottom) / 2);
-    assert.ok(approve === changes && Math.abs(Number(lever) - Number(approve)) < 4, "one row");
+    const [kinds, approve, changes] = keys.map(({ top, bottom }) => (top + bottom) / 2);
+    assert.ok(approve === changes && Math.abs(Number(kinds) - Number(approve)) < 4, "one row");
   });
 
   test("it stays small after sending, until the person opens it", inBrowser, async () => {
@@ -76,6 +83,9 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
     await person.pressSlowly("Details");
 
     await commentOnRow(stage, "Too dark");
+    await person.pressSlowly("Add");
+    await person.seesKey("Send all");
+    assert.deepEqual(await countsIn(stage), ["1"]);
     await person.press("Send all");
     await person.seesNoKey("Send all");
   });
@@ -142,21 +152,36 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
     assert.deepEqual(await unseen(stage, ["Is it good", "Approve", "Comment", "Send"]), []);
   });
 
-  test("it says that there is a draft, and leads to it", inBrowser, async () => {
+  for (const size of [
+    { width: 1280, height: 800 },
+    { width: 390, height: 844 },
+  ]) {
+    test(`at ${size.width} px it says once that there is a draft`, inBrowser, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const stage = await asked(cleanUp, "approve", atRow, size);
+      const { person, page } = stage;
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      const before = await boxes(stage);
+      await commentOnRow(stage, "Too dark");
+      await person.pressSlowly("Add");
+      await person.seesNoKey("Send now");
+      assert.deepEqual(await countsIn(stage), ["Details1"]);
+      const after = await boxes(stage);
+      assert.equal(after.panel.height, before.panel.height);
+      assert.deepEqual(await unseen(stage, ["Details", "Send", "Approve"]), []);
+    });
+  }
+
+  test("the details lead to a draft", inBrowser, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const stage = await asked(cleanUp, "approve", atRow);
     const { person, page } = stage;
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    await person.seesNoKey("Drafts: 0");
     await commentOnRow(stage, "Too dark");
     await person.pressSlowly("Add");
     await person.seesNoKey("Send now");
-    await person.seesKey("Drafts: 1");
-    const small = await boxes(stage);
-    assert.ok(small.panel.height < 190, `${small.panel.height} pixels high`);
-    await person.seesNoKey("Send all");
-    assert.deepEqual(await unseen(stage, ["Drafts: 1", "Send", "Approve"]), []);
-    await person.pressSlowly("Drafts: 1");
+    await person.pressSlowly("Details");
+    await person.click(".thread");
     await person.seesKey("Send now");
     assert.equal(await person.words("Comment"), "Too dark");
     assert.deepEqual(await unseen(stage, ["Approve"]), []);
@@ -272,7 +297,7 @@ suite("the panel while a request is open", { concurrency: 3 }, () => {
       );
     const [details, filters] = await placesOf(".request-rest", ".filters");
     assert.ok(Math.abs(Number(details?.right) - Number(filters?.right)) < 1, "one right edge");
-    await person.press("Drafts: 1");
+    await person.click(".thread");
     await person.seesKey("Send now");
     const [title, name, keys] = await placesOf(".request-title", ".request-name", ".desk .keys");
     assert.equal(name?.left, title?.left);

@@ -1,4 +1,4 @@
-import { cap, isStill, make, type PartsScreen, say } from "@melodic-software/design-system";
+import { button, isStill, make, type PartsScreen, say } from "@melodic-software/design-system";
 
 import type { Answer, Outcome } from "./answer.ts";
 import { askResult } from "./api-client.ts";
@@ -160,7 +160,7 @@ export function openRankingView({
           make("p", {}, word(isDone ? "end.saved" : "end.savedBefore")),
           isDone
             ? winners.node
-            : cap({ words: word("end.tryAgain"), icon: "reset" }, () => location.reload(), "go"),
+            : button({ words: word("end.tryAgain"), icon: "reset" }, () => location.reload(), "go"),
         ),
       );
     },

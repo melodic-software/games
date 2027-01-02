@@ -34,7 +34,7 @@ An AI coding tool or MCP host client that launches registered MCP servers and me
 
 ### Look
 
-How something appears or sounds, as chosen among design options. In image comparison, the point and zoom that every picture is seen at.
+How something appears or sounds, as chosen among design options.
 
 ### Module
 
@@ -50,7 +50,7 @@ In screen feedback, the agent has open work and has given no sign for 5 minutes.
 
 ### Offline
 
-In screen feedback, no agent is there: none ever connected, or it left.
+In screen feedback, the agent is not listening and has shown no progress.
 
 ### Preflight
 
@@ -86,7 +86,7 @@ In screen feedback, the agent has not yet read what was sent.
 
 ### Snapshot
 
-The state of a page when the person marked a target: address, window, browser, and what went before: the last actions, page errors and failed requests.
+The state of a page when the person marked a target: URL, viewport, browser, and what went before: the last actions, page errors and failed requests.
 
 ### Source set
 
@@ -94,7 +94,7 @@ A folder of a module that says where its code runs, such as `browser` or `node`.
 
 ### Spot
 
-A marked point. In a design answer it says what to keep or change in a picture, film or sound; in a tuning panel it names one value of one subject.
+A marked point. In a design answer it says what to keep or change in a picture, video or sound; in a tuning panel it names one value of one subject.
 
 ### Target
 
@@ -103,6 +103,10 @@ What a comment or a callout is about: a thing, a point, an area, a drawing or wo
 ### Unread
 
 In screen feedback, a reply of the agent that the person has not read.
+
+### View
+
+In image comparison, the point and zoom that every picture is seen at.
 
 ### Working
 

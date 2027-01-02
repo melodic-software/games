@@ -155,6 +155,16 @@ describe("another name for this computer", withNetwork, () => {
     }
   });
 
+  test("A page with a name answers to that name, and to no other below .localhost", async () => {
+    const { address } = await serve({ "GET /secret": () => "harbor" }, { name: "kites" });
+    const { port } = new URL(address);
+    assert.equal((await ask(address, "/secret")).status, 200);
+    for (const name of ["sub.kites", "lamps"]) {
+      const headers = { host: `${name}.localhost:${port}` };
+      assert.equal((await ask(address, "/secret", { headers })).status, 403, name);
+    }
+  });
+
   test("A whole address in the first line went around the name.", async () => {
     const { address, port } = await openCounter();
     const whole = await ask(address, `http://localhost:${port}/secret`);

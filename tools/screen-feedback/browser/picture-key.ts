@@ -2,7 +2,7 @@ import { openMenu } from "@melodic-software/design-system";
 
 import { Refused } from "../core/refused.ts";
 import { asControl } from "./controls.ts";
-import { quietKey } from "./keys.ts";
+import { quietButton } from "./keys.ts";
 import type { Desk, PictureKind } from "./slice.ts";
 import { word } from "./strings.ts";
 
@@ -63,7 +63,7 @@ export function pictureKey(
     ];
     closeMenu = openMenu(key, word("picture.add"), rows, pictureGaps);
   };
-  const key = asControl("screenshot", quietKey(face, press));
+  const key = asControl("screenshot", quietButton(face, press));
   return {
     key,
     show(): void {

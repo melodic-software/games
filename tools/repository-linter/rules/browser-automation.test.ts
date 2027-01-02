@@ -6,6 +6,7 @@ import test from "node:test";
 import { hostBrowserProfilePattern } from "../browser-isolation.ts";
 import { Report } from "../report.ts";
 import { house, type Repository } from "../repository.ts";
+import { Selection } from "../selection.ts";
 import { put } from "../try-rules.ts";
 import { checkBrowserAutomation } from "./browser-automation.ts";
 
@@ -50,7 +51,8 @@ function checkScripts(files: Readonly<Record<string, string>>): string {
       put(root, relativePath, content);
     }
     const report = new Report();
-    checkBrowserAutomation({ root, files: Object.keys(files) } as Repository, report);
+    const selection = Selection.everything;
+    checkBrowserAutomation({ root, files: Object.keys(files), selection } as Repository, report);
     return report.problems.map(({ where, what, fix }) => `${where} ${what}. ${fix}`).join("\n");
   } finally {
     rmSync(root, { recursive: true, force: true });

@@ -16,7 +16,7 @@
   "pieces": {
     "command": {
       "test": ["node", "--test", "--test-concurrency=3"],
-      "notTested": "The browsers of Windows, because their tests start them there and use the graphics card. On a computer with WSL, Chrome and Firefox, run: npm run test:windows --workspace tools/page-audit. The browser linux-webkit is only tested where WebKit is installed."
+      "notTested": "Chrome and Firefox of Windows, because their tests start them there and use the graphics card. On a computer with WSL, Chrome and Firefox, run: npm run test:windows --workspace tools/page-audit. The job Check Edge on GitHub tests windows-edge with node/edge.on-github.ts. The browser linux-webkit is only tested where WebKit is installed."
     }
   }
 }

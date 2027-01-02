@@ -24,7 +24,7 @@ import { type RequestNow, requestOn, responsesThatCount } from "#core/request-no
 import { whyNotSent } from "#core/sendable.ts";
 import { textOf } from "#core/text.ts";
 
-import { cap, quietKey } from "../../keys.ts";
+import { button, quietButton } from "../../keys.ts";
 import type { Desk, PanelSlice, SmallForm, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
 import { isHere, urlHere } from "../../surface/describe.ts";
@@ -84,15 +84,15 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
   const told = make("p", { class: "told", role: "status" });
   const news = make("p", { class: "unseen", role: "status" });
   const badge = countBadge();
-  const back = quietKey(
+  const back = quietButton(
     { words: word("request.back"), icon: "undo", help: word("request.backHelp") },
     () => moveTo(phaseNow() === "check" ? lastStep() : stepNow() - 1),
   );
-  const skip = quietKey(
+  const skip = quietButton(
     { words: word("request.skip"), help: word("request.skipHelp") },
     () => void pass(({ step, answers }) => skipped(step, answers)),
   );
-  const askBack = quietKey(
+  const askBack = quietButton(
     {
       words: word("request.askBack"),
       help: word(hasReplies ? "request.askBackHelp" : "request.askMakersHelp"),
@@ -113,7 +113,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
     talk.list,
     make("div", { class: "extras request-keys" }, back, skip, askBack),
   );
-  const details = quietKey(
+  const details = quietButton(
     {
       words: word("request.details"),
       icon: "down",
@@ -130,19 +130,19 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
   );
   details.append(badge.node);
   details.setAttribute("aria-controls", rest.id);
-  const nextKey = cap(
+  const nextKey = button(
     { words: word("request.next"), help: word("request.nextHelp") },
     () => void goOn(),
     "small",
   );
   const sendWords = make("span", {});
-  const sendKey = cap({ words: "", help: word("request.sendHelp") }, () => void send(), "small");
+  const sendKey = button({ words: "", help: word("request.sendHelp") }, () => void send(), "small");
   sendKey.replaceChildren(sendWords);
-  const withdrawKey = quietKey(
+  const withdrawKey = quietButton(
     { words: word("request.withdraw"), icon: "undo", help: word("request.withdrawHelp") },
     () => void withdraw(),
   );
-  const closeKey = quietKey(
+  const closeKey = quietButton(
     { words: word("request.close"), help: word("request.closeSentHelp") },
     () => void close(),
   );
@@ -477,7 +477,7 @@ export const request: PanelSlice<Calls> = (desk: Desk<Calls>) => {
       item.motivation === "replying" && item.target[0] === asked?.now.request.id;
     const questions = waiting.filter(isQuestion).length;
     const comments = waiting.length - questions;
-    badge.show(comments);
+    badge.show(phase === "sent" ? 0 : comments);
     const goesOut = asked ? whatGoesOut(asked.request, answers, { comments, questions }) : "";
     say(
       sendWords,

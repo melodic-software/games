@@ -18,10 +18,10 @@ export function handOverValues(values: Handed, signal: AbortSignal): () => void 
       return () => hearers.delete(changed);
     },
   };
-  const handOver = (): unknown =>
-    dispatchEvent(new CustomEvent("screen-feedback:part", { detail: part }));
-  addEventListener("screen-feedback:ask", handOver, { signal });
-  handOver();
+  const announce = (): unknown =>
+    dispatchEvent(new CustomEvent("screen-feedback:announce-part", { detail: part }));
+  addEventListener("screen-feedback:request-parts", announce, { signal });
+  announce();
   return () => {
     for (const hear of hearers) {
       hear();

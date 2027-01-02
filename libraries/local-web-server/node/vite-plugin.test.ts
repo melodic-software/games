@@ -69,6 +69,7 @@ test("A game in Vite saved what any other page sent.", withNetwork, async (conte
     assert.equal((await ask(address, "/only-read")).text, '"read"');
     assert.equal(typeof (await askForSocket(address, "/talk")), "object", "a socket");
     assert.equal(await askForSocket(address, "/talk", "http://localhost:1"), 403);
+    assert.equal(await askForSocket(address, "/elsewhere"), 404, "no socket is left open");
     const put = { method: "PUT", headers: own, body: "{}" };
     assert.equal((await ask(address, "/only-kept", put)).text, '"kept"');
     const { headers, text } = await ask(address, "/inside/deep.html");
@@ -101,6 +102,7 @@ test(
       context.after(() => vite.close());
       return vite;
     };
+    assert.equal(site.listenerCount("upgrade"), 0);
     await open(true);
     assert.match(
       told.join("\n"),
@@ -108,6 +110,7 @@ test(
     );
     const { middlewares } = await open({ server: site });
     assert.equal(told.length, 1);
+    assert.equal(site.listenerCount("upgrade"), 1, "a plugin that only reads takes no sockets");
     site.on("request", middlewares).listen(0, "127.0.0.1");
     context.after(() => site.close());
     await once(site, "listening");

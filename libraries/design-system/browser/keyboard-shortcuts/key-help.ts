@@ -1,6 +1,6 @@
 import type { Comfort } from "../accessibility-settings/accessibility-settings.ts";
-import { cap } from "../controls/button.ts";
-import { lever } from "../controls/radio-group.ts";
+import { button } from "../controls/button.ts";
+import { radioGroup } from "../controls/radio-group.ts";
 import { make } from "../dom/element.ts";
 import { word } from "../strings.ts";
 import type { KeyAction } from "./key-actions.ts";
@@ -18,7 +18,7 @@ export function keyHelp({ actions, comfort, also = [] }: Given) {
   const groups = Map.groupBy([...actions, ...also], ({ group }) => group);
   const row = ({ shown, does }: HelpRow): HTMLElement =>
     make("div", {}, make("dt", {}, make("kbd", {}, shown)), make("dd", {}, does));
-  const size = lever({
+  const size = radioGroup({
     name: word("comfort.sizeOfLetters"),
     now: comfort.size,
     options: [
@@ -28,7 +28,7 @@ export function keyHelp({ actions, comfort, also = [] }: Given) {
     ],
     choose: comfort.setSize,
   });
-  const movement = lever({
+  const movement = radioGroup({
     name: word("comfort.movementOnScreen"),
     now: comfort.movement,
     options: [
@@ -44,7 +44,7 @@ export function keyHelp({ actions, comfort, also = [] }: Given) {
       "header",
       {},
       make("h2", { class: "title" }, word("keys.title")),
-      cap({ words: word("keys.close"), shortcut: word("keys.escape") }, close, "small"),
+      button({ words: word("keys.close"), shortcut: word("keys.escape") }, close, "small"),
     ),
     make(
       "div",

@@ -6,6 +6,7 @@ import test, { type TestContext } from "node:test";
 
 import { Report } from "../report.ts";
 import { house } from "../repository.ts";
+import { Selection } from "../selection.ts";
 import { readSettings } from "../settings.ts";
 import { put } from "../try-rules.ts";
 import { checkObservers } from "./observers.ts";
@@ -17,7 +18,8 @@ function problemsIn(t: TestContext, code: string): number {
   t.after(() => rmSync(root, { recursive: true, force: true }));
   put(root, path, code);
   const report = new Report();
-  checkObservers({ root, files: [path], settings: readSettings(house) }, report);
+  const settings = readSettings(house);
+  checkObservers({ root, files: [path], selection: Selection.everything, settings }, report);
   return report.problems.length;
 }
 
