@@ -40,7 +40,7 @@ export function settingsPlaceSuite(place: string, newPlace: OpensPlace): void {
     const first = openSettings(open());
     first.set("user", "radius", 9);
     first.set("user", "theme", "Light");
-    first.renameTheme("user", "Neutral changed", "Round");
+    first.renameTheme("user", "Neutral modified", "Round");
     first.set("user", "theme", "Round");
     const next = openSettings(open());
     assert.deepEqual([next.now(), next.mistakes()], [first.now(), []]);
