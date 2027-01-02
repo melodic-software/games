@@ -252,10 +252,10 @@ test("checkBrowserAutomation understands split capture packages while still refu
 });
 
 const card = "tools/kites/commands/judge-kites.tool.json";
-const unasked = /judge-kites\.tool\.json opens a page unasked: the default of openBrowser is /;
+const unasked = /judge-kites\.tool\.json may open a page unasked: the default of openBrowser is /;
 
-test("checkBrowserAutomation refuses a command that opens a page unasked", () => {
-  for (const value of [true, "true", null]) {
+test("checkBrowserAutomation refuses a command that may open a page unasked", () => {
+  for (const value of [true, "true", null, undefined]) {
     const openBrowser = { type: "boolean", default: value };
     assert.match(checkScripts({ [card]: JSON.stringify({ settings: { openBrowser } }) }), unasked);
     const input = { properties: { openBrowser } };

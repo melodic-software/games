@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/melodic-software/tools/main/libraries/command-runtime/schemas/tool.schema.json",
-  "summary": "Open a page where a person judges pictures blind",
+  "summary": "Serve a page where a person judges pictures blind",
   "input": {
     "type": "object",
     "required": ["rounds", "picks"],

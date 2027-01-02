@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/melodic-software/tools/main/libraries/command-runtime/schemas/tool.schema.json",
-  "summary": "Open the page of a design round: pictures beside the running game, and answers with words and spots",
+  "summary": "Serve the page of a design round: pictures beside the running game, and answers with words and spots",
   "input": {
     "type": "object",
     "required": ["round"],

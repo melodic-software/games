@@ -84,11 +84,11 @@ function checkOpening(repository: Repository, report: Report): void {
     const source = readText(repository.root, path);
     const { input, settings }: ToolCard = parseJson(path, source);
     for (const options of [input?.properties, settings]) {
-      const { default: isOpening = false } = options?.openBrowser ?? {};
-      if (isOpening !== false) {
+      const option = options?.openBrowser;
+      if (option && option.default !== false) {
         report.refuse(
           path,
-          `opens a page unasked: the default of openBrowser is ${JSON.stringify(isOpening)}`,
+          `may open a page unasked: the default of openBrowser is ${JSON.stringify(option.default)}`,
           'Write "default": false, and print the link',
         );
       }
