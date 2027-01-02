@@ -13,14 +13,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [tap-with]
+        part: [with, without, with-old-wall, tap-with]
     steps:
       - name: Check out Repair
         uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: 1008cfd09e798cd7b862b964391a71e1afbc7cfb
+          ref: c912552d82fec70782ef7f8d01cd84a52f8ebfbc
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -38,6 +38,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/pictures"
           case "$PART" in
+            with-old-wall) git checkout -q 1188e8d2 -- browser/desk/wall.ts ;;
             *without) git checkout -q 1188e8d2 -- browser ;;
           esac
           cat > node/shots.browser.test.ts <<'EOF'
@@ -133,6 +134,7 @@ jobs:
             tap*) node --test --test-concurrency=1 node/tap.browser.test.ts ;;
             pictures*) node --test --test-concurrency=1 node/shots.browser.test.ts node/room.browser.test.ts ;;
             request*) node --test --test-concurrency=2 node/answer-request.browser.test.ts node/small-form.browser.test.ts node/request-by-keyboard.browser.test.ts node/ended-request.browser.test.ts node/hosted-request.browser.test.ts ;;
+            with-old-wall) node --test node/words-asked-for.browser.test.ts ;;
             with*) node --test --test-concurrency=2 node/words-asked-for.browser.test.ts node/own-windows.browser.test.ts ;;
           esac
       - name: Keep the pictures
