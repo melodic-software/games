@@ -78,7 +78,6 @@ async function openWindow(
 
 function leave(holder: ChildProcessWithoutNullStreams): void {
   holder.unref();
-  holder.stdout.destroy();
   holder.stderr.destroy();
 }
 

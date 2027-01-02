@@ -50,6 +50,7 @@ before(async () => {
 });
 after(() => {
   site.close();
+  site.closeAllConnections();
   rmSync(scratch, { recursive: true, force: true, maxRetries: 50 });
 });
 
