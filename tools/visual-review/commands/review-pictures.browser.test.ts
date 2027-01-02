@@ -42,9 +42,18 @@ test(
     const shows = (name: string): Promise<void> =>
       page.locator("[data-screen]").getByRole("heading", { level: 1, name }).waitFor();
 
-    await tool.getByText("Is this change right?").waitFor();
-    await shows("Front door");
-    assert.deepEqual(await coveredSpots(page), [0, 0]);
+    for (const [width, height] of [
+      [1920, 1000],
+      [800, 900],
+      [1280, 720],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.reload();
+      await tool.getByText("Is this change right?").waitFor();
+      await shows("Front door");
+      await page.locator(".pane:not([data-loading]) img").nth(1).waitFor();
+      assert.deepEqual([width, ...(await coveredSpots(page))], [width, 0, 0]);
+    }
     await choose("Approve");
     await press("Next");
     await shows("garden/gate");
