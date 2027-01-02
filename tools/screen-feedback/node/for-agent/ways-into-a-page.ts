@@ -51,4 +51,11 @@ export const waysIntoPage = `How the tool gets into a page:
           pause: () => { stop(); return () => goOn(); },
           screenshot: async () => pngBlob, // the whole window, without what is private
         };
-      A page can also hand over its state, its values and its lists: browser/adapter.ts says how.`;
+      A page can also hand over its state, its values and its lists: browser/adapter.ts says how.
+      The last one who writes globalThis.screenFeedback replaces the one before. A part that does not
+      know the rest of the page sends itself instead, and goes away with its signal:
+        const part = { lists, signal };
+        const announce = () => dispatchEvent(new CustomEvent("screen-feedback:announce-part", { detail: part }));
+        addEventListener("screen-feedback:request-parts", announce, { signal });
+        announce();
+      The panel of libraries/tuning-panel hands over the values that it shows, without your code.`;
