@@ -24,17 +24,20 @@ const POLL_MS = 100;
 const PATIENCE_MS = 15_000;
 const CLOSING_MS = 1000;
 const noChromium = !findNewestChromium() && "Run: npx playwright-core install chromium";
+const noHeadedChromium =
+  !findNewestChromium({ headed: true }) &&
+  "This test needs a headed browser. Run: npx playwright-core install chromium";
 
 function whyNoWindow(): string | false {
   const lock = "/proc/sys/kernel/apparmor_restrict_unprivileged_userns";
   if (existsSync(lock) && readFileSync(lock, "utf8").trim() === "1") {
     return "This system lets no program start the sandbox of Chromium";
   }
-  return process.platform === "linux" ? noChromium : "A window without a screen needs Linux";
+  return process.platform === "linux" ? noHeadedChromium : "A window without a screen needs Linux";
 }
 
 function installChromiumWithoutScreen(folder: string): void {
-  const chromium = findNewestChromium() ?? "";
+  const chromium = findNewestChromium({ headed: true }) ?? "";
   const path = join(folder, chromium.slice(chromium.lastIndexOf("chromium-")));
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, `#!/bin/sh\nexec "${chromium}" --ozone-platform=headless "$@"\n`, {
