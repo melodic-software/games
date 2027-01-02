@@ -220,6 +220,8 @@
   }
   .docked[data-collapsed] {
     --panel-height: auto;
+
+    bottom: var(--rise, 0px);
   }
   .docked > .resize-handle,
   .docked .out,

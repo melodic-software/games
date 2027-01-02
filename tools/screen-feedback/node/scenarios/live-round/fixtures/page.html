@@ -1,0 +1,76 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Round</title>
+<style>
+body {
+  margin: 0;
+  overflow: hidden;
+}
+</style>
+<canvas id="round"></canvas>
+<script>
+const isHost = new URLSearchParams(location.search).has("host");
+const canvas = document.querySelector("canvas");
+const pen = canvas.getContext("2d");
+const wire = new BroadcastChannel("round");
+const length = 16;
+const ship = { x: 300, y: 300, width: 120, height: 80 };
+const round = { tick: 0, sum: 1, sums: {}, longestStop: 0, heard: [], isReplay: false };
+let last = performance.now();
+function step() {
+  round.tick += 1;
+  round.sum = (round.sum * 48_271 + round.tick) % 2_147_483_647;
+  round.sums[round.tick] = round.sum;
+}
+function paint() {
+  Object.assign(canvas, { width: innerWidth, height: innerHeight });
+  pen.fillStyle = "#123";
+  pen.fillRect(0, 0, innerWidth, innerHeight);
+  pen.fillStyle = "#fc6";
+  pen.fillRect(ship.x, ship.y, ship.width, ship.height);
+}
+setInterval(() => {
+  const now = performance.now();
+  round.longestStop = Math.max(round.longestStop, now - last);
+  last = now;
+  if (isHost && !round.isReplay) {
+    step();
+    wire.postMessage({ tick: round.tick });
+    paint();
+  }
+}, length);
+wire.addEventListener("message", ({ data }) => {
+  if (data.comment) {
+    round.comment ??= data.comment;
+  } else if (!isHost) {
+    while (round.tick < data.tick) {
+      step();
+    }
+    paint();
+  }
+});
+addEventListener("keydown", ({ key }) => round.heard.push(key));
+const has = ({ x, y, width, height }, point) =>
+  point.x >= x && point.x <= x + width && point.y >= y && point.y <= y + height;
+Object.assign(globalThis, {
+  round,
+  sendToHost: (comment) => wire.postMessage({ comment }),
+  screenFeedback: {
+    objects: {
+      hitTest: (point) => (has(ship, point) ? { name: "Ship", box: ship } : undefined),
+      getByName: (name) => (name === "Ship" ? { name, box: ship } : undefined),
+    },
+    state: {
+      read: () => ({ description: `Tick ${round.tick}`, now: { tick: round.tick } }),
+      restore({ tick }) {
+        Object.assign(round, { isReplay: true, tick: 0, sum: 1 });
+        while (round.tick < tick) {
+          step();
+        }
+      },
+    },
+    screenshot: () => new Promise((done) => canvas.toBlob(done)),
+  },
+});
+paint();
+</script>

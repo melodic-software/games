@@ -1,0 +1,55 @@
+{
+  "format": "feedback-request",
+  "version": 1,
+  "id": "looks-1",
+  "title": "Two looks",
+  "tools": ["rectangle", "point"],
+  "steps": [
+    {
+      "id": "choice",
+      "questions": [
+        {
+          "id": "look",
+          "question": "Which look?",
+          "kind": "single-select",
+          "options": [
+            {
+              "id": "a",
+              "label": "Look A"
+            },
+            {
+              "id": "b",
+              "label": "Look B"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "look-a",
+      "target": {
+        "selector": "#look-a"
+      },
+      "questions": [
+        {
+          "id": "look-a",
+          "question": "What is wrong in look A?",
+          "kind": "mark"
+        }
+      ]
+    },
+    {
+      "id": "look-b",
+      "target": {
+        "selector": "#look-b"
+      },
+      "questions": [
+        {
+          "id": "look-b",
+          "question": "What is wrong in look B?",
+          "kind": "mark"
+        }
+      ]
+    }
+  ]
+}

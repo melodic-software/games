@@ -1,6 +1,6 @@
 import { namespace } from "./annotation.ts";
 import type { Target } from "./generated/feedback-log.ts";
-import { shapeOf } from "./shapes.ts";
+import { type Shape, shapeOf, svgOf } from "./shapes.ts";
 
 export type Selectors = NonNullable<Target["selector"]>;
 type FragmentSelector = Extract<Selectors[number], { type: "FragmentSelector" }>;
@@ -34,8 +34,25 @@ export const withName = (value: string): FragmentSelector => ({
   value,
 });
 
-export const objectNamed = (value: string): { readonly selector: Selectors } => ({
-  selector: [{ type: "FragmentSelector", conformsTo: objectName, value }],
+interface ObjectNamed {
+  readonly name: string;
+  readonly anchor?: string | undefined;
+  readonly was?: Shape | undefined;
+}
+export const objectNamed = ({
+  name,
+  anchor,
+  was,
+}: ObjectNamed): { readonly selector: Selectors } => ({
+  selector: [
+    {
+      type: "FragmentSelector",
+      conformsTo: objectName,
+      value: name,
+      ...(was && { refinedBy: { type: "SvgSelector", value: svgOf(was) } }),
+      ...(anchor !== undefined && { "sf:anchor": anchor }),
+    },
+  ],
 });
 const isNamedByPage = (one: Selectors[number]): one is FragmentSelector =>
   one.type === "FragmentSelector" && one.conformsTo === objectName;
@@ -43,12 +60,19 @@ const isNamedByPage = (one: Selectors[number]): one is FragmentSelector =>
 export function coveredBy(target: Pick<Target, "sf:covers">) {
   const covers: readonly (string | { readonly selector: Selectors })[] = target["sf:covers"] ?? [];
   const selectors = covers.flatMap((one) => (typeof one === "string" ? [] : [one.selector]));
-  const objects = selectors.flatMap((one) => one.filter(isNamedByPage)).map(({ value }) => value);
+  const objects = selectors
+    .flatMap((one) => one.filter(isNamedByPage))
+    .map(({ value, "sf:anchor": anchor, refinedBy }) => ({
+      name: value,
+      anchor,
+      was: refinedBy && shapeOf(refinedBy.value),
+    }));
   const elements = selectors.filter((one) => !one.some(isNamedByPage));
   const isDrawnOn = (one: Selectors): boolean => readSelectors(one).shape !== undefined;
   return {
     callouts: covers.filter((one) => typeof one === "string"),
     objects,
+    namesOfObjects: [...new Set(objects.map(({ name }) => name))],
     parts: elements
       .filter((one) => !isDrawnOn(one))
       .flatMap((one) => readSelectors(one).path ?? []),

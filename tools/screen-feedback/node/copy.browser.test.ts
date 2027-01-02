@@ -77,6 +77,7 @@ suite("a copy of all comments", () => {
     assert.equal(address, page.url());
     assert.deepEqual(lines, [
       "1. Save: Here (Sent)",
+      '   Place: #save, "[Save]"',
       "2. The whole page: Wider (Draft)",
       "   Files: a list.txt",
     ]);

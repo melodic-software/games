@@ -1,0 +1,89 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>World</title>
+<style>
+body {
+  margin: 0;
+  overflow: hidden;
+}
+canvas {
+  position: fixed;
+  inset: 0;
+}
+</style>
+<canvas id="world"></canvas>
+<script>
+const canvas = document.querySelector("canvas");
+const graphics = canvas.getContext("webgl2");
+const places = Array.from({ length: 500 }, (_, index) => ({
+  id: `place-${index}`,
+  name: `Place ${index}`,
+  x: ((index * 7919) % 10_000) / 10,
+  y: ((index * 104_729) % 10_000) / 10,
+}));
+const camera = { x: 500, y: 500, width: 1000 };
+const listeners = new Set();
+const heard = [];
+const scale = () => innerWidth / camera.width;
+const toScreen = ({ x, y }) => ({
+  x: innerWidth / 2 + (x - camera.x) * scale(),
+  y: innerHeight / 2 + (y - camera.y) * scale(),
+});
+const toWorld = ({ x, y }) => ({
+  x: camera.x + (x - innerWidth / 2) / scale(),
+  y: camera.y + (y - innerHeight / 2) / scale(),
+});
+function paint() {
+  Object.assign(canvas, { width: innerWidth, height: innerHeight });
+  graphics.disable(graphics.SCISSOR_TEST);
+  graphics.clearColor(0, 0, 1, 1);
+  graphics.clear(graphics.COLOR_BUFFER_BIT);
+  graphics.enable(graphics.SCISSOR_TEST);
+  graphics.clearColor(0, 1, 0, 1);
+  for (const place of places) {
+    const { x, y } = toScreen(place);
+    graphics.scissor(x - 3, innerHeight - y - 3, 6, 6);
+    graphics.clear(graphics.COLOR_BUFFER_BIT);
+  }
+  for (const changed of listeners) {
+    changed();
+  }
+}
+function fly(next) {
+  Object.assign(camera, next);
+  paint();
+}
+for (const type of ["keydown", "wheel", "pointerdown"]) {
+  addEventListener(type, () => heard.push(type));
+}
+addEventListener("resize", paint);
+globalThis.world = { camera, fly, heard, places, toScreen };
+globalThis.screenFeedback = {
+  objects: {
+    hitTest(point) {
+      const at = toWorld(point);
+      const farFrom = (one) => Math.hypot(one.x - at.x, one.y - at.y);
+      const { id, name } = places.reduce((one, other) =>
+        farFrom(other) < farFrom(one) ? other : one,
+      );
+      return { name, anchor: { id, ...at }, box: { ...point, width: 0, height: 0 } };
+    },
+    getByName: (name, anchor) =>
+      anchor && { name, box: { ...toScreen(anchor), width: 0, height: 0 } },
+    show: (_name, { x, y }) => fly({ x, y, width: 200 }),
+  },
+  state: {
+    read: () => ({ description: `Camera ${camera.width} wide`, now: { ...camera } }),
+    restore: fly,
+  },
+  screenshot() {
+    paint();
+    return new Promise((done) => canvas.toBlob(done));
+  },
+  subscribe(changed) {
+    listeners.add(changed);
+    return () => listeners.delete(changed);
+  },
+};
+paint();
+</script>

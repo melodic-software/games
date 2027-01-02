@@ -59,7 +59,7 @@
     "steps": {
       "type": "array",
       "minItems": 1,
-      "maxItems": 20,
+      "maxItems": 60,
       "items": { "$ref": "#/$defs/step" },
       "description": "Shown one after the other. With only one the person sees no steps."
     }

@@ -1,26 +1,42 @@
 import { spawn } from "node:child_process";
 import { existsSync, openSync, readFileSync, rmSync } from "node:fs";
-import { request as send } from "node:http";
+import { type IncomingMessage, request as send } from "node:http";
 import { join } from "node:path";
-import { json } from "node:stream/consumers";
+import { createInterface } from "node:readline";
 
+import type { Seen } from "../core/contracts.ts";
 import type { Store } from "./find-store.ts";
 import type { Started } from "./process.ts";
 import type { Request } from "./requests.ts";
-import type { Response } from "./responses.ts";
+import type { Response, ResponseLine } from "./responses.ts";
 
 export type Absent = "never started" | "died";
 
-export async function callProcess({ socket }: Store, request: Request): Promise<Response | Absent> {
+async function readLines(
+  incoming: IncomingMessage,
+  show: (seen: Seen) => void,
+): Promise<Response | Absent> {
+  for await (const text of createInterface({ input: incoming })) {
+    const line = JSON.parse(text) as ResponseLine;
+    if (!("seen" in line)) {
+      return line;
+    }
+    show(line.seen);
+  }
+  return "died";
+}
+
+export async function callProcess(
+  { socket }: Store,
+  request: Request,
+  show: (seen: Seen) => void = () => undefined,
+): Promise<Response | Absent> {
   if (!existsSync(socket)) {
     return "never started";
   }
   const call = Promise.withResolvers<Response | Absent>();
   const outgoing = send({ socketPath: socket, method: "POST" }, (incoming) => {
-    json(incoming).then(
-      (response) => call.resolve(response as Response),
-      () => call.resolve("died"),
-    );
+    readLines(incoming, show).then(call.resolve, () => call.resolve("died"));
   });
   outgoing.once("error", ({ code }: NodeJS.ErrnoException) =>
     call.resolve(code === "ENOENT" ? "never started" : "died"),

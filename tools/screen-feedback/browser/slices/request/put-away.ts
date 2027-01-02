@@ -9,7 +9,7 @@ import { word } from "../../strings.ts";
 
 export function requestsPutAway(
   session: Pick<Desk<"markRead">["session"], "markRead">,
-  redraw: () => void,
+  { redraw, turnTo }: { redraw(): void; turnTo(request: string): void },
 ) {
   let opened: string | undefined;
   let away: string | undefined;
@@ -17,11 +17,24 @@ export function requestsPutAway(
     { words: word("request.showAgain"), help: word("request.showAgainHelp") },
     () => {
       opened = away;
-      redraw();
+      turnTo(away ?? "");
     },
   );
   const node = make("div", { hidden: true }, key);
   const part: PanelPart = { node, place: "body", show: () => undefined };
+  const isAway = (
+    { isFinished, request: { id } }: RequestNow,
+    { state, lastRead }: Pick<View, "state" | "lastRead">,
+  ): boolean => {
+    const thread = state.threads.get(id);
+    return (
+      isFinished &&
+      id !== opened &&
+      thread !== undefined &&
+      isAboutRequest(thread) &&
+      timeOfLastMessage(thread) <= (lastRead[id] ?? "")
+    );
+  };
   return {
     part,
     keepOpen(request: string): void {
@@ -32,19 +45,10 @@ export function requestsPutAway(
       opened = undefined;
       redraw();
     },
-    isAway(
-      now: RequestNow | undefined,
-      { state, lastRead }: Pick<View, "state" | "lastRead">,
-    ): boolean {
-      const id = now?.isFinished && now.request.id !== opened ? now.request.id : "";
-      const thread = state.threads.get(id);
-      const isAway =
-        thread !== undefined &&
-        isAboutRequest(thread) &&
-        timeOfLastMessage(thread) <= (lastRead[id] ?? "");
-      away = isAway ? id : undefined;
-      node.hidden = !isAway;
-      return isAway;
+    without(all: readonly RequestNow[], view: Pick<View, "state" | "lastRead">): RequestNow[] {
+      away = all.findLast((one) => isAway(one, view))?.request.id;
+      node.hidden = away === undefined;
+      return all.filter((one) => !isAway(one, view));
     },
   };
 }

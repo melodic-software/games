@@ -16,6 +16,7 @@ import {
 import type { Values } from "@melodic-software/tuning-values/value.ts";
 import type { Slot, Spot } from "@melodic-software/tuning-values/value-store.ts";
 
+import { handOverValues } from "./hand-over-values.ts";
 import { historyBar } from "./history-bar.ts";
 import { onOneValue, type PanelKeys, panelKeys, usualKeys } from "./keyboard-shortcuts.ts";
 import type { ShapedPart } from "./panel-types.ts";
@@ -55,23 +56,30 @@ export interface ValuePanel {
   showPart(part: ShapedPart, things: readonly [Box, ...Box[]]): void;
   use(subject: string, slot: Slot): void;
   valuesOf(subject: string, slot?: Slot): Values;
-  /** Stops watching sizes and hands. The nodes stay where they are. */
+  /** Stops watching sizes and hands, and hands no values over. The nodes stay where they are. */
   dispose(): void;
 }
 
 const cardGapInUnits = 1;
 const mostHiddenShare = 0.2;
 
-/** Changes any list of values while something runs. It never knows what they shape. */
+/**
+ * Changes any list of values while something runs. It never knows what they shape. A feedback tool on
+ * the same page gets the values of the subject that it shows.
+ */
 export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
   const { lists, changed, store, showBoth } = given;
   const { arranged = () => undefined, room = windowBox } = given;
   const keys = { ...usualKeys, ...given.keys };
+  const over = new AbortController();
   let isDocked = false;
   let isAside = false;
   const editor = valueEditor(screen, {
     lists,
-    changed,
+    changed(values) {
+      changed(values);
+      tellChanged();
+    },
     wish: () => isOpen() && drawing.wish(),
     goTo: goToFound,
     keys,
@@ -139,6 +147,13 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
     screen.add(sheet.node);
   }
 
+  const tellChanged = handOverValues(
+    {
+      read: () => book.valuesOf(state.subject),
+      set: (id, to) => book.set({ subject: state.subject, id }, to),
+    },
+    over.signal,
+  );
   const isOpen = (): boolean => !node.hidden;
   const isBeside = (): boolean => isOpen() && !isDocked && !isAside;
   const keepGrowingCardInside = (): void => {
@@ -149,7 +164,6 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
   const seen = new ResizeObserver(keepGrowingCardInside);
   seen.observe(node);
   const drawing = screen.drawing(show);
-  const over = new AbortController();
   for (const kind of ["pointerup", "pointercancel", "keyup"]) {
     addEventListener(kind, () => isOpen() && drawing.wish(), {
       capture: true,
@@ -182,6 +196,7 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
     state.part = undefined;
     list.show();
     drawing.wish();
+    tellChanged();
     arranged();
   }
 
@@ -233,6 +248,7 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
         goToSide();
       }
     }
+    tellChanged();
     arranged();
   }
 

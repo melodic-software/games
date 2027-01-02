@@ -832,7 +832,12 @@ test("of what other pages have on the way, the one that is free first goes out f
       waiting: () =>
         [...freeAt.keys()]
           .filter((batch) => !taken.includes(batch))
-          .map((batch) => ({ id: batch, items: [comment(1, "Wider")], requests: new Map() })),
+          .map((batch) => ({
+            id: batch,
+            items: [comment(1, "Wider")],
+            requests: new Map(),
+            agents: new Set(),
+          })),
       acknowledge: async () => undefined,
     },
     delivery: {
