@@ -20,7 +20,9 @@
         "node/process.ts",
         "browser/{driven,served,hosted,launcher,world-in-page}.ts",
         "browser/picture/page-picture.ts",
-        "node/fixtures/**/*.ts"
+        "node/fixtures/**/*.ts",
+        "node/scenarios/attached-page/fixtures/page.ts",
+        "node/scenarios/live-round/fixtures/guest.ts"
       ]
     }
   }

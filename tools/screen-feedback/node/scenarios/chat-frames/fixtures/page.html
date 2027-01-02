@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Chats</title>
+<style>
+body {
+  margin: 0;
+}
+iframe {
+  display: block;
+  box-sizing: border-box;
+  width: 390px;
+  height: 300px;
+}
+</style>
+<iframe title="Bubbles"></iframe>
+<iframe title="Cards"></iframe>
+<script>
+for (const frame of document.querySelectorAll("iframe")) {
+  frame.srcdoc = `<!doctype html><title>Chat</title>
+      <style>
+        @keyframes rise { from { transform: translateY(40px) } }
+        p { padding: 12px; background: #00ff00; animation: rise 2s infinite alternate }
+      </style>
+      <h1>Chat</h1><p id="message-7">Can you meet me at the dock?</p>`;
+}
+</script>

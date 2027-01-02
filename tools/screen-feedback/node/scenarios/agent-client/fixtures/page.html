@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Agent client</title>
+<style>
+body {
+  margin: 40px;
+  font: 18px sans-serif;
+}
+textarea {
+  position: fixed;
+  left: 10%;
+  bottom: 0;
+  box-sizing: border-box;
+  width: 80%;
+  height: 90px;
+}
+</style>
+<p id="said">The build is done.</p>
+<textarea id="field" aria-label="Message"></textarea>
+<script>
+globalThis.screenFeedback = {
+  onReady(feedback) {
+    const { x, y, width, height } = document.querySelector("#field").getBoundingClientRect();
+    feedback.keepClear({ x, y, width, height });
+  },
+};
+</script>

@@ -11,7 +11,7 @@ import { screenFeedback } from "../http-handler.ts";
 import type { Request } from "../requests.ts";
 import type { Response } from "../responses.ts";
 import { largePanel } from "./loop.ts";
-import { pages } from "./pages.ts";
+import { type MorePages, pages } from "./pages.ts";
 
 export interface ServedSite {
   readonly url: string;
@@ -22,7 +22,10 @@ export interface ServedSite {
 }
 const tag = '<script src="/screen-feedback/tool.js"></script>';
 
-export async function serveWithTool(cleanUp: AsyncDisposableStack): Promise<ServedSite> {
+export async function serveWithTool(
+  cleanUp: AsyncDisposableStack,
+  more: MorePages = {},
+): Promise<ServedSite> {
   const folder = mkdtempSync(join(tmpdir(), "served-"));
   cleanUp.defer(() => rmSync(folder, { recursive: true, force: true }));
   for (const [name, inside] of [
@@ -46,7 +49,7 @@ export async function serveWithTool(cleanUp: AsyncDisposableStack): Promise<Serv
   );
   const store = findStore(folder);
   const showPage = ({ rest }: { readonly rest: string }): globalThis.Response | undefined => {
-    const page = pages[`/${rest}`]?.replace("<title>", `${tag}<title>`);
+    const page = (pages[`/${rest}`] ?? more[`/${rest}`])?.replace("<title>", `${tag}<title>`);
     return page === undefined
       ? undefined
       : new Response(page, {

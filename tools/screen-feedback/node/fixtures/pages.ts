@@ -153,10 +153,14 @@ export const pages: Readonly<Record<string, string>> = {
   "/next": `<!doctype html><title>Next</title>${look}<h1>Next page</h1><button id="save">Save</button>`,
 };
 
-export async function servePages(cleanUp: AsyncDisposableStack): Promise<string> {
+export type MorePages = Readonly<Record<string, string>>;
+export async function servePages(
+  cleanUp: AsyncDisposableStack,
+  more: MorePages = {},
+): Promise<string> {
   const server = createServer((request, response) => {
     const { pathname } = new URL(request.url ?? "/", "http://page");
-    const found = pages[pathname];
+    const found = pages[pathname] ?? more[pathname];
     response.writeHead(found ? 200 : 404, { "content-type": "text/html" }).write(found ?? "Lost");
     if (!pathname.endsWith("/unfinished")) {
       response.end();

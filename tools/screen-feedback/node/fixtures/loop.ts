@@ -174,7 +174,7 @@ async function openLoopWith(
     return context;
   }
   async function joinAt(path: string): Promise<Told["answer"]> {
-    const url = site + path;
+    const { href: url } = new URL(path, site);
     if (!isWhole) {
       return ask({ word: "open", url, attach: endpoint });
     }
@@ -210,7 +210,8 @@ async function openLoopWith(
     async open(path) {
       const context = await contextNow();
       await joinAt(path);
-      const page = context.pages().find((one) => one.url() === site + path);
+      const { href } = new URL(path, site);
+      const page = context.pages().find((one) => one.url() === href);
       if (!page) {
         throw new Error("The page is not in the window.");
       }
