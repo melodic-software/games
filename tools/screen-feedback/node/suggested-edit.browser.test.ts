@@ -84,5 +84,5 @@ test("a thing that is quoted only in part has no words to replace", inBrowser, a
       .filter((one) => one.checkVisibility())
       .map((one) => one.ariaLabel ?? one.textContent),
   );
-  assert.deepEqual(offered, ["Details", "Copy as text", "Hide this mark"]);
+  assert.deepEqual(offered, ["Technical details that go along", "Copy as text", "Hide this mark"]);
 });
