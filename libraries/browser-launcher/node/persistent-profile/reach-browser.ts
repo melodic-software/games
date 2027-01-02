@@ -48,16 +48,17 @@ function giveUp(exitCode: number | null): never {
 
 async function reachBrowser(): Promise<WebSocket> {
   for (let started = startBrowser(); ; await pause(ASKED_EVERY_MS)) {
-    const socket = await connect().catch(() => undefined);
-    if (socket) {
-      return socket;
-    }
     const hasHandedOver = started.exitCode === 0;
-    if (!hasHandedOver && (started.exitCode !== null || started.signalCode !== null)) {
-      giveUp(started.exitCode);
-    }
-    if (hasHandedOver && (takenBy === undefined || takenBy !== runningBrowser())) {
+    const withOurWindow = hasHandedOver ? takenBy : started.pid;
+    if (withOurWindow !== undefined && withOurWindow === runningBrowser()) {
+      const socket = await connect().catch(() => undefined);
+      if (socket) {
+        return socket;
+      }
+    } else if (hasHandedOver) {
       started = startBrowser();
+    } else if (started.exitCode !== null || started.signalCode !== null) {
+      giveUp(started.exitCode);
     }
   }
 }

@@ -24,6 +24,14 @@ function Open-Browser {
     else { Start-Process -FilePath $program -ArgumentList $allWords -PassThru }
 }
 
+function Find-BrowserBefore([datetime]$Moment) {
+    Get-CimInstance Win32_Process -Filter "Name = '$File'" |
+        Where-Object { "$($_.CommandLine)".Contains($Folder) -and $_.CommandLine -notlike '*--type=*' } |
+        ForEach-Object { Get-Process -Id $_.ProcessId -ErrorAction Ignore } |
+        Where-Object { $_.StartTime -lt $Moment } |
+        Select-Object -First 1
+}
+
 function Connect-Browser {
     try { $port, $path = [IO.File]::ReadAllLines($portFile) }
     catch [IO.IOException] { return }
@@ -38,9 +46,20 @@ function Connect-Browser {
 try {
     try { $program = Find-Program $File $Title }
     catch { [Console]::Error.WriteLine($_.Exception.Message); exit 0 }
-    $started = Open-Browser
-    while (-not ($socket = Connect-Browser)) {
-        if ($started.HasExited) { $started = Open-Browser }
+    $started = $null
+    while ($true) {
+        if (-not $started) {
+            $started = Open-Browser
+            $startedAt = $started.StartTime
+            $takenBy = $null
+        }
+        $hasHandedOver = $started.HasExited
+        $isOwnPort = (Get-Item $portFile -ErrorAction Ignore).LastWriteTime -gt $startedAt
+        if (($hasHandedOver -or $isOwnPort) -and ($socket = Connect-Browser)) { break }
+        if ($hasHandedOver) {
+            if (-not $takenBy) { $takenBy = Find-BrowserBefore $startedAt }
+            if (-not $takenBy -or $takenBy.HasExited) { $started = $null }
+        }
         Start-Sleep -Milliseconds $askedEveryMilliseconds
     }
 
