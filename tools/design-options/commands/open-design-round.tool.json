@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/melodic-software/tools/main/libraries/command-runtime/schemas/tool.schema.json",
-  "summary": "Open the page of a design round: pictures beside the running game, and answers with words and spots",
+  "summary": "Serve the page of a design round: pictures beside the running game, and answers with words and spots",
   "input": {
     "type": "object",
     "required": ["round"],
@@ -37,8 +37,8 @@
     },
     "openBrowser": {
       "type": "boolean",
-      "description": "Open the page in your own browser, except in CI and tests; the address is printed either way.",
-      "default": true
+      "description": "Also open the page in your own browser, except in CI and tests. Off by default: the link is printed either way.",
+      "default": false
     }
   },
   "writes": "tool-event/1"

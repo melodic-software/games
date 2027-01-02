@@ -26,7 +26,7 @@ function openerFor(address: string): readonly [string, readonly string[]] {
 export function openInDefaultBrowser(
   { address }: Pick<LocalServer, "address">,
   say: (words: string) => void,
-  isWanted = true,
+  isWanted: boolean,
 ): Disposable {
   if (!ownAddress.test(address)) {
     throw new Error(words.notOwnAddress.replace("{address}", address));

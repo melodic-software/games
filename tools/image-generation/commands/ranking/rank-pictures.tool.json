@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/melodic-software/tools/main/libraries/command-runtime/schemas/tool.schema.json",
-  "summary": "Open a page where a person ranks pictures by gut feeling, one key for each",
+  "summary": "Serve a page where a person ranks pictures by gut feeling, one key for each",
   "input": {
     "type": "object",
     "required": ["rounds", "rankings"],
@@ -34,8 +34,8 @@
   "settings": {
     "openBrowser": {
       "type": "boolean",
-      "description": "Open the page in your own browser, except in CI and tests; the address is printed either way.",
-      "default": true
+      "description": "Also open the page in your own browser, except in CI and tests. Off by default: the link is printed either way.",
+      "default": false
     }
   },
   "writes": "image-ranking-tally/3"

@@ -81,7 +81,7 @@
         },
         "browser-automation": {
           "const": "off",
-          "description": "A program that drives a browser shows no window, and stays away from the profile and the pointer of the person."
+          "description": "A program that drives a browser shows no window, and stays away from the profile and the pointer of the person. A command opens a page for a person only when it is asked to."
         },
         "circular-dependencies": {
           "const": "off",

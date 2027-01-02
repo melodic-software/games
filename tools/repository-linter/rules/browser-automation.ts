@@ -2,7 +2,14 @@ import { dirname } from "node:path/posix";
 
 import { hostBrowserProfilePattern } from "../browser-isolation.ts";
 import type { Report } from "../report.ts";
-import { isText, matches, type Repository, readText } from "../repository.ts";
+import {
+  isText,
+  matches,
+  parseJson,
+  type Repository,
+  readText,
+  selectedFiles,
+} from "../repository.ts";
 
 const scriptFile = /\.(?:[cm]?[tj]sx?|sh|bash|zsh|ps1|py)$/i;
 const hashCommentScript = /\.(?:sh|bash|zsh|ps1|py)$/i;
@@ -38,12 +45,25 @@ interface BrowserScript {
   readonly pkgGuard: PackageGuardState | undefined;
 }
 
-/** Automated browser scripts must run headless, isolated from host profiles, with pointer lock stubbed. */
+interface ToolCard {
+  readonly input?: { readonly properties?: OpeningOption };
+  readonly settings?: OpeningOption;
+}
+
+interface OpeningOption {
+  readonly openBrowser?: { readonly default?: unknown };
+}
+
+/**
+ * Automated browser scripts must run headless, isolated from host profiles, with pointer lock stubbed.
+ * A command opens a page for a person only when it is asked to.
+ */
 export function checkBrowserAutomation(repository: Repository, report: Report): void {
   const packageRoots = collectPackageRoots(repository.files);
   const codeByPath = readScriptCodes(repository, packageRoots);
   const guardByPackage = indexPackageGuards(codeByPath, packageRoots);
 
+  checkOpening(repository, report);
   for (const [path, code] of codeByPath) {
     checkVisibility(path, code, report);
     const usesDriver = driverLaunchPattern.test(code);
@@ -56,6 +76,23 @@ export function checkBrowserAutomation(repository: Repository, report: Report): 
     checkHeadless(script, report);
     checkProfileIsolation(script, report);
     checkPointerLockGuard(script, report);
+  }
+}
+
+function checkOpening(repository: Repository, report: Report): void {
+  for (const path of selectedFiles(repository).filter((file) => file.endsWith(".tool.json"))) {
+    const source = readText(repository.root, path);
+    const { input, settings }: ToolCard = parseJson(path, source);
+    for (const options of [input?.properties, settings]) {
+      const option = options?.openBrowser;
+      if (option && option.default !== false) {
+        report.refuse(
+          path,
+          `may open a page unasked: the default of openBrowser is ${JSON.stringify(option.default)}`,
+          'Write "default": false, and print the link',
+        );
+      }
+    }
   }
 }
 
