@@ -3,7 +3,7 @@ import { make } from "@melodic-software/design-system";
 import { isAboutRequest, type RequestThread } from "#core/log.ts";
 import { type RequestNow, timeOfLastMessage } from "#core/request-now.ts";
 
-import { quietKey } from "../../keys.ts";
+import { quietButton } from "../../keys.ts";
 import type { Desk, PanelPart, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
 
@@ -13,7 +13,7 @@ export function requestsPutAway(
 ) {
   let opened: string | undefined;
   let away: string | undefined;
-  const key = quietKey(
+  const key = quietButton(
     { words: word("request.showAgain"), help: word("request.showAgainHelp") },
     () => {
       opened = away;

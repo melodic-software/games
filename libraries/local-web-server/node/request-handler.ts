@@ -1,6 +1,6 @@
 import { type IncomingMessage, type ServerResponse, STATUS_CODES } from "node:http";
 import { constants as http } from "node:http2";
-import { Duplex, Readable } from "node:stream";
+import { Duplex, finished, Readable } from "node:stream";
 import type { ReadableStream } from "node:stream/web";
 import { inspect } from "node:util";
 
@@ -44,6 +44,12 @@ export interface Given {
   readonly answers: Answers;
   /** Addresses that the pages of other servers may read as well, such as a script that they load. */
   readonly openToAll?: readonly string[];
+  /**
+   * A word such as "rank-pictures", for a page at http://rank-pictures.localhost. A browser keeps its
+   * cookies and its storage apart from those of every other local page. Other programs may not find
+   * that address.
+   */
+  readonly name?: string;
   /** The most that a page can send at once. */
   readonly largestBytes?: number;
 }
@@ -77,7 +83,6 @@ export async function sendAnswer(
   }
 }
 
-/** One WebSocket connection of a page, joined under the same rules to the program that answers it. */
 export async function joinSocket(
   given: Given,
   request: IncomingMessage,
@@ -91,7 +96,13 @@ export async function joinSocket(
       throw new Refusal(words.nothingHere, http.HTTP_STATUS_NOT_FOUND);
     }
     program.on("error", () => page.destroy());
-    program.once("close", () => page.destroy());
+    program.once("close", () => {
+      if (program.readableEnded) {
+        finished(page, { readable: false }, () => page.destroy());
+      } else {
+        page.destroy();
+      }
+    });
     page.once("close", () => program.destroy());
     if (page.destroyed) {
       program.destroy();
@@ -133,7 +144,7 @@ const isOpenToAll = ({ openToAll = [] }: Given, { url = "" }: IncomingMessage): 
 async function answerTo(given: Given, request: IncomingMessage, method: string): Promise<unknown> {
   const { answers, largestBytes = 2_000_000 } = given;
   const { path, query, isPlace } = placeIn(request.url ?? "");
-  refuseStrangers(request, isOpenToAll(given, request));
+  refuseStrangers(request, isOpenToAll(given, request), given.name);
   const found = isPlace ? findAnswer(answers, `${method} ${path}`) : undefined;
   return found?.answer({
     rest: found.rest,

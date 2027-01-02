@@ -11,7 +11,7 @@ export const hints = {
     "The tool on the page was built without the part that shows it, so nothing was stored. Ask the person in words.",
   noPage: "No page is open, so the person sees nothing new until one is opened again.",
   openAlready:
-    "The page was open already and was not loaded again, so what the person writes stays. It shows your changes only if it takes them over by itself.",
+    "The page was open already and was not reloaded, so what the person writes stays. It shows your changes only if it takes them over by itself.",
   pageWasFirst:
     "This page was there before the tool, so its scripts hear what the person types into the tool. A reload of the page ends that.",
   toolHasChanged:

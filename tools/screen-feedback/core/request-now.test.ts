@@ -52,7 +52,7 @@ test("the newest request on a page takes the place of the one before, and both s
   }
 });
 
-test("the request of an agent takes the place of its own one only", () => {
+test("the request of an agent replaces only its own", () => {
   const events = [
     asked,
     requested(2, "cards-2", page, "Planner"),

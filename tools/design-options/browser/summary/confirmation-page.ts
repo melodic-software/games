@@ -1,4 +1,4 @@
-import { cap, make, softEnd } from "@melodic-software/design-system";
+import { button, make, softEnd } from "@melodic-software/design-system";
 import { languageNow } from "@melodic-software/localization";
 
 import { type DesignAnswer, optionIn, type Verdict, verdicts } from "../../core/answer.ts";
@@ -81,7 +81,7 @@ export function endingOf(
         said,
         make("p", {}, word("round.follows")),
       ),
-      cap({ words: word("ending.change") }, change),
+      button({ words: word("ending.change") }, change),
     ),
   );
   return { node, dispose };

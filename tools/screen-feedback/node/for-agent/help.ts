@@ -49,7 +49,7 @@ Each answer is one line of JSON. "next" in it is the command that is useful now,
 The session belongs to the working copy that you stand in; --store <folder> names another one.
 It ends one minute after its last page was closed.
 When several agents work on one page, each gives its name in every command: --agent Planner. Then a
-question takes the place of your own question only, "listen" brings the answers to your questions and
+question replaces only your own question, "listen" brings the answers to your questions and
 the comments, and who acknowledges a comment first has it. "next" has the name in it. An agent that
 works alone needs none.
 
@@ -61,7 +61,7 @@ works alone needs none.
       On WSL it is Chrome of Windows, elsewhere Chromium on this computer, both with an empty
       profile. When Chrome of Windows cannot open, no other browser takes its place, and the answer
       says why: repair that, or name a browser that is open with --attach.
-      A page that is shown already is not loaded again: the person reloads it, and loses no words.
+      A page that is shown already is not reloaded: the person reloads it, and loses no words.
       --attach uses a browser that is already open: its debugging URL (http://127.0.0.1:9222),
       or the "endpoint" that "playwright-cli list --all --json" shows for a session.
   screen-feedback listen [--timeout <seconds>]

@@ -112,12 +112,13 @@ a {
     inset 0 -1px 0 var(--groove-lit),
     inset 0 1px 3px var(--shade-deep);
 }
-:focus-visible {
-  outline: calc(0.1875 * var(--u)) solid var(--focus);
-  outline-offset: calc(0.125 * var(--u));
+:focus-visible,
+.takes-ring:has(:focus-visible) {
+  outline: var(--ring-width) solid var(--focus);
+  outline-offset: var(--ring-gap);
 }
-.sheet :focus-visible {
-  outline-color: var(--sheet-focus);
+.takes-ring :focus-visible {
+  outline: none;
 }
 .message {
   position: absolute;
@@ -162,6 +163,8 @@ a {
   font-size: var(--body);
 }
 .sheet {
+  --focus: var(--sheet-focus);
+
   background: var(--sheet);
   color: var(--on-sheet);
   border: 0;
@@ -179,13 +182,15 @@ dialog::backdrop {
 }
 [data-other]::after {
   content: attr(data-other);
+  align-content: center;
   width: calc(0.875 * var(--u));
   height: calc(0.875 * var(--u));
   border-radius: 50%;
   background: var(--other);
   color: var(--on-mark);
-  font: 760 calc(0.625 * var(--u)) / calc(0.875 * var(--u)) var(--words);
+  font: 760 calc(0.625 * var(--u)) / 1 var(--words);
   text-align: center;
+  text-box: trim-both cap alphabetic;
 }
 .bar {
   display: flex;

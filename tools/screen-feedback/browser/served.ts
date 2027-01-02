@@ -1,4 +1,3 @@
-import { limits } from "../core/limits.ts";
 import { hearAdapter } from "./adapters/hear-adapter.ts";
 import { openFeedback } from "./open-feedback.ts";
 import { cameraAt, pictureFrom } from "./picture/load-picture.ts";
@@ -21,6 +20,6 @@ openFeedback({
   hasRepository: true,
   marksFrames: true,
   details: ["breadcrumbs", "browser"],
-  files: { most: limits.files, mostBytes: limits.fileBytes },
+  files: {},
   pictureGaps: word("picture.gaps"),
 });

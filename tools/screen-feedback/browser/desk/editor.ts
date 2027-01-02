@@ -4,6 +4,7 @@ import {
   placeBeside,
   say,
   unitOf,
+  watchSizes,
   windowBox,
 } from "@melodic-software/design-system";
 
@@ -14,7 +15,7 @@ import type { KnownComment } from "../../core/query.ts";
 import { sidesOf } from "../../core/shapes.ts";
 import { textOf } from "../../core/text.ts";
 import { keyToFile } from "../file-view/key-to-file.ts";
-import { cap, quietKey } from "../keys.ts";
+import { button, quietButton } from "../keys.ts";
 import { nameOfMark, namesOfCovered } from "../name-of-mark.ts";
 import { saidIn } from "../said-in.ts";
 import type { CalloutsOnPage, Desk, Draft, View } from "../slice.ts";
@@ -27,6 +28,7 @@ import { detailsList } from "./details-list.ts";
 import { hideMark } from "./hide-mark.ts";
 import { holdFocus } from "./hold-focus.ts";
 import { kindField } from "./kind-field.ts";
+import { windowsIn } from "./own-window.ts";
 import { restoreState } from "./restore-state.ts";
 import { suggestedEditFields } from "./suggested-edit-fields.ts";
 import { suggestedValues } from "./suggested-values.ts";
@@ -36,14 +38,14 @@ const roomBesidePin = 10;
 const leastUnits = { width: 16, height: 13 };
 
 interface Around {
-  readonly windowsIn: ShadowRoot;
+  readonly root: ShadowRoot;
   readonly boxesOfCallouts: CalloutsOnPage["boxes"];
   readonly kindsNow: () => CommentKinds | undefined;
 }
 
 export function openEditor(
   desk: Desk<"useTool" | "withdraw" | "hide">,
-  { windowsIn, boxesOfCallouts, kindsNow }: Around,
+  { root, boxesOfCallouts, kindsNow }: Around,
 ) {
   const { drafts } = desk;
   const field = wordsField(desk, word("editor.comment"));
@@ -53,7 +55,7 @@ export function openEditor(
   const details = detailsList(drafts, field.send);
   const hiding = hideMark(desk);
   const restoring = restoreState(desk);
-  const oneMore = quietKey(
+  const oneMore = quietButton(
     { words: word("editor.oneMore"), icon: "spot", help: word("editor.oneMoreHelp") },
     () => {
       const isByKey = oneMore.matches(":focus-visible");
@@ -67,18 +69,18 @@ export function openEditor(
     },
   );
   const keyTo = (act: "undo" | "redo"): HTMLButtonElement =>
-    quietKey(
+    quietButton(
       { words: "", icon: act, name: word(`marks.${act}`), help: word(`${act}.help`) },
       () => void drafts[act](),
     );
   const [undo, redo] = [keyTo("undo"), keyTo("redo")];
-  const clear = quietKey({ words: "", icon: eraser, name: word("marks.clear") }, () => {
+  const clear = quietButton({ words: "", icon: eraser, name: word("marks.clear") }, () => {
     drafts.clearMarks();
     if (!drafts.now()) {
       desk.focusPanel();
     }
   });
-  const drop = quietKey(
+  const drop = quietButton(
     { words: "", icon: bin, name: word("write.delete"), help: word("write.deleteHelp") },
     () => {
       drafts.deleteDraft();
@@ -86,7 +88,7 @@ export function openEditor(
     },
   );
   const marksKeys = make("div", { class: "marks-keys" }, oneMore, undo, redo, clear);
-  const number = make("b", { class: "number draft" });
+  const number = make("b", { class: "badge number", "data-status": "draft" });
   const title = make("h2", {});
   const status = make("span", { class: "status" });
   const answers = make("p", { class: "answers" });
@@ -101,9 +103,12 @@ export function openEditor(
   let saidAbout = "";
   const handle = make("div", { class: "name grip" }, number, make("div", {}, title, status));
   handle.addEventListener("mousedown", (event) => event.preventDefault());
-  const close = quietKey({ words: "", icon: "close", name: word("editor.close") }, drafts.dismiss);
+  const close = quietButton(
+    { words: "", icon: "close", name: word("editor.close") },
+    drafts.dismiss,
+  );
   const windowKeys = make("div", { class: "keys" }, close);
-  const sendNow = cap(
+  const sendNow = button(
     {
       words: word("editor.send"),
       shortcut: word("editor.sendWith.add"),
@@ -134,7 +139,7 @@ export function openEditor(
       "footer",
       {},
       marksKeys,
-      cap(
+      button(
         { words: word("editor.add"), shortcut: "↵", help: word("editor.addHelp") },
         () => void drafts.add(),
         "small",
@@ -146,13 +151,10 @@ export function openEditor(
   let tool: string | undefined;
   let shown: View | undefined;
   let drawn = "";
-  const newSize = new ResizeObserver(() => place());
+  const newSize = watchSizes(() => place());
   const newPlace = new MutationObserver(() => place());
 
-  const otherWindows = (): HTMLElement[] =>
-    [...windowsIn.querySelectorAll<HTMLElement>(".desk, .own-window")].filter(
-      (one) => one !== node && one.checkVisibility(),
-    );
+  const otherWindows = (): readonly HTMLElement[] => windowsIn(root).filter((one) => one !== node);
   function place(): void {
     if (node.hidden || node.dataset.position !== "mark") {
       return;
@@ -161,10 +163,12 @@ export function openEditor(
     const others = otherWindows();
     const [panel = windowBox(), ...windows] = others.map(placeOf);
     const callouts = boxesOfCallouts().map(sidesOf);
-    const grips = others
-      .flatMap((one) => [...one.querySelectorAll(".grip")])
-      .filter((one) => one.checkVisibility())
-      .map(placeOf);
+    const placesOf = (parts: string): Box[] =>
+      others
+        .flatMap((one) => [...one.querySelectorAll(parts)])
+        .filter((one) => one.checkVisibility())
+        .map(placeOf);
+    const grips = placesOf(".grip");
     const roomForPin = Number.parseFloat(getComputedStyle(number).minWidth) + roomBesidePin;
     const things = box
       ? ([
@@ -188,13 +192,21 @@ export function openEditor(
       room: windowBox(),
       gap,
       grips,
+      keys: placesOf(":scope > header button"),
       clear: [panel, ...windows, ...callouts],
       least: { width: leastUnits.width * unit, height: leastUnits.height * unit },
     });
-    if (node.style.maxHeight !== maxHeight && node.contains(windowsIn.activeElement)) {
-      windowsIn.activeElement?.scrollIntoView({ block: "nearest" });
+    if (node.style.maxHeight !== maxHeight) {
+      showWholeFocus();
     }
   }
+  function showWholeFocus(): void {
+    const focused = root.activeElement;
+    if (focused?.matches(":focus-visible") && node.contains(focused)) {
+      focused.scrollIntoView({ block: "nearest" });
+    }
+  }
+  node.addEventListener("focusin", showWholeFocus);
 
   function showComment({ comments, state }: View, item: Draft["item"]): void {
     const known = comments.get(threadIdOf(item));
@@ -222,7 +234,7 @@ export function openEditor(
     number.hidden = !known;
     if (known) {
       say(number, String(known.number));
-      number.className = `number ${known.status}`;
+      number.dataset.status = known.status;
     }
   }
   function showMessages(known: KnownComment | undefined, item: Draft["item"]): void {

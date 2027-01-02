@@ -30,7 +30,7 @@ import { type Build, buildAtEachSave } from "./scripts.ts";
 import { settingsFiles } from "./settings-files.ts";
 import type { SessionForCommand } from "./slice-command.ts";
 import { commandsWith } from "./slices.ts";
-import { windowOfPerson } from "./window.ts";
+import { headedBrowserWindow } from "./window.ts";
 
 const secondMilliseconds = 1000;
 
@@ -63,7 +63,7 @@ export async function runProcess(
   }
   cleanUp.defer(() => clearTimeout(timer));
   const ordinary = ordinaryTabs({ openTab: () => openTab(ended.signal), changed });
-  const window = windowOfPerson({
+  const window = headedBrowserWindow({
     build,
     openTab,
     changed(tabs) {

@@ -6,7 +6,7 @@ import { isAboutRequest, threadIdOf } from "#core/log.ts";
 import { waitingBatches } from "#core/query.ts";
 
 import { decision } from "../../decision.ts";
-import { cap, quietKey } from "../../keys.ts";
+import { button, quietButton } from "../../keys.ts";
 import type { PanelSlice } from "../../slice.ts";
 import { bin } from "../../state-icons.ts";
 import { word } from "../../strings.ts";
@@ -19,7 +19,7 @@ export const history: PanelSlice<"clear" | "drop"> = ({
   openWindow,
 }) => {
   let inTheWay: readonly Item[] = [];
-  const ask = quietKey(
+  const ask = quietButton(
     { words: word("history.clear"), icon: bin, help: word("history.clearHelp") },
     () => {
       setAsking(true);
@@ -27,7 +27,7 @@ export const history: PanelSlice<"clear" | "drop"> = ({
       question.scrollIntoView({ block: "nearest" });
     },
   );
-  const cancel = cap(
+  const cancel = button(
     { words: word("history.cancel"), help: word("history.cancelHelp") },
     answered,
     "small",
@@ -41,7 +41,7 @@ export const history: PanelSlice<"clear" | "drop"> = ({
     name: word("history.clear"),
     keys: [
       cancel,
-      cap(
+      button(
         { words: word("history.delete"), help: word("history.deleteHelp") },
         () => void clear(),
         "small",

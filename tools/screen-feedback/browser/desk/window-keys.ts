@@ -1,7 +1,7 @@
 import { setLatched } from "@melodic-software/design-system";
 
 import { asControl } from "../controls.ts";
-import { quietKey } from "../keys.ts";
+import { quietButton } from "../keys.ts";
 import type { PanelWindow } from "../slice.ts";
 import { holdFocus } from "./hold-focus.ts";
 
@@ -31,7 +31,7 @@ export function windowKeys(windows: readonly PanelWindow[], opens: (isAnyOpen: b
       );
       openWindow(isOpen ? undefined : name);
     };
-    const key: HTMLButtonElement = asControl(name, quietKey(face, press));
+    const key: HTMLButtonElement = asControl(name, quietButton(face, press));
     return key;
   }
   function withKey(window: PanelWindow, key: HTMLButtonElement): Keyed {

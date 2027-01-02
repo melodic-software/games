@@ -3,7 +3,7 @@ import type { WritingBox } from "@melodic-software/message-composer";
 
 import type { Comment, Reply } from "../../core/generated/feedback-log.ts";
 import type { KnownComment } from "../../core/query.ts";
-import { quietKey } from "../keys.ts";
+import { quietButton } from "../keys.ts";
 import { saidIn } from "../said-in.ts";
 import type { Desk } from "../slice.ts";
 import { withdrawn } from "../state-icons.ts";
@@ -19,7 +19,7 @@ interface Said {
   readonly box: Pick<WritingBox, "tell" | "focus">;
 }
 export const keyToEdit = (drafts: Desk["drafts"], item: Comment | Reply): HTMLElement =>
-  quietKey({ words: "", icon: pencil, name: word("said.edit", { words: saidIn(item) }) }, () =>
+  quietButton({ words: "", icon: pencil, name: word("said.edit", { words: saidIn(item) }) }, () =>
     drafts.begin({ ...drafts.now(), item }),
   );
 export function keysOfSent(
@@ -47,7 +47,7 @@ export function keysOfSent(
     "span",
     { class: "keys" },
     keyToEdit(drafts, item),
-    quietKey(
+    quietButton(
       { words: "", icon: withdrawn, name: word("said.withdraw", { words }) },
       () => void withdraw(),
     ),

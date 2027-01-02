@@ -6,7 +6,7 @@ import { type RequestNow, requestsOpenOn, requestsOverOn } from "#core/request-n
 import { whyNotSent } from "#core/sendable.ts";
 
 import { decision } from "../../decision.ts";
-import { cap } from "../../keys.ts";
+import { button } from "../../keys.ts";
 import type { Desk, PanelPart, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
 import { urlHere } from "../../surface/describe.ts";
@@ -32,7 +32,7 @@ export function endedRequests({
   let isAside = false;
   const news = make("p", { class: "unseen", role: "status" });
   const answers = make("div", {});
-  const send = cap(
+  const send = button(
     {
       words: word("request.sendAnswers"),
       help: word(hasReplies ? "request.sendAnswersHelp" : "request.forMakers"),
@@ -40,12 +40,12 @@ export function endedRequests({
     () => void act(sendAnswers),
     "small",
   );
-  const drop = cap(
+  const drop = button(
     { words: word("request.deleteAnswers"), help: word("request.deleteAnswersHelp") },
     () => void act((item) => session.drop({ item, basedOn: contentOf(item) })),
     "small",
   );
-  const close = cap(
+  const close = button(
     { words: word("request.close"), help: word("request.closeHelp") },
     dismiss,
     "small",

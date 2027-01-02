@@ -62,6 +62,28 @@ test("words are safe while a file is still on its way", async () => {
   assert.equal(kept.at(-1), "One and two");
 });
 
+test("words that are deleted while they are saved do not come back", async () => {
+  const stored = new Map<string, Comment | Reply>();
+  const firstSave = Promise.withResolvers<void>();
+  const drafts = draftsOver(
+    {
+      async keep({ item }) {
+        await firstSave.promise;
+        stored.set(item.id, item);
+      },
+      keepFile: async () => undefined,
+      send: async () => undefined,
+    },
+    (one) => stored.get(one),
+  );
+  drafts.begin({ item: comment(1, "") });
+  drafts.write("One");
+  drafts.write("");
+  firstSave.resolve();
+  await settled();
+  assert.deepEqual([...stored.values()].map(textOf), [""]);
+});
+
 test("a file is called saved only when the words that name it are stored too", async () => {
   const named = Promise.withResolvers<void>();
   const drafts = draftsOver({

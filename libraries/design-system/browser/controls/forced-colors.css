@@ -1,59 +1,72 @@
-/* https://drafts.csswg.org/css-color-adjust-1/#forced-colors-mode: shadows are gone, and only system colors show a state. */
 @media (forced-colors: active) {
   :is(.panel, .sheet, .tip, .notice, .glass) {
     border: 1px solid CanvasText;
     background-color: Canvas;
   }
-  :is(.cap, .lever, .count-badge, textarea, input:not([type="radio"], [type="checkbox"])) {
+  :is(.button, .radio-group, .count-badge, textarea, input:not([type="radio"], [type="checkbox"])) {
     border: 1px solid ButtonBorder;
   }
-  .cap:is([aria-pressed="true"], .down),
-  .cap[aria-pressed="true"]:not([disabled]):hover,
-  .quiet[aria-pressed="true"],
-  .quiet[aria-pressed="true"]:not([disabled]):hover {
+  :is(.button, .radio-group, kbd) {
+    --lift: 0px;
+    --lift-small: 1px;
+  }
+  button:not([disabled], [aria-disabled="true"], [aria-checked="true"]):hover {
+    color: Highlight;
+    border-color: currentColor;
+  }
+  button:not([disabled], [aria-disabled="true"], [aria-checked="true"]):active {
     forced-color-adjust: none;
     background: Highlight;
     color: HighlightText;
   }
-  :is(.cap, .quiet, .field, .menu-row):is([disabled], [aria-disabled="true"]) {
+  .button:is([aria-pressed="true"], .down),
+  .button:is([aria-pressed="true"], .down):not([disabled]):hover,
+  .quiet-button[aria-pressed="true"],
+  .quiet-button[aria-pressed="true"]:not([disabled]):hover {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  :is(.button, .quiet-button, .field, .menu-row):is([disabled], [aria-disabled="true"]) {
     border-color: GrayText;
     color: GrayText;
   }
-  :is(.cap, .quiet)[aria-pressed="true"]:is([disabled], [aria-disabled="true"]):is(
+  :is(.button, .quiet-button)[aria-pressed="true"]:is([disabled], [aria-disabled="true"]):is(
     :hover,
     :not(:hover)
   ) {
     background: GrayText;
     color: Canvas;
   }
-  .cap.latch::before {
+  .button.latch::before {
     border: 1px solid currentColor;
   }
-  .cap.latch[aria-pressed="true"]::before {
+  .button.latch[aria-pressed="true"]::before {
     background: currentColor;
   }
-  .lever-cap {
+  .radio-group-thumb {
     forced-color-adjust: none;
     background: Highlight;
   }
-  .lever:not(.unset) [aria-checked="true"],
-  .lever:not(.unset) [aria-checked="true"] small {
+  .radio-group:not(.unset) [aria-checked="true"],
+  .radio-group:not(.unset) [aria-checked="true"] small {
     forced-color-adjust: none;
     background: none;
     color: HighlightText;
   }
-  :focus-visible {
+  :focus-visible,
+  .takes-ring:has(:focus-visible) {
     outline-color: CanvasText;
   }
-  .fader-run::before {
+  .slider-run::before {
     border: 1px solid CanvasText;
   }
-  :is(.fader, .fader:hover, .fader.held) .fader-cap {
+  :is(.slider, .slider:hover, .slider.held) .slider-thumb {
     forced-color-adjust: none;
     background: linear-gradient(90deg, transparent 43%, HighlightText 43% 57%, transparent 57%)
       Highlight;
   }
-  :is(.fader-lit, .fader-start) {
+  :is(.slider-lit, .slider-start) {
     forced-color-adjust: none;
     background: CanvasText;
   }

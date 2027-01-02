@@ -20,7 +20,7 @@
 .file > .opens-file:not(:has(canvas)) {
   grid-template-rows: minmax(0, 1fr) auto var(--key);
 }
-.file > :is(.number, .quiet) {
+.file > :is(.number, .quiet-button) {
   position: absolute;
   min-width: var(--key);
   min-height: var(--key);
@@ -31,7 +31,7 @@
   left: var(--from-frame);
   min-width: max(var(--key), 1.7em);
 }
-.file > .quiet {
+.file > .quiet-button {
   right: var(--from-frame);
   bottom: var(--from-frame);
   justify-content: center;
@@ -39,7 +39,7 @@
   box-shadow: var(--edge-line);
 }
 @media (forced-colors: active) {
-  .file > .quiet {
+  .file > .quiet-button {
     border: 1px solid CanvasText;
   }
 }

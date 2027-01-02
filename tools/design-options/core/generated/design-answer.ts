@@ -59,7 +59,7 @@ export interface Option {
 export interface Spot {
   id: number;
   /**
-   * The picture, film or sound.
+   * The picture, video or sound.
    */
   file: string;
   /**
@@ -74,7 +74,7 @@ export interface Spot {
    */
   point: [number, number];
   /**
-   * When, in a film or a sound.
+   * When, in a video or a sound.
    */
   seconds?: number;
   /**

@@ -21,7 +21,7 @@ test("The grip stood above the middle of its track.", inBrowser, async (t) => {
   const page = await openExample(t);
   const run = page.getByRole("slider", { name: "Strength of the light" });
   const offMiddle = await run.evaluate((one) => {
-    const [track, grip] = [".fader-run", ".fader-cap"].map((part) => {
+    const [track, grip] = [".slider-run", ".slider-thumb"].map((part) => {
       const { top, bottom } = one.querySelector(part)?.getBoundingClientRect() ?? new DOMRect();
       return (top + bottom) / 2;
     });

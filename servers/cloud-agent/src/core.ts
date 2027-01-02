@@ -1,6 +1,7 @@
 import {
   assertPositiveInt,
   buildGitHubResourceUrl,
+  createDiskEtagCache,
   DiagnosticError,
   formatDiagnosticError,
   nodeExecPort,
@@ -103,6 +104,7 @@ export function createCloudAgentService(
       exec: options.exec,
       ghCommand: config.ghCommand,
       defaultTimeoutMs: config.defaultTimeoutMs,
+      etagCache: createDiskEtagCache(),
     });
   const usesConsole =
     (config.consoleWriteRouting ?? DEFAULT_CONSOLE_WRITE_ROUTING) ===

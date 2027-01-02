@@ -78,7 +78,7 @@ export const requestCommand: SliceCommand<ShowRequest> = {
   most: 1,
   help: `  screen-feedback request <file or -> [--page <url>]
       Shows what you want from the person beside the page: what to look at, to try, to choose or to
-      judge. It is a file of data without HTML and code, and takes the place of your request before.
+      judge. It is a file of data without HTML and code, and replaces your previous request.
       It has steps. A step can say something ("text"), point at something ("target"), show the page in a
       state ("sets", "page"), let values be tuned ("tunes") and ask ("questions"). Use only what the task
       needs; one step with one question is normal. Kinds of question: single-select,

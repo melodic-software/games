@@ -1,6 +1,5 @@
 import {
   closeSync,
-  existsSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -13,6 +12,7 @@ import {
 import { basename, isAbsolute, join, matchesGlob, posix, relative } from "node:path";
 
 import { type Outgoing, whatIsCheckedOut } from "./outgoing-commits.ts";
+import type { Report } from "./report.ts";
 import { askGit } from "./run.ts";
 import { Selection } from "./selection.ts";
 import { isVendored, moduleOf, readSettings, type Settings } from "./settings.ts";
@@ -60,7 +60,28 @@ export type HeldFiles = CodeFiles & Pick<Repository, "selection" | "settings">;
 
 export const readText = (root: string, path: string): string =>
   readFileSync(join(root, path), "utf8");
-export const readJson = (root: string, path: string) => JSON.parse(readText(root, path));
+
+export class InvalidJson extends Error {
+  readonly path: string;
+
+  constructor(path: string, cause: unknown) {
+    super(cause instanceof Error ? cause.message : String(cause), { cause });
+    this.path = path;
+  }
+
+  reportTo(report: Report): void {
+    report.refuse(this.path, `is not valid JSON: ${this.message}`, "Correct the file");
+  }
+}
+
+export function parseJson(path: string, text: string) {
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    throw new InvalidJson(path, error);
+  }
+}
+export const readJson = (root: string, path: string) => parseJson(path, readText(root, path));
 export const readModuleManifest = (root: string, name: string): ModuleManifest =>
   readJson(root, `${name}/module.json`);
 
@@ -164,13 +185,13 @@ function moduleHolding(settings: Settings, path: string): string | undefined {
   return module === path || module === folderOfTheLinter ? undefined : module;
 }
 
-function hostOf(root: string, folder: string, module: string): string {
+function hostOf({ files, root }: CodeFiles, folder: string, module: string): string {
   const name = basename(folder);
   if (folder !== module) {
     return name;
   }
   const isLibrary =
-    existsSync(join(root, folder, "module.json")) &&
+    files.includes(`${folder}/module.json`) &&
     "typescript" in readModuleManifest(root, folder).pieces;
   return isLibrary ? "typescript" : "command";
 }
@@ -193,19 +214,17 @@ function pieceFolderOf(
 }
 
 function readPieces(held: Omit<HeldFiles, "selection">): Piece[] {
-  const { root, files, settings } = held;
+  const { files, settings } = held;
   const known = new Set(files);
   const folders = new Set(files.flatMap((path) => pieceFolderOf(held, known, path)));
   return [...folders].map((folder) => {
     const module = moduleOf(settings, folder) ?? folder;
-    return { folder, module, host: hostOf(root, folder, module) };
+    return { folder, module, host: hostOf(held, folder, module) };
   });
 }
 
-function readWorkspaces(root: string): string[] {
-  const { workspaces = [] } = existsSync(join(root, "package.json"))
-    ? readJson(root, "package.json")
-    : {};
+function readWorkspaces({ files, root }: CodeFiles): string[] {
+  const { workspaces = [] } = files.includes("package.json") ? readJson(root, "package.json") : {};
   const patterns: string[] = Array.isArray(workspaces) ? workspaces : (workspaces.packages ?? []);
   return patterns
     .filter((pattern) => !pattern.startsWith("!"))
@@ -237,7 +256,7 @@ export function openRepository(
   return {
     root,
     settings,
-    workspaces: readWorkspaces(root),
+    workspaces: readWorkspaces({ files, root }),
     files,
     pieces,
     packages,

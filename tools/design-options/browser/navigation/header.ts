@@ -1,6 +1,6 @@
-import { cap, make, quietKey, say } from "@melodic-software/design-system";
+import { button, make, quietButton, say } from "@melodic-software/design-system";
 
-import type { DesignAnswer, Place } from "../../core/answer.ts";
+import { type DesignAnswer, hasBegun, type Place } from "../../core/answer.ts";
 import { pageKey } from "../../core/marks.ts";
 import { progressIn } from "../../core/navigation.ts";
 import type { Plan, PlannedQuestion } from "../../core/plan.ts";
@@ -53,14 +53,14 @@ export function openStrip({ plan, goToQuestion, ...given }: Given) {
   const heading = openHeading();
   const steps = openSteps(plan, goToQuestion);
   const options = openOptionRow(given.go);
-  const keys = quietKey({ words: word("strip.keys"), shortcut: "?" }, given.help);
-  const startKey = quietKey({ words: word("strip.all"), shortcut: pageKey.start }, given.start);
-  const resultKey = cap(
+  const keys = quietButton({ words: word("strip.keys"), shortcut: "?" }, given.help);
+  const startKey = quietButton({ words: word("strip.all"), shortcut: pageKey.start }, given.start);
+  const resultKey = button(
     { words: word("strip.result"), shortcut: pageKey.result },
     given.result,
     "small",
   );
-  const backKey = cap(
+  const backKey = button(
     { words: word("strip.back"), shortcut: word("key.esc") },
     given.back,
     "small",
@@ -69,7 +69,7 @@ export function openStrip({ plan, goToQuestion, ...given }: Given) {
     "div",
     { class: "while-playing" },
     ...(plan.game?.commands ?? []).map(({ id, words, key }) =>
-      quietKey({ words, ...(key && { shortcut: key }) }, () => given.press(id)),
+      quietButton({ words, ...(key && { shortcut: key }) }, () => given.press(id)),
     ),
   );
   const kept = plan.isPractice
@@ -133,8 +133,7 @@ export function openStrip({ plan, goToQuestion, ...given }: Given) {
       keys.hidden = isPlaying;
       startKey.hidden = isPlaying || view === "start";
       gameKeys.hidden = !isPlaying;
-      resultKey.hidden =
-        isPlaying || view === "result" || progressIn(plan.questions, answer).done === 0;
+      resultKey.hidden = isPlaying || view === "result" || !hasBegun(answer);
       backKey.hidden = !isPlaying && view !== "result";
     },
   };

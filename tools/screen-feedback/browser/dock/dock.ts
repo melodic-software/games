@@ -1,4 +1,4 @@
-import { followDrag, make, say, unitOf } from "@melodic-software/design-system";
+import { followDrag, make, say, unitOf, watchSizes } from "@melodic-software/design-system";
 
 import {
   beginsDrag,
@@ -402,7 +402,7 @@ export function openDock({
       put(floatFrom(positionNow(), at));
     }
   });
-  const ownSize = new ResizeObserver(() => {
+  const ownSize = watchSizes(() => {
     node.style.setProperty("--own-height", `${node.offsetHeight}px`);
   });
   ownSize.observe(node);

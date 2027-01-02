@@ -256,12 +256,12 @@ function baseFor({ wanted, ready }: Palette, byHand: Partial<Colors>, scheme: Sc
 }
 
 function followingFrom(byHand: Partial<Colors>): Partial<Colors> {
-  const { paint, cap, sheet, "on-sheet": onSheet, count } = byHand;
+  const { paint, button, sheet, "on-sheet": onSheet, count } = byHand;
   return {
     ...(paint && { "paint-lit": nextTo(paint, "paint", "lit") }),
-    ...(cap && {
-      "cap-lit": nextTo(cap, "cap", "capLit"),
-      "cap-down": nextTo(cap, "cap", "capDown"),
+    ...(button && {
+      "cap-lit": nextTo(button, "cap", "capLit"),
+      "cap-down": nextTo(button, "cap", "capDown"),
     }),
     ...(sheet && { "sheet-lit": nextTo(sheet, "field", "deep") }),
     ...(onSheet && { "on-cap": onSheet }),

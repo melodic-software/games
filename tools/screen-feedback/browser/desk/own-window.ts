@@ -1,11 +1,11 @@
-import type { OwnIcon } from "@melodic-software/design-system";
+import { type OwnIcon, watchSizes } from "@melodic-software/design-system";
 
 import { corners, gap, isCorner, isSide, type Position, type Taken } from "../../core/docking.ts";
 import type { WindowPlacement } from "../../core/generated/feedback-settings.ts";
 import type { Corners } from "../dock/corners.ts";
 import { openDock } from "../dock/dock.ts";
 import { positionKey } from "../dock/position-key.ts";
-import { quietKey } from "../keys.ts";
+import { quietButton } from "../keys.ts";
 import type { Pane } from "../panes/panes.ts";
 import type { View } from "../slice.ts";
 import { word } from "../strings.ts";
@@ -24,6 +24,10 @@ export interface Home {
   paneOf(name: string): Pane;
   at(): Position;
 }
+export const windowsIn = (root: ShadowRoot): readonly HTMLElement[] =>
+  [...root.querySelectorAll<HTMLElement>(".desk, .own-window")].filter((one) =>
+    one.checkVisibility(),
+  );
 export type KeepPlacement = (window: string, change: WindowPlacement) => void;
 interface Given {
   readonly name: string;
@@ -61,11 +65,11 @@ export function ownWindow({
     offers,
   });
   const leave = word("dock.detach", { title: pane.title });
-  const pullOut = quietKey({ words: "", icon: out, name: leave, class: "out" }, () => {
+  const pullOut = quietButton({ words: "", icon: out, name: leave, class: "out" }, () => {
     dock.goTo(outside.find((one) => dock.takenBy(one) === undefined) ?? "floating");
     focus(putBack);
   });
-  const putBack = quietKey({ words: "", icon: back, name: word("dock.panel") }, () => {
+  const putBack = quietButton({ words: "", icon: back, name: word("dock.panel") }, () => {
     dock.goTo("panel");
     focus(pullOut);
   });
@@ -86,7 +90,7 @@ export function ownWindow({
     }
     return { [edge]: isSide(panelAt) ? offsetWidth : offsetWidth + gap };
   }
-  const panelSize = new ResizeObserver(() => dock.follow());
+  const panelSize = watchSizes(() => dock.follow());
 
   function seat(isInside: boolean): void {
     const parent = isInside ? pane.node : root;
