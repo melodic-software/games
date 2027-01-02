@@ -7,14 +7,14 @@ export const { inBrowser, openPage } = await onScreen(`${import.meta.dirname}/..
 interface Given {
   readonly width?: number;
   readonly height?: number;
-  readonly scale?: number;
+  readonly scale?: number | undefined;
   readonly count: number;
 }
 
 /** A panel for a test, with two lists of so many values. */
 export async function openPanel(
   t: TestContext,
-  { width = 1366, height = 768, scale = 1, count }: Given,
+  { width = 1366, height = 768, scale, count }: Given,
 ): Promise<Page> {
   const page = await openPage(t, {
     width,
