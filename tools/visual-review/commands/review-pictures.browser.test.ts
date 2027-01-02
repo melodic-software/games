@@ -7,7 +7,7 @@ import { promisify } from "node:util";
 
 import { onScreen } from "@melodic-software/browser-fixtures";
 
-import { coveredSpots, unreachableSpots } from "../node/fixtures/covered-spots.ts";
+import { coveredControls, coveredSpots, unreachableSpots } from "../node/fixtures/covered-spots.ts";
 import { startReview } from "../node/fixtures/started-review.ts";
 import { copyWorkingCopy } from "../node/fixtures/working-copy.ts";
 
@@ -136,6 +136,7 @@ for (const [port, width, height] of [
       await press("Next");
       await tool.getByRole("textbox").first().waitFor();
       assert.deepEqual(await unreachableSpots(page), [0, 0], "while a person writes");
+      assert.deepEqual(await coveredControls(page), [], "while a person writes");
     },
   );
 }
@@ -218,10 +219,9 @@ test(
     };
     await shows("Front door");
     await hasPictures(2);
-    await (await inTool("label", "Request changes")).click();
     await pressed("t", 1);
     await pressed("s", 2);
-    await (await inTool("button", "Next")).click();
+    await (await inTool("label", "Request changes")).click();
     const field = await inTool("textarea");
     await field.focus();
     const written = "The gate is too dark, zoom + 10 - 2 steps";

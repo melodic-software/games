@@ -458,8 +458,15 @@ for (const scale of [1, 1.25, 1.5, 2]) {
     assert.deepEqual(await offMiddle(page), []);
   });
 }
-test("the field and its key have the same ring", inBrowser, async (t) => {
-  const page = await openBox(t);
-  await keyOf(page).waitFor();
-  assert.deepEqual(await ringFaults(page, "textarea, button:not([disabled])"), []);
-});
+for (const colorScheme of ["light", "dark"] as const) {
+  test(
+    `the field and its key have the same ring in ${colorScheme} colors`,
+    inBrowser,
+    async (t) => {
+      const page = await openBox(t);
+      await page.emulateMedia({ colorScheme });
+      await keyOf(page).waitFor();
+      assert.deepEqual(await ringFaults(page, "textarea, button:not([disabled])"), []);
+    },
+  );
+}

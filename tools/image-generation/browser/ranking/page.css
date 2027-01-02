@@ -247,6 +247,7 @@
 @media (forced-colors: active) {
   .ranked .button.number {
     background: Highlight;
+    color: HighlightText;
   }
 }
 .rejected .frame {

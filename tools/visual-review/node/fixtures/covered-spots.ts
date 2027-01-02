@@ -56,8 +56,21 @@ async function dragToMiddle(page: Page, spot: Spot): Promise<void> {
   await page.mouse.up();
 }
 
+async function zoomOut(page: Page): Promise<void> {
+  const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
+  await page.mouse.move(width / 4, height / 4);
+  await page.mouse.wheel(0, 5000);
+  await page.waitForFunction(() => {
+    const [pane, image] = [".pane", ".pane img"].map((selector) =>
+      document.querySelector(selector)?.getBoundingClientRect(),
+    );
+    return pane && image && image.width <= pane.width + 1 && image.height <= pane.height + 1;
+  });
+}
+
 /** How many of 1600 spots on each picture the feedback tool covers wherever the pictures are dragged. */
 export async function unreachableSpots(page: Page): Promise<number[]> {
+  await zoomOut(page);
   const found: Set<string>[] = [];
   for (const spot of edges.flatMap((across) => edges.map((down) => ({ across, down })))) {
     await dragToMiddle(page, spot);
@@ -67,3 +80,19 @@ export async function unreachableSpots(page: Page): Promise<number[]> {
   }
   return found.map(({ size }) => perSide * perSide - size);
 }
+
+/** The words of every control below the pictures that lies under the feedback tool, if only with a corner. */
+export const coveredControls = (page: Page): Promise<string[]> =>
+  page.locator('[data-screen="visual-review"] footer button').evaluateAll((controls) =>
+    controls
+      .filter((control) => control.checkVisibility())
+      .filter((control) => {
+        const { left, top, right, bottom } = control.getBoundingClientRect();
+        return [left + 2, right - 2].some((x) =>
+          [top + 2, bottom - 2].some((y) =>
+            document.elementFromPoint(x, y)?.closest("[data-screen-feedback]"),
+          ),
+        );
+      })
+      .map((control) => control.textContent ?? ""),
+  );
