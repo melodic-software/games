@@ -26,6 +26,15 @@ async function isSeen(person: Person, wanted: Awaited<ReturnType<typeof seen>>):
   assert.deepEqual(await valueAtLast(() => seen(person), wanted), wanted);
 }
 
+function say(name: string, picture: Uint8Array): void {
+  const parts =
+    Buffer.from(picture)
+      .toString("base64")
+      .match(/.{1,20000}/g) ?? [];
+  for (const [at, part] of parts.entries()) {
+    process.stdout.write(`PICTURE ${name} ${at + 1}/${parts.length} ${part}\n`);
+  }
+}
 test("a file opens large, and the keys go from one to the next", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { open, folder } = await openLoop(cleanUp);
@@ -72,6 +81,20 @@ test("a file opens large, and the keys go from one to the next", inBrowser, asyn
   assert.equal(await valueAtLast(isPlaying, true), true);
   await person.press("Pause");
   await person.seesKey("Play");
+  const clip = await person.look((root) => {
+    const seek = root.querySelector<HTMLInputElement>(".video-keys input");
+    if (seek) {
+      seek.value = String(Number(seek.max) * 0.4);
+    }
+    const {
+      x = 0,
+      y = 0,
+      width = 1,
+      height = 1,
+    } = root.querySelector(".video-keys")?.getBoundingClientRect() ?? {};
+    return { x, y, width, height };
+  });
+  say("video-keys", await page.screenshot({ clip }));
   await person.press("Next file");
   const about = `${Math.round(picture.length / 1000)} kB · 3 of 4`;
   await isSeen(person, { isOpen: true, name: "page.png", about, kind: "zoom-place" });
