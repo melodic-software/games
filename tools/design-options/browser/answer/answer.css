@@ -128,10 +128,8 @@
 }
 .round .field {
   --field-fill: var(--slot);
-  color: var(--on-glass);
-}
-.round .field::placeholder {
-  color: var(--on-glass-soft);
+  --field-words: var(--on-glass);
+  --field-hint: var(--on-glass-soft);
 }
 .answer footer {
   display: flex;

@@ -1,5 +1,7 @@
 .field {
   --field-fill: var(--cap-lit);
+  --field-words: var(--on-sheet);
+  --field-hint: var(--on-cap-soft);
   --field-edge: var(--paint-edge);
   --field-groove: var(--groove-lit);
   --field-depth: var(--shade);
@@ -8,7 +10,7 @@
   border: 0;
   border-radius: var(--round);
   resize: none;
-  color: var(--on-sheet);
+  color: var(--field-words);
   font-size: calc(1 * var(--u));
   line-height: 1.35;
   font-weight: 500;
@@ -52,7 +54,7 @@ textarea.field[data-draft] {
   overflow-y: auto;
 }
 .field::placeholder {
-  color: var(--on-cap-soft);
+  color: var(--field-hint);
   opacity: 1;
 }
 .field[disabled] {

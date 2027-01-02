@@ -20,6 +20,8 @@
 }
 .writing-field {
   --field-fill: var(--sheet);
+  --field-words: var(--on-sheet);
+  --field-hint: var(--on-sheet-soft);
   --field-groove: transparent;
   --field-depth: transparent;
   --field-above: calc((var(--key) - 1lh) / 2);
@@ -28,13 +30,9 @@
   min-width: 0;
   min-height: calc(var(--key) - 2px);
   max-height: calc(4lh + 2 * var(--field-room));
-  color: var(--on-sheet);
   font: inherit;
   overflow: hidden auto;
   scrollbar-width: none;
-}
-.writing-field::placeholder {
-  color: var(--on-sheet-soft);
 }
 .writing-add .icon {
   width: 1.4em;

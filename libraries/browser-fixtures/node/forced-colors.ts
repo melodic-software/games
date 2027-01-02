@@ -1,5 +1,7 @@
 import type { Page } from "playwright-core";
 
+import { contrast } from "./contrast.ts";
+
 interface HeldFault {
   readonly name: string;
   readonly part: string;
@@ -52,6 +54,52 @@ export function keysIn(start: Document | ShadowRoot = document): Keys {
     }),
   );
   return { middles, held: held.length, faults };
+}
+
+interface FieldColors {
+  readonly name: string;
+  readonly ground: string;
+  readonly words: string;
+  readonly hint: string;
+}
+export function fieldsIn(start: Document | ShadowRoot = document): FieldColors[] {
+  const rootsOf = (root: Document | ShadowRoot): (Document | ShadowRoot)[] => [
+    root,
+    ...[...root.querySelectorAll("*")].flatMap((one) =>
+      one.shadowRoot ? rootsOf(one.shadowRoot) : [],
+    ),
+  ];
+  return rootsOf(start)
+    .flatMap((root) => [...root.querySelectorAll("textarea")])
+    .filter((field) => field.checkVisibility({ visibilityProperty: true }))
+    .filter((field) => !field.matches(".unseen, :disabled"))
+    .map((field) => ({
+      name: field.ariaLabel ?? "",
+      ground: getComputedStyle(field).backgroundColor,
+      words: getComputedStyle(field).color,
+      hint: getComputedStyle(field, "::placeholder").color,
+    }));
+}
+const leastOfWords = 4.5;
+const channelsOf = (color: string) => {
+  const [red = 0, green = 0, blue = 0] = color.match(/[\d.]+/g)?.map(Number) ?? [];
+  return [red, green, blue] as const;
+};
+
+/** The fields for lines whose words or hint a person can hardly read in forced colors. */
+export async function fieldFaults(
+  page: Page,
+  look: (find: typeof fieldsIn) => Promise<FieldColors[]> = (find) =>
+    page.evaluate<FieldColors[]>(`(${find})()`),
+): Promise<FieldColors[]> {
+  await page.emulateMedia({ forcedColors: "active" });
+  const fields = await look(fieldsIn);
+  if (fields.length === 0) {
+    throw new Error("No field is seen.");
+  }
+  return fields.filter(({ ground, words, hint }) =>
+    [words, hint].some((color) => contrast(channelsOf(color), channelsOf(ground)) < leastOfWords),
+  );
 }
 
 /** What a person can hardly read in forced colors on a key that is held down. */

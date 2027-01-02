@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { onScreen, type Page } from "@melodic-software/browser-fixtures";
-import { heldFaults } from "@melodic-software/browser-fixtures/forced-colors.ts";
+import { fieldFaults, heldFaults } from "@melodic-software/browser-fixtures/forced-colors.ts";
 import { fullFieldFaults } from "@melodic-software/browser-fixtures/full-field.ts";
 import { offMiddle } from "@melodic-software/browser-fixtures/ink.ts";
 
@@ -44,6 +44,7 @@ for (const [name, { answers, keys }] of Object.entries(pages)) {
     await page.getByRole("button").first().waitFor();
     if (name === "review") {
       assert.deepEqual(await fullFieldFaults(page), []);
+      assert.deepEqual(await fieldFaults(page), []);
     }
     assert.deepEqual(await heldFaults(page), []);
   });
