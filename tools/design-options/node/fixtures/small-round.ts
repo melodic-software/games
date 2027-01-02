@@ -61,6 +61,15 @@ export const smallRound = (more: object = {}): DesignRound => ({
   ...more,
 });
 
+/** The small round after its file was changed: its first question now has these options only. */
+export function changedRound(...ids: readonly string[]): DesignRound {
+  const [water, ...others] = smallRound().questions;
+  const options = ids.map(
+    (id) => water.options.find((one) => one.id === id) ?? { ...water.options[1], id, name: id },
+  );
+  return smallRound({ questions: [{ ...water, options }, ...others] });
+}
+
 export const gameProgram = fileURLToPath(new URL("./small-game.ts", import.meta.url));
 
 export const withGame = {

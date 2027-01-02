@@ -69,7 +69,7 @@ export function openViews(given: Given) {
     remove: answering.removeSpot,
     turned: answering.leaveSpot,
   });
-  const overview = openOverview({ plan, go, goToQuestion, begin: goOn });
+  const overview = openOverview({ plan, go, goToQuestion, begin: goOn, seeGone });
   const beside = openBeside({ go, showMoment, next: goOn });
   const result = openResult({
     plan,
@@ -120,6 +120,10 @@ export function openViews(given: Given) {
     } else {
       spots.turn(answering.mark({ file: seen.file, shows: seen.name, point, seconds }));
     }
+  }
+  function seeGone(): void {
+    show("result");
+    result.goToGone();
   }
   const stepNow = (): Step =>
     places.stepFrom(view === "start" || view === "beside" ? view : "answering", at.place);
