@@ -36,5 +36,5 @@ test("what a page gives is recorded once, and ends when it is no longer given", 
   assert.deepEqual(await recordedBy({}, "https://example.org/"), [], "a step is on that page");
   await agentNamed("Planner").request(page, second);
   assert.deepEqual(await recordedBy({}), ["request-withdrawn", "callouts-replaced"]);
-  assert.deepEqual(await recordedBy({}), [], "what an agent with a name asks is not the author's");
+  assert.deepEqual(await recordedBy({}), [], "what an agent with a name asks is not the page's");
 });
