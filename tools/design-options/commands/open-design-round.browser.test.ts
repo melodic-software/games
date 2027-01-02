@@ -19,7 +19,10 @@ test("What a person said was heard only when the page was closed.", inBrowser, a
   await press(page, "2 n");
   await round.heard(({ data }) => data.option === "ripples" && data.verdict === "no");
   const [first] = round.events();
-  assert.deepEqual([first?.name, first?.data.answered, first?.data.of], ["look.answered", 1, 4]);
+  assert.deepEqual(
+    [first?.name, first?.data.answered, first?.data.of],
+    ["design-round.answered", 1, 4],
+  );
   assert.equal(first?.data.file, round.answerFile);
 
   await page.keyboard.press("w");
@@ -28,13 +31,18 @@ test("What a person said was heard only when the page was closed.", inBrowser, a
   await round.saved("water/ripples", ({ words }) => words === "Too many rings.\nI lose the frog.");
   await page.keyboard.press("r");
   await page.getByRole("button", { name: "Finish this round" }).click();
-  await round.heard(({ name }) => name === "look.finished");
+  await round.heard(({ name }) => name === "design-round.finished");
   await page.getByText("This round is finished").waitFor();
   assert.equal(round.answer()?.isFinished, true);
   await round.stop();
   assert.deepEqual(
     round.events().map(({ name }) => name),
-    ["look.answered", "look.answered", "look.finished", "look.closed"],
+    [
+      "design-round.answered",
+      "design-round.answered",
+      "design-round.finished",
+      "design-round.closed",
+    ],
   );
 });
 

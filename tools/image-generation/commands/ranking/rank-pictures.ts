@@ -8,14 +8,12 @@ import {
 } from "@melodic-software/local-web-server";
 
 import type { Saving } from "../../browser/ranking/messages.ts";
-import { roundOfToday } from "../../node/candidates/upgrade-formats.ts";
 import type { ImageRankingTally } from "../../node/generated/image-ranking-tally.ts";
 import type { ImageRound } from "../../node/generated/image-round.ts";
-import type { ImageRoundOne } from "../../node/generated/image-round-v1.ts";
 import { openRankingTable } from "../../node/ranking/ranking-session.ts";
 
 interface Given {
-  readonly rounds: readonly (ImageRound | ImageRoundOne)[];
+  readonly rounds: readonly ImageRound[];
   readonly rankings: string;
   readonly by: string;
   readonly port: number;
@@ -29,11 +27,10 @@ const packages = {
 
 export async function run({
   port,
-  rounds,
   openBrowser = true,
   ...given
 }: Given): Promise<ImageRankingTally> {
-  const table = openRankingTable({ ...given, rounds: rounds.map(roundOfToday) });
+  const table = openRankingTable(given);
   const finished = Promise.withResolvers<ImageRankingTally>();
   const folder = join(import.meta.dirname, "../../browser/ranking");
   await using server = await serveLocally({

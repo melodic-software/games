@@ -10,7 +10,7 @@ import { claudeDraws, drawingOf, photographing } from "../../node/fixtures/prete
 import type { ImageBrief } from "../../node/generated/image-brief.ts";
 import type { ImagePick } from "../../node/generated/image-pick.ts";
 import type { ImageRound } from "../../node/generated/image-round.ts";
-import { type Maker, type Order, OutOfUsage } from "../../node/generation/provider.ts";
+import { type ImageGenerator, type Order, OutOfUsage } from "../../node/generation/provider.ts";
 import * as antigravity from "../../node/generation/providers/antigravity.ts";
 import * as claudeDrawing from "../../node/generation/providers/claude-drawing.ts";
 import * as codex from "../../node/generation/providers/codex.ts";
@@ -25,8 +25,8 @@ const brief: ImageBrief = JSON.parse(
 const folderFor = (name: string): string => join(scratch, name);
 
 const orders: Order[] = [];
-const seen: [maker: string, pictures: string[]][] = [];
-const fakeMaker = (name: string, looksAt = 3): Maker => ({
+const seen: [generator: string, pictures: string[]][] = [];
+const fakeGenerator = (name: string, looksAt = 3): ImageGenerator => ({
   name,
   looksAt,
   async make(order) {
@@ -37,21 +37,21 @@ const fakeMaker = (name: string, looksAt = 3): Maker => ({
     return { file, origin: "A test", terms: "A test" };
   },
 });
-const empty: Maker = {
+const empty: ImageGenerator = {
   name: "clay",
   looksAt: 3,
   async make() {
     throw new OutOfUsage("Nothing left this week.");
   },
 };
-const makers = [fakeMaker("ink"), fakeMaker("chalk")];
+const generators = [fakeGenerator("ink"), fakeGenerator("chalk")];
 const settings = { models: { ink: "ink-2" }, weekMustStay: 0, forget: false, looks: 0 };
-const usual = { brief, makers, picturesEach: 1, patience: 10, ...settings };
-const doors = { call: () => Promise.reject(new Error("These makers need no tool.")) };
+const usual = { brief, generators, picturesEach: 1, patience: 10, ...settings };
+const doors = { call: () => Promise.reject(new Error("These generators need no tool.")) };
 const readRound = (folder: string, name: string): ImageRound =>
   JSON.parse(readFileSync(join(folder, name, "round.json"), "utf8"));
 
-test("every command that asks a maker says the same about its time and its looks", () => {
+test("every command that asks a generator says the same about its time and its looks", () => {
   const folder = join(import.meta.dirname, "..");
   const cards = globSync("*/*.tool.json", { cwd: folder })
     .map((path) => JSON.parse(readFileSync(join(folder, path), "utf8")).settings)
@@ -73,7 +73,7 @@ test("A picture was replaced and its prompt was lost.", async (context) => {
     const saved = readRound(folder, name);
     assert.deepEqual(saved.brief, brief);
     assert.deepEqual(
-      saved.pictures.map(({ maker, file, width, height }) => [maker, file, width, height]),
+      saved.pictures.map(({ generator, file, width, height }) => [generator, file, width, height]),
       [
         ["ink", "ink.svg", 30, 20],
         ["chalk", "chalk.svg", 30, 20],
@@ -82,40 +82,46 @@ test("A picture was replaced and its prompt was lost.", async (context) => {
   }
 });
 
-test("A maker ran out of usage and nobody noticed.", async (context) => {
+test("A generator ran out of usage and nobody noticed.", async (context) => {
   const shout = context.mock.method(console, "error", () => {});
   const folder = folderFor("empty");
-  const given = { ...usual, folder, makers: [empty, ...makers], picturesEach: 2 };
+  const given = { ...usual, folder, generators: [empty, ...generators], picturesEach: 2 };
   const { pictures, missing } = await make(given, doors);
   assert.equal(pictures.length, 4);
-  assert.deepEqual(missing, [{ maker: "clay", why: "Nothing left this week.", outOfUsage: true }]);
+  assert.deepEqual(missing, [
+    { generator: "clay", why: "Nothing left this week.", outOfUsage: true },
+  ]);
   const shouted = shout.mock.calls.filter(({ arguments: [words] }) => /CLAY IS OUT/.test(words));
   assert.equal(shouted.length, 1, "one reason is told once");
-  await assert.rejects(make({ ...usual, folder, makers: [empty] }, doors), {
-    message: "No maker gave a picture.\nclay: Nothing left this week.",
+  await assert.rejects(make({ ...usual, folder, generators: [empty] }, doors), {
+    message: "No generator gave a picture.\nclay: Nothing left this week.",
   });
   assert.deepEqual(readdirSync(folder), ["brass-orchard-1"]);
   assert.throws(() => refuseWith("You've hit your usage limit"), OutOfUsage);
 });
 
-test("The missing makers were named in the order of luck.", async (context) => {
+test("The missing generators were named in the order of luck.", async (context) => {
   const secondWasMissed = Promise.withResolvers<void>();
   context.mock.method(console, "error", (words: string) => {
     if (words.includes("Nothing left")) {
       secondWasMissed.resolve();
     }
   });
-  const slow: Maker = {
+  const slow: ImageGenerator = {
     ...{ name: "wax", looksAt: 3 },
     async make() {
       await secondWasMissed.promise;
       throw new Error("It melted.");
     },
   };
-  const given = { ...usual, folder: folderFor("in-order"), makers: [slow, empty, ...makers] };
+  const given = {
+    ...usual,
+    folder: folderFor("in-order"),
+    generators: [slow, empty, ...generators],
+  };
   const { missing } = await make(given, doors);
   assert.deepEqual(
-    missing.map(({ maker }) => maker),
+    missing.map(({ generator }) => generator),
     ["wax", "clay"],
   );
 });
@@ -125,10 +131,14 @@ test("Somebody with one program got nothing, or had nothing to choose from.", as
   onlyPrograms(context, { claude: claudeDraws });
   const folder = folderFor("one-program");
   const three = [codex, antigravity, claudeDrawing];
-  const given = { ...usual, folder, makers: three, picturesEach: 3 };
+  const given = { ...usual, folder, generators: three, picturesEach: 3 };
   const { pictures, missing } = await make(given, photographing);
   assert.deepEqual(
-    pictures.map(({ maker, file, source = "" }) => [maker, basename(file), basename(source)]),
+    pictures.map(({ generator, file, source = "" }) => [
+      generator,
+      basename(file),
+      basename(source),
+    ]),
     [
       ["claude-drawing", "claude-drawing.png", "claude-drawing.svg"],
       ["claude-drawing", "claude-drawing-2.png", "claude-drawing-2.svg"],
@@ -136,19 +146,19 @@ test("Somebody with one program got nothing, or had nothing to choose from.", as
     ],
   );
   assert.deepEqual(
-    missing.map(({ maker, why }) => [maker, why]),
+    missing.map(({ generator, why }) => [generator, why]),
     [
       ["codex", "codex is not installed here."],
       ["antigravity", "agy is not installed here."],
     ],
   );
-  await assert.rejects(make({ ...given, makers: [codex, antigravity] }, photographing), {
+  await assert.rejects(make({ ...given, generators: [codex, antigravity] }, photographing), {
     message: /codex is not installed here\.\nantigravity: agy is not/,
     exitCode: 3,
   });
 });
 
-test("A maker that cannot look at a picture was treated as if it had.", async (context) => {
+test("A generator that cannot look at a picture was treated as if it had.", async (context) => {
   context.mock.method(console, "error", () => {});
   const folder = folderFor("references");
   const references = [folderFor("sky.png"), folderFor("shadows.png")];
@@ -156,11 +166,11 @@ test("A maker that cannot look at a picture was treated as if it had.", async (c
     writeFileSync(path, drawingOf(basename(path)));
   }
   seen.length = 0;
-  const looking = [fakeMaker("blind", 0), fakeMaker("ink", 2)];
-  const { missing } = await make({ ...usual, folder, makers: looking, references }, doors);
+  const looking = [fakeGenerator("blind", 0), fakeGenerator("ink", 2)];
+  const { missing } = await make({ ...usual, folder, generators: looking, references }, doors);
   assert.deepEqual(seen, [["ink", references.map((path) => drawingOf(basename(path)))]]);
   assert.deepEqual(
-    missing.map(({ maker, why }) => [maker, why]),
+    missing.map(({ generator, why }) => [generator, why]),
     [["blind", "It cannot look at 2 pictures, only at 0. It was not asked."]],
   );
   const saved = readRound(folder, "brass-orchard-1");
@@ -196,7 +206,12 @@ test("A program that never ended kept everybody waiting.", async (context) => {
     },
   });
   const started = Date.now();
-  const given = { ...usual, folder: folderFor("endless"), makers: [claudeDrawing], patience: 0.5 };
+  const given = {
+    ...usual,
+    folder: folderFor("endless"),
+    generators: [claudeDrawing],
+    patience: 0.5,
+  };
   await assert.rejects(make(given, photographing), /nothing within 0.5 seconds, and was stopped/);
   assert.ok(Date.now() - started < 5_000);
 });
@@ -231,13 +246,13 @@ test("The tenth picture had no key, and typing 12 ranked pictures 1 and 2.", asy
     message: /^brass-orchard has 10 pictures, but a round can have only 9/,
   });
   assert.deepEqual([orders, existsSync(folder)], [[], false], "nobody was asked");
-  const [ink] = makers;
+  const [ink] = generators;
   assert.ok(ink);
-  const { pictures } = await make({ ...usual, folder, makers: [ink], picturesEach: 9 }, doors);
+  const { pictures } = await make({ ...usual, folder, generators: [ink], picturesEach: 9 }, doors);
   assert.equal(pictures.length, 9);
 });
 
-test("The makers were told the names of files and folders, or not the settings.", async () => {
+test("The generators were told the names of files and folders, or not the settings.", async () => {
   const sky = folderFor("the-secret-sky.png");
   writeFileSync(sky, drawingOf("sky"));
   orders.length = 0;
@@ -279,13 +294,13 @@ test("A key turned a subscription into a bill.", async (context) => {
   assert.doesNotMatch(stdout, /PRETEND|INIT_CWD/);
 });
 
-test("a maker is called like its file, so a round names the one that was asked for", async () => {
+test("a generator is called like its file, so a round names the one that was asked for", async () => {
   const folder = join(import.meta.dirname, "../../node/generation/providers");
   const files = globSync("*.ts", { cwd: folder }).filter((file) => !file.endsWith(".test.ts"));
   assert.ok(files.length > 0);
   for (const file of files) {
-    const maker: Maker = await import(join(folder, file));
-    assert.equal(maker.name, basename(file, ".ts"));
+    const generator: ImageGenerator = await import(join(folder, file));
+    assert.equal(generator.name, basename(file, ".ts"));
   }
   assert.ok(existsSync(join(contract, "examples/image-round.example.json")));
 });
@@ -297,11 +312,11 @@ test("picked pictures are joined in their order, and only those of their own rou
   const [ink, chalk] = round.pictures;
   assert.ok(ink && chalk);
   const pick: ImagePick = {
-    ...{ format: "image-pick", version: 1, by: "test" },
+    ...{ format: "image-pick", version: 2, by: "test" },
     ...{ round: round.name, kind: brief.kind, passedOver: [], remark: "More wind." },
     picked: [
-      { maker: chalk.maker, file: chalk.file, keep: "The long shadows" },
-      { maker: ink.maker, file: ink.file, keep: "" },
+      { generator: chalk.generator, file: chalk.file, keep: "The long shadows" },
+      { generator: ink.generator, file: ink.file, keep: "" },
     ],
   };
   seen.length = 0;
@@ -323,7 +338,7 @@ test("picked pictures are joined in their order, and only those of their own rou
     combine({ ...usual, round, folder, pick: { ...pick, ...changed } }, doors);
   await assert.rejects(join({ round: "other-1" }), /is about other-1/);
   await assert.rejects(join({ picked: pick.picked.slice(1) }), /needs 2 picked pictures/);
-  const strange = { maker: "wax", file: "wax.svg", keep: "" };
+  const strange = { generator: "wax", file: "wax.svg", keep: "" };
   await assert.rejects(join({ picked: [...pick.picked, strange] }), /has no picture wax\.svg/);
 });
 
