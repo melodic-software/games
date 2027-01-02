@@ -52,7 +52,7 @@ test("A choice is told at once, with the words that were still resting", () => {
   events.hear(words);
   events.hear(changed(words, { verdict: "no" }));
   const [first, ...others] = heard;
-  assert.deepEqual([first?.name, others], ["look.answered", []]);
+  assert.deepEqual([first?.name, others], ["design-round.answered", []]);
   assert.match(first?.text ?? "", /^Ripples: No\. “Too many rings\.” Keep: “The outer one\.”/);
   const example = JSON.parse(
     readFileSync(
@@ -79,7 +79,7 @@ test("Words that were still resting are told before the end, and nothing is told
   events.hear({ ...words, isFinished: true, words: "The frogs are too small." });
   assert.deepEqual(
     heard.map(({ name }) => name),
-    ["look.answered", "look.answered", "look.finished"],
+    ["design-round.answered", "design-round.answered", "design-round.finished"],
   );
   const last = events.close();
   assert.equal(heard.length, 3);
@@ -111,8 +111,8 @@ test("Nobody was told what was said about an option that the round no longer has
   assert.deepEqual(
     heard.map(({ text }) => text),
     [
-      "Foam, no longer asked. “Softer.” (What does the water look like? 0 of 2 answered)",
-      "Red, no longer asked: Almost. (Which sky? 0 of 2 answered)",
+      "Foam, a removed option. “Softer.” (What does the water look like? 0 of 2 answered)",
+      "Red, a removed option: Almost. (Which sky? 0 of 2 answered)",
     ],
   );
   assert.deepEqual(heard[1]?.data, {

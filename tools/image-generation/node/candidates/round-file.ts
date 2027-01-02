@@ -2,8 +2,6 @@ import { mkdir } from "node:fs/promises";
 import { join, relative } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 
-import { withTodaysNames } from "@melodic-software/command-runtime/format-names.ts";
-
 import { mostPictures } from "../../browser/review/messages.ts";
 import { writeWhole } from "../atomic-write.ts";
 import type { ImageRound } from "../generated/image-round.ts";
@@ -14,7 +12,7 @@ type Missing = ImageRound["missing"][number];
 export function refuseTooMany(name: string, pictures: number): void {
   if (pictures > mostPictures) {
     throw new Error(
-      `${name} has ${pictures} pictures, but a round can have only ${mostPictures}, one for each number key. Ask fewer makers, or each for fewer pictures.`,
+      `${name} has ${pictures} pictures, but a round can have only ${mostPictures}, one for each number key. Ask fewer generators, or each for fewer pictures.`,
     );
   }
 }
@@ -52,12 +50,11 @@ type Facts = Omit<ImageRound, "pictures" | "missing"> & { readonly pictures?: re
 
 /** Saves the round after every answer, so that a stop loses no picture that is there. Takes and gives full paths. */
 export function openRound(folder: string, { pictures: before = [], ...facts }: Facts) {
-  const today = withTodaysNames(facts);
   const pictures = new Map(before.map((picture, index) => [index - before.length, picture]));
   const missing: { readonly place: number; readonly one: Missing }[] = [];
 
   const now = (): ImageRound => ({
-    ...today,
+    ...facts,
     pictures: [...pictures].sort(([a], [b]) => a - b).map(([, picture]) => picture),
     missing: missing.toSorted((a, b) => a.place - b.place).map(({ one }) => one),
   });

@@ -14,7 +14,7 @@ export function smallPicture(
   if (!show) {
     return make("span", { class: "small-picture" });
   }
-  if (show.kind === "film") {
+  if (show.kind === "video") {
     return make("video", {
       class: "small-picture",
       src: `${show.address}#t=0.1`,

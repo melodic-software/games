@@ -1,11 +1,11 @@
 {
   "format": "image-pick-tally",
-  "version": 1,
+  "version": 2,
   "by": "test",
   "rows": [
     {
       "kind": "place",
-      "maker": "ink",
+      "generator": "ink",
       "shown": 1,
       "picked": 1,
       "best": 1,

@@ -12,6 +12,13 @@ interface Given {
   readonly set?: "light" | "dark";
 }
 
+export async function openEditor(t: TestContext): Promise<Page> {
+  const size = { width: 1366, height: 768 };
+  const page = await openPage(t, { ...size, page: "fixtures/two-lists.html?count=3&alone" });
+  await page.locator(".value-list").waitFor();
+  return page;
+}
+
 /** A panel for a test, with two lists of so many values. */
 export async function openPanel(
   t: TestContext,

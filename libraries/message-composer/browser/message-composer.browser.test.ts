@@ -91,9 +91,10 @@ const takePicture = (page: Page, name: string, type: string, base64: string): Pr
   );
 const redIn = (ending: string, before = "."): string =>
   readFileSync(join(import.meta.dirname, "fixtures", `red${before}${ending}`), "base64");
-const drawing = `<svg xmlns="http://www.w3.org/2000/svg" width="8" height="6" onload="top.hasRun = true">
+const drawingAsking = (address: string): string =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="8" height="6" onload="top.hasRun = true">
   <script>top.hasRun = true;</script>
-  <image href="/loaded.png" width="8" height="6"/><rect width="8" height="6" fill="red"/></svg>`;
+  <image href="${address}" width="8" height="6"/><rect width="8" height="6" fill="red"/></svg>`;
 
 test(
   "a box for pictures takes every format that the browser can read, and draws it anew",
@@ -102,6 +103,7 @@ test(
     const page = await openBox(t);
     const asked: string[] = [];
     page.on("request", (request) => asked.push(request.url()));
+    const drawing = drawingAsking(new URL("/loaded.png", page.url()).href);
     for (const [name, type, content] of [
       ["a.avif", "image/avif", redIn("avif")],
       ["a.bmp", "image/bmp", redIn("bmp")],
@@ -131,6 +133,23 @@ test(
     );
   },
 );
+
+test("A drawing larger than any canvas was refused.", inBrowser, async (t) => {
+  const page = await openBox(t);
+  const large = `<svg xmlns="http://www.w3.org/2000/svg" width="40000" height="20000"><rect width="40000" height="20000" fill="red"/></svg>`;
+  await takePicture(page, "map.svg", "image/svg+xml", btoa(large));
+  await page.waitForFunction("box.pictures.length === 1");
+  const seen = await page.evaluate(async () => {
+    const { pictures }: WritingBox = Reflect.get(globalThis, "box");
+    const drawn = await createImageBitmap(pictures[0] ?? new Blob());
+    const canvas = new OffscreenCanvas(drawn.width, drawn.height);
+    const context = canvas.getContext("2d");
+    context?.drawImage(drawn, 0, 0);
+    const [red = 0, green = 255] = context?.getImageData(50, 25, 1, 1).data ?? [];
+    return [drawn.width, drawn.height, red > 200 && green < 40];
+  });
+  assert.deepEqual(seen, [100, 50, true]);
+});
 
 const textOfFirst = (page: Page): Promise<string> =>
   page.evaluate(async () => {
@@ -181,9 +200,55 @@ test("the person hears that a moving picture stands still", inBrowser, async (t)
   }
   assert.equal(await picturesOf(page).count(), 2);
   await page.evaluate("box.putPictures([])");
-  await takePicture(page, "still.gif", "image/gif", redIn("gif"));
-  await picturesOf(page).waitFor();
-  assert.equal((await seenOf(page)).told, "");
+  await page.evaluate((base64) => {
+    const { takeFiles }: WritingBox = Reflect.get(globalThis, "box");
+    const bytes = Uint8Array.from(atob(base64), (letter) => letter.charCodeAt(0));
+    const still = new File([bytes], "still.gif", { type: "image/gif" });
+    takeFiles([still, new File(["a"], "note.txt", { type: "text/plain" })]);
+  }, redIn("gif"));
+  await page.getByText("Only pictures can go with it.").waitFor();
+  assert.equal((await seenOf(page)).told, "Only pictures can go with it.");
+  assert.equal(await picturesOf(page).count(), 1);
+});
+
+test("A file that went while it was read kept every later one out.", inBrowser, async (t) => {
+  const page = await openBox(t);
+  await page.evaluate((base64) => {
+    const { takeFiles }: WritingBox = Reflect.get(globalThis, "box");
+    const bytes = Uint8Array.from(atob(base64), (letter) => letter.charCodeAt(0));
+    const [gone, next] = ["gone.gif", "next.gif"].map(
+      (name) => new File([bytes], name, { type: "image/gif" }),
+    );
+    if (gone && next) {
+      gone.slice = () => {
+        throw new DOMException("The file is gone.", "NotReadableError");
+      };
+      takeFiles([gone, next]);
+    }
+  }, redIn("gif"));
+  await picturesOf(page).nth(1).waitFor();
+  assert.equal(await picturesOf(page).count(), 2);
+});
+
+test("Every picture that could be opened was called by its type.", inBrowser, async (t) => {
+  const page = await openBox(t);
+  await page.evaluate(async () => {
+    const { openWritingBox }: typeof import("./index.ts") = await import(
+      `${location.origin}/index.ts`
+    );
+    const box = openWritingBox({
+      name: "Your note",
+      letters: 40,
+      pictures: { most: 2, mostBytes: 300_000, longestSide: 100 },
+      openPicture: () => undefined,
+    });
+    document.body.append(box.node);
+    Object.assign(globalThis, { box });
+  });
+  await takePicture(page, "lamp.gif", "image/gif", redIn("gif"));
+  const key = page.locator(".writing-open");
+  await key.waitFor();
+  assert.equal(await key.getAttribute("aria-label"), "Open lamp.gif");
 });
 
 test("a box for files without limits takes many and large ones", inBrowser, async (t) => {
@@ -199,6 +264,39 @@ test("a box for files without limits takes many and large ones", inBrowser, asyn
   });
   await page.waitForFunction("box.pictures.length === 41");
   assert.equal((await seenOf(page)).told, "");
+});
+
+test("Many photos were all decoded at the same time.", inBrowser, async (t) => {
+  const page = await openBox(t);
+  await page.evaluate(async () => {
+    const { openWritingBox }: typeof import("./index.ts") = await import(
+      `${location.origin}/index.ts`
+    );
+    const decode = globalThis.createImageBitmap;
+    const seen = { open: 0, most: 0, done: 0 };
+    globalThis.createImageBitmap = async (image: ImageBitmapSource) => {
+      seen.open += 1;
+      seen.most = Math.max(seen.most, seen.open);
+      try {
+        const drawn = await decode(image);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        return drawn;
+      } finally {
+        seen.open -= 1;
+        seen.done += 1;
+      }
+    };
+    const canvas = new OffscreenCanvas(20, 20);
+    canvas.getContext("2d")?.fillRect(0, 0, 20, 20);
+    const photo = await canvas.convertToBlob();
+    const box = openWritingBox({ name: "Your note", letters: 40, pictures: {} });
+    Object.assign(globalThis, { seen });
+    box.takeFiles(
+      Array.from({ length: 6 }, (_, at) => new File([photo], `${at}.png`, { type: "image/png" })),
+    );
+  });
+  await page.waitForFunction("seen.done === 6");
+  assert.equal(await page.evaluate("seen.most"), 1);
 });
 
 test("a page gives the keys for pictures its own words and mark", inBrowser, async (t) => {
@@ -383,17 +481,87 @@ test("The paper clip had a row of its own with nothing in it.", inBrowser, async
     return [node, field, clip].map((one) => one?.getBoundingClientRect().height);
   });
   const [box, field, clip] = heights;
-  assert.ok(clip, "it can be seen");
-  assert.equal(box, field);
+  assert.ok(clip && field, "both can be seen");
+  assert.equal(box, clip);
+});
+
+test("The words of a full field touched its edge.", inBrowser, async (t) => {
+  const page = await openNote(t);
+  const { space, inFull, scrolls } = await page.evaluate(() => {
+    const { field }: WritingBox = Reflect.get(globalThis, "box");
+    const heightOf = (lines: number): number => {
+      field.value = Array(lines).fill("One more line").join("\n");
+      return field.getBoundingClientRect().height;
+    };
+    const lineHeight = heightOf(4) - heightOf(3);
+    const space = (heightOf(1) - lineHeight) / 2;
+    heightOf(12);
+    const inFull = [field.clientTop, field.offsetHeight - field.clientTop - field.clientHeight];
+    return { space, inFull, scrolls: field.scrollHeight > field.clientHeight + lineHeight };
+  });
+  assert.ok(scrolls && space > 2, `${space}`);
+  assert.ok(Math.min(...inFull) > space - 1.5, `${inFull} instead of ${space}`);
 });
 
 for (const scale of [1, 1.25, 1.5, 2]) {
   test(`the word Send is in the middle of its key at ${scale}`, inBrowser, async (t) => {
-    assert.deepEqual(await offMiddle(await openBox(t, scale)), []);
+    const page = await openBox(t, scale);
+    await keyOf(page).waitFor();
+    assert.deepEqual(await offMiddle(page), []);
   });
 }
 test("the field and its key have the same ring", inBrowser, async (t) => {
   const page = await openBox(t);
   await keyOf(page).waitFor();
   assert.deepEqual(await ringFaults(page, "textarea, button:not([disabled])"), []);
+});
+
+test("what a box keeps telling stays, whatever else it says", inBrowser, async (t) => {
+  const page = await openBox(t);
+  await page.evaluate(() => {
+    const { keepTelling, tell, put }: WritingBox = Reflect.get(globalThis, "box");
+    keepTelling("Kept on this computer");
+    tell("Sending");
+    tell("");
+    put({ words: "", pictures: [] });
+  });
+  const lasting = page.getByText("Kept on this computer");
+  assert.equal(await lasting.isVisible(), true);
+  await page.evaluate(() => {
+    const { keepTelling }: WritingBox = Reflect.get(globalThis, "box");
+    keepTelling("");
+  });
+  assert.equal(await lasting.count(), 0);
+});
+
+test("a box that hears only its own pastes leaves the others to the page", inBrowser, async (t) => {
+  const page = await openBox(t);
+  const heard = await page.evaluate(async () => {
+    const { openScreen } = await import(`${location.origin}/@id/@melodic-software/design-system`);
+    const { openWritingBox }: typeof import("./index.ts") = await import(
+      `${location.origin}/index.ts`
+    );
+    const { dispose }: WritingBox = Reflect.get(globalThis, "box");
+    dispose();
+    const screen = openScreen({ name: "own-pastes" });
+    const box = openWritingBox({
+      screen,
+      name: "Your note",
+      letters: 40,
+      pictures: { most: 2 },
+      pasteOn: "box",
+    });
+    screen.add(box.node);
+    await screen.ready;
+    const isHeard = (target: EventTarget): boolean => {
+      const pasted = new DataTransfer();
+      pasted.items.add(new File(["a"], "a.txt", { type: "text/plain" }));
+      const about = { bubbles: true, composed: true, cancelable: true };
+      const event = new ClipboardEvent("paste", { ...about, clipboardData: pasted });
+      target.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    return { elsewhere: isHeard(document.body), inside: isHeard(box.field) };
+  });
+  assert.deepEqual(heard, { elsewhere: false, inside: true });
 });

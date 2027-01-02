@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 
-import { findStore, makeStore } from "./find-store.ts";
+import { environmentForGit, findStore, makeStore } from "./find-store.ts";
 
 function makeFolders(t: TestContext): string {
   const folder = mkdtempSync(join(tmpdir(), "store-"));
@@ -18,10 +19,11 @@ function makeFolders(t: TestContext): string {
     }
   });
   process.env.XDG_STATE_HOME = join(folder, "state");
-  mkdirSync(join(folder, "first", ".git"), { recursive: true });
+  const start = (...words: readonly string[]) =>
+    execFileSync("git", ["init", "--quiet", ...words], { cwd: folder, env: environmentForGit() });
+  start("first");
   mkdirSync(join(folder, "first", "deep", "er"), { recursive: true });
-  mkdirSync(join(folder, "second"));
-  writeFileSync(join(folder, "second", ".git"), "gitdir: ../first/.git/worktrees/second");
+  start("--separate-git-dir", join(folder, "apart"), "second");
   mkdirSync(join(folder, "elsewhere"));
   return folder;
 }
@@ -32,6 +34,14 @@ test("a working copy has one store, whichever of its folders asks", (t) => {
   assert.equal(findStore(join(folder, "first", "deep", "er")).folder, root);
   assert.notEqual(findStore(join(folder, "second")).folder, root);
   assert.notEqual(findStore(join(folder, "elsewhere")).folder, root);
+});
+
+test("A folder with an empty .git lent its settings to every page below it.", (t) => {
+  const folder = makeFolders(t);
+  mkdirSync(join(folder, "elsewhere", ".git"));
+  mkdirSync(join(folder, "elsewhere", "site"));
+  const [above, site] = [join(folder, "elsewhere"), join(folder, "elsewhere", "site")];
+  assert.notEqual(findStore(site).folder, findStore(above).folder);
 });
 
 test("only the owner can look into a store", (t) => {

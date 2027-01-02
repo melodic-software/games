@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import {
   existsSync,
@@ -8,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 
 export interface Store {
   readonly folder: string;
@@ -30,15 +31,22 @@ export const storeIn = (folder: string): Store => ({
 const allStores = (): string =>
   join(process.env.XDG_STATE_HOME || join(homedir(), ".local", "state"), "screen-feedback");
 
+/** Without what a hook of Git says about its own repository. */
+export const environmentForGit = (): NodeJS.ProcessEnv =>
+  Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith("GIT_")));
+
 function rootOf(folder: string): string {
   const start = realpathSync(folder);
-  for (let at = start; ; at = dirname(at)) {
-    if (existsSync(join(at, ".git"))) {
-      return at;
-    }
-    if (dirname(at) === at) {
-      return start;
-    }
+  try {
+    const root = execFileSync("git", ["rev-parse", "--show-toplevel"], {
+      cwd: start,
+      env: environmentForGit(),
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).replace(/\r?\n$/, "");
+    return root === "" ? start : realpathSync(root);
+  } catch {
+    return start;
   }
 }
 

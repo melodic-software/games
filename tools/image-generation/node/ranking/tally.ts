@@ -1,18 +1,18 @@
 import type { ImageRanking } from "../generated/image-ranking.ts";
 import type { ImageRankingTally } from "../generated/image-ranking-tally.ts";
 
-type Score = ImageRankingTally["makers"][number];
+type Score = ImageRankingTally["generators"][number];
 
-function scoreOf(scores: Map<string, Score>, maker: string): Score {
-  const score = scores.get(maker) ?? {
-    maker,
+function scoreOf(scores: Map<string, Score>, generator: string): Score {
+  const score = scores.get(generator) ?? {
+    generator,
     shown: 0,
     alone: 0,
     places: [],
-    refused: 0,
+    rejected: 0,
     favorites: 0,
   };
-  scores.set(maker, score);
+  scores.set(generator, score);
   return score;
 }
 
@@ -23,22 +23,22 @@ function addPlace(score: Score, place: number): void {
   score.places[place] = (score.places[place] ?? 0) + 1;
 }
 
-function addRanking(scores: Map<string, Score>, { ranked, refused }: ImageRanking): void {
-  const makers = new Set([...ranked, ...refused].map(({ maker }) => maker));
-  for (const [place, { maker, favorite }] of ranked.entries()) {
-    const score = scoreOf(scores, maker);
+function addRanking(scores: Map<string, Score>, { ranked, rejected }: ImageRanking): void {
+  const generators = new Set([...ranked, ...rejected].map(({ generator }) => generator));
+  for (const [place, { generator, favorite }] of ranked.entries()) {
+    const score = scoreOf(scores, generator);
     score.shown += 1;
     score.favorites += favorite ? 1 : 0;
-    if (makers.size > 1) {
+    if (generators.size > 1) {
       addPlace(score, place);
     } else {
       score.alone += 1;
     }
   }
-  for (const { maker } of refused) {
-    const score = scoreOf(scores, maker);
+  for (const { generator } of rejected) {
+    const score = scoreOf(scores, generator);
     score.shown += 1;
-    score.refused += 1;
+    score.rejected += 1;
   }
 }
 
@@ -50,7 +50,7 @@ function compareScores(a: Score, b: Score): number {
       return difference;
     }
   }
-  return a.refused - b.refused || a.maker.localeCompare(b.maker);
+  return a.rejected - b.rejected || a.generator.localeCompare(b.generator);
 }
 
 function scoresFrom(rankings: readonly ImageRanking[]): Score[] {
@@ -61,35 +61,35 @@ function scoresFrom(rankings: readonly ImageRanking[]): Score[] {
   return [...scores.values()].sort(compareScores);
 }
 
-const sumOf = (scores: readonly Score[], part: "shown" | "refused" | "favorites"): number =>
+const sumOf = (scores: readonly Score[], part: "shown" | "rejected" | "favorites"): number =>
   scores.reduce((sum, score) => sum + score[part], 0);
 
 /** Adds up what one person ranked, and only rankings that are done. */
 export function tallyOf(rankings: readonly ImageRanking[], by: string): ImageRankingTally {
   const counted = rankings.filter((ranking) => ranking.by === by && ranking.state === "done");
   const kinds = [...Map.groupBy(counted, ({ kind }) => kind)].map(([kind, own]) => {
-    const makers = scoresFrom(own);
+    const generators = scoresFrom(own);
     return {
       kind,
       rankings: own.length,
-      shown: sumOf(makers, "shown"),
-      favorites: sumOf(makers, "favorites"),
-      refused: sumOf(makers, "refused"),
-      makers,
+      shown: sumOf(generators, "shown"),
+      favorites: sumOf(generators, "favorites"),
+      rejected: sumOf(generators, "rejected"),
+      generators,
     };
   });
   kinds.sort(
     (a, b) =>
       b.favorites / b.rankings - a.favorites / a.rankings ||
-      a.refused / a.shown - b.refused / b.shown ||
+      a.rejected / a.shown - b.rejected / b.shown ||
       a.kind.localeCompare(b.kind),
   );
   return {
     format: "image-ranking-tally",
-    version: 2,
+    version: 3,
     by,
     rankings: counted.length,
     kinds,
-    makers: scoresFrom(counted),
+    generators: scoresFrom(counted),
   };
 }

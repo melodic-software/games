@@ -36,7 +36,7 @@ import { suggestedValues } from "./suggested-values.ts";
 
 const gap = 8;
 const roomBesidePin = 10;
-const leastUnits = { width: 16, height: 11.5 };
+const leastWidth = 16;
 
 interface Around {
   readonly root: ShadowRoot;
@@ -188,6 +188,7 @@ export function openEditor(
         ] as const)
       : ([panel, ...windows, ...callouts] as const);
     const unit = unitOf(node);
+    const leastHeight = Number(getComputedStyle(node).getPropertyValue("--least-height"));
     const { maxHeight } = node.style;
     placeBeside(node, {
       things,
@@ -196,7 +197,7 @@ export function openEditor(
       grips,
       keys: placesOf(":scope > header button"),
       clear: [panel, ...windows, ...callouts],
-      least: { width: leastUnits.width * unit, height: leastUnits.height * unit },
+      least: { width: leastWidth * unit, height: leastHeight * unit },
     });
     if (node.style.maxHeight !== maxHeight) {
       showWholeFocus();

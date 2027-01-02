@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { openLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { cards, comment, inBrowser, middle, stageWith, useTool } from "./fixtures/stage.ts";
+import { longerThanAnyWait, seenTooltip } from "./fixtures/tooltip.ts";
 import { valueAtLast } from "./fixtures/value-at-last.ts";
 
 const saysItself = "Last updated";
@@ -48,14 +49,7 @@ test("a tooltip comes for a mouse from the page, and goes with it", inBrowser, a
       root.querySelector('[aria-label="Settings"]')?.getBoundingClientRect() ?? {};
     return { x: x + 8, y: y + 8 };
   });
-  const tooltip = (): Promise<string> =>
-    person.look((root) =>
-      [...root.querySelectorAll(".tip:popover-open :is(.tip-name span, .tip-description)")]
-        .filter((one) => one.checkVisibility())
-        .map(({ textContent }) => textContent)
-        .filter(Boolean)
-        .join(": "),
-    );
+  const tooltip = (): Promise<string> => seenTooltip(person);
   const says = "Settings";
   for (const _ of ["first", "again"]) {
     await page.mouse.move(5, 5);
@@ -75,7 +69,7 @@ test("a tooltip comes for a mouse from the page, and goes with it", inBrowser, a
   assert.ok(nothing);
   await page.mouse.move(nothing.x, nothing.y);
   assert.equal(await valueAtLast(tooltip, ""), "");
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(longerThanAnyWait);
   assert.equal(await tooltip(), "", "where nothing is, the panel does not explain itself");
   await page.mouse.move(key.x, key.y);
   await page.mouse.down();
@@ -107,11 +101,11 @@ test("while a person writes, no help stands over the page", inBrowser, async () 
   await person.write("Wider");
   const helpOverPage = (): Promise<string | undefined> =>
     person.look((root) => root.querySelector(".tip:popover-open")?.textContent ?? undefined);
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(longerThanAnyWait);
   assert.equal(await helpOverPage(), undefined, "after a mark by key");
   await page.reload();
   await person.sees("Add");
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(longerThanAnyWait);
   assert.equal(await helpOverPage(), undefined, "after a reload");
 });
 

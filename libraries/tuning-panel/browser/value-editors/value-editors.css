@@ -152,10 +152,8 @@
   box-shadow: inset 0 0 0 1px var(--shade-light);
 }
 @media (forced-colors: active) {
-  .swatch-paint,
-  .swatch-other {
-    forced-color-adjust: none;
-    border: 1px solid CanvasText;
+  .number-window:has([aria-invalid="true"]) {
+    border: 2px dashed CanvasText;
   }
 }
 .swatch-other {
