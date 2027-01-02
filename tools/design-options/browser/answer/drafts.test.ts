@@ -10,7 +10,6 @@ import {
 } from "../../core/answer.ts";
 import { changedRound, smallRound } from "../../node/fixtures/small-round.ts";
 import { openDrafts, passingShelf, sortDrafts } from "./drafts.ts";
-import { inOption } from "./edits.ts";
 import { takeDraft, unsavedIn } from "./merge-draft.ts";
 import { openSession } from "./session.ts";
 
@@ -106,7 +105,9 @@ test("Words for an option that was added after the draft was written vanished.",
   const { goesOn } = sortDrafts([draft], saved);
   assert.ok(goesOn);
   const session = openSession(goesOn.answer, () => undefined);
-  session.write(inOption(added, (own) => Object.assign(own, { words: "Softer foam." })));
+  session.write((answer) => {
+    Object.assign(optionIn(answer, added) as AnsweredOption, { words: "Softer foam." });
+  });
   assert.equal(optionIn(session.now, added)?.words, "Softer foam.");
   assert.equal(ripples(session.now).words, "Too white.");
 });
