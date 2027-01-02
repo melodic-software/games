@@ -49,6 +49,30 @@ suite("what a page hands over", () => {
     },
   );
 
+  test("a collapsed panel shows on its key that a comment is being sent", inBrowser, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const { open } = await openLoop(cleanUp);
+    const page = await open("/game");
+    await handOverLatePicture(page);
+    const person = await personAt(page);
+    await person.press("Collapse");
+    await person.press("Point");
+    await person.mark(400, 300);
+    await person.write("Faster");
+    const key = (): Promise<unknown> =>
+      person.look((root) => {
+        const [one] = [...root.querySelectorAll("button")].filter(
+          ({ ariaLabel }) => ariaLabel === "Expand",
+        );
+        const words = one && (one.ariaDescription || one.title || one.ariaLabel);
+        return [words, one?.querySelectorAll(".icon-versions").length];
+      });
+    await page.keyboard.press("Control+Enter");
+    await valueAtLast(key, ["Sending", 1]);
+    await person.seesAllSent();
+    assert.deepEqual(await key(), ["Expand", 0]);
+  });
+
   test(
     "a mark on a thing that a game draws names it, follows it and misses it",
     inBrowser,

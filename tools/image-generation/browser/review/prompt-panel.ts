@@ -1,4 +1,4 @@
-import { cap, make, quietKey, say } from "@melodic-software/design-system";
+import { button, make, quietButton, say } from "@melodic-software/design-system";
 import { sentencesOf } from "@melodic-software/localization";
 
 import type { Round } from "./session.ts";
@@ -17,7 +17,7 @@ export function askedFor() {
   const title = make("h2", { class: "title" });
   const words = make("div", { class: "asked-words" });
   const whole = make("p", { class: "asked-whole", hidden: true });
-  const close = cap(
+  const close = button(
     { words: word("controls.close"), shortcut: word("key.escape") },
     () => sheet.close(),
     "small",
@@ -34,7 +34,7 @@ export function askedFor() {
     }
   });
   const open = (): void => sheet.showModal();
-  const line = quietKey({ words: word("asked.readAll"), shortcut: "R", class: "asked" }, open);
+  const line = quietButton({ words: word("asked.readAll"), shortcut: "R", class: "asked" }, open);
   line.prepend(start);
   return {
     line,

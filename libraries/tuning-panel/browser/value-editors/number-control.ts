@@ -1,4 +1,4 @@
-import { fader } from "@melodic-software/design-system";
+import { slider } from "@melodic-software/design-system";
 import { digits, readSetting, signOf } from "@melodic-software/tuning-values/value.ts";
 import type { Spot, ValueBook } from "@melodic-software/tuning-values/value-store.ts";
 
@@ -6,11 +6,11 @@ import { word } from "../strings.ts";
 import type { Control } from "./control.ts";
 import { writtenField } from "./text-field.ts";
 
-/** A fader for the hand and a window for the exact number. Typing on the fader fills the window. */
+/** A slider for the hand and a window for the exact number. Typing on the slider fills the window. */
 export function numberControl(book: ValueBook, spot: Spot): Control {
   const value = book.valueOf(spot);
   const { min = 0, max = 100, step = 1 } = value;
-  const slide = fader({
+  const slide = slider({
     name: value.label,
     scale: { min, max, step },
     now: Number(book.now(spot)),

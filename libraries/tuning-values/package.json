@@ -12,7 +12,6 @@
   },
   "exports": {
     ".": "./core/index.ts",
-    "./changes-file.ts": "./core/changes-file.ts",
     "./fixture-values.ts": "./core/fixtures/fixture-values.ts",
     "./value-store.ts": "./core/value-store.ts",
     "./value.ts": "./core/value.ts",

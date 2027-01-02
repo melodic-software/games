@@ -94,3 +94,37 @@ test("What was said on another day is not told again", () => {
   events.close();
   assert.deepEqual(heard, []);
 });
+
+test("Nobody was told what was said about an option that the round no longer has.", () => {
+  const { heard, events, start } = listen(60_000);
+  const foam = { ...optionIn(start, ripples), id: "foam", name: "Foam" };
+  const sky = { ...optionIn(start, ripples), id: "red", name: "Red", verdict: "almost" };
+  const [water] = start.questions;
+  const answer = {
+    ...start,
+    questions: [
+      { ...water, options: [...(water?.options ?? []), { ...foam, words: "Softer." }] },
+      { id: "sky", question: "Which sky?", options: [sky] },
+    ],
+  } as DesignAnswer;
+  events.hear(answer);
+  assert.deepEqual(
+    heard.map(({ text }) => text),
+    [
+      "Foam, no longer asked. “Softer.” (What does the water look like? 0 of 2 answered)",
+      "Red, no longer asked: Almost. (Which sky? 0 of 2 answered)",
+    ],
+  );
+  assert.deepEqual(heard[1]?.data, {
+    question: "sky",
+    option: "red",
+    round: "frog-1",
+    verdict: "almost",
+    answered: 0,
+    of: 2,
+    isFinished: false,
+    file: "/answers/frog-1.json",
+  });
+  events.close();
+  assert.equal(heard.length, 2);
+});

@@ -1,4 +1,11 @@
-import { keepInside, make, placeBeside, say, windowBox } from "@melodic-software/design-system";
+import {
+  keepInside,
+  make,
+  placeBeside,
+  say,
+  watchSizes,
+  windowBox,
+} from "@melodic-software/design-system";
 
 import { claimOf, letterOf, readCallout, sourcesIn } from "#core/callout.ts";
 import type { MovedMark, PlaceState, Places } from "#core/contracts.ts";
@@ -7,7 +14,7 @@ import { answerTo as answerOf } from "#core/own-targets.ts";
 import { type Box, isTouching, pathOf, sidesOf } from "#core/shapes.ts";
 
 import { calloutsHere } from "../../callouts-here.ts";
-import { quietKey } from "../../keys.ts";
+import { quietButton } from "../../keys.ts";
 import type { Answering, AroundCallouts, CalloutSlice, CalloutsOnPage, View } from "../../slice.ts";
 import { word } from "../../strings.ts";
 import { boxOf } from "../../surface/box-of.ts";
@@ -67,6 +74,8 @@ const boxesOf = (at: CalloutPlace): Box[] => {
   return [at.is === "card" ? at.box : { ...at.at, width: badgeSize, height: badgeSize }];
 };
 const corner = (): Box => ({ x: 0, y: innerHeight, width: 0, height: 0 });
+const isAtMark = (one: Node): boolean =>
+  one instanceof HTMLElement && one.dataset.position === "mark";
 const isInWindow = (box: Box): boolean =>
   box.width > 0 && isTouching(box, { x: 0, y: 0, width: innerWidth, height: innerHeight });
 
@@ -99,9 +108,9 @@ const nodeOf = ({ badge, card }: Shown): HTMLElement =>
   badge.hidden || card.hasAttribute("data-shown") ? card : badge;
 
 function openCallouts(around: AroundCallouts) {
-  const { screen, host, panel, editor, comment, goTo, moved } = around;
+  const { screen, host, panel, windows, comment, goTo, moved } = around;
   screen.wear(styles);
-  const more = quietKey(
+  const more = quietButton(
     {
       words: "",
       icon: "spot",
@@ -142,11 +151,15 @@ function openCallouts(around: AroundCallouts) {
       event.stopPropagation();
     }
   });
-  const newSize = new ResizeObserver(() => place());
+  const follow = (changed: readonly Node[]): void =>
+    changed.every(isAtMark) ? putCount() : place();
+  const newSize = watchSizes(follow);
+  const newPlace = new MutationObserver((changes) => {
+    const isMoved = changes.some(({ attributeName }) => attributeName === "data-position");
+    follow(isMoved ? [panel] : changes.map(({ target }) => target));
+  });
+  const watched = new Set<HTMLElement>();
   let besideCount: Taken = { used: [], panels: [] };
-  const editorSize = new ResizeObserver(() => putCount());
-  const editorPlace = new MutationObserver(() => putCount());
-  const panelPlace = new MutationObserver(() => place());
 
   function draw(callout: Callout, index: number): Shown {
     const { id } = callout;
@@ -164,7 +177,7 @@ function openCallouts(around: AroundCallouts) {
       make(
         "header",
         { class: "callout-head" },
-        make("b", { class: `callout-letter${kind}` }, letter),
+        make("b", { class: `badge callout-letter${kind}` }, letter),
         make(
           "div",
           { class: "callout-said" },
@@ -181,10 +194,10 @@ function openCallouts(around: AroundCallouts) {
               ),
           trouble,
         ),
-        quietKey({ words: "", icon: "comment", name: word("callout.comment", { letter }) }, () =>
+        quietButton({ words: "", icon: "comment", name: word("callout.comment", { letter }) }, () =>
           comment(answerTo(callout)),
         ),
-        quietKey({ words: "", icon: "close", name: word("callout.close", { letter }) }, () =>
+        quietButton({ words: "", icon: "close", name: word("callout.close", { letter }) }, () =>
           close(id),
         ),
       ),
@@ -197,11 +210,11 @@ function openCallouts(around: AroundCallouts) {
       "button",
       {
         type: "button",
-        class: `callout-badge${kind}`,
+        class: `badge callout-badge${kind}`,
         title: name,
         "aria-label": `${name}: ${claimOf(callout)}`,
       },
-      letter,
+      make("span", {}, letter),
     );
     badge.addEventListener("click", () => toggle(id));
     const target = callout.target[0].id;
@@ -411,7 +424,7 @@ function openCallouts(around: AroundCallouts) {
   }
   function putCount(): void {
     const { panels } = besideCount;
-    const used = [...besideCount.used, ...(isSeen(editor) ? [boxOf(editor)] : [])];
+    const used = [...besideCount.used, ...windows().filter(isAtMark).map(boxOf)];
     more.hidden = away.length === 0;
     if (more.hidden) {
       return;
@@ -478,7 +491,8 @@ function openCallouts(around: AroundCallouts) {
       return;
     }
     const focused = focusedNow();
-    putAround([boxOf(panel)].filter(isInWindow), isAtRest);
+    const fixed = windows().filter((one) => !isAtMark(one));
+    putAround(fixed.map(boxOf).filter(isInWindow), isAtRest);
     if (focused && !isSeen(focused)) {
       const last = shown.find(({ card, badge }) => badge === focused || card.contains(focused));
       keepFocusNear(last ?? (opened && shownWith(opened.id)));
@@ -549,9 +563,17 @@ function openCallouts(around: AroundCallouts) {
 
   function stopWatching(): void {
     newSize.disconnect();
-    editorSize.disconnect();
-    editorPlace.disconnect();
-    panelPlace.disconnect();
+    newPlace.disconnect();
+    watched.clear();
+  }
+  function watchWindows(): void {
+    for (const one of shown.length > 0 ? windows() : []) {
+      if (!watched.has(one)) {
+        watched.add(one);
+        newSize.observe(one);
+        newPlace.observe(one, { attributeFilter: ["style", "data-position"] });
+      }
+    }
   }
   function announce(words: string): void {
     clearTimeout(telling);
@@ -566,6 +588,7 @@ function openCallouts(around: AroundCallouts) {
       const one = shownWith(id);
       return one && nodeOf(one);
     },
+    boxes: () => shown.map(nodeOf).filter(isSeen).map(boxOf),
     answerTo,
     under: (areas) =>
       shown
@@ -591,6 +614,7 @@ function openCallouts(around: AroundCallouts) {
       const all = calloutsHere(view);
       const next = JSON.stringify(all.map(({ id }) => id));
       if (next === given) {
+        watchWindows();
         return;
       }
       given = next;
@@ -602,10 +626,7 @@ function openCallouts(around: AroundCallouts) {
         ...shown.flatMap(({ card, badge }) => [card, badge]),
       );
       if (shown.length > 0) {
-        newSize.observe(panel);
-        editorSize.observe(editor);
-        editorPlace.observe(editor, { attributeFilter: ["style"] });
-        panelPlace.observe(panel, { attributeFilter: ["style", "data-position"] });
+        watchWindows();
         for (const { card } of shown) {
           newSize.observe(card);
         }

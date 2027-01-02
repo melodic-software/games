@@ -1,17 +1,18 @@
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash, randomBytes } from "node:crypto";
+import { createReadStream, mkdirSync, readFileSync, truncateSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { pipeline } from "node:stream/promises";
 import { test } from "node:test";
 
 import { whyNoChromium } from "@melodic-software/browser-launcher/newest-chromium.ts";
 import type { Page } from "playwright-core";
 
-import { limits } from "../core/limits.ts";
 import { openLoop, openWholeLoop } from "./fixtures/loop.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { seePicture } from "./fixtures/picture.ts";
 
+const largeBytes = 25 * 1024 * 1024;
 const inBrowser = { skip: whyNoChromium(), timeout: 30_000 };
 
 async function drop(
@@ -48,7 +49,7 @@ test(
     });
     const person = await personAt(page);
     const largest = join(folder, "largest.bin");
-    writeFileSync(largest, randomBytes(limits.fileBytes));
+    writeFileSync(largest, randomBytes(largeBytes));
     await person.press("Point");
     await person.mark(60, 60);
     await drop(page, person, field, largest);
@@ -138,7 +139,7 @@ test("the keys stay under the pointer while a file is kept", inBrowser, async ()
   const page = await open("/page");
   const person = await personAt(page);
   const large = join(folder, "all-the-measurements-of-this-year.bin");
-  writeFileSync(large, randomBytes(limits.fileBytes));
+  writeFileSync(large, randomBytes(largeBytes));
   const heightOfEditor = (): Promise<number | undefined> =>
     person.look((root) => root.querySelector(".editor")?.getBoundingClientRect().height);
   await person.press("Point");
@@ -156,7 +157,7 @@ test("a comment that is opened again too early keeps its file", inBrowser, async
   const page = await open("/page");
   const person = await personAt(page);
   const large = join(folder, "large.bin");
-  writeFileSync(large, randomBytes(limits.fileBytes));
+  writeFileSync(large, randomBytes(largeBytes));
   await person.press("Point");
   await person.mark(60, 60);
   await person.write("One");
@@ -252,7 +253,7 @@ test("another window does not give a file up while it is still coming", inBrowse
   const other = await personAt(popup);
   await page.bringToFront();
   const large = join(folder, "large.bin");
-  writeFileSync(large, randomBytes(limits.fileBytes));
+  writeFileSync(large, randomBytes(largeBytes));
   await person.press("Whole page");
   await person.write("See the file");
   await drop(page, person, field, large);
@@ -265,40 +266,53 @@ test("another window does not give a file up while it is still coming", inBrowse
   assert.deepEqual(missingFiles, ["large.bin"]);
 });
 
-test(
-  "the person is told of each file that did not come along, until they do something",
-  inBrowser,
-  async () => {
-    await using cleanUp = new AsyncDisposableStack();
-    const { open, ask, folder } = await openLoop(cleanUp);
-    const page = await open("/page");
-    const person = await personAt(page);
-    const [first, second, large] = ["first.bin", "second.bin", "large.bin"].map((name) =>
-      join(folder, name),
-    ) as [string, string, string];
-    writeFileSync(first, Buffer.alloc(limits.fileBytes + 1));
-    writeFileSync(second, Buffer.alloc(limits.fileBytes + 1));
-    writeFileSync(large, randomBytes(limits.fileBytes));
-    await person.press("Point");
-    await person.mark(60, 60);
-    await drop(page, person, field, first, large, second);
-    await person.sees("Saving file");
-    await person.seesNoLonger("Saving file");
-    await person.sees(
-      "first.bin exceeds the limit of 25 MB. second.bin exceeds the limit of 25 MB.",
-    );
+test("a file that was lost with a reload is named until it is sent", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open, ask, folder } = await openLoop(cleanUp);
+  const page = await open("/page");
+  const person = await personAt(page);
+  const large = join(folder, "large.bin");
+  writeFileSync(large, randomBytes(largeBytes));
+  await person.press("Point");
+  await person.mark(60, 60);
+  await person.write("See the file");
+  await drop(page, person, field, large);
+  await person.sees("Saving file");
+  await page.reload();
+  const again = await personAt(page);
+  await again.sees("Not saved: large.bin. Add it again if you need it.");
+  assert.equal(await again.words("Comment"), "See the file");
+  await again.press("Send now");
+  await again.sees("Sent · Not saved: large.bin");
+  const { missingFiles } = (await ask({ word: "comments", comment: "c1" })).comment;
+  assert.deepEqual(missingFiles, ["large.bin"]);
+});
 
-    await person.press("Leave out large.bin");
-    await person.write("See the file");
-    await drop(page, person, field, large);
-    await person.sees("Saving file");
-    await page.reload();
-    const again = await personAt(page);
-    await again.sees("Not saved: large.bin. Add it again if you need it.");
-    assert.equal(await again.words("Comment"), "See the file");
-    await again.press("Send now");
-    await again.sees("Sent · Not saved: large.bin");
-    const { missingFiles } = (await ask({ word: "comments", comment: "c1" })).comment;
-    assert.deepEqual(missingFiles, ["large.bin"]);
-  },
-);
+const hashOf = async (path: string): Promise<string> => {
+  const hash = createHash("sha256");
+  await pipeline(createReadStream(path), hash);
+  return hash.digest("hex");
+};
+test("neither the size nor the number of files has a limit", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open, ask, folder } = await openLoop(cleanUp);
+  const page = await open("/page");
+  const person = await personAt(page);
+  const film = join(folder, "film.bin");
+  writeFileSync(film, randomBytes(1_000_000));
+  truncateSync(film, 60_000_000);
+  const notes = Array.from({ length: 24 }, (_, at) => join(folder, `note-${at}.txt`));
+  for (const note of notes) {
+    writeFileSync(note, note);
+  }
+  await person.press("Point");
+  await person.mark(60, 60);
+  await drop(page, person, field, film, ...notes);
+  await person.sees("note-23.txt");
+  await person.seesNoLonger("Saving file");
+  await person.press("Send now");
+  await person.sees("Sent");
+  const { files } = (await ask({ word: "comments", comment: "c1" })).comment;
+  assert.equal(files.length, 25);
+  assert.equal(await hashOf(files[0].path), await hashOf(film));
+});

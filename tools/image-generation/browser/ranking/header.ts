@@ -1,4 +1,4 @@
-import { cap, make, quietKey, say } from "@melodic-software/design-system";
+import { button, make, quietButton, say } from "@melodic-software/design-system";
 
 import type { Take } from "./keyboard-shortcuts.ts";
 import { word } from "./strings.ts";
@@ -7,13 +7,13 @@ import { word } from "./strings.ts";
 export function openStrip(winners: HTMLElement, take: Take) {
   const question = make("p", { class: "question", role: "status" });
   const count = make("p", { class: "count" });
-  const keys = quietKey({ words: word("strip.keys"), shortcut: "?" }, () =>
+  const keys = quietButton({ words: word("strip.keys"), shortcut: "?" }, () =>
     take({ does: "guide" }),
   );
-  const back = quietKey({ words: word("strip.back"), shortcut: word("key.backspace") }, () =>
+  const back = quietButton({ words: word("strip.back"), shortcut: word("key.backspace") }, () =>
     take({ does: "undo" }),
   );
-  const finish = cap(
+  const finish = button(
     { words: word("strip.finish"), shortcut: word("key.enter") },
     () => take({ does: "finish" }),
     "go",

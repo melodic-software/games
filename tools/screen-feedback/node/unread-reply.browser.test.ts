@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { offMiddle, signsIn } from "@melodic-software/browser-fixtures/ink.ts";
 import type { Page } from "playwright-core";
 
 import { type Loop, openLoop } from "./fixtures/loop.ts";
@@ -38,7 +39,8 @@ async function sendOne(loop: Loop, page: Page, person: Person): Promise<void> {
   const [{ id }] = (await loop.ask({ word: "listen" })).batches;
   await loop.ask({ word: "ack", batch: id });
 }
-const answer = (loop: Loop, status: "in-progress" | "question", text: string): Promise<unknown> =>
+type Status = "in-progress" | "question" | "declined" | "done";
+const answer = (loop: Loop, status: Status, text: string): Promise<unknown> =>
   loop.ask({ word: "reply", replies: [{ comment: "c1", status, text }] });
 
 test("a new reply has a dot in every tab until its conversation was seen", inBrowser, async () => {
@@ -185,4 +187,23 @@ test("with the colors of the system, the dot of a new reply is still seen", inBr
     );
   });
   assert.deepEqual(areSeen, [true, true]);
+});
+
+test("no status moves the number of a comment in its circle", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const loop = await openLoop(cleanUp);
+  const page = await loop.open("/page");
+  const person = await personAt(page);
+  await sendOne(loop, page, person);
+  await person.press("All");
+  for (const status of ["in-progress", "question", "declined", "done"] as const) {
+    await answer(loop, status, `Now ${status}`);
+    await person.sees(`Now ${status}`);
+    await page.waitForTimeout(300);
+    const numbers = (await person.look(signsIn)).filter(({ name }) =>
+      /^1,badge.*number/.test(name),
+    );
+    assert.ok(numbers.length > 0, status);
+    assert.deepEqual(await offMiddle(page, numbers), [], status);
+  }
 });

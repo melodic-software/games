@@ -2,14 +2,14 @@ import { make, say } from "@melodic-software/design-system";
 
 import { detailsOf, type PageState } from "../../core/details.ts";
 import { threadIdOf } from "../../core/log.ts";
-import { quietKey } from "../keys.ts";
+import { quietButton } from "../keys.ts";
 import type { Desk, Draft, View } from "../slice.ts";
 import { word } from "../strings.ts";
 
 export function restoreState({ page }: Pick<Desk, "page">) {
   let state: PageState | undefined;
   const told = make("p", { class: "told", role: "status" });
-  const key = quietKey(
+  const key = quietButton(
     { words: word("state.restore"), icon: "undo", name: word("state.restore") },
     () => void restore(),
   );

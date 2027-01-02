@@ -76,7 +76,7 @@
     },
     "acknowledged": {
       "type": "object",
-      "description": "The agent has stored the batch on its side.",
+      "description": "The agent has read the batch.",
       "additionalProperties": false,
       "required": ["type", "batch", "at"],
       "properties": {
@@ -100,7 +100,7 @@
     },
     "calloutsReplaced": {
       "type": "object",
-      "description": "Takes the place of all callouts that the page showed before.",
+      "description": "Replaces all callouts that the page showed before.",
       "additionalProperties": false,
       "required": ["type", "page", "at", "callouts"],
       "properties": {
@@ -112,7 +112,7 @@
     },
     "requested": {
       "type": "object",
-      "description": "The newest request about a page takes the place of the one before.",
+      "description": "The newest request about a page replaces the one before.",
       "additionalProperties": false,
       "required": ["type", "request"],
       "properties": { "type": { "const": "requested" }, "request": { "$ref": "#/$defs/request" } }
@@ -917,7 +917,7 @@
         "action": { "const": "key" },
         "key": {
           "type": "string",
-          "description": "Such as Enter or Ctrl+S. A letter alone is told as character, because it can be a part of typed text."
+          "description": "Such as Enter or Ctrl+S. A letter alone is recorded as character, because it can be a part of typed text."
         }
       }
     },

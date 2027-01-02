@@ -1,4 +1,4 @@
-import { cap, make, say, setWords, softEnd } from "@melodic-software/design-system";
+import { button, make, say, setWords, softEnd } from "@melodic-software/design-system";
 
 import { type DesignAnswer, hasBegun, type Place } from "../../core/answer.ts";
 import { progressIn } from "../../core/navigation.ts";
@@ -6,12 +6,14 @@ import { everyOption, type Plan, type PlannedQuestion } from "../../core/plan.ts
 import { fitRows, fitTiles } from "../options/fit-tiles.ts";
 import { optionTile } from "../options/option-tile.ts";
 import { word } from "../strings.ts";
+import { goneIn } from "../summary/kept-parts.ts";
 
 interface Given {
   readonly plan: Plan;
   readonly go: (place: Place) => void;
   readonly goToQuestion: (question: string) => void;
   readonly begin: () => void;
+  readonly seeGone: () => void;
 }
 
 const listOf = (lines: readonly string[]): HTMLElement =>
@@ -46,7 +48,7 @@ function wordsBefore({ title, purpose, before, more }: Plan, only?: PlannedQuest
 }
 
 /** Where a round begins: what a person must know, and every question with its pictures. */
-export function openOverview({ plan, go, goToQuestion, begin }: Given) {
+export function openOverview({ plan, go, goToQuestion, begin, seeGone }: Given) {
   const only = plan.questions.length === 1 ? plan.questions[0] : undefined;
   const preparing = make("p", { class: "getting-ready", role: "status" });
   const questions = make("div", { class: "questions" });
@@ -57,7 +59,13 @@ export function openOverview({ plan, go, goToQuestion, begin }: Given) {
     ? fitTiles({ place: list, tiles: questions })
     : fitRows({ place: list, tiles: questions }, { rows: plan.questions.length, most });
   const before = wordsBefore(plan, only);
-  const beginKey = cap({ words: "", shortcut: word("key.enter") }, begin, "go");
+  const beginKey = button({ words: "", shortcut: word("key.enter") }, begin, "go");
+  const gone = make(
+    "p",
+    { class: "gone" },
+    `${word("overview.gone")} `,
+    make("button", { type: "button", class: "more", onclick: seeGone }, word("overview.seeGone")),
+  );
   const node = make(
     "article",
     { class: `overview takes-hands${only ? " is-one" : ""}`, tabindex: "-1" },
@@ -65,6 +73,7 @@ export function openOverview({ plan, go, goToQuestion, begin }: Given) {
       "section",
       { class: "before" },
       before.words,
+      gone,
       make("div", { class: "begin" }, beginKey),
       preparing,
     ),
@@ -101,6 +110,7 @@ export function openOverview({ plan, go, goToQuestion, begin }: Given) {
     },
     show(answer: DesignAnswer): void {
       setWords(beginKey, word(hasBegun(answer) ? "overview.goOn" : "overview.begin"));
+      gone.hidden = goneIn(plan, answer).length === 0;
       questions.replaceChildren(
         ...(only
           ? tilesOf(only, answer, "32vw")

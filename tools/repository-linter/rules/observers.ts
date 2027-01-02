@@ -1,5 +1,5 @@
 import type { Report } from "../report.ts";
-import { type HeldFiles, lineOf, matches, readText } from "../repository.ts";
+import { type HeldFiles, lineOf, matches, readText, selectedFiles } from "../repository.ts";
 import { isVendored, parentFoldersOf } from "../settings.ts";
 import { type Node, nameOf, nodesIn, type Place } from "../syntax-tree.ts";
 
@@ -123,9 +123,10 @@ function missingTeardowns(path: string, text: string) {
   });
 }
 
-export function checkObservers({ files, root, settings }: HeldFiles, report: Report): void {
+export function checkObservers(held: HeldFiles, report: Report): void {
+  const { root, settings } = held;
   const productionFiles = parentFoldersOf(settings).map((parent) => `${parent}/**/*.ts`);
-  const production = files.filter(
+  const production = selectedFiles(held).filter(
     (path) =>
       matches(path, productionFiles) && !matches(path, testFiles) && !isVendored(settings, path),
   );

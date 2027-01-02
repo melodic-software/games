@@ -78,12 +78,12 @@ test("what could not be saved stays in the sheet, with the reason", inBrowser, a
   await turnTo(page, "8");
   await page.keyboard.press("Control+s");
   await name.fill("x".repeat(41));
-  await sheet.getByText("Up to 40 letters fit in a name. This one has 41.").waitFor();
+  await sheet.getByText("Up to 40 characters fit in a name. This one has 41.").waitFor();
   assert.ok(await sheet.getByRole("button", { name: "Save" }).isDisabled());
   await name.fill("Gale");
   for (const [contentType, body, told] of [
     ["text/plain", "The shelf is full.", "Not saved. The shelf is full."],
-    ["text/html", "<h1>500</h1>", "Not saved. The program behind this page cannot save."],
+    ["text/html", "<h1>500</h1>", "Not saved. The server cannot save."],
   ] as const) {
     shelf.refusal = { status: 500, contentType, body };
     await page.keyboard.press("Enter");

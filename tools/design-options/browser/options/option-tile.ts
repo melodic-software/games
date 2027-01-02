@@ -31,6 +31,15 @@ export const verdictSign = (verdict: Verdict | null | undefined): HTMLElement =>
     verdict ? icon(markOf[verdict].icon) : undefined,
   );
 
+/** An answer as its sign and its word. */
+export const verdictLabel = (verdict: Verdict): HTMLElement =>
+  make(
+    "span",
+    { class: "verdict-sign", "data-verdict": verdict },
+    verdictSign(verdict),
+    make("span", { class: "verdict-word" }, word(`verdict.${verdict}`)),
+  );
+
 function kindOf({ options }: PlannedQuestion, show: PlannedShow | undefined): string | undefined {
   const faces = options.map((option) => faceOf(option)?.isLive);
   if (!show || !faces.includes(true) || !faces.includes(false)) {
@@ -55,21 +64,14 @@ export function optionTile(
       "span",
       { class: "tile-picture" },
       smallPicture(show, { wide }),
-      kind ? make("small", {}, kind) : undefined,
+      kind ? make("small", { class: "badge" }, kind) : undefined,
     ),
     make(
       "span",
       { class: "tile-name" },
       make("kbd", {}, String(question.options.indexOf(option) + 1)),
       make("b", {}, option.name),
-      verdict
-        ? make(
-            "span",
-            { class: "verdict-sign", "data-verdict": verdict },
-            verdictSign(verdict),
-            make("span", { class: "verdict-word" }, word(`verdict.${verdict}`)),
-          )
-        : undefined,
+      verdict ? verdictLabel(verdict) : undefined,
       isStillOpen
         ? make("span", { class: "verdict-sign is-open" }, word("verdict.open"))
         : undefined,

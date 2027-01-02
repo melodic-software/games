@@ -1,6 +1,6 @@
 import { make, type OwnIcon } from "@melodic-software/design-system";
 
-import { quietKey } from "../keys.ts";
+import { quietButton } from "../keys.ts";
 import type { PanelPart, Tool } from "../slice.ts";
 import { word } from "../strings.ts";
 
@@ -11,7 +11,7 @@ export function offeredTools(parts: readonly PanelPart[]) {
   const keys = parts.flatMap((part) => (part.tools ? [{ ...part, tools: part.tools }] : []));
   let offered: Names = [];
   let isOpen = false;
-  const all = quietKey(
+  const all = quietButton(
     {
       words: "",
       icon: more,
