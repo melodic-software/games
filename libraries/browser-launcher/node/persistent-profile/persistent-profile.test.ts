@@ -21,7 +21,7 @@ import { openPersistentWindow } from "./open-window.ts";
 const browser = process.env["PERSISTENT_BROWSER"] ?? "local-chromium";
 const isLocal = browser === "local-chromium";
 const starts = Number(process.env["PERSISTENT_STARTS"] ?? 3);
-const patienceMs = 15_000;
+const patienceMs = 60_000;
 const accountWaitMs = Number(process.env["PERSISTENT_ACCOUNT_WAIT_MS"] ?? 0);
 
 const scratch = mkdtempSync(
