@@ -71,6 +71,8 @@ for (const [width, height, colorScheme] of [
       const { right = 0, bottom = 0 } = root.querySelector(".kind")?.getBoundingClientRect() ?? {};
       return { x: right - 60, y: bottom - 12 };
     });
+    await page.mouse.move(box.x + 5, box.y + 5);
+    await page.waitForTimeout(500);
     await page.mouse.move(row.x, row.y);
     await page.waitForTimeout(1000);
     await show("3-tooltip");
