@@ -38,7 +38,7 @@ export interface Person {
   pinAt(number: string): Promise<Point>;
   isOff(name: string): Promise<void>;
   sees(words: string): Promise<void>;
-  seesNoLonger(words: string): Promise<void>;
+  seesNoLonger(words: string, patience?: number): Promise<void>;
   seesAllSent(): Promise<void>;
   look<Result, Given = undefined>(
     find: (root: ShadowRoot, given: Given) => Result,
@@ -227,6 +227,7 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
     wanted: string,
     isSo: (tool: Tool, given: Given) => boolean,
     given: Given,
+    longest = patienceMilliseconds,
   ): Promise<void> {
     const patience = new AbortController();
     const look = `function (given) {
@@ -248,7 +249,7 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
         await setTimeout(pauseMilliseconds);
       }
     }
-    const isTooLate = setTimeout(patienceMilliseconds, undefined, patience).then(async () => {
+    const isTooLate = setTimeout(longest, undefined, patience).then(async () => {
       const [words, panel] = await ask(
         ({ root, words }) => [
           words().split(/\n+/),
@@ -304,8 +305,8 @@ export async function personAt(page: Page, looksAt: Page | Frame = page): Promis
         given,
       )) as Result,
     sees: (words) => settles(words, (tool, wanted) => tool.words().includes(wanted), words),
-    seesNoLonger: (words) =>
-      settles(`No ${words}`, (tool, unwanted) => !tool.words().includes(unwanted), words),
+    seesNoLonger: (words, patience) =>
+      settles(`No ${words}`, (tool, unwanted) => !tool.words().includes(unwanted), words, patience),
     seesAllSent: () =>
       settles(
         "Nothing waits to be sent",

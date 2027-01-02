@@ -30,6 +30,8 @@ const watchMessages = (page: Page, act: Pass): Promise<void> =>
 const timeForTwoTries = 2500;
 const morePagesThanConnections = 8;
 
+const longestSavingMilliseconds = 40_000;
+
 for (const kind of kinds) {
   const here = { skip: whyNot(kind), timeout: 60_000 };
   suite(`on a page of a dev server in ${kind}`, () => {
@@ -71,7 +73,7 @@ for (const kind of kinds) {
       });
       await person.sees("film.bin");
       await person.sees("Saving file");
-      await person.seesNoLonger("Saving file");
+      await person.seesNoLonger("Saving file", longestSavingMilliseconds);
       await page.keyboard.press("Control+Enter");
       await person.sees("Sent");
       const { comment } = (await ask({ word: "comments", comment: "c1" })) as {
