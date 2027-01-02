@@ -147,7 +147,7 @@ export function valueList(
     empty.hidden = kept === undefined || kept.size > 0;
     say(
       words,
-      find.words ? word("values.notFound", { words: find.words }) : word("values.noneChanged"),
+      find.words ? word("values.notFound", { words: find.words }) : word("values.noneModified"),
     );
   }
 

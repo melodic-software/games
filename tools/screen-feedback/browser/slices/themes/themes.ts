@@ -84,7 +84,7 @@ const themesWindow: PanelSlice<"set" | "changeThemes"> = (desk) => {
     takeBack: { words: word("themes.reset"), icon: "undo", help: word("themes.resetHelp") },
     takenBack: [...lookNames, "theme"],
     startsOpen: true,
-    sets: {
+    presets: {
       all: () => shown?.themes ?? [],
       wear: (theme) => change({ act: "wear", theme }),
       tryOn: (theme) => desk.tryOn(theme?.values),

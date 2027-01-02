@@ -112,7 +112,7 @@ const conversations = fc
     ),
   })
   .map(({ all, minutes }) => ({ all, comments: conversationsOf(all, minutes) }));
-const sorting = fc.constantFrom<SortingName[]>("number", "newest", "status");
+const sorting = fc.constantFrom<SortingName[]>("number", "lastUpdated", "status");
 const always = { seed: 11, numRuns: 1000 };
 
 const ascending = (numbers: readonly number[]): number[] =>
@@ -189,7 +189,7 @@ test("without groups there is one group without a name, also when nothing is fou
   const groupsFor = (wanted: Partial<Wanted>) =>
     groupsOf(all, nameOf, { ...everything, ...wanted });
   assert.deepEqual(groupsFor({}), [{ comments: all }]);
-  assert.deepEqual(groupsFor({ search: "nowhere", sorting: "newest" }), [{ comments: [] }]);
+  assert.deepEqual(groupsFor({ search: "nowhere", sorting: "lastUpdated" }), [{ comments: [] }]);
   assert.deepEqual(groupsFor({ search: "nowhere", sorting: "status" }), []);
 });
 
@@ -211,7 +211,7 @@ test("the newest is by the latest message of anybody, sent or not", () => {
     ],
     [reply(21, 3, { modified: at(40) }), comment(5, "Early", { created: at(5) })],
   );
-  assert.deepEqual(listed(all, { sorting: "newest" }), [3, 2, 4, 1, 5]);
+  assert.deepEqual(listed(all, { sorting: "lastUpdated" }), [3, 2, 4, 1, 5]);
 });
 
 test("grouped by status, what the agent works on comes first, without empty groups", () => {

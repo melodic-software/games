@@ -118,7 +118,7 @@ test(
   },
 );
 
-test("A long list did not say what the other set has.", inBrowser, async (t) => {
+test("A long list did not say what the other one has.", inBrowser, async (t) => {
   const page = await compareKites(t);
   await page.getByRole("button", { name: "Cloth: Nylon" }).click();
   await page.getByRole("menuitem", { name: "Rice paper" }).click();
@@ -127,7 +127,7 @@ test("A long list did not say what the other set has.", inBrowser, async (t) => 
   assert.equal(await row.locator("small").textContent(), "B");
 });
 
-test("the other set is seen for as long as its key is down", inBrowser, async (t) => {
+test("the other one is seen for as long as its key is down", inBrowser, async (t) => {
   const page = await compareKites(t);
   await page.getByRole("radio", { name: "Knotted rope" }).click();
   const now = page.locator(".row [aria-checked=true]", { hasText: /Ribbon|Knotted rope/ });
@@ -139,35 +139,31 @@ test("the other set is seen for as long as its key is down", inBrowser, async (t
   assert.equal(await now.textContent(), "Knotted rope");
 });
 
-test(
-  "Undo while the other set was looked at left the person in that set.",
-  inBrowser,
-  async (t) => {
-    const page = await compareKites(t);
-    await page.getByRole("radio", { name: "Knotted rope" }).click();
-    await page.getByRole("radio", { name: "Off" }).click();
-    await page.keyboard.down("x");
-    await page.locator(".set-b[aria-pressed=true]").waitFor();
-    await page.keyboard.press("Control+z");
-    await page.locator(".set-a[aria-pressed=true]").waitFor();
-    await page.keyboard.up("x");
-    await page.evaluate(async () => {
-      for (let frame = 0; frame < 2; frame += 1) {
-        await new Promise((drawn) => requestAnimationFrame(drawn));
-      }
-    });
-    assert.equal(await page.locator(".set-a").getAttribute("aria-pressed"), "true");
-  },
-);
-
-test("The other set stayed when the browser took the touch away.", inBrowser, async (t) => {
+test("Undo while the other one was looked at left the person in it.", inBrowser, async (t) => {
   const page = await compareKites(t);
   await page.getByRole("radio", { name: "Knotted rope" }).click();
-  const hold = page.locator(".set-keys .button").first();
+  await page.getByRole("radio", { name: "Off" }).click();
+  await page.keyboard.down("x");
+  await page.locator(".slot-b[aria-pressed=true]").waitFor();
+  await page.keyboard.press("Control+z");
+  await page.locator(".slot-a[aria-pressed=true]").waitFor();
+  await page.keyboard.up("x");
+  await page.evaluate(async () => {
+    for (let frame = 0; frame < 2; frame += 1) {
+      await new Promise((drawn) => requestAnimationFrame(drawn));
+    }
+  });
+  assert.equal(await page.locator(".slot-a").getAttribute("aria-pressed"), "true");
+});
+
+test("The other one stayed when the browser took the touch away.", inBrowser, async (t) => {
+  const page = await compareKites(t);
+  await page.getByRole("radio", { name: "Knotted rope" }).click();
+  const hold = page.locator(".compare-keys .button").first();
   await hold.dispatchEvent("pointerdown");
-  await page.locator(".set-b[aria-pressed=true]").waitFor();
+  await page.locator(".slot-b[aria-pressed=true]").waitFor();
   await hold.dispatchEvent("pointercancel");
-  await page.locator(".set-a[aria-pressed=true]").waitFor();
+  await page.locator(".slot-a[aria-pressed=true]").waitFor();
   const now = page.locator(".row [aria-checked=true]", { hasText: /Ribbon|Knotted rope/ });
   assert.equal(await now.textContent(), "Knotted rope");
 });
@@ -196,9 +192,9 @@ test("Among the changed values stood one that was back at its start.", inBrowser
   await page.keyboard.press("Enter");
   await page.locator(".finder .button").click();
   await page.keyboard.press("b");
-  await page.locator(".set-b").click();
+  await page.locator(".slot-b").click();
   await none.waitFor();
-  await page.locator(".set-a").click();
+  await page.locator(".slot-a").click();
   await slider.waitFor();
 
   const { x, y, width, height } = (await slider.boundingBox()) ?? assert.fail("no slider");

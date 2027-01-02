@@ -18,7 +18,7 @@ export interface Slider {
   show(value: number, start?: number): void;
   /** Goes to the nearest step and tells it, as if a hand had moved the thumb there. */
   move(value: number): void;
-  /** A second mark on the same scale, for the other set. */
+  /** A second mark on the same scale, for the other one in a comparison. */
   mark(letter: string, value: number | undefined): void;
   /** Paints the slot from one end to the other, so that it shows what each place gives. */
   tint(colors: readonly string[]): void;

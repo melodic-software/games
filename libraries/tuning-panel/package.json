@@ -6,7 +6,7 @@
   "license": "MIT",
   "exports": {
     ".": "./browser/index.ts",
-    "./keep-sets.ts": "./node/preset-handler.ts"
+    "./keep-presets.ts": "./node/preset-handler.ts"
   },
   "scripts": {
     "example": "vite browser/examples",

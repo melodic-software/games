@@ -3,7 +3,7 @@
   "summary": "Look at several pictures in the same place at once, and judge them",
   "useWhen": [
     "A person chooses between versions of one picture, and has to come closer to all of them",
-    "You want to know whether a picture still reads small, as an outline, or repeated as a tile"
+    "You want to know whether a picture still reads small, as a silhouette, or repeated as a tile"
   ],
   "pieces": {
     "typescript": { "test": ["node", "--test"] }

@@ -22,7 +22,7 @@ test("both lines of a list with changes stand in the middle of its tab", inBrows
   const number = page.locator(".value-panel .number-window input").first();
   await number.fill("10");
   await number.press("Enter");
-  await page.getByRole("radio", { name: /1 changed/ }).waitFor();
+  await page.getByRole("radio", { name: /1 modified/ }).waitFor();
   assert.deepEqual(await offMiddle(page), []);
 });
 test("the pointer changes no field", inBrowser, async (t) => {

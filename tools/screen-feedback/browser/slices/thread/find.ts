@@ -17,7 +17,11 @@ import { word } from "../../strings.ts";
 
 const filters = ["question", "unread", "open", "resolved", "all"] as const satisfies FilterName[];
 const counted = ["question", "unread"] as const satisfies FilterName[];
-const orders = ["number", "newest", "status"] as const satisfies readonly SortingName[];
+const orders = ["number", "lastUpdated", "status"] as const satisfies readonly SortingName[];
+const helpOfOrder: Readonly<Partial<Record<SortingName, string>>> = {
+  number: word("find.numberHelp"),
+  status: word("find.statusHelp"),
+};
 const sortPicture: OwnIcon = {
   name: "sort",
   lines: "M5 3v10M2.7 10.7 5 13l2.3-2.3M11 13V3M8.7 5.3 11 3l2.3 2.3",
@@ -64,7 +68,7 @@ export function openFind({ changed, filter, sort: sortBy, markAllRead }: Around)
       word("find.sort"),
       orders.map((order) => ({
         words: word(`find.${order}`),
-        help: word(`find.${order}Help`),
+        ...(helpOfOrder[order] && { help: helpOfOrder[order] }),
         ...(order === used && { note: word("find.isUsed") }),
         choose: () => sortBy(order),
       })),
@@ -92,7 +96,7 @@ export function openFind({ changed, filter, sort: sortBy, markAllRead }: Around)
         which.note(one, count > 0 ? String(count) : "");
       }
       markAll.hidden = filter !== "unread" || !known.some((one) => passes("unread", one, lastRead));
-      sort.title = `${word(`find.${sorting}`)}: ${word(`find.${sorting}Help`)}`;
+      sort.title = [word(`find.${sorting}`), helpOfOrder[sorting] ?? []].flat().join(": ");
       for (const control of [search, sort]) {
         control.disabled = known.length === 0;
       }

@@ -1,6 +1,6 @@
 import { mistakesIn } from "../core/check-request.ts";
 import { lineFor } from "../core/mistake.ts";
-import type { FromAuthor } from "./from-author.ts";
+import type { FromPage } from "./from-page.ts";
 import { watchPasswords } from "./surface/shown-passwords.ts";
 import { type Destination, openWithDelivery } from "./with-delivery.ts";
 
@@ -9,7 +9,7 @@ export type { Arrival, Delivery } from "../core/deliver.ts";
 export { picturesOf } from "../core/files.ts";
 export type { Comment, Reply, Response } from "../core/generated/feedback-log.ts";
 export { textOf } from "../core/text.ts";
-export type { FromAuthor } from "./from-author.ts";
+export type { FromPage } from "./from-page.ts";
 export type { Destination, ReadFile } from "./with-delivery.ts";
 
 /**
@@ -26,14 +26,14 @@ export const openInPage = ({
   request,
   callouts,
   ...destination
-}: Destination & FromAuthor & { readonly storageName: string }): void =>
+}: Destination & FromPage & { readonly storageName: string }): void =>
   openWithDelivery(destination, {
     storageName: `screen-feedback ${storageName}`,
     loadCamera: () => import("./picture/page-picture.ts"),
     wasPassword: watchPasswords(new AbortController().signal),
     isPointing: false,
     isAsked: true,
-    async fromAuthor(offered) {
+    async fromPage(offered) {
       const mistakes = request ? mistakesIn(request, offered) : [];
       if (mistakes.length > 0) {
         throw new Error(mistakes.map(lineFor).join("\n"));

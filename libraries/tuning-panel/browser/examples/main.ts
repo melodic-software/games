@@ -1,8 +1,8 @@
 import { keyHelp, make, openScreen, quietButton, windowBox } from "@melodic-software/design-system";
 import {
   openValuePanel,
+  type PresetStore,
   readShort,
-  type SetStore,
   ValueBook,
   type Values,
   valueRow,
@@ -11,7 +11,7 @@ import { kites, paint, sky } from "@melodic-software/tuning-values/fixture-value
 
 import { kiteBox, paintKite, paintSky, settingsOf } from "./kite-drawing.ts";
 
-const shareAcrossWindow = { alone: 0.36, setA: 0.22, setB: 0.5 };
+const shareAcrossWindow = { alone: 0.36, slotA: 0.22, slotB: 0.5 };
 
 const canvas = make("canvas");
 const styles = new URL("./page.css", import.meta.url).href;
@@ -27,19 +27,19 @@ const picture = screen.drawing(() => {
   const settings = (slot?: "A" | "B") =>
     settingsOf(panel.valuesOf("kites", slot), panel.valuesOf("paint", slot));
   if (isBoth) {
-    paintKite(pen, settings("A"), shareAcrossWindow.setA);
-    paintKite(pen, settings("B"), shareAcrossWindow.setB);
+    paintKite(pen, settings("A"), shareAcrossWindow.slotA);
+    paintKite(pen, settings("B"), shareAcrossWindow.slotB);
   } else {
     paintKite(pen, settings(), shareAcrossWindow.alone);
   }
 });
 
 const saved = new Map<string, { name: string; values: Values }[]>();
-const store: SetStore = {
+const store: PresetStore = {
   longestName: 40,
   list: async (subject) => saved.get(subject) ?? [],
-  async save(subject, set) {
-    saved.set(subject, [...(saved.get(subject) ?? []), set]);
+  async save(subject, preset) {
+    saved.set(subject, [...(saved.get(subject) ?? []), preset]);
   },
 };
 const panel = openValuePanel(screen, {

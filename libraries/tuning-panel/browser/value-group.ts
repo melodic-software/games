@@ -57,7 +57,7 @@ function valueGroup(book: ValueBook, name: string, rows: readonly Row[], isOpen:
       node.classList.toggle("folded", !isUnfolded);
       head.setAttribute("aria-expanded", String(isUnfolded));
       say(unit, sharedUnit(book, seen));
-      say(changed, count > 0 ? word("values.countChanged", { count }) : "");
+      say(changed, count > 0 ? word("values.countModified", { count }) : "");
       for (const row of rows) {
         row.node.hidden = !seen.includes(row);
       }
