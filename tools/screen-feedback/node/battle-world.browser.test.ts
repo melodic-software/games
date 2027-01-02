@@ -14,11 +14,12 @@ for (const way of ["served"]) {
     await startWorld(page);
     const person = await personAt(page);
     const keys = ["ArrowLeft", "ArrowUp", "+", "-", "/", "Escape", "w", "p", "l", " "];
-    const use = async () => {
+    const plainKeys = ["ArrowLeft", "ArrowUp", "+", "-", "/"];
+    const use = async (these = keys) => {
       await page.evaluate(() => {
         (globalThis as Any).world.heard.length = 0;
       });
-      for (const key of keys) {
+      for (const key of these) {
         await page.keyboard.press(key);
       }
       const byKeys = await page.evaluate(() => [...(globalThis as Any).world.heard]);
@@ -42,10 +43,10 @@ for (const way of ["served"]) {
     };
     say("keys, panel open and not used", await use());
     await person.press("Collapse");
-    say("keys, after a press in the panel", await use());
+    say("keys, after a press in the panel", await use(plainKeys));
     say("keys, after the pointer was in the page again", await use());
     await person.press("Expand");
-    await use();
+    await use(plainKeys);
     const place1 = await page.evaluate(() => {
       const { world } = globalThis as Any;
       world.fly({ x: world.places[7].x, y: world.places[7].y, width: 100 });

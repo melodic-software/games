@@ -4,6 +4,7 @@ import { openLoop } from "./fixtures/loop.ts";
 import { type Any, here, say } from "./fixtures/measuring.ts";
 import { newProfile } from "./fixtures/ordinary-browsers.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
+import { seePicture } from "./fixtures/picture.ts";
 import { serveWithTool } from "./fixtures/served-site.ts";
 
 const watchGaps = (page: Page): Promise<void> =>
@@ -168,5 +169,74 @@ for (const way of ["html2canvas", "screenshot() of the page"]) {
       rate: 4,
     });
     await pictureCosts(page, person, `${way}, canvas, 4 times slower`, ask);
+  });
+}
+
+here("slow device with many elements", async (cleanUp) => {
+  const { url, ask } = await serveWithTool(cleanUp);
+  const page = await (
+    await newProfile("chromium", cleanUp, { viewport: { width: 1280, height: 720 } })
+  ).newPage();
+  await page.goto(`${url}page`);
+  const person = await personAt(page);
+  await fillings["1000 elements"]?.(page);
+  await (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", {
+    rate: 4,
+  });
+  await pictureCosts(page, person, "html2canvas, 1000 elements, 4 times slower", ask);
+});
+const drawWorld = (page: Page, isGiven: boolean): Promise<unknown> =>
+  page.evaluate((gives) => {
+    const canvas = Object.assign(document.createElement("canvas"), {
+      width: innerWidth,
+      height: innerHeight,
+    });
+    canvas.style.cssText = "position:fixed;inset:0";
+    document.body.replaceChildren(canvas);
+    const gl = canvas.getContext("webgl2") as WebGL2RenderingContext;
+    const draw = () => {
+      gl.clearColor(0, 1, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+    };
+    const turn = () => {
+      draw();
+      requestAnimationFrame(turn);
+    };
+    turn();
+    if (gives) {
+      Object.assign(globalThis, {
+        screenFeedback: {
+          screenshot: () => {
+            draw();
+            return new Promise((done) => canvas.toBlob(done));
+          },
+        },
+      });
+    }
+  }, isGiven);
+for (const way of ["html2canvas", "screenshot() of the page", "open command"]) {
+  here(`webgl ${way}`, async (cleanUp) => {
+    let page: Page;
+    let ask: (request: Any) => Promise<Any>;
+    if (way === "open command") {
+      const loop = await openLoop(cleanUp);
+      page = await loop.open("/page");
+      ask = loop.ask as Any;
+    } else {
+      const served = await serveWithTool(cleanUp);
+      page = await (await newProfile("chromium", cleanUp)).newPage();
+      await page.goto(`${served.url}page`);
+      ask = served.ask as Any;
+    }
+    const person = await personAt(page);
+    await drawWorld(page, way === "screenshot() of the page");
+    await pictureCosts(page, person, `${way}, webgl`, ask);
+    const { comment } = await ask({ word: "comments", comment: "c1" });
+    const browser = page.context().browser();
+    const seen = browser && (await seePicture(browser, comment.screenshots[0].unmarked));
+    say(`webgl ${way}`, {
+      size: [seen?.width, seen?.height],
+      green: seen && seen.count("#00ff00") / (seen.width * seen.height),
+    });
   });
 }

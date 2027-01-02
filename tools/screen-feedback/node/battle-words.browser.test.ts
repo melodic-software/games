@@ -159,19 +159,21 @@ here("message field", async (cleanUp) => {
     { width: 390, height: 844 },
   ]) {
     const page = await (await newProfile("chromium", cleanUp, { viewport: size })).newPage();
-    await page.goto(`${url}next`);
-    await page.evaluate(() => {
-      document.body.innerHTML =
-        '<p id="said" style="margin:60px 20px">A message</p><textarea id="field" style="position:fixed;left:10%;width:80%;bottom:0;height:90px"></textarea>';
-      const field = document.querySelector("#field") as HTMLElement;
-      (globalThis as Any).screenFeedback = {
-        onReady: (feedback: Any) => {
-          const { x, y, width, height } = field.getBoundingClientRect();
-          feedback.keepClear({ x, y, width, height });
-        },
-      };
+    await page.addInitScript(() => {
+      addEventListener("DOMContentLoaded", () => {
+        document.body.innerHTML =
+          '<p id="said" style="margin:60px 20px">A message</p><textarea id="field" style="position:fixed;left:10%;width:80%;bottom:0;height:90px"></textarea>';
+        const field = document.querySelector("#field") as HTMLElement;
+        (globalThis as Any).screenFeedback = {
+          onReady: (feedback: Any) => {
+            const { x, y, width, height } = field.getBoundingClientRect();
+            feedback.keepClear({ x, y, width, height });
+          },
+        };
+      });
     });
-    await page.waitForTimeout(1000);
+    await page.goto(`${url}next`);
+    await page.waitForTimeout(2500);
     const person = await personAt(page);
     const overlap = async () => {
       const own = await person.look((root) =>
@@ -195,12 +197,16 @@ here("message field", async (cleanUp) => {
     await person.press("Point");
     await person.mark(60, 70);
     await person.write("Shorter");
-    say(`message field ${size.width}`, { before, whileWriting: await overlap() });
+    const whileWriting = await overlap();
+    await person.press("Add");
+    await person.press("Collapse");
+    await page.waitForTimeout(500);
+    say(`message field ${size.width}`, { before, whileWriting, collapsed: await overlap() });
   }
 });
 
 here("what the page of a host can take in", async (cleanUp) => {
-  const { open, ask, run, folder } = await openLoop(cleanUp);
+  const { open, run, folder } = await openLoop(cleanUp);
   const page = await open("/page");
   const person = await personAt(page);
   await person.press("Point");
@@ -209,8 +215,6 @@ here("what the page of a host can take in", async (cleanUp) => {
   await page.keyboard.press("Control+Enter");
   await person.sees("Sent");
   await person.seesNoLonger("Sending", 15_000);
-  const [one] = (await ask({ word: "listen" })).batches;
-  await ask({ word: "ack", batch: one.id });
   const out = `${folder}/out`;
   await run(["export", "--output", out]);
   say(
@@ -221,7 +225,9 @@ here("what the page of a host can take in", async (cleanUp) => {
   );
   const second = await openLoop(cleanUp);
   await second.open("/page");
+  const waiting = attempt(() => second.run(["listen", "--timeout", "10"]));
+  await new Promise((done) => setTimeout(done, 2000));
   const told = await second.run(["import", out]);
-  const heard = await attempt(() => second.run(["listen", "--timeout", "3"]));
+  const heard = await waiting;
   say("imported", { told: told.answer, heard: typeof heard === "string" ? heard : heard.answer });
 });

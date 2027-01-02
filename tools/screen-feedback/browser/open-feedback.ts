@@ -105,7 +105,7 @@ const look = {
   own: new URL("./desk/desk.css", import.meta.url),
 } as const;
 const timeBetweenShows = 200;
-const isOutermost = window === top;
+const isOutermost = window === top || Reflect.has(globalThis, "standsAlone");
 const begunIn = document;
 const isHere = (): boolean => document === begunIn;
 

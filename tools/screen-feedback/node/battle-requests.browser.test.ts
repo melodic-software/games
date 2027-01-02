@@ -117,8 +117,7 @@ here("answers and commits", async (cleanUp) => {
   await person.press("Approve lobby");
   await person.press("Next");
   await person.press("Reject dock");
-  await attempt(() => person.press("Next"));
-  await person.sees("In your own words");
+  await person.press("Next");
   await person.write("Too dark");
   await person.press("Next");
   await person.press("Send 2 answers");

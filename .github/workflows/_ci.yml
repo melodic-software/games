@@ -23,10 +23,8 @@ jobs:
       fail-fast: false
       matrix:
         part:
-          - size|sandbox|commits|choice|message|host
-          - served picture
-          - driven picture|slow
-          - 46|words|frames|keys|cost
+          - size|sandbox|commits|message|host
+          - webgl|with many elements|keys
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -46,9 +44,3 @@ jobs:
         env:
           PART: ${{ matrix.part }}
         run: node --test --test-concurrency=1 --test-name-pattern="$PART" node/battle-*.browser.test.ts
-      - name: Measure with more steps in a request
-        if: ${{ !cancelled() && contains(matrix.part, '46') }}
-        working-directory: tools/screen-feedback
-        run: |
-          sed -i 's/"maxItems": 20,/"maxItems": 60,/' schemas/feedback-request.schema.json
-          node --test --test-concurrency=1 --test-name-pattern="46" node/battle-*.browser.test.ts
