@@ -100,7 +100,7 @@ ${linesOfSettings(slices)}
       Where a window stands: set windows.panel.position left  (${allowedPositions})
       These come from the theme, and what you set overrides it. "settings <name>" says what each can be:
 ${linesOfLook}
-      Another theme takes them back; what was changed is kept as a theme, and "note" says its name.
+      Another theme resets them; what was changed is kept as a theme, and "note" says its name.
       Own themes are files: ${join(folderOfUser(), "themes")}/*.json for this user,
       ${folderInRepository}/themes/*.json for everybody in the repository:
       ${exampleOfTheme}
