@@ -13,7 +13,7 @@ import { coloredRound } from "../../node/fixtures/colored-rounds.ts";
 import { askForPicks } from "../../node/review/ask-for-picks.ts";
 
 const pair = coloredRound("copper-meadow-1", { ink: "teal", chalk: "peru" });
-const home = mkdtempSync(join(tmpdir(), "choose-pictures-"));
+const home = mkdtempSync(join(tmpdir(), "pick-pictures-"));
 after(() => rmSync(home, { recursive: true, force: true }));
 
 testOpeningThePage({
@@ -31,7 +31,7 @@ testOpeningThePage({
       const { rounds } = (await round.json()) as { rounds: { pictures: { mark: string }[] }[] };
       const pictures = rounds[0]?.pictures.map(({ mark }, index) => ({
         ...{ mark, note: "" },
-        verdict: index === 0 ? "best" : "no",
+        verdict: index === 0 ? "best" : "rejected",
       }));
       const headers = { "content-type": "application/json", origin: address.origin };
       for (const [path, body] of [
