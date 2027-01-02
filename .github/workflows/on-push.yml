@@ -8,6 +8,84 @@ concurrency:
   group: measure-sign-ins-on-windows
   cancel-in-progress: true
 jobs:
+  test-on-windows:
+    name: Test On Windows ${{ matrix.part }}
+    if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
+    runs-on: windows-2025
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+          cache: npm
+      - name: Install packages
+        run: npm ci --ignore-scripts
+      - name: Test the persistent profile
+        working-directory: libraries/browser-launcher
+        shell: bash
+        timeout-minutes: 30
+        run: |
+          bad=0
+          for round in 1 2 3 4 5; do
+            PERSISTENT_BROWSER=windows-chrome node --test --test-timeout=240000 node/persistent-profile/persistent-profile.test.ts || bad=$((bad + 1))
+          done
+          echo "ROUNDS THAT FAILED: $bad of 5"
+          exit "$bad"
+      - name: Test with the script before the repair
+        if: ${{ !cancelled() }}
+        working-directory: libraries/browser-launcher
+        shell: bash
+        timeout-minutes: 15
+        run: |
+          git checkout 49b653bd -- node/browsers/windows-host/reach-browser.ps1
+          for round in 1 2 3; do
+            PERSISTENT_BROWSER=windows-chrome node --test --test-timeout=240000 --test-name-pattern="started again and again" node/persistent-profile/persistent-profile.test.ts || echo "FAILED BEFORE THE REPAIR, AS IT SHOULD"
+          done
+  test-on-linux:
+    name: Test On Linux ${{ matrix.part }}
+    if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
+    runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+          cache: npm
+      - name: Install packages
+        run: npm ci --ignore-scripts
+      - name: Install Chromium
+        run: npx playwright-core install --with-deps chromium
+      - name: Test the persistent profile
+        working-directory: libraries/browser-launcher
+        shell: bash
+        timeout-minutes: 30
+        run: |
+          bad=0
+          for round in 1 2 3 4 5; do
+            node --test --test-timeout=240000 node/persistent-profile/persistent-profile.test.ts node/persistent-profile/reach-browser.test.ts || bad=$((bad + 1))
+          done
+          echo "ROUNDS THAT FAILED: $bad of 5"
+          exit "$bad"
   test-from-wsl:
     name: Test From Linux In Windows
     if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
