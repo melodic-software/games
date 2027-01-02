@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { suite, test } from "node:test";
 
 import { type Changes, questions } from "../core/fixtures/changed-request.ts";
-import { asked, atRow, type Name, request } from "./fixtures/asked.ts";
-import { inBrowser } from "./fixtures/callouts.ts";
+import { asked, atRow, commentOnRow, type Name, request } from "./fixtures/asked.ts";
+import { inBrowser, type Stage } from "./fixtures/callouts.ts";
 import { kinds, newProfile, whyNot } from "./fixtures/ordinary-browsers.ts";
 import { type Person, personAt } from "./fixtures/person.ts";
 import { serveWithTool } from "./fixtures/served-site.ts";
@@ -111,7 +111,32 @@ for (const kind of kinds) {
   }
 }
 
+const marking: Readonly<Record<string, (stage: Stage) => Promise<unknown>>> = {
+  "a comment": async (stage) => {
+    await commentOnRow(stage, "Too dark");
+    await stage.person.press("Add");
+    await stage.person.seesNoLonger("Send now");
+  },
+  "a mark that was given up": async ({ person, page }) => {
+    await person.press("Point");
+    await page.keyboard.press("Escape");
+  },
+};
+
 suite("an answer that asks for words", { concurrency: 3 }, () => {
+  for (const [about, mark] of Object.entries(marking)) {
+    test(`after ${about} the field opens too`, inBrowser, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const stage = await asked(cleanUp, "approve", atRow);
+      await mark(stage);
+      await stage.person.press("Request changes");
+      await stage.person.seesKey(field);
+      assert.equal(await valueAtLast(stage.person.focused, field), field);
+      await stage.page.keyboard.type(words);
+      assert.equal((await asRead(stage.person)).written, words);
+    });
+  }
+
   for (const { about, name, changes, option } of ways) {
     test(`${about} brings its field, and the hint stands at it`, inBrowser, async () => {
       await using cleanUp = new AsyncDisposableStack();
