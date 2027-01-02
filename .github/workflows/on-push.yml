@@ -13,14 +13,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [walk]
+        part: [menus, pictures-with]
     steps:
       - name: Check out Repair
         uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: b658df404eb7b0d97a84f7016a655b9c3837c3e2
+          ref: 7dd37fac7e1c5c51e0022140a90cf8beba4ab18d
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -37,376 +37,32 @@ jobs:
           NEEDS_ALL_BROWSERS: "true"
         run: |
           mkdir -p "$RUNNER_TEMP/pictures"
-          case "$PART" in
-            *without) git checkout -q 1188e8d2 -- browser ;;
-          esac
-          mkdir -p "$RUNNER_TEMP/site"
-          cat > $RUNNER_TEMP/site/serve.mjs <<'EOF'
-          import { readFile } from "node:fs/promises";
-
-          const here = import.meta.dirname;
-          const copy = "/home/runner/work/tools/tools";
-          process.env.XDG_CONFIG_HOME = here + "/config";
-          process.env.XDG_STATE_HOME = here + "/state";
-          const { serveLocally } = await import(copy + "/libraries/local-web-server/node/index.ts");
-          const { screenFeedback } = await import(copy + "/tools/screen-feedback/node/http-handler.ts");
-
-          const files = { "": "orders.html", "game.html": "game.html" };
-          const server = await serveLocally({
-            port: 4391,
-            answers: {
-              ...screenFeedback(here),
-              "GET /": async ({ rest }) => {
-                const file = files[rest];
-                if (!file) return undefined;
-                const page = await readFile(here + "/" + file, "utf8");
-                const withTool = page.replace("<title>", '<script src="/screen-feedback/tool.js"></script><title>');
-                return new Response(withTool, { headers: { "content-type": "text/html", "content-security-policy": "" } });
-              },
-            },
-          });
-          console.log(server.address);
-          EOF
-          cat > $RUNNER_TEMP/site/orders.html <<'EOF'
-          <!doctype html>
-          <html lang="en">
-            <head>
-              <meta charset="utf-8">
-              <meta name="viewport" content="width=device-width,initial-scale=1">
-              <title>Orders</title>
-              <style>
-              * {
-                box-sizing: border-box;
-              }
-              body {
-                margin: 0;
-                background: #f6f8fb;
-                color: #17202e;
-                font:
-                  15px / 1.5 Inter,
-                  system-ui,
-                  sans-serif;
-              }
-              a {
-                color: #2563eb;
-                text-decoration: none;
-              }
-              .top {
-                display: flex;
-                align-items: center;
-                gap: 24px;
-                padding: 12px 24px;
-                background: #fff;
-                border-bottom: 1px solid #dbe2ec;
-              }
-              .top nav {
-                display: flex;
-                gap: 18px;
-                flex: 1;
-              }
-              .top nav a {
-                color: #5b6b82;
-              }
-              .top nav a.on {
-                color: #17202e;
-                font-weight: 600;
-              }
-              main {
-                max-width: 980px;
-                margin: 24px auto;
-                padding: 0 20px;
-                display: grid;
-                gap: 18px;
-              }
-              .card {
-                background: #fff;
-                border: 1px solid #dbe2ec;
-                border-radius: 12px;
-                padding: 20px;
-              }
-              .head {
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-              }
-              h1 {
-                margin: 0;
-                font-size: 1.6em;
-              }
-              .soft {
-                margin: 0;
-                color: #5b6b82;
-              }
-              button {
-                font: inherit;
-                border-radius: 8px;
-                padding: 8px 16px;
-                cursor: pointer;
-              }
-              .primary {
-                background: #2563eb;
-                color: #fff;
-                border: 1px solid #2563eb;
-                font-weight: 600;
-              }
-              .second,
-              .ghost {
-                background: transparent;
-                color: #17202e;
-                border: 1px solid #dbe2ec;
-              }
-              .bar {
-                display: flex;
-                gap: 8px;
-                margin-bottom: 12px;
-              }
-              input {
-                flex: 1;
-                min-width: 0;
-                font: inherit;
-                color: inherit;
-                background: #f6f8fb;
-                border: 1px solid #dbe2ec;
-                border-radius: 8px;
-                padding: 8px 12px;
-              }
-              table {
-                width: 100%;
-                border-collapse: collapse;
-              }
-              th,
-              td {
-                text-align: start;
-                padding: var(--row-space, 8px) 6px;
-                border-top: 1px solid #dbe2ec;
-              }
-              th {
-                color: #5b6b82;
-                font-weight: 500;
-                border-top: 0;
-              }
-              .tag {
-                padding: 2px 8px;
-                border-radius: 99px;
-                border: 1px solid #dbe2ec;
-                font-size: 0.85em;
-              }
-              @media (max-width: 600px) {
-                .top nav {
-                  display: none;
-                }
-                main {
-                  padding: 0 10px;
-                  margin: 12px auto;
-                }
-                .bar,
-                .head {
-                  flex-wrap: wrap;
-                  gap: 8px;
-                }
-                input {
-                  flex-basis: 100%;
-                }
-                th:nth-child(3),
-                td:nth-child(3) {
-                  display: none;
-                }
-              }
-              [data-control-button="outlined"] .primary {
-                background: transparent;
-                color: #2563eb;
-              }
-              </style>
-            </head>
-            <body>
-              <header class="top">
-                <b class="brand">Quayside</b>
-                <nav>
-                  <a class="on" href="#orders">Orders</a><a href="#orders">Stock</a
-                  ><a href="#orders">Reports</a>
-                </nav>
-                <button type="button" class="ghost">Help</button>
-              </header>
-              <main>
-                <section class="card head">
-                  <div>
-                    <h1>Orders</h1>
-                    <p class="soft">24 open, 3 late</p>
-                  </div>
-                  <button type="button" id="thing" class="primary">New order</button>
-                </section>
-                <section class="card">
-                  <div class="bar">
-                    <input id="field" aria-label="Search orders" placeholder="Search orders"><button
-                      type="button"
-                      class="second"
-                    >
-                      Filter
-                    </button><button type="button" class="second">Export</button>
-                  </div>
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Order</th>
-                        <th>Site</th>
-                        <th>Weight</th>
-                        <th>State</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr>
-                        <td><a href="#orders">QD-1040</a></td>
-                        <td>Harbor</td>
-                        <td>0.8 kg</td>
-                        <td><span class="tag">Open</span></td>
-                      </tr>
-                      <tr>
-                        <td><a href="#orders">QD-1041</a></td>
-                        <td>Northgate</td>
-                        <td>2.1 kg</td>
-                        <td><span class="tag">Late</span></td>
-                      </tr>
-                      <tr>
-                        <td><a href="#orders">QD-1042</a></td>
-                        <td>Quarry</td>
-                        <td>3.4 kg</td>
-                        <td><span class="tag">Packed</span></td>
-                      </tr>
-                      <tr>
-                        <td><a href="#orders">QD-1043</a></td>
-                        <td>Mill</td>
-                        <td>4.7 kg</td>
-                        <td><span class="tag">Open</span></td>
-                      </tr>
-                      <tr>
-                        <td><a href="#orders">QD-1044</a></td>
-                        <td>Foundry</td>
-                        <td>6.0 kg</td>
-                        <td><span class="tag">Late</span></td>
-                      </tr>
-                      <tr>
-                        <td><a href="#orders">QD-1045</a></td>
-                        <td>Orchard</td>
-                        <td>7.3 kg</td>
-                        <td><span class="tag">Packed</span></td>
-                      </tr>
-                      <tr>
-                        <td><a href="#orders">QD-1046</a></td>
-                        <td>Station</td>
-                        <td>8.6 kg</td>
-                        <td><span class="tag">Open</span></td>
-                      </tr>
-                      <tr>
-                        <td><a href="#orders">QD-1047</a></td>
-                        <td>Chapel</td>
-                        <td>9.9 kg</td>
-                        <td><span class="tag">Late</span></td>
-                      </tr>
-                      <tr>
-                        <td><a href="#orders">QD-1048</a></td>
-                        <td>Harbor</td>
-                        <td>11.2 kg</td>
-                        <td><span class="tag">Packed</span></td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </section>
-              </main>
-            </body>
-          </html>
-          EOF
-          cat > $RUNNER_TEMP/site/game.html <<'EOF'
-          <!doctype html>
-          <html lang="en">
-            <head>
-              <meta charset="utf-8">
-              <meta name="viewport" content="width=device-width,initial-scale=1">
-              <title>Buoys</title>
-              <style>
-                body { margin: 0; padding: 24px; background: #0f2530; color: #e8f1f4; font: 16px / 1.5 system-ui, sans-serif; }
-                canvas { display: block; max-width: 100%; margin-top: 16px; background: #17485c; border-radius: 8px; }
-              </style>
-            </head>
-            <body>
-              <h1>Buoys</h1>
-              <p>Left button: place a buoy. Right button: remove the nearest buoy.</p>
-              <p id="count" role="status">3 buoys</p>
-              <canvas id="water" width="800" height="380" aria-label="Water with buoys"></canvas>
-              <script>
-                const water = document.querySelector("#water");
-                const draw = water.getContext("2d");
-                let buoys = [[160, 120], [400, 230], [650, 150]];
-                function show() {
-                  draw.clearRect(0, 0, 800, 380);
-                  draw.fillStyle = "#ffb347";
-                  for (const [x, y] of buoys) { draw.beginPath(); draw.arc(x, y, 16, 0, 7); draw.fill(); }
-                  document.querySelector("#count").textContent = buoys.length + " buoys";
-                }
-                const placeOf = ({ clientX, clientY }) => {
-                  const box = water.getBoundingClientRect();
-                  return [(clientX - box.x) * 800 / box.width, (clientY - box.y) * 380 / box.height];
-                };
-                water.addEventListener("click", (event) => { buoys.push(placeOf(event)); show(); });
-                water.addEventListener("contextmenu", (event) => {
-                  event.preventDefault();
-                  const [x, y] = placeOf(event);
-                  const far = ([a, b]) => Math.hypot(a - x, b - y);
-                  buoys = buoys.toSorted((one, other) => far(one) - far(other)).slice(1);
-                  show();
-                });
-                show();
-              </script>
-            </body>
-          </html>
-          EOF
-          cat > $RUNNER_TEMP/site/walk.test.mjs <<'EOF'
+          cat > node/shots.browser.test.ts <<'EOF'
           import { test } from "node:test";
-          import assert from "node:assert/strict";
-          const F="/home/runner/work/tools/tools/tools/screen-feedback/node/fixtures/";
-          const { newProfile } = await import(F+"ordinary-browsers.ts"); const { personAt } = await import(F+"person.ts"); const { middle, useTool } = await import(F+"stage.ts");
-          const rowsOf = (person) => person.look((root) => [...root.querySelectorAll("[role=menuitem]")].map((one) => one.textContent));
-          const right = (page, { x, y }) => page.mouse.click(x, y, { button: "right" });
-          const until = async (ask, good) => { let v; for (let i=0;i<40;i++){ v=await ask(); if(good(v)) return v; await new Promise(r=>setTimeout(r,100)); } return v; };
-          test("orders", { timeout: 90000 }, async () => {
-            await using c = new AsyncDisposableStack();
-            const page = await (await newProfile("chromium", c, { viewport: { width: 1280, height: 800 } })).newPage();
-            await page.goto("http://127.0.0.1:4391/"); const person = await personAt(page);
-            await page.screenshot({ path: "/home/runner/work/_temp/pictures/0.png" });
-            await useTool(page, person, "Point"); const { x, y } = await middle(page, "#thing"); await person.mark(x, y); await person.write("Larger"); await person.press("Add"); await person.shows(["1"]);
-            await right(page, await person.pinAt("1")); console.log("WALK number", await until(() => rowsOf(person), (r) => r.length)); await page.waitForTimeout(400); await page.screenshot({ path: "/home/runner/work/_temp/pictures/1.png" });
-            await person.press("Delete"); await person.shows([]); await page.waitForTimeout(400); await page.screenshot({ path: "/home/runner/work/_temp/pictures/2.png" });
-            await page.keyboard.press("Control+z"); await page.waitForTimeout(600); console.log("WALK numbers after Ctrl+Z", await person.numbers()); await page.screenshot({ path: "/home/runner/work/_temp/pictures/3.png" });
-          });
-          test("game", { timeout: 90000 }, async () => {
-            await using c = new AsyncDisposableStack();
-            const page = await (await newProfile("chromium", c, { viewport: { width: 1280, height: 800 } })).newPage();
-            await page.goto("http://127.0.0.1:4391/game.html"); const person = await personAt(page); const count = () => page.textContent("#count");
-            await right(page, { x: 300, y: 350 }); console.log("WALK no tool", await count(), await rowsOf(person));
-            await useTool(page, person, "Point"); await right(page, { x: 300, y: 350 }); console.log("WALK tool on", await until(() => rowsOf(person), (r) => r.length), await count()); await page.waitForTimeout(400); await page.screenshot({ path: "/home/runner/work/_temp/pictures/4.png" });
-          });
-
-          const begin = async (c) => { const profile = await newProfile("chromium", c, { viewport: { width: 1280, height: 800 } }); await profile.grantPermissions(["clipboard-read", "clipboard-write"]); const page = await profile.newPage(); await page.goto("http://127.0.0.1:4391/"); const person = await personAt(page);
-            await useTool(page, person, "Point"); const { x, y } = await middle(page, "#thing"); await person.mark(x, y); await person.write("Larger"); await person.press("Add"); await page.waitForTimeout(500); return { page, person }; };
-          const last = async (person) => (await person.numbers()).at(-1);
-          const shown = (person) => person.look((root) => [...root.querySelectorAll("button, textarea, [role=status], [role=alert]")].filter((one) => one.checkVisibility()).map((one) => (one.ariaLabel || one.value || one.textContent).trim()).filter(Boolean).join(" | "));
-          for (const action of ["Open", "Hide this mark", "Copy as text"]) test("actions of a mark: " + action, { timeout: 90000 }, async () => {
-            await using c = new AsyncDisposableStack(); const { page, person } = await begin(c); const n = await last(person);
-            await right(page, await person.pinAt(n)); await until(() => rowsOf(person), (r) => r.length); await person.press(action); await page.waitForTimeout(700);
-            console.log("WALK", action, "numbers", await person.numbers(), "shown:", await shown(person)); if (action.startsWith("Copy")) console.log("WALK clipboard", JSON.stringify(await page.evaluate(() => navigator.clipboard.readText())));
-          });
-          for (const action of ["Whole page", "Hide marks"]) test("actions of the page: " + action, { timeout: 90000 }, async () => {
-            await using c = new AsyncDisposableStack(); const { page, person } = await begin(c);
-            await useTool(page, person, "Point"); await right(page, { x: 300, y: 400 }); await until(() => rowsOf(person), (r) => r.length); await person.press(action); await page.waitForTimeout(700);
-            console.log("WALK", action, "numbers", await person.numbers(), "shown:", await shown(person)); if (action === "Hide marks") await person.press("Show marks");
-          });
-          test("withdraw a sent comment", { timeout: 90000 }, async () => {
-            await using c = new AsyncDisposableStack(); const { page, person } = await begin(c); await person.press("Send all"); await page.waitForTimeout(1500); const n = await last(person);
-            await right(page, await person.pinAt(n)); console.log("WALK sent", await until(() => rowsOf(person), (r) => r.length)); await person.press("Withdraw"); await page.waitForTimeout(700); console.log("WALK withdrawn numbers", await person.numbers(), "shown:", await shown(person)); await page.screenshot({ path: "/home/runner/work/_temp/pictures/5.png" });
+          import { newProfile } from "./fixtures/ordinary-browsers.ts";
+          import { personAt } from "./fixtures/person.ts";
+          import { serveWithTool } from "./fixtures/served-site.ts";
+          import { comment } from "./fixtures/stage.ts";
+          const shot = (page, name) => page.screenshot({ path: process.env.RUNNER_TEMP + "/pictures/" + name + ".png" });
+          for (const [name, size, media] of [["1280-light", { width: 1280, height: 800 }, {}], ["1280-dark", { width: 1280, height: 800 }, { colorScheme: "dark" }], ["390", { width: 390, height: 844 }, {}], ["zoom-200", { width: 640, height: 400 }, {}], ["forced", { width: 1280, height: 800 }, { forcedColors: "active" }]]) test(name, { timeout: 90000 }, async () => {
+            await using cleanUp = new AsyncDisposableStack();
+            const { url } = await serveWithTool(cleanUp);
+            const profile = await newProfile("chromium", cleanUp, { viewport: size }); await profile.grantPermissions(["clipboard-read", "clipboard-write"]);
+            const page = await profile.newPage();
+            await page.emulateMedia(media); await page.goto(url + "page");
+            if (name.endsWith("dark")) await page.addStyleTag({ content: "html, body { background: #101418; color: #eee }" });
+            const person = await personAt(page); await comment(page, person, "#save"); await person.shows(["1"]);
+            const right = async () => { const { x, y } = await person.pinAt("1"); await page.mouse.click(x, y, { button: "right" }); };
+            await right(); await person.press("Copy as text"); await page.waitForTimeout(400); await shot(page, name + "-5-copied");
+            await right(); await person.press("Open"); await page.waitForTimeout(500); await person.press("Copy as text"); await page.waitForTimeout(500); await shot(page, name + "-6-open-copied");
+            await person.press("Close"); await page.waitForTimeout(300);
+            await right(); await person.press("Delete"); await page.waitForTimeout(500); await shot(page, name + "-7-deleted");
           });
           EOF
-          node "$RUNNER_TEMP/site/serve.mjs" &
-          curl --retry 20 --retry-connrefused --retry-delay 1 -sf -o /dev/null http://127.0.0.1:4391/screen-feedback/tool.js
-          node --test --test-concurrency=1 "$RUNNER_TEMP/site/walk.test.mjs"
+          case "$PART" in
+            pictures-with) node --test node/shots.browser.test.ts ;;
+            menus) node --test --test-concurrency=2 node/context-menus.browser.test.ts ../../libraries/design-system/browser/controls/*.browser.test.ts ;;
+          esac
       - name: Keep the pictures
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7.0.2
