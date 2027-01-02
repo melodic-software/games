@@ -1,10 +1,9 @@
 import assert from "node:assert/strict";
-import { renameSync } from "node:fs";
-import { join } from "node:path";
 import { test } from "node:test";
 
 import type { Page } from "playwright-core";
 
+import { allOnPage, leaksIn, preferencesIn } from "../../node/fixtures/blind-page.ts";
 import {
   boxesOf,
   inBrowser,
@@ -13,27 +12,11 @@ import {
   press,
   viewOf,
 } from "../../node/fixtures/open-round.ts";
-import { blindRound, hiddenWords, variedRound } from "../../node/fixtures/small-round.ts";
+import { blindRound, smallRound, variedRound } from "../../node/fixtures/small-round.ts";
 import type { PracticeRound } from "../../node/fixtures/temporary-round.ts";
 
-const preferencesIn = (round: PracticeRound) =>
-  round.answer()?.comparisons?.map(({ preference }) => preference);
 const optionAt = (round: PracticeRound, question: number, place: number) =>
   round.answer()?.comparisons?.[question]?.options[place];
-
-const allOnPage = (page: Page): Promise<string> =>
-  page.evaluate(() => {
-    const screens = [...document.querySelectorAll("[data-screen]")];
-    const inside = screens.map(({ shadowRoot }) => shadowRoot?.innerHTML ?? "");
-    const fields = screens.flatMap(({ shadowRoot }) =>
-      [...(shadowRoot?.querySelectorAll("textarea") ?? [])].map(({ value }) => value),
-    );
-    const kept = [localStorage, sessionStorage].map((storage) => JSON.stringify({ ...storage }));
-    const loaded = performance.getEntriesByType("resource").map(({ name }) => name);
-    const page = [document.title, document.cookie, document.documentElement.outerHTML];
-    return [...page, ...inside, ...fields, ...kept, ...loaded].join("\n");
-  });
-const leaksIn = (text: string): string[] => hiddenWords.filter((word) => text.includes(word));
 
 test("The page named an option before the end, or did not name it after.", inBrowser, async (t) => {
   const { round, page } = await openRoundPage(t, blindRound());
@@ -168,7 +151,7 @@ test(
   inBrowser,
   async (t) => {
     const { round, page } = await openRoundPage(t, blindRound());
-    await page.keyboard.press("Enter");
+    await press(page, "Enter");
     await round.stop();
     round.change(blindRound({ questions: blindRound().questions.slice(1) }));
     await round.start();
@@ -411,19 +394,23 @@ for (const [view, keys] of Object.entries(waysTo)) {
   );
 }
 
-test("The page did not say that a file is missing, or never went on.", inBrowser, async (t) => {
-  const { round, page } = await openRoundPage(t, blindRound());
-  const picture = join(round.folder, "pictures/thundercloud.png");
-  const aside = join(round.folder, "aside");
-  await page.keyboard.press("Enter");
-  renameSync(picture, aside);
-  await page.keyboard.press("1");
-  await page.getByRole("alert").getByText("A file of this round is missing").waitFor();
-  assert.deepEqual(leaksIn(await allOnPage(page)), []);
-  renameSync(aside, picture);
-  await round.kept(({ comparisons }) => comparisons?.[0]?.preference !== null);
-  await page.getByRole("alert").waitFor({ state: "hidden" });
-});
+test(
+  "A replaced page never heard of it once another round had used its port.",
+  inBrowser,
+  async (t) => {
+    const { round, page } = await openRoundPage(t, blindRound());
+    await round.stop();
+    round.change(smallRound());
+    const refused = page.waitForResponse("**/newer/**");
+    await round.start();
+    assert.equal((await refused).status(), 404);
+    await round.stop();
+    round.change(blindRound());
+    const newer = await openPage(t, await round.start());
+    await page.getByText("What you choose here is not saved.").waitFor();
+    assert.equal(await newer.getByRole("alert").count(), 0, "the newer page goes on");
+  },
+);
 
 test("A reply that came late brought a replaced page back to life.", inBrowser, async (t) => {
   const { round, page } = await openRoundPage(t, blindRound());

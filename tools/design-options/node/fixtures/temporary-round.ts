@@ -142,6 +142,7 @@ export function openPracticeRound(round: DesignRound = smallRound()) {
         .map((line) => JSON.parse(line)),
     start,
     stop,
+    trouble: () => trouble,
     events,
     answer,
     verdicts: (): Record<string, string> =>

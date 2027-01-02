@@ -27,6 +27,8 @@ interface Shown {
   readonly option: PlannedOption;
   readonly reply: BlindReply | undefined;
   readonly moment: string | undefined;
+  readonly isLoading: boolean;
+  readonly obstacle: string | undefined;
 }
 
 export function openCloserPage({ screen, prefer, showMoment, step, back }: Given) {
@@ -65,17 +67,22 @@ export function openCloserPage({ screen, prefer, showMoment, step, back }: Given
   return {
     node,
     wall,
-    show({ question, option, reply, moment }: Shown): void {
-      letter = option.id;
+    hang(question: PlannedQuestion, option: PlannedOption, moment: string | undefined): void {
       node.dataset["pictures"] = String(hangingOf(question, option, moment).length);
       wall.show(question, option, moment);
+    },
+    show({ question, option, reply, moment, isLoading, obstacle }: Shown): void {
+      letter = option.id;
       say(name, letter);
       node.setAttribute("aria-label", word("blind.closer", { letter }));
       moments.show(question, moment, option);
       say(key.querySelector(".cap-words") as Element, word("blind.prefer", { letter }));
       setLatched(key, isPreferred(reply, letter));
       setLatched(sameKey, reply?.preference?.says === "no-difference");
-      say(told, choiceWords(question, reply));
+      node.setAttribute("aria-busy", String(isLoading));
+      key.disabled = obstacle !== undefined;
+      sameKey.disabled = obstacle !== undefined;
+      say(told, obstacle ?? choiceWords(question, reply));
     },
   };
 }

@@ -43,5 +43,8 @@ export interface BlindReceipt {
   readonly reveal?: Reveal;
 }
 
+/** What a page hears while it waits for a file. Pictures of an older draw never come back. */
+export type FileNews = "changed" | "drawn anew";
+
 export const answeredIn = (all: readonly { readonly preference: unknown }[]): number =>
   all.filter(({ preference }) => preference !== null).length;

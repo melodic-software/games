@@ -73,7 +73,7 @@ export class LocalFile {
  * runs, or it could act as our own page. A hidden file and a link are shown like any other, so take
  * the path from a list of your own, films.get(rest), and never from the address. Without a path,
  * nothing is there. An anonymous file is for people who must not know which file it is: no header
- * says its date, or its size. Only a film or a sound tells its size, because a browser cannot jump
+ * says its date, or its size, and no fault in the terminal says its name. Only a film or a sound tells its size, because a browser cannot jump
  * in it otherwise. Whoever asks for all that follows a place gets a piece of it, and asks again for
  * the next. Otherwise a few long films hold every line of a browser, and nothing else gets through.
  */
@@ -92,7 +92,25 @@ export function fileAt(
 const isPlayed = ({ headers }: LocalFile): boolean =>
   /^(audio|video)\//.test(headers["content-type"] ?? "");
 
+function withoutName(error: NodeJS.ErrnoException): Error {
+  const { code = "" } = error;
+  const told = new Error(words.unnamedFile.replace("{code}", code));
+  return error instanceof Refusal ? error : Object.assign(told, { code });
+}
+
 export async function sendFile(
+  file: LocalFile,
+  request: IncomingMessage,
+  response: ServerResponse,
+): Promise<void> {
+  try {
+    await sendWhatIsAsked(file, request, response);
+  } catch (error) {
+    throw file.isAnonymous ? withoutName(error as Error) : error;
+  }
+}
+
+async function sendWhatIsAsked(
   file: LocalFile,
   request: IncomingMessage,
   response: ServerResponse,

@@ -1,12 +1,12 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { stat } from "node:fs/promises";
 
 import { inRandomOrder } from "@melodic-software/random-order";
 
 import type { DesignAnswer } from "../core/answer.ts";
 import type { ComparedOption, Comparison } from "../core/generated/design-answer.ts";
 import type { Plan, PlannedQuestion } from "../core/plan.ts";
+import { markOf } from "./file-watch.ts";
 import { type ShowFile, showAddress } from "./plan-round.ts";
 
 /** The answer to a blind round. It always has the order that was drawn. */
@@ -26,8 +26,7 @@ async function digestOf(file: string): Promise<string> {
 function openDigests() {
   const known = new Map<string, { readonly mark: string; readonly digest: string }>();
   return async (file: string): Promise<string> => {
-    const { dev, ino, size, mtimeNs, ctimeNs } = await stat(file, { bigint: true });
-    const mark = [dev, ino, size, mtimeNs, ctimeNs].join();
+    const mark = await markOf(file);
     const before = known.get(file);
     if (before?.mark === mark) {
       return before.digest;

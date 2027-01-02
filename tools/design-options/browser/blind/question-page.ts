@@ -21,6 +21,8 @@ interface Shown {
   readonly reply: BlindReply | undefined;
   readonly moment: string | undefined;
   readonly nextWords: string | undefined;
+  readonly isLoading: boolean;
+  readonly obstacle: string | undefined;
 }
 
 const capInUnits = 3.5;
@@ -72,8 +74,11 @@ export function openQuestionPage({ prefer, write, lookCloser, showMoment, next }
   const fitting = fitTiles({ place: tiles, tiles, underInUnits: capInUnits });
   const sounds = openSounds(tiles);
   let hung = "";
-  let caps: { readonly letter: string; readonly tile: HTMLElement; readonly key: HTMLElement }[] =
-    [];
+  let caps: {
+    readonly letter: string;
+    readonly tile: HTMLElement;
+    readonly key: HTMLButtonElement;
+  }[] = [];
 
   function tileOf(option: PlannedOption, index: number, moment: string | undefined) {
     const { id: letter } = option;
@@ -125,25 +130,30 @@ export function openQuestionPage({ prefer, write, lookCloser, showMoment, next }
   }
   return {
     node,
+    tiles,
     sounds,
     dispose(): void {
       fitting.dispose();
       sounds.dispose();
     },
     write: () => field.focus({ preventScroll: true }),
-    show({ question, reply, moment, nextWords }: Shown): void {
+    hang,
+    show({ question, reply, moment, nextWords, isLoading, obstacle }: Shown): void {
       say(title, question.question);
       say(lead, question.moment);
       choices.setAttribute("aria-label", question.question);
       moments.show(question, moment);
-      hang(question, moment);
+      choices.setAttribute("aria-busy", String(isLoading));
       for (const { letter, tile, key } of caps) {
         setLatched(key, isPreferred(reply, letter));
+        key.disabled = obstacle !== undefined;
         tile.toggleAttribute("data-chosen", isPreferred(reply, letter));
       }
       setLatched(sameKey, reply?.preference?.says === "no-difference");
+      sameKey.disabled = obstacle !== undefined;
       const isOpen = (reply?.preference ?? null) === null;
-      say(told, `${choiceWords(question, reply)}${isOpen ? "" : ` ${word("blind.untilTheEnd")}`}`);
+      const canChange = isOpen ? "" : ` ${word("blind.untilTheEnd")}`;
+      say(told, obstacle ?? `${choiceWords(question, reply)}${canChange}`);
       putWords(field, reply?.words ?? "");
       nextKey.hidden = nextWords === undefined;
       setWords(nextKey, nextWords ?? "");

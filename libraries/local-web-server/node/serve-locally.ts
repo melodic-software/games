@@ -5,7 +5,10 @@ import type { AddressInfo } from "node:net";
 import words from "./local-web-server.en.json" with { type: "json" };
 import { type Given, sendAnswer } from "./request-handler.ts";
 
-/** Ends when it is disposed of. Answers that are on their way get one more second to arrive. */
+/**
+ * Ends when it is disposed of. Answers that are on their way get one more second to arrive. A stream
+ * of events never arrives, so it ends at once.
+ */
 export interface LocalServer extends AsyncDisposable {
   /**
    * What a person opens, such as http://127.0.0.1:4440/. It does not say localhost, because a
@@ -16,6 +19,9 @@ export interface LocalServer extends AsyncDisposable {
 
 const patienceMilliseconds = 1_000;
 const host = "127.0.0.1";
+
+const isEndless = (response: ServerResponse): boolean =>
+  String(response.getHeader("content-type")).startsWith("text/event-stream");
 
 /** Serves this computer and nobody else, until it is disposed of. Port 0 takes any free one. */
 export async function serveLocally({
@@ -42,7 +48,13 @@ export async function serveLocally({
       const ended = once(server, "close");
       server.close();
       const impatient = setTimeout(() => server.closeAllConnections(), patienceMilliseconds);
-      await Promise.allSettled([...open].map((response) => once(response, "close")));
+      const left = [...open].map((response) => once(response, "close"));
+      for (const response of open) {
+        if (isEndless(response)) {
+          response.destroy();
+        }
+      }
+      await Promise.allSettled(left);
       clearTimeout(impatient);
       server.closeAllConnections();
       await ended;

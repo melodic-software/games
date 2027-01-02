@@ -152,8 +152,9 @@ describe("one file", withNetwork, async () => {
   });
 
   test("A file that may not be opened ended the line without a word.", async (context) => {
-    chmodSync(put("closed.png", "1"), 0);
-    if (await readFile(files.get("closed.png") as string).then(Boolean, () => false)) {
+    const closing = put("closed.png", "1");
+    chmodSync(closing, 0);
+    if (await readFile(closing).then(Boolean, () => false)) {
       context.skip("Whoever runs this may open every file");
       return;
     }
@@ -161,7 +162,17 @@ describe("one file", withNetwork, async () => {
     const closed = await ask(address, "/closed.png");
     assert.deepEqual([closed.status, closed.headers["content-type"]], [500, plain]);
     assert.match(closed.text, /did not work/);
-    assert.match(String(warned.mock.calls[0]?.arguments[0]), /EACCES/);
+    assert.match(String(warned.mock.calls[0]?.arguments[0]), /EACCES.*closed\.png/);
+
+    for (const name of ["hidden.png", "hidden.webm"]) {
+      const path = put(name, "1");
+      chmodSync(path, 0);
+      const own = await serve({ "GET /": () => fileAt(path, { isAnonymous: true }) });
+      assert.equal((await ask(own.address, "/")).status, 500);
+      const told = String(warned.mock.calls.at(-1)?.arguments[0]);
+      assert.match(told, /EACCES/);
+      assert.doesNotMatch(told, /hidden\.|local-server-/, "an anonymous file is not named");
+    }
   });
 
   test("an empty file, a folder and a missing file", async () => {

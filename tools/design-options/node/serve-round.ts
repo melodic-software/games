@@ -36,7 +36,8 @@ export function serveRound({ round, copies, game, port }: Given): Promise<LocalS
     }
     const { file, size, piece, closeUp } = show;
     const part = asked.has("close") ? (closeUp ?? piece) : piece;
-    return (await copies.copyOf({ file, size, piece: part }, Number(asked.get("width")))) ?? file;
+    const copy = copies.copyOf({ file, size, piece: part }, Number(asked.get("width")));
+    return (await copy.catch(() => undefined)) ?? file;
   }
 
   return serveLocally({
@@ -59,7 +60,8 @@ export function serveRound({ round, copies, game, port }: Given): Promise<LocalS
       "GET /shows/": async ({ rest, query }) =>
         fileAt(await fileOf(await round.showAt(rest), query), { isAnonymous: round.isBlind }),
       "GET /game": () => game?.state(),
-      "GET /newer/": ({ rest }) => round.untilNewer?.(Number(rest)),
+      "GET /newer/": ({ rest }) => round.newer?.(Number(rest)),
+      "GET /files/": ({ rest }) => round.files?.(rest),
       "POST /opening": () => round.open(),
       "POST /answer": ({ sent }) => round.save(sent),
     },

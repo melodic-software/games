@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 
@@ -9,7 +9,13 @@ import { answerTo } from "../core/answer.ts";
 import type { BlindOpening, LetterPreference } from "../core/blind-round.ts";
 import type { DesignAnswer } from "../core/generated/design-answer.ts";
 import { openBlind, post, sendBlind } from "./fixtures/fake-page.ts";
-import { blindRound, hiddenWords, manyOptions, smallRound } from "./fixtures/small-round.ts";
+import {
+  blindRound,
+  hiddenWords,
+  manyOptions,
+  smallRound,
+  variedRound,
+} from "./fixtures/small-round.ts";
 import { openPracticeRound, type PracticeRound } from "./fixtures/temporary-round.ts";
 
 const tie: LetterPreference = { says: "no-difference" };
@@ -468,6 +474,13 @@ test("A new title of the round never reached the kept answer.", async () => {
   assert.deepEqual(round.answer(), { ...kept, title: "Frog Hop, the second round" });
 });
 
+function canBeRead(file: string): boolean {
+  try {
+    return readFileSync(file).length > 0;
+  } catch {
+    return false;
+  }
+}
 const pictureOf = ({ folder }: PracticeRound): string => join(folder, "pictures/thundercloud.png");
 
 test("A file that was missing for a while broke the round, or lost an answer.", async () => {
@@ -529,4 +542,32 @@ test("After the end a changed file blocked words, or let a choice change.", asyn
   await stillAddsWords("swapped and started again", pageOf(home, await openBlind(home)));
   rmSync(pictureOf(round));
   await stillAddsWords("missing and loaded again", pageOf(home, await openBlind(home)));
+});
+
+test("The terminal named the file of an option before the end.", async (t) => {
+  const round = openPracticeRound(variedRound());
+  const home = await round.start();
+  const opening = await openBlind(home);
+  const closed = ["thundercloud.png", "didgeridoo.wav"].map((name) =>
+    join(round.folder, "pictures", name),
+  );
+  for (const file of closed) {
+    chmodSync(file, 0);
+  }
+  if (closed.some(canBeRead)) {
+    t.skip("Whoever runs this may open every file");
+    return;
+  }
+  const statuses = await Promise.all(
+    addressesIn(opening).map(async (address) => (await fetch(new URL(address, home))).status),
+  );
+  assert.equal(statuses.filter((status) => status === 500).length, 3);
+  assert.equal((await pageOf(home, opening)({}, tie)).status, 503);
+  await round.stop();
+  assert.match(round.trouble(), /EACCES/);
+  const names = [...hiddenWords, "didgeridoo", "marimba", round.folder];
+  assert.deepEqual(
+    names.filter((name) => round.trouble().includes(name)),
+    [],
+  );
 });

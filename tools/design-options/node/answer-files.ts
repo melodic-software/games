@@ -56,7 +56,7 @@ export function keepAnswers({
 }: Given) {
   const kept = jsonFolder(folder);
   let visit = 0;
-  let newer = Promise.withResolvers<void>();
+  const waiting = new Map<() => void, number>();
   let lastRefused = "";
   let turn: Promise<unknown> = Promise.resolve();
 
@@ -64,6 +64,14 @@ export function keepAnswers({
     const mine = turn.then(work);
     turn = mine.catch(() => undefined);
     return mine;
+  }
+  function tellReplaced(): void {
+    for (const [tell, own] of waiting) {
+      if (own < visit) {
+        waiting.delete(tell);
+        tell();
+      }
+    }
   }
   async function read(): Promise<DesignAnswer | null> {
     const answer = withTodaysNames(await kept.read(round).catch(() => "unreadable"));
@@ -109,10 +117,13 @@ export function keepAnswers({
           lastRefused = refused;
         }
       }),
-    async untilNewer(own: number): Promise<void> {
-      while (own >= visit) {
-        await newer.promise;
+    whenNewer(own: number, tell: () => void): () => void {
+      if (own < visit) {
+        tell();
+      } else {
+        waiting.set(tell, own);
       }
+      return () => waiting.delete(tell);
     },
 
     open: () =>
@@ -122,8 +133,7 @@ export function keepAnswers({
         }
         const answer = await prepare();
         visit = Math.max(Date.now(), visit + 1);
-        newer.resolve();
-        newer = Promise.withResolvers();
+        tellReplaced();
         opened?.(answer);
         return { visit, answer };
       }),

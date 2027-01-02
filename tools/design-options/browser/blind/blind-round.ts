@@ -13,11 +13,14 @@ import {
   type BlindAnswer,
   type BlindOpening,
   type BlindReceipt,
+  type FileNews,
   type LetterPreference,
   type Reveal,
 } from "../../core/blind-round.ts";
 import { openPlaces } from "../../core/navigation.ts";
 import { openSending, type Trouble } from "../answer/send-answers.ts";
+import { hearNews } from "../hear-news.ts";
+import { type Sight, watchSight } from "../media/sight.ts";
 import { wordsBefore } from "../navigation/overview.ts";
 import { openSteps } from "../navigation/step-indicator.ts";
 import { openWhereabouts } from "../navigation/whereabouts.ts";
@@ -53,7 +56,7 @@ export async function openBlindRound({ screen, opening, trouble, tell }: Given):
     start: opening.answer,
     tell(problem) {
       if (problem && problem.kind !== "unreachable") {
-        newer.close();
+        stopHearing();
         stop();
       }
       tell(problem);
@@ -75,6 +78,7 @@ export async function openBlindRound({ screen, opening, trouble, tell }: Given):
   let view: BlindView = "start";
   let isRevealed = false;
   let isStopped = false;
+  let wasTooEarly = false;
   let leftAt = 0;
 
   const before = wordsBefore(plan);
@@ -94,6 +98,9 @@ export async function openBlindRound({ screen, opening, trouble, tell }: Given):
     next: goOn,
   });
   const closer = openCloserPage({ screen, prefer, showMoment, step: stepOption, back: goBack });
+  const tilesSight = watchSight(asked.tiles, sightChanged);
+  const closerSight = watchSight(closer.node, sightChanged);
+  let stopWaiting: (() => void) | undefined;
   const check = openCheckPage({ plan, session, goToQuestion, finish });
   const pages: Partial<Record<BlindView, HTMLElement>> = {
     start,
@@ -122,9 +129,41 @@ export async function openBlindRound({ screen, opening, trouble, tell }: Given):
     ...Object.values(pages),
   );
 
+  function sightNow(): Sight {
+    return (view === "closer" ? closerSight : tilesSight).now;
+  }
+  function waitForFiles(isMissing: boolean): void {
+    if (!isMissing) {
+      stopWaiting?.();
+      stopWaiting = undefined;
+    } else if (!stopWaiting && !isStopped) {
+      stopWaiting = hearNews(`/files/${drawId}`, (news) => {
+        if (news === ("drawn anew" satisfies FileNews)) {
+          sending.end({ kind: news });
+        }
+        tilesSight.tryAgain();
+        closerSight.tryAgain();
+      });
+    }
+  }
+  function sightChanged(): void {
+    waitForFiles([tilesSight.now, closerSight.now].includes("missing"));
+    drawQuestion();
+  }
   function prefer(preference: LetterPreference): void {
-    session.prefer(at.place.question, preference);
-    draw();
+    if (sightNow() === "clear") {
+      session.prefer(at.place.question, preference);
+      draw();
+    } else {
+      wasTooEarly = true;
+      drawQuestion();
+    }
+  }
+  function obstacleNow(sight: Sight): string | undefined {
+    if (sight === "missing") {
+      return word("blind.fileMissing");
+    }
+    return sight === "loading" && wasTooEarly ? word("blind.loading") : undefined;
   }
   function preferNumber(number: number): void {
     const chosen = at.now.question.options[number - 1];
@@ -137,6 +176,20 @@ export async function openBlindRound({ screen, opening, trouble, tell }: Given):
       return word("next.question");
     }
     return isAnswered(at.place.question) ? word("blind.check") : undefined;
+  }
+  function drawQuestion(): void {
+    const { question, option } = at.now;
+    const { moment } = at;
+    const reply = session.replyTo(question.id);
+    const sight = sightNow();
+    const isLoading = sight === "loading";
+    wasTooEarly &&= isLoading;
+    const shown = { question, reply, moment, isLoading, obstacle: obstacleNow(sight) };
+    if (view === "question") {
+      asked.show({ ...shown, nextWords: wordsForNext() });
+    } else if (view === "closer") {
+      closer.show({ ...shown, option });
+    }
   }
   function draw(): void {
     const { question, option } = at.now;
@@ -155,20 +208,21 @@ export async function openBlindRound({ screen, opening, trouble, tell }: Given):
       ({ id }) => ({ done: isAnswered(id) ? 1 : 0, of: 1 }),
       isInQuestion ? question.id : undefined,
     );
-    const reply = session.replyTo(question.id);
     if (view === "question") {
-      asked.show({ question, reply, moment, nextWords: wordsForNext() });
+      asked.hang(question, moment);
     } else if (view === "closer") {
-      closer.show({ question, option, reply, moment });
+      closer.hang(question, option, moment);
     } else if (view === "check") {
       check.show();
     }
+    drawQuestion();
   }
   function show(next: BlindView, top = 0): void {
     if (view === "question") {
       leftAt = asked.node.scrollTop;
     }
     view = next;
+    wasTooEarly = false;
     page.dataset["view"] = view;
     for (const [name, node] of Object.entries(pages)) {
       node.hidden = name !== view;
@@ -225,6 +279,7 @@ export async function openBlindRound({ screen, opening, trouble, tell }: Given):
   }
   function stop(): void {
     isStopped = true;
+    waitForFiles(false);
     for (const node of [steps.node, ...Object.values(pages)]) {
       node.inert = true;
       for (const media of node.querySelectorAll<HTMLMediaElement>("audio, video")) {
@@ -286,6 +341,5 @@ export async function openBlindRound({ screen, opening, trouble, tell }: Given):
   if (opening.reveal) {
     showReveal(opening.reveal);
   }
-  const newer = new EventSource(`/newer/${visit}`);
-  newer.addEventListener("message", () => sending.end({ kind: "taken over" }));
+  const stopHearing = hearNews(`/newer/${visit}`, () => sending.end({ kind: "taken over" }));
 }

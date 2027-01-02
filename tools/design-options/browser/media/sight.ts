@@ -1,0 +1,47 @@
+type Media = HTMLImageElement | HTMLMediaElement;
+/** Whether all that hangs in a place can be seen or played. One that cannot is enough for "missing". */
+export type Sight = "loading" | "missing" | "clear";
+
+const isMedia = (node: EventTarget | null): node is Media =>
+  node instanceof HTMLImageElement || node instanceof HTMLMediaElement;
+
+/** Follows the pictures, films and sounds in a place, whoever hangs them there. */
+export function watchSight(place: HTMLElement, changed: () => void) {
+  const known = new WeakMap<Media, Sight>();
+
+  function note(event: string, sight: Sight): void {
+    place.addEventListener(
+      event,
+      ({ target }) => {
+        if (isMedia(target)) {
+          known.set(target, sight);
+          changed();
+        }
+      },
+      { capture: true },
+    );
+  }
+  note("load", "clear");
+  note("loadedmetadata", "clear");
+  note("error", "missing");
+
+  const hung = (): Media[] =>
+    [...place.querySelectorAll<Media>("img, audio, video")].filter(
+      (one) => one.closest("[hidden]")?.contains(place) ?? true,
+    );
+  return {
+    get now(): Sight {
+      const all = hung().map((one) => known.get(one) ?? "loading");
+      return (["missing", "loading"] as const).find((one) => all.includes(one)) ?? "clear";
+    },
+    tryAgain(): void {
+      for (const one of hung().filter((each) => known.get(each) === "missing")) {
+        if (one instanceof HTMLMediaElement) {
+          one.load();
+        } else {
+          one.src = String(one.getAttribute("src"));
+        }
+      }
+    },
+  };
+}
