@@ -20,9 +20,11 @@
     "./windows-host.ts": "./node/browsers/windows-host/launcher.ts"
   },
   "scripts": {
-    "test": "node --test --test-concurrency=4"
+    "test": "node --test --test-concurrency=4",
+    "test:windows": "node --test node/persistent-profile/persistent-profile.on-windows.ts"
   },
   "dependencies": {
+    "@melodic-software/command-runtime": "*",
     "@melodic-software/process-group": "*",
     "playwright-core": "1.66.1"
   }

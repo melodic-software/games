@@ -1,9 +1,13 @@
+import { mkdtempSync } from "node:fs";
+import { join } from "node:path";
+
 import { type Browser, chromium, type LaunchOptions } from "playwright-core";
 
 import { blockedBySandbox, type Failure, missingHere } from "../command-error.ts";
+import { pretendPointerLock } from "../fake-pointer-lock.ts";
 import { findGraphicsCard } from "../graphics-card.ts";
 import { installer } from "../install-command.ts";
-import { findNewestChromium } from "../newest-chromium.ts";
+import { installedChromium } from "../newest-chromium.ts";
 import { launchSwept } from "../temporary-folder.ts";
 
 export const name = "local-chromium";
@@ -25,19 +29,35 @@ export function explainFailedStart(log: string): Failure {
 export const open = (cleanUp: AsyncDisposableStack): Promise<Browser> =>
   startLocalChromium({}, cleanUp);
 
-export async function startLocalChromium(
+export const startLocalChromium = (
+  options: LaunchOptions,
+  cleanUp: AsyncDisposableStack,
+): Promise<Browser> => start((all) => chromium.launch(all), options, cleanUp);
+
+export const startLocalProfile = (
+  options: LaunchOptions,
+  cleanUp: AsyncDisposableStack,
+): Promise<Browser> => start(launchProfile, options, cleanUp);
+
+async function launchProfile(options: LaunchOptions, folder: string): Promise<Browser> {
+  const profile = mkdtempSync(join(folder, "profile-"));
+  const context = await chromium.launchPersistentContext(profile, { ...options, viewport: null });
+  if (options.headless !== false) {
+    await context.addInitScript(pretendPointerLock);
+  }
+  return context.browser() as Browser;
+}
+
+async function start(
+  launch: (options: LaunchOptions, folder: string) => Promise<Browser>,
   options: LaunchOptions,
   cleanUp: AsyncDisposableStack,
 ): Promise<Browser> {
-  const executablePath = findNewestChromium({ headed: options.headless === false });
-  if (!executablePath) {
-    throw missingHere(`Chromium is not installed here. Run: ${installer} install chromium`);
-  }
   const launching = launchSwept(
-    chromium,
+    launch,
     {
       channel: "chromium",
-      executablePath,
+      executablePath: installedChromium({ headed: options.headless === false }),
       ...options,
       args: [...(options.args ?? []), drawInSoftware],
     },

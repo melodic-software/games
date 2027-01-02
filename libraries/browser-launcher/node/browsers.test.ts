@@ -5,12 +5,14 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import test from "node:test";
 
+import { commandPromptThatSays } from "./fixtures/other-computer.ts";
+
 const ask = `const { browserForThisComputer } = await import(${JSON.stringify(import.meta.resolve("./browsers.ts"))});
 const { whyNotHere } = await import(${JSON.stringify(import.meta.resolve("./browsers/windows-chrome.ts"))});
 console.log(JSON.stringify({ name: await browserForThisComputer(), reason: whyNotHere() }));`;
 
-const commandPrompt = 'echo "$PWD"';
-const notInstalled = "Chrome is not installed on Windows. Install it, or use another --browser.";
+const commandPrompt = commandPromptThatSays("$PWD");
+const notInstalled = "Chrome is not installed on Windows. Install it, or choose another browser.";
 
 interface Answer {
   readonly name: string;
@@ -71,6 +73,15 @@ for (const [computer, { programs, reason }] of Object.entries(others)) {
     assert.match(answer.reason ?? "", reason);
   });
 }
+
+test("The profile of José was looked for in a folder that does not exist.", () => {
+  const { name } = askOn(
+    { "cmd.exe": commandPromptThatSays("$PWD\nD:/José"), "pwsh.exe": "exit 1" },
+    `const { findWindows } = await import(${JSON.stringify(import.meta.resolve("./browsers/windows-host/launcher.ts"))});
+console.log(JSON.stringify({ name: findWindows().localFolder }));`,
+  );
+  assert.equal(name, "D:/José");
+});
 
 const realPowerShell = (process.env["PATH"] ?? "")
   .split(delimiter)
