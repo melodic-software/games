@@ -584,7 +584,7 @@ suite("3D graphics in a page that takes the picture itself", () => {
     await person.mark(300, 200);
     await person.write("Too bright");
     await page.keyboard.press("Control+Enter");
-    await person.seesAllSent();
+    await person.sees("Sent");
     const { comment } = (await ask({ word: "comments", comment: "c1" })) as {
       comment: { screenshots: [{ unmarked: string }] };
     };
