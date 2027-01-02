@@ -56,6 +56,7 @@ import { openPointer } from "./surface/pointer.ts";
 import { openFinder } from "./surface/resolve.ts";
 import { watchTyped } from "./surface/typed-now.ts";
 import { untilAll } from "./surface/until-all.ts";
+import { tellFrames } from "./tool-around.ts";
 import { toolGroupKey, toolKey } from "./tool-key.ts";
 import { calloutSliceIn, panelSlicesIn, toolsIn } from "./tools-in.ts";
 
@@ -65,7 +66,7 @@ export interface Around {
   readonly framed: (scope: FramesAround) => void;
 }
 export interface SessionOfPage extends DocumentSession {
-  takePicture(wanted: Pick<PictureWanted, "root" | "withMarks">): Promise<Blob>;
+  takePicture?(wanted: Pick<PictureWanted, "root" | "withMarks">): Promise<Blob>;
   readonly contentOf?: ToolInPage["contentOf"];
   readonly readZoom?: () => Promise<number | undefined>;
 }
@@ -76,6 +77,7 @@ export interface Ways {
   readonly hasReplies: boolean;
   readonly hasRepository: boolean;
   readonly marksFrames: boolean;
+  readonly isOutermost?: boolean;
   readonly details: readonly RecordedName[];
   readonly version?: string;
   readonly files: FileLimits | PictureLimits;
@@ -99,7 +101,6 @@ const look = {
   own: new URL("./desk/desk.css", import.meta.url),
 } as const;
 const timeBetweenShows = 200;
-const isOutermost = window === top;
 const begunIn = document;
 const isHere = (): boolean => document === begunIn;
 
@@ -136,7 +137,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   const hiding = openHiding(signal);
   const door = openDoor();
   const session = ways.session({ isLate: door.isLate, connected, framed });
-  const { adapter, marksFrames, details } = ways;
+  const { adapter, marksFrames, details, isOutermost = window === top } = ways;
   const tools = toolsIn(ways.slices);
   const calloutSlice = calloutSliceIn(ways.slices);
   const toolsToMarkWith = () =>
@@ -147,15 +148,17 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
   let asked: Mark | undefined;
   const boxesOfCallouts: CalloutsOnPage["boxes"] = () => callouts?.boxes() ?? [];
   const finder = openFinder((source, selectors) => own.find(source, selectors), adapter.objects);
+  const takesPictures = (): boolean =>
+    session.takePicture !== undefined || adapter.offers("screenshot");
   const pictures = openPictures({
     ...ways,
     takePicture(withMarks) {
       const wanted = { root: host.root, withMarks };
-      return adapter.offers("screenshot")
+      return adapter.offers("screenshot") || !session.takePicture
         ? pictureOfPage(adapter.screenshot, wanted)
         : session.takePicture(wanted);
     },
-    isAutomatic: () => settingsNow().screenshots === "auto",
+    isAutomatic: () => takesPictures() && settingsNow().screenshots === "auto",
     host: host.host,
     details: detailsNow,
     signal,
@@ -165,7 +168,8 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     ? openDesk({
         ...ways,
         ...host,
-        settingsInUse: settingsInUse(ways.slices, details),
+        settingsInUse: settingsInUse(ways.slices, details, takesPictures()),
+        takesPictures,
         slices: panelSlicesIn(ways.slices, { ofTool: toolKey, ofGroup: toolGroupKey }),
         toolsToMarkWith,
         page: adapter,
@@ -492,6 +496,7 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
     }
     session.open(hear, signal);
     if (isOutermost) {
+      tellFrames(signal);
       readZoom();
       addEventListener("resize", () => readZoom(), { signal });
     }
