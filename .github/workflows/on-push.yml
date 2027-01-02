@@ -8,82 +8,36 @@ concurrency:
   group: measure-sign-ins-on-windows
   cancel-in-progress: true
 jobs:
-  test-windows:
-    name: Test Windows ${{ matrix.version }} ${{ matrix.part }}
+  test-from-wsl:
+    name: Test From Linux In Windows
     if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
     runs-on: windows-2025
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        version: [new, unrepaired]
-        part: [1, 2]
+    timeout-minutes: 45
     steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: package.json
-          cache: npm
-      - name: Install packages
-        run: npm ci --ignore-scripts
-      - name: Test with the browser of Windows
-        shell: bash
-        working-directory: libraries/browser-launcher
-        timeout-minutes: 30
-        env:
-          VERSION: ${{ matrix.version }}
-        run: node/many-rounds.sh "$VERSION" on-windows
-  test-linux:
-    name: Test Linux ${{ matrix.version }} ${{ matrix.part }}
-    if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
-    runs-on: ${{ vars.RUNNER_ROLE_BUILD || 'ubuntu-24.04' }}
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        version: [new, unrepaired]
-        part: [1, 2]
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Set up Node
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: package.json
-          cache: npm
-      - name: Install packages
-        run: npm ci --ignore-scripts
-      - name: Install Chromium
-        run: npx playwright-core install --with-deps chromium
-      - name: Install a screen
-        run: sudo apt-get install -y --no-install-recommends xvfb xdotool imagemagick
-      - name: Test with Chromium
-        working-directory: libraries/browser-launcher
-        timeout-minutes: 25
-        env:
-          VERSION: ${{ matrix.version }}
-        run: node/many-rounds.sh "$VERSION" test
-      - name: Start a screen
+      - name: Install a Linux
+        shell: pwsh
         run: |
-          mkdir -p /tmp/pictures
-          Xvfb :7 -screen 0 1000x700x24 >/dev/null 2>&1 &
-      - name: Close the window as a person does
-        working-directory: libraries/browser-launcher
-        timeout-minutes: 5
-        env:
-          DISPLAY: ":7"
-          TRIAL_SCREEN: /tmp/pictures
-        run: node node/persistent-profile/trial.ts
-      - name: Keep the pictures
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: pictures-${{ matrix.version }}-${{ matrix.part }}
-          path: /tmp/pictures
+          wsl --install -d Ubuntu-24.04 --no-launch
+          wsl -d Ubuntu-24.04 -u root -- uname -a
+      - name: Test the persistent profile from there
+        shell: pwsh
+        run: |
+          $script = @'
+          set -eu
+          cd /root
+          git clone -q --depth 1 --branch measure/sign-ins-on-windows https://github.com/melodic-software/tools.git
+          cd tools
+          version=$(curl -fsSL https://nodejs.org/dist/latest-v24.x/SHASUMS256.txt | grep -o 'node-v[0-9.]*-linux-x64.tar.gz' | head -1)
+          curl -fsSL "https://nodejs.org/dist/latest-v24.x/$version" | tar -xz -C /usr/local --strip-components=1
+          npm ci --ignore-scripts --no-audit --no-fund | tail -1
+          cd libraries/browser-launcher
+          bad=0
+          for round in 1 2 3 4 5; do
+            PERSISTENT_BROWSER=windows-chrome node --test --test-timeout=240000 node/persistent-profile/persistent-profile.test.ts || bad=$((bad + 1))
+          done
+          echo "ROUNDS THAT FAILED: $bad of 5"
+          exit "$bad"
+          '@
+          $script.Replace("`r", "") | Set-Content -NoNewline -Path run.sh
+          wsl -d Ubuntu-24.04 -u root -- bash -c "tr -d '\r' < run.sh > /root/run.sh; bash /root/run.sh"
+          exit $LASTEXITCODE
