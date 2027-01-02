@@ -56,26 +56,33 @@ test("After a choice in a menu, the game under it heard no key.", inBrowser, asy
   assert.ok(await signals.evaluate((one) => one.matches(":focus")), "the keyboard goes on there");
 });
 
-test("The left arrow on a lever without a choice passed over the last.", inBrowser, async (t) => {
-  const page = await openExample(t);
-  const chosen = await page.evaluate(async () => {
-    const { lever, openScreen }: typeof import("../index.ts") = Reflect.get(globalThis, "parts");
-    const screen = openScreen({ name: "test" });
-    return ["ArrowLeft", "ArrowRight"].map((key) => {
-      const picked: string[] = [];
-      const { node } = lever({
-        name: key,
-        options: ["a", "b", "c"].map((value) => ({ value, words: value })),
-        now: "",
-        choose: (value) => picked.push(value),
+test(
+  "The left arrow on a radio group without a choice passed over the last.",
+  inBrowser,
+  async (t) => {
+    const page = await openExample(t);
+    const chosen = await page.evaluate(async () => {
+      const { radioGroup, openScreen }: typeof import("../index.ts") = Reflect.get(
+        globalThis,
+        "parts",
+      );
+      const screen = openScreen({ name: "test" });
+      return ["ArrowLeft", "ArrowRight"].map((key) => {
+        const picked: string[] = [];
+        const { node } = radioGroup({
+          name: key,
+          options: ["a", "b", "c"].map((value) => ({ value, words: value })),
+          now: "",
+          choose: (value) => picked.push(value),
+        });
+        screen.add(node);
+        node.dispatchEvent(new KeyboardEvent("keydown", { key }));
+        return picked.join();
       });
-      screen.add(node);
-      node.dispatchEvent(new KeyboardEvent("keydown", { key }));
-      return picked.join();
     });
-  });
-  assert.deepEqual(chosen, ["c", "a"]);
-});
+    assert.deepEqual(chosen, ["c", "a"]);
+  },
+);
 
 test("Behind an open sheet, another screen still took the keys.", inBrowser, async (t) => {
   const page = await openExample(t);

@@ -15,16 +15,16 @@ import { forVite, jsonFolder } from "./index.ts";
 test("A game in Vite saved what any other page sent.", withNetwork, async (context) => {
   await using cleanUp = new AsyncDisposableStack();
   const program = await openEcho(cleanUp);
-  const sets = jsonFolder(join(newFolder(), "sets"));
-  const keepsSets = forVite("keeps-sets", {
+  const presets = jsonFolder(join(newFolder(), "presets"));
+  const keepsPresets = forVite("keeps-presets", {
     answers: {
       "GET /only-read": () => "read",
       "WEBSOCKET /talk": program.reach,
       "PUT /only-kept": () => "kept",
-      "GET /sets/": () => sets.names(),
-      "POST /sets/": async ({ rest, sent }) => {
-        await sets.write(rest, sent);
-        return sets.names();
+      "GET /presets/": () => presets.names(),
+      "POST /presets/": async ({ rest, sent }) => {
+        await presets.write(rest, sent);
+        return presets.names();
       },
     },
   });
@@ -34,7 +34,7 @@ test("A game in Vite saved what any other page sent.", withNetwork, async (conte
     configFile: false,
     root,
     logLevel: "silent",
-    plugins: [keepsSets],
+    plugins: [keepsPresets],
     build: {
       outDir,
       emptyOutDir: true,
@@ -55,7 +55,7 @@ test("A game in Vite saved what any other page sent.", withNetwork, async (conte
   for (const { resolvedUrls } of [developing, built]) {
     const address = resolvedUrls?.local[0] ?? "";
     const post = (name: string, headers: Record<string, string>) =>
-      ask(address, `/sets/${name}`, {
+      ask(address, `/presets/${name}`, {
         method: "POST",
         headers: { host: new URL(address).host, ...headers },
         body: '{"lamp":1}',
@@ -69,6 +69,7 @@ test("A game in Vite saved what any other page sent.", withNetwork, async (conte
     assert.equal((await ask(address, "/only-read")).text, '"read"');
     assert.equal(typeof (await askForSocket(address, "/talk")), "object", "a socket");
     assert.equal(await askForSocket(address, "/talk", "http://localhost:1"), 403);
+    assert.equal(await askForSocket(address, "/elsewhere"), 404, "no socket is left open");
     const put = { method: "PUT", headers: own, body: "{}" };
     assert.equal((await ask(address, "/only-kept", put)).text, '"kept"');
     const { headers, text } = await ask(address, "/inside/deep.html");
@@ -101,14 +102,18 @@ test(
       context.after(() => vite.close());
       return vite;
     };
+    assert.equal(site.listenerCount("upgrade"), 0);
     await open(true);
     assert.match(
       told.join("\n"),
       /^"talks" cannot open WebSocket connections, .*server: { middlewareMode: { server } }\.$/,
     );
-    const { middlewares } = await open({ server: site });
+    const vite = await open({ server: site });
     assert.equal(told.length, 1);
-    site.on("request", middlewares).listen(0, "127.0.0.1");
+    assert.equal(site.listenerCount("upgrade"), 1, "a plugin that only reads takes no sockets");
+    await vite.restart();
+    assert.equal(site.listenerCount("upgrade"), 1, "a second start takes the place of the first");
+    site.on("request", vite.middlewares).listen(0, "127.0.0.1");
     context.after(() => site.close());
     await once(site, "listening");
     const address = `http://127.0.0.1:${(site.address() as AddressInfo).port}/`;

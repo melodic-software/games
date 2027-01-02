@@ -1,4 +1,4 @@
-import type { DesignAnswer } from "../../core/answer.ts";
+import { answerTo, type DesignAnswer } from "../../core/answer.ts";
 import { type Draft, unsavedIn } from "./merge-draft.ts";
 
 export type Shelf = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">;
@@ -36,15 +36,25 @@ export function openDrafts(shelf: Shelf, round: string) {
       return [];
     }
   }
+  const newest = (draft: KeptDraft): KeptDraft => read(draft.place)[0] ?? draft;
   return {
     placeOf: (visit: number): string => `${start}${visit}`,
-    keep(place: string, { knows, answer }: Draft): void {
+    keep(place: string, { knows, answer }: Draft): boolean {
       try {
         shelf.setItem(place, JSON.stringify({ knows, answer }));
-      } catch {}
+        return true;
+      } catch {
+        return false;
+      }
     },
     drop(place: string): void {
       shelf.removeItem(place);
+    },
+    newest,
+    dropUnchanged(draft: KeptDraft): void {
+      if (newest(draft).answer.changedAt === draft.answer.changedAt) {
+        shelf.removeItem(draft.place);
+      }
     },
     all(): KeptDraft[] {
       const places = Array.from({ length: shelf.length }, (_, index) => shelf.key(index) ?? "");
@@ -57,7 +67,7 @@ export function openDrafts(shelf: Shelf, round: string) {
 }
 
 export interface Sorted {
-  /** Nobody else saved anything since this one was written, so it simply goes on. */
+  /** Nobody else saved anything since this one was written, so it simply goes on, fitted to the round. */
   readonly goesOn: KeptDraft | undefined;
   /** These say something that the answer does not say. Only the person may take or drop them. */
   readonly toAsk: readonly KeptDraft[];
@@ -67,9 +77,11 @@ export interface Sorted {
 
 /** What to do with the drafts, now that the file says this. A saved word is never replaced here. */
 export function sortDrafts(drafts: readonly KeptDraft[], saved: DesignAnswer): Sorted {
-  const goesOn = drafts.find(({ knows }) => knows.includes(saved.changedAt));
+  const found = drafts.find(({ knows }) => knows.includes(saved.changedAt));
+  const askedNow = { ...saved, id: saved.round };
+  const goesOn = found && { ...found, answer: answerTo(askedNow, saved.by, found.answer) };
   const now = goesOn?.answer ?? saved;
-  const others = drafts.filter((draft) => draft !== goesOn);
+  const others = drafts.filter((draft) => draft !== found);
   const isToAsk = ({ answer }: KeptDraft): boolean => unsavedIn(answer, now).length > 0;
   return { goesOn, toAsk: others.filter(isToAsk), done: others.filter((draft) => !isToAsk(draft)) };
 }

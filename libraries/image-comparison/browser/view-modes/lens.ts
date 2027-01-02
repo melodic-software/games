@@ -22,7 +22,7 @@ export interface Layer {
   readonly node: HTMLElement;
   draw(framed: Framed): void;
 }
-/** A way to look at every picture at once, such as its outline, or wrapped around a ball. */
+/** A way to look at every picture at once, such as its silhouette, or wrapped around a ball. */
 export interface Lens {
   readonly id: string;
   readonly words: string;

@@ -1,0 +1,103 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { ringFaults } from "@melodic-software/browser-fixtures/focus-ring.ts";
+import { offMiddle } from "@melodic-software/browser-fixtures/ink.ts";
+
+import { inBrowser, openControls } from "#open-example.ts";
+
+import { iconNames } from "./icon.ts";
+
+const sets = ["light", "dark"] as const;
+const keys = "button:not([disabled]), input, textarea, [role=slider]";
+
+for (const set of sets) {
+  for (const scale of [1, 1.25, 1.5, 2]) {
+    test(`letters and drawings on ${set} controls at ${scale}`, inBrowser, async (t) => {
+      const page = await openControls(t, { set, scale });
+      assert.deepEqual(await offMiddle(page), []);
+    });
+  }
+  test(`a ${set} key keeps its words in the middle while it is held`, inBrowser, async (t) => {
+    const page = await openControls(t, { set });
+    for (const name of ["Save", "Send"]) {
+      await page.getByRole("button", { name, exact: true }).first().hover();
+      await page.mouse.down();
+      assert.deepEqual(await offMiddle(page), [], name);
+      await page.mouse.up();
+    }
+  });
+  test(`every ${set} control has the same ring`, inBrowser, async (t) => {
+    const page = await openControls(t, { set });
+    assert.deepEqual(await ringFaults(page, keys), []);
+  });
+}
+
+for (const forcedColors of ["none", "active"] as const) {
+  test(
+    `a key looks different at rest, under the pointer and held, forced colors ${forcedColors}`,
+    inBrowser,
+    async (t) => {
+      const page = await openControls(t, { set: "light" });
+      await page.emulateMedia({ forcedColors });
+      for (const name of ["Save", "Send", "Undo Z", "Large"]) {
+        const [button, choice] = (["button", "radio"] as const).map((role) =>
+          page.getByRole(role, { name, exact: true }),
+        );
+        assert.ok(button && choice);
+        const key = button.or(choice).first();
+        const looks = [await key.screenshot()];
+        await key.hover();
+        looks.push(await key.screenshot());
+        await page.mouse.down();
+        looks.push(await key.screenshot());
+        await page.mouse.up();
+        await page.mouse.move(0, 0);
+        assert.equal(new Set(looks.map((look) => look.toString("base64"))).size, 3, name);
+      }
+    },
+  );
+}
+
+test("a search is cleared by a sign in the color of its words", inBrowser, async (t) => {
+  const page = await openControls(t, { set: "light" });
+  const search = page.getByRole("searchbox").first();
+  await search.hover();
+  const { x = 0, y = 0, width = 0, height = 0 } = (await search.boundingBox()) ?? {};
+  const clip = { x: x + width - 36, y: y + 6, width: 30, height: height - 12 };
+  const picture = (await page.screenshot({ clip })).toString("base64");
+  const seen = await page.evaluate(async (data) => {
+    const image = await createImageBitmap(await (await fetch(data)).blob());
+    const pen = new OffscreenCanvas(image.width, image.height).getContext("2d");
+    pen?.drawImage(image, 0, 0);
+    const colors = pen?.getImageData(0, 0, image.width, image.height).data ?? [];
+    const pixels = Array.from({ length: colors.length / 4 }, (_, at) => [
+      colors[4 * at] ?? 0,
+      colors[4 * at + 2] ?? 0,
+    ]);
+    return {
+      dark: pixels.filter(([red = 0]) => red < 120).length > 10,
+      blue: pixels.filter(([red = 0, blue = 0]) => blue - red > 40).length,
+    };
+  }, `data:image/png;base64,${picture}`);
+  assert.deepEqual(seen, { dark: true, blue: 0 });
+  await page.mouse.click(x + width - 21, y + height / 2);
+  assert.equal(await search.inputValue(), "");
+});
+
+test("each drawing stands in the middle of its square", inBrowser, async (t) => {
+  const page = await openControls(t);
+  const off = await page.evaluate(async (names) => {
+    const { icon }: typeof import("./icon.ts") = await import(
+      `${location.origin}/controls/icon.ts`
+    );
+    return names.flatMap((name) => {
+      const drawn = icon(name);
+      document.body.append(drawn);
+      const { x, y, width, height } = drawn.getBBox();
+      const [across, down] = [x + width / 2 - 8, y + height / 2 - 8];
+      return Math.hypot(across, down) > 0.2 ? [`${name}: ${across}, ${down}`] : [];
+    });
+  }, iconNames);
+  assert.deepEqual(off, []);
+});

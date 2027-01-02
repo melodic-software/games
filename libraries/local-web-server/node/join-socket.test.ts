@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { type AddressInfo, connect, createServer } from "node:net";
 import { Duplex } from "node:stream";
 import test, { describe } from "node:test";
 
@@ -16,12 +17,19 @@ async function openPage(cleanUp: AsyncDisposableStack) {
 const isSocket = (given: Duplex | number | undefined): Duplex =>
   given instanceof Duplex ? given : assert.fail(`There is no socket, but ${given}.`);
 
+const patience = { timeout: 20_000 };
+
 describe("a WebSocket connection", withNetwork, () => {
-  test("a page and a program hear each other until one of them leaves", async () => {
+  test("a page and a program hear each other until one of them leaves", patience, async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { program, server, address } = await openPage(cleanUp);
+    const serving = cleanUp.use(new AsyncDisposableStack());
+    serving.use(server);
     const page = isSocket(await askForSocket(address, "/talk?tab=1"));
-    assert.match(program.heard[0] ?? "", /^GET \/talk\?tab=1 HTTP\/1\.1\r\n.*upgrade: echo\r\n/is);
+    assert.match(
+      program.heard[0] ?? "",
+      /^GET \/talk\?tab=1 HTTP\/1\.1\r\n.*upgrade: websocket\r\n/is,
+    );
     page.write("kite");
     const [echo] = await once(page, "data");
     assert.equal(String(echo), "kite");
@@ -32,8 +40,64 @@ describe("a WebSocket connection", withNetwork, () => {
     }
     const left = once(other, "close");
     other.resume();
-    await server[Symbol.asyncDispose]();
+    await serving.disposeAsync();
     await left;
+  });
+
+  test("The last words of a program were lost on a slow page.", patience, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const last = Buffer.alloc(20_000_000, "k");
+    const program = new Duplex({
+      allowHalfOpen: false,
+      read() {
+        this.push(
+          "HTTP/1.1 101 Switching Protocols\r\nupgrade: echo\r\nconnection: upgrade\r\n\r\n",
+        );
+        this.push(last);
+        this.push(null);
+      },
+      write: (_piece, _encoding, done) => done(),
+    });
+    const left = once(program, "close");
+    const answers = { "WEBSOCKET /talk": () => program };
+    const { address } = cleanUp.use(await serveLocally({ port: 0, answers }));
+    const page = isSocket(await askForSocket(address, "/talk"));
+    await left;
+    let heard = 0;
+    for await (const piece of page) {
+      heard += piece.length;
+    }
+    assert.equal(heard, last.length);
+  });
+
+  test("A program that declined a page still heard its next request.", patience, async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    let heard = "";
+    const program = createServer((socket) => {
+      socket.write("HTTP/1.1 426 Upgrade Required\r\ncontent-length: 0\r\n\r\n");
+      socket.on("data", (piece) => {
+        heard += String(piece);
+      });
+    }).listen(0, "127.0.0.1");
+    cleanUp.defer(() => void program.close());
+    await once(program, "listening");
+    const { port } = program.address() as AddressInfo;
+    const answers = { "WEBSOCKET /talk": () => connect(port, "127.0.0.1") };
+    const { address } = cleanUp.use(await serveLocally({ port: 0, answers }));
+    const { host, port: own } = new URL(address);
+    for (const [kind, status] of [
+      ["websocket", 426],
+      ["h2c", 404],
+    ] as const) {
+      const page = connect(Number(own), "127.0.0.1");
+      const asked = [`host: ${host}`, `origin: http://${host}`, "connection: upgrade"].join("\r\n");
+      page.write(`GET /talk HTTP/1.1\r\n${asked}\r\nupgrade: ${kind}\r\n\r\n`);
+      page.write(`GET /secret HTTP/1.1\r\nhost: ${host}\r\n\r\n`);
+      page.end();
+      const answer = (await page.toArray()).join("");
+      assert.match(answer, new RegExp(`^HTTP/1\\.1 ${status} `));
+    }
+    assert.deepEqual(heard.match(/^GET \S+/gm), ["GET /talk"]);
   });
 
   test("Another page talked to the program.", async () => {

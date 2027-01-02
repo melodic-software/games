@@ -17,8 +17,9 @@
   box-shadow: 0 0 0 calc(0.125 * var(--u)) var(--cap-lit);
   font-size: calc(0.9375 * var(--u));
   font-weight: 800;
-  line-height: 1;
-  text-align: center;
+}
+.pin:is([data-means="keep"], [data-means="change"]) {
+  color: var(--on-mark);
 }
 .pin[data-means="keep"] {
   background: var(--best);
@@ -44,8 +45,6 @@
   pointer-events: none;
 }
 .pin-number {
-  display: grid;
-  place-items: center;
   width: calc(1.75 * var(--u));
   height: calc(1.75 * var(--u));
   border-radius: 50%;

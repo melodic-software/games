@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
@@ -41,6 +41,23 @@ describe("createGhRunner ETag-304 cache and cooldown latch integration", () => {
     const out = await runner.runGh(["api", "/repos/acme/demo-app"]);
     assert.equal(out, '{"ok":true}');
     assert.deepEqual(calls, [["api", "/repos/acme/demo-app"]]);
+  });
+
+  it("answers a read whose cache entry cannot be written or removed", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "github-cli-unwritable-"));
+    try {
+      const blocked = join(dir, "not-a-folder");
+      await writeFile(blocked, "");
+      const etagCache = createDiskEtagCache({ cacheDir: join(blocked, "etags") });
+      const runner = createGhRunner({
+        etagCache,
+        exec: { execFile: async () => httpResponse(200, { ETag: '"v1"' }, '{"ok":true}') },
+      });
+      assert.equal(await runner.runGh(["api", "/repos/acme/demo-app"]), '{"ok":true}');
+      await assert.doesNotReject(() => etagCache.delete("any"));
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 
   it("reports a timeout as such, without the command and its arguments", async () => {

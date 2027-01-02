@@ -1,4 +1,4 @@
-import { cap, make, type PartsScreen, say, softEnd } from "@melodic-software/design-system";
+import { button, make, type PartsScreen, say, softEnd } from "@melodic-software/design-system";
 import type { Spot } from "@melodic-software/tuning-values/value-store.ts";
 
 import type { PanelPiece, PanelState } from "./panel-types.ts";
@@ -26,7 +26,6 @@ interface Found {
 }
 export interface ValueList extends PanelPiece {
   dispose(): void;
-  seek(): void;
   goToFirst(): void;
   readonly held: Spot | undefined;
   hold(spot: Spot): void;
@@ -46,7 +45,7 @@ export function valueList(
     "div",
     { class: "list-empty", hidden: true },
     words,
-    cap(
+    button(
       { words: word("values.showAll"), shortcut: word("key.escape") },
       () => find.clear(),
       "small",
@@ -61,7 +60,7 @@ export function valueList(
         goTo(spot);
       }
     };
-    return cap(
+    return button(
       {
         words: word("values.goThere"),
         name: word("values.goTo", { subject: book.titleOf(subject) }),
@@ -102,12 +101,17 @@ export function valueList(
       ? [state.subject, ...book.subjects.filter((one) => one !== state.subject)]
       : [state.subject];
 
+  const isInUse = (row: Row): boolean =>
+    kept?.has(row) === true && row.node.querySelector(".held, :focus-visible") !== null;
+
   function choose(): ReadonlySet<Row> | undefined {
     const { part } = state;
     if (part) {
       return new Set(rowsHere().filter(({ spot }) => part.ids.includes(spot.id)));
     }
-    return find.isNarrowed ? new Set(rowsHere().filter(({ spot }) => find.wants(spot))) : undefined;
+    return find.isNarrowed
+      ? new Set(rowsHere().filter((row) => find.wants(row.spot) || isInUse(row)))
+      : undefined;
   }
 
   function layOut(): void {
@@ -126,6 +130,7 @@ export function valueList(
   }
 
   function show(): void {
+    kept = choose();
     layOut();
     for (const group of subjectsHere().flatMap(groups)) {
       group.show(kept);
@@ -142,7 +147,7 @@ export function valueList(
     empty.hidden = kept === undefined || kept.size > 0;
     say(
       words,
-      find.words ? word("values.notFound", { words: find.words }) : word("values.noneChanged"),
+      find.words ? word("values.notFound", { words: find.words }) : word("values.noneModified"),
     );
   }
 
@@ -163,10 +168,6 @@ export function valueList(
     node,
     dispose,
     show,
-    seek() {
-      kept = choose();
-      show();
-    },
     goToFirst() {
       const row = rowsHere().find((one) => kept?.has(one) ?? true);
       row?.node.querySelector<HTMLElement>(rowStop)?.focus();
@@ -175,7 +176,15 @@ export function valueList(
       return rowAt(node.querySelector(":focus"))?.spot;
     },
     hold({ subject, id }) {
-      const row = rowsHere().find(({ spot }) => spot.subject === subject && spot.id === id);
+      const isMeant = ({ spot }: Row): boolean => spot.subject === subject && spot.id === id;
+      const group = subjectsHere()
+        .flatMap(groups)
+        .find(({ rows }) => rows.some(isMeant));
+      const row = group?.rows.find(isMeant);
+      if (group && !group.isOpen) {
+        group.isOpen = true;
+        group.show(kept);
+      }
       row?.node.querySelector<HTMLElement>(rowStop)?.focus({ preventScroll: true });
       row?.node.scrollIntoView({ block: "center" });
     },

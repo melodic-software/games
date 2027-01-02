@@ -1,11 +1,10 @@
 {
   "$schema": "../../tools/repository-linter/schemas/module.schema.json",
-  "summary": "Change any list of values while a game runs, compare two sets, take it back",
+  "summary": "Change any list of values while a game runs, compare A and B, take it back",
   "useWhen": [
     "Somebody should find out by trying which numbers, colors and switches feel right",
     "A list in the values format needs controls that a person understands",
-    "One part of a scene is chosen, and only the values that shape it should show beside it",
-    "Somebody asks what was changed, who changed it, or what a changed value did"
+    "One part of a scene is chosen, and only the values that shape it should show beside it"
   ],
   "provenBy": "A page of a private repository. The panel over a running game comes next",
   "pieces": {

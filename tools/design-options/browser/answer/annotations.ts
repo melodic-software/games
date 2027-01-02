@@ -1,4 +1,4 @@
-import { cap, make, say, setLatched, unitOf } from "@melodic-software/design-system";
+import { button, make, say, setLatched, unitOf } from "@melodic-software/design-system";
 
 import { type Meaning, meanings, type Spot } from "../../core/answer.ts";
 import type { Wall } from "../media/image-viewer.ts";
@@ -36,7 +36,7 @@ export function openSpots({ wall, panel, write, mean, remove, turned }: Given) {
   const pins = make("div", { class: "pins" });
   let notes: readonly Spot[] = [];
   let open: number | undefined;
-  const number = make("b", { class: "pin-number" });
+  const number = make("b", { class: "badge pin-number" });
   const where = make("p", { class: "pin-where" });
   const near = closeLook("div", "pin-near");
   near.node.append(make("i"));
@@ -52,7 +52,7 @@ export function openSpots({ wall, panel, write, mean, remove, turned }: Given) {
   };
   const meaningKeys = meanings.map((meaning) => ({
     meaning,
-    node: cap(
+    node: button(
       { words: word(`spot.${meaning}`) },
       withOpen((id) => mean(id, meaning)),
       "small",
@@ -69,8 +69,8 @@ export function openSpots({ wall, panel, write, mean, remove, turned }: Given) {
     make(
       "footer",
       {},
-      cap({ words: word("spot.remove") }, withOpen(remove), "small"),
-      cap({ words: word("spot.done"), shortcut: word("key.esc") }, () => turn(undefined), "go"),
+      button({ words: word("spot.remove") }, withOpen(remove), "small"),
+      button({ words: word("spot.done"), shortcut: word("key.esc") }, () => turn(undefined), "go"),
     ),
   );
   field.addEventListener(
@@ -94,7 +94,7 @@ export function openSpots({ wall, panel, write, mean, remove, turned }: Given) {
       "button",
       {
         type: "button",
-        class: "pin takes-hands",
+        class: "badge pin takes-hands",
         "data-means": means ?? "",
         "aria-label": word("spot.number", { number: index + 1 }),
         "aria-pressed": String(id === open),
@@ -103,7 +103,7 @@ export function openSpots({ wall, panel, write, mean, remove, turned }: Given) {
           turn(id);
         },
       },
-      String(index + 1),
+      make("span", {}, String(index + 1)),
     );
     pin.style.translate = `${place.x}px ${place.y}px`;
     return [pin];

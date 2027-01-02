@@ -59,7 +59,7 @@
         "start": { "$ref": "#/$defs/setting" },
         "now": { "$ref": "#/$defs/setting" },
         "auto": {
-          "type": "string",
+          "$ref": "#/$defs/color",
           "description": "For a color: the one that counts while the setting is \"auto\". Left out, it cannot be \"auto\"."
         },
         "min": { "type": "number" },
@@ -104,14 +104,25 @@
         {
           "if": { "properties": { "kind": { "const": "color" } } },
           "then": {
-            "properties": {
-              "start": { "$ref": "#/$defs/color" },
-              "now": { "$ref": "#/$defs/color" }
+            "if": { "required": ["auto"] },
+            "then": {
+              "properties": {
+                "start": { "$ref": "#/$defs/colorOrAuto" },
+                "now": { "$ref": "#/$defs/colorOrAuto" }
+              }
+            },
+            "else": {
+              "properties": {
+                "start": { "$ref": "#/$defs/color" },
+                "now": { "$ref": "#/$defs/color" }
+              }
             }
-          }
+          },
+          "else": { "properties": { "auto": false } }
         }
       ]
     },
+    "colorOrAuto": { "anyOf": [{ "$ref": "#/$defs/color" }, { "const": "auto" }] },
     "color": {
       "type": "string",
       "pattern": "^#[0-9a-f]{6}$",
