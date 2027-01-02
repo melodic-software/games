@@ -1,5 +1,7 @@
 import { execFileSync } from "node:child_process";
 
+import { findWindows } from "../browsers/windows-host/launcher.ts";
+
 interface Recorded {
   readonly id: number;
   readonly record: number;
@@ -29,10 +31,11 @@ export interface Write {
 }
 
 const runAudit = (given: readonly string[]): string =>
-  execFileSync("pwsh.exe", ["-NoProfile", "-File", `${import.meta.dirname}/audit.ps1`, ...given], {
-    encoding: "utf8",
-    maxBuffer: 1024 ** 3,
-  }).trim();
+  execFileSync(
+    findWindows().powershell,
+    ["-NoProfile", "-File", `${import.meta.dirname}/audit.ps1`, ...given],
+    { encoding: "utf8", maxBuffer: 1024 ** 3 },
+  ).trim();
 
 /** Who writes into a folder and a key of the registry, by the Security log of Windows. */
 export function openAudit(folder: string, key: string) {
