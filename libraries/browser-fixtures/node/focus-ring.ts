@@ -130,6 +130,7 @@ export async function ringFaults(page: Page, controls: string): Promise<RingFaul
   await page.keyboard.press("Shift");
   const faults: RingFault[] = [];
   const widths = new Map<number, string>();
+  let count = 0;
   for (const control of await page.locator(controls).all()) {
     const isReached = await control.evaluate(
       (one: HTMLElement) => one.tabIndex >= 0 && one.checkVisibility({ visibilityProperty: true }),
@@ -137,6 +138,7 @@ export async function ringFaults(page: Page, controls: string): Promise<RingFaul
     if (!isReached) {
       continue;
     }
+    count += 1;
     await control.scrollIntoViewIfNeeded();
     const rest = await shoot(page);
     await control.focus();
@@ -155,6 +157,9 @@ export async function ringFaults(page: Page, controls: string): Promise<RingFaul
       widths.set(width, name);
     }
     await control.evaluate((one: HTMLElement) => one.blur());
+  }
+  if (count === 0) {
+    throw new Error(`No control is reached: ${controls}`);
   }
   const all = [...widths].toSorted(([one], [other]) => one - other);
   const ends = [all.at(0), all.at(-1)].flatMap((end) =>
