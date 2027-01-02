@@ -3,7 +3,7 @@ import { cpSync, mkdtempSync, rmSync } from "node:fs";
 import { extname, join } from "node:path";
 import test from "node:test";
 
-import { house } from "./repository.ts";
+import { folderOfTheLinter, house } from "./repository.ts";
 import { askGit, run } from "./run.ts";
 import { Selection } from "./selection.ts";
 import { settingsFile } from "./settings.ts";
@@ -402,14 +402,21 @@ test("what the default branch got after a branch left it does not count as pushe
   assert.match(output, /^GOOD/m);
 });
 
-test("a push of changed settings is held against every file", () => {
-  const root = plantPushBesideOldFault();
-  merge(root, settingsFile, { vendorDirectories: ["vendor", "foreign"] });
-  commit(root);
-  const output = checkBeforePush(root, pushOf(root));
-  assert.match(output, faultOfWind);
-  assert.match(output, everyFile);
-});
+for (const [what, change] of Object.entries({
+  settings: (root: string) =>
+    merge(root, settingsFile, { vendorDirectories: ["vendor", "foreign"] }),
+  rules: (root: string) =>
+    put(root, `${folderOfTheLinter}/rules/wind.ts`, "export const wind = 1;\n"),
+})) {
+  test(`a push of changed ${what} is held against every file`, () => {
+    const root = plantPushBesideOldFault();
+    change(root);
+    commit(root);
+    const output = checkBeforePush(root, pushOf(root));
+    assert.match(output, faultOfWind);
+    assert.match(output, everyFile);
+  });
+}
 
 test("a push without a merge base is held against every file, and says so", () => {
   const root = plantPushBesideOldFault();

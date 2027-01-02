@@ -274,7 +274,6 @@ export function commit(root: string, message = "feat: try"): void {
   askGit(root, ...author, "commit", ...quietly, "--message", message);
 }
 
-/** Runs the real command, and hands it what Git tells its push hook. */
 export function checkBeforePush(root: string, told: string): string {
   put(root, ".git/told", told);
   const heard = join(root, ".git/heard");

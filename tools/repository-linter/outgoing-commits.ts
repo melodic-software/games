@@ -45,16 +45,13 @@ function askForCommit(root: string, ...words: string[]): string | undefined {
 const commitOf = (root: string, name: string): string | undefined =>
   askForCommit(root, "rev-parse", "--verify", "--quiet", `${name}^{commit}`);
 
-/** The rules read the working tree, so they cannot judge a tip that is not checked out. */
 export const tipsElsewhere = (root: string, { tips }: Outgoing): string[] => {
   const here = commitOf(root, "HEAD");
   return tips.filter((tip) => commitOf(root, tip) !== here).map(shortCommit);
 };
 
-/** Git names the default branch of a remote this way: https://git-scm.com/docs/git-remote#Documentation/git-remote.txt-set-head */
 const defaultBranch = "refs/remotes/origin/HEAD";
 
-/** Each path that a pushed branch changes, also a deleted one and both names of a renamed one. */
 export function changedByPush(root: string, { tips }: Outgoing): string[] | undefined {
   const paths = new Set<string>();
   for (const tip of tips) {

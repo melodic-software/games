@@ -16,7 +16,7 @@ import {
 } from "../outgoing-commits.ts";
 import { hiderFor } from "../private-words.ts";
 import { Report } from "../report.ts";
-import { house, type Repository, selectedFiles } from "../repository.ts";
+import { folderOfTheLinter, house, type Repository, selectedFiles } from "../repository.ts";
 import { checkDeadCode } from "../rules/dead-code.ts";
 import { isHookInstalled, millisecondsPerSecond, runBeside } from "../run.ts";
 import { isInIndex, readStaged, Selection } from "../selection.ts";
@@ -42,8 +42,10 @@ const help = `Looks at every file, checks types and runs every test.
                                                    Looks at what the files that they change can affect, and
                                                    names what it left out. The changes count from the merge base
                                                    with the default branch of the remote "origin". Looks at every
-                                                   file if ${settingsFile} changed, if there is no
-                                                   merge base, or if a pushed commit is not checked out
+                                                   file if there is no merge base, or if a pushed commit is not
+                                                   checked out
+
+Both hooks look at every file if ${settingsFile} or a rule of this linter changed.
 `;
 const { values } = readCommandLine(
   {
@@ -159,8 +161,11 @@ function nameSettingsNotStaged(differOnDisk: readonly string[]): void {
   }
 }
 
+const changesTheRules = (path: string): boolean =>
+  path === settingsFile || (path.startsWith(`${folderOfTheLinter}/`) && !path.endsWith(".test.ts"));
+
 const selectChanged = (paths: readonly string[]): Selection =>
-  paths.includes(settingsFile) ? Selection.everythingInIndex : new Selection(paths);
+  paths.some(changesTheRules) ? Selection.everythingInIndex : new Selection(paths);
 
 function selectStaged(): Selection {
   const { paths, differOnDisk } = readStaged(root);
