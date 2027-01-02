@@ -2,6 +2,7 @@ import type { Page } from "playwright-core";
 import { PNG } from "pngjs";
 
 import type { Box, Picture } from "./ink.ts";
+import { pictureOf } from "./picture-of-page.ts";
 
 type Color = readonly [red: number, green: number, blue: number];
 const sides = ["top", "right", "bottom", "left"] as const;
@@ -137,7 +138,7 @@ function faultsOfRing(
 }
 
 const shoot = async (page: Page): Promise<Picture> =>
-  PNG.sync.read(Buffer.from(await page.screenshot()));
+  PNG.sync.read(Buffer.from(await pictureOf(page)));
 
 export async function ringFaults(page: Page, controls: string): Promise<RingFault[]> {
   const scale = await page.evaluate(() => devicePixelRatio);

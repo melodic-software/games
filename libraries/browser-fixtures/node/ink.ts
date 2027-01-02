@@ -1,6 +1,8 @@
 import type { Page } from "playwright-core";
 import { PNG } from "pngjs";
 
+import { pictureOf } from "./picture-of-page.ts";
+
 export interface Box {
   readonly left: number;
   readonly top: number;
@@ -299,7 +301,7 @@ export async function inkOn(page: Page, signs?: readonly Sign[]): Promise<Measur
     return devicePixelRatio;
   });
   const places = signs ?? (await signsOn(page));
-  return measureInk(await page.screenshot(), scale, places);
+  return measureInk(await pictureOf(page), scale, places);
 }
 
 const most = { stray: 1.5, mean: 0.75 };

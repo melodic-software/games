@@ -63,12 +63,12 @@ export function valueRow(
   screen.wear(rowStyles);
   const value = book.valueOf(spot);
   const control = controlFor(book, spot);
-  const old = document.createTextNode("");
+  const old = make("span");
   const back = make(
     "button",
     {
       type: "button",
-      class: "row-back figures",
+      class: "quiet-button row-back figures",
       onclick: ({ detail }: MouseEvent) => {
         const isFromKeyboard = detail === 0;
         book.reset(spot);
@@ -103,7 +103,7 @@ export function valueRow(
     if (back.title !== words) {
       back.title = words;
       back.setAttribute("aria-label", words);
-      old.data = oldNumber(kept);
+      old.textContent = oldNumber(kept);
     }
   }
   showStart();
