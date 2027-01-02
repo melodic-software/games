@@ -621,6 +621,29 @@ for (const kind of kinds) {
       },
     );
 
+    test("a picture shows what is in a shadow root as the page does", here, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { open, service, profile } = await openHosted(kind, cleanUp, automatic);
+      const { page, person } = await open("/page");
+      await page.evaluate(() => {
+        const host = document.createElement("div");
+        host.innerHTML = '<b slot="picture"></b>';
+        host.attachShadow({ mode: "open" }).innerHTML = `<style>
+          :host { --own: #00aaff }
+          main { position: fixed; left: 700px; top: 400px; width: 200px; padding: 30px; background: var(--own) }
+          ::slotted(b) { display: block; height: 40px; background: #ff00aa }
+        </style><main><slot name="picture"></slot></main>`;
+        document.body.append(host);
+      });
+      await pointOn(page, person, 500, 300);
+      await person.write("Look");
+      await page.keyboard.press("Control+Enter");
+      await person.sees("Sent");
+      const picture = await pictureThatCame(service, profile);
+      const [own, slotted] = ["#00aaff", "#ff00aa"].map((color) => picture.count(color));
+      assert.deepEqual({ own, slotted }, { own: 260 * 100 - 200 * 40, slotted: 200 * 40 });
+    });
+
     test("a page that shows a private part in spite of all gets no picture", here, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const { open, service } = await openHosted(kind, cleanUp, automatic);
