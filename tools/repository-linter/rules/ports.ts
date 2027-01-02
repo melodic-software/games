@@ -74,11 +74,11 @@ interface PortClaim {
 }
 
 function claimsInJson(path: string, source: string): PortClaim[] {
-  const next = new Map<number, number>();
+  const places = new Map<number, Iterator<RegExpExecArray>>();
   return portsInJson(path, source).map((port) => {
-    const start = source.indexOf(String(port), next.get(port));
-    next.set(port, start + 1);
-    return { port, line: lineOf(source, start) };
+    const found = places.get(port) ?? source.matchAll(new RegExp(`\\b${port}\\b`, "g"));
+    places.set(port, found);
+    return { port, line: lineOf(source, found.next().value?.index ?? 0) };
   });
 }
 

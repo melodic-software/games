@@ -48,9 +48,13 @@ refuses(
 );
 refuses(
   "one port for two entries of a list of ports",
-  /ports\.json:2 claims port 4730, as \S+ports\.json:3 does/,
+  /ports\.json:2 claims port 4730, as \S+ports\.json:4 does/,
   (root) =>
-    put(root, "libraries/paper/core/ports.json", '{\n  "page": 4730,\n  "relay": 4730\n}\n'),
+    put(
+      root,
+      "libraries/paper/core/ports.json",
+      '{\n  "page": 4730,\n  "other": 47300,\n  "relay": 4730\n}\n',
+    ),
 );
 refuses("one port for two scripts of a manifest", /package\.json:\d+ claims port 4730/, (root) =>
   put(root, "package.json", { scripts: { play: "vite --port=4730", serve: "node a --port 4730" } }),
