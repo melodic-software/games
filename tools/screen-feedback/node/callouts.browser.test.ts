@@ -535,7 +535,7 @@ suite("callouts", { concurrency: 4 }, () => {
       await person.sees("One of many");
       await page.reload();
       await person.press("Callouts without a place: 1");
-      await person.sees("Its place is not sure");
+      await person.sees("Its place is uncertain");
       await person.sees("One of many");
 
       const position = about(".entry:nth-child(2) button", "Set before");
@@ -543,7 +543,7 @@ suite("callouts", { concurrency: 4 }, () => {
       await ask({ word: "callouts", page: `${site}/list`, callouts: [position] });
       await ask({ word: "open", url: `${site}/list` });
       await person.press("Callouts without a place: 1");
-      await person.sees("Its place is not sure");
+      await person.sees("Its place is uncertain");
       await person.sees("Set before");
     },
   );

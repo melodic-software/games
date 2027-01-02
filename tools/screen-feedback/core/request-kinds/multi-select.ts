@@ -70,7 +70,7 @@ export const multiSelect: RequestKind<"multi-select"> = {
   whyNotAnswered(question, given) {
     const { answer = [] } = given;
     if (typeof answer !== "object") {
-      return { reason: "The answer is no list of option ids." };
+      return { reason: "The answer is not a list of option ids." };
     }
     const ownWordsStandForAnOption = hasOwnWords(given);
     if (answer.length === 0) {

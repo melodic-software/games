@@ -228,7 +228,7 @@ export interface Comment {
   modified?: string;
   creator: { type: "Person" };
   /**
-   * The person took it back.
+   * The person withdrew it.
    */
   "sf:status"?: "withdrawn";
   /**
@@ -533,7 +533,7 @@ export interface Reply {
   modified?: string;
   creator: { type: "Person" };
   /**
-   * The person took it back.
+   * The person withdrew it.
    */
   "sf:status"?: "withdrawn";
   /**
@@ -572,7 +572,7 @@ export interface Response {
    */
   modified?: string;
   /**
-   * The person took it back, so it counts for nothing.
+   * The person withdrew it, so it counts for nothing.
    */
   "sf:status"?: "withdrawn";
   /**
@@ -792,7 +792,7 @@ export interface FeedbackRequest {
   format: "feedback-request";
   version: 1;
   /**
-   * The agent calls the request by it. c1, c2 and so on are the keys of comments.
+   * The agent calls the request by it. c1, c2 and so on are the ids of comments.
    */
   id: string;
   title: string;

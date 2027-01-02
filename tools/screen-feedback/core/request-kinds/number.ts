@@ -22,6 +22,6 @@ export const number: RequestKind<"number"> = {
     }
     return typeof answer === "number"
       ? whyNotInRange(question, answer)
-      : { reason: `${JSON.stringify(answer)} is no number.`, allowed: rangeInWords(question) };
+      : { reason: `${JSON.stringify(answer)} is not a number.`, allowed: rangeInWords(question) };
   },
 };

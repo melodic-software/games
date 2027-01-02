@@ -38,24 +38,24 @@ const exampleOfAnswer =
 
 export const helpWith = (
   slices: readonly Slice[],
-): string => `A person points at a running page and says what is wrong; you answer, and they see it there.
+): string => `A person points at a running page and says what is wrong; you reply, and they see it there.
 "screen-feedback" stands for: node ${command}
 
 The usual order: open, listen, ack, reply c1 in-progress "Reading the styles", change the page,
 reply c1 done, listen again. The person sees each step, and after ${patienceMinutes} minutes without one that you
 are not responding. When you show no progress and do not listen, they see that you are offline.
-Each answer is one line of JSON. "next" in it is the command that is useful now, ready to run.
+Each output is one line of JSON. "next" in it is the command that is useful now, ready to run.
 The session belongs to the working copy that you stand in; --store <folder> names another one.
 It ends one minute after its last page was closed.
 
-"listen" answers with what was sent, such as (shortened):
+The output of "listen" is what was sent, such as (shortened):
   ${exampleOfAnswer}
 
   screen-feedback open <url or file> [--attach <browser>]
       Shows the page with the tool in a window for the person. The next page opens in the same tab.
-      On WSL it is Chrome of Windows, elsewhere Chromium on this computer, both with an empty
-      profile. When Chrome of Windows cannot open, no other browser takes its place, and the answer
-      says why: repair that, or name a browser that is open with --attach.
+      On WSL it is Chrome on Windows, elsewhere Chromium on this computer, both with an empty
+      profile. When Chrome on Windows cannot open, no other browser is used instead, and the
+      output says why: repair that, or name a browser that is open with --attach.
       A page that is shown already is not reloaded: the person reloads it, and loses no words.
       --attach uses a browser that is already open: its debugging URL (http://127.0.0.1:9222),
       or the "endpoint" that "playwright-cli list --all --json" shows for a session.
@@ -63,14 +63,14 @@ It ends one minute after its last page was closed.
       Waits until the person sends something, prints all that waits, and ends. It changes no comment,
       so it may be stopped and started again. With --timeout it ends after that time in any case.
       One listens at a time: a new one ends the one before.
-      "draftCount" in the answers of open, listen and comments is how many drafts of comments and
+      "draftCount" in the output of open, listen and comments is how many drafts of comments and
       replies the person has, and "draftsSince" is when the first was begun. Only the person can
       send them, and you do not get their words: ask whether they meant to.
   screen-feedback ack <batch>
       Says that you have read a batch. Until then it comes again.
   screen-feedback reply <comment> <in-progress|done|declined|question> [text]
       Shows your reply beside the comment. A question and a refusal need a text.
-      A comment is called by its key, such as c1. The person sees its "number" on its "page", and
+      A comment is called by its id, such as c1. The person sees its "number" on its "page", and
       each page begins with 1: say these two when you talk to the person.
   screen-feedback progress <text>
       Shows what you do now when it belongs to no single comment, such as "Running all tests". It
@@ -93,14 +93,14 @@ It ends one minute after its last page was closed.
       What can be set: the value now, who set it, what else is allowed, and mistakes in the files.
   screen-feedback set <name> [<value>] [--scope user|repository]
       Sets it for this user on every page, or for everybody in this repository, in its file
-      .screen-feedback/settings.json. An open window shows it at once. What the user has set wins
-      over the repository. Without a value it is reset. The settings and their defaults:
+      .screen-feedback/settings.json. An open window shows it at once. What the user has set
+      overrides the repository. Without a value it is reset. The settings and their defaults:
 ${linesOfSettings(slices)}
       What a comment can be: set commentKinds "${exampleOfKinds}"
       Where a window stands: set windows.panel.position left  (${allowedPositions})
-      These come from the theme, and what you set lies on top. "settings <name>" says what each can be:
+      These come from the theme, and what you set overrides it. "settings <name>" says what each can be:
 ${linesOfLook}
-      Another theme takes them back; what was changed is kept as a theme, and "note" says its name.
+      Another theme resets them; what was changed is kept as a theme, and "note" says its name.
       Own themes are files: ${join(folderOfUser(), "themes")}/*.json for this user,
       ${folderInRepository}/themes/*.json for everybody in the repository:
       ${exampleOfTheme}
@@ -119,4 +119,4 @@ ${[...commandsWith(slices).values()].map(({ help }) => help).join("\n")}
 
 ${waysIntoPage}
 
-Exit codes: 0 done, 1 refused, 2 wrong request, 3 something is missing on this computer.`;
+Exit codes: 0 done, 1 refused, 2 usage error, 3 something is missing on this computer.`;

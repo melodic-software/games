@@ -97,8 +97,8 @@ suite("what a page hands over", () => {
       assert.equal((await read()).place, undefined);
 
       await removeBall(page);
-      await person.sees("Its place is not sure");
-      assert.match((await read()).place, /not sure/);
+      await person.sees("Its place is uncertain");
+      assert.match((await read()).place, /uncertain/);
     },
   );
 

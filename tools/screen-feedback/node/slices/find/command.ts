@@ -46,7 +46,7 @@ function whatIsMissing(url: string, { viewport, browser }: Seen, signIn: SignIn 
           `Browser: the person had ${browser.name} on ${browser.platform}, this is Chromium here, so letters can look different.`,
         ]
       : ["Colors and language of the browser: not recorded with this comment."]),
-    ...(viewport ? [] : ["Size of the window: not recorded with this comment."]),
+    ...(viewport ? [] : ["Size of the viewport: not recorded with this comment."]),
     ...(signIn ? [] : ["Sign-in: no window of this tool is open to copy it from."]),
     ...(hasHiddenParts(url) ? ["Secrets in the URL: not recorded."] : []),
   ];
@@ -167,7 +167,7 @@ export const findCommand: SliceCommand<FindRequest> = {
   help: `  screen-feedback find <comment> [--screenshot <new file>]
       Opens the page of a comment again, in a headless browser of its own, and looks for the marks.
       Nothing happens in the window of the person. Use it after a change, or when "place" says that
-      a place is gone or not sure. It takes the size of the window, colors and language from the
+      a place is gone or uncertain. It takes the size of the viewport, colors and language from the
       comment, and a copy of the sign-in from the window of the person. "notRestored" says what
       cannot come back, such as what the person had opened or typed.
       Each of "places" is one mark, with its "state": shown; hidden, it is there but nobody can see

@@ -90,7 +90,7 @@ test("a theme is set by its name, and what was changed before is kept and named"
   assert.match(settings.theme.allowed, /^Neutral, .*, Neutral modified$/);
   assert.match(set("theme", "Neon").refused, /It can be: Neutral, .*, Neutral modified\./);
   assert.equal(set("surface", "#102030").settings.surface.now, "#102030");
-  assert.match(set("surface", "navy").refused, /auto, or a color in small letters/);
+  assert.match(set("surface", "navy").refused, /auto, or a color in lowercase letters/);
 });
 
 test("the help names every look value and where own themes stand", () => {

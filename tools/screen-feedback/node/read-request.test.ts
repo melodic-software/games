@@ -32,7 +32,7 @@ const wrong: readonly {
 }[] = [
   { words: ["reply", "c1"], says: /in-progress, done, declined, question/ },
   { words: ["reply", "c1", "finished"], says: /in-progress, done, declined, question/ },
-  { words: ["reply", "2", "done"], says: /key, such as c1, not "2"/ },
+  { words: ["reply", "2", "done"], says: /id, such as c1, not "2"/ },
   { words: ["progress", " "], says: /Say what you do/ },
   { words: ["reply", "c1", "done", "It", "is", "wider"], says: /in quotes/ },
   {
@@ -56,11 +56,11 @@ const wrong: readonly {
     says: /text for c1/,
   },
   { words: ["reply"], written: "[null]", says: /looks like/ },
-  { words: ["ack"], says: /in the answer of listen/ },
+  { words: ["ack"], says: /in the output of listen/ },
   { words: ["open"], says: /http:\/\/localhost/ },
   { words: ["open", "localhost:5173"], says: /http:\/\/localhost/ },
   { words: ["listen"], options: { timeout: "soon" }, says: /--timeout is a whole number/ },
-  { words: ["find"], says: /key, such as c1, not "undefined"/ },
+  { words: ["find"], says: /id, such as c1, not "undefined"/ },
   { words: ["find", "c1"], options: { screenshot: "." }, says: /is there already/ },
   { words: ["set"], says: /set textSize 120/ },
   { words: ["set", "font", "page"], options: { scope: "page" }, says: /repository, user/ },

@@ -60,7 +60,7 @@ function linkOf(given: unknown): NewLink {
   const url = neededIn(fields, "url", what);
   const canRunNoScript = URL.canParse(url) && /^https?:$/.test(new URL(url).protocol);
   if (!canRunNoScript) {
-    throw new WrongRequest(`"${url}" is no URL that begins with https:// or http://.`);
+    throw new WrongRequest(`"${url}" is not a URL that begins with https:// or http://.`);
   }
   return { url, name: textIn(fields, "name", what) || new URL(url).host };
 }

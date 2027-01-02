@@ -33,7 +33,7 @@ const notes = {
     "The person sees the request beside the page. What they answer comes with listen, like comments.",
   notShownYet: "The page is not open now. The person sees the request when it is opened.",
   missingSteps:
-    "Nothing on the page fits what these steps point at, or several things do. The person sees these steps without a frame. If the thing does not come later, name it with selector, quote or both and send the request again: the newest request of a page takes the place of the one before.",
+    "Nothing on the page fits what these steps point at, or several things do. The person sees these steps without a frame. If the thing does not come later, name it with selector, quote or both and send the request again: the newest request of a page replaces the one before.",
   withdrawn:
     "The person sees that the request is withdrawn. Answers they had begun stay theirs: they can still send them, and then they come with listen.",
 } as const;
@@ -110,7 +110,7 @@ export const withdrawCommand: SliceCommand<WithdrawRequest> = {
   word: "withdraw",
   most: 1,
   help: `  screen-feedback withdraw <request>
-      Takes a request away when you no longer need the answers. The person sees that it is gone. What
+      Withdraws a request when you no longer need the answers. The person sees that it is gone. What
       they sent stays, and what they had begun they can still send.`,
   parse([given]) {
     const request = required(given, "Say which request: withdraw <id of the request>.");

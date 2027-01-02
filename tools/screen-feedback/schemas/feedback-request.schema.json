@@ -69,7 +69,7 @@
     "requestId": {
       "type": "string",
       "pattern": "^(?!c[0-9]+$)[a-z][a-z0-9-]{0,39}$",
-      "description": "The agent calls the request by it. c1, c2 and so on are the keys of comments."
+      "description": "The agent calls the request by it. c1, c2 and so on are the ids of comments."
     },
     "valueId": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9-]{0,39}$" },
     "setting": { "type": ["number", "boolean", "string"] },

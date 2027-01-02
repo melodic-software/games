@@ -7,7 +7,7 @@ export interface PictureSigns {
 }
 /**
  * For a receiver that takes only pictures. Each one is drawn anew, so that nothing goes along that
- * cannot be seen, such as the place of a photo or the scripts of an SVG. What the browser cannot
+ * cannot be seen, such as the location data of a photo or the scripts of an SVG. What the browser cannot
  * read is refused.
  */
 export interface PictureLimits {
@@ -16,7 +16,7 @@ export interface PictureLimits {
   /** Longer pictures are made smaller. In pixels. */
   readonly longestSide: number;
 }
-/** Files stay as they are. A photo also keeps what the camera wrote into it, such as the place. */
+/** Files stay as they are. A photo also keeps what the camera wrote into it, such as its location data. */
 export interface FileLimits {
   readonly most?: number;
   readonly mostBytes?: number;

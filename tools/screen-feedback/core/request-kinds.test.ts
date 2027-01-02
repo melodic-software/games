@@ -31,9 +31,9 @@ test("one option answers, and own words stand in its place", () => {
   answers(question, { comments: comment });
   lacks(question, {}, /missing/, ids);
   lacks(question, { text: " ", comments: silentComment }, /missing/, ids);
-  lacks(question, { answer: "slow" }, /"slow" is no option/, ids);
-  lacks(question, { answer: "slow", text: "Slower" }, /"slow" is no option/, ids);
-  lacks(question, { answer: ["calm"] }, /is no option/, ids);
+  lacks(question, { answer: "slow" }, /"slow" is not an option/, ids);
+  lacks(question, { answer: "slow", text: "Slower" }, /"slow" is not an option/, ids);
+  lacks(question, { answer: ["calm"] }, /is not an option/, ids);
 });
 
 test("an option that needs words or a mark is no answer without them", () => {
@@ -71,8 +71,8 @@ test("some options answer when they are as many as asked for", () => {
   answers(question, { answer: [], comments: comment });
   lacks(question, {}, /missing/, ids);
   lacks(question, { answer: [] }, /missing/, ids);
-  lacks(question, { answer: "fast" }, /no list/);
-  lacks(question, { answer: ["fast", "slow"] }, /"slow" is no option/, ids);
+  lacks(question, { answer: "fast" }, /not a list/);
+  lacks(question, { answer: ["fast", "slow"] }, /"slow" is not an option/, ids);
   lacks(question, { answer: ["fast", "fast"] }, /"fast" is chosen twice/);
   lacks(question, { answer: ["fast"] }, /is 1/, "2 to 2");
   lacks(question, { answer: ["fast", "calm", "loud"] }, /is 3/, "2 to 2");
@@ -98,7 +98,7 @@ test("a number answers inside its range and on its steps, and own words stand in
   lacks(question, { answer: -0.1 }, /outside/, range);
   lacks(question, { answer: Number.NaN }, /outside/, range);
   lacks(question, { answer: 0.35 }, /between two steps/, range);
-  lacks(question, { answer: "0.3" }, /no number/, range);
+  lacks(question, { answer: "0.3" }, /not a number/, range);
 });
 
 test("words are answered with words, also with those of a comment", () => {

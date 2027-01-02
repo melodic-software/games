@@ -28,7 +28,7 @@ export type FeedbackSettings = Look & {
   [k: string]: unknown;
 };
 /**
- * Own: the tool's green. Complementary: across from the page.
+ * Built-in (own): the tool's green. Complementary: across from the page.
  */
 type ColorsFrom = Neutral | ComplementaryToThePage | BuiltIn;
 type Neutral = "neutral";
@@ -47,14 +47,14 @@ type Opposite = "opposite";
  */
 type PageColor = number;
 /**
- * In Neutral. Complementary: across the color wheel, for marks too.
+ * Only when "Colors from" is Neutral. Complementary: across the color wheel, for marks too.
  */
 type AccentColor = Page | Complementary | BuiltIn1;
 type Page = "page";
 type Complementary = "complementary";
 type BuiltIn1 = "own";
 /**
- * The ground of the panel.
+ * The background of the panel.
  */
 type Panel = "auto" | string;
 /**
@@ -70,11 +70,11 @@ type PrimaryButton = "auto" | string;
  */
 type SoftText = "auto" | string;
 /**
- * The ground of what the agent replies.
+ * The background of what the agent replies.
  */
 type Replies = "auto" | string;
 /**
- * The ground that sliders move in.
+ * The background that sliders move in.
  */
 type SliderTrack = "auto" | string;
 /**
@@ -82,7 +82,7 @@ type SliderTrack = "auto" | string;
  */
 type Border = "auto" | string;
 /**
- * The ground of the fields that you write in.
+ * The background of the fields that you write in.
  */
 type Fields = "auto" | string;
 /**
@@ -106,7 +106,7 @@ type ButtonSide = "auto" | string;
  */
 type TextOnPrimaryButton = "auto" | string;
 /**
- * The ground of the number of a comment.
+ * The background of the number of a comment.
  */
 type Badge = "auto" | string;
 /**
@@ -151,7 +151,7 @@ type Spacing = number;
  */
 type ButtonHeight = number;
 /**
- * No button is lower than this, so that a finger hits it.
+ * Least size of a button, for touch.
  */
 type TargetSize = number;
 /**
@@ -161,11 +161,11 @@ type CornerRadiusFrom = BuiltIn3 | Page2;
 type BuiltIn3 = "own";
 type Page2 = "page";
 /**
- * Of buttons and fields, when the radius is the tool's own.
+ * Of buttons and fields, when the radius is built-in (own).
  */
 type CornerRadius = number;
 /**
- * When the radius is the tool's own.
+ * When the radius is built-in (own).
  */
 type PanelCornerRadius = number;
 /**
@@ -185,7 +185,7 @@ type ButtonDepth = number;
  */
 type Opacity = number;
 /**
- * Values with a name. What you set below lies on top of them.
+ * Values with a name. Your settings below override them.
  */
 type Theme = string;
 /**
@@ -195,7 +195,7 @@ type Enter = Adds | Sends;
 type Adds = "add";
 type Sends = "send";
 /**
- * Starts and ends pointing. For a page that needs these keys itself.
+ * Starts and ends pointing. Change it if the page uses the same keys.
  */
 type Shortcut = AltShiftF | AltShiftC | AltShiftP | AltShiftK;
 type AltShiftF = "Alt+Shift+F";
@@ -269,72 +269,72 @@ type Browser = On6 | Off6;
 type On6 = true;
 type Off6 = false;
 /**
- * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ * Off: shown, but not available. Hidden: not shown.
  */
 type Point = Shown1 | Off7 | Hidden1;
 type Shown1 = "shown";
 type Off7 = "off";
 type Hidden1 = "hidden";
 /**
- * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ * Off: shown, but not available. Hidden: not shown.
  */
 type Rectangle = Shown1 | Off7 | Hidden1;
 /**
- * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ * Off: shown, but not available. Hidden: not shown.
  */
 type Ellipse = Shown1 | Off7 | Hidden1;
 /**
- * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ * Off: shown, but not available. Hidden: not shown.
  */
 type Arrow = Shown1 | Off7 | Hidden1;
 /**
- * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ * Off: shown, but not available. Hidden: not shown.
  */
 type Pen = Shown1 | Off7 | Hidden1;
 /**
- * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ * Off: shown, but not available. Hidden: not shown.
  */
 type WholePage = Shown1 | Off7 | Hidden1;
 /**
- * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ * Off: shown, but not available. Hidden: not shown.
  */
 type Marks2 = Shown1 | Off7 | Hidden1;
 /**
- * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ * Off: shown, but not available. Hidden: not shown.
  */
 type Screenshot = Shown1 | Off7 | Hidden1;
 /**
- * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ * Off: shown, but not available. Hidden: not shown.
  */
 type SendAll = Shown1 | Off7 | Hidden1;
 /**
- * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ * Off: shown, but not available. Hidden: not shown.
  */
 type Position = Shown1 | Off7 | Hidden1;
 /**
- * Hidden: it is away.
+ * Hidden: not shown.
  */
 type Search = Shown2 | Hidden2;
 type Shown2 = "shown";
 type Hidden2 = "hidden";
 /**
- * Hidden: it is away.
+ * Hidden: not shown.
  */
 type ListOfComments = Shown2 | Hidden2;
 /**
- * Hidden: it is away.
+ * Hidden: not shown.
  */
 type Files = Shown2 | Hidden2;
 /**
- * Hidden: it is away.
+ * Hidden: not shown.
  */
 type Details = Shown2 | Hidden2;
 /**
- * Hidden: it is away.
+ * Hidden: not shown.
  */
 type Callouts = Shown2 | Hidden2;
 /**
- * Off: it stays where it is, but cannot be used. Hidden: it is away.
+ * Off: shown, but not available. Hidden: not shown.
  */
 type Themes = Shown1 | Off7 | Hidden1;
 /**
@@ -492,7 +492,7 @@ interface KindsOfComments {
   [k: string]: string;
 }
 /**
- * Where each window of the tool stands. Sizes are in text sizes, so a window grows with its text.
+ * Where each window of the tool stands. Sizes are multiples of the text size, so a window scales with its text.
  */
 interface Windows {
   [k: string]: WindowPlacement;

@@ -19,7 +19,7 @@ export type { Destination, ReadFile } from "./with-delivery.ts";
  * also after a reload. "request" asks the person something, and "callouts" explain the page. Both
  * stay until a later call gives others or none. "isResponse" says that an item answers the request:
  * it has "sf:response" instead of a text, and "request" beside it is the id of your request. What
- * the person takes back comes once more with "sf:status": "withdrawn".
+ * the person withdraws comes once more with "sf:status": "withdrawn".
  */
 export const openInPage = ({
   storageName,
