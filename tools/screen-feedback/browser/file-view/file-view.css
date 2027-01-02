@@ -70,4 +70,5 @@
 }
 .video-keys input {
   flex: 1;
+  accent-color: var(--go);
 }

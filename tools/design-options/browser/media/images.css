@@ -137,6 +137,7 @@
 .player-run {
   flex: 1;
   min-width: 0;
+  accent-color: var(--changed);
   cursor: pointer;
 }
 .player-time {
