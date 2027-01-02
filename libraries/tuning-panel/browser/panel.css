@@ -67,9 +67,6 @@
   padding: 0 calc(2.125 * var(--u)) 0 calc(2.125 * var(--u));
   font-size: calc(0.9375 * var(--u));
 }
-.finder-field .field::-webkit-search-cancel-button {
-  display: none;
-}
 .finder-field kbd {
   position: absolute;
   right: calc(0.375 * var(--u));
@@ -101,11 +98,11 @@
   top: calc(-0.125 * var(--u));
   z-index: 3;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: calc(0.5 * var(--u));
   width: 100%;
   margin-bottom: calc(0.125 * var(--u));
-  padding: calc(0.4375 * var(--u)) 0 calc(0.375 * var(--u));
+  padding: calc(0.5 * var(--u) + 1px) 0 calc(0.5 * var(--u));
   background: var(--paint);
   border-top: 1px solid var(--groove-dark);
   box-shadow: inset 0 1px 0 var(--groove-lit);
@@ -116,8 +113,10 @@
 .of-part .group-head {
   display: none;
 }
+.group-head > * {
+  text-box: trim-both cap alphabetic;
+}
 .group-head .icon {
-  align-self: center;
   transition: transform var(--quick);
 }
 .group-name {
@@ -140,8 +139,6 @@
   display: none;
 }
 .group-changed {
-  position: relative;
-  top: calc(-0.03125 * var(--u));
   margin-left: auto;
   margin-right: calc(0.25 * var(--u));
   color: var(--changed);
