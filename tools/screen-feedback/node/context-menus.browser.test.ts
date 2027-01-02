@@ -119,7 +119,7 @@ for (const kind of kinds) {
       await person.press("Copy as text");
       assert.equal(await valueAtLast(words, "Copied"), "Copied");
       await rightClick(page, await person.pinAt("1"));
-      await person.press("Open");
+      await person.click("[role=menuitem]");
       await person.write(" and there");
       await person.press("Copy as text");
       assert.equal(await valueAtLast(words, "Copied"), "Copied");
