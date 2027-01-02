@@ -8,7 +8,7 @@ import {
 } from "@melodic-software/design-system";
 
 import type { BlindReply, LetterPreference } from "../../core/blind-round.ts";
-import type { PlannedOption, PlannedQuestion } from "../../core/plan.ts";
+import type { PlannedOption, PlannedQuestion, PlannedShow } from "../../core/plan.ts";
 import { hangingOf } from "../media/image-layout.ts";
 import { openWall } from "../media/image-viewer.ts";
 import { openMoments } from "../options/moment-picker.ts";
@@ -20,6 +20,7 @@ interface Given {
   readonly prefer: (preference: LetterPreference) => void;
   readonly showMoment: (moment: string) => void;
   readonly step: (by: number) => void;
+  readonly enlarge: (show: PlannedShow) => void;
   readonly back: () => void;
 }
 interface Shown {
@@ -31,14 +32,15 @@ interface Shown {
   readonly obstacle: string | undefined;
 }
 
-export function openCloserPage({ screen, prefer, showMoment, step, back }: Given) {
+export function openCloserPage(given: Given) {
+  const { screen, prefer, showMoment, step, enlarge, back } = given;
   let letter = "";
   const wall = openWall({
     screen,
     play: () => undefined,
     clicked: () => undefined,
     moved: () => undefined,
-    enlarge: () => undefined,
+    enlarge,
   });
   const name = make("h1", { class: "title", "aria-live": "polite" });
   const moments = openMoments(showMoment);

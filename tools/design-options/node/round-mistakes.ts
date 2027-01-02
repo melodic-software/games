@@ -1,5 +1,5 @@
-import { closeSync, existsSync, openSync, statSync } from "node:fs";
-import { extname } from "node:path";
+import { closeSync, existsSync, openSync, readFileSync, statSync } from "node:fs";
+import { extname, parse } from "node:path";
 
 import type { DesignRound, Option, Question, Show } from "../core/generated/design-round.ts";
 import type { PlannedShow } from "../core/plan.ts";
@@ -37,9 +37,6 @@ export function mistakesIn({ game, crop, isBlind, questions }: DesignRound): str
     ...(isBlind && game
       ? ["A blind round cannot have a game, because the running game shows which option it is."]
       : []),
-    ...(isBlind && questions.some(hasPage)
-      ? ["A blind round cannot show a page. Ask about the pages in a round that shows its names."]
-      : []),
     ...(isBlind ? questions.flatMap(whatIsNotBlindIn) : []),
   ];
 }
@@ -55,7 +52,27 @@ function whatIsNotBlindIn({ id, options }: Question): string[] {
         (option) =>
           `Option ${option.id} of question ${id} is marked with isToday. A blind round cannot have that, because it shows which option it is.`,
       ),
+    ...options.flatMap((option) => whatNamesItIn(option, id)),
   ];
+}
+
+const inWord = "[\\p{L}\\p{M}\\p{N}_]";
+function hasWord(text: string, word: string): boolean {
+  const own = word.trim().split(/\s+/).map(RegExp.escape).join("\\s+");
+  return new RegExp(`(?<!${inWord})${own}(?!${inWord})`, "iu").test(text);
+}
+function whatNamesItIn({ id, name, shows }: Option, question: string): string[] {
+  const pages = shows.filter((show) => isPage(show) && canBeRead(show.file));
+  return pages.flatMap(({ file }) => {
+    const text = readFileSync(file, "utf8");
+    const words = new Map([parse(file).name, name].map((word) => [word.toLowerCase(), word]));
+    return [...words.values()]
+      .filter((word) => hasWord(text, word))
+      .map(
+        (word) =>
+          `${file} contains “${word}”. In a blind round, that shows which option it is. Take it out of the page, or give the option or the file another name. The page is named in option ${id} of question ${question}.`,
+      );
+  });
 }
 
 function mistakesInQuestion(question: Question): string[] {
@@ -107,7 +124,7 @@ function mistakesInOption({ id, moments }: Question, option: Option): string[] {
   ];
 }
 
-function canBeRead(file: string): boolean {
+export function canBeRead(file: string): boolean {
   try {
     closeSync(openSync(file, "r"));
     return statSync(file).isFile();

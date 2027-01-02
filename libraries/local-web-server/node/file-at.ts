@@ -99,9 +99,16 @@ function withoutName(error: NodeJS.ErrnoException): Error {
   return error instanceof Refusal ? error : Object.assign(told, { code });
 }
 
-/** A whole page that runs, just as it lies on the disk now, for an address in "onlyInFrames". Anywhere else nothing in it runs. */
-export const pageAt = (path: string): LocalFile =>
-  new LocalFile(path, { "content-type": typeOfFile(path), "cache-control": "no-store" });
+/** A whole page that runs, just as it lies on the disk now, for an address in "onlyInFrames". Anywhere else nothing in it runs. An anonymous one is as silent about its file as fileAt(). */
+export const pageAt = (
+  path: string,
+  { isAnonymous = false }: { readonly isAnonymous?: boolean } = {},
+): LocalFile =>
+  new LocalFile(
+    path,
+    { "content-type": typeOfFile(path), "cache-control": "no-store" },
+    isAnonymous,
+  );
 
 export async function sendFile(
   file: LocalFile,
@@ -127,7 +134,7 @@ async function sendWhatIsAsked(
   }
   if (isAnonymous && !isPlayed(file)) {
     const content = request.method === "HEAD" ? undefined : createReadStream(path);
-    response.setHeaders(new Map(Object.entries({ ...headers, "cache-control": askAgain })));
+    response.setHeaders(new Map(Object.entries({ "cache-control": askAgain, ...headers })));
     await sendContent(content, response);
     return;
   }

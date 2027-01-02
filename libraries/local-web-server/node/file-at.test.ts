@@ -6,7 +6,7 @@ import { join } from "node:path";
 import test, { describe } from "node:test";
 
 import { ask, newFolder, serve, withNetwork } from "./fixtures/ask.ts";
-import { fileAt } from "./index.ts";
+import { fileAt, pageAt } from "./index.ts";
 
 const plain = "text/plain; charset=utf-8";
 const folder = newFolder();
@@ -95,6 +95,18 @@ describe("one file", withNetwork, async () => {
         [],
       );
     }
+  });
+
+  test("An anonymous page told its size or its date, or a browser kept it.", async () => {
+    const path = put("old.html", "0123456789");
+    const own = await serve({ "GET /": () => pageAt(path, { isAnonymous: true }) });
+    const { text, headers } = await ask(own.address, "/");
+    assert.deepEqual(
+      [text, headers["content-type"], headers["cache-control"]],
+      ["0123456789", "text/html; charset=utf-8", "no-store"],
+    );
+    const names = Object.keys(headers).filter((name) => /etag|modified|length|range/.test(name));
+    assert.deepEqual(names, []);
   });
 
   test("An anonymous film told its date, or nobody could jump to a place in it.", async () => {

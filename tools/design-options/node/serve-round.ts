@@ -14,10 +14,12 @@ import { filesAddress, replacedAddress } from "../core/blind-round.ts";
 import { hereAddress, inGameAddress, showsAddress } from "../core/plan.ts";
 import { withTwin } from "../core/twin-host.ts";
 import type { OpenedRound, ShowFile } from "./plan-round.ts";
+import { canBeRead } from "./round-mistakes.ts";
 import type { RunningGame } from "./start-game.ts";
 
 interface Given {
   readonly round: OpenedRound;
+  readonly hasPages: boolean;
   readonly copies: PictureCopies;
   readonly game: RunningGame | undefined;
   readonly port: number;
@@ -25,12 +27,21 @@ interface Given {
 
 const core = fileURLToPath(new URL(".", import.meta.resolve("../core/plan.ts")));
 
-export function serveRound({ round, copies, game, port }: Given): Promise<LocalServer> {
+const pagesIn = ({ shows }: OpenedRound): string[] =>
+  [...shows].flatMap(([address, { kind }]) => (kind === "page" ? [address] : []));
+
+/**
+ * The browser learns which frames it may show before a blind round has drawn its addresses. A list of
+ * them would also follow the round file, and so say which is which. So a blind round names only the
+ * place of all shows, where no page can guess the address of another.
+ */
+export function serveRound({ round, hasPages, copies, game, port }: Given): Promise<LocalServer> {
   const ofGame = game ? withTwin(game.address).map((address) => new URL(address).origin) : [];
-  const pages = [...round.shows].flatMap(([address, { kind }]) =>
-    kind === "page" ? [address] : [],
-  );
-  const ofPages = pages.flatMap((page) => withTwin(`http://127.0.0.1:${port}${page}`));
+  const framed = round.isBlind && hasPages ? [showsAddress] : pagesIn(round);
+  const ofPages = framed.flatMap((page) => withTwin(`http://127.0.0.1:${port}${page}`));
+  const pages = [...framed];
+  const notePages = () => pages.push(...pagesIn(round).filter((page) => !pages.includes(page)));
+  notePages();
 
   async function fileOf(show: ShowFile | undefined, asked: URLSearchParams) {
     if (!show?.size) {
@@ -63,14 +74,22 @@ export function serveRound({ round, copies, game, port }: Given): Promise<LocalS
       [`GET ${showsAddress}`]: async ({ rest, query }) => {
         const show = round.shows.get(`${showsAddress}${rest}`);
         return show?.kind === "page"
-          ? pageAt(show.file)
+          ? pageAt(show.file, { isAnonymous: round.isBlind })
           : fileAt(await fileOf(show, query), { isAnonymous: round.isBlind });
       },
-      [`GET ${hereAddress}`]: ({ rest }) => ({ isHere: pages.includes(`${showsAddress}${rest}`) }),
+      [`GET ${hereAddress}`]({ rest }) {
+        const show = round.shows.get(`${showsAddress}${rest}`);
+        const isMissing = round.isBlind && show !== undefined && !canBeRead(show.file);
+        return { isHere: show?.kind === "page", ...(isMissing && { isMissing }) };
+      },
       "GET /game": () => game?.state(),
       [`GET ${replacedAddress}`]: ({ rest }) => round.replaced?.(rest),
       [`GET ${filesAddress}`]: () => round.files?.(),
-      "POST /opening": () => round.open(),
+      async "POST /opening"() {
+        const opening = await round.open();
+        notePages();
+        return opening;
+      },
       "POST /answer": ({ sent }) => round.save(sent),
     },
   });

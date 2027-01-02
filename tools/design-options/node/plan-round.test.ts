@@ -171,6 +171,32 @@ test("In a round with a game, a page moved its frame to the address of the game.
   assert.doesNotMatch(mistakes(), /game/);
 });
 
+test("A blind round opened with a page that names its option or its file.", () => {
+  const page = join(folder, "low-tide.html");
+  const mistakesWith = (content: string, more: object = { isBlind: true }): string[] => {
+    writeFileSync(page, content);
+    const [question] = roundOfPages().questions;
+    const [harbor, other] = question.options;
+    const shows = [{ name: "Page", file: page }];
+    const options = [{ ...harbor, name: "Far Quay (new)", shows }, other];
+    return mistakesIn(roundOfPages({ questions: [{ ...question, options }], ...more })).filter(
+      (one) => one.includes("contains"),
+    );
+  };
+  const told = (word: string): string =>
+    `${page} contains “${word}”. In a blind round, that shows which option it is. Take it out of the page, or give the option or the file another name. The page is named in option harbor of question page.`;
+  assert.deepEqual(mistakesWith("<title>FAR\n  quay (New)</title>"), [told("Far Quay (new)")]);
+  assert.deepEqual(mistakesWith("<!-- Low-Tide, 2nd try -->"), [told("low-tide")]);
+  assert.deepEqual(mistakesWith("<p class=low-tide>far quay (new)"), [
+    told("low-tide"),
+    told("Far Quay (new)"),
+  ]);
+  for (const innocent of ["<p>Far quay", "<p>low-tides, élow-tide, low-tide_2", "<p>harbor"]) {
+    assert.deepEqual(mistakesWith(innocent), [], innocent);
+  }
+  assert.deepEqual(mistakesWith("low-tide", {}), [], "a round with names may name them");
+});
+
 test("A blind round opened with a game, with today's state or with nothing to compare.", () => {
   const isAboutBlind = (one: string): boolean => one.includes("blind round");
   const mistakesOf = (more: object): string[] => mistakesIn(blindRound(more)).filter(isAboutBlind);
@@ -183,7 +209,5 @@ test("A blind round opened with a game, with today's state or with nothing to co
     mistakesOf({ questions: [{ ...water, options }] }).join();
   assert.match(withOptions({ ...first, isToday: true }, { ...second }), /marked with isToday/);
   assert.match(withOptions({ ...first }), /Question water needs at least two options/);
-  const ofPages = mistakesIn(roundOfPages({ isBlind: true })).join();
-  assert.match(ofPages, /A blind round cannot show a page\./);
   assert.deepEqual(mistakesIn(smallRound({ game })).filter(isAboutBlind), []);
 });

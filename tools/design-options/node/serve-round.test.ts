@@ -72,6 +72,7 @@ test("A picture was shown whole when the copy of its piece could not be made.", 
   for (const copyOf of [async () => undefined, () => Promise.reject(new Error("No room."))]) {
     await using server = await serveRound({
       round: { isBlind: true, shows, open: unused, save: unused, close: unused },
+      hasPages: false,
       copies: { ...openPictureCopies(round.folder), copyOf },
       game: undefined,
       port: await freePort(),

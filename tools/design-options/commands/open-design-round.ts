@@ -62,8 +62,9 @@ export async function run(given: Given, { tell }: Doors): Promise<ToolEvent> {
   const opened = round.isBlind
     ? await openBlindRound(parts)
     : await openNamedRound({ ...parts, game, beginWith });
+  const hasPages = [...shows.values()].some(({ kind }) => kind === "page");
   {
-    await using server = await serveRound({ round: opened, copies, game, port });
+    await using server = await serveRound({ round: opened, hasPages, copies, game, port });
     const kind = isPractice ? "Practice, the real answers are not touched" : plan.title;
     console.error(`Open ${server.address} (${kind}). Ctrl+C ends it.`);
     using _opening = openInDefaultBrowser(server, console.error, openBrowser);

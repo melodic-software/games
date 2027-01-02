@@ -1,7 +1,7 @@
 import type { KeyAction } from "@melodic-software/design-system";
 
 import { pageKey } from "../../core/marks.ts";
-import { hasMoments, type Plan } from "../../core/plan.ts";
+import { hasMoments, isPage, type Plan } from "../../core/plan.ts";
 import { inGroup, letter } from "../keyboard-shortcuts.ts";
 import { word } from "../strings.ts";
 import { noDifferenceKey } from "./question-page.ts";
@@ -16,6 +16,7 @@ interface Does {
   readonly stepOption: (by: number) => void;
   readonly changeMoment: () => void;
   readonly toggleCloser: () => void;
+  readonly enlarge: () => void;
   readonly goBack: () => void;
   readonly showStart: () => void;
   readonly help: () => void;
@@ -28,8 +29,9 @@ export function blindKeys(plan: Plan, does: Does, viewNow: () => BlindView): Key
       views.includes(viewNow());
   const isChoosing = during("question", "closer");
   const isOnTheWay = during("start", "question", "closer", "check");
-  const most = Math.max(...plan.questions.map(({ options }) => options.length));
+  const most = Math.max(...plan.questions.map((question) => question.options.length));
   const hasMany = plan.questions.length > 1;
+  const options = plan.questions.flatMap((question) => question.options);
   return [
     ...inGroup(word("answer.yours"), [
       {
@@ -92,6 +94,13 @@ export function blindKeys(plan: Plan, does: Does, viewNow: () => BlindView): Key
         press: does.toggleCloser,
       },
       {
+        ...letter(pageKey.enlarge),
+        does: word("keys.enlarge"),
+        isOfUse: options.some(({ shows }) => shows.some(isPage)),
+        isReady: during("closer"),
+        press: does.enlarge,
+      },
+      {
         keys: ["ArrowRight"],
         shown: "→",
         does: word("keys.nextOption"),
@@ -108,7 +117,7 @@ export function blindKeys(plan: Plan, does: Does, viewNow: () => BlindView): Key
       {
         ...letter(pageKey.moment),
         does: word("keys.moment"),
-        isOfUse: plan.questions.some(({ options }) => options.some(hasMoments)),
+        isOfUse: options.some(hasMoments),
         isReady: isChoosing,
         press: does.changeMoment,
       },

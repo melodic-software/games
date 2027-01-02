@@ -21,6 +21,7 @@ import {
 import { openPlaces } from "../../core/navigation.ts";
 import { openSending, type Trouble } from "../answer/send-answers.ts";
 import { hearNews } from "../hear-news.ts";
+import { openEnlarged } from "../media/enlarged-page.ts";
 import { type Sight, watchSight } from "../media/sight.ts";
 import { wordsBefore } from "../navigation/overview.ts";
 import { openSteps } from "../navigation/step-indicator.ts";
@@ -99,7 +100,15 @@ export async function openBlindRound({ screen, opening, trouble, tell }: Given):
     showMoment,
     next: goOn,
   });
-  const closer = openCloserPage({ screen, prefer, showMoment, step: stepOption, back: goBack });
+  const enlarged = openEnlarged();
+  const closer = openCloserPage({
+    screen,
+    prefer,
+    showMoment,
+    step: stepOption,
+    enlarge: enlarged.open,
+    back: goBack,
+  });
   const tilesSight = watchSight(asked.tiles, sightChanged);
   const closerSight = watchSight(closer.node, sightChanged);
   let stopWaiting: (() => void) | undefined;
@@ -129,6 +138,7 @@ export async function openBlindRound({ screen, opening, trouble, tell }: Given):
     ),
     trouble,
     ...Object.values(pages),
+    enlarged.node,
   );
 
   function sightNow(): Sight {
@@ -309,6 +319,7 @@ export async function openBlindRound({ screen, opening, trouble, tell }: Given):
     asked.dispose();
     before.dispose();
     closer.wall.dispose();
+    enlarged.dispose();
     const ending = openRevealPage({ plan, session, reveal });
     pages.reveal = ending.node;
     page.append(ending.node);
@@ -329,6 +340,7 @@ export async function openBlindRound({ screen, opening, trouble, tell }: Given):
       stepOption,
       changeMoment,
       toggleCloser: () => (view === "closer" ? goBack() : show("closer")),
+      enlarge: closer.wall.enlarge,
       goBack,
       showStart: () => show("start"),
       help: () => help.open(),

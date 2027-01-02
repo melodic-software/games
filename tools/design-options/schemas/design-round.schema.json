@@ -58,7 +58,7 @@
     },
     "isBlind": {
       "const": true,
-      "description": "The person compares without knowing which option is which, and sees the names after the last answer. The page calls the options A, B, C in an order drawn at random. Every question needs two options or more. There can be no game, no web page and no option with isToday, because each of them can show which option it is. Pictures need ImageMagick 7. Once something was answered, the questions and the options are fixed: a change needs another id. Keep what tells the options apart out of the title, the questions and the moments, and out of the pictures. Keep it out of purpose, before and more too: the person reads them before the first question."
+      "description": "The person compares without knowing which option is which, and sees the names after the last answer. The page calls the options A, B, C in an order drawn at random. Every question needs two options or more. There can be no game and no option with isToday, because each of them can show which option it is. Pictures need ImageMagick 7. Once something was answered, the questions and the options are fixed: a change needs another id. Keep what tells the options apart out of the title, the questions and the moments, and out of the pictures and the pages. A page is sent as it is, so this includes its title, its source and its comments. The round does not open if a page contains the name of its option, or its own file name without the ending. Keep it out of purpose, before and more too: the person reads them before the first question."
     },
     "crop": {
       "$ref": "#/$defs/piece",
