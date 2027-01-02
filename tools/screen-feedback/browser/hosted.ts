@@ -27,6 +27,7 @@ export function openHosted({ intake: given, files, ...tag }: Tag, { url, ...wish
   openWithDelivery(
     {
       ...tag,
+      loadCamera: cameraAt(new URL(PICTURE, url).href),
       destination:
         given.kind === "issue" ? `${given.repository} #${given.issueNumber}` : given.repository,
       delivery: (readFile) =>
@@ -35,7 +36,6 @@ export function openHosted({ intake: given, files, ...tag }: Tag, { url, ...wish
     {
       ...wish,
       storageName,
-      loadCamera: cameraAt(new URL(PICTURE, url).href),
       async fromPage(offered) {
         if (Object.keys(files).length === 0) {
           return {};

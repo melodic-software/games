@@ -16,6 +16,7 @@ import { word } from "./strings.ts";
 import type { WasPassword } from "./surface/private.ts";
 import { watchPasswords } from "./surface/shown-passwords.ts";
 import { readTag, type Tag } from "./tag.ts";
+import { tellFrames, unlessToolAround } from "./tool-around.ts";
 
 declare const TOOL: string;
 type Tool = { readonly openHosted: typeof openHosted };
@@ -160,11 +161,12 @@ function launch(tag: Tag, url: string, wasPassword: WasPassword): void {
 }
 
 const { currentScript: script, baseURI } = document;
-if (script && window === top) {
+if (script) {
   const here = new URL(script.getAttribute("src") ?? "", baseURI);
-  launch(
-    readTag({ ...script.dataset }),
-    new URL(TOOL, here).href,
-    watchPasswords(new AbortController().signal),
-  );
+  const tag = { ...script.dataset };
+  const wasPassword = watchPasswords(new AbortController().signal);
+  unlessToolAround(() => {
+    tellFrames();
+    launch(readTag(tag), new URL(TOOL, here).href, wasPassword);
+  });
 }

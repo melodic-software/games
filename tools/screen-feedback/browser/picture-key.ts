@@ -31,8 +31,9 @@ export function pictureKey(
     addPicture,
     drafts,
     pictureGaps,
+    takesPictures,
     toolsToMarkWith,
-  }: Pick<Desk, "addPicture" | "drafts" | "pictureGaps" | "toolsToMarkWith">,
+  }: Pick<Desk, "addPicture" | "drafts" | "pictureGaps" | "takesPictures" | "toolsToMarkWith">,
   failed: (why: string) => void,
 ) {
   let withMarks = true;
@@ -67,6 +68,7 @@ export function pictureKey(
   return {
     key,
     show(): void {
+      key.hidden = !takesPictures();
       const { item, target } = drafts.now() ?? {};
       const now = JSON.stringify([item?.id, item?.target.length, target]);
       if (now !== about) {

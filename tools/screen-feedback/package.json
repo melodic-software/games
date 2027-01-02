@@ -13,6 +13,7 @@
     "./adapter.ts": "./browser/adapter.ts",
     "./http-handler.ts": "./node/http-handler.ts",
     "./in-page.ts": "./browser/in-page.ts",
+    "./page-picture.ts": "./browser/picture/page-picture.ts",
     "./vite-plugin.ts": "./node/vite-plugin.ts"
   },
   "scripts": {
