@@ -35,9 +35,11 @@ const words: Pairs = {
 };
 const shapes: Pairs = {
   focus: ["paint", "paint-deep", "slot", "table"],
-  "sheet-focus": ["sheet"],
+  "sheet-focus": ["sheet", "sheet-lit", "cap"],
+  "sheet-alarm": ["sheet", "sheet-lit"],
+  "on-paint": ["paint", "slot"],
   cap: ["paint", "slot"],
-  "alarm-edge": ["paint", "glass"],
+  "alarm-edge": ["paint", "glass", "glass-lit"],
   changed: ["slot"],
 };
 

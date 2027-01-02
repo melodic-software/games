@@ -34,6 +34,7 @@
   --ring-gap: calc(0.125 * var(--u));
   --ring-room: calc(0.3125 * var(--u));
   --frame-width: calc(0.125 * var(--u));
+  --slot-focus: var(--focus);
 
   --lever-rim: calc(0.1875 * var(--u));
   --lever-inset: var(--lever-rim);

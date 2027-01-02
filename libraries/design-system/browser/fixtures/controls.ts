@@ -126,3 +126,4 @@ screen.add(
   ),
 );
 await screen.ready;
+document.body.dataset.ready = "";

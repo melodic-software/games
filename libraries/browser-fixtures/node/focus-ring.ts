@@ -82,6 +82,16 @@ function bandOn(
     inside: beside((run.at(-1) ?? 0) + scale),
   };
 }
+const bestOf = ({ outside, inside }: Band): number => Math.max(outside, inside);
+const hasRoomFor = ({ width, height }: Picture, box: Box, scale: number): Side[] => {
+  const room = {
+    top: box.top,
+    left: box.left,
+    right: width / scale - box.right,
+    bottom: height / scale - box.bottom,
+  };
+  return sides.filter((side) => room[side] >= reach / 2);
+};
 const ringOf = (
   rest: Picture,
   focus: Picture,
@@ -90,10 +100,12 @@ const ringOf = (
 ): Partial<Record<Side, Band>> =>
   Object.fromEntries(
     sides.flatMap((side) => {
-      const [, second] = [0.3, 0.5, 0.7]
-        .flatMap((along) => bandOn(rest, focus, lineInto(box, side, along, scale), scale) ?? [])
-        .sort((a, b) => b.width - a.width);
-      return second ? [[side, second]] : [];
+      const bands = [0.3, 0.5, 0.7].flatMap(
+        (along) => bandOn(rest, focus, lineInto(box, side, along, scale), scale) ?? [],
+      );
+      const [, usual] = bands.toSorted((a, b) => b.width - a.width);
+      const [clearest] = bands.toSorted((a, b) => bestOf(b) - bestOf(a));
+      return usual && clearest ? [[side, { ...clearest, width: usual.width }]] : [];
     }),
   );
 interface RingFault {
@@ -103,11 +115,15 @@ interface RingFault {
   readonly contrast?: number;
   readonly width?: number;
 }
-function faultsOfRing(name: string, ring: Partial<Record<Side, Band>>): RingFault[] {
+function faultsOfRing(
+  name: string,
+  ring: Partial<Record<Side, Band>>,
+  seen: readonly Side[],
+): RingFault[] {
   const bands = Object.values(ring);
-  const missing = sides.filter((side) => (ring[side]?.width ?? 0) < 1);
+  const missing = seen.filter((side) => (ring[side]?.width ?? 0) < 1);
   const colors = [...new Set(bands.map(({ color }) => color))];
-  const weakest = Math.min(...bands.map(({ outside, inside }) => Math.max(outside, inside)));
+  const weakest = Math.min(...bands.map(bestOf));
   return [
     ...(missing.length > 0 ? [{ name, missing }] : []),
     ...(colors.length > 1 ? [{ name, colors }] : []),
@@ -121,10 +137,17 @@ const shoot = async (page: Page): Promise<Picture> =>
 export async function ringFaults(page: Page, controls: string): Promise<RingFault[]> {
   const scale = await page.evaluate(() => devicePixelRatio);
   await page.keyboard.press("Shift");
-  const rest = await shoot(page);
   const faults: RingFault[] = [];
   const widths = new Map<number, string>();
   for (const control of await page.locator(controls).all()) {
+    const isReached = await control.evaluate(
+      (one: HTMLElement) => one.tabIndex >= 0 && one.checkVisibility({ visibilityProperty: true }),
+    );
+    if (!isReached) {
+      continue;
+    }
+    await control.scrollIntoViewIfNeeded();
+    const rest = await shoot(page);
     await control.focus();
     const { name, box } = await control.evaluate((one) => {
       const ringed = one.closest(".takes-ring") ?? one;
@@ -136,7 +159,7 @@ export async function ringFaults(page: Page, controls: string): Promise<RingFaul
       };
     });
     const ring = ringOf(rest, await shoot(page), box, scale);
-    faults.push(...faultsOfRing(name, ring));
+    faults.push(...faultsOfRing(name, ring, hasRoomFor(rest, box, scale)));
     for (const { width } of Object.values(ring)) {
       widths.set(width, name);
     }

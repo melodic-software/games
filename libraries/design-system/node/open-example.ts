@@ -32,7 +32,7 @@ export async function openControls(
     page: `fixtures/controls.html?set=${set}`,
     scale,
   });
-  await page.locator(".controls").waitFor();
+  await page.locator("body[data-ready]").waitFor({ state: "attached" });
   return page;
 }
 

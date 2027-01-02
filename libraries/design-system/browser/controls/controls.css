@@ -245,6 +245,7 @@ kbd {
     inset 0 calc(0.125 * var(--u)) calc(0.25 * var(--u)) var(--shade-deep);
 }
 .sheet .lever {
+  --ring-gap: calc(-1 * var(--ring-width));
   box-shadow: inset 0 calc(0.125 * var(--u)) calc(0.25 * var(--u)) var(--shade-deep);
 }
 .lever button {
@@ -290,6 +291,9 @@ kbd {
   box-shadow: var(--raised-small);
   transform: translateX(calc(var(--stop) * 100%));
   transition: transform var(--settle) var(--press);
+}
+.sheet .lever.unset {
+  --focus: var(--slot-focus);
 }
 .lever.unset .lever-cap {
   opacity: 0;
@@ -342,6 +346,9 @@ kbd {
   width: auto;
   height: calc((100% - 2 * var(--inset)) / var(--stops));
   transform: translateY(calc(var(--stop) * 100%));
+}
+.sheet .lever.small button {
+  padding-inline: var(--space-tight);
 }
 
 .menu {

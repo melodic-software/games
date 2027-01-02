@@ -29,6 +29,7 @@ interface Ink {
 
 const channels = 4;
 const edgeJump = 40;
+const leastFace = 0.2;
 const leastInk = 0.15;
 
 type Color = readonly number[];
@@ -50,25 +51,31 @@ function mostFrequent(colors: readonly Color[]): Color {
   return most.split(",").map(Number);
 }
 
-function faceBetween(lines: readonly Color[], { from }: Span): Span {
-  const last = lines.length - 1;
-  const middle = Math.floor(last / 2);
-  const colorAt = (at: number): Color => lines[at] ?? [];
+interface Face extends Span {
+  readonly colors: ReadonlyMap<number, Color>;
+}
+function faceAcross(lines: readonly (readonly Color[])[], from: number): Face {
+  const start = mostFrequent(lines.flat());
+  const colors = new Map<number, Color>();
   const reach = (step: 1 | -1): number => {
-    let at = middle;
-    while (
-      at + step >= 0 &&
-      at + step <= last &&
-      apart(colorAt(at), colorAt(at + step)) < edgeJump
-    ) {
+    let color = start;
+    let at = Math.floor(lines.length / 2) - (step === 1 ? 1 : 0);
+    for (;;) {
+      const line = lines[at + step] ?? [];
+      const near = line.filter((one) => apart(one, color) < edgeJump);
+      if (near.length === 0 || near.length < leastFace * line.length) {
+        break;
+      }
       at += step;
+      color = mostFrequent(near);
+      colors.set(from + at, color);
     }
-    const isInside = at + 2 * step >= 0 && at + 2 * step <= last;
-    const [next, beyond] = [colorAt(at + step), colorAt(at + 2 * step)];
-    const [isNext, isBeyond] = [apart(colorAt(at), next), apart(colorAt(at), beyond)];
-    return at + (isInside && isNext < isBeyond ? step * (1 - isNext / isBeyond) : 0);
+    const [next, beyond] = [lines[at + step], lines[at + 2 * step]].map((line) =>
+      line ? apart(color, mostFrequent(line)) : 0,
+    );
+    return at + (next && beyond && next < beyond ? step * (1 - next / beyond) : 0);
   };
-  return { from: from + reach(-1), to: from + reach(1) + 1 };
+  return { from: from + reach(-1), to: from + reach(1) + 1, colors };
 }
 
 export function inkIn(
@@ -91,14 +98,17 @@ export function inkIn(
     const at = (y * width + x) * channels;
     return [...data.subarray(at, at + channels - 1)];
   };
-  const rows = range(down).map((y) => mostFrequent(range(across).map((x) => colorAt(x, y))));
-  const tall = isPainted ? faceBetween(rows, down) : { from: whole.top, to: whole.bottom };
+  const rows = faceAcross(
+    range(down).map((y) => range(across).map((x) => colorAt(x, y))),
+    down.from,
+  );
+  const tall = isPainted ? rows : { from: whole.top, to: whole.bottom };
   const ownRows = range({ from: Math.ceil(tall.from), to: Math.floor(tall.to) });
 
   const inside = ownRows.flatMap((y) =>
     range({ from: Math.floor(sign.left), to: Math.ceil(sign.right) })
       .filter((x) => x >= across.from && x < across.to)
-      .map((x) => ({ x, y, strength: apart(colorAt(x, y), rows[y - down.from] ?? []) })),
+      .map((x) => ({ x, y, strength: apart(colorAt(x, y), rows.colors.get(y) ?? colorAt(x, y)) })),
   );
   const strongest = inside.reduce((best, { strength }) => Math.max(best, strength), 0);
   if (strongest < edgeJump) {
@@ -117,11 +127,11 @@ export function inkIn(
   const [[left, right], [top, bottom]] = [endsOf("x"), endsOf("y")];
 
   const empty = ownRows.filter((y) => y + 1 <= top || y >= bottom);
-  const columns = range(across).map((x) => mostFrequent(empty.map((y) => colorAt(x, y))));
-  const wide =
-    isPainted && empty.length > 0
-      ? faceBetween(columns, across)
-      : { from: whole.left, to: whole.right };
+  const columns = faceAcross(
+    range(across).map((x) => empty.map((y) => colorAt(x, y))),
+    across.from,
+  );
+  const wide = isPainted && empty.length > 0 ? columns : { from: whole.left, to: whole.right };
   return {
     face: { left: wide.from, top: tall.from, right: wide.to, bottom: tall.to },
     ink: { left, top, right, bottom },
