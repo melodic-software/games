@@ -129,7 +129,8 @@ export function signsIn(start: Document | ShadowRoot = document): Sign[] {
       one.shadowRoot ? rootsOf(one.shadowRoot) : [],
     ),
   ];
-  const isClear = (color: string): boolean => /transparent|^$|(,\s*0|\/\s*0%?)\)/.test(color);
+  const isClear = (color: string): boolean =>
+    /transparent|^$|rgba\([^)]*,\s*0\)|\/\s*0%?\)/.test(color);
   const hasFace = (one: Element): boolean => {
     const { backgroundColor, boxShadow } = getComputedStyle(one);
     return !isClear(backgroundColor) || boxShadow.includes("inset");

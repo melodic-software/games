@@ -316,8 +316,10 @@
   word-spacing: 0.06em;
   white-space: nowrap;
 }
-button.key-row:hover {
-  color: #ffffff;
+@media (hover: hover) {
+  button.key-row:hover {
+    color: #ffffff;
+  }
 }
 .lesser .key-row {
   color: var(--on-ground-soft);
