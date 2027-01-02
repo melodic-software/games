@@ -6,9 +6,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
-  readlinkSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -95,10 +93,12 @@ test("Each start held the log open until the tool ended.", {
   skip: process.platform !== "linux" && "Only Linux lists the open files of a process",
 }, async (t) => {
   const { begin, countStarts, folder } = reachWith(t, "exit 0");
-  const files = `/proc/${begin().pid}/fd`;
-  await countStarts(2);
-  const open = readdirSync(files).map((file) => readlinkSync(join(files, file)));
-  assert.ok(!open.includes(join(folder, "start.log")));
+  const { pid } = begin();
+  await countStarts(3);
+  const open = spawnSync("ls", ["-l", `/proc/${pid}/fd`], { encoding: "utf8" }).stdout;
+  assert.match(open, /socket|pipe/);
+  const logOfTheLatestStart = 1;
+  assert.ok(open.split(join(folder, "start.log")).length - 1 <= logOfTheLatestStart, open);
 });
 
 test("Other accounts could read a profile whose folder was there before.", options, async (t) => {

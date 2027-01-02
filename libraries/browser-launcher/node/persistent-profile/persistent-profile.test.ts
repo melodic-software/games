@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -77,13 +77,17 @@ const isRunning = ({ folder }: PersistentProfile): boolean =>
   ["SingletonLock", "lockfile"].some((lock) =>
     lstatSync(join(folder, lock), { throwIfNoEntry: false }),
   );
+const writesAfterItsLockIsGone = ({ folder }: PersistentProfile): boolean =>
+  isLocal && spawnSync("pgrep", ["-f", "--", folder]).status === 0;
+const hasEnded = (profile: PersistentProfile): boolean =>
+  !isRunning(profile) && !writesAfterItsLockIsGone(profile);
 
 async function untilEnded(profile: PersistentProfile): Promise<void> {
   const deadline = Date.now() + patienceMs;
-  while (isRunning(profile) && Date.now() < deadline) {
+  while (!hasEnded(profile) && Date.now() < deadline) {
     await pause(50);
   }
-  assert.ok(!isRunning(profile), "The browser stayed open");
+  assert.ok(hasEnded(profile), "The browser stayed open");
 }
 
 async function keepToken(frame: Frame): Promise<void> {
