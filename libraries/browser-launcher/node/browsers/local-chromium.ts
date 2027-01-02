@@ -1,5 +1,6 @@
 import { type Browser, chromium, type LaunchOptions } from "playwright-core";
 
+import { acceptTabCapture } from "../accept-tab-capture.ts";
 import { blockedBySandbox, type Failure, missingHere } from "../command-error.ts";
 import { findGraphicsCard } from "../graphics-card.ts";
 import { installer } from "../install-command.ts";
@@ -24,6 +25,9 @@ export function explainFailedStart(log: string): Failure {
 
 export const open = (cleanUp: AsyncDisposableStack): Promise<Browser> =>
   startLocalChromium({}, cleanUp);
+
+export const openForTabCapture = (cleanUp: AsyncDisposableStack): Promise<Browser> =>
+  startLocalChromium({ args: [acceptTabCapture] }, cleanUp);
 
 export async function startLocalChromium(
   options: LaunchOptions,

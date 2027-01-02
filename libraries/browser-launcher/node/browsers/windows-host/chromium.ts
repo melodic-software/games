@@ -2,6 +2,7 @@ import { join } from "node:path";
 
 import { type Browser, chromium } from "playwright-core";
 
+import { acceptTabCapture } from "../../accept-tab-capture.ts";
 import type { BrowserAdapter } from "../../browser-adapter.ts";
 import { findGraphicsCard } from "../../graphics-card.ts";
 import {
@@ -32,15 +33,17 @@ function readAddress(text: string): { port: string; path: string } | undefined {
 }
 
 /** Chrome on Windows, or a browser that is built from the same source. */
-export const windowsChromium = ({ name, brand, file }: Installed): WindowsChromium => ({
-  name,
-  needsGraphicsCard: true,
-  findGraphicsCard,
-  readProcessMegabytes,
-  whyNotHere: () => whyNotInstalled(brand, file),
-  async open(cleanUp, program) {
+export const windowsChromium = ({ name, brand, file }: Installed): WindowsChromium => {
+  async function start(
+    cleanUp: AsyncDisposableStack,
+    { program, option }: { readonly program?: string | undefined; readonly option?: string },
+  ): Promise<Browser> {
     const run = openRun([ownerScript], cleanUp);
-    const given = ["-File", file, "-Title", brand, ...(program ? ["-Program", program] : [])];
+    const given = [
+      ...["-File", file, "-Title", brand],
+      ...(program ? ["-Program", program] : []),
+      ...(option ? [`-Option:${option}`] : []),
+    ];
     const owner = startOwner(run, { brand, file: ownerScript, given }, cleanUp);
     const { port, path } = await waitForAddress(
       owner,
@@ -51,5 +54,14 @@ export const windowsChromium = ({ name, brand, file }: Installed): WindowsChromi
     return chromium.connectOverCDP(`ws://127.0.0.1:${relayPort}${path}`, {
       artifactsDir: convertPath("-w", join(run.folder, "artifacts")),
     });
-  },
-});
+  }
+  return {
+    name,
+    needsGraphicsCard: true,
+    findGraphicsCard,
+    readProcessMegabytes,
+    whyNotHere: () => whyNotInstalled(brand, file),
+    open: (cleanUp, program) => start(cleanUp, { program }),
+    openForTabCapture: (cleanUp) => start(cleanUp, { option: acceptTabCapture }),
+  };
+};

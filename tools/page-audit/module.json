@@ -1,8 +1,9 @@
 {
   "$schema": "../repository-linter/schemas/module.schema.json",
-  "summary": "See a web page in a real browser: pictures, speed, errors, faulty text, links",
+  "summary": "See a web page in a real browser: pictures, video, speed, errors, text, links",
   "useWhen": [
     "You want a screenshot of a page, an app, a game or a localhost site, to look at it yourself",
+    "You want to show a page, an animation or a game to people as a video with sound",
     "You want to know if a game or animation is smooth, slow or dropping frames (fps, performance)",
     "You need to click, drag, type or hold keys to reach a moment in a game, then see it",
     "You are about to write a Playwright or Puppeteer script, or look for a headless browser",

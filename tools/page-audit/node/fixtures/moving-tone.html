@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Moving tone</title>
+    <style>
+    body {
+      margin: 0;
+      background: rgb(0, 0, 255);
+    }
+    #secret {
+      position: fixed;
+      inset: 200px auto auto 200px;
+      width: 400px;
+      height: 200px;
+      transition: opacity 5s;
+    }
+    #secret p {
+      margin: 0;
+      height: 100%;
+      background: rgb(255, 0, 0);
+      visibility: visible;
+    }
+    #moving {
+      position: fixed;
+      top: 800px;
+      width: 100px;
+      height: 100px;
+      background: rgb(255, 255, 0);
+    }
+    </style>
+  </head>
+  <body>
+    <button type="button" id="play">Play</button>
+    <div id="secret"><p></p></div>
+    <div id="moving"></div>
+    <script type="module" src="moving-tone.js"></script>
+  </body>
+</html>

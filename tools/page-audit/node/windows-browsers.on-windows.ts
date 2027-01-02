@@ -10,6 +10,7 @@ import * as windowsChrome from "@melodic-software/browser-launcher/browsers/wind
 import * as windowsFirefox from "@melodic-software/browser-launcher/browsers/windows-firefox.ts";
 import { findWindows } from "@melodic-software/browser-launcher/windows-host.ts";
 
+import { run as recordVideo } from "../commands/record-video.ts";
 import {
   address,
   newRepository,
@@ -40,6 +41,24 @@ for (const one of [windowsChrome, windowsFirefox]) {
     assert.deepEqual(findLeftovers(process.pid), []);
   });
 }
+
+test("Chrome records a page that moves, smoothly and with its sound", async (t) => {
+  const { video, missed, errors } = await recordVideo({
+    url: `${address}/moving-tone.html`,
+    file: join(scratch, "recorded", "page.mp4"),
+    seconds: 10,
+    size: "1920x1080",
+    steps: stepsFrom({ click: "#play" }),
+    minFps: 55,
+    maxGap: 50,
+    needSound: true,
+    wait: 0,
+    patience: 10,
+    browser,
+  });
+  t.diagnostic(JSON.stringify(video));
+  assert.deepEqual([missed, errors], [[], []]);
+});
 
 test("a page that locks the mouse does not confine the real one", async () => {
   const readLimits = () =>

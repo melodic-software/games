@@ -1,12 +1,12 @@
 import type { BrowserAdapter } from "@melodic-software/browser-launcher/browser-adapter.ts";
-import { missingHere, wrongRequest } from "@melodic-software/browser-launcher/command-error.ts";
+import { wrongRequest } from "@melodic-software/browser-launcher/command-error.ts";
 
 import type { Captured } from "../node/generated/captured.ts";
 import type { PageVariants } from "../node/generated/page-variants.ts";
 import { capturePage, refuseSharedNames } from "../node/page-capture.ts";
 import { firstRepeated } from "../node/repeated.ts";
 import { type GivenVisits, prepareRequest } from "../node/visit-all.ts";
-import { withBrowsers } from "../node/with-browsers.ts";
+import { refuseMissingCard, withBrowsers } from "../node/with-browsers.ts";
 
 export interface Given extends GivenVisits {
   readonly folder: string;
@@ -53,11 +53,7 @@ export async function run(given: Given): Promise<Captured> {
   refuseSharedNames(request);
   return withBrowsers(browser, async (browsers): Promise<Captured> => {
     const { graphicsCard } = browsers;
-    if (browser.needsGraphicsCard && !graphicsCard) {
-      throw missingHere(
-        `${browser.name} is drawing in software, so its pictures and speed would mislead. Make the graphics card available, or choose another --browser if software is good enough.`,
-      );
-    }
+    refuseMissingCard(browser, graphicsCard);
     return {
       format: "captured",
       version: 1,

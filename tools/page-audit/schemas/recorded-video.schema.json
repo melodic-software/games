@@ -1,0 +1,80 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RecordedVideo",
+  "description": "A video of a page, and what was measured in the saved file.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "version",
+    "url",
+    "browser",
+    "graphicsCard",
+    "video",
+    "missed",
+    "errors",
+    "warnings"
+  ],
+  "properties": {
+    "format": { "const": "recorded-video" },
+    "version": { "const": 1 },
+    "url": { "type": "string" },
+    "browser": { "type": "string" },
+    "graphicsCard": {
+      "type": ["string", "null"],
+      "description": "Null when the page was drawn in software."
+    },
+    "video": {
+      "type": ["object", "null"],
+      "description": "Null when nothing was saved. The errors say why.",
+      "additionalProperties": false,
+      "required": [
+        "file",
+        "width",
+        "height",
+        "seconds",
+        "framesPerSecond",
+        "longestGapMilliseconds",
+        "peakDecibels",
+        "hasSound"
+      ],
+      "properties": {
+        "file": { "type": "string", "path": true },
+        "width": { "type": "integer" },
+        "height": { "type": "integer" },
+        "seconds": { "type": "number" },
+        "framesPerSecond": {
+          "type": "number",
+          "description": "Frames in the file per second of its length. The browser adds a frame only when the page changes, so a page that stands still has few."
+        },
+        "longestGapMilliseconds": {
+          "type": "number",
+          "description": "The longest time that one frame stays, also the last one."
+        },
+        "peakDecibels": {
+          "type": ["number", "null"],
+          "description": "The loudest sample, in dBFS. Null without any sound."
+        },
+        "hasSound": {
+          "type": "boolean",
+          "description": "Whether the peak is above -60 dBFS."
+        }
+      }
+    },
+    "missed": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "What the caller asked for and the file does not reach. Empty is good."
+    },
+    "errors": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Page errors, console errors, or why nothing was saved. Empty is good."
+    },
+    "warnings": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "What could not be cleaned up afterwards."
+    }
+  }
+}

@@ -12,6 +12,7 @@
     "test:windows": "node --test node/windows-browsers.on-windows.ts"
   },
   "dependencies": {
+    "mediabunny": "1.66.8",
     "playwright-core": "1.66.1",
     "pngjs": "7.0.0",
     "@melodic-software/browser-launcher": "*",
