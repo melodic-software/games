@@ -1,22 +1,38 @@
 import { type ChildProcess, spawn } from "node:child_process";
-import { mkdirSync, openSync, readFileSync } from "node:fs";
+import { mkdirSync, openSync, readFileSync, readlinkSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 
 import { linesOf } from "./lines-of.ts";
 
 const ASKED_EVERY_MS = 20;
+const PROFILE_IN_USE = 21;
 
 const [program = "", folder = "", ...words] = process.argv.slice(2);
 const log = join(folder, "start.log");
+let takenBy: number | undefined;
 
 function startBrowser(): ChildProcess {
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   const given = [`--user-data-dir=${folder}`, "--remote-debugging-port=0", ...words];
-  return spawn(program, given, { detached: true, stdio: ["ignore", "ignore", openSync(log, "w")] });
+  const stdio = ["ignore", "ignore", openSync(log, "w")] as const;
+  const started = spawn(program, given, { detached: true, stdio: [...stdio] });
+  return started.once("exit", () => {
+    takenBy = runningBrowser();
+  });
 }
 
-function connect(): Promise<WebSocket> {
+function runningBrowser(): number | undefined {
+  try {
+    const processId = Number(readlinkSync(join(folder, "SingletonLock")).split("-").at(-1));
+    process.kill(processId, 0);
+    return processId;
+  } catch {
+    return undefined;
+  }
+}
+
+async function connect(): Promise<WebSocket> {
   const [port, path] = readFileSync(join(folder, "DevToolsActivePort"), "utf8").split("\n");
   const socket = new WebSocket(`ws://127.0.0.1:${port}${path}`);
   return new Promise((resolve, reject) => {
@@ -25,17 +41,23 @@ function connect(): Promise<WebSocket> {
   });
 }
 
+function giveUp(exitCode: number | null): never {
+  process.stderr.write(readFileSync(log, "utf8"));
+  process.exit(exitCode === PROFILE_IN_USE ? 1 : 0);
+}
+
 async function reachBrowser(): Promise<WebSocket> {
   for (let started = startBrowser(); ; await pause(ASKED_EVERY_MS)) {
-    try {
-      return await connect();
-    } catch {
-      if (started.exitCode === 0) {
-        started = startBrowser();
-      } else if (started.exitCode !== null || started.signalCode !== null) {
-        process.stderr.write(readFileSync(log, "utf8"));
-        process.exit(0);
-      }
+    const socket = await connect().catch(() => undefined);
+    if (socket) {
+      return socket;
+    }
+    const hasHandedOver = started.exitCode === 0;
+    if (!hasHandedOver && (started.exitCode !== null || started.signalCode !== null)) {
+      giveUp(started.exitCode);
+    }
+    if (hasHandedOver && (takenBy === undefined || takenBy !== runningBrowser())) {
+      started = startBrowser();
     }
   }
 }

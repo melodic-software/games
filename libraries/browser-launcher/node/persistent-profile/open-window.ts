@@ -3,17 +3,18 @@ import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { fileURLToPath } from "node:url";
 
-import type { Browser, Page } from "playwright-core";
+import type { Browser } from "playwright-core";
 
 import type { PersistentProfile } from "../browser-adapter.ts";
 import { missingHere } from "../command-error.ts";
 import { connectToOwnPages, LateWindow } from "./own-pages.ts";
+import { keepSessionCookies, profileDirectory } from "./session-cookies.ts";
 
 const holderScript = fileURLToPath(import.meta.resolve("./hold-window.ts"));
 const attempts = 3;
 const usualOpeningLimitMs = 20_000;
 const words = [
-  "--profile-directory=Toolbox",
+  `--profile-directory=${profileDirectory}`,
   "--no-first-run",
   "--no-default-browser-check",
   "--disable-sync",
@@ -29,7 +30,7 @@ export async function openPersistentWindow(
   const browser = await openWindow(profile, cleanUp, openingLimitMs);
   const [page] = browser.contexts().flatMap((context) => context.pages());
   if (page) {
-    await keepSessionCookies(page);
+    await keepSessionCookies(page, profile.folder);
     await page.goto("about:blank");
   }
   return browser;
@@ -79,22 +80,4 @@ async function openWindow(
 function leave(holder: ChildProcessWithoutNullStreams): void {
   holder.unref();
   holder.stderr.destroy();
-}
-
-declare const chrome: {
-  settingsPrivate: { setPref(key: string, value: number, page: string, done: () => void): void };
-};
-
-async function keepSessionCookies(page: Page): Promise<void> {
-  const isNewProfile = (await page.context().cookies()).length === 0;
-  if (!isNewProfile) {
-    return;
-  }
-  await page.goto("chrome://settings/onStartup");
-  await page.evaluate(() => {
-    const goOnWhereItStopped = 1;
-    return new Promise<void>((resolve) =>
-      chrome.settingsPrivate.setPref("session.restore_on_startup", goOnWhereItStopped, "", resolve),
-    );
-  });
 }

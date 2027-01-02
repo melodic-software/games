@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, lstatSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -48,14 +48,16 @@ const addressOf = (host: string): string =>
 before(async () => {
   await once(site.listen(0, "127.0.0.1"), "listening");
 });
-after(() => {
+const everyWindow = new AsyncDisposableStack();
+after(async () => {
+  await everyWindow.disposeAsync();
   site.close();
   site.closeAllConnections();
   rmSync(scratch, { recursive: true, force: true, maxRetries: 50 });
 });
 
 async function open(profile: PersistentProfile) {
-  const cleanUp = new AsyncDisposableStack();
+  const cleanUp = everyWindow.use(new AsyncDisposableStack());
   const window = await openPersistentWindow(profile, cleanUp);
   const [context] = window.contexts();
   const [page] = context?.pages() ?? [];
@@ -120,6 +122,26 @@ describe(`the persistent profile of ${browser}`, { skip: noBrowser }, () => {
     const last = await open(profile);
     assert.equal(await keptAt(last.page), ",1,1");
     await last.end();
+    await untilEnded(profile);
+  });
+
+  test("A lost setting let no session sign-in last from then on.", async () => {
+    const profile = await newProfile();
+    const first = await open(profile);
+    await signIn(first.page);
+    await first.end();
+    await untilEnded(profile);
+    const preferences = join(profile.folder, "Toolbox", "Preferences");
+    const read = () => JSON.parse(readFileSync(preferences, "utf8"));
+    writeFileSync(preferences, JSON.stringify({ ...read(), session: {} }));
+
+    const later = await open(profile);
+    const deadline = Date.now() + patienceMs / 2;
+    while (!read().session?.restore_on_startup && Date.now() < deadline) {
+      await pause(50);
+    }
+    assert.equal(read().session?.restore_on_startup, 1);
+    await later.end();
     await untilEnded(profile);
   });
 
