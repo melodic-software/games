@@ -1,7 +1,7 @@
 import { make, type OwnIcon } from "@melodic-software/design-system";
 
 import { asControl } from "../../controls.ts";
-import { quietKey } from "../../keys.ts";
+import { quietButton } from "../../keys.ts";
 import type { PanelSlice } from "../../slice.ts";
 import { word } from "../../strings.ts";
 import { commentOnPage } from "../../surface/describe.ts";
@@ -12,7 +12,7 @@ const page: OwnIcon = {
 };
 
 const wholePageKey: PanelSlice<"useTool"> = ({ drafts, session }) => {
-  const node = quietKey(
+  const node = quietButton(
     {
       words: "",
       icon: page,

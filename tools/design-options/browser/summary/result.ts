@@ -1,4 +1,4 @@
-import { cap, make, say, softEnd, unitOf } from "@melodic-software/design-system";
+import { button, make, say, softEnd, unitOf } from "@melodic-software/design-system";
 
 import { type DesignAnswer, optionIn, type Place } from "../../core/answer.ts";
 import { askedOptions, type Plan, type PlannedQuestion } from "../../core/plan.ts";
@@ -83,7 +83,7 @@ export function openResult({ plan, go, write, finish }: Given) {
       make("h2", {}, word("result.else")),
       field,
       open,
-      cap({ words: word("result.finish"), shortcut: word("key.enter") }, finish, "go"),
+      button({ words: word("result.finish"), shortcut: word("key.enter") }, finish, "go"),
     ),
   );
 

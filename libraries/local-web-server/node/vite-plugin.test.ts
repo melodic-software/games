@@ -15,16 +15,16 @@ import { forVite, jsonFolder } from "./index.ts";
 test("A game in Vite saved what any other page sent.", withNetwork, async (context) => {
   await using cleanUp = new AsyncDisposableStack();
   const program = await openEcho(cleanUp);
-  const sets = jsonFolder(join(newFolder(), "sets"));
-  const keepsSets = forVite("keeps-sets", {
+  const presets = jsonFolder(join(newFolder(), "presets"));
+  const keepsPresets = forVite("keeps-presets", {
     answers: {
       "GET /only-read": () => "read",
       "WEBSOCKET /talk": program.reach,
       "PUT /only-kept": () => "kept",
-      "GET /sets/": () => sets.names(),
-      "POST /sets/": async ({ rest, sent }) => {
-        await sets.write(rest, sent);
-        return sets.names();
+      "GET /presets/": () => presets.names(),
+      "POST /presets/": async ({ rest, sent }) => {
+        await presets.write(rest, sent);
+        return presets.names();
       },
     },
   });
@@ -34,7 +34,7 @@ test("A game in Vite saved what any other page sent.", withNetwork, async (conte
     configFile: false,
     root,
     logLevel: "silent",
-    plugins: [keepsSets],
+    plugins: [keepsPresets],
     build: {
       outDir,
       emptyOutDir: true,
@@ -55,7 +55,7 @@ test("A game in Vite saved what any other page sent.", withNetwork, async (conte
   for (const { resolvedUrls } of [developing, built]) {
     const address = resolvedUrls?.local[0] ?? "";
     const post = (name: string, headers: Record<string, string>) =>
-      ask(address, `/sets/${name}`, {
+      ask(address, `/presets/${name}`, {
         method: "POST",
         headers: { host: new URL(address).host, ...headers },
         body: '{"lamp":1}',

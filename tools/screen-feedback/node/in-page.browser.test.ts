@@ -76,9 +76,9 @@ suite("a page that sends with its own function", () => {
     await person.press("Add");
     await person.press("Send all");
     await person.sees("Sent. Thank you.");
-    const [{ id: to } = assert.fail("Nothing came.")] = came;
+    const [{ id: inReplyTo } = assert.fail("Nothing came.")] = came;
     const words = "By how much?";
-    await say({ id: randomUUID(), to, status: "question", text: words });
+    await say({ id: randomUUID(), inReplyTo, status: "question", text: words });
     await person.sees(words);
     const filters = (at: typeof person): Promise<number> =>
       at.look((root) => root.querySelectorAll(".thread-list > .filters").length);

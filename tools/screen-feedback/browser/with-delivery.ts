@@ -8,7 +8,7 @@ import { openSession } from "../core/session.ts";
 import type { Given } from "../core/settings.ts";
 import { hearAdapter } from "./adapters/hear-adapter.ts";
 import { pictureLimits } from "./deliveries/attach.ts";
-import { type FromAuthor, showFromAuthor } from "./from-author.ts";
+import { type FromPage, showFromPage } from "./from-page.ts";
 import { openFeedback, type Ways } from "./open-feedback.ts";
 import { type LoadCamera, pictureFrom } from "./picture/load-picture.ts";
 import { sessionInPage } from "./sessions/in-page.ts";
@@ -37,7 +37,7 @@ interface Around extends Pick<Ways, "shown" | "opening" | "isExpanded"> {
   readonly wasPassword: WasPassword;
   readonly isPointing: boolean;
   readonly isAsked: boolean;
-  fromAuthor(offered: Offered): Promise<FromAuthor>;
+  fromPage(offered: Offered): Promise<FromPage>;
 }
 
 const ownPictures = pictureLimits.most - 1;
@@ -100,9 +100,9 @@ export function openWithDelivery(given: Destination, around: Around): void {
     shownDelivery.slice(() => void delivering.then(({ tryAgain }) => tryAgain())),
     destinationOf(destination),
   );
-  void Promise.all([storing, opened, around.fromAuthor({ tools: toolNamesIn(slices) })])
+  void Promise.all([storing, opened, around.fromPage({ tools: toolNamesIn(slices) })])
     .then(([{ sharing }, { agent }, given]) =>
-      inOneTab("author", sharing, () => showFromAuthor(agent, urlHere(), given)),
+      inOneTab("page", sharing, () => showFromPage(agent, urlHere(), given)),
     )
     .catch(reportError);
   const takePicture = pictureFrom(loadCamera, { wasPassword });

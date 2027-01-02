@@ -18,20 +18,19 @@ export function openGuide(
   counts: readonly number[],
   take: Take,
 ) {
-  const rankKeys = make("span", { class: "rank-keys" });
+  const rankKeys = make("span", { class: "row-keys" });
   const favoriteKey = drawKey("");
   const ranks = make("span");
   const rejects = make("span");
-  const drawRow = (key: HTMLElement, does: HTMLElement | string): HTMLElement =>
+  const drawRow = (key: HTMLElement, does: HTMLElement): HTMLElement =>
     make("p", { class: "key-row" }, key, does);
-  const drawButton = (key: string, words: HTMLElement | string, does: CommandName): HTMLElement =>
+  const drawButton = (key: string, words: HTMLElement, does: CommandName): HTMLElement =>
     make(
       "button",
       { type: "button", class: "key-row", onclick: () => take({ does }) },
       drawKey(key),
       words,
     );
-  const plus = make("span", { class: "plus" }, "+");
   const sides = [
     make(
       "div",
@@ -42,9 +41,12 @@ export function openGuide(
     make(
       "div",
       { class: "guide-side lesser" },
-      drawRow(make("span", {}, drawKey("L"), plus, favoriteKey), word("guide.favorite")),
-      drawButton(word("key.space"), word("guide.skip"), "skip"),
-      drawButton(word("key.backspace"), word("guide.undo"), "undo"),
+      drawRow(
+        make("span", { class: "row-keys" }, drawKey("L"), "+", favoriteKey),
+        make("span", {}, word("guide.favorite")),
+      ),
+      drawButton(word("key.space"), make("span", {}, word("guide.skip")), "skip"),
+      drawButton(word("key.backspace"), make("span", {}, word("guide.undo")), "undo"),
     ),
   ];
   const node = make("aside", { class: "guide", "data-form": "corners" }, ...sides);

@@ -4,13 +4,15 @@ import { join } from "node:path";
 import test, { type TestContext } from "node:test";
 
 import { onScreen, type Page } from "@melodic-software/browser-fixtures";
+import { ringFaults } from "@melodic-software/browser-fixtures/focus-ring.ts";
+import { offMiddle } from "@melodic-software/browser-fixtures/ink.ts";
 
 import type { WritingBox } from "./index.ts";
 
 const { inBrowser, openPage } = await onScreen(import.meta.dirname);
 
-const openBox = (t: TestContext): Promise<Page> =>
-  openPage(t, { width: 500, height: 400, page: "fixtures/failed-send.html" });
+const openBox = (t: TestContext, scale?: number): Promise<Page> =>
+  openPage(t, { width: 500, height: 400, scale, page: "fixtures/failed-send.html" });
 const fieldOf = (page: Page) => page.getByRole("textbox", { name: "Your idea" });
 const keyOf = (page: Page) => page.getByRole("button", { name: "Send" });
 const picturesOf = (page: Page) => page.getByRole("button", { name: "Leave this picture out" });
@@ -383,4 +385,15 @@ test("The paper clip had a row of its own with nothing in it.", inBrowser, async
   const [box, field, clip] = heights;
   assert.ok(clip, "it can be seen");
   assert.equal(box, field);
+});
+
+for (const scale of [1, 1.25, 1.5, 2]) {
+  test(`the word Send is in the middle of its key at ${scale}`, inBrowser, async (t) => {
+    assert.deepEqual(await offMiddle(await openBox(t, scale)), []);
+  });
+}
+test("the field and its key have the same ring", inBrowser, async (t) => {
+  const page = await openBox(t);
+  await keyOf(page).waitFor();
+  assert.deepEqual(await ringFaults(page, "textarea, button:not([disabled])"), []);
 });

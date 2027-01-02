@@ -133,6 +133,30 @@ test("an app that draws itself late, and turns dark later, is followed", inBrows
   }
 });
 
+test("a dark picture that fills a light page leaves the tool light", inBrowser, async () => {
+  await using cleanUp = new AsyncDisposableStack();
+  const { open } = await openLoop(cleanUp);
+  const page = await open("/next");
+  const person = await personAt(page);
+  for (const style of ["", "body { background: #f4f4f1 }", ":root { color-scheme: light }"]) {
+    await writeStyle(page, style);
+    for (const width of [0, 100]) {
+      await page.evaluate((share) => {
+        const picture = document.querySelector("img") ?? document.createElement("img");
+        picture.src = URL.createObjectURL(
+          new Blob(['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"/>'], {
+            type: "image/svg+xml",
+          }),
+        );
+        picture.style.cssText = `position: fixed; inset: 0; height: 100%; width: ${share}%; background: #101418`;
+        document.body.append(picture);
+      }, width);
+      await setTimeout(500);
+      assert.deepEqual(await wornAtLast(person, isLight), isLight, `${style} ${width}`);
+    }
+  }
+});
+
 test("a page that changes in every frame is read a few times in a second", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { open } = await openLoop(cleanUp);
@@ -264,7 +288,7 @@ test("at every end of the settings all can be read and reached", inBrowser, asyn
   }
 });
 
-test("a lever follows the hand, and the tool shows each step at once", inBrowser, async () => {
+test("a slider follows the hand, and the tool shows each step at once", inBrowser, async () => {
   await using cleanUp = new AsyncDisposableStack();
   const { open, personFile } = await openLoop(cleanUp);
   const page = await open("/next");
@@ -276,7 +300,7 @@ test("a lever follows the hand, and the tool shows each step at once", inBrowser
     const row = [...root.querySelectorAll(".row")].find(
       (one) => one.querySelector(".row-name")?.textContent === "Text size",
     );
-    const run = row?.querySelector(".fader-run");
+    const run = row?.querySelector(".slider-run");
     run?.scrollIntoView({ block: "center" });
     const { left, right, top, height } = run?.getBoundingClientRect() ?? new DOMRect();
     const y = top + height / 2;

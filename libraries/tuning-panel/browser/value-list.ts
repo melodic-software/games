@@ -1,4 +1,4 @@
-import { cap, make, type PartsScreen, say, softEnd } from "@melodic-software/design-system";
+import { button, make, type PartsScreen, say, softEnd } from "@melodic-software/design-system";
 import type { Spot } from "@melodic-software/tuning-values/value-store.ts";
 
 import type { PanelPiece, PanelState } from "./panel-types.ts";
@@ -45,7 +45,7 @@ export function valueList(
     "div",
     { class: "list-empty", hidden: true },
     words,
-    cap(
+    button(
       { words: word("values.showAll"), shortcut: word("key.escape") },
       () => find.clear(),
       "small",
@@ -60,7 +60,7 @@ export function valueList(
         goTo(spot);
       }
     };
-    return cap(
+    return button(
       {
         words: word("values.goThere"),
         name: word("values.goTo", { subject: book.titleOf(subject) }),
@@ -147,7 +147,7 @@ export function valueList(
     empty.hidden = kept === undefined || kept.size > 0;
     say(
       words,
-      find.words ? word("values.notFound", { words: find.words }) : word("values.noneChanged"),
+      find.words ? word("values.notFound", { words: find.words }) : word("values.noneModified"),
     );
   }
 

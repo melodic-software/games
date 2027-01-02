@@ -60,7 +60,9 @@ const askedOf = (page: Page): Promise<string[]> =>
   page.evaluate(() => Reflect.get(globalThis, "world").asked);
 const shownBy = (person: Person): Promise<string[]> =>
   person.look((root) =>
-    [...root.querySelectorAll(".page-lists li span")].map(({ textContent }) => textContent),
+    [...root.querySelectorAll(".page-lists .entry-text > span")].map(
+      ({ textContent }) => textContent,
+    ),
   );
 const keyAt = (person: Person, at: number): Promise<{ x: number; y: number }> =>
   person.look((root, index) => {

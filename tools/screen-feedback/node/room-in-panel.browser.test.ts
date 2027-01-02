@@ -22,14 +22,14 @@ import { byMouse, nowhere } from "./fixtures/ways.ts";
 const isFocusSeen = (person: Person): Promise<boolean> =>
   person.look((root) => {
     const { activeElement } = root;
-    const control = activeElement?.closest(".lever") ?? activeElement;
+    const control = activeElement?.closest(".radio-group") ?? activeElement;
     const { x, y, width, height } = control?.getBoundingClientRect() ?? new DOMRect();
     const ends = [y + 2, y + height - 2];
     return ends.every((at) => control?.contains(root.elementFromPoint(x + width / 2, at)));
   });
 const isSendSeen = (person: Person): Promise<boolean[]> =>
   person.look((root) =>
-    [...root.querySelectorAll(".editor footer .cap")].map((key) => {
+    [...root.querySelectorAll(".editor footer .button")].map((key) => {
       const { x, y, width, height } = key.getBoundingClientRect();
       const ends = [y + 2, y + height - 2];
       return ends.every((at) => key.contains(root.elementFromPoint(x + width / 2, at)));

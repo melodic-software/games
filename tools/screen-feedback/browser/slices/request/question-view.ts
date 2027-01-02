@@ -12,6 +12,7 @@ export interface QuestionView {
   readonly more: readonly HTMLElement[];
   readonly field?: HTMLElement;
   readonly hint: string;
+  asksForWords?(): boolean;
   show(said: Said, onPage: Settings): void;
   pick?(index: number): void;
 }

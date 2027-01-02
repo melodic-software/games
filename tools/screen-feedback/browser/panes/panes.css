@@ -59,13 +59,13 @@
   min-height: 0;
 }
 [data-way] :is(.comments, .editor, .all-files) {
-  margin: calc(-1 * var(--ring));
-  padding: var(--ring);
+  margin: calc(-1 * var(--ring-room));
+  padding: var(--ring-room);
   overflow: hidden auto;
 }
 [data-way] .editor {
-  margin-left: calc(-1 * (var(--ring) + var(--space-near)));
-  padding-left: calc(var(--ring) + var(--space-near));
+  margin-left: calc(-1 * (var(--ring-room) + var(--space-near)));
+  padding-left: calc(var(--ring-room) + var(--space-near));
 }
 [data-way] .all-files {
   flex: 0 1 auto;

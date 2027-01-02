@@ -1,7 +1,7 @@
 import { openScreen } from "@melodic-software/design-system";
 import {
   openValuePanel,
-  savedSets,
+  savedPresets,
   ValueBook,
   type Values,
   valueRow,
@@ -26,7 +26,7 @@ const panel = openValuePanel(screen, {
   lists: [listOf("Stapler", labels), listOf("Toaster", [...labels, "Crumbs"])],
   changed: ({ subject }) => happened.push(subject),
   arranged: () => happened.push("arranged"),
-  store: savedSets,
+  store: savedPresets,
 });
 screen.listen(panel.keys);
 await screen.ready;

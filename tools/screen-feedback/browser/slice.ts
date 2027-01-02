@@ -153,7 +153,7 @@ export interface PanelPart extends Shown {
   readonly tools?: readonly Tool["name"][];
   prefer?(tools: readonly Tool["name"][]): void;
 }
-export type SmallForm = "closed" | "open";
+export type SmallForm = "closed" | "field" | "open";
 export interface PanelWindow extends Shown {
   readonly place: "window";
   readonly name: string;

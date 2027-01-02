@@ -40,8 +40,9 @@ export const waysIntoPage = `How the tool gets into a page:
       "pageState" gets the comment without it. Of a page that is left, large
       parts follow: pictures in an entry with "-pictures" after the "id", the state with "-state".
       data-replies="/v1/replies" is the address of an event stream (EventSource, with cookies) that
-      brings the replies to the person. Each message is one reply, and "to" is the "id" of the comment:
-        data: {"id":"<new uuid>","to":"<uuid>","status":"question","text":"Which one?"}
+      brings the replies to the person. Each message is one reply, and "inReplyTo" is the "id"
+      of the comment:
+        data: {"id":"<new uuid>","inReplyTo":"<uuid>","status":"question","text":"Which one?"}
       "status" is in-progress, done, question or declined; the last two need "text". Send all replies to
       this person each time the stream opens: the same "id" is shown once. Only the service knows who
       asks: send nobody the replies to another person. The tool shows no reply to a comment that was not

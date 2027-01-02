@@ -1,4 +1,4 @@
-import { clamp, make, quietKey, say, wheel } from "@melodic-software/design-system";
+import { clamp, make, quietButton, say, thumbwheel } from "@melodic-software/design-system";
 import type { ValueBook } from "@melodic-software/tuning-values/value-store.ts";
 
 import type { PanelPiece } from "./panel-types.ts";
@@ -9,7 +9,7 @@ interface HistoryBar extends PanelPiece {
   dispose(): void;
 }
 
-/** Every change is one rib on a wheel. Turning it goes back and forth through them. */
+/** Every change is one rib on a thumbwheel. Turning it goes back and forth through them. */
 export function historyBar(book: ValueBook, touched: (subject: string) => void): HistoryBar {
   let turned = 0;
   const go = (place: number): void => {
@@ -19,14 +19,14 @@ export function historyBar(book: ValueBook, touched: (subject: string) => void):
     }
   };
   const goBy = (steps: number): void => go(book.history.place + steps);
-  const undo = quietKey({ words: "", icon: "undo" }, () => goBy(-1));
-  const redo = quietKey({ words: "", icon: "redo", name: word("history.redo") }, () => goBy(1));
+  const undo = quietButton({ words: "", icon: "undo" }, () => goBy(-1));
+  const redo = quietButton({ words: "", icon: "redo", name: word("history.redo") }, () => goBy(1));
   const undoWords = make("span", { class: "history-undone" });
   undo.append(undoWords);
   undo.classList.add("history-undo");
   redo.classList.add("history-redo");
   undo.title = word("key.control", { key: "Z" });
-  const past = wheel({
+  const past = thumbwheel({
     name: word("history.title"),
     ribsAcross: 22,
     keys: { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1, Home: -1e6, End: 1e6 },
