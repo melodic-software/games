@@ -19,7 +19,6 @@ interface Given {
 export interface CompareTray extends PanelPiece {
   /** Shows the other one for as long as this is on. */
   peek(isHeld: boolean): void;
-  /** Whose other slot is shown while a key is held. */
   readonly peekedSubject: string | undefined;
   toggleBoth(): void;
   endBoth(): void;

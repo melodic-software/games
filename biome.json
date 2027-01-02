@@ -17,7 +17,11 @@
         "scripts/**"
       ],
       "linter": {
-        "rules": { "suspicious": { "noConsole": { "level": "error", "options": { "allow": [] } } } }
+        "rules": {
+          "suspicious": {
+            "noConsole": { "level": "error", "options": { "allow": [] } }
+          }
+        }
       }
     },
     {
@@ -25,7 +29,10 @@
       "linter": {
         "rules": {
           "suspicious": {
-            "noImportCycles": { "level": "error", "options": { "ignoreTypes": false } }
+            "noImportCycles": {
+              "level": "error",
+              "options": { "ignoreTypes": false }
+            }
           }
         }
       }
@@ -41,7 +48,7 @@
               "options": {
                 "patterns": [
                   {
-                    "group": ["../**/{browser,commands,node}/**", "#{browser,node}/**"],
+                    "group": ["../**/{browser,commands,node}/**", "#{browser,commands,node}/**"],
                     "message": "Code in core/ runs anywhere, so it imports nothing from browser/, commands/ or node/. Move the shared part into core/, or let the caller pass in what only a browser or a computer has."
                   }
                 ]
