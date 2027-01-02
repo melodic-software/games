@@ -34,14 +34,8 @@ function portsOfTool(path: string, source: string): number[] {
   }
   return description?.includes("The next port") ? [port, port + 1] : [port];
 }
-function portsInJson(path: string, source: string): number[] {
-  if (isListOfPorts(path)) {
-    return Object.values<number>(parseJson(path, source));
-  }
-  return isTool(path)
-    ? portsOfTool(path, source)
-    : [...source.matchAll(/ --port[ =](\d+)/g)].map(([, port]) => Number(port));
-}
+const portsInJson = (path: string, source: string): number[] =>
+  isListOfPorts(path) ? Object.values<number>(parseJson(path, source)) : portsOfTool(path, source);
 
 const literalsIn = (node: unknown): unknown[] => {
   if (!isNode(node)) {
@@ -88,6 +82,12 @@ function claimsInJson(path: string, source: string): PortClaim[] {
   });
 }
 
+const claimsInScripts = (source: string): PortClaim[] =>
+  source.split("\n").flatMap((script, index) => {
+    const ports = [...script.matchAll(/ --port[ =](\d+)/g)].map(([, port]) => Number(port));
+    return [...new Set(ports)].map((port) => ({ port, line: index + 1 }));
+  });
+
 function claimsInCode(path: string, source: string): PortClaim[] {
   const claims = nodesNamingPorts(path, source).flatMap((node) =>
     [...portsNamedBy(node), ...portsInAddresses(node)].map((port) => ({
@@ -98,8 +98,12 @@ function claimsInCode(path: string, source: string): PortClaim[] {
   return [...Map.groupBy(claims, ({ port }) => port).values()].flatMap(([first]) => first ?? []);
 }
 
-export const portsIn = (path: string, source: string): PortClaim[] =>
-  path.endsWith(".json") ? claimsInJson(path, source) : claimsInCode(path, source);
+export function portsIn(path: string, source: string): PortClaim[] {
+  if (isManifest(path)) {
+    return claimsInScripts(source);
+  }
+  return path.endsWith(".json") ? claimsInJson(path, source) : claimsInCode(path, source);
+}
 
 interface FilesWithPorts extends CodeFiles, Pick<Repository, "selection"> {
   readonly settings: Pick<Settings, "vendorDirectories">;

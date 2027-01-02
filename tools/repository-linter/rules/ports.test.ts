@@ -55,6 +55,9 @@ refuses(
 refuses("one port for two scripts of a manifest", /package\.json:\d+ claims port 4730/, (root) =>
   put(root, "package.json", { scripts: { play: "vite --port=4730", serve: "node a --port 4730" } }),
 );
+accepts("one port twice in one script", (root) =>
+  put(root, "package.json", { scripts: { serve: "node a --port 4730 || node b --port 4730" } }),
+);
 accepts("different ports, and one port twice in one file of code", (root) => {
   put(root, fold, `${claim} export const relayPort = 4730;`);
   put(root, fly, "export const usualPort = 4731;");
