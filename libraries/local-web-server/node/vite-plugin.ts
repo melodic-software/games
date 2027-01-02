@@ -15,7 +15,6 @@ import {
 type Join = (request: IncomingMessage, socket: Duplex, head: Buffer) => void;
 interface Joinable {
   on(event: "upgrade", join: Join): unknown;
-  off(event: "upgrade", join: Join): unknown;
   listenerCount(event: "upgrade"): number;
 }
 interface Server {
@@ -31,16 +30,26 @@ interface Server {
   };
 }
 
-const joins = new WeakMap<Joinable, Map<string, Join>>();
+interface Member {
+  readonly isOwner: (request: IncomingMessage) => boolean;
+  readonly join: Join;
+}
+const membersOf = new WeakMap<Joinable, Map<string, Member>>();
 
-function joinAgain(joined: Joinable, name: string, join: Join): void {
-  const known = joins.get(joined) ?? new Map<string, Join>();
-  const before = known.get(name);
-  if (before) {
-    joined.off("upgrade", before);
+function joinServer(joined: Joinable, name: string, member: Member): void {
+  const known = membersOf.get(joined);
+  if (known) {
+    known.set(name, member);
+    return;
   }
-  joined.on("upgrade", join);
-  joins.set(joined, known.set(name, join));
+  const members = new Map([[name, member]]);
+  membersOf.set(joined, members);
+  joined.on("upgrade", (request, socket, head) => {
+    const all = [...members.values()];
+    const isForNobodyElse = joined.listenerCount("upgrade") === 1;
+    const owner = all.find(({ isOwner }) => isOwner(request));
+    (owner ?? (isForNobodyElse ? all[0] : undefined))?.join(request, socket, head);
+  });
 }
 
 /** Vite takes this as a plugin, while developing and for a built copy. */
@@ -65,11 +74,9 @@ export function forVite(name: string, given: Given): VitePlugin {
     const { middlewareMode } = config.server;
     const joined = typeof middlewareMode === "object" ? middlewareMode.server : httpServer;
     if (hasSockets && joined) {
-      joinAgain(joined, name, (request, socket, head) => {
-        const isForNobodyElse = joined.listenerCount("upgrade") === 1;
-        if (isOurs(request, forSockets) || isForNobodyElse) {
-          void joinSocket(given, request, socket, head);
-        }
+      joinServer(joined, name, {
+        isOwner: (request) => isOurs(request, forSockets),
+        join: (request, socket, head) => void joinSocket(given, request, socket, head),
       });
     } else if (hasSockets) {
       config.logger.warn(words.noServerToJoin.replace("{name}", name));

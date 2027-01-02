@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { ringFaults } from "@melodic-software/browser-fixtures/focus-ring.ts";
-import { offMiddle } from "@melodic-software/browser-fixtures/ink.ts";
+import { fieldFaults, heldFaults } from "@melodic-software/browser-fixtures/forced-colors.ts";
+import { fullFieldFaults } from "@melodic-software/browser-fixtures/full-field.ts";
+import { faintIcons, inkOn, offMiddle } from "@melodic-software/browser-fixtures/ink.ts";
 
 import { inBrowser, openControls } from "#open-example.ts";
 
@@ -59,6 +61,58 @@ for (const forcedColors of ["none", "active"] as const) {
   );
 }
 
+test("In forced colors a wrong field looked like every other.", inBrowser, async (t) => {
+  const page = await openControls(t, { set: "light" });
+  await page.emulateMedia({ forcedColors: "active" });
+  const [wrong, right] = await Promise.all(
+    ["Wrong", "Name"].map((name) =>
+      page
+        .getByRole("textbox", { name })
+        .first()
+        .evaluate((one) => getComputedStyle(one).borderStyle),
+    ),
+  );
+  assert.notEqual(wrong, right);
+});
+
+test("In forced colors the words of the chosen tab stood too low.", inBrowser, async (t) => {
+  const page = await openControls(t, { set: "light", scale: 2 });
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.reload();
+  await page.locator("body[data-ready]").waitFor({ state: "attached" });
+  const chosen = (await inkOn(page)).filter(({ name }) => name.startsWith("Medium"));
+  const mean = chosen.reduce((sum, { down }) => sum + down, 0) / chosen.length;
+  assert.ok(Math.abs(mean) < 0.5, `${mean}`);
+  assert.deepEqual(await offMiddle(page), []);
+});
+
+test("In forced colors a held key had words nobody could read.", inBrowser, async (t) => {
+  assert.deepEqual(await heldFaults(await openControls(t, { set: "light" })), []);
+});
+
+test("In forced colors a field for lines can be read.", inBrowser, async (t) => {
+  for (const set of sets) {
+    assert.deepEqual(await fieldFaults(await openControls(t, { set })), [], set);
+  }
+});
+
+test("The words of a full field ran to its edge.", inBrowser, async (t) => {
+  assert.deepEqual(await fullFieldFaults(await openControls(t)), []);
+});
+
+test("The ring went while the keyboard held a button down.", inBrowser, async (t) => {
+  const page = await openControls(t);
+  const save = page.getByRole("button", { name: "Save" }).first();
+  await page.keyboard.press("Shift");
+  await save.focus();
+  await page.keyboard.down(" ");
+  const held = await save.evaluate((one) => [
+    one.matches(":active"),
+    getComputedStyle(one).clipPath,
+  ]);
+  assert.deepEqual(held, [true, "none"]);
+});
+
 test("a search is cleared by a sign in the color of its words", inBrowser, async (t) => {
   const page = await openControls(t, { set: "light" });
   const search = page.getByRole("searchbox").first();
@@ -83,6 +137,21 @@ test("a search is cleared by a sign in the color of its words", inBrowser, async
   assert.deepEqual(seen, { dark: true, blue: 0 });
   await page.mouse.click(x + width - 21, y + height / 2);
   assert.equal(await search.inputValue(), "");
+});
+
+test("each drawing stands out on a key at normal resolution", inBrowser, async (t) => {
+  const page = await openControls(t, { set: "light" });
+  await page.evaluate(async (names) => {
+    const { quietButton }: typeof import("../index.ts") = await import(
+      `${location.origin}/index.ts`
+    );
+    const keys = names.map((name) => quietButton({ words: "", icon: name, name }, () => undefined));
+    const [panel] = [...document.querySelectorAll("*")].flatMap(
+      (one) => one.shadowRoot?.querySelector(".panel") ?? [],
+    );
+    panel?.replaceChildren(...keys);
+  }, iconNames);
+  assert.deepEqual(await faintIcons(page), []);
 });
 
 test("each drawing stands in the middle of its square", inBrowser, async (t) => {

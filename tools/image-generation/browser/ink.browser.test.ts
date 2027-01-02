@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { onScreen, type Page } from "@melodic-software/browser-fixtures";
+import { fieldFaults, heldFaults } from "@melodic-software/browser-fixtures/forced-colors.ts";
+import { fullFieldFaults } from "@melodic-software/browser-fixtures/full-field.ts";
 import { offMiddle } from "@melodic-software/browser-fixtures/ink.ts";
 
 const ids = ["a", "b", "c", "d"];
@@ -21,7 +23,7 @@ const pages = {
     },
     keys: ["1", "2"],
   },
-  review: { answers: { "/rounds": { rounds: [round] } }, keys: ["1", "2"] },
+  review: { answers: { "/rounds": { rounds: [round] } }, keys: ["2", "1"] },
 };
 
 async function answerAs(page: Page, answers: Readonly<Record<string, unknown>>): Promise<void> {
@@ -35,15 +37,31 @@ async function answerAs(page: Page, answers: Readonly<Record<string, unknown>>):
 
 for (const [name, { answers, keys }] of Object.entries(pages)) {
   const { inBrowser, openPage } = await onScreen(`${import.meta.dirname}/${name}`);
+  test(`Words on a held key of the ${name} went.`, inBrowser, async (t) => {
+    const page = await openPage(t, { width: 1280, height: 720, page: "page.css" });
+    await answerAs(page, answers);
+    await page.goto(new URL("/", page.url()).href);
+    await page.getByRole("button").first().waitFor();
+    if (name === "review") {
+      assert.deepEqual(await fullFieldFaults(page), []);
+      assert.deepEqual(await fieldFaults(page), []);
+    }
+    assert.deepEqual(await heldFaults(page), []);
+  });
   for (const scale of [1, 1.25, 1.5, 2]) {
     test(`letters of the ${name} stand in the middle at ${scale}`, inBrowser, async (t) => {
       const page = await openPage(t, { width: 1280, height: 720, page: "page.css", scale });
       await answerAs(page, answers);
       await page.goto(new URL("/", page.url()).href);
       await page.getByRole("button").first().waitFor();
+      const seen = (): Promise<string> => page.locator("body").ariaSnapshot();
       for (const key of ["", ...keys]) {
         if (key) {
+          const before = await seen();
           await page.keyboard.press(key);
+          while ((await seen()) === before) {
+            await page.waitForTimeout(20);
+          }
         }
         await page.waitForTimeout(300);
         for (const colorScheme of ["light", "dark"] as const) {
