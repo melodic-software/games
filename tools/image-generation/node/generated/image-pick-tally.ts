@@ -1,18 +1,18 @@
 // @generated from tools/image-generation/schemas/image-pick-tally.schema.json by npm run generate
 
 /**
- * How often each maker was picked, by kind of picture.
+ * How often each generator was picked, by kind of picture.
  */
 export interface ImagePickTally {
   format: "image-pick-tally";
-  version: 1;
+  version: 2;
   /**
    * Whose picks were counted.
    */
   by: string;
   rows: {
     kind: string;
-    maker: string;
+    generator: string;
     shown: number;
     picked: number;
     /**

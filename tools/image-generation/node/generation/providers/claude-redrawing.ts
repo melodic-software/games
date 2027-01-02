@@ -12,8 +12,8 @@ import {
 } from "../claude-draws.ts";
 import {
   type Doors,
+  type GeneratorSettings,
   type Made,
-  type MakerSettings,
   millisecondsPerSecond,
   type Order,
 } from "../provider.ts";
@@ -21,7 +21,7 @@ import { refuseWith } from "../run-program.ts";
 
 export const name = "claude-redrawing";
 export { looksAt } from "../claude-draws.ts";
-export const passesFor = ({ looks }: Pick<MakerSettings, "looks">): number =>
+export const passesFor = ({ looks }: Pick<GeneratorSettings, "looks">): number =>
   1 + Math.max(0, looks);
 
 const content = "NOTHING TO CHANGE";

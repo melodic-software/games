@@ -1,12 +1,12 @@
-/** What a person chose for the makers. A maker leaves out what does not concern it. */
-export interface MakerSettings {
-  /** The model of each maker, by the name of the maker. One that is not named chooses itself. */
+/** What a person chose for the generators. A generator leaves out what does not concern it. */
+export interface GeneratorSettings {
+  /** The model of each generator, by the name of the generator. One that is not named chooses itself. */
   readonly models: Readonly<Record<string, string>>;
   /** Percent of a weekly allowance that no picture may touch. */
   readonly weekMustStay: number;
-  /** Whether a maker also deletes the conversation that it began for a picture. */
+  /** Whether a generator also deletes the conversation that it began for a picture. */
   readonly forget: boolean;
-  /** How often a maker that looks at its own picture does so, and makes it again. */
+  /** How often a generator that looks at its own picture does so, and makes it again. */
   readonly looks: number;
 }
 
@@ -34,13 +34,13 @@ export interface Made {
   readonly source?: string;
   /** Program, version and kind of account. */
   readonly origin: string;
-  /** What the terms of the maker say about using the picture. */
+  /** What the terms of the generator say about using the picture. */
   readonly terms: string;
 }
 
 export const millisecondsPerSecond = 1000;
 
-/** Every maker says the shape in the same words, because an option alone is not always followed. */
+/** Every generator says the shape in the same words, because an option alone is not always followed. */
 export const wordsWithShape = ({ words, shape }: Pick<Order, "words" | "shape">): string =>
   `Image shape: exactly ${shape}.\n\n${words}`;
 
@@ -53,13 +53,13 @@ export interface Doors {
  * A file in providers/ exports these three, and nothing else in this part knows it. It must refuse when
  * a picture would cost money.
  */
-export interface Maker {
+export interface ImageGenerator {
   /** The name of its file. */
   readonly name: string;
   /** The most pictures it can be given to look at. 0 when it takes only words. */
   readonly looksAt: number;
-  /** How many sequential passes this maker runs for these settings, when more than one. */
-  readonly passesFor?: (settings: MakerSettings) => number;
+  /** How many sequential passes this generator runs for these settings, when more than one. */
+  readonly passesFor?: (settings: GeneratorSettings) => number;
   make(order: Order, doors: Doors): Promise<Made>;
 }
 
