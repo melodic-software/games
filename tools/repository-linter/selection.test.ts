@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { cpSync, mkdtempSync, rmSync } from "node:fs";
-import { join } from "node:path";
+import { extname, join } from "node:path";
 import test from "node:test";
 
 import { house } from "./repository.ts";
@@ -142,6 +142,7 @@ test("a selection holds what it names and the record beside it, and nothing else
 function plantCommit() {
   const root = mkdtempSync(join(workshop, "staged-"));
   cpSync(good, root, { recursive: true });
+  put(root, "package.json", { name: "@melodic-software/try" });
   commit(root);
   return {
     root,
@@ -149,8 +150,8 @@ function plantCommit() {
     look: () => {
       const command = join(house, "tools/repository-linter/commands/check.ts");
       const words = [command, "--files-only", "--before-commit", "--root", root];
-      const { status, output } = run("node", words, { cwd: house });
-      return { status, output };
+      const { status, output, errors } = run("node", words, { cwd: house });
+      return { status, output: `${output}${errors}` };
     },
   };
 }
@@ -179,7 +180,7 @@ test("the commit hook says that it left out what is not staged, and calls none o
   assert.match(output, /^ {2}Whether anything is unused, and what earlier commits hold\./m);
 });
 
-test("a file that is staged in another version than the one on disk is named", () => {
+test("a staged file with unstaged changes is named", () => {
   const { root, stage, look } = plantCommit();
   const paths = ["libraries/counting/core/sum.ts", "libraries/counting/core/rest.ts"];
   for (const path of paths) {
@@ -191,7 +192,7 @@ test("a file that is staged in another version than the one on disk is named", (
   const { output } = look();
   assert.match(
     output,
-    /What is staged\. The file on disk is another version\..*\n.*rest\.ts, .*sum\.ts$/m,
+    /The staged version\. The working tree has another one\..*\n.*rest\.ts, .*sum\.ts$/m,
   );
 });
 
@@ -211,13 +212,13 @@ for (const beside of ["alone", "with the settings"]) {
   });
 }
 
-test("a file that changed on disk only is named when every file is looked at", () => {
+test("unstaged changes are named when every file is looked at", () => {
   const { root, stage, look } = plantCommit();
   merge(root, settingsFile, { rules: { naming: { forbiddenWords: ["storm"] } } });
   stage(settingsFile);
   put(root, `${kites}/browser/second.ts`, "export const second = 2;\n");
   const { output } = look();
-  assert.match(output, /The file on disk is another version\..*\n.*kites\/browser\/second\.ts$/m);
+  assert.match(output, /The working tree has another one\..*\n.*kites\/browser\/second\.ts$/m);
 });
 
 test("changed settings are held against every file", () => {
@@ -229,3 +230,87 @@ test("changed settings are held against every file", () => {
   assert.doesNotMatch(output, notTouched);
   assert.equal(status, 1);
 });
+
+const unstagedSettings = /^ {2}The staged settings\..*\n {4}repository-linter\.json$/m;
+
+test("unstaged changes to the settings are named, because they decided every rule", () => {
+  const { root, stage, look } = plantCommit();
+  merge(root, settingsFile, { rules: { naming: { forbiddenWords: ["storm"] } } });
+  put(root, fault, "export {};\n");
+  stage(fault);
+  const { status, output } = look();
+  assert.match(output, unstagedSettings);
+  assert.equal(status, 0);
+});
+
+test("settings that are not in the index are named", () => {
+  const { root, look } = plantCommit();
+  askGit(root, "rm", "--cached", "--quiet", "--", settingsFile);
+  assert.match(look().output, unstagedSettings);
+});
+
+test("a record whose picture is not staged is refused", () => {
+  const { root, stage, look } = plantCommit();
+  put(root, `${kites}/browser/art/dark.svg`, "<svg />\n");
+  put(root, `${kites}/browser/art/dark.svg.license`, "madeWith: a pen\n");
+  stage(`${kites}/browser/art/dark.svg.license`);
+  const { status, output } = look();
+  assert.match(output, /dark\.svg\.license\n {2}describes a file that is gone/);
+  assert.equal(status, 1);
+});
+
+test("an untouched module.json that lacks a field is named", () => {
+  const { root, stage, look } = plantCommit();
+  put(root, `${waving}/module.json`, {});
+  put(root, `${kites}/browser/second.ts`, "export const second = 2;\n");
+  stage(`${kites}/browser/second.ts`);
+  const { status, output } = look();
+  assert.match(output, /waving\/module\.json.*\n? *.*"pieces"/);
+  assert.match(output, /^ {2}The version in the index\..*\n {4}libraries\/waving\/module\.json$/m);
+  assert.doesNotMatch(output, /TypeError/);
+  assert.equal(status, 1);
+});
+
+test("an untouched file with unstaged changes is named", () => {
+  const { root, stage, look } = plantCommit();
+  put(root, "package-lock.json", { packages: {} });
+  commit(root);
+  put(root, "package-lock.json", { packages: { "node_modules/sail": {} } });
+  rmSync(join(root, `${kites}/browser/first.ts`));
+  put(root, `${kites}/browser/second.ts`, "export const second = 2;\n");
+  stage(`${kites}/browser/second.ts`);
+  const named = /^ {2}The version in the index\..*\n {4}(.+)$/m.exec(look().output)?.[1];
+  assert.deepEqual(named?.split(", ").sort(), [`${kites}/browser/first.ts`, "package-lock.json"]);
+});
+
+const contentOf = (path: string) =>
+  ({
+    ".json": { page: 4730 },
+    ".ts": 'import type { Wave } from "../core/generated/wave.ts";\n\nexport type Crest = Wave;\n',
+  })[extname(path)] ?? "\n";
+const readBy = {
+  [`${kites}/browser/second.ts`]: [
+    "package.json",
+    "package-lock.json",
+    `${kites}/package.json`,
+    `${waving}/module.json`,
+  ],
+  [`${kites}/browser/page.css`]: ["libraries/design-system/browser/theme/colors.json"],
+  "libraries/counting/ports.json": [`${kites}/ports.json`],
+  [`${waving}/schemas/wave.example.json`]: [`${waving}/schemas/wave.schema.json`],
+  [`${waving}/commands/crest.ts`]: [`${waving}/schemas/wave.schema.json`],
+};
+for (const [staged, others] of Object.entries(readBy)) {
+  for (const path of others) {
+    test(`an untouched ${path} with a syntax error is named in a commit of ${staged}`, () => {
+      const { root, stage, look } = plantCommit();
+      put(root, path, "{");
+      commit(root);
+      put(root, staged, contentOf(staged));
+      stage(staged);
+      const { status, output } = look();
+      assert.match(output, new RegExp(`^${RegExp.escape(path)}\\n {2}is not valid JSON`, "m"));
+      assert.equal(status, 1);
+    });
+  }
+}
