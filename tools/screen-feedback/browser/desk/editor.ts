@@ -122,7 +122,7 @@ export function openEditor(
   const node = make(
     "section",
     { class: "editor", role: "dialog", hidden: true },
-    make("header", {}, handle, ...keys.map((key) => key.node), drop, windowKeys),
+    make("header", {}, handle, drop, windowKeys),
     make(
       "div",
       { class: "editor-body", tabindex: -1 },
@@ -331,7 +331,7 @@ export function openEditor(
       const row = draft.item.motivation === "replying" ? afterSaid : extras;
       restoring.show(view, draft.item);
       if (hiding.keys.some(({ parentNode }) => parentNode !== row)) {
-        row.append(restoring.key, ...hiding.keys);
+        row.append(...keys.map((key) => key.node), restoring.key, ...hiding.keys);
       }
       talk.hidden = said.hidden;
       watchAround();
