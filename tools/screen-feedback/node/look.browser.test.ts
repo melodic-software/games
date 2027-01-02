@@ -425,6 +425,57 @@ for (const kind of kinds) {
       assert.deepEqual(notShown, []);
     });
 
+    test(`what the walk found, ${prefix}`, { timeout: 120_000 }, async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const question = Array(3).fill("Which layout should this page use").join(" ");
+      const stage = await asked(
+        cleanUp,
+        "choose",
+        { "steps[0].questions[0].question": question },
+        size,
+      );
+      const { page, person } = stage;
+      await page.evaluate(() => {
+        const sheet = document.createElement("style");
+        sheet.textContent =
+          "#save { background: #2563eb; color: #fff; border: 1px solid #2563eb; padding: 10px 30px } html[data-control-layout=cards] #save { background: none; color: #2563eb }";
+        document.head.append(sheet);
+        const key = document.createElement("button");
+        key.id = "save";
+        key.textContent = "New";
+        document.body.append(key);
+      });
+      if (kind === "forced") {
+        await page.emulateMedia({ forcedColors: "active" });
+      }
+      const { step, notShown } = around(page, `${kind}-${room}-walk`, person);
+      await step("1-three-lines", () => person.press("Cards"));
+      await step("2-ring", async () => {
+        await page.keyboard.press("Shift");
+        await person.look((root) =>
+          root
+            .querySelector<HTMLElement>(".request-title")
+            ?.focus({ focusVisible: true } as object),
+        );
+      });
+      await step("3-own-words", async () => {
+        await person.press("Details");
+        await person.press("Something else, or a few words more");
+        await person.write("A long thought about the whole page. ".repeat(14));
+      });
+      await step("4-sent", async () => {
+        await person.press("Next");
+        await person.press("Keep 12 px");
+        await person.press("Next");
+        await person.press("Send 2 answers");
+        await person.sees("Sent. Thank you.");
+      });
+      await step("5-full-field", async () => {
+        await commentOnRow(stage, "A long thought about the whole page. ".repeat(14));
+      });
+      assert.deepEqual(notShown, []);
+    });
+
     test(`a setting that is not saved, ${prefix}`, { timeout: 120_000 }, async () => {
       await using cleanUp = new AsyncDisposableStack();
       const { open, personFile } = await openLoop(cleanUp);
