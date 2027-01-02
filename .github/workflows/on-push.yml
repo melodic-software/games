@@ -12,11 +12,11 @@ jobs:
     name: Compare Profiles ${{ matrix.order }} ${{ matrix.part }}
     if: ${{ vars.WORKFLOWS_DISABLED != 'true' }}
     runs-on: windows-2025
-    timeout-minutes: 45
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:
-        order: [abbaab, baabba]
+        order: [abbaab, baabba, repeat-beside, repeat-alone]
         part: [1, 2, 3]
     steps:
       - name: Check out repository

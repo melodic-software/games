@@ -1,24 +1,27 @@
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { readFileSync, statSync, watch, writeFileSync } from "node:fs";
+import { readFileSync, statSync, watch } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 
+import { openAudit, type Write } from "./who-writes.ts";
+
+const batch = "batch of extension hashes";
 const rule = [
-  "Arms: (a) an ordinary Chrome alone, (b) the same Chrome with the sign-in tests beside it.",
-  "Measured: which files below Default, which values in Preferences and Secure Preferences, and which checksums in the registry change, by name, from 20 s after the start until Chrome has closed. Numbers in names are replaced.",
-  "Same page, same length in both arms. The order is changed from job to job. All rounds of all jobs count together.",
-  "We are the cause if anything changes in (b) that never changes in (a). Otherwise it is the writing of Chrome itself.",
-  "Counter-check: what changes only in (a) shows how much such a difference happens by chance.",
-  "Control: a planted file and a planted checksum must be reported, or the job does not count.",
-  "A round in which the tests fail or last longer than the time of the round does not count.",
+  "PRIMARY: Windows records each write and each delete in the folder of the ordinary profile (User Data, Default) and in its registry key (PreferenceMACs, Default), with the process.",
+  "One of them by a process of our tests, or of the browser that they start, means: we are the cause. None, while writes of the ordinary Chrome are recorded in each round beside our tests, means: we are not.",
+  "A process belongs to our tests when it, or one above it, is the program that runs them, or when its own user data folder is one of the tests. A write by a process of neither side is named, and the question stays open until it is explained.",
+  "Control: a process of our tree plants a file, a value and a delete. All three must be recorded as ours on every machine, or the run is void.",
+  "SECONDARY, description only: which names change in (a) an ordinary Chrome alone and (b) the same Chrome beside our tests. Hashes of all extensions that were there after the warm-up count as one kind when they change together.",
+  "A round in which the tests fail is a finding of its own, and its output is kept.",
 ];
 const order = process.argv[2] ?? "abbaab";
 const settleMs = 20_000;
 const roundMs = 150_000;
 const chrome = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
-const profile = join(process.env["LOCALAPPDATA"] ?? "", "Google", "Chrome", "User Data", "Default");
+const chromeFolder = join(process.env["LOCALAPPDATA"] ?? "", "Google", "Chrome", "User Data");
+const profile = join(chromeFolder, "Default");
 const registry = "HKCU\\Software\\Google\\Chrome\\PreferenceMACs\\Default";
 const say = (words: string): void =>
   void process.stdout.write(`${new Date().toISOString()} ${words}\n`);
@@ -132,50 +135,131 @@ const openChrome = (): void => {
   spawn(chrome, [`http://127.0.0.1:${port}/`], { detached: true, stdio: "ignore" }).unref();
 };
 
-async function runSignInTests(): Promise<string> {
+const hashOf = "Secure Preferences.protection.macs.extensions.settings_encrypted_hash.";
+const readExtensions = (): string[] =>
+  [...(readSettings("Secure Preferences")?.keys() ?? [])]
+    .filter((name) => name.startsWith(hashOf))
+    .map(withoutNumbers);
+function withBatchAsOne(changed: readonly string[], extensions: readonly string[]): string[] {
+  const isWhole = extensions.length > 0 && extensions.every((one) => changed.includes(one));
+  return isWhole ? [batch, ...changed.filter((one) => !extensions.includes(one))] : [...changed];
+}
+
+const isOfProfile = ({ place }: Write): boolean =>
+  /\\User Data\\Default(\\|$)|\\PreferenceMACs\\Default(\\| |$)/i.test(place);
+function countBy(all: readonly string[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const one of all) {
+    counts[one] = (counts[one] ?? 0) + 1;
+  }
+  return counts;
+}
+
+async function runSignInTests(started: (process: number) => void): Promise<string> {
   const tests = spawn(
     process.execPath,
     ["--test", "--test-timeout=240000", "node/persistent-profile/persistent-profile.test.ts"],
-    { env: { ...process.env, PERSISTENT_BROWSER: "windows-chrome" }, stdio: "ignore" },
+    {
+      env: { ...process.env, PERSISTENT_BROWSER: "windows-chrome" },
+      stdio: ["ignore", "pipe", "inherit"],
+    },
   );
-  const started = Date.now();
+  started(tests.pid ?? 0);
+  const output: Buffer[] = [];
+  tests.stdout.on("data", (part: Buffer) => output.push(part));
+  const begin = Date.now();
   const [code] = await once(tests, "close");
-  const took = Date.now() - started;
-  return code === 0 && took < roundMs ? "passed" : `not valid: code ${code}, ${took} ms`;
+  const words = `code ${code}, ${Date.now() - begin} ms`;
+  if (code !== 0) {
+    say(`OUTPUT OF THE TESTS\n${Buffer.concat(output).toString("utf8")}`);
+  }
+  return `${code === 0 ? "passed" : "failed"}: ${words}`;
 }
-async function runRound(arm: string): Promise<void> {
+
+type Audit = ReturnType<typeof openAudit>;
+function tellWrites(when: string, writes: readonly Write[]): void {
+  const own = writes.filter(isOfProfile);
+  const others = own.filter(({ writer }) => writer !== "person");
+  const beside = writes.filter((one) => !isOfProfile(one));
+  say(`WRITES ${when} ${JSON.stringify(countBy(own.map(({ writer }) => writer)))}`);
+  say(`WRITES ELSEWHERE ${when} ${JSON.stringify(countBy(beside.map(({ writer }) => writer)))}`);
+  for (const line of Object.keys(countBy(others.map((one) => JSON.stringify(one)))).slice(0, 40)) {
+    say(`WRITER ${when} ${line}`);
+  }
+}
+async function runRound(arm: string, extensions: readonly string[], audit: Audit): Promise<void> {
   openChrome();
   await pause(settleMs);
   const record = openRecord();
-  const [tests] = await Promise.all([arm === "b" ? runSignInTests() : "none", pause(roundMs)]);
+  const [tests] = await Promise.all([
+    arm === "b" ? runSignInTests(audit.isOurs) : "none",
+    pause(roundMs),
+  ]);
   const ending = await closeChrome();
-  const changed = await record.end();
+  const changed = withBatchAsOne(await record.end(), extensions);
   say(`ROUND ${JSON.stringify({ arm, tests, ending, changed })}`);
+  tellWrites(`in round ${arm}`, audit.read());
 }
-async function runControl(): Promise<void> {
-  const record = openRecord();
-  await pause(1500);
-  writeFileSync(join(profile, "planted"), "planted");
-  tryRun("reg.exe", ["add", registry, "/v", "planted", "/d", "planted", "/f"]);
-  await pause(2500);
-  const changed = await record.end();
-  const isFound = ["file planted", "registry  planted"].every((one) => changed.includes(one));
-  say(`CONTROL ${isFound ? "found" : "NOT FOUND"} ${JSON.stringify(changed)}`);
+const plants = `
+const { execFileSync } = require("node:child_process");
+const { unlinkSync, writeFileSync } = require("node:fs");
+const [folder, key] = process.argv.slice(1);
+setTimeout(() => {
+  writeFileSync(folder + "\\\\planted", "planted");
+  execFileSync("reg.exe", ["add", key, "/v", "planted", "/d", "planted", "/f"]);
+  unlinkSync(folder + "\\\\planted");
+}, 1000);`;
+async function runControl(audit: Audit): Promise<void> {
+  const planting = spawn(process.execPath, ["--eval", plants, profile, registry], {
+    stdio: "inherit",
+  });
+  audit.isOurs(planting.pid ?? 0);
+  await once(planting, "close");
+  await pause(3000);
+  const writes = audit.read().filter(({ place }) => place.includes("planted"));
+  const own = writes.filter(({ writer }) => writer === "ours");
+  const files = own.filter(({ place }) => place.endsWith("Default\\planted")).length;
+  const values = own.filter(({ place }) => place.endsWith("| planted")).length;
+  const isFound = files >= 2 && values >= 1 && own.length === writes.length;
+  say(`CONTROL ${isFound ? "found" : "NOT FOUND"} ${JSON.stringify(writes)}`);
   process.exitCode = isFound ? 0 : 1;
 }
+async function compareArms(): Promise<void> {
+  for (const line of rule) {
+    say(`RULE ${line}`);
+  }
+  say(`ORDER ${order}`);
+  for (const warmUpMs of [180_000, 60_000]) {
+    openChrome();
+    await pause(warmUpMs);
+    const size = statSync(join(profile, "Preferences")).size;
+    say(`WARM-UP ${await closeChrome()}, Preferences ${size}`);
+  }
+  const extensions = readExtensions();
+  say(`CHECKSUMS ${readChecksums().size}`);
+  say(`EXTENSIONS ${JSON.stringify(extensions.map((one) => one.slice(hashOf.length)))}`);
+  const audit = openAudit(chromeFolder, "HKCU:\\Software\\Google\\Chrome\\PreferenceMACs");
+  for (const arm of order) {
+    await runRound(arm, extensions, audit);
+  }
+  await runControl(audit);
+}
+async function repeatTests(isBeside: boolean): Promise<void> {
+  const end = Date.now() + 35 * 60_000;
+  if (isBeside) {
+    openChrome();
+    await pause(settleMs);
+  }
+  const results: string[] = [];
+  while (Date.now() < end) {
+    results.push(await runSignInTests(() => undefined));
+    say(`REPEATED ${results.length} ${results.at(-1)}, ordinary Chrome open: ${isOpen()}`);
+  }
+  const failed = results.filter((one) => one.startsWith("failed")).length;
+  say(`FAILED ${failed} of ${results.length}`);
+}
 
-for (const line of rule) {
-  say(`RULE ${line}`);
-}
-say(`ORDER ${order}`);
-for (const warmUpMs of [180_000, 60_000]) {
-  openChrome();
-  await pause(warmUpMs);
-  say(`WARM-UP ${await closeChrome()}, Preferences ${statSync(join(profile, "Preferences")).size}`);
-}
-say(`CHECKSUMS ${readChecksums().size}`);
-for (const arm of order) {
-  await runRound(arm);
-}
-await runControl();
+await (order.startsWith("repeat") ? repeatTests(order === "repeat-beside") : compareArms());
 page.close();
+page.closeAllConnections();
+process.exit();
