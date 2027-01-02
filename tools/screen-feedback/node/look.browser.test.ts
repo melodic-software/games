@@ -92,6 +92,7 @@ for (const kind of kinds) {
       const { page, person, ask } = await stageWith(cleanUp, html, width);
       if (kind === "forced") {
         await page.emulateMedia({ forcedColors: "active" });
+        await page.reload();
       }
       const { step, notShown } = around(page, prefix, person);
       await step("01-first", async () => undefined);
