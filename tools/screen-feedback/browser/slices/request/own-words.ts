@@ -15,6 +15,38 @@ export interface OwnWords {
   show(words: string): void;
 }
 
+const isLetter = ({ key, ctrlKey, metaKey, altKey }: KeyboardEvent): boolean =>
+  /^[^\s\d]$/u.test(key) && !(ctrlKey || metaKey || altKey);
+
+export function leadToWords(
+  options: HTMLElement,
+  field: HTMLElement,
+  lacksWords: () => boolean,
+): { chosen(): void } {
+  let isByArrow = false;
+  options.addEventListener("pointerdown", () => {
+    isByArrow = false;
+  });
+  options.addEventListener(
+    "keydown",
+    (event) => {
+      isByArrow = event.key.startsWith("Arrow");
+      if (lacksWords() && isLetter(event)) {
+        event.stopPropagation();
+        field.focus();
+      }
+    },
+    { capture: true },
+  );
+  return {
+    chosen() {
+      if (!isByArrow) {
+        field.focus();
+      }
+    },
+  };
+}
+
 export function ownWords({ name, hint, write, goOn }: Given): OwnWords {
   const field = make("textarea", {
     class: "own-words",

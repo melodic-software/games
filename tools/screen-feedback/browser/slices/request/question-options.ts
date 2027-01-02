@@ -4,7 +4,7 @@ import type { Change, Said, Settings } from "#core/answering.ts";
 import type { QuestionByKind } from "#core/request-kinds/kind.ts";
 
 import { word } from "../../strings.ts";
-import { ownWords } from "./own-words.ts";
+import { leadToWords, ownWords } from "./own-words.ts";
 import type { QuestionActs, QuestionView, ViewOfKind } from "./question-view.ts";
 
 type WithOptions = QuestionByKind["single-select" | "multi-select"];
@@ -162,11 +162,18 @@ type Choose = (now: readonly string[], id: string) => Change | undefined;
 function optionsView(question: WithOptions, acts: QuestionActs, choose: Choose): QuestionView {
   const look = lookOf(question);
   let chosen: readonly string[] = [];
-  const take = ({ id }: Option): void => {
+  let hasWords = false;
+  const asksForWords = (): boolean =>
+    question.options.some(({ id, needs }) => needs === "text" && chosen.includes(id));
+  const take = ({ id, needs }: Option): void => {
     const next = choose(chosen, id);
     group.show(chosen);
-    if (next) {
-      acts.say(next);
+    if (!next) {
+      return;
+    }
+    acts.say(next);
+    if (needs === "text" && chosen.includes(id)) {
+      toWords.chosen();
     }
   };
   const hasNumbers =
@@ -196,6 +203,7 @@ function optionsView(question: WithOptions, acts: QuestionActs, choose: Choose):
     write: (words) => acts.say({ text: words }),
     goOn: acts.goOn,
   });
+  const toWords = leadToWords(group.node, own.field, () => asksForWords() && !hasWords);
   return {
     node: group.node,
     more: [
@@ -204,9 +212,12 @@ function optionsView(question: WithOptions, acts: QuestionActs, choose: Choose):
       own.field,
     ],
     field: own.field,
+    asksForWords,
     hint: word(question.kind === "single-select" ? "request.chooseOne" : "request.chooseSome"),
     show(said, onPage) {
       chosen = chosenIn(said);
+      hasWords = Boolean(said.text?.trim() || said.comments?.length);
+      own.field.toggleAttribute("data-asked", asksForWords());
       group.show(chosen);
       explained?.show(onPage);
       own.show(said.text ?? "");

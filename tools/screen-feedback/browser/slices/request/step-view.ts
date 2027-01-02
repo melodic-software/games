@@ -34,7 +34,8 @@ export interface StepView {
   readonly compares: boolean;
   show(answers: Answers, onPage: Settings, isBefore: boolean): void;
   pick(index: number): boolean;
-  fieldOf(question: string): HTMLElement | undefined;
+  asksForWords(): boolean;
+  fieldFor(missing: Missing): HTMLElement | undefined;
   hintFor(missing: Missing): string;
 }
 
@@ -119,7 +120,15 @@ export function stepView({ screen, request, step, isFirst, acts }: Given): StepV
       pick?.(index);
       return pick !== undefined;
     },
-    fieldOf: (wanted) => views.find(({ question }) => question.id === wanted)?.view.field,
+    asksForWords: () => views.some(({ view }) => view.asksForWords?.()),
+    fieldFor(missing) {
+      if (missing.is === "text") {
+        return views.find(({ question }) => question.id === missing.question)?.view.field;
+      }
+      const [first] = views;
+      const isTextFirst = missing.is === "everything" && first?.question.kind === "text";
+      return isTextFirst ? first.view.field : undefined;
+    },
     hintFor(missing) {
       switch (missing.is) {
         case "text":

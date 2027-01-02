@@ -315,6 +315,16 @@
 [data-small]:has(> .collapsible + footer) :is(.request-in-front, footer) .told {
   inset: auto 0 calc(100% + 6px);
 }
+.desk[data-small="field"]
+  > .collapsible
+  > :not(.request-in-first, .panes:has(.pane > .editor:not([hidden]))),
+.request-rest[data-field-only] > :not(.request-more),
+.request-rest[data-field-only] > .request-more > :not([data-asked]) {
+  display: none;
+}
+.desk[data-small="field"] > .collapsible:not(:has(.pane > .editor:not([hidden]))) {
+  min-height: calc(3.5 * var(--u));
+}
 [data-small] > footer:has(.request-foot:not([data-sent])) > .send {
   display: none;
 }
