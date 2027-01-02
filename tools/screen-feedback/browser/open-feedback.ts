@@ -53,6 +53,7 @@ import { hearOtherPage } from "./surface/other-page.ts";
 import { passMark } from "./surface/pass-mark.ts";
 import { openPointer } from "./surface/pointer.ts";
 import { openFinder } from "./surface/resolve.ts";
+import { withThings } from "./surface/things-drawn.ts";
 import { watchTyped } from "./surface/typed-now.ts";
 import { untilAll } from "./surface/until-all.ts";
 import { toolGroupKey, toolKey } from "./tool-key.ts";
@@ -214,7 +215,8 @@ function stand(ways: Ways, before: LeftBehind | undefined, over: AbortController
       session.passPlaces(told);
     },
     changed: ({ id, drawing }) => {
-      const mark = { target: { ...describeDrawing(drawing, host.host), id } };
+      const target = { ...describeDrawing(drawing, host.host), id };
+      const mark = withThings({ target }, adapter.objects);
       passMark(passing, own.withCovered(mark, drawing.points), { isChange: true });
     },
     moved: isOutermost ? movedHere : latestOnly(passMoved),

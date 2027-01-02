@@ -46,11 +46,12 @@ export function nameOfMark(comment: Comment): string {
   const own = ownKindOf(target);
   const { quote, shape } = readSelectors(target.selector);
   const said = own === "callout" ? quote?.exact.split("\n", 1)[0] : undefined;
-  const { objects } = coveredBy(target);
-  const names = objects.length > 0 ? objects.map((one) => one.name) : things.map(nameIn);
+  const { namesOfObjects } = coveredBy(target);
+  const hasObjects = namesOfObjects.length > 0;
+  const names = hasObjects ? namesOfObjects : things.map(nameIn);
   const thing = shortened(said ?? names.join(", "));
   const isAroundIt = things.length > 1 || (shape !== undefined && isAround(shape));
-  const isWhole = isAroundIt || objects.length > 0;
+  const isWhole = hasObjects ? shape?.kind === "point" : isAroundIt;
   const drawn = isWhole ? undefined : shape?.kind;
   const kind = originOf(comment, target) ? "arrow" : (own ?? drawn);
   const name = kind ? word(`about.${kind}`, { name: thing }) : thing;

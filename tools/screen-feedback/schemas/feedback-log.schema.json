@@ -612,6 +612,7 @@
         },
         "scope": { "$ref": "#/$defs/scope" },
         "selector": { "$ref": "#/$defs/selectors" },
+        "sf:covers": { "$ref": "#/$defs/covers" },
         "sf:target": { "$ref": "#/$defs/iri" }
       }
     },
@@ -647,23 +648,24 @@
           "oneOf": [{ "$ref": "#/$defs/snapshot" }, { "$ref": "#/$defs/iri" }],
           "description": "The first target of a snapshot holds it, the others name it."
         },
-        "sf:covers": {
-          "type": "array",
-          "minItems": 1,
-          "items": {
-            "oneOf": [
-              { "$ref": "#/$defs/iri" },
-              {
-                "type": "object",
-                "additionalProperties": false,
-                "required": ["selector"],
-                "properties": { "selector": { "$ref": "#/$defs/selectors" } }
-              }
-            ]
-          },
-          "description": "What the mark is around or on, apart from the element in the selector. An element with the shape as drawn on it is one of several things that the mark is around. An element without a shape is the part of the element that was clicked. A FragmentSelector for https://melodicsoftware.com/ns/screen-feedback#object is an object that the application draws there. A string is the id of a callout. A callout is here when more than half of it lies in the mark, when more than half of the mark lies on it, or when the comment replies to it."
-        }
+        "sf:covers": { "$ref": "#/$defs/covers" }
       }
+    },
+    "covers": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          { "$ref": "#/$defs/iri" },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["selector"],
+            "properties": { "selector": { "$ref": "#/$defs/selectors" } }
+          }
+        ]
+      },
+      "description": "What the mark is around or on, apart from the element in the selector. An element with the shape as drawn on it is one of several things that the mark is around. An element without a shape is the part of the element that was clicked. A FragmentSelector for https://melodicsoftware.com/ns/screen-feedback#object is an object that the application draws there. Its refinedBy tells where it was in the shape that is drawn, and the shape moves along with it. A string is the id of a callout. A callout is here when more than half of it lies in the mark, when more than half of the mark lies on it, or when the comment replies to it."
     },
     "scope": {
       "description": "What stands around the source: the frames that show it, the nearest first, or the URL of the page with the callout.",

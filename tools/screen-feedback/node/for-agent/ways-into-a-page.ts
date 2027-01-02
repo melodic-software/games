@@ -60,6 +60,7 @@ export const waysIntoPage = `How the tool gets into a page:
               ({ name, box: { ...onScreen(at), width: 0, height: 0 }, isHidden: isOnFarSide(at) }),
             show: (name, { at }) => turnTo(at), // a promise that ends when the model stands still
           },
+      A rectangle, an ellipse, an arrow and a free drawing ask for several points and follow them all.
       A box of no width and height is a point. The tool takes away the mark of a place that is hidden,
       and calls "show" when a person asks for one that is not in sight.
       A page can also hand over its state, its values and its lists: browser/adapter.ts says how.

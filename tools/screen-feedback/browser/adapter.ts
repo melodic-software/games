@@ -10,7 +10,9 @@ interface NamedBox {
 /**
  * "name" is what a person calls the object, and stands in the title of the comment. "anchor" is the
  * page's own, such as the point in the coordinates of a model. It is kept with the comment, and
- * "getByName" gets it back to say where that is now. A box without a size is a point there.
+ * "getByName" gets it back to say where that is now. A box without a size is a point there. For a
+ * rectangle, an ellipse, an arrow or a free drawing the tool asks about several of its points, and
+ * the mark moves, turns and grows with them.
  * "isHidden" says that the place is still there but not in sight, as on the far side of a model.
  * "show" turns to a place that is not in sight, when a person asks for it: call "changed" as you
  * draw, and let its promise end when the place is there.
