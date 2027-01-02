@@ -527,10 +527,10 @@ test("The tooltip covered what a press had opened.", inBrowser, async (t) => {
     await page.clock.runFor(longAfter);
     assert.equal(await isOpen(page), false);
   }
-  await page.locator("#field").focus();
-  await page.keyboard.press("Escape");
-  await page.locator("#save").focus();
+  await page.locator("#copy").focus();
+  await page.keyboard.press("Shift+Tab");
   await page.clock.runFor(longAfter);
+  assert.equal(await page.locator("#save").evaluate((one) => one.matches(":focus")), true);
   assert.equal(await isOpen(page), false, "also when the keyboard comes back to it");
   await moveTo(page, nowhere);
   await restOn(page, save);
@@ -552,8 +552,9 @@ test("The panel explained itself while its field was in use.", inBrowser, async 
     panel.append(field);
     root.append(panel);
   });
-  await page.keyboard.press("Shift");
-  await page.locator("#words").focus();
+  await page.locator("#panel").focus();
+  await page.keyboard.press("Tab");
+  assert.equal(await page.locator("#words").evaluate((one) => one.matches(":focus")), true);
   await page.clock.runFor(longAfter);
   assert.equal(await isOpen(page), false);
   await page.keyboard.press("Shift+Tab");
@@ -581,7 +582,7 @@ test("The help of a handle covered what stood under its title.", inBrowser, asyn
   await page.locator("#title").focus();
   await page.clock.runFor(longAfter);
   assert.equal(await isOpen(page), false);
-  await page.locator("#slide").focus();
+  await page.keyboard.press("Tab");
   await page.clock.runFor(wait);
   assert.deepEqual(await seenIn(page), ["Drag to move"]);
 });
@@ -597,6 +598,41 @@ test("The tooltip covered the field that a press had opened.", inBrowser, async 
 
 test("the keyboard finds the tooltip of the button it comes to", inBrowser, async (t) => {
   const page = await openWithMouse(t);
+  await page.keyboard.press("Tab");
+  await page.clock.runFor(wait);
+  assert.deepEqual(await seenIn(page), [howItSaves]);
+});
+
+test("The tooltip opened where a script had moved the focus.", inBrowser, async (t) => {
+  const page = await openWithMouse(t);
+  await page.evaluate(() => {
+    const root = Reflect.get(globalThis, "root") as ShadowRoot;
+    root.addEventListener("keydown", (event) => {
+      if (event instanceof KeyboardEvent && ["2", "Enter"].includes(event.key)) {
+        root.getElementById("play")?.focus();
+      }
+    });
+  });
+  for (const key of ["2", "Enter"]) {
+    await page.locator("#field").focus();
+    await page.keyboard.press(key);
+    await page.clock.runFor(longAfter);
+    assert.equal(await page.locator("#play").evaluate((one) => one.matches(":focus")), true);
+    assert.equal(await isOpen(page), false, key);
+  }
+  await page.keyboard.press("Shift+Tab");
+  await page.clock.runFor(wait);
+  assert.deepEqual(await seenIn(page), ["Takes it along"]);
+});
+
+test("the keyboard finds the tooltip when it comes from a frame", inBrowser, async (t) => {
+  const page = await openWithMouse(t);
+  await page.evaluate(() => {
+    const frame = document.createElement("iframe");
+    frame.srcdoc = "<button>Inside</button>";
+    document.body.prepend(frame);
+  });
+  await page.frameLocator("iframe").getByRole("button").focus();
   await page.keyboard.press("Tab");
   await page.clock.runFor(wait);
   assert.deepEqual(await seenIn(page), [howItSaves]);

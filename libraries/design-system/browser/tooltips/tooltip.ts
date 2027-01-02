@@ -2,8 +2,9 @@ import { make, say } from "../dom/element.ts";
 import { placeBesideButton, placeBesideRow } from "../placement/place-beside.ts";
 import { hearFirst } from "./hear-first.ts";
 import { followMouse } from "./hover.ts";
+import { followKeyboard } from "./keyboard.ts";
 import { openOnLongPress } from "./long-press.ts";
-import { controlWithFocus, readLines, takeTitle } from "./tooltip-text.ts";
+import { readLines, takeTitle } from "./tooltip-text.ts";
 
 const waitMilliseconds = 350;
 const leaveMilliseconds = 400;
@@ -117,22 +118,19 @@ function makeTooltip() {
 
 /**
  * Says what a control is called, which key does the same, and what it does, when a mouse or a finger
- * rests on it or the keyboard comes to it. It takes the words from the accessible name and
+ * rests on it or a key moves the focus to it, not when a script does. It takes the words from the accessible name and
  * description, and turns a `title` into the one that is missing. Answers with a way to end it.
  */
 export function openTips(root: ShadowRoot): () => void {
   const tooltip = makeTooltip();
   const over = new AbortController();
   const { signal } = over;
-  let isPointing = false;
   root.append(tooltip.node);
 
   for (const kind of closingKinds) {
     hearFirst({ root, signal }, kind, tooltip.close);
   }
   root.addEventListener("focusout", tooltip.close, { signal });
-  hearFirst({ root, signal }, "pointerdown", () => (isPointing = true));
-  hearFirst({ root, signal }, "keydown", () => (isPointing = false));
   const mouse = followMouse({ root, tooltip, signal });
   const stopLongPress = openOnLongPress({
     root,
@@ -143,17 +141,15 @@ export function openTips(root: ShadowRoot): () => void {
       return readLines(control) !== undefined;
     },
   });
-  root.addEventListener(
-    "focusin",
-    ({ target }) => {
-      const control = controlWithFocus(target);
-      const isReached = target instanceof Element && target.matches(":focus-visible");
-      if (control && isReached && !isPointing && !mouse.isStillOnPressed(control)) {
+  followKeyboard({
+    root,
+    signal,
+    reach(control) {
+      if (!mouse.isStillOnPressed(control)) {
         tooltip.openSoon(control, true);
       }
     },
-    { signal },
-  );
+  });
   return () => {
     over.abort();
     stopLongPress();

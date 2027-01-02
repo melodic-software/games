@@ -38,6 +38,10 @@ const asking = (changes: object): Changes => ({
   ...atRow,
   "steps[0].questions[0]": { id: "fit", question: "How does it fit?", ...changes },
 });
+const list = asking({
+  kind: "single-select",
+  options: [...optionsThatAsk, { id: "other", label: "Another trouble" }],
+});
 interface Way {
   readonly about: string;
   readonly name: Name;
@@ -46,15 +50,7 @@ interface Way {
 }
 const ways: readonly Way[] = [
   { about: "an option shown as a key", name: "approve", changes: atRow, option: "Request changes" },
-  {
-    about: "an option of a list",
-    name: "approve",
-    changes: asking({
-      kind: "single-select",
-      options: [...optionsThatAsk, { id: "other", label: "Another trouble" }],
-    }),
-    option: "2",
-  },
+  { about: "an option of a list", name: "approve", changes: list, option: "2" },
   {
     about: "a switch that changes the page",
     name: "approve",
@@ -185,6 +181,31 @@ suite("an answer that asks for words", { concurrency: 3 }, () => {
       await page.keyboard.type(words);
       const { isHintAtField, ...seen } = await asRead(person);
       assert.deepEqual(seen, goneOn);
+    },
+  );
+
+  test(
+    "no help stands over the question until the person comes to the field",
+    inBrowser,
+    async () => {
+      await using cleanUp = new AsyncDisposableStack();
+      const { person, page } = await asked(cleanUp, "approve", list);
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      const help = () =>
+        person.look(
+          (root) => root.querySelector(".tip:popover-open .tip-description")?.textContent ?? "",
+        );
+      await person.goToKey("Details");
+      await page.keyboard.press("2");
+      await person.seesKey(field);
+      assert.equal(await person.focused(), field);
+      await page.waitForTimeout(600);
+      assert.equal(await help(), "");
+      await page.keyboard.press("Tab");
+      await page.keyboard.press("Shift+Tab");
+      assert.equal(await person.focused(), field);
+      const says = "Say it in your own words. Enter goes on.";
+      assert.equal(await valueAtLast(help, says), says);
     },
   );
 
