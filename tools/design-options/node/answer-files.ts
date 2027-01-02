@@ -16,6 +16,7 @@ interface Given {
   readonly round: string;
   readonly edition?: string;
   readonly everyOpeningStartsWith?: DesignAnswer | null;
+  readonly refuseFound?: (before: DesignAnswer | null) => void;
   readonly prepared?: (before: DesignAnswer | null) => Promise<DesignAnswer>;
   readonly checked?: (answer: DesignAnswer) => void;
   readonly opened?: (answer: DesignAnswer | null) => void;
@@ -46,8 +47,8 @@ function openedSent(sent: unknown): Sent {
  * older window sent is only there, marked as refused.
  */
 export function keepAnswers(given: Given) {
-  const { folder, round, edition, everyOpeningStartsWith, prepared, checked, opened, saved } =
-    given;
+  const { folder, round, edition, everyOpeningStartsWith } = given;
+  const { refuseFound, prepared, checked, opened, saved } = given;
   const kept = jsonFolder(folder);
   let visit = 0;
   const waiting = new Map<() => void, number>();
@@ -85,8 +86,18 @@ export function keepAnswers(given: Given) {
     await kept.write(round, answer);
   }
 
+  async function noteIfRefused(before: DesignAnswer | null, answer: DesignAnswer): Promise<void> {
+    try {
+      refuseFound?.(before);
+    } catch (refusal) {
+      await note({ refused: true, answer });
+      throw refusal;
+    }
+  }
+
   async function prepare(): Promise<DesignAnswer | null> {
     const before = await read();
+    refuseFound?.(before);
     const answer = (await prepared?.(before)) ?? before;
     if (answer && answer !== before) {
       await write(answer);
@@ -136,6 +147,7 @@ export function keepAnswers(given: Given) {
           throw new Refusal(words.anotherRound);
         }
         const before = await read();
+        await noteIfRefused(before, answer);
         const isOutdated = edition !== undefined && shown !== edition;
         if (isOutdated || from < visit || (before && !knows.includes(before.changedAt))) {
           await note({ refused: true, answer });

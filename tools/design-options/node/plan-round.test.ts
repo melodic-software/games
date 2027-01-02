@@ -149,6 +149,30 @@ test("A crop or a close-up of a page was left out without a word.", () => {
   assert.equal(about(ofPictures), "");
 });
 
+test("A crop of a film was left out without a word, so a label stayed in sight.", () => {
+  const piece = { left: 0, top: 0, width: 0.5, height: 0.5 };
+  const [water] = blindRound().questions;
+  const mistakesOf = (played: string, more: object, ofRound: object = {}): string[] => {
+    const options = water.options.map((option) => ({
+      ...option,
+      shows: [{ name: "Moving", file: `pictures/${played}`, ...more }],
+    }));
+    const round = blindRound({ questions: [{ ...water, options }], ...ofRound });
+    return mistakesIn(round).filter((one) => one.includes("crop"));
+  };
+  for (const played of ["hop.mp4", "hop.webm", "croak.wav"]) {
+    assert.deepEqual(mistakesOf(played, {}), [], played);
+    assert.equal(
+      mistakesOf(played, { crop: piece })[0],
+      `pictures/${played} is not a picture, so its crop in option zebrafish of question water cuts nothing away: cut the file itself, and take the crop out.`,
+    );
+  }
+  assert.deepEqual(mistakesOf("hop.mp4", {}, { crop: piece }), [
+    "pictures/hop.mp4 is not a picture, so the crop of the round cuts nothing away from it: cut the film itself, and give the crop to each picture instead.",
+  ]);
+  assert.deepEqual(mistakesOf("croak.wav", {}, { crop: piece }), [], "a sound shows nothing");
+});
+
 test("After a change of the round file, an old address led to another show.", async () => {
   const option = { about: "One.", shows: [{ name: "Drawn", file }] };
   const roundOf = (...ids: readonly string[]) => {

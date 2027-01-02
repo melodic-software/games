@@ -7,7 +7,8 @@ import type { DesignRound } from "../../core/generated/design-round.ts";
 import { openPracticeRound } from "./temporary-round.ts";
 
 const folder = `${import.meta.dirname}/../..`;
-const screen = await onScreen(folder);
+const withoutSlowWebGl = "--disable-gpu";
+const screen = await onScreen(folder, { args: [withoutSlowWebGl] });
 export const { inBrowser } = screen;
 /**
  * Engines that do in a test what they do for a person. Playwright cannot press anything in a frame
@@ -15,7 +16,7 @@ export const { inBrowser } = screen;
  */
 export const engines = {
   chromium: await onScreen(folder, {
-    args: ["--site-per-process", "--allow-loopback-in-peer-connection"],
+    args: [withoutSlowWebGl, "--site-per-process", "--allow-loopback-in-peer-connection"],
   }),
   firefox: await onScreen(folder, {
     engine: "firefox",

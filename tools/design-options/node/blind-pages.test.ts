@@ -127,14 +127,38 @@ test("Pages were exchanged after an answer, and the choice counted for the other
   const opening = await openBlind(home);
   swapPages(round);
   const late = await choose(home, opening, true);
-  assert.deepEqual([late.status, /files were changed/.test(await late.text())], [409, true]);
+  assert.deepEqual([late.status, /files were changed/.test(await late.text())], [423, true]);
   await round.heard(({ name }) => name === "design-round.blocked");
   await round.stop();
-  await assert.rejects(round.start(), /changed after that\. Undo this change, or give/);
+  await assert.rejects(
+    round.start(),
+    /changed after something was answered\. Undoing the change is enough/,
+  );
   assert.deepEqual(round.answer(), kept);
 
   swapPages(round);
   await round.start();
   const { answer } = await openBlind(home);
   assert.deepEqual(answer.replies[0]?.preference, { says: "prefers", letter: "A" });
+});
+
+test("A page was gone and only the person heard of it.", async () => {
+  const round = openRoundOfPages();
+  const home = await round.start();
+  const [address = ""] = addressesIn(await openBlind(home));
+  const blocked = () => round.events().filter(({ name }) => name === "design-round.blocked");
+  const file = join(round.folder, Object.keys(blindPages)[0] ?? "");
+  const other = join(round.folder, Object.keys(blindPages)[1] ?? "");
+  for (const one of [file, other]) {
+    renameSync(one, `${one}.away`);
+  }
+  const told = await fetch(new URL(address.replace("/shows/", "/here/"), home));
+  assert.deepEqual(await told.json(), { isHere: true, isMissing: true });
+  await round.heard(({ name }) => name === "design-round.blocked");
+  assert.equal((await fetch(new URL(address, home), inFrame)).status, 404);
+  assert.equal(blocked().length, 1, "it is told once");
+  assert.deepEqual(
+    hiddenWords.filter((word) => JSON.stringify(blocked()).includes(word)),
+    [],
+  );
 });

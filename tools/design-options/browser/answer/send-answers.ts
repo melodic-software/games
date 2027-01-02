@@ -1,11 +1,12 @@
 import { type Saving, saving } from "@melodic-software/design-system";
 
-import { takenOver } from "../../core/conflict-status.ts";
+import { blocked, takenOver } from "../../core/conflict-status.ts";
 import type { Sent } from "../../core/plan.ts";
 
 export type Trouble =
   | { readonly kind: "unreachable"; readonly error: unknown }
-  | { readonly kind: "taken over"; readonly reason: string };
+  | { readonly kind: "taken over"; readonly reason: string }
+  | { readonly kind: "blocked"; readonly reason: string };
 
 interface Given<Answer> {
   readonly opening: Pick<Sent, "visit" | "edition">;
@@ -44,8 +45,8 @@ export function openSending<Answer extends { readonly changedAt: number }>({
       tell(trouble);
     }
   }
-  function end(reason: string): void {
-    tellUntilOver({ kind: "taken over", reason });
+  function end(reason: string, kind: "taken over" | "blocked" = "taken over"): void {
+    tellUntilOver({ kind, reason });
     isOver = true;
     saver.node.hidden = true;
   }
@@ -54,8 +55,8 @@ export function openSending<Answer extends { readonly changedAt: number }>({
       knows.add(answer.changedAt);
       try {
         const response = await post("/answer", { ...opening, knows: [...knows], answer }, signal);
-        if (response.status === takenOver) {
-          end(await response.text());
+        if (response.status === takenOver || response.status === blocked) {
+          end(await response.text(), response.status === blocked ? "blocked" : "taken over");
           return;
         }
         await arrived(answer, await refuseTrouble(response));

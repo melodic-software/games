@@ -18,6 +18,7 @@ const kinds: Readonly<Record<string, PlannedShow["kind"]>> = {
 export const kindOf = (file: string): PlannedShow["kind"] =>
   kinds[extname(file).toLowerCase()] ?? "picture";
 const isPage = ({ file }: Show): boolean => kindOf(file) === "page";
+const isPlayed = ({ file }: Show): boolean => ["film", "sound"].includes(kindOf(file));
 const hasPage = ({ options }: Question): boolean => options.some(({ shows }) => shows.some(isPage));
 
 /** What a contract cannot say: names that are given twice, moments and files that are not there. */
@@ -32,6 +33,10 @@ export function mistakesIn({ game, crop, isBlind, questions }: DesignRound): str
     ...(crop && questions.some(hasPage)
       ? ["A page is always shown whole, so this round cannot have a crop. Give it to each picture."]
       : []),
+    ...(crop ? [...filmsIn(questions)] : []).map(
+      (file) =>
+        `${file} is not a picture, so the crop of the round cuts nothing away from it: cut the film itself, and give the crop to each picture instead.`,
+    ),
     ...twiceIn(questions, "as the id of a question"),
     ...questions.flatMap(mistakesInQuestion),
     ...(isBlind && game
@@ -39,6 +44,11 @@ export function mistakesIn({ game, crop, isBlind, questions }: DesignRound): str
       : []),
     ...(isBlind ? questions.flatMap(whatIsNotBlindIn) : []),
   ];
+}
+
+function filmsIn(questions: readonly Question[]): Set<string> {
+  const shows = questions.flatMap(({ options }) => options.flatMap((option) => option.shows));
+  return new Set(shows.map(({ file }) => file).filter((file) => kindOf(file) === "film"));
 }
 
 function whatIsNotBlindIn({ id, options }: Question): string[] {
@@ -106,6 +116,12 @@ function mistakesInOption({ id, moments }: Question, option: Option): string[] {
     ...shows
       .filter((show) => show.crop && isPage(show))
       .map(({ file }) => `A page is always shown whole, so ${file} cannot have a crop ${where}.`),
+    ...shows
+      .filter((show) => show.crop && isPlayed(show))
+      .map(
+        ({ file }) =>
+          `${file} is not a picture, so its crop ${where} cuts nothing away: cut the file itself, and take the crop out.`,
+      ),
     ...shows
       .filter(({ file }) => existsSync(file) && !canBeRead(file))
       .map(({ file }) => `${file} cannot be read. It is named ${where}.`),

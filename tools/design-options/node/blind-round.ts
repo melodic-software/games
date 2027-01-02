@@ -15,7 +15,7 @@ import {
 } from "./blind-draw.ts";
 import { openBlindEvents } from "./blind-events.ts";
 import { hiddenPlan, revealOf } from "./blind-plan.ts";
-import { BlockedRound } from "./blocked-round.ts";
+import { BlockedRound, refuseBlocked } from "./blocked-round.ts";
 import words from "./design-options.en.json" with { type: "json" };
 import { watchFiles } from "./file-watch.ts";
 import { newsOf } from "./page-news.ts";
@@ -25,6 +25,7 @@ export async function openBlindRound(given: RoundGiven): Promise<OpenedRound> {
   const { plan, shows, folder, file, tell } = given;
   const draws = new Map<string, DrawnAnswer>();
   const drawnShows = new Map<string, ShowFile>();
+  let newest: DrawnAnswer | undefined;
   const events = openBlindEvents({ plan, file, tell });
   const fingerprintNow = openFingerprint(plan, shows);
 
@@ -45,14 +46,19 @@ export async function openBlindRound(given: RoundGiven): Promise<OpenedRound> {
     return withDraw(plan, fingerprint, before);
   }
   function tellBlocked(error: unknown): never {
-    if (error instanceof BlockedRound) {
-      events.block(error.message);
-      throw new Refusal(words.blocked.replace("{reason}", error.reason), takenOver);
+    if (error instanceof Refusal && error.status === fileMissing) {
+      tellMissing();
     }
-    throw error;
+    return refuseBlocked(error, events.block);
+  }
+  function tellMissing(): void {
+    if (!newest?.isFinished) {
+      events.block(words.fileMissing.replace("{title}", plan.title).replace("{file}", file));
+    }
   }
   function remember(answer: DesignAnswer | null): DrawnAnswer {
     const drawn = answer as DrawnAnswer;
+    newest = drawn;
     draws.set(drawn.edition, drawn);
     for (const [address, show] of shows) {
       drawnShows.set(addressOf(drawn.edition, address), show);
@@ -88,6 +94,7 @@ export async function openBlindRound(given: RoundGiven): Promise<OpenedRound> {
   return {
     isBlind: true,
     shows: drawnShows,
+    notShown: tellMissing,
     async open(): Promise<BlindOpening> {
       const { visit, answer } = await answers.open().catch(tellBlocked);
       const drawn = begin(answer);

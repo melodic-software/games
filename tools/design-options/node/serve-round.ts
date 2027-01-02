@@ -50,7 +50,14 @@ export function serveRound({ round, hasPages, copies, game, port }: Given): Prom
     const { file, size, piece, closeUp } = show;
     const part = asked.has("close") ? (closeUp ?? piece) : piece;
     const copy = copies.copyOf({ file, size, piece: part }, Number(asked.get("width")));
-    return copy.catch(() => undefined);
+    return (await copy.catch(() => undefined)) ?? (round.isBlind ? undefined : file);
+  }
+  async function shownBy(show: ShowFile | undefined, asked: URLSearchParams) {
+    const file = await fileOf(show, asked);
+    if (show && !(file && canBeRead(file))) {
+      round.notShown?.();
+    }
+    return file;
   }
 
   return serveLocally({
@@ -73,13 +80,17 @@ export function serveRound({ round, hasPages, copies, game, port }: Given): Prom
       }),
       [`GET ${showsAddress}`]: async ({ rest, query }) => {
         const show = round.shows.get(`${showsAddress}${rest}`);
-        return show?.kind === "page"
-          ? pageAt(show.file, { isAnonymous: round.isBlind })
-          : fileAt(await fileOf(show, query), { isAnonymous: round.isBlind });
+        const file = await shownBy(show, query);
+        return file && show?.kind === "page"
+          ? pageAt(file, { isAnonymous: round.isBlind })
+          : fileAt(file, { isAnonymous: round.isBlind });
       },
       [`GET ${hereAddress}`]({ rest }) {
         const show = round.shows.get(`${showsAddress}${rest}`);
         const isMissing = round.isBlind && show !== undefined && !canBeRead(show.file);
+        if (isMissing) {
+          round.notShown?.();
+        }
         return { isHere: show?.kind === "page", ...(isMissing && { isMissing }) };
       },
       "GET /game": () => game?.state(),

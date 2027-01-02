@@ -51,7 +51,7 @@ export interface DesignRound {
     | [string, string, string, string]
     | [string, string, string, string, string];
   /**
-   * The person compares without knowing which option is which, and sees the names after the last answer. The page calls the options A, B, C in an order drawn at random. Every question needs two options or more. There can be no game and no option with isToday, because each of them can show which option it is. Pictures need ImageMagick 7. Once something was answered, the questions and the options are fixed: a change needs another id. Keep what tells the options apart out of the title, the questions and the moments, and out of the pictures and the pages. A page is sent as it is, so this includes its title, its source and its comments. The round does not open if a page contains the name of its option, or its own file name without the ending. Keep it out of purpose, before and more too: the person reads them before the first question.
+   * The person compares without knowing which option is which, and sees the names only after finishing the round. The page calls the options A, B, C in an order drawn at random. Every question needs two options or more. There can be no game and no option with isToday, because each of them can show which option it is. Pictures need ImageMagick 7. Once something was answered, the questions and the options are fixed: a change needs another id. Keep what tells the options apart out of the title, the questions and the moments, and out of the pictures and the pages. A page is sent as it is, so this includes its title, its source and its comments. The round does not open if a page contains the name of its option, or its own file name without the ending. Keep it out of purpose, before and more too: the person reads them before the first question.
    */
   isBlind?: true;
   crop?: Piece;
@@ -63,7 +63,7 @@ export interface DesignRound {
   notes?: Notes;
 }
 /**
- * The part of every picture that the page shows, when the rest must not be judged. A picture can have a part of its own. Not for a round with a page among its shows.
+ * The part of every picture that the page shows, when the rest must not be judged. A picture can have a part of its own. Not for a round with a page or a film among its shows.
  */
 export interface Piece {
   left: Share;

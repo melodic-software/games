@@ -18,9 +18,11 @@ testOpeningThePage({
 
 test("An agent that needs a blind comparison or web pages was led to another command.", () => {
   const { summary } = contract;
-  assert.match(summary, /web pages/);
+  for (const shown of ["pictures", "films", "sounds", "web pages", "game looks"]) {
+    assert.ok(summary.includes(shown), shown);
+  }
   assert.match(summary, /without knowing which is which/);
-  assert.ok(summary.length <= 100, `${summary.length} letters are more than other commands need.`);
+  assert.ok(summary.length <= 120, `${summary.length} letters are more than other commands need.`);
 });
 
 test("Nobody warned that the words before the first question can give an option away.", () => {

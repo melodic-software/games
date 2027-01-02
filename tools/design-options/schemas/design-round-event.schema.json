@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "DesignRoundEvent",
-  "description": "What a design round puts into the data of tool-event/1. The names are design-round.answered, design-round.finished, design-round.blocked when a blind round cannot go on because of a change, and design-round.closed when the page is no longer served.",
+  "description": "What a design round puts into the data of tool-event/1. The names are design-round.answered, design-round.finished, design-round.blocked when a round cannot go on and the text says why, and design-round.closed when the page is no longer served.",
   "type": "object",
   "additionalProperties": false,
   "required": ["round", "answered", "of", "isFinished", "file"],

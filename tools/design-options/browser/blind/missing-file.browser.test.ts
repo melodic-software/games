@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { renameSync, rmSync } from "node:fs";
+import { readFileSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
@@ -16,7 +16,7 @@ function oneFileOf({ folder }: PracticeRound, name = "thundercloud.png") {
 }
 
 const missing =
-  "A file of this round is missing or cannot be read. Once it is back, the round goes on.";
+  "A file of this round cannot be shown. Tell the person or agent who gave you this round. It goes on by itself once the file can be shown.";
 
 const areAllSeen = (page: Page, place: string): Promise<boolean> =>
   page
@@ -29,7 +29,7 @@ test("The page did not say that a file is missing, or never went on.", inBrowser
   await press(page, "Enter");
   takeAway();
   await page.keyboard.press("1");
-  await page.getByRole("alert").getByText("A file of this round is missing").waitFor();
+  await page.getByRole("alert").getByText("A file of this round cannot be shown").waitFor();
   assert.deepEqual(leaksIn(await allOnPage(page)), []);
   putBack();
   await round.kept(({ comparisons }) => comparisons?.[0]?.preference !== null);
@@ -57,6 +57,59 @@ test("A choice was taken while a picture could not be seen.", inBrowser, async (
   await question.getByRole("heading", { name: "Which water do you like more?" }).waitFor();
   await press(page, "1");
   await round.kept(({ comparisons }) => comparisons?.[0]?.preference !== null);
+});
+
+test(
+  "A page waited for ever after a copy failed, though its file never changed.",
+  inBrowser,
+  async (t) => {
+    const { page } = await openRoundPage(t, blindRound());
+    let isFailing = true;
+    await page.route("**/shows/**", (route) =>
+      isFailing ? route.fulfill({ status: 404 }) : route.continue(),
+    );
+    await page.keyboard.press("Enter");
+    const told = page.locator(".blind-question").getByRole("status");
+    await told.getByText(missing).waitFor();
+    await page.waitForResponse("**/shows/**");
+    isFailing = false;
+    await told.getByText("Choose the one you like more.").waitFor();
+    assert.ok(await areAllSeen(page, ".blind-question"));
+  },
+);
+
+test("A blocked round offered a button to a page that does not open.", inBrowser, async (t) => {
+  const { round, page } = await openRoundPage(t, blindRound());
+  await press(page, "Enter 1");
+  await round.kept(({ comparisons }) => comparisons?.[0]?.preference !== null);
+  const { takeAway, putBack } = oneFileOf(round);
+  const original = readFileSync(join(round.folder, "pictures/thundercloud.png"));
+  takeAway();
+  round.put(
+    join(round.folder, "pictures/thundercloud.png"),
+    readFileSync(join(round.folder, "pictures/today.png")),
+  );
+  await page.keyboard.press("2");
+  const told = page.getByRole("alert");
+  await told.getByText("This round cannot go on").waitFor();
+  const blocked =
+    "This round cannot go on, because its questions, options or files were changed after something was answered. The earlier answers are saved. You can close this page.";
+  assert.equal(await told.locator("span").first().textContent(), blocked);
+  assert.equal(await told.getByRole("button").filter({ visible: true }).count(), 0);
+  assert.equal(
+    await page.locator(".blind-question").evaluate((one) => "inert" in one && one.inert),
+    true,
+  );
+
+  const late = (await page.context().browser()?.newPage()) ?? assert.fail();
+  await late.goto(page.url());
+  await late.getByText(blocked, { exact: true }).waitFor();
+  assert.equal(await late.getByRole("button").filter({ visible: true }).count(), 0);
+  await late.close();
+  putBack();
+  assert.deepEqual(readFileSync(join(round.folder, "pictures/thundercloud.png")), original);
+  await page.reload();
+  await page.locator('.round[data-view="start"]').waitFor();
 });
 
 test("A page waited for ever for a picture of an older draw.", inBrowser, async (t) => {
