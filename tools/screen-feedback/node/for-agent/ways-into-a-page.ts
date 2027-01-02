@@ -43,12 +43,30 @@ export const waysIntoPage = `How the tool gets into a page:
       Each part may be left out, points and boxes are in pixels of the window:
         globalThis.screenFeedback = {
           objects: {
+            // both give undefined when there is none
             hitTest: ({ x, y }) => ({ name: "Ship", box: { x: 200, y: 150, width: 120, height: 60 } }),
-            getByName: (name) => undefined, // the same, or undefined when there is none
+            getByName: (name) => ({ name, box: { x: 200, y: 150, width: 120, height: 60 } }),
           },
           subscribe: (changed) => { afterDrawing = changed; return () => { afterDrawing = undefined; }; },
           // call it after drawing a frame in which objects moved, and the marks follow
           pause: () => { stop(); return () => goOn(); },
           screenshot: async () => pngBlob, // the whole window, without what is private
         };
-      A page can also hand over its state, its values and its lists: browser/adapter.ts says how.`;
+      On a 3D model, a comment stays on its spot when the objects also give an "anchor". It is yours, in
+      any form of JSON, and comes back unchanged:
+          objects: {
+            hitTest: ({ x, y }) => ({ name: "Hull", box, anchor: { at: [1, 0, 2] } }),
+            getByName: (name, { at }) =>
+              ({ name, box: { ...onScreen(at), width: 0, height: 0 }, isHidden: isOnFarSide(at) }),
+            show: (name, { at }) => turnTo(at), // a promise that ends when the model stands still
+          },
+      A box of no width and height is a point. The tool takes away the mark of a place that is hidden,
+      and calls "show" when a person asks for one that is not in sight.
+      A page can also hand over its state, its values and its lists: browser/adapter.ts says how.
+      The last one who writes globalThis.screenFeedback replaces the one before. A part that does not
+      know the rest of the page sends itself instead, and goes away with its signal:
+        const part = { lists, signal };
+        const announce = () => dispatchEvent(new CustomEvent("screen-feedback:announce-part", { detail: part }));
+        addEventListener("screen-feedback:request-parts", announce, { signal });
+        announce();
+      The panel of libraries/tuning-panel hands over the values that it shows, without your code.`;

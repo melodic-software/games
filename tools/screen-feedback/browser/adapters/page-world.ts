@@ -1,11 +1,11 @@
 import { newIdAlsoOnPlainHttp } from "../../core/annotation.ts";
 import type { Box } from "../../core/shapes.ts";
-import type { DrawnObjects, Feedback } from "../adapter.ts";
+import type { Feedback } from "../adapter.ts";
 import { fromBase64 } from "../base64.ts";
-import type { AdapterHere } from "./hear-adapter.ts";
+import type { AdapterHere, ObjectsHere } from "./hear-adapter.ts";
 
 type Called = "objects" | "screenshot" | "onChange" | "connect";
-export interface CallsOfWorld extends DrawnObjects, Omit<AdapterHere, Called> {
+export interface CallsOfWorld extends ObjectsHere, Omit<AdapterHere, Called> {
   screenshot(): Promise<string | undefined>;
   connect(): void;
 }
@@ -76,7 +76,7 @@ export function pageWorld(name: string): AdapterHere {
   const connect = askNow("connect");
   return {
     pause: askNow("pause"),
-    objects: { hitTest: askNow("hitTest"), getByName: askNow("getByName") },
+    objects: { hitTest: askNow("hitTest"), getByName: askNow("getByName"), show: askLater("show") },
     offers: askNow("offers"),
     readState: askNow("readState"),
     restoreState: askLater("restoreState"),

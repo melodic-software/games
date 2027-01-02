@@ -1,14 +1,31 @@
 import type { Setting, Values } from "@melodic-software/tuning-values/value.ts";
 
 import type { PageState } from "../../core/details.ts";
-import type { DrawnObjects, Feedback, ListOfPage } from "../adapter.ts";
-import { checkedDrawing, checkedLists, checkedState, checkedValues } from "./check-handed-over.ts";
+import type { Point } from "../../core/shapes.ts";
+import type { Adapter, DrawnObjects, Feedback, ListOfPage } from "../adapter.ts";
+import {
+  checkedDrawing,
+  checkedLists,
+  checkedState,
+  checkedValues,
+  type DrawnThing,
+} from "./check-handed-over.ts";
 import { handedOver } from "./handed-over.ts";
+import { type OpenPart, openPart } from "./open-part.ts";
 
 type OfferedPart = "state" | "values" | "lists" | "screenshot";
+interface ObjectNamed {
+  readonly name: string;
+  readonly anchor: string | undefined;
+}
+export interface ObjectsHere {
+  hitTest(point: Point): DrawnThing | undefined;
+  getByName(object: ObjectNamed): DrawnThing | undefined;
+  show(object: ObjectNamed): Promise<void>;
+}
 export interface AdapterHere {
   pause(isHeld: boolean): void;
-  readonly objects: DrawnObjects;
+  readonly objects: ObjectsHere;
   offers(part: OfferedPart): boolean;
   readState(): PageState | undefined;
   restoreState(now: PageState["now"]): Promise<void>;
@@ -20,98 +37,113 @@ export interface AdapterHere {
   onChange(hear: () => void): void;
   connect(feedback: Feedback): void;
 }
-type AskedOften = "objects" | "values" | "lists";
+type Drawing = Parameters<typeof checkedDrawing>[0];
+type Wanted = Parameters<DrawnObjects["getByName"]>;
+const wantedBy = ({ name, anchor }: ObjectNamed): Wanted =>
+  anchor === undefined ? [name] : [name, JSON.parse(anchor)];
 
 export function hearAdapter(): AdapterHere {
-  const { reportError } = globalThis;
-  const adapterNow = handedOver(replaced);
-  let adapter = adapterNow();
+  const open = new Map<Adapter, OpenPart>();
+  const partOfList = new Map<string, OpenPart>();
   let feedback: Feedback | undefined;
   let isHeld = false;
-  let letGo: (() => void) | undefined;
   let hear = (): void => undefined;
   const changed = (): void => hear();
-  let unsubscribe = attempt(() => adapter?.subscribe?.(changed));
-  const faulty = new Set<AskedOften>();
 
-  function attempt<Result>(act: () => Result): Result | undefined {
-    try {
-      return act();
-    } catch (error) {
-      reportError(error);
-      return undefined;
-    }
-  }
-  function pause(): void {
-    letGo = attempt(() => adapter?.pause?.());
-  }
-  function goOn(): void {
-    const act = letGo;
-    letGo = undefined;
-    attempt(() => act?.());
-  }
-  function askUntilFaulty<Result>(part: AskedOften, act: () => Result): Result | undefined {
-    if (faulty.has(part)) {
-      return undefined;
-    }
-    try {
-      return act();
-    } catch (error) {
-      faulty.add(part);
-      reportError(error);
-      return undefined;
-    }
-  }
+  const handedOverNow = handedOver({
+    added(adapter) {
+      const part = openPart(adapter, changed);
+      open.set(adapter, part);
+      if (isHeld) {
+        part.pause();
+      }
+      if (feedback) {
+        part.tellReady(feedback);
+      }
+      changed();
+    },
+    removed(adapter) {
+      open.get(adapter)?.close();
+      open.delete(adapter);
+      changed();
+    },
+  });
+  const parts = (): readonly OpenPart[] => handedOverNow().flatMap((one) => open.get(one) ?? []);
+  const partWith = (kind: OfferedPart): OpenPart | undefined =>
+    parts().find(({ adapter }) => adapter[kind] !== undefined);
 
-  function tellReady(): void {
-    const now = feedback;
-    if (now) {
-      attempt(() => adapter?.onReady?.(now));
+  function firstWith(find: (among: DrawnObjects) => Drawing) {
+    for (const { adapter, askUntilFaulty } of parts()) {
+      const { objects } = adapter;
+      const drawn = askUntilFaulty("objects", () => objects && checkedDrawing(find(objects)));
+      if (drawn) {
+        return { objects, drawn };
+      }
     }
+    return undefined;
   }
-  function replaced(): void {
-    if (isHeld) {
-      goOn();
+  function listsOf(part: OpenPart): readonly ListOfPage[] {
+    const lists = checkedLists(part.adapter.lists?.read() ?? []);
+    const taken = lists.find(({ id }) => partOfList.has(id));
+    if (taken) {
+      throw new TypeError(`Two parts of this page hand over a list with the id "${taken.id}".`);
     }
-    attempt(() => unsubscribe?.());
-    adapter = adapterNow();
-    faulty.clear();
-    unsubscribe = attempt(() => adapter?.subscribe?.(changed));
-    if (isHeld) {
-      pause();
+    for (const { id } of lists) {
+      partOfList.set(id, part);
     }
-    tellReady();
-    changed();
+    return lists;
   }
   return {
     pause(isWanted) {
       if (isWanted !== isHeld) {
         isHeld = isWanted;
-        (isHeld ? pause : goOn)();
+        for (const part of parts()) {
+          part[isHeld ? "pause" : "goOn"]();
+        }
       }
     },
     objects: {
-      hitTest: (point) =>
-        askUntilFaulty("objects", () => checkedDrawing(adapter?.objects?.hitTest(point))),
-      getByName: (wanted) =>
-        askUntilFaulty("objects", () => checkedDrawing(adapter?.objects?.getByName(wanted))),
+      hitTest: (point) => firstWith((objects) => objects.hitTest(point))?.drawn,
+      getByName: (object) => firstWith((objects) => objects.getByName(...wantedBy(object)))?.drawn,
+      async show(object) {
+        const wanted = wantedBy(object);
+        try {
+          await firstWith((objects) => objects.getByName(...wanted))?.objects?.show?.(...wanted);
+        } catch (error) {
+          reportError(error);
+        }
+      },
     },
-    offers: (part) => adapter?.[part] !== undefined,
-    readState: () => attempt(() => adapter?.state && checkedState(adapter.state.read())),
+    offers: (kind) => partWith(kind) !== undefined,
+    readState() {
+      const part = partWith("state");
+      return part?.attempt(() => part.adapter.state && checkedState(part.adapter.state.read()));
+    },
     async restoreState(now) {
-      await adapter?.state?.restore(JSON.parse(now));
+      await partWith("state")?.adapter.state?.restore(JSON.parse(now));
     },
-    values: () =>
-      askUntilFaulty("values", () => adapter?.values && checkedValues(adapter.values.read())),
-    setValue: (id, to) => void attempt(() => adapter?.values?.set(id, to)),
-    lists: () =>
-      askUntilFaulty("lists", () => adapter?.lists && checkedLists(adapter.lists.read())) ?? [],
+    values() {
+      const part = partWith("values");
+      return part?.askUntilFaulty(
+        "values",
+        () => part.adapter.values && checkedValues(part.adapter.values.read()),
+      );
+    },
+    setValue(id, to) {
+      const part = partWith("values");
+      part?.attempt(() => part.adapter.values?.set(id, to));
+    },
+    lists() {
+      partOfList.clear();
+      return parts().flatMap((part) => part.askUntilFaulty("lists", () => listsOf(part)) ?? []);
+    },
     async act(list, entry, action) {
-      await adapter?.lists?.act(list, entry, action);
+      const part = partOfList.get(list) ?? partWith("lists");
+      await part?.adapter.lists?.act(list, entry, action);
     },
     async screenshot() {
       try {
-        return await adapter?.screenshot?.();
+        return await partWith("screenshot")?.adapter.screenshot?.();
       } catch (error) {
         reportError(error);
         throw error;
@@ -122,7 +154,9 @@ export function hearAdapter(): AdapterHere {
     },
     connect(next) {
       feedback = next;
-      tellReady();
+      for (const part of parts()) {
+        part.tellReady(next);
+      }
     },
   };
 }
