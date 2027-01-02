@@ -92,7 +92,7 @@ for (const way of ["served"]) {
       "keys, right after a comment was sent",
       await page.evaluate(() => [...(globalThis as Any).world.heard]),
     );
-    const { comment } = await ask({ word: "comments", comment: "c1" });
+    const { comment } = (await ask({ word: "comments", comment: "c1" })) as Any;
     say("world comment", {
       about: comment.about,
       target: comment.target,
@@ -181,6 +181,7 @@ for (const way of ["served"]) {
         await person.write("Label");
         await page.keyboard.press("Control+Enter");
         await person.seesNoLonger("Sending", 15_000);
+        await page.waitForTimeout(4000);
         const plain = (await ask({ word: "comments", comment: "c3" })).comment;
         await page.evaluate(() => {
           (document.querySelector("#label") as HTMLElement).style.pointerEvents = "none";
@@ -191,6 +192,7 @@ for (const way of ["served"]) {
         await person.write("Label 2");
         await page.keyboard.press("Control+Enter");
         await person.seesNoLonger("Sending", 15_000);
+        await page.waitForTimeout(4000);
         const through = (await ask({ word: "comments", comment: "c4" })).comment;
         return [plain.about, through.about];
       }),

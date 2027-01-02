@@ -199,7 +199,7 @@ here("message field", async (cleanUp) => {
     await person.write("Shorter");
     const whileWriting = await overlap();
     await person.press("Add");
-    await person.press("Collapse");
+    await attempt(() => person.press("Collapse"));
     await page.waitForTimeout(500);
     say(`message field ${size.width}`, { before, whileWriting, collapsed: await overlap() });
   }

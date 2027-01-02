@@ -29,6 +29,11 @@ export const startWorld = (page: Page, isMoving = false): Promise<void> =>
       x: camera.x + (at.x - innerWidth / 2) / scale(),
       y: camera.y + (at.y - innerHeight / 2) / scale(),
     });
+    const boxOf = (at: { x: number; y: number; width?: number; height?: number }) => ({
+      ...toScreen(at),
+      width: (at.width ?? 0) * scale(),
+      height: (at.height ?? 0) * scale(),
+    });
     const listeners = new Set<() => void>();
     const pen = canvas.getContext("2d") as CanvasRenderingContext2D;
     function paint(): void {
@@ -57,12 +62,15 @@ export const startWorld = (page: Page, isMoving = false): Promise<void> =>
       paint();
     };
     Object.assign(globalThis, {
-      world: { camera, fly, toScreen, toWorld, places, heard },
+      world: { camera, fly, toScreen, toWorld, boxOf, places, heard },
       place: (index: number) => ({
         name: `Place ${index}`,
         place: { id: `place-${index}`, x: places[index]?.x, y: places[index]?.y },
       }),
       screenFeedback: {
+        onReady: (feedback: unknown) => {
+          Object.assign((globalThis as unknown as { world: object }).world, { feedback });
+        },
         objects: {
           hitTest(point: { x: number; y: number }) {
             const at = toWorld(point);
@@ -77,7 +85,7 @@ export const startWorld = (page: Page, isMoving = false): Promise<void> =>
             };
           },
           getByName: (name: string, place?: { x: number; y: number }) =>
-            place && { name, box: { ...toScreen(place), width: 0, height: 0 }, isHidden: false },
+            place && { name, box: boxOf(place), isHidden: false },
           show: (_: string, place?: { x: number; y: number }) =>
             place && fly({ x: place.x, y: place.y, width: 200 }),
         },
