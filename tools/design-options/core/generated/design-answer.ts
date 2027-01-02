@@ -20,10 +20,25 @@ export interface DesignAnswer {
    */
   changedAt: number;
   /**
-   * The person said that this is all. Every later change turns it back.
+   * The person said that this is all. Every later change turns it back, except in a blind round, where only words can change after it.
    */
   isFinished: boolean;
+  /**
+   * Empty in a blind round, which has comparisons.
+   */
   questions: Question[];
+  /**
+   * Only in a blind round: names the order that was drawn. What a page with another edition sent is only in the history.
+   */
+  edition?: string;
+  /**
+   * Only in a blind round: a SHA-256 digest of all that was compared, which is the questions, their options and the content of their files. If it changes after something was answered and before the end, the round needs another id.
+   */
+  fingerprint?: string;
+  /**
+   * What was said in a blind round, one for each question. It is here from the first opening, because it holds the order that was drawn. Until isFinished, do not tell the person which letter is which option.
+   */
+  comparisons?: Comparison[];
   /**
    * About the whole round.
    */
@@ -82,4 +97,35 @@ export interface Spot {
    */
   means: "keep" | "change" | null;
   words: string;
+}
+export interface Comparison {
+  id: string;
+  question: string;
+  /**
+   * In the order that was drawn, as the person saw them.
+   */
+  options: ComparedOption[];
+  /**
+   * null: no answer yet.
+   */
+  preference: null | PrefersOne | SeesNoDifference;
+  words: string;
+}
+export interface ComparedOption {
+  /**
+   * What the page called it.
+   */
+  letter: string;
+  id: string;
+  name: string;
+}
+interface PrefersOne {
+  says: "prefers";
+  /**
+   * Id of the option.
+   */
+  option: string;
+}
+interface SeesNoDifference {
+  says: "no-difference";
 }

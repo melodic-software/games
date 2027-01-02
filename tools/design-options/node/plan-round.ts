@@ -3,8 +3,11 @@ import { relative } from "node:path";
 
 import type { PictureCopies, Size } from "@melodic-software/image-resizing";
 
+import type { BlindOpening, BlindReceipt } from "../core/blind-round.ts";
 import type { DesignRound, Option, Question, Show } from "../core/generated/design-round.ts";
+import type { ToolEvent } from "../core/generated/tool-event.ts";
 import {
+  type Opening,
   type Piece,
   type Plan,
   type PlannedOption,
@@ -28,11 +31,34 @@ export interface ShowFile extends Pick<PlannedShow, "kind" | "piece"> {
   readonly closeUp?: Piece;
 }
 
+export type ShowFiles = ReadonlyMap<string, ShowFile>;
+export interface RoundGiven {
+  readonly plan: Plan;
+  readonly shows: ShowFiles;
+  readonly folder: string;
+  readonly file: string;
+  readonly tell: (event: ToolEvent) => void;
+}
+/** A round that runs. What differs between one with names and a blind one is behind this. */
+export interface OpenedRound {
+  readonly isBlind: boolean;
+  /** What can be fetched now, by its address. */
+  readonly shows: ShowFiles;
+  open(): Promise<Opening | BlindOpening>;
+  save(sent: unknown): Promise<BlindReceipt>;
+  /** Tells a page why it is over, as soon as it is. Undefined for a page of another round. */
+  replaced?(page: string): Response | undefined;
+  /** Tells a page how the files stand: once at the beginning, then after each change. */
+  files?(): Response;
+  close(): ToolEvent;
+}
+
 const whole: Piece = { left: 0, top: 0, width: 1, height: 1 };
 const usualShape = 16 / 9;
 const digest = (content: unknown): string => hash("sha256", JSON.stringify(content), "base64url");
 
-const addressOf = (edition: string, place: number): string =>
+/** Where a show is fetched. Another edition gets other addresses, and no show can guess that of its neighbor. */
+export const addressOf = (edition: string, place: number | string): string =>
   `${showsAddress}${digest([edition, place])}`;
 
 /** The round as the page gets it, with an address for every picture. */

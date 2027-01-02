@@ -3,8 +3,10 @@ import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { answerTo, optionsOf } from "../core/answer.ts";
 import { openRound, post, sendAnswer } from "./fixtures/fake-page.ts";
 import { roundOfPages } from "./fixtures/small-pages.ts";
+import { smallRound } from "./fixtures/small-round.ts";
 import { openPracticeRound } from "./fixtures/temporary-round.ts";
 
 const round = openPracticeRound();
@@ -83,4 +85,18 @@ test("A page was changed on its way to the browser, or its missing file was a fa
   assert.deepEqual(Buffer.from(await got.arrayBuffer()), noDoctypeNorText);
   rmSync(file);
   assert.equal((await fetch(address, inFrame)).status, 404);
+});
+
+test("The terminal said that a finished round with names is not finished when nobody opened it.", async () => {
+  const own = openPracticeRound();
+  const address = await own.start();
+  const { visit, edition } = await openRound(address);
+  const answer = { ...answerTo(smallRound(), "owner", null), changedAt: 1, isFinished: true };
+  Object.assign(optionsOf(answer)[1] ?? {}, { verdict: "yes" });
+  assert.equal((await sendAnswer(address, { visit, edition, knows: [0], answer })).status, 200);
+  await own.stop();
+  await own.start();
+  await own.stop();
+  const last = own.events().at(-1);
+  assert.equal(last?.text, "Frog Hop, round 1 is closed, finished, 1 of 4 answered.");
 });

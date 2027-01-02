@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, statSync } from "node:fs";
+import { chmodSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -96,5 +96,24 @@ test(
       return statSync(copy).size;
     };
     assert.ok((await bytesOf(20)) < (await bytesOf(90)) / 2);
+  },
+);
+
+test(
+  "A picture that could not be read for a while never got a copy.",
+  withImageMagick,
+  async (t) => {
+    const file = join(folder, "closed.png");
+    paintGray(file, 100);
+    chmodSync(file, 0);
+    t.after(() => chmodSync(file, 0o600));
+    const ask = (): Promise<string | undefined> => copies.copyOf({ file, size: small }, 160);
+    const isReadable = await ask().then(Boolean, () => false);
+    if (isReadable) {
+      t.skip("Whoever runs this may open every file");
+      return;
+    }
+    chmodSync(file, 0o600);
+    assert.equal(measure(await ask(), "%w")[0], 160);
   },
 );

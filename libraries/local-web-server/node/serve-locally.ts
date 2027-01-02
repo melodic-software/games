@@ -5,7 +5,10 @@ import type { AddressInfo } from "node:net";
 import words from "./local-web-server.en.json" with { type: "json" };
 import { type Given, sendAnswer } from "./request-handler.ts";
 
-/** Ends when it is disposed of. Answers that are on their way get one more second to arrive. */
+/**
+ * Ends when it is disposed of. Answers that are on their way get one more second to arrive. A stream
+ * of events never arrives, so it ends at once.
+ */
 export interface LocalServer extends AsyncDisposable {
   /**
    * What a person opens, such as http://rank-pictures.localhost:4440/, or http://127.0.0.1:4440/
@@ -21,6 +24,9 @@ const freePortAttempts = 5;
 const label = /^[a-z](?:[a-z\d-]{0,61}[a-z\d])?$/;
 
 const codeOf = (error: unknown): string | undefined => (error as NodeJS.ErrnoException).code;
+
+const isEndless = (response: ServerResponse): boolean =>
+  String(response.getHeader("content-type")).startsWith("text/event-stream");
 
 interface Listening extends AsyncDisposable {
   readonly port: number;
@@ -40,7 +46,11 @@ async function listen(given: Given, port: number, host: string): Promise<Listeni
       const ended = once(server, "close");
       server.close();
       const impatient = setTimeout(() => server.closeAllConnections(), patienceMilliseconds);
-      await Promise.allSettled([...open].map((response) => once(response, "close")));
+      const left = [...open].map((response) => once(response, "close"));
+      for (const response of [...open].filter(isEndless)) {
+        response.destroy();
+      }
+      await Promise.allSettled(left);
       clearTimeout(impatient);
       server.closeAllConnections();
       await ended;

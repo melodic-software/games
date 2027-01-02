@@ -84,7 +84,7 @@ test("After a start with other options, an older page saved its answer for them.
   const folder = await newFolder();
   const old = await keepAnswers({ folder, round, edition }).open();
   const again = keepAnswers({ folder, round, edition: "second" });
-  const late = { visit: old.visit, edition: old.edition, knows: [0], answer: said(900) };
+  const late = { visit: old.visit, edition, knows: [0], answer: said(900) };
   await assert.rejects(again.save(late), {
     status: takenOver,
     message: "The options have changed since this page was opened.",

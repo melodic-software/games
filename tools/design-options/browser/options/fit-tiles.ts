@@ -82,13 +82,14 @@ interface Tiles {
   readonly place: HTMLElement;
   readonly tiles: HTMLElement;
   readonly laid?: (wide: number) => void;
+  readonly underInUnits?: number;
 }
 
 /** Keeps tiles as large as their place allows, whatever its size is. Without room they scroll. */
-export const fitTiles = ({ place, tiles, laid }: Tiles): Fitting =>
+export const fitTiles = ({ place, tiles, laid, underInUnits = nameInUnits }: Tiles): Fitting =>
   onRoom(place, (room, unit, smallest) => {
     if (tiles.childElementCount > 0) {
-      const size = { gap: gapInUnits * unit, name: nameInUnits * unit };
+      const size = { gap: gapInUnits * unit, name: underInUnits * unit };
       const { columns, wide } = tilesIn(room, tiles.childElementCount, size);
       const tile = Math.max(wide, smallest);
       tiles.style.setProperty("--columns", String(columns));

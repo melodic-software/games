@@ -21,6 +21,7 @@
     "@melodic-software/image-comparison": "*",
     "@melodic-software/design-system": "*",
     "@melodic-software/localization": "*",
+    "@melodic-software/random-order": "*",
     "image-size": "2.4.0"
   },
   "devDependencies": {

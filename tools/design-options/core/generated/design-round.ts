@@ -50,6 +50,10 @@ export interface DesignRound {
     | [string, string, string]
     | [string, string, string, string]
     | [string, string, string, string, string];
+  /**
+   * The person compares without knowing which option is which, and sees the names after the last answer. The page calls the options A, B, C in an order drawn at random. Every question needs two options or more. There can be no game, no web page and no option with isToday, because each of them can show which option it is. Once something was answered, the questions and the options are fixed: a change needs another id. Keep what tells the options apart out of the title, the questions and the moments, and out of the pictures.
+   */
+  isBlind?: true;
   crop?: Piece;
   game?: Game;
   /**

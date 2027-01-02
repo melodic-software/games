@@ -10,27 +10,32 @@ export type Step =
 /** The pages from which a person goes on through the round. */
 export type StepFrom = "start" | "beside" | "answering";
 
+export const hasVerdict = (answer: DesignAnswer, place: Place): boolean =>
+  Boolean(optionIn(answer, place)?.verdict);
+
 /** How much of these questions has an answer. */
 export function progressIn(questions: Plan["questions"], answer: DesignAnswer) {
   const asked = askedOptions({ questions });
-  const done = asked.filter(({ place }) => optionIn(answer, place)?.verdict);
+  const done = asked.filter(({ place }) => hasVerdict(answer, place));
   return { done: done.length, of: asked.length };
 }
 
 /** Every place of a round, and the way from one to another. */
-export function openPlaces(plan: Plan, answerNow: () => DesignAnswer) {
+export function openPlaces(plan: Plan, isAnswered: (place: Place) => boolean) {
   const every = everyOption(plan);
   const [first] = every as readonly [PlacedOption];
 
   const at = (place: Place): PlacedOption =>
     every.find((one) => isSamePlace(one.place, place)) ?? first;
-  const isOpen = (place: Place): boolean =>
-    !at(place).option.isToday && !optionIn(answerNow(), place)?.verdict;
+  const isOpen = (place: Place): boolean => !at(place).option.isToday && !isAnswered(place);
 
-  function nextOpen(place: Place): Place | undefined {
+  function openAfter(place: Place): Place[] {
     const from = every.indexOf(at(place));
     const later = [...every.slice(from + 1), ...every.slice(0, from)].map((one) => one.place);
-    const open = later.filter(isOpen);
+    return later.filter(isOpen);
+  }
+  function nextOpen(place: Place): Place | undefined {
+    const open = openAfter(place);
     return open.find(({ question }) => question === place.question) ?? open[0];
   }
   function after(place: Place): Step {
@@ -73,6 +78,8 @@ export function openPlaces(plan: Plan, answerNow: () => DesignAnswer) {
       const { question, option } = at(place);
       return { ...place, option: beside(question.options, option, by).id };
     },
+    openQuestionAfter: (place: Place): string | undefined =>
+      openAfter(place).find(({ question }) => question !== place.question)?.question,
     questionBeside: (place: Place, by: number): string =>
       beside(plan.questions, at(place).question, by).id,
   };

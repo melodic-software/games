@@ -1,30 +1,9 @@
-import { type Saving, saving } from "@melodic-software/design-system";
-
 import { answerTo, type DesignAnswer } from "../../core/answer.ts";
-import { takenOver } from "../../core/conflict-status.ts";
-import type { Opening, Plan, Sent } from "../../core/plan.ts";
+import type { Opening, Plan } from "../../core/plan.ts";
 import { type KeptDraft, openDrafts, passingShelf, sortDrafts } from "./drafts.ts";
+import { openSending, type Trouble } from "./send-answers.ts";
 
 const pauseMilliseconds = 300;
-
-export type Trouble =
-  | { readonly kind: "unreachable"; readonly error: unknown }
-  | { readonly kind: "taken over"; readonly reason: string; readonly isKept: boolean };
-
-const post = (address: string, content: unknown, signal?: AbortSignal): Promise<Response> =>
-  fetch(address, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(content),
-    ...(signal && { signal }),
-  });
-
-async function refuseTrouble(response: Response): Promise<Response> {
-  if (!response.ok) {
-    throw new Error(await response.text());
-  }
-  return response;
-}
 
 export interface AnswerSaving {
   readonly node: HTMLElement;
@@ -45,53 +24,41 @@ export interface AnswerSaving {
 }
 
 /** Sends each change to the file. What could not be sent stays in the browser, also when the page is closed. */
-export async function openAnswerSaving(
-  tell: (trouble: Trouble | undefined) => void,
-): Promise<AnswerSaving> {
-  const opened = await refuseTrouble(await post("/opening", {}));
-  const { visit, edition, plan, answer: found }: Opening = await opened.json();
+export function openAnswerSaving(
+  { visit, edition, plan, answer: found }: Opening,
+  tell: (trouble: Trouble | undefined, isKept: boolean) => void,
+): AnswerSaving {
   const answer = answerTo(plan, plan.by, found);
   const drafts = openDrafts(plan.isPractice ? passingShelf() : localStorage, plan.id, edition);
   const place = drafts.placeOf(visit);
-  const knows = new Set([answer.changedAt]);
   let newest = answer.changedAt;
-  let takenOverBecause: string | undefined;
   let isKept = true;
+  let trouble: Trouble | undefined;
   let unsaved: PromiseWithResolvers<void> | undefined;
 
-  const saver: Saving<DesignAnswer> = saving({
-    async send(content, signal) {
-      knows.add(content.changedAt);
-      const sent: Sent = { visit, edition, knows: [...knows], answer: content };
-      try {
-        const response = await post("/answer", sent, signal);
-        if (response.status === takenOver) {
-          takenOverBecause = await response.text();
-          saver.node.hidden = true;
-          tell({ kind: "taken over", reason: takenOverBecause, isKept });
-          return;
-        }
-        await refuseTrouble(response);
-      } catch (error) {
-        tell({ kind: "unreachable", error });
-        throw error;
-      }
-      if (newest === content.changedAt) {
+  const sending = openSending<DesignAnswer>({
+    opening: { visit, edition },
+    start: answer,
+    tell(problem) {
+      trouble = problem;
+      tell(trouble, isKept);
+    },
+    arrived({ changedAt }) {
+      if (newest === changedAt) {
         drafts.drop(place);
         unsaved?.resolve();
         unsaved = undefined;
       }
-      tell(undefined);
     },
   });
   const save = (content: DesignAnswer): void => {
     newest = content.changedAt;
     unsaved ??= Promise.withResolvers();
-    isKept = drafts.keep(place, { knows: [...knows], answer: content });
-    if (takenOverBecause === undefined) {
-      saver.give(content, content.isFinished ? 0 : pauseMilliseconds);
+    isKept = drafts.keep(place, { knows: sending.knows(), answer: content });
+    if (sending.isOver) {
+      tell(trouble, isKept);
     } else {
-      tell({ kind: "taken over", reason: takenOverBecause, isKept });
+      sending.give(content, content.isFinished ? 0 : pauseMilliseconds);
     }
   };
 
@@ -112,7 +79,7 @@ export async function openAnswerSaving(
     dropOnceKept(old);
   }
   return {
-    node: saver.node,
+    node: sending.node,
     plan,
     start: goesOn?.answer ?? answer,
     toAsk,

@@ -18,16 +18,51 @@ export interface DesignRoundEvent {
   option?: string;
   verdict?: "yes" | "almost" | "no" | null;
   /**
-   * Options with a verdict, in the whole round.
+   * Options with a verdict, in the whole round. In a blind round: questions with an answer.
    */
   answered: number;
   /**
-   * Options that ask for one.
+   * Options that ask for one. In a blind round: all questions.
    */
   of: number;
   isFinished: boolean;
   /**
+   * Only in a blind round that is finished: each choice, and which letter each option had. Before that, an event has only the count, because the person can see the terminal.
+   */
+  comparisons?: Comparison[];
+  /**
    * The design-answer, which has everything that was said.
    */
   file: string;
+}
+interface Comparison {
+  id: string;
+  question: string;
+  /**
+   * In the order that was drawn, as the person saw them.
+   */
+  options: ComparedOption[];
+  /**
+   * null: no answer yet.
+   */
+  preference: null | PrefersOne | SeesNoDifference;
+  words: string;
+}
+interface ComparedOption {
+  /**
+   * What the page called it.
+   */
+  letter: string;
+  id: string;
+  name: string;
+}
+interface PrefersOne {
+  says: "prefers";
+  /**
+   * Id of the option.
+   */
+  option: string;
+}
+interface SeesNoDifference {
+  says: "no-difference";
 }
