@@ -156,6 +156,33 @@ test("a search is cleared by a sign in the color of its words", inBrowser, async
   assert.equal(await search.inputValue(), "");
 });
 
+test("A note stood beside the words of a choice that has a drawing.", inBrowser, async (t) => {
+  const page = await openControls(t, { set: "light" });
+  const gap = await page.evaluate(async () => {
+    const { radioGroup }: typeof import("../index.ts") = await import(
+      `${location.origin}/index.ts`
+    );
+    const { node, note } = radioGroup({
+      name: "Lamp",
+      options: [
+        { value: "on", words: "On", icon: "best" },
+        { value: "off", words: "Off" },
+      ],
+      now: "off",
+      choose: () => undefined,
+    });
+    note("on", "since noon");
+    const [panel] = [...document.querySelectorAll("*")].flatMap(
+      (one) => one.shadowRoot?.querySelector<HTMLElement>(".panel") ?? [],
+    );
+    panel?.append(node);
+    const boxOf = (part: string): DOMRect | undefined =>
+      node.querySelector(`button:first-of-type ${part}`)?.getBoundingClientRect();
+    return (boxOf("small")?.top ?? 0) - (boxOf(".button-words")?.bottom ?? 0);
+  });
+  assert.ok(gap >= 0, `${gap} pixels below the words`);
+});
+
 test("each drawing stands out on a key at normal resolution", inBrowser, async (t) => {
   const page = await openControls(t, { set: "light" });
   await page.evaluate(async (names) => {

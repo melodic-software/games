@@ -248,11 +248,13 @@
   animation: seat 200ms var(--press);
   --edge: max(4px, calc(var(--number) * 0.075));
 }
-.ranked .button.number {
+.ranked .button.number,
+.ranked .button.number:not([disabled]):hover {
   background: var(--place);
 }
 @media (forced-colors: active) {
-  .ranked .button.number {
+  .ranked .button.number,
+  .ranked .button.number:not([disabled]):hover {
     background: Highlight;
   }
 }
@@ -316,8 +318,10 @@
   word-spacing: 0.06em;
   white-space: nowrap;
 }
-button.key-row:hover {
-  color: #ffffff;
+@media (hover: hover) {
+  button.key-row:hover {
+    color: #ffffff;
+  }
 }
 .lesser .key-row {
   color: var(--on-ground-soft);

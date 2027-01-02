@@ -211,6 +211,18 @@ test("A button that changed kept its first name.", inBrowser, async (t) => {
   assert.deepEqual(await spokenOf(page, "play"), { name: "Pause", description: "" });
 });
 
+test("A button whose shortcut changed kept the first one.", inBrowser, async (t) => {
+  const page = await openWithMouse(t);
+  const button = page.locator("#add");
+  const setShortcut = (key: string): Promise<void> =>
+    button.evaluate((control, given) => control.setAttribute("aria-keyshortcuts", given), key);
+  await setShortcut("N");
+  await restOn(page, add);
+  assert.deepEqual(await seenIn(page), ["Add", "N", "Or drop it here"]);
+  await setShortcut("M");
+  assert.deepEqual(await seenIn(page), ["Add", "M", "Or drop it here"]);
+});
+
 test("the description stands under the name, in lighter letters", inBrowser, async (t) => {
   const page = await openWithMouse(t);
   await restOn(page, add);
@@ -809,6 +821,24 @@ test("The tooltip opened where a script had moved the focus.", inBrowser, async 
   await page.keyboard.press("Shift+Tab");
   await page.clock.runFor(wait);
   assert.deepEqual(await seenIn(page), ["Takes it along"]);
+});
+
+test("A script opened a tooltip after Tab had gone into a frame.", inBrowser, async (t) => {
+  const page = await openWithMouse(t);
+  await page.evaluate(() => {
+    const frame = document.createElement("iframe");
+    frame.srcdoc = "<button>Inside</button>";
+    document.body.append(frame);
+  });
+  const inside = page.frameLocator("iframe").getByRole("button");
+  await inside.waitFor();
+  await page.locator("#field").focus();
+  await page.keyboard.press("Tab");
+  assert.ok(await inside.evaluate((one) => one.matches(":focus")));
+  await page.locator("#play").focus();
+  assert.ok(await page.locator("#play").evaluate((one) => one.matches(":focus-visible")));
+  await page.clock.runFor(longAfter);
+  assert.equal(await isOpen(page), false);
 });
 
 test("the keyboard finds the tooltip when it comes from a frame", inBrowser, async (t) => {

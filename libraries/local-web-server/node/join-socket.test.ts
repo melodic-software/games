@@ -20,8 +20,8 @@ const isSocket = (given: Duplex | number | undefined): Duplex =>
 
 const patience = { timeout: 20_000 };
 
-describe("a WebSocket connection", withNetwork, () => {
-  test("a page and a program hear each other until one of them leaves", patience, async () => {
+describe("a WebSocket connection", { ...withNetwork, ...patience }, () => {
+  test("a page and a program hear each other until one of them leaves", async () => {
     await using cleanUp = new AsyncDisposableStack();
     const { program, server, address } = await openPage(cleanUp);
     const serving = cleanUp.use(new AsyncDisposableStack());
@@ -45,7 +45,7 @@ describe("a WebSocket connection", withNetwork, () => {
     await left;
   });
 
-  test("The last words of a program were lost on a slow page.", patience, async () => {
+  test("The last words of a program were lost on a slow page.", async () => {
     await using cleanUp = new AsyncDisposableStack();
     const last = Buffer.alloc(20_000_000, "k");
     const program = new Duplex({
@@ -71,7 +71,7 @@ describe("a WebSocket connection", withNetwork, () => {
     assert.equal(heard, last.length);
   });
 
-  test("A program that declined a page still heard its next request.", patience, async () => {
+  test("A program that declined a page still heard its next request.", async () => {
     await using cleanUp = new AsyncDisposableStack();
     let heard = "";
     const program = createServer((socket) => {
@@ -109,6 +109,48 @@ describe("a WebSocket connection", withNetwork, () => {
     assert.equal(await askForSocket(address, "/talk"), 500);
     const [{ message }] = await warned;
     assert.match(message, /ENOENT/);
+  });
+
+  test("A page was cut off without a word when its program ended at once.", async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const program = createServer((socket) => socket.end("HTTP/1.1")).listen(0, "127.0.0.1");
+    cleanUp.defer(() => void program.close());
+    await once(program, "listening");
+    const { port } = program.address() as AddressInfo;
+    const answers = { "WEBSOCKET /talk": () => connect(port, "127.0.0.1") };
+    const { address } = cleanUp.use(await serveLocally({ port: 0, answers }));
+    const warned = once(process, "warning");
+    assert.equal(await askForSocket(address, "/talk"), 500);
+    const [{ message }] = await warned;
+    assert.match(message, /ended before it answered/);
+  });
+
+  test("A server never ended when a page asked for a socket at the last moment.", async () => {
+    await using cleanUp = new AsyncDisposableStack();
+    const program = await openEcho(cleanUp);
+    const { promise: isRead, resolve: read } = Promise.withResolvers<void>();
+    const { promise: answer, resolve: giveAnswer } = Promise.withResolvers<number>();
+    const answers = {
+      "WEBSOCKET /talk": program.reach,
+      "GET /slow": () => {
+        read();
+        return answer;
+      },
+    };
+    const server = await serveLocally({ port: 0, answers });
+    const { host, port } = new URL(server.address);
+    const page = connect(Number(port), "127.0.0.1");
+    cleanUp.defer(() => void page.destroy());
+    page.write(`GET /talk HTTP/1.1\r\nhost: ${host}\r\norigin: http://${host}\r\n`);
+    const slow = ask(server.address, "/slow");
+    await isRead;
+    const ended = server[Symbol.asyncDispose]();
+    page.write("connection: upgrade\r\nupgrade: websocket\r\n\r\n");
+    await once(page, "close");
+    giveAnswer(1);
+    assert.equal((await slow).status, 200);
+    await ended;
+    assert.deepEqual(program.heard, []);
   });
 
   test("A server without sockets refused a request that offered another protocol.", async () => {
