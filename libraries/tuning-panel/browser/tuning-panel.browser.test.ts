@@ -243,6 +243,40 @@ test("Undo while the other one was looked at left the person in it.", inBrowser,
   assert.equal(await page.locator(".slot-a").getAttribute("aria-pressed"), "true");
 });
 
+test("What a person did around a look at B went into B.", inBrowser, async (t) => {
+  const page = await openPanel(t, { count: 1 });
+  const slider = page.getByRole("slider", { name: "Value 1", exact: true });
+  const inBoth = () =>
+    page.evaluate(() => {
+      const panel: import("./tuning-panel.ts").ValuePanel = Reflect.get(globalThis, "panel");
+      return (["A", "B"] as const).map(
+        (slot) => panel.valuesOf("Stapler", slot).values["Value 1"]?.now,
+      );
+    });
+  const write = async (number: string): Promise<void> => {
+    await slider.focus();
+    await page.keyboard.type(number);
+    await page.keyboard.press("Enter");
+  };
+  await write("7");
+  await page.keyboard.press("b");
+  assert.deepEqual(await inBoth(), [7, 5]);
+  for (const typed of ["3", "5"]) {
+    await page.getByLabel("Value 1 in numbers").fill(typed);
+    await page.getByRole("button", { name: "Hold to see B" }).hover();
+    await page.mouse.down();
+    await page.mouse.up();
+    assert.deepEqual(await inBoth(), [Number(typed), 5], "typed in A before the look");
+  }
+  await write("7");
+  await page.keyboard.down("x");
+  await page.locator(".slot-b[aria-pressed=true]").waitFor();
+  await page.getByRole("button", { name: "Copy to B" }).click();
+  await page.keyboard.up("x");
+  await page.locator(".slot-a[aria-pressed=true]").waitFor();
+  assert.deepEqual(await inBoth(), [7, 7], "copied from A during the look");
+});
+
 test("The other one stayed when the browser took the touch away.", inBrowser, async (t) => {
   const page = await compareKites(t);
   await page.getByRole("radio", { name: "Knotted rope" }).click();

@@ -69,6 +69,7 @@ export class ValueBook {
   readonly #changes: Change[] = [];
   #place = 0;
   #open: { readonly key: string; readonly change: Change } | undefined;
+  #peeked: string | undefined;
   readonly #listeners: ((subject: string) => void)[] = [];
   /** By subject: who touched which value last. The one touched last stands last. */
   readonly #touched = new Map<string, Map<string, Touch>>();
@@ -118,8 +119,8 @@ export class ValueBook {
     return value;
   }
 
-  /** The values file of one subject, with the settings of one slot. */
-  valuesOf(subject: string, slot = this.activeOf(subject)): Values {
+  /** The values file of one subject, with the settings of one slot. Left out, that is the slot seen now. */
+  valuesOf(subject: string, slot = this.shownOf(subject)): Values {
     const { list } = this.#pagesOf(subject);
     const settings = this.settingsOf(subject, slot);
     return {
@@ -133,8 +134,30 @@ export class ValueBook {
     };
   }
 
+  /** The slot in use. Every change goes there. */
   activeOf(subject: string): Slot {
     return this.#pagesOf(subject).active;
+  }
+
+  /** The slot seen now: the one in use, or the other one during a peek. */
+  shownOf(subject: string): Slot {
+    const active = this.activeOf(subject);
+    return subject === this.#peeked ? otherSlot[active] : active;
+  }
+
+  get peekedSubject(): string | undefined {
+    return this.#peeked;
+  }
+
+  /** Shows the other slot of a subject, until it is called without one. The slot in use stays in use. */
+  peek(subject: string | undefined): void {
+    const before = this.#peeked;
+    this.#peeked = subject;
+    for (const one of new Set([before, subject])) {
+      if (one !== undefined) {
+        this.#tell(one);
+      }
+    }
   }
 
   settingsOf(subject: string, slot = this.activeOf(subject)): Settings {
@@ -154,11 +177,11 @@ export class ValueBook {
   }
 
   now({ subject, id }: Spot): Setting {
-    return this.settingsOf(subject)[id] as Setting;
+    return this.settingsOf(subject, this.shownOf(subject))[id] as Setting;
   }
 
   other({ subject, id }: Spot): Setting {
-    return this.settingsOf(subject, otherSlot[this.activeOf(subject)])[id] as Setting;
+    return this.settingsOf(subject, otherSlot[this.shownOf(subject)])[id] as Setting;
   }
 
   isChanged(spot: Spot): boolean {
@@ -178,12 +201,13 @@ export class ValueBook {
     const touched = this.#touched.get(subject);
     const order = [...(touched?.keys() ?? [])];
     const placeOf = (id: string): number => order.indexOf(id);
-    return this.idsOf(subject, (spot) => this.isChanged(spot))
+    const settings = this.settingsOf(subject);
+    return this.idsOf(subject, (spot) => settings[spot.id] !== this.valueOf(spot).start)
       .toSorted((one, other) => placeOf(one) - placeOf(other))
       .map((id) => ({
         id,
         from: this.valueOf({ subject, id }).start,
-        to: this.now({ subject, id }),
+        to: settings[id] as Setting,
         by: touched?.get(id)?.by ?? this.by,
         at: touched?.get(id)?.at ?? 0,
       }));
@@ -197,11 +221,10 @@ export class ValueBook {
   /** Moves one value. Calls in a row on the same value are one change until settle. */
   set(spot: Spot, to: Setting): void {
     const { subject, id } = spot;
-    const from = this.now(spot);
-    if (from === to) {
+    const slot = this.activeOf(subject);
+    if (this.settingsOf(subject, slot)[id] === to) {
       return;
     }
-    const slot = this.activeOf(subject);
     const key = `${subject} ${slot} ${id}`;
     if (this.#open?.key === key) {
       this.#open.change.to = { [id]: to };
@@ -293,33 +316,31 @@ export class ValueBook {
 
   /** Makes the other slot the same as the one in use. */
   copyToOther(subject: string): void {
-    const settings = this.settingsOf(subject);
     const slot = this.activeOf(subject);
     this.settle();
-    this.activate(subject, otherSlot[slot]);
     this.#record({
       subject,
+      slot: otherSlot[slot],
       words: word("history.copy", { slot }),
-      to: settings,
+      to: this.settingsOf(subject, slot),
       name: this.nameOf(subject, slot),
     });
-    this.activate(subject, slot);
   }
 
   activate(subject: string, slot: Slot): void {
     this.settle();
     this.#pagesOf(subject).active = slot;
+    this.peek(undefined);
     this.#tell(subject);
   }
 
   /** The settings in use now, for keepAs. Values may change until the answer comes. */
-  sending(subject: string): Sent {
+  sending(subject: string, slot = this.activeOf(subject)): Sent {
     this.settle();
-    const slot = this.activeOf(subject);
     const { done, ahead } = this.#changesOf(subject, slot);
     return {
       slot,
-      settings: this.settingsOf(subject),
+      settings: this.settingsOf(subject, slot),
       lastBefore: done.at(-1),
       nextThen: ahead[0],
     };
@@ -379,6 +400,9 @@ export class ValueBook {
   goTo(place: number): string | undefined {
     this.settle();
     const target = Math.max(0, Math.min(this.#changes.length, place));
+    if (target !== this.#place) {
+      this.peek(undefined);
+    }
     let touched: string | undefined;
     while (this.#place !== target) {
       const isBack = target < this.#place;
@@ -393,15 +417,14 @@ export class ValueBook {
     return touched;
   }
 
-  #record(given: { subject: string; words: string; to: Settings; name?: string }) {
-    const { subject, words, to } = given;
-    const slot = this.activeOf(subject);
+  #record(given: { subject: string; slot?: Slot; words: string; to: Settings; name?: string }) {
+    const { subject, slot = this.activeOf(subject), words, to } = given;
     const before = this.settingsOf(subject, slot);
     const moved = Object.keys(to).filter((id) => to[id] !== before[id]);
     const name = this.nameOf(subject, slot);
     const names = { before: name, after: given.name ?? name };
     if (moved.length === 0) {
-      this.#rename(subject, names.after, this.sending(subject));
+      this.#rename(subject, names.after, this.sending(subject, slot));
       this.#tell(subject);
       return undefined;
     }

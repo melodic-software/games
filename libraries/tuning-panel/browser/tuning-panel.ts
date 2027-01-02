@@ -40,7 +40,7 @@ export interface ValuePanel {
   /** The keys of one value that has the keyboard, for the list of keys. */
   readonly also: readonly HelpRow[];
   readonly subject: string;
-  /** The slot of that subject that is in use. */
+  /** The slot of that subject that is seen now. */
   readonly slot: Slot;
   readonly isOpen: boolean;
   /** Pixels that it covers at the right side. None while it stands beside a part. */
@@ -276,7 +276,7 @@ export function openValuePanel(screen: PartsScreen, given: Given): ValuePanel {
       return state.subject;
     },
     get slot() {
-      return book.activeOf(state.subject);
+      return book.shownOf(state.subject);
     },
     get isOpen() {
       return isOpen();

@@ -19,7 +19,6 @@ interface Given {
 export interface CompareTray extends PanelPiece {
   /** Shows the other one for as long as this is on. */
   peek(isHeld: boolean): void;
-  readonly peekedSubject: string | undefined;
   toggleBoth(): void;
   endBoth(): void;
 }
@@ -29,7 +28,7 @@ const slots: readonly Slot[] = ["A", "B"];
 export function compareTray({ state, store, keys, showBoth }: Given): CompareTray {
   const { book } = state;
   let bothOf: string | undefined;
-  let beforePeek: { readonly subject: string; readonly slot: Slot } | undefined;
+  let isHolding = false;
 
   async function savedPresets(subject: string): Promise<readonly Preset[] | undefined> {
     try {
@@ -81,19 +80,12 @@ export function compareTray({ state, store, keys, showBoth }: Given): CompareTra
   });
 
   function peek(isHeld: boolean): void {
-    if (isHeld === (beforePeek !== undefined)) {
+    if (isHeld === isHolding) {
       return;
     }
+    isHolding = isHeld;
     look.classList.toggle("down", isHeld);
-    if (beforePeek) {
-      const { subject, slot } = beforePeek;
-      beforePeek = undefined;
-      book.activate(subject, slot);
-    } else {
-      const { subject } = state;
-      beforePeek = { subject, slot: book.activeOf(subject) };
-      book.activate(subject, otherSlot[beforePeek.slot]);
-    }
+    book.peek(isHeld ? state.subject : undefined);
   }
   const look = button(
     { words: word("compare.hold", { slot: otherSlot.A }), shortcut: keys.other.toUpperCase() },
@@ -101,7 +93,9 @@ export function compareTray({ state, store, keys, showBoth }: Given): CompareTra
     "small",
   );
   look.title = word("press.other");
+  const endWriting = (): void => look.focus();
   look.addEventListener("pointerdown", () => {
+    endWriting();
     peek(true);
     const letGo = (): void => {
       removeEventListener("pointerup", letGo, true);
@@ -160,32 +154,27 @@ export function compareTray({ state, store, keys, showBoth }: Given): CompareTra
       make("div", { class: "compare-keys" }, look, showBoth ? both : undefined, copy),
     ),
     peek,
-    get peekedSubject() {
-      return beforePeek?.subject;
-    },
     toggleBoth,
     endBoth,
     show(): void {
       const { subject } = state;
-      const active = book.activeOf(subject);
+      const [active, shown] = [book.activeOf(subject), book.shownOf(subject)];
       for (const { slot, name, edited, use } of rows) {
         const own = book.nameOf(subject, slot);
         const called = titleOfPreset(own);
         name.classList.toggle("slot-start", own === "");
         name.translate = own === "";
-        setLatched(use, slot === active);
+        setLatched(use, slot === shown);
         say(name, called);
         use.title = called;
         edited.hidden = !book.isUnsaved(subject, slot);
       }
       const isSame = book.idsOf(subject, (spot) => book.isDifferent(spot)).length === 0;
-      if (!beforePeek) {
-        setWords(look, word("compare.hold", { slot: otherSlot[active] }));
-        setWords(copy, word("compare.copyTo", { slot: otherSlot[active] }));
-        say(same, isSame ? word("compare.same", { slot: active }) : "");
-        same.hidden = !isSame;
-      }
-      look.disabled = isSame && !beforePeek;
+      setWords(look, word("compare.hold", { slot: otherSlot[active] }));
+      setWords(copy, word("compare.copyTo", { slot: otherSlot[active] }));
+      say(same, isSame ? word("compare.same", { slot: active }) : "");
+      same.hidden = !isSame;
+      look.disabled = isSame && !isHolding;
       copy.disabled = isSame;
     },
   };

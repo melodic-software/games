@@ -76,6 +76,52 @@ test("two slots stand beside each other, and one never changes the other", () =>
   assert.equal(book.nameOf("kites", "A"), "Gale");
 });
 
+const windier: Values = {
+  ...kites,
+  values: { ...kites.values, windSpeed: { ...kites.values.windSpeed, start: 12, now: 12 } },
+};
+const windIn = (book: ValueBook) => [
+  book.valuesOf("kites", "A").values.windSpeed?.now,
+  book.valuesOf("kites", "B").values.windSpeed?.now,
+];
+function peekingAtB(): ValueBook {
+  const book = new ValueBook([kites]);
+  book.set(wind, 15);
+  book.settle();
+  book.peek("kites");
+  assert.deepEqual([book.now(wind), book.other(wind)], [9, 15], "B is seen");
+  return book;
+}
+
+test("Whatever changed during a peek went into the slot that was only looked at.", () => {
+  for (const [act, [a, b]] of [
+    [(book) => book.follow(windier), [12, 9]],
+    [(book) => book.set(wind, 3), [3, 9]],
+    [(book) => book.reset(wind), [9, 9]],
+    [(book) => book.resetMany("kites", ["windSpeed"]), [9, 9]],
+    [(book) => book.load("kites", { name: "Gale", settings: { windSpeed: 20 } }), [20, 9]],
+    [(book) => book.copyToOther("kites"), [15, 15]],
+  ] as const satisfies readonly (readonly [
+    (book: ValueBook) => void,
+    readonly [number, number],
+  ])[]) {
+    const book = peekingAtB();
+    act(book);
+    assert.deepEqual(windIn(book), [a, b], String(act));
+    book.peek(undefined);
+    assert.deepEqual([book.activeOf("kites"), book.now(wind)], ["A", a], String(act));
+  }
+});
+
+test("a peek ends when another slot comes into use, by choice or by going back", () => {
+  const chosen = peekingAtB();
+  chosen.activate("kites", "B");
+  assert.deepEqual([chosen.shownOf("kites"), chosen.peekedSubject], ["B", undefined]);
+  const gone = peekingAtB();
+  gone.goTo(0);
+  assert.deepEqual([gone.shownOf("kites"), gone.now(wind)], ["A", 9]);
+});
+
 test("numbers and units are written as a person reads them", () => {
   assert.equal(digits(1, 26), "26");
   assert.equal(digits(1, 26.25), "26.25", "a finer setting from a file is shown, not rounded");

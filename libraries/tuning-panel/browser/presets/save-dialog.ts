@@ -59,7 +59,7 @@ export function saveSheet({ book, subjectNow }: Given, store: PresetStore) {
     told.classList.remove("problem");
     try {
       const sent = book.sending(subject);
-      const preset = { name, values: book.valuesOf(subject) };
+      const preset = { name, values: book.valuesOf(subject, sent.slot) };
       await withinTime({ milliseconds }, () => store.save(subject, preset));
       book.keepAs(subject, name, sent);
       say(told, word("save.saved"));
