@@ -13,14 +13,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [with, tap-with, pictures-with]
+        part: [tip-with, tip-without, pictures-with]
     steps:
       - name: Check out Repair
         uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: f06794999a4503b2ff84752afc555e12838ae06a
+          ref: cccea18a8e3e06ebcdc01f2d55654e419efb4b2a
       - name: Set up Node
         uses: actions/setup-node@v7
         with:
@@ -38,6 +38,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/pictures"
           case "$PART" in
+            tip-without) git checkout -q f0679499 -- ../../libraries/design-system/browser/tooltips/tooltip.ts ;;
             *without) git checkout -q 1188e8d2 -- browser ;;
           esac
           cat > node/shots.browser.test.ts <<'EOF'
@@ -133,6 +134,7 @@ jobs:
             tap*) node --test --test-concurrency=1 node/tap.browser.test.ts ;;
             pictures*) node --test --test-concurrency=1 node/shots.browser.test.ts node/room.browser.test.ts ;;
             request*) node --test --test-concurrency=2 node/answer-request.browser.test.ts node/small-form.browser.test.ts node/request-by-keyboard.browser.test.ts node/ended-request.browser.test.ts node/hosted-request.browser.test.ts ;;
+            tip-*) node --test --test-concurrency=2 ../../libraries/design-system/browser/tooltips/tooltip.browser.test.ts node/words-asked-for.browser.test.ts node/tooltips.browser.test.ts node/single-key-shortcuts.browser.test.ts ;;
             with*) node --test --test-concurrency=2 node/words-asked-for.browser.test.ts node/own-windows.browser.test.ts ;;
           esac
       - name: Keep the pictures
