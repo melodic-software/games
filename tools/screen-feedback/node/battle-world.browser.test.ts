@@ -164,7 +164,7 @@ for (const way of ["served"]) {
         await page.evaluate(() => (globalThis as Any).world.fly({ width: 400 }));
         await page.waitForTimeout(500);
         const after = await markAt();
-        const two = (await ask({ word: "comments", comment: "c2" })).comment;
+        const two = ((await ask({ word: "comments", comment: "c2" })) as Any).comment;
         return { about: two.about, target: two.target, place: two.place, before, after };
       }),
     );
@@ -182,7 +182,7 @@ for (const way of ["served"]) {
         await page.keyboard.press("Control+Enter");
         await person.seesNoLonger("Sending", 15_000);
         await page.waitForTimeout(4000);
-        const plain = (await ask({ word: "comments", comment: "c3" })).comment;
+        const plain = ((await ask({ word: "comments", comment: "c3" })) as Any).comment;
         await page.evaluate(() => {
           (document.querySelector("#label") as HTMLElement).style.pointerEvents = "none";
         });
@@ -193,7 +193,7 @@ for (const way of ["served"]) {
         await page.keyboard.press("Control+Enter");
         await person.seesNoLonger("Sending", 15_000);
         await page.waitForTimeout(4000);
-        const through = (await ask({ word: "comments", comment: "c4" })).comment;
+        const through = ((await ask({ word: "comments", comment: "c4" })) as Any).comment;
         return [plain.about, through.about];
       }),
     );
