@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  closeSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import test, { after, before } from "node:test";
 
@@ -261,4 +272,21 @@ export function commit(root: string, message = "feat: try"): void {
   const author = ["-c", "user.name=Ada", "-c", "user.email=ada@example.com"];
   const quietly = ["--quiet", "--no-verify", "--no-gpg-sign"];
   askGit(root, ...author, "commit", ...quietly, "--message", message);
+}
+
+export function checkBeforePush(root: string, told: string): string {
+  put(root, ".git/told", told);
+  const heard = join(root, ".git/heard");
+  const words = [
+    "tools/repository-linter/commands/check.ts",
+    "--root",
+    root,
+    "--files-only",
+    "--before-push",
+  ];
+  const [input, output] = [openSync(join(root, ".git/told"), "r"), openSync(heard, "w")];
+  spawnSync(process.execPath, words, { cwd: house, stdio: [input, output, "inherit"] });
+  closeSync(input);
+  closeSync(output);
+  return readFileSync(heard, "utf8");
 }
