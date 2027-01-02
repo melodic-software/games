@@ -534,8 +534,13 @@ test("whatever happened before, a menu has the rows of the table, and is never e
     fc.asyncProperty(sequence, async (steps) => {
       const stage = await after(steps);
       for (const thing of stage.things()) {
-        const words = stage.words(thing);
+        const rows = stage.rowsOn(thing);
+        const words = rows.map((row) => row.words);
         assert.deepEqual(words, rowsInTable(thing, stage));
+        assert.deepEqual(
+          rows.filter(({ isApart }) => isApart).map((row) => row.words),
+          words.filter((one) => /^(Delete|Withdraw)/.test(one)).slice(0, 1),
+        );
         assert.notEqual(words.length, 0);
       }
     }),

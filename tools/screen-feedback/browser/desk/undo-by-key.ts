@@ -3,6 +3,7 @@ import { writtenOn } from "../surface/typed-now.ts";
 
 type Act = "undo" | "redo";
 
+const modifier = /^(?:Control|Meta|Shift|Alt)$/;
 function actOf({ ctrlKey, metaKey, altKey, shiftKey, key }: KeyboardEvent): Act | undefined {
   if (!(ctrlKey || metaKey) || altKey) {
     return undefined;
@@ -26,17 +27,24 @@ export function undoByKey(root: ShadowRoot, drafts: Desk["drafts"]) {
     void drafts[act]();
     return true;
   }
-  for (const type of ["pointerdown", "keydown"]) {
-    root.addEventListener(
-      type,
-      () => {
-        deletionBeforeLastAct = drafts.lastDeletion();
-      },
-      true,
-    );
+  let isAfterDeletion = false;
+  function noteAct(): void {
+    const deletion = drafts.lastDeletion();
+    isAfterDeletion = deletion !== undefined && deletion !== deletionBeforeLastAct;
+    deletionBeforeLastAct = deletion;
   }
+  root.addEventListener("pointerdown", noteAct, true);
+  root.addEventListener(
+    "keydown",
+    (event) => {
+      if (!modifier.test((event as KeyboardEvent).key)) {
+        noteAct();
+      }
+    },
+    true,
+  );
   root.addEventListener("keydown", (event) => {
-    if (!(event.target instanceof HTMLTextAreaElement)) {
+    if (isAfterDeletion || !(event.target instanceof HTMLTextAreaElement)) {
       takes(event as KeyboardEvent);
     }
   });

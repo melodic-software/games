@@ -11,6 +11,8 @@ export interface MenuRow {
   readonly isOn?: boolean;
   /** It can be reached and read, but not chosen. The note says why. */
   readonly isOff?: boolean;
+  /** A line parts it from the rows above. */
+  readonly isApart?: boolean;
   readonly choose: () => void;
 }
 
@@ -105,7 +107,7 @@ export function openMenu(
       "aria-label": name,
       ...(note && { "aria-describedby": "menu-about" }),
     },
-    ...keys,
+    ...keys.flatMap((key, at) => (at > 0 && rows[at]?.isApart ? [make("hr"), key] : [key])),
     note ? make("small", { class: "menu-note", id: "menu-about" }, note) : undefined,
   );
   node.addEventListener("keydown", (event) => {

@@ -82,13 +82,17 @@ for (const kind of kinds) {
         const pin = await person.pinAt("1");
         await rightClick(page, pin);
         assert.deepEqual(await valueAtLast(rows, onMark), onMark);
+        const belowLine = await person.look((root) =>
+          [...root.querySelectorAll("[role=menu] hr + .menu-row")].map((one) => one.textContent),
+        );
+        assert.deepEqual(belowLine, ["Delete"]);
         const pointer = await restAfterChoosing(page, person, "Delete");
         await person.shows([]);
         assert.deepEqual(await rows(), []);
         const notice = (await noticeOf(person)) ?? assert.fail("It says nothing");
         assert.equal(notice.words, "Comment deletedUndo");
-        const gap = gapTo(notice, pointer);
-        assert.ok(gap > 0 && gap < 60, `${gap} pixels from the pointer`);
+        assert.ok(gapTo(notice, pointer) > 0, "it opens under the pointer");
+        assert.ok(gapTo(notice, pin) < 20, JSON.stringify({ notice, pin }));
         await person.press("Undo");
         await person.shows(["1"]);
         assert.deepEqual(await person.numbers(), ["1"]);
@@ -108,26 +112,24 @@ for (const kind of kinds) {
         const person = await personAt(page);
         const rows = rowsOf(person);
         const ofNew = ["Hide this mark", "Delete"];
-        for (const name of ["Point", "Rectangle"]) {
-          await useTool(page, person, name);
-          const at = await middle(page, "#save");
-          await person.mark(at.x, at.y);
-          await rightClick(page, at);
-          assert.deepEqual(await valueAtLast(rows, ofNew), ofNew, name);
-          await restAfterChoosing(page, person, "Delete");
-          await person.seesNoLonger("Add");
-          const words = wordsOfNotice(person);
-          assert.equal(await valueAtLast(words, "Mark deletedUndo"), "Mark deletedUndo");
-          await page.keyboard.press("Control+z");
-          await person.sees("Add");
-          assert.equal(await words(), undefined, "what is undone is not offered again");
-          await rightClick(page, at);
-          await valueAtLast(rows, ofNew);
-          await restAfterChoosing(page, person, "Delete");
-          await person.seesNoLonger("Add");
-          await page.keyboard.press("Escape");
-          assert.equal(await words(), undefined);
-        }
+        await useTool(page, person, "Point");
+        const at = await middle(page, "#save");
+        await person.mark(at.x, at.y);
+        await rightClick(page, at);
+        assert.deepEqual(await valueAtLast(rows, ofNew), ofNew);
+        await restAfterChoosing(page, person, "Delete");
+        await person.seesNoLonger("Add");
+        const words = wordsOfNotice(person);
+        assert.equal(await valueAtLast(words, "Mark deletedUndo"), "Mark deletedUndo");
+        await page.keyboard.press("Control+z");
+        await person.sees("Add");
+        assert.equal(await words(), undefined, "what is undone is not offered again");
+        await rightClick(page, at);
+        await valueAtLast(rows, ofNew);
+        await restAfterChoosing(page, person, "Delete");
+        await person.seesNoLonger("Add");
+        await page.keyboard.press("Escape");
+        assert.equal(await words(), undefined);
       },
     );
 

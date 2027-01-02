@@ -423,6 +423,11 @@ kbd {
 .menu-row[aria-checked="false"]::after {
   visibility: hidden;
 }
+.menu hr {
+  margin: var(--space-near) var(--space);
+  border: 0;
+  border-top: 1px solid var(--sheet-edge);
+}
 .menu-note {
   color: var(--on-cap-soft);
   font-size: var(--small);
