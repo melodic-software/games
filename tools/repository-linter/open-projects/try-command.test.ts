@@ -54,6 +54,7 @@ for (const [name, command, isGood, told] of [
 
 for (const [reason, isNamed] of [
   ["Run: npx playwright-core install chromium", true],
+  ["Run: npx playwright-core install webkit", true],
   ["There is no browser here", true],
   ["ImageMagick is not on this computer", false],
 ] as const) {
