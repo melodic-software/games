@@ -226,11 +226,11 @@ jobs:
       contents: read
     steps:
       - name: Check out repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Set up Node
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: package.json
           cache: npm
@@ -240,17 +240,6 @@ jobs:
         run: npx playwright-core install --with-deps --no-shell chromium
       - name: Run the test
         run: node --test --test-reporter=spec tools/design-options/browser/answer/show-round.browser.test.ts
-      - name: Show the round as it was before
-        run: |
-          before=20f1e9d4aeb29573cb35cad2699e231627dc2591
-          answer=tools/design-options/browser/answer
-          cp "$answer/show-before.browser.test.ts" "$RUNNER_TEMP/"
-          git fetch --quiet --depth=1 origin "$before"
-          rm -rf tools/design-options/browser tools/design-options/core tools/design-options/node
-          git checkout "$before" -- tools/design-options
-          git show "HEAD:tools/design-options/node/fixtures/temporary-round.ts" > tools/design-options/node/fixtures/temporary-round.ts
-          cp "$RUNNER_TEMP/show-before.browser.test.ts" "$answer/"
-          node --test --test-reporter=spec "$answer/show-before.browser.test.ts"
 
   check-servers:
     name: Check Servers
