@@ -14,7 +14,7 @@ test("An open round broke when the files of its program changed.", inBrowser, as
   const { roundFile } = openPracticeRound();
   const copy = copyWithTool(cleanUp, "tools/design-options");
   const port = String(await freePort());
-  const address = await copy.start("choose-look", "--round", roundFile, "--port", port);
+  const address = await copy.start("open-design-round", "--round", roundFile, "--port", port);
   copy.remove("libraries", "tools");
   const page = await openPage(t, address);
   await page.getByRole("button", { name: "Begin" }).click();

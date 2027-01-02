@@ -24,7 +24,7 @@ async function freePort(): Promise<string> {
 }
 
 for (const [command, kept, picture] of [
-  ["choose-pictures", "--picks", ".pane img"],
+  ["pick-pictures", "--picks", ".pane img"],
   ["rank-pictures", "--rankings", ".layer:not([inert]) .picture img"],
 ] as const) {
   test(`An open page of ${command} broke when its files changed.`, inBrowser, async (t) => {
