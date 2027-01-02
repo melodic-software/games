@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { heldFaults } from "@melodic-software/browser-fixtures/forced-colors.ts";
+import { fieldFaults, heldFaults } from "@melodic-software/browser-fixtures/forced-colors.ts";
 import { fullFieldFaults } from "@melodic-software/browser-fixtures/full-field.ts";
 
 import { allRules } from "../core/settings.ts";
@@ -45,6 +45,7 @@ test("In the colors of the system a held key could hardly be read.", inBrowser, 
   const { person, page } = stage;
   await commentOnRow(stage, "Too dark");
   assert.deepEqual(await fullFieldFaults(page, person.look), []);
+  assert.deepEqual(await fieldFaults(page, person.look), []);
   assert.deepEqual(await heldFaults(page, person.look), []);
 });
 

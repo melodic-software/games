@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { ringFaults } from "@melodic-software/browser-fixtures/focus-ring.ts";
-import { heldFaults } from "@melodic-software/browser-fixtures/forced-colors.ts";
+import { fieldFaults, heldFaults } from "@melodic-software/browser-fixtures/forced-colors.ts";
 import { fullFieldFaults } from "@melodic-software/browser-fixtures/full-field.ts";
 import { faintIcons, inkOn, offMiddle } from "@melodic-software/browser-fixtures/ink.ts";
 
@@ -88,6 +88,12 @@ test("In forced colors the words of the chosen tab stood too low.", inBrowser, a
 
 test("In forced colors a held key had words nobody could read.", inBrowser, async (t) => {
   assert.deepEqual(await heldFaults(await openControls(t, { set: "light" })), []);
+});
+
+test("In forced colors a field for lines can be read.", inBrowser, async (t) => {
+  for (const set of sets) {
+    assert.deepEqual(await fieldFaults(await openControls(t, { set })), [], set);
+  }
 });
 
 test("The words of a full field ran to its edge.", inBrowser, async (t) => {
