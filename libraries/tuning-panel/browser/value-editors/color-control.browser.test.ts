@@ -38,6 +38,20 @@ test("A double click on a color put two mixers under it.", inBrowser, async (t) 
   assert.ok(await mixer.isHidden());
 });
 
+test("The colors to choose from were all alike in forced colors.", inBrowser, async (t) => {
+  const page = await openPaint(t);
+  await page.emulateMedia({ forcedColors: "active" });
+  await page.locator(".swatch").first().click();
+  const colors = page.locator(".mixer-color");
+  await colors.first().waitFor();
+  const seen = await colors.evaluateAll((all) =>
+    all.map((one) => [one.getAttribute("title"), getComputedStyle(one).backgroundColor]),
+  );
+  const shown = new Set(seen.map(([, color]) => color));
+  assert.equal(shown.size, new Set(seen.map(([title]) => title)).size);
+  assert.ok(shown.size > 1);
+});
+
 test("Nobody was told that the mixer did not load.", inBrowser, async (t) => {
   const page = await openPaint(t);
   await page.route("**/color-picker.ts", (route) => route.abort());

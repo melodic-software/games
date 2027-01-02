@@ -26,7 +26,7 @@ import { openHonor } from "./round-honor.ts";
 import { roundsRail } from "./rounds-rail.ts";
 import { openKeeping } from "./save-picks.ts";
 import { bestOf, isFinished, Judging, type Round } from "./session.ts";
-import { verdictWords, word } from "./strings.ts";
+import { verdictIcons, verdictWords, word } from "./strings.ts";
 import { lookingTools } from "./view-controls.ts";
 import { lettersOnTable } from "./visible-images.ts";
 
@@ -105,7 +105,18 @@ export function picking({ screen, drafts, rounds, lensesFor, showNames }: Given)
     const { pictures } = round;
     const best = bestOf(round)?.letter;
     const marks = pictures.flatMap(({ letter, verdict }): [string, Mark][] =>
-      verdict ? [[letter, { icon: verdict, tone: verdict, words: verdictWords[verdict] }]] : [],
+      verdict
+        ? [
+            [
+              letter,
+              {
+                icon: verdictIcons[verdict],
+                tone: verdictIcons[verdict],
+                words: verdictWords[verdict],
+              },
+            ],
+          ]
+        : [],
     );
     const names = lettersOnTable({
       letters: pictures.map(({ letter }) => letter),

@@ -248,10 +248,17 @@
   animation: seat 200ms var(--press);
   --edge: max(4px, calc(var(--number) * 0.075));
 }
-.ranked .button.number {
+.ranked .button.number,
+.ranked .button.number:not([disabled]):hover {
   background: var(--place);
 }
-.refused .frame {
+@media (forced-colors: active) {
+  .ranked .button.number,
+  .ranked .button.number:not([disabled]):hover {
+    background: Highlight;
+  }
+}
+.rejected .frame {
   opacity: 0.35;
 }
 @keyframes hang {
@@ -311,8 +318,10 @@
   word-spacing: 0.06em;
   white-space: nowrap;
 }
-button.key-row:hover {
-  color: #ffffff;
+@media (hover: hover) {
+  button.key-row:hover {
+    color: #ffffff;
+  }
 }
 .lesser .key-row {
   color: var(--on-ground-soft);
@@ -381,14 +390,14 @@ h1 {
 .result-head p:not(:empty) + p {
   margin-top: 0.7em;
 }
-.maker {
+.generator {
   display: grid;
   grid-template-columns: 9em 1fr 2.6em;
   gap: 1em;
   align-items: center;
   padding-block: 0.35em;
 }
-.maker .name {
+.generator .name {
   font-size: 1.1em;
   font-weight: 680;
   line-height: 1.15;
@@ -503,10 +512,10 @@ figure:first-child :is(a, img) {
   height: 100%;
   object-fit: cover;
 }
-[data-liking="refused"] .revealed {
+[data-liking="rejected"] .revealed {
   grid-template-columns: repeat(var(--all), 1fr);
 }
-[data-liking="refused"] .revealed figure {
+[data-liking="rejected"] .revealed figure {
   grid-row: 1;
   grid-column: auto;
 }
@@ -515,7 +524,7 @@ figure:first-child :is(a, img) {
   width: 100%;
   height: auto;
 }
-[data-liking="partly"] .refused img {
+[data-liking="partly"] .rejected img {
   opacity: 0.45;
 }
 figcaption {
@@ -538,7 +547,7 @@ figcaption {
 figcaption .place-name {
   font-weight: 820;
 }
-.revealed .refused figcaption {
+.revealed .rejected figcaption {
   background: var(--key);
   color: var(--on-ground);
 }

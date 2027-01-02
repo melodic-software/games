@@ -85,9 +85,8 @@
   line-height: 1.2;
 }
 .last-words .field {
-  field-sizing: content;
-  flex: 0 1 auto;
-  min-height: calc(8 * var(--u));
+  --rows: 6;
+  flex: none;
 }
 .last-words .button.go {
   flex: none;

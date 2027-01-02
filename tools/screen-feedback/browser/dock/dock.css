@@ -209,17 +209,17 @@
 @media (width < 480px) {
   .docked[data-position] {
     --writing-key: max(40px, calc(1.875 * var(--u) * var(--tall)));
-    --sheet: calc(
+    --panel-height: calc(
       max(var(--least-height), var(--sheet-height, var(--first-height, 26))) *
       var(--u)
     );
     inset: auto 0 0;
     width: auto;
-    height: var(--sheet);
+    height: var(--panel-height);
     max-height: 85%;
   }
   .docked[data-collapsed] {
-    --sheet: auto;
+    --panel-height: auto;
 
     bottom: var(--rise, 0px);
   }

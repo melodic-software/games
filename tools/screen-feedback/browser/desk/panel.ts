@@ -157,8 +157,9 @@ export function openPanel(
   const controls = openControls(root);
   collapsible.prepend(...nodesAt("first"), lists.node, panes.node);
 
+  const showsRest = (): boolean => small === "open" || small === "field";
   const standExpanded = (isWindowOpen: boolean): void =>
-    dock.expandForNow(isHeldOpen || isWindowOpen || small === "open");
+    dock.expandForNow(isHeldOpen || isWindowOpen || showsRest());
   const isWindowOpen = (): boolean =>
     windows.some(({ atFirst, node: content }) => atFirst === "closed" && !content.hidden);
   const isCovered = (): boolean => (isHeldOpen && way === undefined) || isWindowOpen();
@@ -239,6 +240,9 @@ export function openPanel(
         openWindow();
       }
     }
+    if (showsRest()) {
+      standExpanded(isWindowOpen());
+    }
     arrange();
     if (hadFocus && !root.activeElement?.checkVisibility()) {
       node.focus();
@@ -300,6 +304,9 @@ export function openPanel(
     show(view: View, isAside: boolean): void {
       dock.show(view.settings.windows[name]);
       dock.stepAside(isAside);
+      if (showsRest() && !isAside) {
+        standExpanded(isWindowOpen());
+      }
       showOffered();
       for (const part of parts) {
         part.show(view);

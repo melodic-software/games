@@ -1,6 +1,7 @@
 import type { Page } from "playwright-core";
 import { PNG } from "pngjs";
 
+import { apart, type Color, colorAt, contrast } from "./contrast.ts";
 import { pictureOf } from "./picture-of-page.ts";
 
 export interface Box {
@@ -25,28 +26,24 @@ export interface Picture {
   readonly data: Uint8Array;
 }
 
-const channels = 4;
 const leastContrast = 40;
 const leastInk = 0.15;
 const beside = 2;
 
-type Color = readonly number[];
 interface Span {
   readonly from: number;
   readonly to: number;
 }
 const range = ({ from, to }: Span): number[] =>
   Array.from({ length: Math.max(0, to - from) }, (_, at) => from + at);
-const apart = (one: Color, other: Color): number =>
-  Math.max(...one.map((value, at) => Math.abs(value - (other[at] ?? 0))));
 
 function mostFrequent(colors: readonly Color[]): Color {
-  const times = new Map<string, number>();
-  for (const color of colors) {
-    times.set(color.join(), (times.get(color.join()) ?? 0) + 1);
-  }
-  const [most] = [...times].reduce((best, one) => (one[1] > best[1] ? one : best), ["", 0]);
-  return most.split(",").map(Number);
+  const alike = Map.groupBy(colors, (color) => color.join()).values();
+  const [most = [0, 0, 0]] = alike.reduce(
+    (best, one) => (one.length > best.length ? one : best),
+    [],
+  );
+  return most;
 }
 const closest = (colors: readonly Color[], to: Color): Color =>
   colors.reduce(
@@ -71,13 +68,10 @@ const wholeRun = (shares: readonly number[]): Span => ({
 });
 
 export function inkIn(
-  { width, height, data }: Picture,
+  picture: Picture,
   { face, sign, isLetter }: { readonly face: Box; readonly sign: Box; readonly isLetter: boolean },
 ): Box | undefined {
-  const colorAt = (x: number, y: number): Color => {
-    const at = (y * width + x) * channels;
-    return [...data.subarray(at, at + channels - 1)];
-  };
+  const { width, height } = picture;
   const columns = range({
     from: Math.max(0, Math.ceil(face.left), Math.floor(sign.left)),
     to: Math.min(
@@ -94,11 +88,11 @@ export function inkIn(
     from: Math.max(0, Math.ceil(face.left), Math.floor(sign.left) - beside),
     to: Math.min(width, Math.floor(face.right), Math.ceil(sign.right) + beside),
   });
-  const lines = rows.map((y) => wider.map((x) => colorAt(x, y)));
+  const lines = rows.map((y) => wider.map((x) => colorAt(picture, x, y)));
   const usual = mostFrequent(lines.flat());
   const grounds = lines.map((line) => closest(line, usual));
   const strengths = rows.map((y, at) =>
-    columns.map((x) => apart(colorAt(x, y), grounds[at] ?? usual)),
+    columns.map((x) => apart(colorAt(picture, x, y), grounds[at] ?? usual)),
   );
   const strongest = Math.max(0, ...strengths.flat());
   if (strongest < leastContrast) {
@@ -128,7 +122,8 @@ export function signsIn(start: Document | ShadowRoot = document): Sign[] {
       one.shadowRoot ? rootsOf(one.shadowRoot) : [],
     ),
   ];
-  const isClear = (color: string): boolean => /transparent|^$|(,\s*0|\/\s*0%?)\)/.test(color);
+  const isClear = (color: string): boolean =>
+    /transparent|^$|rgba\([^)]*,\s*0\)|\/\s*0%?\)/.test(color);
   const hasFace = (one: Element): boolean => {
     const { backgroundColor, boxShadow } = getComputedStyle(one);
     return !isClear(backgroundColor) || boxShadow.includes("inset");
@@ -191,9 +186,22 @@ export function signsIn(start: Document | ShadowRoot = document): Sign[] {
   };
   const isSeen = (one: Element, { left, top, right, bottom }: DOMRect): boolean => {
     const root = one.getRootNode() as Document | ShadowRoot;
-    const front = root.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+    const [x, y] = [(left + right) / 2, (top + bottom) / 2];
+    const front = root.elementFromPoint(x, y);
+    const isScrolledAway = (holder: Element | null): boolean => {
+      if (!holder) {
+        return false;
+      }
+      const edge = holder.getBoundingClientRect();
+      const isOutside = x < edge.left || x > edge.right || y < edge.top || y > edge.bottom;
+      return (
+        (isOutside && getComputedStyle(holder).overflowY !== "visible") ||
+        isScrolledAway(holder.parentElement)
+      );
+    };
     return (
       right > left &&
+      !isScrolledAway(one.parentElement) &&
       one.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
       front !== null &&
       (front.contains(one) || one.contains(front))
@@ -302,6 +310,30 @@ export async function inkOn(page: Page, signs?: readonly Sign[]): Promise<Measur
   });
   const places = signs ?? (await signsOn(page));
   return measureInk(await pictureOf(page), scale, places);
+}
+
+interface Faint {
+  readonly name: string;
+  readonly contrast: number;
+}
+const leastOfIcon = 3;
+
+/** The drawings of which not one pixel stands out enough from what is around it. */
+export async function faintIcons(page: Page, given?: readonly Sign[]): Promise<Faint[]> {
+  const scale = await page.evaluate(() => devicePixelRatio);
+  const signs = (given ?? (await signsOn(page))).filter(({ kind }) => kind === "icon");
+  if (signs.length === 0) {
+    throw new Error("No drawing is seen.");
+  }
+  const picture = PNG.sync.read(Buffer.from(await pictureOf(page)));
+  return signs.flatMap(({ name, box }) => {
+    const across = range({ from: Math.floor(box.left * scale), to: Math.ceil(box.right * scale) });
+    const down = range({ from: Math.floor(box.top * scale), to: Math.ceil(box.bottom * scale) });
+    const colors = down.flatMap((y) => across.map((x) => colorAt(picture, x, y)));
+    const ground = mostFrequent(colors);
+    const best = Math.max(...colors.map((color) => contrast(color, ground)));
+    return best < leastOfIcon ? [{ name, contrast: Math.round(best * 10) / 10 }] : [];
+  });
 }
 
 const most = { stray: 1.5, mean: 0.75 };

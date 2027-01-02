@@ -38,13 +38,13 @@ test("taking back a verdict also gives the former best its verdict again, and ke
 
 test("a round where none was good enough can be taken back in one step", () => {
   const judging = new Judging([round], nothing);
-  judging.judge("no");
-  judging.refuseAll();
+  judging.judge("rejected");
+  judging.rejectAll();
   judging.takeBack();
-  assert.deepEqual(verdictsOf(judging), ["no", undefined]);
+  assert.deepEqual(verdictsOf(judging), ["rejected", undefined]);
 });
 
-test("the way on leads through every round, and to the makers only when a best is chosen", () => {
+test("the way on leads through every round, and to the generators only when a best is chosen", () => {
   const later = { ...round, name: "brass-orchard-2", number: 2 };
   const judging = new Judging([round, later], nothing);
   const goOn = (): void => {
@@ -53,13 +53,13 @@ test("the way on leads through every round, and to the makers only when a best i
   };
   judging.judge("usable");
   goOn();
-  judging.judge("no");
+  judging.judge("rejected");
   goOn();
-  assert.equal(judging.next, undefined, "one of them could use, and none is the best");
+  assert.equal(judging.next, undefined, "one of them is usable, and none is the best");
   judging.judge("best", "A");
   goOn();
   assert.deepEqual(judging.step, { round: 1, letter: "A" });
-  judging.refuseAll();
+  judging.rejectAll();
   assert.equal(judging.next, "names");
 });
 
@@ -101,20 +101,24 @@ test("One picture was on the screen while the switch said All.", () => {
   assert.deepEqual(seen({ count: 2, chosen: "C", rival: "A" }), ["A", "C"]);
 });
 
-test("the end names the maker with the most best pictures, and says what follows", () => {
+test("the end names the generator with the most best pictures, and says what follows", () => {
   const named = (...verdicts: Verdict[]): NamedRound => ({
     ...{ ...subject, remark: "" },
     pictures: verdicts.map((verdict, index) => ({
       ...pictureOf(`${index}`),
-      ...{ verdict, maker: index === 0 ? "Ink" : "Chalk" },
+      ...{ verdict, generator: index === 0 ? "Ink" : "Chalk" },
     })),
   });
-  const rounds = [named("best", "no"), named("best", "usable"), named("no", "no")];
+  const rounds = [
+    named("best", "rejected"),
+    named("best", "usable"),
+    named("rejected", "rejected"),
+  ];
   assert.equal(headlineOf(rounds), "Ink made the best picture in 2 of 3 rounds");
   assert.equal(headlineOf(rounds.slice(2)), "No picture was good enough");
   assert.equal(headlineOf(rounds.slice(0, 1)), "Ink made the best picture");
   assert.equal(
-    headlineOf([named("best", "no"), named("no", "best")]),
+    headlineOf([named("best", "rejected"), named("rejected", "best")]),
     "Ink and Chalk each made the best picture in 1 of 2 rounds",
   );
   assert.deepEqual(rounds.map(whatIsNext), [

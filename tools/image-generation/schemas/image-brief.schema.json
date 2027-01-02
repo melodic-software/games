@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ImageBrief",
-  "description": "What every maker is asked for, in the same words.",
+  "description": "What every generator is asked for, in the same words.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "version", "name", "kind", "shape", "words"],

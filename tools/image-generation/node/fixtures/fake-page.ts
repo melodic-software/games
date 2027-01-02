@@ -6,10 +6,15 @@ export async function openPage<Result>(
   context: TestContext,
   start: (port: number) => Promise<Result>,
 ) {
-  const said = Promise.withResolvers<string>();
-  context.mock.method(console, "error", (words: string) => said.resolve(words));
+  const said = Promise.withResolvers<string | undefined>();
+  context.mock.method(console, "error", (words: string) => {
+    const [found] = /http:\S+/.exec(words) ?? [];
+    if (found) {
+      said.resolve(found);
+    }
+  });
   const ending = start(0);
-  const address = /http:\S+/.exec(await Promise.race([said.promise, ending.then(String)]))?.[0];
+  const address = await Promise.race([said.promise, ending.then(() => undefined)]);
   assert.ok(address);
   const reachable = new URL(address);
   reachable.hostname = "127.0.0.1";

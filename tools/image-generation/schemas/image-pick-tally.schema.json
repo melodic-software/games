@@ -1,23 +1,23 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "ImagePickTally",
-  "description": "How often each maker was picked, by kind of picture.",
+  "description": "How often each generator was picked, by kind of picture.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "version", "by", "rows"],
   "properties": {
     "format": { "const": "image-pick-tally" },
-    "version": { "const": 1 },
+    "version": { "const": 2 },
     "by": { "type": "string", "description": "Whose picks were counted." },
     "rows": {
       "type": "array",
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["kind", "maker", "shown", "picked", "best", "kept", "disliked"],
+        "required": ["kind", "generator", "shown", "picked", "best", "kept", "disliked"],
         "properties": {
           "kind": { "type": "string" },
-          "maker": { "type": "string" },
+          "generator": { "type": "string" },
           "shown": { "type": "integer", "minimum": 1 },
           "picked": { "type": "integer", "minimum": 0 },
           "best": {

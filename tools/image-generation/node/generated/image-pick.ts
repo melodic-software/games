@@ -5,7 +5,7 @@
  */
 export interface ImagePick {
   format: "image-pick";
-  version: 1;
+  version: 2;
   /**
    * Name of the round.
    */
@@ -22,7 +22,7 @@ export interface ImagePick {
    * The pictures worth using, the best one first. Empty when nothing was good enough.
    */
   picked: {
-    maker: string;
+    generator: string;
     /**
      * The picture itself.
      */
@@ -33,14 +33,14 @@ export interface ImagePick {
     keep: string;
   }[];
   /**
-   * Makers whose picture was shown and not picked, once for each picture.
+   * Generators whose picture was shown and not picked, once for each picture.
    */
   passedOver: string[];
   /**
    * Why a picture was passed over, when the person said so.
    */
   disliked?: {
-    maker: string;
+    generator: string;
     /**
      * The picture itself. Older picks do not say it.
      */
